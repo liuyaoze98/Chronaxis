@@ -204,15 +204,16 @@ class CANPlanningTests(unittest.TestCase):
         self.assertEqual(base.sources[0].input_identity, absolute.sources[0].input_identity)
         self.assertEqual(base.bindings.identity, array.bindings.identity)
         self.assertEqual(base.bindings.identity, absolute.bindings.identity)
-        # 绝对CAN仍用原秒时间；domain提供显式UTC，不借timezone或relative origin。
+        # 绝对CAN用原秒时间；BLF文件头不带时区，FIX-TIME-01起absolute必须声明其时区，UTC保持0.1.0结果。
         utc = deepcopy(original)
-        utc['sources'][0]['time'] = dict(time_type='absolute', unit='s', offset='-.5s')
+        utc['sources'][0]['time'] = dict(time_type='absolute', unit='s', offset='-.5s', timezone='UTC')
         utc['dataset']['domain'] = dict(start='1970-01-01T00:00:00Z', end='1970-01-01T00:00:04Z')
         self.assertTrue(self.validator.is_valid(current_fixture(utc)))
         with self.guard_static():
             utc_plan = AnalysisPlan.from_dict(current_fixture(utc), base_dir=ROOT)
         self.assertEqual(utc_plan.sources[0].config.timebase.time_type.value, 'absolute')
         self.assertIsNone(utc_plan.sources[0].config.timebase.origin)
+        self.assertEqual(utc_plan.sources[0].config.timezone_offset_minutes, 0)
         self.assertEqual(utc_plan.sources[0].config.offset_ns, -500_000_000)
         # 配置identity仍可区别用户原表示；绑定身份只记录规范来源定位与原信号契约。
         variants = [with_value(original, ('sources', 0, 'dbc_by_channel', '1'), 'work/another.dbc'),
@@ -277,9 +278,12 @@ class CANPlanningTests(unittest.TestCase):
         self.assert_invalid(with_value(relative, ('sources', 0, 'time', 'clock'), None), path_prefix='$.sources[0].time', code='invalid_type')
         self.assert_invalid(with_value(original, ('sources', 0, 'time', 'time_type'), 'absolute'),
                             path_prefix='$.sources[0].time.clock')
+        # absolute BLF缺时区与relative附时区都在timezone位置报错。
         utc = deepcopy(original)
-        utc['sources'][0]['time'] = dict(time_type='absolute', unit='s', timezone='UTC')
-        self.assert_invalid(utc, path_prefix='$.sources[0].time.timezone')
+        utc['sources'][0]['time'] = dict(time_type='absolute', unit='s')
+        self.assert_invalid(utc, path_prefix='$.sources[0].time.timezone', code='missing_field')
+        utc['sources'][0]['time'] = dict(time_type='relative', unit='s', timezone='UTC')
+        self.assert_invalid(utc, path_prefix='$.sources[0].time')
         for paths in ([], ['input.csv']):
             config = deepcopy(original)
             config['sources'][0]['paths'] = paths

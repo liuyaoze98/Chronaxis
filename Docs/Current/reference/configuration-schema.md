@@ -1,6 +1,6 @@
 # 配置字段完整参考
 
-> 对应 Chronaxis 0.1.0。
+> 对应 Chronaxis 0.2.0。
 
 先读[配置教程](../configuration.md)。JSON路径含`$defs`的条目是可复用结构；`$ref`指向这些结构。schema描述形状，运行能力由计划解析和AnalysisRunner校验决定，不能据枚举值推断已接线。
 
@@ -2262,7 +2262,8 @@
 {
   "type": "object",
   "required": [
-    "time_type"
+    "time_type",
+    "timezone"
   ],
   "additionalProperties": false
 }
@@ -2294,6 +2295,15 @@
 {
   "const": "absolute",
   "description": "时间坐标类型：相对公共起点，或带时区依据的绝对时间。 固定值：\"absolute\"（有时区依据的绝对时间）。"
+}
+```
+
+## `$.properties.sources.items.oneOf[2].properties.time.oneOf[1].properties.timezone`
+
+```json
+{
+  "type": "string",
+  "description": "BLF文件头记录的当地时间所用的固定时区，填写UTC或带符号小时分钟，例如+08:00。absolute时必填：BLF文件头不带时区，换算UTC必须知道它；要保持0.1.0及以前的结果填UTC。"
 }
 ```
 
@@ -2885,6 +2895,16 @@
 }
 ```
 
+## `$.properties.sources.items.oneOf[3].properties.path.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+}
+```
+
 ## `$.properties.sources.items.oneOf[3].properties.path.oneOf[2]`
 
 ```json
@@ -2946,6 +2966,16 @@
 }
 ```
 
+## `$.properties.sources.items.oneOf[3].properties.path.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+}
+```
+
 ## `$.properties.sources.items.oneOf[3].properties.paths`
 
 ```json
@@ -2993,6 +3023,16 @@
   "type": "string",
   "minLength": 1,
   "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+}
+```
+
+## `$.properties.sources.items.oneOf[3].properties.paths.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
 }
 ```
 
@@ -3054,6 +3094,16 @@
   "type": "string",
   "minLength": 1,
   "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+}
+```
+
+## `$.properties.sources.items.oneOf[3].properties.paths.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
 }
 ```
 
@@ -3146,6 +3196,20 @@
   "minLength": 1,
   "description": "输入文本编码。用于真实读取；静态检查不据此判断文件可读。 CAN文本解析默认utf-8-sig。",
   "default": "utf-8-sig"
+}
+```
+
+## `$.properties.sources.items.oneOf[3].properties.reader.properties.trigger_block_time`
+
+```json
+{
+  "enum": [
+    "auto",
+    "measurement",
+    "block"
+  ],
+  "default": "auto",
+  "description": "同一ASC文件有多个Begin Triggerblock时行时间的解释。规范规定absolute时间是距测量开始的秒数；有的工具每个触发块从0重新计时。auto以每块开始时刻核对，取首条事件更贴近块开始的一种，一样近时按规范；measurement强制按距测量开始；block强制按本块重新计时。"
 }
 ```
 
@@ -6156,7 +6220,7 @@
 ```json
 {
   "type": "string",
-  "description": "采集时间的固定时区，填写UTC或带符号小时分钟，例如+08:00。"
+  "description": "采集时间的固定时区，填写UTC或带符号小时分钟，例如+08:00。ASC日期行与BLF文件头都是不带时区的当地时间，absolute时必填；要保持0.1.0及以前BLF的结果填UTC。"
 }
 ```
 
@@ -6216,6 +6280,16 @@
   "type": "string",
   "minLength": 1,
   "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+}
+```
+
+## `$.properties.sources.items.oneOf[5].properties.path.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
 }
 ```
 
@@ -6280,6 +6354,16 @@
 }
 ```
 
+## `$.properties.sources.items.oneOf[5].properties.path.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+}
+```
+
 ## `$.properties.sources.items.oneOf[5].properties.paths`
 
 ```json
@@ -6327,6 +6411,16 @@
   "type": "string",
   "minLength": 1,
   "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+}
+```
+
+## `$.properties.sources.items.oneOf[5].properties.paths.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
 }
 ```
 
@@ -6388,6 +6482,16 @@
   "type": "string",
   "minLength": 1,
   "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+}
+```
+
+## `$.properties.sources.items.oneOf[5].properties.paths.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
 }
 ```
 
@@ -6484,6 +6588,20 @@
   "minLength": 1,
   "description": "输入文本编码。用于真实读取；静态检查不据此判断文件可读。 CAN文本解析默认utf-8-sig。",
   "default": "utf-8-sig"
+}
+```
+
+## `$.properties.sources.items.oneOf[5].properties.reader.properties.trigger_block_time`
+
+```json
+{
+  "enum": [
+    "auto",
+    "measurement",
+    "block"
+  ],
+  "default": "auto",
+  "description": "同一ASC文件有多个Begin Triggerblock时行时间的解释。规范规定absolute时间是距测量开始的秒数；有的工具每个触发块从0重新计时。auto以每块开始时刻核对，取首条事件更贴近块开始的一种，一样近时按规范；measurement强制按距测量开始；block强制按本块重新计时。"
 }
 ```
 
@@ -12599,44 +12717,10 @@
 ```json
 {
   "if": {
-    "required": [
-      "capture_date"
-    ]
-  },
-  "then": {
-    "required": [
-      "timezone"
-    ]
-  }
-}
-```
-
-## `$.properties.outputs.properties.can_frames.oneOf[1].allOf[1]`
-
-```json
-{
-  "if": {
-    "required": [
-      "timezone"
-    ]
-  },
-  "then": {
-    "required": [
-      "capture_date"
-    ]
-  }
-}
-```
-
-## `$.properties.outputs.properties.can_frames.oneOf[1].allOf[2]`
-
-```json
-{
-  "if": {
     "properties": {
       "source_time_reference": {
         "const": "epoch",
-        "description": "导出时间以相对起点还是Unix纪元表示。原始时间解释必须明确。 固定值：\"epoch\"（Unix纪元绝对时间）。"
+        "description": "epoch按记录时钟写出，不能再填capture_date。"
       }
     },
     "required": [
@@ -12645,17 +12729,8 @@
   },
   "then": {
     "not": {
-      "anyOf": [
-        {
-          "required": [
-            "capture_date"
-          ]
-        },
-        {
-          "required": [
-            "timezone"
-          ]
-        }
+      "required": [
+        "capture_date"
       ]
     }
   }
@@ -12791,10 +12866,12 @@
 ```json
 {
   "enum": [
+    "auto",
     "relative",
     "epoch"
   ],
-  "description": "导出时间以相对起点还是Unix纪元表示。原始时间解释必须明确。可选值：\"relative\"：相对起点时间；\"epoch\"：Unix纪元绝对时间。"
+  "default": "auto",
+  "description": "写出时间的依据。auto（默认）：来源带日期（ASC日期行、BLF文件头或逐文件start）时写回原记录的当地日期时间，没有日期时写经过秒数；relative：去掉日期只写经过秒数，导出BLF仍需capture_date；epoch：按记录时钟写出，来源须带日期，或时间本身就是日历时间（原始CAN表的绝对时间、行首为自1970年起秒数的ASC），带日期与不带日期的文件可一起写出。原始CAN表的绝对时间默认epoch。可选值：\"auto\"：按来源是否带日期决定；\"relative\"：经过秒数；\"epoch\"：记录的日期时间。"
 }
 ```
 
@@ -12804,7 +12881,7 @@
 {
   "type": "string",
   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-  "description": "显式捕获日期，用于需要日期头的导出；不能把运行日期冒充采集日期。"
+  "description": "没有日期的来源写出时使用的当地采集日期，经过秒数从该日零点起算；从试验记录取得，不能把运行日期冒充采集日期。来源已带日期（ASC日期行、BLF文件头或start）时不能填写，要整体平移请用output_offset。"
 }
 ```
 
@@ -12814,7 +12891,7 @@
 {
   "type": "string",
   "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
-  "description": "导出时间轴的显式固定偏移，带s/ms/us/ns单位，不改变分析时钟。"
+  "description": "给写出时间整体加的固定偏移，带s/ms/us/ns单位，可正可负；不改变分析时间。来源对齐用的time.offset不进入导出。"
 }
 ```
 
@@ -13097,7 +13174,7 @@
     "string",
     "null"
   ],
-  "description": "采集地点的固定时区，例如+08:00或UTC；相对时间导出BLF时与capture_date同时填写。"
+  "description": "写出文件中日期时间所属的固定时区，例如+08:00或UTC。来源按absolute声明了时区时，把记录时间换到该时区再写；配合capture_date时只记入清单。来源未声明时区时不能填写；时区相同可省略。"
 }
 ```
 

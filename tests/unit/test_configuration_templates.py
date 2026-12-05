@@ -141,7 +141,8 @@ class ConfigurationTemplateTests(unittest.TestCase):
                         index=[json.loads(s) for s in (published_file(self.published,'exports.jsonl')).read_text(encoding='utf-8').splitlines()]
                         frames=export_root(self.published)/index[0]['directory']/'frames.asc'
                         with can.ASCReader(str(frames)) as reader:messages=list(reader)
-                        self.assertEqual([bytes(m.data) for m in messages],[b'\x01\x05',b'\x03\x06',b'\x01\x07'])
+                        # 整会话导出包含3秒的最后一条记录（FIX-TIME-01 D2），共4帧。
+                        self.assertEqual([bytes(m.data) for m in messages],[b'\x01\x05',b'\x03\x06',b'\x01\x07',b'\xff'])
             if len(observed)==2:self.assertEqual(*observed)
 
     def test_batch_templates_execute_without_changing_source(self):

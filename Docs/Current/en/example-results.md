@@ -435,7 +435,7 @@ Why these results: The voltage integral remains 3+7+3 = 13 V·s. The 250 ms sign
 
 The table has 12 rows; the first 8 are shown here. Download the file for every row.
 
-[Download exports/export-00000001/frames.asc](../examples/results/dual-grid-yaml/exports/export-00000001/frames.asc) (210 bytes).
+[Download exports/export-00000001/frames.asc](../examples/results/dual-grid-yaml/exports/export-00000001/frames.asc) (203 bytes).
 
 [Export manifest exports/export-00000001/manifest.json](../examples/results/dual-grid-yaml/exports/export-00000001/manifest.json): frames=5, generated=5, passthrough=0, skipped_grid_points=1.
 
@@ -575,11 +575,11 @@ Why these results: Voltage exceeds 5 V over [1,2). The active window exports one
 
 [Run status and table list](../examples/results/export-can-all-windows-yaml/result-summary.json): `completed`.
 
-[Download exports/export-00000000/frames.asc](../examples/results/export-can-all-windows-yaml/exports/export-00000000/frames.asc) (86 bytes).
+[Download exports/export-00000000/frames.asc](../examples/results/export-can-all-windows-yaml/exports/export-00000000/frames.asc) (87 bytes).
 
 [Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-all-windows-yaml/exports/export-00000000/manifest.json): frames=1, generated=0, passthrough=1, skipped_grid_points=0.
 
-[Download exports/export-00000001/frames.asc](../examples/results/export-can-all-windows-yaml/exports/export-00000001/frames.asc) (117 bytes).
+[Download exports/export-00000001/frames.asc](../examples/results/export-can-all-windows-yaml/exports/export-00000001/frames.asc) (116 bytes).
 
 [Export manifest exports/export-00000001/manifest.json](../examples/results/export-can-all-windows-yaml/exports/export-00000001/manifest.json): frames=2, generated=0, passthrough=2, skipped_grid_points=0.
 
@@ -620,7 +620,7 @@ Why these results: The voltage integral remains 13 V·s. The 500 ms grid produce
 
 [Run status and table list](../examples/results/export-can-grid-yaml/result-summary.json): `completed`.
 
-[Download exports/export-00000000/frames.asc](../examples/results/export-can-grid-yaml/exports/export-00000000/frames.asc) (210 bytes).
+[Download exports/export-00000000/frames.asc](../examples/results/export-can-grid-yaml/exports/export-00000000/frames.asc) (203 bytes).
 
 [Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-grid-yaml/exports/export-00000000/manifest.json): frames=5, generated=5, passthrough=0, skipped_grid_points=1.
 
@@ -644,13 +644,13 @@ Purpose: Original frame export. Configuration: [Download](../examples/export-can
 chronaxis run export-can-minimal.yaml --output result-export-can-minimal-yaml
 ```
 
-Why these results: The voltage integral is 3+7+3 = 13 V·s. Export contains three original frames at 0, 1, and 2 s in [0,3); the excluded 3 s endpoint is not exported. No resampling means no intermediate frames.
+Why these results: The voltage integral is 3+7+3 = 13 V·s. joint.asc has no date line, so the export writes elapsed seconds: four original frames at 0, 1, 2, and 3 s, because a session export includes the last record. No resampling means no intermediate frames.
 
 [Run status and table list](../examples/results/export-can-minimal-yaml/result-summary.json): `completed`.
 
-[Download exports/export-00000000/frames.asc](../examples/results/export-can-minimal-yaml/exports/export-00000000/frames.asc) (148 bytes).
+[Download exports/export-00000000/frames.asc](../examples/results/export-can-minimal-yaml/exports/export-00000000/frames.asc) (174 bytes).
 
-[Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-minimal-yaml/exports/export-00000000/manifest.json): frames=3, generated=0, passthrough=3, skipped_grid_points=0.
+[Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-minimal-yaml/exports/export-00000000/manifest.json): frames=4, generated=0, passthrough=4, skipped_grid_points=0.
 
 [Download exports.jsonl](../examples/results/export-can-minimal-yaml/exports.jsonl) (259 bytes).
 

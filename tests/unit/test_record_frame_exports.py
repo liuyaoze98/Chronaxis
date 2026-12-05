@@ -26,7 +26,7 @@ class RecordFrameExportTests(unittest.TestCase):
         source=raw['sources'][0]
         raw['outputs']['can_frames']=dict(source=source['name'],format='asc',scope=scope)
         if source['source_type']=='can_blf':
-            # BLF为原UTC时间；导出保原时刻，这里明确移回0起点用于三格式比较。
+            # BLF文件头是记录时钟；导出写回原时刻，这里明确移回1970-01-01零点用于三格式比较。
             raw['outputs']['can_frames']['output_offset']='-1700000000s'
         if scope=='segments':
             raw['rules']=[dict(name='edge',rule_type='rising_edge',condition='current >= 12')]
@@ -34,7 +34,7 @@ class RecordFrameExportTests(unittest.TestCase):
             raw['outputs']['can_frames']['window']='around'
 
     def test_three_formats_session_and_segment_republish(self):
-        """真实0/0.12秒两帧位于半开0—0.3范围；末端帧不外扩，重复发布一致。"""
+        """真实0/0.12/0.3秒三帧，显式domain为[0,0.3)：终点不晚于最后观测时仍不含0.3秒帧；重复发布一致。"""
         for kind,path in self.fixtures().items():
             for scope in ('session','segments'):
                 def edit(raw): self.export_option(raw,scope)
@@ -59,7 +59,10 @@ class RecordFrameExportTests(unittest.TestCase):
                     self.assertEqual({f.name for f in output.iterdir()},{'frames.asc','manifest.json'})
                     budget=ResourceBudget()
                     with ASCRead(ASCSpec(output/'frames.asc'),budget) as reader: rows=list(reader)
-                    self.assertEqual([r.frame.data for r in rows],[bytes([200,10]),bytes([200,12])])
+                    # BLF的0.3秒经读取库浮点换算为0.29999995秒，落在请求范围内；整会话导出到最后观测时刻，
+                    # 因此该帧写出。ASC与原始CSV的0.3秒恰在显式终点，仍不写出。
+                    tail=[bytes([200,20])] if kind=='can_blf' and scope=='session' else []
+                    self.assertEqual([r.frame.data for r in rows],[bytes([200,10]),bytes([200,12])]+tail)
                     self.assertAlmostEqual(rows[1].time_ns/1e9,.12,places=5)
                 budget=result.spool.budget;result.close();self.assertEqual(budget.ram_bytes,0)
 

@@ -29,7 +29,7 @@ _SPECS = ('calculation_id','operation','partial_policy','output_unit','scope',
 _BINDING = ('source','channel','frame_id','extended','fd','dbc_fd')
 # 两种包共用同一组文件事实；frame_identity为本文件目标帧实际的（扩展帧, FD），父进程据此跨文件核对帧型（BUG-P5-005）。
 _FACTS = ('count','first_ns','last_ns','decode_calls','first_order_time','last_order_time','compatibility_fields',
-          'frame_identity')
+          'frame_identity','anchor_ns','anchor_fraction')  # 末两项为文件日期参照，只用于分卷交界回退说明。
 _TASK = ('definitions','bindings','expressions','specs','binding','session_id','derived','domain','batch_intervals',
          'step_ns','mode')  # step_ns为None（实际间隔）或固定间隔正纳秒，与父积分器一致；mode见TASK_MODES。
 TASK_MODES = ('terms','points')  # terms为concatenate文件面积；points为time_order同刻组点。
@@ -246,7 +246,8 @@ def facts_cost(facts, cache):
     """
     fields=facts['compatibility_fields'];key=id(fields)
     if key not in cache:cache[key]=_compatibility_cost(name for name,_ in fields)
-    wire,model=cache[key];wire+=256+3;model+=1024+64
+    # 帧型3字节；日期参照最多18字节整数加1字节标志，展开各留64字节。
+    wire,model=cache[key];wire+=256+3+19;model+=1024+64+128
     for name in ('first_order_time','last_order_time'):
         value=facts[name]
         if value is not None:
@@ -514,10 +515,15 @@ def _write_facts(writer,facts):
         encoded=name.encode('utf-8');writer.count(len(encoded));writer.add(encoded);writer.byte(value)
     identity=facts['frame_identity']
     # 帧型为None表示本文件尚无目标帧；否则是（扩展帧, FD）两个bool，供主进程跨文件核对。
-    if identity is None:writer.byte(0);return
-    if type(identity) is not tuple or len(identity)!=2 or any(type(item) is not bool for item in identity):
-        raise IntegralBlockError('积分帧型需要两个bool')
-    writer.byte(1);writer.byte(identity[0]);writer.byte(identity[1])
+    if identity is None:writer.byte(0)
+    else:
+        if type(identity) is not tuple or len(identity)!=2 or any(type(item) is not bool for item in identity):
+            raise IntegralBlockError('积分帧型需要两个bool')
+        writer.byte(1);writer.byte(identity[0]);writer.byte(identity[1])
+    # 文件日期参照（None表示没有日期）及其是否写到秒以下。
+    if facts['anchor_ns'] is not None and type(facts['anchor_ns']) is not int or type(facts['anchor_fraction']) is not bool:
+        raise IntegralBlockError('积分文件日期参照非法')
+    writer.integer(facts['anchor_ns']);writer.byte(facts['anchor_fraction'])
 
 
 def _read_facts(reader):
@@ -532,6 +538,9 @@ def _read_facts(reader):
         compatibility.append((reader.take(size).decode('utf-8'),reader.boolean()))
     facts['compatibility_fields']=tuple(compatibility)
     facts['frame_identity']=(reader.boolean(),reader.boolean()) if reader.boolean() else None
+    facts['anchor_ns'],facts['anchor_fraction']=reader.integer(),reader.boolean()
+    if facts['anchor_ns'] is not None and not -(1<<63)<=facts['anchor_ns']<(1<<63):
+        raise IntegralBlockError('积分文件日期参照越界')
     if any(type(facts[name]) is not int or facts[name]<0 for name in ('count','decode_calls')):
         raise IntegralBlockError('积分文件计数非法')
     return facts

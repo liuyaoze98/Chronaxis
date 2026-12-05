@@ -70,9 +70,13 @@ class CANBlockResourceTests(unittest.TestCase):
             packet = packet[:offset] + b'\x03\x00\x00\x00\x02\x00\x00' + packet[offset+6:]
             packet = packet[:4] + struct.pack('!I', len(packet)-8) + packet[8:]
         elif mode == 'decimal':
-            # PERF-P5-FIX-01起文件事实位于记录之前：last_order_time的最后一个数字字节紧挨记录条数之前。
+            # PERF-P5-FIX-01起文件事实位于记录之前；FIX-TIME-01在两个Decimal之后增加日期参照，
+            # 因此逐项读到last_order_time为止，取其最后一个数字字节。
             reader = codec._Reader(packet)
-            reader.nonnegative(); reader.boolean(); codec._read_facts(reader)
+            reader.nonnegative(); reader.boolean()
+            for _ in range(4):
+                reader.scalar()
+            reader.decimal(); reader.decimal()
             offset = reader.position - 1
             reader.close()
             packet = packet[:offset] + b'\x0a' + packet[offset+1:]

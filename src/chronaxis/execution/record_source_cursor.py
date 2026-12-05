@@ -150,7 +150,7 @@ class RecordSourceCursor:
             if self._raw and source.source_type=='can_blf':
                 from ..sources.text_can_spec import CANTextSpec
                 from ..sources.blf import BLFSpec
-                config=CANTextSpec(config.name,tuple(BLFSpec(p,config.offset_ns) for p in config.input_paths),
+                config=CANTextSpec(config.name,tuple(BLFSpec(p,config.offset_ns,config.timezone_offset_minutes) for p in config.input_paths),
                     config.dbc_path,config.channel,config.timebase,config.decode_policy,
                     'full' if config.decode_scope=='all' else config.input_check,config.file_merge)
             self._adapter = self._new(factory, recovery, budget, config,

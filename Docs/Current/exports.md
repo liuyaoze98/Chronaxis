@@ -33,7 +33,7 @@ BLF、ASC和原始报文CSV的报文导出均配置在`outputs.can_frames`中，
 
 | scope写法 | 作用 | 适用导出 |
 |---|---|---|
-| 省略或`session` | 导出本次会话范围 | 信号CSV、CAN报文 |
+| 省略或`session` | 导出本次会话范围；CAN原帧导出到最后一条记录为止，显式`dataset.domain`终点不晚于它时仍不含终点 | 信号CSV、CAN报文 |
 | `{window: context}` | 导出名为context的窗口产生的片段 | 信号CSV、CAN报文 |
 | `{windows: all}` | 导出所有窗口产生的片段 | 仅CAN报文 |
 

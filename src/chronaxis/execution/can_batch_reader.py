@@ -13,7 +13,7 @@ from ..sources.models import SignalBatch
 from ..sources.packing import pack_decoded
 from ..sources.protocol import SourceReadError
 from ..timebase.conversion import checked_add_ns, INT64_MIN, INT64_MAX, TimeOverflowError, require_int64_ns
-from .can_reader import CANObservationRead
+from .can_reader import CANObservationRead, _zone_ns
 from .history import _pending_bytes
 
 
@@ -104,7 +104,7 @@ def _sparse_batch_times(owner, batch):
         # 第一条保原检查/提交顺序，坏时间先于坏偏移，跨批回退也在这里拒绝。
         first = timestamps[0]
         ns, quantized = _float_seconds_ns(first)
-        offset = require_int64_ns(owner._spec.offset_ns, 'offset_ns')
+        offset = require_int64_ns(owner._spec.offset_ns, 'offset_ns') - _zone_ns(owner._spec)
         mapped = ns + offset
         if not INT64_MIN <= mapped <= INT64_MAX:
             raise TimeOverflowError('shifted_time_ns超出int64纳秒范围')
@@ -206,7 +206,7 @@ class CANBatchObservationRead(CANObservationRead):
                         mapped_times[record.sequence - batch.start_sequence] = (None, None)
                         continue
                     ns, quantized = _float_seconds_ns(record.frame.timestamp)
-                    mapped = checked_add_ns(ns, self._spec.offset_ns)
+                    mapped = checked_add_ns(ns, self._spec.offset_ns - _zone_ns(self._spec))
                     if self._last_ns is not None and mapped < self._last_ns:
                         raise SourceReadError('CAN所需记录时间回退，禁止重排')
                     if self._first_ns is None:
@@ -228,7 +228,7 @@ class CANBatchObservationRead(CANObservationRead):
                 # 保原顺序：时间换算成功才核偏移。冻结spec的偏移每批核一次；
                 # 空时间批仍不触碰偏移。此循环没有会改变spec的外部回调。
                 if offset is None:
-                    offset = require_int64_ns(self._spec.offset_ns, 'offset_ns')
+                    offset = require_int64_ns(self._spec.offset_ns, 'offset_ns') - _zone_ns(self._spec)
                 mapped = ns + offset
                 if not INT64_MIN <= mapped <= INT64_MAX:
                     raise TimeOverflowError('shifted_time_ns超出int64纳秒范围')

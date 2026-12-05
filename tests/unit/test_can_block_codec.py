@@ -36,7 +36,8 @@ def facts():
     异常: 无。
     """
     return dict(count=8, first_ns=-(2**63), last_ns=2**63-1, decode_calls=7,
-        first_order_time=Decimal('-0.00000000001'), last_order_time=Decimal('0E-1000'))
+        first_order_time=Decimal('-0.00000000001'), last_order_time=Decimal('0E-1000'),
+        anchor_ns=1792735540123000000, anchor_fraction=True)
 
 
 def record(value=2**64-1, **raw_changes):
@@ -70,6 +71,19 @@ class CANBlockCodecTests(unittest.TestCase):
         self.assertEqual((number, records, eof), (2**64, [original], True))
         self.assertEqual(result_facts, facts())
         self.assertEqual(result_facts['last_order_time'].as_tuple(), facts()['last_order_time'].as_tuple())
+
+    def test_clock_anchor_roundtrip(self):
+        """日期参照随导出时钟往返；并行导出据此写回原日期，不退化为经过秒数（FIX-TIME-01）。
+
+        参数: 无。
+        返回: None。
+        异常: 断言失败或被测接口意外错误。
+        """
+        original = record(source_time_ns=1_792_764_340_623_000_000,
+                          clock_anchor_ns=1_792_764_340_000_000_000)
+        number, records, eof, _ = decode_block(encode_block(1, [original], False, facts()))
+        self.assertEqual((number, records, eof), (1, [original], False))
+        self.assertEqual(records[0].raw.clock_anchor_ns, 1_792_764_340_000_000_000)
 
     def test_numeric_value_type_and_bits_preserved(self):
         """核原生类型、int64/uint64和非有限浮点位型。

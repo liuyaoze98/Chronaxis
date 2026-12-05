@@ -50,7 +50,7 @@ Paths below are relative to `sources[]`. Thus `sources[].paths` means the `paths
 | `time` | Optional object; CSV still needs a time unit | Relative; CAN/memory unit s | Groups time type, unit, shared origin, and offset. Source origins are independent by default, not implicitly synchronized. |
 | `metadata` | Optional object | `{}` | Source notes, such as acquisition-device model. Keys follow your project conventions and do not execute as extra reader options. |
 | `path` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, or wildcard with the same selection rules as `paths`. Prefer consistent `paths`; not used for memory. |
-| `paths` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, wildcard, or explicit list that expands to 1–4096 files. Files discovered within each directory or wildcard entry use natural order; explicit list entries preserve order without a later global reorder. Default ASC/BLF, explicit `can_asc`, and `raw_can_csv` also accept `{path: FILE, offset: 2s}` entries. `signal_csv` and explicit `can_blf` do not accept per-file offsets. Files are concatenated by default; overlapping ASC/BLF files may explicitly select `file_merge: time_order`, described above. |
+| `paths` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, wildcard, or explicit list that expands to 1–4096 files. Files discovered within each directory or wildcard entry use natural order; explicit list entries preserve order without a later global reorder. Default ASC/BLF, explicit `can_asc`, and `raw_can_csv` also accept `{path: FILE, offset: 2s}` entries; default ASC/BLF and `can_asc` entries can also carry `start` (see [Per-file start time](#file-start)). `signal_csv` and explicit `can_blf` accept neither per-file offsets nor `start`. Files are concatenated by default; overlapping ASC/BLF files may explicitly select `file_merge: time_order`, described above. |
 
 `load_analysis_plan` resolves paths from the declaring configuration file. `AnalysisPlan.from_dict` uses `base_dir`, or the current directory when omitted.
 
@@ -74,6 +74,13 @@ When a wildcard pattern ends in the literal extension `.asc`, `.blf`, `.csv`, or
 
 For known per-file offsets, write `paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`. They add to source `time.offset`. These offsets apply to default ASC/BLF, explicit `can_asc`, and `raw_can_csv`; `signal_csv` and explicit `can_blf` support only source-wide `time.offset`. Applicable sources also accept an `offsets` array, but not together with embedded file offsets. Use [batch tasks](batch.md) for independent experiments.
 
+<a id="file-start"></a>
+An ASC date line or a BLF file header records the local date and time at which the file starts. If it is wrong, or the file has no date at all, give the correct start time in the file entry with `start`, for example `paths: [{path: CS_2.blf, start: '2026-07-03 15:59:06'}]`. Write `start` as local time without a timezone, `YYYY-MM-DD HH:MM:SS` with up to nine decimals, optionally with `T` between date and time; the timezone belongs in the source `time.timezone`. It replaces the file's own date: exports write original times from it, and `time_type: absolute` converts it to UTC; relative analysis time is unchanged. A BLF-only source with `start` is read as a continuous ASC/BLF source automatically. Typical uses:
+
+- A logger wrote afternoon times on a 12-hour clock without PM, for example the file name says 15:58:53 but the BLF header says 03:59:06.
+- A conversion tool wrote the conversion time into the date line while line times are seconds of the day.
+- An ASC without a date line must be read as absolute or exported as BLF.
+
 <a id="time的全部字段"></a>
 ### All time fields
 
@@ -85,7 +92,7 @@ These fields are inside `sources[].time`. Time `unit` is not `signals[].unit`.
 | `unit` | String, required for CSV; optional for CAN/memory | s for CAN/memory | `s`, `ms`, `us`, `ns`, or date text `ISO8601`. CSV 5000 with ms means 5 s. BLF is fixed to s; ISO8601 requires absolute time. |
 | `clock` | String; optional for relative, absent for absolute | Source-specific name | Name an established common relative origin, such as `test_button`. Equal names declare synchronization; they do not shift timestamps. |
 | `offset` | Optional duration string | `"0s"` | Add after input-time conversion. May be positive or negative, based on clock calibration. A CSV starting 2 seconds before the common origin uses -2s, taking original 5 s to common 3 s. |
-| `timezone` | String; signal_csv/memory also allow null; requirement depends on format | No timezone supplied | Absolute time only. signal_csv/memory allow supported region names or fixed offsets; ASC/raw CSV allow only UTC or ±HH:MM. ASC absolute requires it; raw CSV ISO8601 text without timezone also needs it. Omit for relative, BLF, and raw CSV numeric time. |
+| `timezone` | String; signal_csv/memory also allow null; requirement depends on format | No timezone supplied | Absolute time only. signal_csv/memory allow supported region names or fixed offsets; ASC, BLF, and raw CSV allow only UTC or ±HH:MM. ASC date lines and BLF headers are local times without a timezone, so absolute reading requires the timezone of the recording device; to keep the results of 0.1.0 and earlier for BLF, write UTC. Raw CSV ISO8601 text without timezone also needs it. Omit for relative and raw CSV numeric time. |
 
 The field is always `sources[].time.timezone`, though accepted values depend on format. ASC/raw CSV reject explicit null. For signal_csv/memory, null means no timezone supplement. A date already containing a timezone uses its own offset. Integer minute-offset notation is not accepted.
 
@@ -377,7 +384,7 @@ Each block belongs to one source; neither is a complete `sources` list. CSV 5000
 
 `clock` declares a known common origin. Assigning the same name to unrelated origins does not synchronize them. Derive offsets from known acquisition starts, synchronization records, or an identifiable simultaneous event. If the offset is unknown, analyze separately rather than combine arbitrarily to calculate power.
 
-If both files contain dated, zoned absolute timestamps, use absolute time normalized to UTC. This version supports known fixed offsets; it does not automatically match waveforms or correct clock drift.
+If both files contain dated, zoned absolute timestamps, use absolute time normalized to UTC. ASC date lines and BLF headers carry no timezone; for absolute reading, write the timezone of the recording device in `time.timezone`, e.g. +08:00. ASC and BLF files of the same recording declared with the same timezone give the same UTC instant. This version supports known fixed offsets; it does not automatically match waveforms or correct clock drift.
 
 After alignment, signal validity still matters: an expired voltage cannot be multiplied by a new current. See the runnable [joint CAN/CSV example](examples.md#can-joint-analysis).
 

@@ -62,7 +62,8 @@ class ASCFastContextTests(unittest.TestCase):
             with self.assertRaises(CANTextError) as caught:
                 with self.reader('0.123456788 1 100 Rx d 0\n', previous_exact_time=previous) as reader:
                     list(reader)
-            self.assertEqual(caught.exception.reason, 'ASC来源时间回退')
+            # 前序时刻来自上一文件时按分卷交界说明；回退量在低精度上下文中仍精确。
+            self.assertTrue(caught.exception.reason.startswith('连续文件时间回退0.000000001秒'))
             self.assertEqual(caught.exception.line_number, 2)
             self.assertEqual(reader.count, 0)
             self.assertEqual(reader.last_exact_time, previous)

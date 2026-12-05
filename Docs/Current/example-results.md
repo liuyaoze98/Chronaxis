@@ -425,7 +425,7 @@ chronaxis run dual-grid.yaml --output result-dual-grid-yaml
 
 表内共12行，此处显示前8行；下载文件包含全部行。
 
-[下载 exports/export-00000001/frames.asc](examples/results/dual-grid-yaml/exports/export-00000001/frames.asc)（210字节）。
+[下载 exports/export-00000001/frames.asc](examples/results/dual-grid-yaml/exports/export-00000001/frames.asc)（203字节）。
 
 [导出说明 exports/export-00000001/manifest.json](examples/results/dual-grid-yaml/exports/export-00000001/manifest.json)：frames=5，generated=5，passthrough=0，skipped_grid_points=1。
 
@@ -565,11 +565,11 @@ chronaxis run export-can-all-windows.yaml --output result-export-can-all-windows
 
 [本次状态与表清单](examples/results/export-can-all-windows-yaml/result-summary.json)：`completed`。
 
-[下载 exports/export-00000000/frames.asc](examples/results/export-can-all-windows-yaml/exports/export-00000000/frames.asc)（86字节）。
+[下载 exports/export-00000000/frames.asc](examples/results/export-can-all-windows-yaml/exports/export-00000000/frames.asc)（87字节）。
 
 [导出说明 exports/export-00000000/manifest.json](examples/results/export-can-all-windows-yaml/exports/export-00000000/manifest.json)：frames=1，generated=0，passthrough=1，skipped_grid_points=0。
 
-[下载 exports/export-00000001/frames.asc](examples/results/export-can-all-windows-yaml/exports/export-00000001/frames.asc)（117字节）。
+[下载 exports/export-00000001/frames.asc](examples/results/export-can-all-windows-yaml/exports/export-00000001/frames.asc)（116字节）。
 
 [导出说明 exports/export-00000001/manifest.json](examples/results/export-can-all-windows-yaml/exports/export-00000001/manifest.json)：frames=2，generated=0，passthrough=2，skipped_grid_points=0。
 
@@ -610,7 +610,7 @@ chronaxis run export-can-grid.yaml --output result-export-can-grid-yaml
 
 [本次状态与表清单](examples/results/export-can-grid-yaml/result-summary.json)：`completed`。
 
-[下载 exports/export-00000000/frames.asc](examples/results/export-can-grid-yaml/exports/export-00000000/frames.asc)（210字节）。
+[下载 exports/export-00000000/frames.asc](examples/results/export-can-grid-yaml/exports/export-00000000/frames.asc)（203字节）。
 
 [导出说明 exports/export-00000000/manifest.json](examples/results/export-can-grid-yaml/exports/export-00000000/manifest.json)：frames=5，generated=5，passthrough=0，skipped_grid_points=1。
 
@@ -634,13 +634,13 @@ chronaxis run export-can-grid.yaml --output result-export-can-grid-yaml
 chronaxis run export-can-minimal.yaml --output result-export-can-minimal-yaml
 ```
 
-为什么得到这些结果：电压积分为3＋7＋3＝13V·s；导出[0,3)内0、1、2秒的3条原始帧，3秒排除端点不导出。没有重采样，不生成中间帧。
+为什么得到这些结果：电压积分为3＋7＋3＝13V·s；joint.asc没有日期行，导出按经过秒数写出0、1、2、3秒的4条原始帧，整会话导出包含最后一条记录。没有重采样，不生成中间帧。
 
 [本次状态与表清单](examples/results/export-can-minimal-yaml/result-summary.json)：`completed`。
 
-[下载 exports/export-00000000/frames.asc](examples/results/export-can-minimal-yaml/exports/export-00000000/frames.asc)（148字节）。
+[下载 exports/export-00000000/frames.asc](examples/results/export-can-minimal-yaml/exports/export-00000000/frames.asc)（174字节）。
 
-[导出说明 exports/export-00000000/manifest.json](examples/results/export-can-minimal-yaml/exports/export-00000000/manifest.json)：frames=3，generated=0，passthrough=3，skipped_grid_points=0。
+[导出说明 exports/export-00000000/manifest.json](examples/results/export-can-minimal-yaml/exports/export-00000000/manifest.json)：frames=4，generated=0，passthrough=4，skipped_grid_points=0。
 
 [下载 exports.jsonl](examples/results/export-can-minimal-yaml/exports.jsonl)（259字节）。
 

@@ -478,14 +478,15 @@ def _read_frame(reader, timed):
 def encode_block(number, records, eof, facts):
     """编码一个已校验CAN块。
 
-    参数: number非负块号，records最多64条，eof真实结束，facts六项文件事实。
+    参数: number非负块号，records最多64条，eof真实结束，facts八项文件事实（含日期参照）。
     返回: CND1 bytes。
     异常: 数量、字段或原512KiB包长错误。
     """
     from ..sources.raw_can import RawCANRecord
     if type(number) is not int or number < 0 or type(eof) is not bool or len(records) > ROWS:
         raise CANBlockError('CAN块号、EOF或条数非法')
-    expected = {'count', 'first_ns', 'last_ns', 'decode_calls', 'first_order_time', 'last_order_time'}
+    expected = {'count', 'first_ns', 'last_ns', 'decode_calls', 'first_order_time', 'last_order_time',
+                'anchor_ns', 'anchor_fraction'}
     if set(facts) != expected:
         raise CANBlockError('CAN文件事实字段不符')
     writer = _Writer()
@@ -496,6 +497,9 @@ def encode_block(number, records, eof, facts):
         writer.scalar(facts[name])
     for name in ('first_order_time', 'last_order_time'):
         writer.decimal(facts[name])
+    # 文件日期参照只用于分卷交界回退时的说明；没有日期时为None。
+    writer.scalar(facts['anchor_ns'])
+    writer.scalar(facts['anchor_fraction'])
     writer.uint(len(records))
     for record in records:
         writer.text(record.source)
@@ -516,6 +520,8 @@ def encode_block(number, records, eof, facts):
             writer.scalar(raw.dlc_code)
             writer.byte(raw.time_quantized)
             writer.scalar(raw.source_time_ns)
+            # 日期参照随导出时钟一起传，收方据此判断写回原日期还是只写经过秒数。
+            writer.scalar(raw.clock_anchor_ns)
         writer.pairs(record.values)
         writer.pairs(record.frame_values)
         writer.pairs(record.frame_layout)
@@ -560,7 +566,7 @@ def decode_block(packet):
             if timed:
                 raw = RawCANRecord(frame, _I64.unpack(reader.take(8))[0], path,
                     reader.scalar(), raw_sequence, reader.optional_text(), reader.text(),
-                    reader.scalar(), reader.boolean(), reader.scalar())
+                    reader.scalar(), reader.boolean(), reader.scalar(), reader.scalar())
             else:
                 raw = _UntimedBLFRecord(frame, path, raw_sequence)
             values, frame_values, frame_layout = reader.pairs(), reader.pairs(), reader.pairs()
@@ -595,7 +601,8 @@ def _read_facts(reader):
     """读取块号与EOF之后的六项文件事实并核取值范围。
 
     参数: reader为已读过块号和EOF的_Reader。
-    返回: facts字典（count、first_ns、last_ns、decode_calls、first_order_time、last_order_time）。
+    返回: facts字典（count、first_ns、last_ns、decode_calls、first_order_time、last_order_time、
+        anchor_ns、anchor_fraction）。
     异常: 计数为负或非整数、纳秒越界、截断时CANBlockError。
     """
     facts = {name: reader.scalar() for name in ('count', 'first_ns', 'last_ns', 'decode_calls')}
@@ -606,6 +613,10 @@ def _read_facts(reader):
         raise CANBlockError('CAN文件纳秒事实非法')
     for name in ('first_order_time', 'last_order_time'):
         facts[name] = reader.decimal()
+    facts['anchor_ns'], facts['anchor_fraction'] = reader.scalar(), reader.scalar()
+    if (facts['anchor_ns'] is not None and (type(facts['anchor_ns']) is not int or not -(2**63) <= facts['anchor_ns'] < 2**63)
+            or type(facts['anchor_fraction']) is not bool):
+        raise CANBlockError('CAN文件日期参照事实非法')
     return facts
 
 

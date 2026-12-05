@@ -90,7 +90,7 @@ def parallel_integral_source(source: SourcePlan, definitions: tuple[SignalDefini
         from ..sources.blf import BLFSpec
         from ..sources.text_can_spec import CANTextSpec
         # 与 RecordSourceCursor 的纯 BLF 并行转接相同，不套用串行专用解码政策。
-        config = CANTextSpec(config.name, tuple(BLFSpec(path, config.offset_ns)
+        config = CANTextSpec(config.name, tuple(BLFSpec(path, config.offset_ns, config.timezone_offset_minutes)
                              for path in config.input_paths), config.dbc_path,
                              config.channel, config.timebase, config.decode_policy,
                              'full' if config.decode_scope == 'all' else config.input_check,

@@ -87,7 +87,7 @@ def normalize_configuration(config):
             if 'reader' in source:
                 reader = dict(object_at(source.pop('reader'), path + '.reader', (),
                     (*READER_FLAT, 'decode_policy', 'version', 'layout', 'time_format', 'id_base',
-                     'length_base', 'channel_origin', 'payload_style', 'rollover_min_drop')))
+                     'length_base', 'channel_origin', 'payload_style', 'rollover_min_drop', 'trigger_block_time')))
                 # 信号表读取参数和CAN解码参数分别交给各自的原校验器。
                 for key in ('decode_scope', 'input_check'):
                     if key in reader: source[key] = reader.pop(key)

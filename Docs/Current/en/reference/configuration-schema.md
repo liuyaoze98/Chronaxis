@@ -2482,7 +2482,8 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "object",
   "required": [
-    "time_type"
+    "time_type",
+    "timezone"
   ],
   "additionalProperties": false
 }
@@ -2514,6 +2515,15 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "const": "absolute",
   "description": "Time coordinates: relative to a shared origin, or absolute with a timezone. Constant: \"absolute\", an absolute timestamp with a timezone basis."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[2].properties.time.oneOf[1].properties.timezone`
+
+```json
+{
+  "type": "string",
+  "description": "Fixed timezone of the local time recorded in BLF file headers, written as UTC or a signed hours-and-minutes offset such as +08:00. Required for absolute time: a BLF header carries no timezone, so converting to UTC needs it; write UTC to keep the results of 0.1.0 and earlier."
 }
 ```
 
@@ -3125,6 +3135,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.sources.items.oneOf[3].properties.path.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
 ### `analysis.schema.json: $.properties.sources.items.oneOf[3].properties.path.oneOf[2]`
 
 ```json
@@ -3186,6 +3206,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.sources.items.oneOf[3].properties.path.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
 ### `analysis.schema.json: $.properties.sources.items.oneOf[3].properties.paths`
 
 ```json
@@ -3233,6 +3263,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "string",
   "minLength": 1,
   "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[3].properties.paths.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -3294,6 +3334,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "string",
   "minLength": 1,
   "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[3].properties.paths.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -3389,6 +3439,20 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "minLength": 1,
   "description": "Input text encoding used during reading. Static checks do not prove that the file can be read. CAN text parsing defaults to utf-8-sig.",
   "default": "utf-8-sig"
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[3].properties.reader.properties.trigger_block_time`
+
+```json
+{
+  "enum": [
+    "auto",
+    "measurement",
+    "block"
+  ],
+  "default": "auto",
+  "description": "How line times are read when one ASC file has several Begin Triggerblock lines. The specification defines absolute times as seconds since measurement start; some tools restart at zero in each trigger block. auto checks each block against its start time and takes the reading whose first event is closer to the block start, following the specification on a tie; measurement forces time since measurement start; block forces a restart at each block."
 }
 ```
 
@@ -6684,7 +6748,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "string",
-  "description": "Fixed acquisition timezone: UTC or a signed hour/minute offset such as +08:00."
+  "description": "Fixed timezone of the capture time, written as UTC or a signed hours-and-minutes offset such as +08:00. ASC date lines and BLF headers are local times without a timezone, so it is required for absolute time; write UTC to keep the BLF results of 0.1.0 and earlier."
 }
 ```
 
@@ -6744,6 +6808,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "string",
   "minLength": 1,
   "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[5].properties.path.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -6808,6 +6882,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.sources.items.oneOf[5].properties.path.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
 ### `analysis.schema.json: $.properties.sources.items.oneOf[5].properties.paths`
 
 ```json
@@ -6855,6 +6939,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "string",
   "minLength": 1,
   "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[5].properties.paths.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -6916,6 +7010,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "string",
   "minLength": 1,
   "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[5].properties.paths.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -7017,6 +7121,20 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "minLength": 1,
   "description": "Input text encoding used during reading. Static checks do not prove that the file can be read. CAN text parsing defaults to utf-8-sig.",
   "default": "utf-8-sig"
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[5].properties.reader.properties.trigger_block_time`
+
+```json
+{
+  "enum": [
+    "auto",
+    "measurement",
+    "block"
+  ],
+  "default": "auto",
+  "description": "How line times are read when one ASC file has several Begin Triggerblock lines. The specification defines absolute times as seconds since measurement start; some tools restart at zero in each trigger block. auto checks each block against its start time and takes the reading whose first event is closer to the block start, following the specification on a tie; measurement forces time since measurement start; block forces a restart at each block."
 }
 ```
 
@@ -13457,12 +13575,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
-### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[0].then`
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[0].then.not`
 
 ```json
 {
   "required": [
-    "timezone"
+    "capture_date"
   ]
 }
 ```
@@ -13472,67 +13590,17 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "required": [
-    "capture_date"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[1].then`
-
-```json
-{
-  "required": [
-    "capture_date"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[1].if`
-
-```json
-{
-  "required": [
-    "timezone"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[2].then.not.anyOf[0]`
-
-```json
-{
-  "required": [
-    "capture_date"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[2].then.not.anyOf[1]`
-
-```json
-{
-  "required": [
-    "timezone"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[2].if`
-
-```json
-{
-  "required": [
     "source_time_reference"
   ]
 }
 ```
 
-### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[2].if.properties.source_time_reference`
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].allOf[0].if.properties.source_time_reference`
 
 ```json
 {
   "const": "epoch",
-  "description": "Export time coordinates, relative to an origin or absolute Unix epoch. The original time interpretation must be explicit. Constant: \"epoch\", absolute Unix epoch time."
+  "description": "epoch writes the recorded clock; capture_date is not allowed."
 }
 ```
 
@@ -13670,10 +13738,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
+    "auto",
     "relative",
     "epoch"
   ],
-  "description": "Export time coordinates, relative to an origin or absolute Unix epoch. The original time interpretation must be explicit. Options: \"relative\" and \"epoch\"."
+  "default": "auto",
+  "description": "What written times are based on. auto (default): when the source carries a date (ASC date line, BLF header, or per-file start), write back the original local date and time, otherwise elapsed seconds; relative: drop the date and write elapsed seconds only, BLF output still needs capture_date; epoch: write the recorded clock; the source must carry a date or its times must already be calendar times (absolute raw CAN tables, ASC line times in seconds since 1970), and dated and undated files can be written together. Absolute raw CAN tables default to epoch. Options: \"auto\": decided by whether the source carries a date; \"relative\": elapsed seconds; \"epoch\": recorded date and time."
 }
 ```
 
@@ -13683,7 +13753,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-  "description": "Explicit capture date for exports requiring a date header. The run date must not be substituted for the acquisition date."
+  "description": "Local capture date used when writing a source without dates; elapsed seconds count from that day's midnight. Take it from experiment records; never substitute the run date. Not allowed when the source already carries a date (ASC date line, BLF header, or start); use output_offset to shift times."
 }
 ```
 
@@ -13693,7 +13763,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
-  "description": "Explicit fixed offset for exported timestamps, with s/ms/us/ns. It does not change the analysis clock."
+  "description": "Fixed shift added to all written times, with an s/ms/us/ns unit, positive or negative; it does not change analysis time. The source-alignment time.offset is not applied to exports."
 }
 ```
 
@@ -13978,7 +14048,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "string",
     "null"
   ],
-  "description": "Fixed acquisition timezone, such as +08:00 or UTC. For BLF export of relative timestamps, provide it together with capture_date."
+  "description": "Fixed timezone of the date and time written into the output file, for example +08:00 or UTC. When the source declares an absolute timezone, record times are converted to this zone; together with capture_date it is only recorded in the manifest. Not allowed when the source declares no timezone; omit it when the zones are the same."
 }
 ```
 

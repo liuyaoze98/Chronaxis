@@ -204,13 +204,21 @@ def add_task_topics(files, sources):
             "execution.md#integral-path-conditions": "execution.md#integral-path-conditions",
             "message-calculations.md#split-by-sign": "message-calculations.md#split-by-sign",
             "continuous-files.md#parallel-integrals": "continuous-files.md#parallel-integrals",
+            # FIX-TIME-01：逐文件start与ASC日期规则在字段规范中说明；英文另有同语言字段卡。
+            "inputs.md#file-start": root + "schemas/analysis.schema.json#/properties/sources",
+            "text-inputs.md#asc-time": root + "schemas/analysis.schema.json#/properties/sources",
             "configuration-language.md": "#yaml-values",
             "quickstart.md": "../workflow.md",
         }
         if en:
             # 人读解释采用同语言字段卡；原始Schema及其机器定位保持不变。
+            # BUG-AI-005：ASC日期与时间规则改指随包英文说明页asc-time，英文专题不再链到字段规范；
+            # 该页内的导出时间链接指向英文执行语义页（其中有ASC/BLF日期与导出写回原时间的规则）。
             destinations.update({
                 "inputs.md": "source-paths-and-time.md",
+                "inputs.md#file-start": "source-paths-and-time.md#file-start",
+                "text-inputs.md#asc-time": "asc-time.md",
+                "can-exports.md#export-time": "../semantics.md",
                 "inputs.md#can-field": "can-bindings.md",
                 "dataset.md": "../fields/analysis/dataset-all-1.json",
                 "intervals.md": "../fields/analysis/intervals-all-1.json",
@@ -245,6 +253,9 @@ def add_task_topics(files, sources):
             inputs = reading_text(sources["Docs/Current/en/inputs.md"].decode("utf8"))
             pages["source-paths-and-time"] = reading_section(inputs, "## Directories and continuous files")
             pages["can-bindings"] = reading_section(inputs, "### signals[].field: select a CAN signal")
+            # ASC日期行、触发块与分卷接续的完整说明；供continuous-files专题的“ASC continuous files”链接阅读。
+            text_inputs = reading_text(sources["Docs/Current/en/text-inputs.md"].decode("utf8"))
+            pages["asc-time"] = reading_section(text_inputs, "### How ASC dates and times are read")
             destinations["batch.md"] = "../api/BatchPlan.md"
         fast = reading_text(sources[f"Docs/Current/{language}fast-energy.md"].decode("utf8"))
         # 先保留完整声明，再介绍替换片段和资源；拒绝表中的“上述额度”依赖这些内容。

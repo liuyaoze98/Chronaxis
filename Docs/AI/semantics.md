@@ -112,6 +112,8 @@ ASC默认仅对本任务所需通道/ID检查时间先后；来源范围仍在�
 
 ASC默认可读取严格匹配的`Length = … BitCount = … ID = …`统计尾，无需仅为此添加`reader.version`。已知`chip status`状态事件会先推进relative时钟再跳过，不生成信号；经典错误帧支持裸记录、8位二进制ECC和完整有序的Flags/CodeExt/Code/ID/DLC/Position/Length诊断尾，仍按错误帧处理。标准Vector读取支持完整CAN FD错误诊断布局（Arb./Data.阶段、部分载荷和七项计时尾），诊断载荷不参与信号解码。未知事件、未知诊断布局和损坏字段报错，不建议用户自行删除这些行绕过检查。经典远程帧可缺省DLC，表示未知；ASC导出保留省略，BLF导出拒绝补造长度。原始CAN CSV仍要求远程帧显式提供DLC。
 
+ASC与BLF的日期都是不带时区的当地时间：ASC的`date`/`Begin Triggerblock`行、BLF文件头。`time_type: absolute`时必须写`time.timezone`（BLF也必填；保持0.1.0结果写UTC），不要按电脑地区猜测。日期写错或缺失时用文件项`start`，不要改写输入文件。多触发块按规范以块开始时刻核对，一般不需要`reader.trigger_block_time`。原帧导出写回原记录的日期时间；来源带日期时不要填`capture_date`，`sources[].time.offset`不进入导出，整体平移用`output_offset`。字段规则见[来源字段](../Schema/analysis.schema.json#/properties/sources)与[导出字段](../Schema/analysis.schema.json#/properties/outputs)。
+
 已解码`signal_csv`默认使用`utf-8-sig`，可直接读取普通UTF-8和Excel带文件头BOM的UTF-8；显式编码仍优先。不要删除文件中间的`U+FEFF`。表头尾部匿名列仅在对应单元格为空时可忽略，不能丢弃非空或仅含空格的匿名数据；中间空列名、重名和有名列缺失仍须修正输入说明。
 
 ## 默认可读结果

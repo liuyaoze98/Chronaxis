@@ -45,7 +45,7 @@ chronaxis run analysis.yaml --output can-result
 |time|对象|否；CSV仍需声明时间单位|relative；CAN/内存单位s|组织时间类型、单位、共享起点和偏移。缺省来源起点相互独立，不自动宣称多个来源同步。|
 |metadata|对象|否|`{}`|记录本来源的说明信息。项目可自行填写键和值，例如采集仪型号；空对象或省略不增加说明。这里的键不会作为额外读取选项执行。|
 |path|路径文本或路径列表|文件来源须与paths二选一|无|可填文件、目录或通配符；与paths使用相同选择规则。通常统一使用paths；memory不填写。|
-|paths|路径文本或路径列表|文件来源须与path二选一|无|可填单文件、目录、通配符或显式列表，展开后为1～4096个文件。每个目录或通配符条目内发现的文件自然排序，显式列表条目保持原顺序，不再将全部条目混排；默认ASC/BLF、显式can_asc和raw_can_csv的每项也可用{path: 文件, offset: 2s}；signal_csv与显式can_blf不接受逐文件offset。默认按声明顺序接续；重叠文件可明确选择file_merge: time_order，见file_merge项。|
+|paths|路径文本或路径列表|文件来源须与path二选一|无|可填单文件、目录、通配符或显式列表，展开后为1～4096个文件。每个目录或通配符条目内发现的文件自然排序，显式列表条目保持原顺序，不再将全部条目混排；默认ASC/BLF、显式can_asc和raw_can_csv的每项也可用{path: 文件, offset: 2s}；默认ASC/BLF与can_asc的每项还可写start（见[逐文件开始时刻](#file-start)）。signal_csv与显式can_blf不接受逐文件offset或start。默认按声明顺序接续；重叠文件可明确选择file_merge: time_order，见file_merge项。|
 
 用load_analysis_plan加载时，相对路径以配置文件所在目录为起点；用AnalysisPlan.from_dict构建时，以传入的base_dir为起点，未传则用当前工作目录。
 
@@ -68,6 +68,13 @@ execution:              # 与sources并列，控制本次分析的执行方式
 
 文件之间有已知时间偏移时，把它与文件写在一起，例如`paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`；偏移叠加来源的time.offset。逐文件偏移适用于默认ASC/BLF、显式can_asc和raw_can_csv；signal_csv与显式can_blf只支持来源统一的time.offset。适用来源也可写offsets数组，但不能与文件对象中的offset同时声明。独立试验要分别运行，见[批量任务](batch.md)。
 
+<a id="file-start"></a>
+ASC的日期行和BLF文件头记下了文件开始的当地日期时间。它写错了、或者文件根本没有日期时，可在文件项中用start给出准确的开始时刻，例如`paths: [{path: CS_2.blf, start: '2026-07-03 15:59:06'}]`。start写不带时区的当地时间，格式为`YYYY-MM-DD HH:MM:SS`，可带最多9位小数，日期与时刻之间也可写`T`；时区写在来源的`time.timezone`。它替代文件自带的日期：导出按它写出原记录时间，`time_type: absolute`时按它换算UTC；relative的分析时间不变。只含BLF的来源写了start时，程序自动按ASC/BLF连续来源读取。常见用途：
+
+- 记录仪把下午时刻写成不带PM的12小时制，例如文件名是15:58:53开始，BLF文件头却是03:59:06。
+- 转换工具把日期行写成转换文件的时刻，而行首时间又是一天中的秒数。
+- 没有日期行的ASC要按absolute读取，或要导出成BLF。
+
 ### time的全部字段
 
 下表位于`sources[].time`内，例如`unit`完整写作`sources[].time.unit`。这不是信号的`signals[].unit`。
@@ -78,7 +85,7 @@ execution:              # 与sources并列，控制本次分析的执行方式
 |unit|字符串|CSV需要；CAN/内存可省略|CAN/内存s|声明时间列数字的单位或日期文本格式。s秒、ms毫秒、us微秒、ns纳秒、ISO8601日期文字；值来自文件格式说明。例如CSV的5000和ms表示5秒。BLF固定s；ISO8601用于absolute。|
 |clock|字符串|relative可省略；absolute不填|来源专属名称|为相对计时的共同零点命名。根据同步记录命名，例如test_button表示同一次试验按钮触发；同名只表达已经同步的声明，不会移动记录时间。|
 |offset|时间字符串|否|`"0s"`|给换算后的输入时间统一加一个偏移。根据校时结果填写，可正可负；CSV比共同零点提前2秒开始则填-2s，原5秒变为共同3秒。0s或省略不平移时间。|
-|timezone|字符串；signal_csv/memory还允许null|按来源与时间格式决定|不补时区|只为绝对时间提供所需时区。signal_csv/memory可用系统支持的地区名或固定偏移；ASC与原始CSV仅支持UTC或±HH:MM。ASC absolute必须填写；原始CSV的iso8601文字无时区时也要填写。relative、BLF以及原始CSV numeric不填写。|
+|timezone|字符串；signal_csv/memory还允许null|按来源与时间格式决定|不补时区|只为绝对时间提供所需时区。signal_csv/memory可用系统支持的地区名或固定偏移；ASC、BLF与原始CSV仅支持UTC或±HH:MM。ASC日期行与BLF文件头都是不带时区的当地时间，absolute时必须填写记录设备所在的时区；要保持0.1.0及以前BLF的结果，BLF填UTC。原始CSV的iso8601文字无时区时也要填写。relative以及原始CSV numeric不填写。|
 
 字段位置统一为`sources[].time.timezone`，但允许值依输入格式而异。ASC/原始CSV显式null无效；signal_csv/memory的null表示不补时区。已有时区的日期按其中偏移解释，不再使用分钟整数形式。
 
@@ -377,7 +384,7 @@ time:                 # 该CSV来源的时间设置
 
 `clock`是对共同起点的声明。把两个不同起点强行写成相同名字不会真的同步数据。偏移量必须来自已知采集起点、同步记录或能确认发生在同一时刻的事件；如果不知道偏了多少，先分别分析，不能任意拼在一起算功率。
 
-若两份文件都已有带日期和时区的绝对时间，可使用absolute方式统一到UTC时间。本版只支持已知的固定偏移，不会自动识别相似波形，也不会校正两个时钟越来越不同步的漂移。
+若两份文件都已有带日期和时区的绝对时间，可使用absolute方式统一到UTC时间。ASC日期行与BLF文件头不带时区，按absolute读取时在`time.timezone`写出记录设备所在的时区，例如+08:00；同一次记录的ASC和BLF声明同一时区后得到相同的UTC时刻。本版只支持已知的固定偏移，不会自动识别相似波形，也不会校正两个时钟越来越不同步的漂移。
 
 时间对齐后，仍要检查信号是否有效。例如该时刻电压已经过期，就不能继续拿旧电压乘新的电流。可运行例子见[CAN与CSV联合分析](examples.md#can-joint-analysis)。
 

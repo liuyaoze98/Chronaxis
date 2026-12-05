@@ -228,7 +228,9 @@ class TextCANPublicTests(unittest.TestCase):
             with can.BLFReader(directory/'frames.blf') as reader:
                 frames=list(reader)
             self.assertEqual(len(frames),2)
-            expected=datetime(2026,10,23,14,5,40,151002,tzinfo=timezone(timedelta(hours=8))).timestamp()
+            # FIX-TIME-01起BLF文件头写当地日期时间（与ASC日期行一致），时区只记入清单；
+            # 写库按UTC数值写文件头，读回秒数即当地14:05:40.151002对应的数值。
+            expected=datetime(2026,10,23,14,5,40,151002,tzinfo=timezone.utc).timestamp()
             for index,frame in enumerate(frames):
                 self.assertAlmostEqual(frame.timestamp,expected+index,places=6)
             # 原时间由真实BLF帧证明；分析时间来自明确请求的追溯，不额外生成双时间侧表。

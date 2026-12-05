@@ -58,7 +58,7 @@ class FileContributions:
             elif self.path.suffix.lower() == '.blf':
                 from ..sources.blf import BLFRead, BLFSpec
                 from ..results.budget import ResourceBudget
-                self.reader = BLFRead(BLFSpec(self.path),
+                self.reader = BLFRead(BLFSpec(self.path, **spec.get('blf_options', {})),
                     budget if budget is not None else ResourceBudget(), frame_only=True)
             else:
                 raise ValueError('fast仅支持ASC/BLF')
@@ -122,8 +122,9 @@ class FileContributions:
                     continue
                 timestamp = 0
                 if self.ordered or self.domain is not None:
+                    # BLF分析平移由读取器按文件头、时区与start确定，与普通路径一致。
                     timestamp = record.time_ns if self.text else checked_add_ns(
-                        convert_time(frame.timestamp, 's').time_ns, self.spec.get('offset_ns', 0))
+                        convert_time(frame.timestamp, 's').time_ns, self.reader.time_shift_ns)
                     if self.ordered and self.last_time is not None and timestamp < self.last_time:
                         raise ValueError('目标报文在文件内部时间回退')
                     self.last_time = timestamp

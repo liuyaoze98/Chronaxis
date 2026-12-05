@@ -25,8 +25,12 @@ from ..legacy.records import PROFILE_ID, field_from_dict
 # 配置校验严格定位并深冻结元数据。
 from .diagnostic_collection import usable_node, collect_node_error
 from .checks import (PlanValidationError, absolute_path, array_at, canonical, choice_at, coordinate_at,
-                     duration_at, metadata_at, model_at, number_at, object_at, text_at, timezone_at)
+                     duration_at, fixed_zone_minutes, metadata_at, model_at, number_at, object_at, text_at, timezone_at)
 from .models import SignalPlan, SourcePlan
+
+# BLF文件头是不带时区的当地日期时间；absolute换算UTC必须知道它的时区，不按电脑地区猜。
+BLF_ZONE_REQUIRED = ('BLF按absolute读取时必须写time.timezone：BLF文件头记录的是不带时区的当地时间，'
+                     '例如+08:00；要保持0.1.0及以前的结果写UTC')
 from .signal_validity import declared_valid_for
 from .input_defaults import source_defaults, source_reference
 from .input_paths import expand_source_files
@@ -70,11 +74,14 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                 raise PlanValidationError(path, 'source必须为对象')
             # 仅显式目录/通配符枚举文件名；完整路径仍不stat、不打开业务输入。
             if raw.get('source_type') != 'memory' and ('path' in raw or 'paths' in raw):
-                paths, shifts = expand_source_files(raw, base, path)
+                paths, shifts, starts = expand_source_files(raw, base, path, with_starts=True)
                 raw = dict(raw, paths=[str(item) for item in paths])
                 raw.pop('path', None)
                 if shifts is not None:
                     raw['offsets'] = list(shifts)
+                # 逐文件start以内部starts随原序文件传递，只由文件项生成，用户不能直接书写。
+                if starts is not None:
+                    raw['starts'] = list(starts)
             # 默认仅识别ASC/BLF，CSV/内存保持明确种类；省略时间不代表自动校时。
             raw = source_defaults(raw, index)
             # 解析补齐后的来源类型，未知值仍由统一选择检查报告。
@@ -93,6 +100,9 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                 raise PlanValidationError(path + '.source_type', f'{source_type}不支持；原始CSV请使用raw_can_csv来源', 'capability_unavailable')
             # 格式特有字段必须按种类严格限定。
             if source_type == 'can_blf':
+                # 逐文件start由ASC/BLF连续来源处理；显式can_blf没有逐文件声明。
+                if 'starts' in raw:
+                    raise PlanValidationError(path + '.source_type', '逐文件start需要asc_or_blf来源；省略source_type即可自动选择')
                 # BLF来源使用固定profile、单通道DBC和有序文件路径，只接受声明的读取选项。
                 raw = object_at(raw, path, ('name', 'source_type', 'time', 'dbc_by_channel'),
                                 ('path', 'paths', 'reader_options', 'metadata', 'decode_scope', 'input_check', 'legacy_profile', 'file_merge'))
@@ -114,11 +124,14 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
             time_type = choice_at(clock['time_type'], ('relative', 'absolute'), path + '.time.time_type')
             # ISO表示只允许absolute。
             unit = choice_at(clock['unit'], ('s', 'ms', 'us', 'ns', 'ISO8601'), path + '.time.unit')
+            blf_zone = None
             if source_type == 'can_blf':
-                # 原CAN timestamp固定为秒；不接受不会参与该转换的timezone声明。
+                # 原CAN timestamp固定为秒；文件头是不带时区的当地日期时间，absolute必须声明其时区。
                 choice_at(unit, ('s',), path + '.time.unit')
-                if 'timezone' in clock:
-                    raise PlanValidationError(path + '.time.timezone', '固定CAN秒时间不接受timezone')
+                if time_type == 'absolute':
+                    if 'timezone' not in clock:
+                        raise PlanValidationError(path + '.time.timezone', BLF_ZONE_REQUIRED, 'missing_field')
+                    blf_zone = fixed_zone_minutes(clock['timezone'], path + '.time.timezone')
             # 首版relative必须有明确公共起点声明。
             if time_type == 'relative' and ('origin' not in clock or unit == 'ISO8601' or 'timezone' in clock):
                 # 不把原首点0视为公共origin。
@@ -190,7 +203,8 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                         paths if len(paths)>1 else (),
                         choice_at(options.get('decode_policy','strict'),
                             ('strict','partial','legacy'),path+'.reader_options.decode_policy'),
-                        file_merge=choice_at(raw.get('file_merge','concatenate'),('concatenate','time_order'),path+'.file_merge'))
+                        file_merge=choice_at(raw.get('file_merge','concatenate'),('concatenate','time_order'),path+'.file_merge'),
+                        timezone_offset_minutes=blf_zone)
                     # 默认按实际需求执行，不回填raw；实际执行策略还进入来源描述和运行证明。
                     # 实际绝对定位进入来源声明身份，不读取路径内容或猜测DBC元数据。
                     identity_input['dbc_by_channel'] = {channel_text: str(dbc_path)}

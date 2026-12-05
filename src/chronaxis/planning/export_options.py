@@ -13,7 +13,7 @@ from ..results.signal_grid import SignalGridSpec
 from ..results.frame_exports import FrameExportSpec
 from ..results.frame_rebuild import FrameGridSpec
 from ..results.frame_patch import FrameRebuildRule
-from .checks import (PlanValidationError,array_at,choice_at,coordinate_at,duration_at,model_at,object_at,text_at)
+from .checks import (PlanValidationError,array_at,choice_at,coordinate_at,duration_at,fixed_zone_minutes,model_at,object_at,text_at)
 from ..core.validation import require_identifier
 
 
@@ -190,6 +190,14 @@ def _require_frame_direction(source):
             '原始报文导出或重建需要收发方向，请在CSV字段映射中提供is_rx；普通分析可以省略')
 
 
+def _blf_only(source: object) -> bool:
+    """判断来源是否只含BLF文件。参数: source为SourcePlan。返回: bool。异常: 无；不读取文件。"""
+    if source.source_type=='can_blf':
+        return True
+    inputs=getattr(source.config,'inputs',())
+    return bool(inputs) and all(item.path.suffix.lower()=='.blf' for item in inputs)
+
+
 def parse_frame_output(value,sources,windows):
     """核帧来源、日期和可选重建规则。参数: value、当前来源/窗口。返回: CANFramesOutput或None。异常: 定位配置错。
     """
@@ -204,10 +212,21 @@ def parse_frame_output(value,sources,windows):
     if declared is None or declared.source_type not in ('can_blf','can_asc','asc_or_blf','raw_can_csv'):
         raise PlanValidationError(path+'.source','报文导出需要当前已支持的CAN来源')
     _require_frame_direction(declared)
-    reference=raw.get('source_time_reference','epoch' if declared.config.timebase.time_type.value=='absolute' else 'relative')
+    absolute=declared.config.timebase.time_type.value=='absolute'
+    # ASC/BLF按读取到的日期自动决定；原始CSV的绝对时间是UTC秒数，没有日期参照，沿用epoch依据。
+    reference=choice_at(raw.get('source_time_reference','epoch' if absolute and declared.source_type=='raw_can_csv' else 'auto'),
+        ('auto','relative','epoch'),path+'.source_time_reference')
+    # 来源记录时钟的时区：ASC/BLF的absolute声明时区；原始CSV绝对时间是UTC；relative未知。
+    source_zone=None
+    if absolute:
+        source_zone=0 if declared.source_type=='raw_can_csv' else fixed_zone_minutes(declared.timezone_text,'$.sources.time.timezone')
+    # 纯BLF文件头已带日期，capture_date只会把日期加两遍；文件头无效的文件应写逐文件start。
+    if raw.get('capture_date') is not None and reference!='relative' and _blf_only(declared):
+        raise PlanValidationError(path+'.capture_date','BLF文件头已带日期，不能再填capture_date；要整体平移请用output_offset，'
+            '文件头无效时在paths项为该文件写start')
     spec=model_at(FrameExportSpec,path,choice_at(raw['format'],('asc','blf'),path+'.format'),
         coordinate_at(raw.get('output_offset','0s'),path+'.output_offset'),reference,
-        raw.get('capture_date'),raw.get('timezone_offset_minutes'))
+        raw.get('capture_date'),raw.get('timezone_offset_minutes'),source_zone)
     scope,window=_scope(raw,path,windows,allow_all=True)
     grid=None; rules=[]
     if raw.get('resampling') is not None:

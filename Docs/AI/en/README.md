@@ -5,6 +5,32 @@ Start with this README, select an example from the [task index](tasks.json), and
 
 Give the AI this README and the [documentation version](../../Current/documentation.json), then supply examples, API descriptions, or field references as needed. Relative commands use the directory containing this README unless noted otherwise; installed users can use the working-directory example below. ASC and DBC paths inside a configuration are relative to that configuration file. Running an analysis requires the matching Chronaxis version; check it with `python -c "from importlib.metadata import version; print(version('chronaxis'))"`. The installed package includes the guide as ordinary files. `python -m chronaxis guide --language en` prints this English README path without writing or extracting anything. Open it directly; source documentation is also directly readable. The package also includes the complete Markdown user manual; `python -m chronaxis manual --language en` prints its English home page path. Version metadata and synthetic examples do not establish that private logs have been verified.
 
+## Start here: steps and rules you must follow
+
+**Steps.** In an installed environment:
+
+1. Find the task: `$guide = Split-Path (python -m chronaxis guide)`, then run `python "$guide/lookup.py" --language en task <keyword>` (for example "condition", "message", "continuous", "batch", or "export"). Open the complete `example` configuration it returns and adapt it; if the record has `references`, read them first.
+2. Write and check the configuration: `python -m chronaxis validate config.yaml --format json`. Errors give the field location and a fix hint; change only what the error points to.
+3. Run: `python -m chronaxis run config.yaml --output result-directory`, then check the results as described under "Reading results".
+
+**Rules you must follow.**
+
+- Keep the user's signals, thresholds, comparisons (`>` differs from `>=`), durations, integration start and units; see [from input to results](workflow.md) for the full checklist.
+- When a missing fact would change the result, say what is missing and ask; do not guess. For example, when the DBC has no value table, do not infer which state value means "charging" from data patterns such as the sign of the current.
+- Fix only the cause of each error; do not modify, move or rewrite input files.
+
+**Time and dates.**
+
+- The default is `relative`: time counts from each file's recording start. Several dated volumes of one recording that each start at 0 fail with a time-goes-backwards error (the message text is Chinese, 时间回退), and the error suggests an `offset` computed from the dates. Write it on the matching file entry, for example `paths: [a.asc, {path: b.asc, offset: 150s}]`, or use `absolute`.
+- With `time_type: absolute`, ASC date lines and BLF headers are local time without a time zone, so `time.timezone` is required (for example `'+08:00'`). Times in the result tables are UTC seconds since 1970; convert them to local time when the user asks for it.
+- If a file has no date or a wrong one, write `start` on its file entry. Raw-frame exports write back the original recording date and time; do not set `capture_date` when the source is dated.
+
+**Reading results.**
+
+- Result file names carry this run's time suffix; find this run's files from the `manifest` in the JSON printed by the command.
+- A calculation that references a rule gives one row per event; for a total, add the rows and say that the total is their sum.
+- Check each item's status and explanation columns first. An empty value means there was nothing to compute; it is not 0, and having no events does not mean the energy is 0.
+
 <a id="安装chronaxis及默认运行依赖"></a>
 ## Use the installed guide directly
 
@@ -17,22 +43,6 @@ python "$guide/run_analysis.py" "$guide/examples/conditional-energy.yaml" result
 ```
 
 The relative commands below illustrate a source or standalone guide directory. For installed examples, use full input paths and your own output directory as above.
-
-## Install Chronaxis and its default dependencies
-
-A normal installation includes the runtime dependencies for BLF, ASC, raw-message CSV, DBC decoding, decoded-signal CSV, and memory tasks. These Windows PowerShell commands create an environment and install 0.1.0, matching this guide, from PyPI:
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.1.0"
-.\.venv\Scripts\python.exe -m pip check
-```
-
-With the matching wheel, replace `"chronaxis==0.1.0"` with the wheel's actual path. With the matching source tree, run `.\.venv\Scripts\python.exe -m pip install .` from its root containing `pyproject.toml`.
-
-Use the same `.venv\Scripts\python.exe` for subsequent commands; activation is optional. Python 3.12 and 3.13 are allowed. Default CAN dependencies are `python-can==4.6.1`, `cantools>=39.4.3,<46` and `natsort==8.4.0`, constrained by the installed wheel metadata. NumPy requires `>=1.26.3,<2.6` on Python 3.12 and `>=2.1,<2.6` on Python 3.13; jsonschema requires `>=4.25.1,<4.27`. The source `requirements/` directory contains four exact Windows environment snapshots. Allowed ranges do not prove every intermediate or cross-combination was tested. Use the release or wheel requested by the user, and prepare dependency wheels for offline installation. Do not change signals, thresholds or the DBC to fix an installation error.
-
-`dependency_missing` means the environment lacks required CAN dependencies, not that a signal binding is wrong. Reinstall in the same environment using the original method (PyPI, local wheel or source). Even if every signal's metadata is supplied manually and static validation passes, execution still needs the appropriate reading and decoding dependencies.
 
 <a id="我该读哪几份文件"></a>
 ## Which files should I read?
@@ -114,3 +124,19 @@ Start with `CONTINUOUS_FILES` for ASC/BLF volumes from one recording: one analys
 Choose `FAST_CONTINUOUS_SESSION` only when every signal input in a formula comes from the current message, each message provides an independently additive contribution, and none of the capabilities above are needed. Here `execution.process_count` limits read/decode/current-message workers and `file_merge` controls file organization. The main process accumulates in the prescribed order; file partial sums cannot replace ordered session accumulation. Separate trials use ordinary batch or fast `FAST_TEMPLATE_TOTAL` according to their analysis requirements; do not split a continuous session into independent trials.
 
 Cancellation of `fast.run` raises `InterruptedError`. A managed memory budget is not a physical-memory limit for the whole process tree.
+
+## Install Chronaxis and its default dependencies
+
+A normal installation includes the runtime dependencies for BLF, ASC, raw-message CSV, DBC decoding, decoded-signal CSV, and memory tasks. These Windows PowerShell commands create an environment and install 0.2.0, matching this guide, from PyPI:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.2.0"
+.\.venv\Scripts\python.exe -m pip check
+```
+
+With the matching wheel, replace `"chronaxis==0.2.0"` with the wheel's actual path. With the matching source tree, run `.\.venv\Scripts\python.exe -m pip install .` from its root containing `pyproject.toml`.
+
+Use the same `.venv\Scripts\python.exe` for subsequent commands; activation is optional. Python 3.12 and 3.13 are allowed. Default CAN dependencies are `python-can==4.6.1`, `cantools>=39.4.3,<46` and `natsort==8.4.0`, constrained by the installed wheel metadata. NumPy requires `>=1.26.3,<2.6` on Python 3.12 and `>=2.1,<2.6` on Python 3.13; jsonschema requires `>=4.25.1,<4.27`. The source `requirements/` directory contains four exact Windows environment snapshots. Allowed ranges do not prove every intermediate or cross-combination was tested. Use the release or wheel requested by the user, and prepare dependency wheels for offline installation. Do not change signals, thresholds or the DBC to fix an installation error.
+
+`dependency_missing` means the environment lacks required CAN dependencies, not that a signal binding is wrong. Reinstall in the same environment using the original method (PyPI, local wheel or source). Even if every signal's metadata is supplied manually and static validation passes, execution still needs the appropriate reading and decoding dependencies.

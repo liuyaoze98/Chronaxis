@@ -38,7 +38,8 @@ def facts(reader):
     """
     return dict(count=reader.count,first_ns=reader.first_ns,last_ns=reader.last_ns,
                 decode_calls=reader.decode_calls,first_order_time=reader.first_order_time,
-                last_order_time=reader._last_selected_time)
+                last_order_time=reader._last_selected_time,
+                anchor_ns=reader.anchor_ns,anchor_fraction=reader.anchor_has_fraction)
 
 
 def read_block(reader):

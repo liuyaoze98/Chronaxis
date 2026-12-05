@@ -29,16 +29,16 @@
   "files": [
     {
       "path": "exports/export-00000000/frames.asc",
-      "bytes": 148,
-      "sha256": "84a593059f148b3ef0249222b7650ec2298c5d6cecfe48a4e844e4e5af28c516"
+      "bytes": 174,
+      "sha256": "db6a3a5fa45bd78cb813300d2fa9a943b54e239d218b3b72c2e162ab1ca44570"
     },
     {
       "path": "exports/export-00000000/manifest.json",
-      "bytes": 544,
-      "sha256": "a4c1519b13a5f1da5359a45c8ba11cd1ec23e02c48230e443cfa5d37d5e88c61",
-      "frames": 3,
+      "bytes": 650,
+      "sha256": "87f87075995a90eb42058a3f9f27ce1b914d87c13958d9568cc8888bb30f4895",
+      "frames": 4,
       "generated": 0,
-      "passthrough": 3,
+      "passthrough": 4,
       "skipped_grid_points": 0,
       "format": "asc",
       "status": "completed"
@@ -46,7 +46,7 @@
     {
       "path": "exports.jsonl",
       "bytes": 259,
-      "sha256": "16948069be0d6c1af7dc283dd915926223533b0bc7630f2b96837220950ffa7d"
+      "sha256": "c4fe87dbdbbf91d05905a6339869836283456b81c588a87d023586c8e53abc4b"
     },
     {
       "path": "会话结果.csv",

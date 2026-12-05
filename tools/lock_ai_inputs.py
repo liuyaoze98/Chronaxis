@@ -44,10 +44,11 @@ def lock(manual, runtime, device):
                   "data/run2.asc","data/run10.asc","data/single.blf"))
     names.update("Docs/AI/en/" + name for name in ("README.md", "workflow.md", "semantics.md", "tasks.json"))
     # 任务后续阅读使用同一手册正文；方向扩展示例也随专题分发。
+    # BUG-AI-005：英文专题asc-time取自text-inputs的ASC日期小节，须同样锁定（两种语言一并锁定，与其他专题一致）。
     names.update("Docs/Current/" + language + topic + ".md"
                  for language in ("", "en/") for topic in ("aggregations", "message-calculations", "expressions", "configuration-language",
                      "results", "examples", "example-results", "fast-energy", "calculations", "continuous-files",
-                     "execution", "inputs"))
+                     "execution", "inputs", "text-inputs"))
     # 结果链接提供同源实际表和解释，不能只用配置文件充当输出。
     names.update("Docs/Current/examples/results/power-statistics-yaml/" + name
                  for name in ("result-summary.json", "事件结果.csv", "会话结果.csv", "窗口结果.csv", "聚合结果.csv"))
@@ -104,6 +105,7 @@ def lock(manual, runtime, device):
                  "Docs/Release/release-notes-0.1.0.dev5.md", "Docs/Release/release-notes-0.1.0.dev5.en.md",
                  "Docs/Release/release-notes-0.1.0.dev6.md", "Docs/Release/release-notes-0.1.0.dev6.en.md",
                  "Docs/Release/release-notes-0.1.0.md", "Docs/Release/release-notes-0.1.0.en.md",
+                 "Docs/Release/release-notes-0.2.0.md", "Docs/Release/release-notes-0.2.0.en.md",
                  "requirements/README.md", "requirements/constraints-windows-py312-min.txt",
                  "requirements/constraints-windows-py312-max.txt", "requirements/constraints-windows-py313-min.txt",
                  "requirements/constraints-windows-py313-max.txt",

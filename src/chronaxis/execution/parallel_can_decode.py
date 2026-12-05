@@ -470,6 +470,19 @@ class ParallelCANDecodeRead:
         """返回本次游标。参数: 无。返回: self。异常: 无。"""
         return self
 
+    def _boundary(self, fact: dict) -> str:
+        """说明文件边界回退及按日期的处理办法。参数: fact为当前文件的已接收事实。返回: str。异常: 无。
+
+        首个日期参照取已接收文件中最靠前且有日期的一份；只组织文字，不改变报错或时间。
+        """
+        from ..sources.asc import ASCSpec
+        from ..sources.file_boundaries import boundary_message
+        item=self.spec.inputs[self._index]
+        first=next((self._facts[i]['anchor_ns'] for i in sorted(self._facts) if self._facts[i]['anchor_ns'] is not None),None)
+        return boundary_message(self._last_order,fact['first_order_time'],
+            relative=type(item) is ASCSpec and item.time_reference=='relative',name=item.path.name,
+            current_anchor=fact['anchor_ns'],first_anchor=first,current_fraction=fact['anchor_fraction'])
+
     def __next__(self):
         """返回按明确归并政策排序的下一记录。参数: 无。返回: DecodedCANRecord。异常: EOF或读取/预算错。
         """
@@ -493,7 +506,7 @@ class ParallelCANDecodeRead:
                     if self._pending_eof:
                         fact=self._facts[self._index]
                         if fact['first_order_time'] is not None and self._last_order is not None and fact['first_order_time']<self._last_order:
-                            raise SourceReadError('CAN文件边界时间回退；请核对时间或显式选择file_merge: time_order')
+                            raise SourceReadError(self._boundary(fact))
                         self._last_order=fact['last_order_time'] if fact['last_order_time'] is not None else self._last_order
                         self._offset+=fact['count'];self._next_task(self._index);self._index+=1
                         self._pending_eof=False
@@ -502,7 +515,7 @@ class ParallelCANDecodeRead:
                         raise StopIteration
                     records,eof,fact,packet=self._block(self._index)
                     if fact['first_order_time'] is not None and self._last_order is not None and fact['first_order_time']<self._last_order:
-                        raise SourceReadError('CAN文件边界时间回退；请核对时间或显式选择file_merge: time_order')
+                        raise SourceReadError(self._boundary(fact))
                     self._records=records;self._position=0;self._pending_eof=eof
                     # 当前块已由父接收额度承担，子侧原额度可构造下一块；二者费用分别预付。
                     packet=None

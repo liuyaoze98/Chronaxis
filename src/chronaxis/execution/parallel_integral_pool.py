@@ -368,7 +368,15 @@ class ParallelIntegralPool:
         from ..sources.can_spec import can_field_from_key
         if (facts['first_order_time'] is not None and self._previous_order is not None
                 and facts['first_order_time']<self._previous_order):
-            raise SourceReadError('CAN文件边界时间回退；请核对时间或显式选择file_merge: time_order')
+            # 说明文字用已接收文件中首个有日期的参照；只影响报错内容。
+            from ..sources.asc import ASCSpec
+            from ..sources.file_boundaries import boundary_message
+            item=self.spec.inputs[index]
+            first=next((self.file_facts[i]['anchor_ns'] for i in sorted(self.file_facts)
+                        if self.file_facts[i]['anchor_ns'] is not None),facts['anchor_ns'])
+            raise SourceReadError(boundary_message(self._previous_order,facts['first_order_time'],
+                relative=type(item) is ASCSpec and item.time_reference=='relative',name=item.path.name,
+                current_anchor=facts['anchor_ns'],first_anchor=first,current_fraction=facts['anchor_fraction']))
         previous=self.file_facts.get(index)
         if previous is not None and (facts['count']<previous['count'] or facts['decode_calls']<previous['decode_calls']):
             raise ControlProtocolError('积分文件计数回退')

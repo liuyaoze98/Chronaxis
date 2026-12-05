@@ -25,9 +25,10 @@ class ManualReviewHTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         """在内存生成阅读专题；输入为主文和已存在附件，不写文件。"""
+        # 与lock_ai_inputs锁定的专题来源一致；text-inputs供英文asc-time专题使用（BUG-AI-005，BUG-AI-007补齐）。
         names = ('aggregations', 'message-calculations', 'expressions', 'continuous-files',
                  'results', 'example-results', 'examples', 'calculations',
-                 'fast-energy', 'configuration-language', 'execution', 'inputs')
+                 'fast-energy', 'configuration-language', 'execution', 'inputs', 'text-inputs')
         sources = {f'Docs/Current/{language}{name}.md':
                    source_bytes(ROOT / f'Docs/Current/{language}{name}.md')
                    for language in ('', 'en/') for name in names}

@@ -45,7 +45,7 @@ CANTextError(path, line_number, reason)
 继承关系：ValueError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/raw_can.py:15`](../../../src/chronaxis/sources/raw_can.py#L15)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:15`](../../../src/chronaxis/sources/raw_can.py#L15)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-CANTextError-__init__"></a>
 ### `CANTextError.__init__`
@@ -72,7 +72,7 @@ CANTextError.__init__(path, line_number, reason)
 
 无；不包含整行私人载荷或隐式记录日志。
 
-源码：[`src/chronaxis/sources/raw_can.py:18`](../../../src/chronaxis/sources/raw_can.py#L18)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:18`](../../../src/chronaxis/sources/raw_can.py#L18)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-RawCANRecord"></a>
 ## `RawCANRecord`
@@ -96,9 +96,10 @@ class RawCANRecord
 |`parser_version`|str|是|无|固定格式版本，不在半途自动切换。|
 |`dlc_code`|int &#124; None|是|无|真正DLC编码；错误帧及未声明长度的远程帧没有该值。|
 |`time_quantized`|bool|否|False|文本比纳秒更细时的实际舍入事实。|
-|`source_time_ns`|int &#124; None|否|None|显式平移前的精确时间；手工旧构造省略时与time_ns相同。|
+|`source_time_ns`|int &#124; None|否|None|只在保留原帧时提供，手工旧构造省略时与time_ns相同。|
+|`clock_anchor_ns`|int &#124; None|否|None|有日期时该记录所属的日期参照（ASC的date/触发块日期、BLF文件头或逐文件start）；None表示没有日期。|
 
-源码：[`src/chronaxis/sources/raw_can.py:30`](../../../src/chronaxis/sources/raw_can.py#L30)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:30`](../../../src/chronaxis/sources/raw_can.py#L30)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-RawCANRecord-__post_init__"></a>
 ### `RawCANRecord.__post_init__`
@@ -131,7 +132,7 @@ RawCANRecord.__post_init__()
 - `ValueError`：文本CAN记录需要时间原文、版本和量化标志。
 - `ValueError`：DLC编码需0到15或None。
 
-源码：[`src/chronaxis/sources/raw_can.py:44`](../../../src/chronaxis/sources/raw_can.py#L44)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:48`](../../../src/chronaxis/sources/raw_can.py#L48)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_raw_record_from_validated_fields"></a>
 ## `_raw_record_from_validated_fields`
@@ -139,7 +140,7 @@ RawCANRecord.__post_init__()
 供已核验字段的文本读取器构造记录，不重复__post_init__检查。
 
 ```python
-_raw_record_from_validated_fields(frame, time_ns, path, line_number, sequence, raw_time, parser_version, dlc_code, time_quantized=False, source_time_ns=None)
+_raw_record_from_validated_fields(frame, time_ns, path, line_number, sequence, raw_time, parser_version, dlc_code, time_quantized=False, source_time_ns=None, clock_anchor_ns: int | None=None)
 ```
 
 ### 参数
@@ -156,6 +157,7 @@ _raw_record_from_validated_fields(frame, time_ns, path, line_number, sequence, r
 |`dlc_code`|int &#124; None|是|无|位置或关键字。真实DLC编码，已核验为0至15的整数或None；错误帧及未声明长度的远程帧可以没有此值，不等同于负载字节数。|
 |`time_quantized`|bool|否|False|位置或关键字。已核验的bool，记录文本时间精度细于纳秒时是否实际发生舍入；默认False，不据此重新舍入时间。|
 |`source_time_ns`|int &#124; None|否|None|位置或关键字。可选的显式平移前int64纳秒时间；None表示未单独提供，调用方按同一记录的time_ns处理。本函数直接保存，不补造另一套时间。|
+|`clock_anchor_ns`|int &#124; None|否|None|位置或关键字。clock_anchor_ns为日期参照，只随导出时钟提供，None表示没有日期。|
 
 ### 返回说明
 
@@ -164,5 +166,6 @@ _raw_record_from_validated_fields(frame, time_ns, path, line_number, sequence, r
 ### 异常说明
 
 仅分配错误。
+日期参照缺省时不写实例字段，沿用类默认None，不为不导出的普通读取增加逐条开销。
 
-源码：[`src/chronaxis/sources/raw_can.py:65`](../../../src/chronaxis/sources/raw_can.py#L65)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:74`](../../../src/chronaxis/sources/raw_can.py#L74)（行号对应 Chronaxis 0.2.0 源码）。

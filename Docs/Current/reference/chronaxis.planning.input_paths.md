@@ -26,7 +26,7 @@
 ```python
 from glob import iglob
 from pathlib import Path
-from .checks import PlanValidationError, absolute_path, array_at, coordinate_at, object_at, text_at
+from .checks import PlanValidationError, absolute_path, array_at, coordinate_at, local_datetime_at, object_at, text_at
 ```
 
 </details>
@@ -54,7 +54,7 @@ natural_path_key(path)
 
 无主动异常；不访问文件系统。
 
-源码：[`src/chronaxis/planning/input_paths.py:21`](../../../src/chronaxis/planning/input_paths.py#L21)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:21`](../../../src/chronaxis/planning/input_paths.py#L21)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-expand_source_files"></a>
 ## `expand_source_files`
@@ -62,7 +62,7 @@ natural_path_key(path)
 按声明展开来源路径；目录只取该来源支持的格式。
 
 ```python
-expand_source_files(raw, base, where)
+expand_source_files(raw, base, where, *, with_starts=False)
 ```
 
 ### 参数
@@ -72,21 +72,22 @@ expand_source_files(raw, base, where)
 |`raw`|dict|是|无|位置或关键字。含path或paths且二者互斥的来源声明，支持目录、通配符及文件offset。|
 |`base`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。输入相对路径的声明目录。|
 |`where`|str|是|无|位置或关键字。来源在配置中的字段位置。|
+|`with_starts`|bool|否|False|仅关键字。with_starts为True时接受     ASC/BLF文件项的start（文件记录开始的当地时刻）并一起返回。|
 
 ### 返回说明
 
-(绝对Path元组, 可选逐文件偏移字符串元组)。
+(绝对Path元组, 可选逐文件偏移字符串元组)；with_starts时再加可选逐文件开始纳秒元组。
 
 ### 异常说明
 
-PlanValidationError表示缺项、空匹配或超限；
+PlanValidationError表示缺项、空匹配、超限或不支持的start；
     OSError由目录读取产生并转换为带配置位置的错误。
 
 ### 副作用说明
 
 仅目录/通配符声明枚举文件名；明确文件不stat、不读数据内容。
 
-源码：[`src/chronaxis/planning/input_paths.py:34`](../../../src/chronaxis/planning/input_paths.py#L34)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:34`](../../../src/chronaxis/planning/input_paths.py#L34)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-expand_input_paths"></a>
 ## `expand_input_paths`
@@ -113,7 +114,7 @@ Path元组。
 
 与expand_source_files一致；目录扫描只执行一次。
 
-源码：[`src/chronaxis/planning/input_paths.py:101`](../../../src/chronaxis/planning/input_paths.py#L101)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:115`](../../../src/chronaxis/planning/input_paths.py#L115)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-source_path_fields"></a>
 ## `source_path_fields`
@@ -139,4 +140,4 @@ source_path_fields(source, where='$.sources')
 
 PlanValidationError为错误结构。不扫描目录，不改变offset或其他元数据。
 
-源码：[`src/chronaxis/planning/input_paths.py:110`](../../../src/chronaxis/planning/input_paths.py#L110)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:124`](../../../src/chronaxis/planning/input_paths.py#L124)（行号对应 Chronaxis 0.2.0 源码）。

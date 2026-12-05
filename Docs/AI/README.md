@@ -6,6 +6,32 @@
 
 先向AI提供本README和[资料版本信息](../Current/documentation.json)，再按需提供示例、接口或字段说明。未另行注明的相对命令以本README所在目录为起点；已安装环境使用下方工作目录示例；配置内部的ASC、DBC路径相对配置文件所在目录。运行分析需要安装匹配版本的Chronaxis，可用 `python -c "from importlib.metadata import version; print(version('chronaxis'))"` 核对。安装包已经附带普通指南文件，`python -m chronaxis guide`只显示中文README的路径，`--language en`选择英文，不写入或解压资料。安装包同时附带完整的Markdown用户手册，`python -m chronaxis manual`显示其首页路径。源码指南同样直接阅读。资料版本与合成示例不代表私人日志已通过验证。
 
+## 先看这一节：做法与必须遵守的规则
+
+**做法。** 在已安装环境中依次执行：
+
+1. 找任务：`$guide = Split-Path (python -m chronaxis guide)`，再运行 `python "$guide/lookup.py" task <关键词>`（如“持续”“逐报文”“批量”“导出”），打开返回的`example`完整配置照着改；返回记录有`references`时先读。
+2. 写配置并检查：`python -m chronaxis validate 配置.yaml --format json`。报错给出字段位置和修正提示，只改报错指出的地方。
+3. 运行：`python -m chronaxis run 配置.yaml --output 结果目录`，再按下面的“读结果”核对。
+
+**必须遵守。**
+
+- 保留用户给出的信号、阈值、比较符（`>`与`>=`不同）、持续时长、积分起点和单位；逐项对照见[从输入到结果](workflow.md)。
+- 缺少会改变结果的事实时，指出缺什么并询问，不要猜。例如DBC没有取值表时，不能根据电流正负等数据规律推断哪个状态值表示“充电”。
+- 报错只修对应原因；不修改、移动或重写输入文件。
+
+**时间与日期。**
+
+- 默认`relative`：时间从文件的记录起点算起。同一次记录的多个带日期分卷各自从0计时，读取会报“时间回退”，报错按日期给出建议的`offset`；把它写进对应文件项，例如`paths: [a.asc, {path: b.asc, offset: 150s}]`，或改用`absolute`。
+- `time_type: absolute`时，ASC日期行和BLF文件头都是不带时区的当地时间，必须写`time.timezone`（如`'+08:00'`）。结果表中的时刻是自1970年起的UTC秒数，按用户要求换算回当地时间再报告。
+- 文件没有日期或日期写错时，在文件项写`start`。原帧导出自动写回原记录的日期和时间；来源带日期时不要填`capture_date`。
+
+**读结果。**
+
+- 结果文件名带本次时间后缀；从终端返回JSON的`manifest`找到本次文件。
+- 引用规则的计算每个事件一行；要总量时把各行相加，并说明总量是相加得到的。
+- 先看每项的“状态”和“说明”列。空值表示没有可计算的数据，不等于0；没有事件也不等于能量为0。
+
 ## 在已安装环境中直接使用
 
 从自己的工作目录执行下列PowerShell命令。它直接读取安装目录的指南和示例，结果写到当前工作目录，不复制或修改安装资料：
@@ -17,22 +43,6 @@ python "$guide/run_analysis.py" "$guide/examples/conditional-energy.yaml" result
 ```
 
 下文的相对命令展示源码/独立指南目录用法；在安装环境执行时，也可像上面一样使用完整输入路径和自己的输出目录。
-
-## 安装Chronaxis及默认运行依赖
-
-普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.1.0：
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.1.0"
-.\.venv\Scripts\python.exe -m pip check
-```
-
-已有同版 wheel 时，把安装命令中的 `"chronaxis==0.1.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
-
-在后续命令中用同一个 `.venv\Scripts\python.exe`；无需激活环境。Python支持3.12和3.13。默认CAN依赖为 `python-can==4.6.1`、`cantools>=39.4.3,<46`、`natsort==8.4.0`，以所安装wheel的元数据为准。NumPy在Python3.12要求 `>=1.26.3,<2.6`，在Python3.13要求 `>=2.1,<2.6`；jsonschema要求 `>=4.25.1,<4.27`。源码 `requirements/` 保存四个Windows精确环境快照；允许范围不代表所有中间版本及交叉组合都经过测试。按用户指定的发布版本或wheel安装，离线安装须事先备齐依赖；不要为解决安装错误更改信号、阈值或DBC。
-
-`dependency_missing` 表示运行环境缺少 CAN 依赖，不是信号绑定内容错误；在同一环境中按原安装方式重新安装（PyPI、本地 wheel 或源码）即可修复。即使全部信号元数据已经手填、静态校验通过，实际运行仍需要相应读取/解码依赖。
 
 ## 我该读哪几份文件？
 
@@ -111,3 +121,19 @@ python run_analysis.py ../Current/examples/conditional-energy.yaml result-energy
 只有公式的全部信号输入都来自当前报文、每条报文独立产生可累计贡献，且不需要上述能力时，才选择 `FAST_CONTINUOUS_SESSION`。此时 `execution.process_count` 控制读取、解码及同帧求值的工作进程上限，`file_merge` 控制文件组织顺序；主进程按规定顺序累计，不能用每文件部分和替代。多个独立试验按各自分析能力选择普通 batch 或 fast 的 `FAST_TEMPLATE_TOTAL`，不拆开连续会话。
 
 `fast.run` 取消时抛出 `InterruptedError`。受管理预算不是整个进程树的物理内存上限。
+
+## 安装Chronaxis及默认运行依赖
+
+普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.2.0：
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.2.0"
+.\.venv\Scripts\python.exe -m pip check
+```
+
+已有同版 wheel 时，把安装命令中的 `"chronaxis==0.2.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
+
+在后续命令中用同一个 `.venv\Scripts\python.exe`；无需激活环境。Python支持3.12和3.13。默认CAN依赖为 `python-can==4.6.1`、`cantools>=39.4.3,<46`、`natsort==8.4.0`，以所安装wheel的元数据为准。NumPy在Python3.12要求 `>=1.26.3,<2.6`，在Python3.13要求 `>=2.1,<2.6`；jsonschema要求 `>=4.25.1,<4.27`。源码 `requirements/` 保存四个Windows精确环境快照；允许范围不代表所有中间版本及交叉组合都经过测试。按用户指定的发布版本或wheel安装，离线安装须事先备齐依赖；不要为解决安装错误更改信号、阈值或DBC。
+
+`dependency_missing` 表示运行环境缺少 CAN 依赖，不是信号绑定内容错误；在同一环境中按原安装方式重新安装（PyPI、本地 wheel 或源码）即可修复。即使全部信号元数据已经手填、静态校验通过，实际运行仍需要相应读取/解码依赖。

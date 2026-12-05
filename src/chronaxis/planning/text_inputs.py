@@ -16,7 +16,7 @@ from ..sources.raw_csv_layout import CANCSVLayout
 from ..sources.text_can_spec import CANTextSpec
 from ..timebase.conversion import checked_add_ns
 from .checks import (PlanValidationError,absolute_path,array_at,canonical,choice_at,coordinate_at,
-    duration_at,metadata_at,model_at,object_at,text_at,timezone_at)
+    duration_at,fixed_zone_minutes,metadata_at,model_at,object_at,text_at,timezone_at)
 
 
 def parse_text_source(raw,base,path):
@@ -24,7 +24,7 @@ def parse_text_source(raw,base,path):
     返回: SourcePlan。异常: PlanValidationError定位配置问题；不发生原始输入I/O。
     """
     from .models import SourcePlan
-    raw=object_at(raw,path,('name','source_type','time','dbc_by_channel'),('path','paths','parser','offsets','metadata','input_check','file_merge') + (('reader_options',)))
+    raw=object_at(raw,path,('name','source_type','time','dbc_by_channel'),('path','paths','parser','offsets','starts','metadata','input_check','file_merge') + (('reader_options',)))
     source_type=choice_at(raw['source_type'],('can_asc','asc_or_blf','raw_can_csv'),path+'.source_type')
     name=text_at(raw['name'],path+'.name',identifier=True)
     clock=object_at(raw['time'],path+'.time',('time_type','unit'),('origin','offset','timezone'))
@@ -41,13 +41,7 @@ def parse_text_source(raw,base,path):
         origin=None; clock_id='utc'
     timebase=model_at(TimebaseSpec,path+'.time',clock_id,TimeType(time_type),origin)
     offset=coordinate_at(clock.get('offset','0s'),path+'.time.offset')
-    zone=None
-    if 'timezone' in clock:
-        tz=timezone_at(clock['timezone'],path+'.time.timezone')
-        delta=None if tz is None else tz.utcoffset(None)
-        if delta is None or delta.total_seconds()%60:
-            raise PlanValidationError(path+'.time.timezone','此原始报文读取器需要固定时区：UTC或±HH:MM')
-        zone=int(delta.total_seconds()//60)
+    zone=fixed_zone_minutes(clock['timezone'],path+'.time.timezone') if 'timezone' in clock else None
     if ('path' in raw)==('paths' in raw):
         raise PlanValidationError(path,'path和paths必须且只能提供一种')
     names=[raw['path']] if 'path' in raw else array_at(raw['paths'],path+'.paths')
@@ -59,8 +53,12 @@ def parse_text_source(raw,base,path):
     offsets=array_at(raw.get('offsets',['0s']*len(paths)),path+'.offsets')
     if len(offsets)!=len(paths):
         raise PlanValidationError(path+'.offsets','逐文件偏移数量必须与paths相同')
-    shifted=tuple(model_at(checked_add_ns,f'{path}.offsets[{i}]',offset,coordinate_at(value,f'{path}.offsets[{i}]'))
-        for i,value in enumerate(offsets))
+    # 逐文件偏移单独保留：没有日期的文件导出时用它接续；分析平移为来源偏移与逐文件偏移之和。
+    file_shifts=tuple(coordinate_at(value,f'{path}.offsets[{i}]') for i,value in enumerate(offsets))
+    shifted=tuple(model_at(checked_add_ns,f'{path}.offsets[{i}]',offset,value) for i,value in enumerate(file_shifts))
+    starts=raw.get('starts',[None]*len(paths))
+    if len(starts)!=len(paths):
+        raise PlanValidationError(path+'.paths','逐文件start数量必须与文件相同')
     dbc=raw['dbc_by_channel']
     if type(dbc) is not dict or len(dbc)!=1:
         raise PlanValidationError(path+'.dbc_by_channel','当前文本CAN需要一个明确通道到DBC路径')
@@ -70,13 +68,19 @@ def parse_text_source(raw,base,path):
     dbc_path=absolute_path(dbc[channel],base,path+'.dbc_by_channel.'+channel)
     parser=raw.get('parser',{})
     if source_type in ('can_asc','asc_or_blf'):
-        parser=object_at(parser,path+'.parser',(),('version','encoding'))
+        parser=object_at(parser,path+'.parser',(),('version','encoding','trigger_block_time'))
         if unit!='s':
             raise PlanValidationError(path+'.time.unit','ASC原文字以秒表示')
-        inputs=tuple(model_at(BLFSpec,path+'.parser',p,shift) if source_type=='asc_or_blf' and p.suffix.lower()=='.blf' else
+        blf=tuple(source_type=='asc_or_blf' and p.suffix.lower()=='.blf' for p in paths)
+        # BLF文件头与ASC日期行一样是不带时区的当地时间；absolute时两者都必须知道时区。
+        if time_type=='absolute' and any(blf) and zone is None:
+            from .inputs import BLF_ZONE_REQUIRED
+            raise PlanValidationError(path+'.time.timezone',BLF_ZONE_REQUIRED,'missing_field')
+        block=choice_at(parser.get('trigger_block_time','auto'),('auto','measurement','block'),path+'.parser.trigger_block_time')
+        inputs=tuple(model_at(BLFSpec,path+'.parser',p,shift,zone if time_type=='absolute' else None,file_shift,start) if is_blf else
             model_at(ASCSpec,path+'.parser',p,parser.get('version','vector-asc-v1'),
-            parser.get('encoding','utf-8-sig'),'epoch' if time_type=='absolute' else 'relative',zone,shift)
-            for p,shift in zip(paths,shifted))
+            parser.get('encoding','utf-8-sig'),'epoch' if time_type=='absolute' else 'relative',zone,shift,file_shift,start,block)
+            for p,shift,file_shift,start,is_blf in zip(paths,shifted,file_shifts,starts,blf))
     else:
         parser=object_at(parser,path+'.parser',('layout','time_format'),
             ('id_base','length_base','channel_origin','payload_style','rollover_min_drop'))

@@ -55,8 +55,8 @@ class SessionProcessRuntimeTests(unittest.TestCase):
                 minimum_duration='1s',duration_comparison='>=')],
             calculations=[dict(name='energy',operation='integral',expr='power',unit='J')],outputs=dict(tables='jsonl'))
         if raw_frames:
-            raw['outputs']['can_frames']=dict(source='bus',format='blf',scope='session',
-                capture_date='2023-11-14',timezone='UTC')
+            # BLF文件头已带日期，导出写回记录时钟；不再叠加capture_date（FIX-TIME-01 D1）。
+            raw['outputs']['can_frames']=dict(source='bus',format='blf',scope='session')
             if raw_frames=='grid':
                 raw['outputs']['can_frames']['resampling']=dict(period='500ms',max_gap='2s',
                     messages=[dict(frame_id=256,continuous=['Power'])])

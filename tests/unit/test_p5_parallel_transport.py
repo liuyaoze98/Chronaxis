@@ -41,7 +41,7 @@ def fixture_facts():
     """返回独立有限事实。参数: 无。返回: dict。异常: 无。"""
     return dict(count=3,first_ns=0,last_ns=2000000000,decode_calls=3,
         first_order_time=Decimal('0'),last_order_time=Decimal('2.000000000000000001'),compatibility_fields=(),
-        frame_identity=None)
+        frame_identity=None,anchor_ns=1792735540000000000,anchor_fraction=False)
 
 
 class _ByteEndpoint:
@@ -99,7 +99,8 @@ def _fault_worker(control,data,mode):
                     control.send(('error',index,0,'compute','ValueError','数值结构错误'))
                     continue
                 facts=dict(count=0,first_ns=None,last_ns=None,decode_calls=0,
-                    first_order_time=None,last_order_time=None,compatibility_fields=(),frame_identity=None)
+                    first_order_time=None,last_order_time=None,compatibility_fields=(),frame_identity=None,
+                    anchor_ns=None,anchor_fraction=False)
                 encoded=encode_packet(index,0,(FileIntegralTail(None,False),),True,facts)
                 if mode=='pipe':encoded=b'x'*524288
                 control.send(('block',index+1 if mode=='protocol' else index,0,len(encoded),0.0))
@@ -466,7 +467,7 @@ class P5ParallelTransportTests(unittest.TestCase):
         field=LegacyCANField(0,'Power',256,False,True)
         terms=SimpleNamespace(compatibility_fields={field:False},frame_identity=(False,False))
         reader=SimpleNamespace(count=1,first_ns=0,last_ns=0,decode_calls=1,
-            first_order_time=Decimal('0'),_last_selected_time=Decimal('0'))
+            first_order_time=Decimal('0'),_last_selected_time=Decimal('0'),anchor_ns=None,anchor_has_fraction=False)
         cache={};first=_facts(reader,terms,cache)
         for _ in range(128):self.assertIs(_facts(reader,terms,cache)['compatibility_fields'],first['compatibility_fields'])
 

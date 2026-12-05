@@ -25,6 +25,7 @@ from ..legacy.worker import _field_metadata
 from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..results.errors import ResultClosedError
 from .asc import ASCSpec, ASCRead
+from .file_boundaries import boundary_message
 from .blf import BLFSpec, BLFRead, _UntimedBLFRecord
 from .raw_csv import CANCSVRead
 from .raw_can import RawCANRecord, CANTextError
@@ -162,6 +163,9 @@ class CANTextDecodeRead:
             raise ValueError('完整输入检查不能限制时间顺序检查范围')
         self._time_frame_ids = None if time_frame_ids is None else frozenset(time_frame_ids)
         self._last_selected_time = None
+        # 首个取得日期参照的文件及其日期；分卷交界回退时据此给出按日期的处理建议。
+        self.anchor_ns = None
+        self.anchor_has_fraction = False
         parsed = tuple((item,can_field_from_key(item.field)) for item in signals)
         if any(field.channel != spec.channel for _,field in parsed):
             raise ValueError('文本CAN字段通道与来源声明不一致')
@@ -390,7 +394,8 @@ class CANTextDecodeRead:
                             **({'flag_resolver':self._binding_resolver.missing_flags,
                                 'selected_ids':self._selected_ids} if factory is CANCSVRead else
                                {'time_selector':self._time_selected if self._time_frame_ids is not None else None,
-                                'previous_exact_time':self._last_selected_time} if factory is ASCRead else
+                                'previous_exact_time':self._last_selected_time,
+                                'first_anchor_ns':self.anchor_ns} if factory is ASCRead else
                                {'emit_frame_ids':self._emit_frame_ids,'channel':None if self._serial_blf_policy is not None else self.spec.channel,
                                 'binary_time':self._serial_blf_policy is not None,
                                 'previous_order_ns':int(self._last_selected_time.scaleb(9)) if self._serial_blf_policy is not None and self._last_selected_time is not None else None,
@@ -427,6 +432,9 @@ class CANTextDecodeRead:
                     self.last_ns = raw.time_ns if self.last_ns is None else max(self.last_ns,raw.time_ns)
                 self.count = self._completed_count + self._raw.count
                 self._blf_observation()
+                # 首个取得日期参照的文件即为分卷建议的基准；并行时每个工作读取器只处理一个文件。
+                if self.anchor_ns is None and getattr(self._raw,'anchor_ns',None) is not None:
+                    self.anchor_ns,self.anchor_has_fraction = self._raw.anchor_ns,self._raw.anchor_has_fraction
                 if not self._time_selected(raw.frame):
                     continue
                 # ASC只借当前比较点，避免跨文件舍入为同一ns后漏掉精确回退。
@@ -434,7 +442,10 @@ class CANTextDecodeRead:
                 current_time = (self._raw.last_exact_time if isinstance(self._raw, ASCRead)
                                 else None if raw.time_ns is None else Decimal(f'{raw.time_ns}e-9'))
                 if current_time is not None and self._last_selected_time is not None and current_time < self._last_selected_time:
-                    raise CANTextError(raw.path,raw.line_number,'连续文件时间回退，需显式对齐起点')
+                    raise CANTextError(raw.path,raw.line_number,boundary_message(self._last_selected_time,current_time,
+                        relative=isinstance(self._raw,ASCRead) and self._raw.spec.time_reference=='relative',name=raw.path.name,
+                        current_anchor=getattr(self._raw,'anchor_ns',None),first_anchor=self.anchor_ns,
+                        current_fraction=getattr(self._raw,'anchor_has_fraction',False)))
                 self._last_selected_time = current_time
                 if self.first_order_time is None:
                     self.first_order_time = current_time

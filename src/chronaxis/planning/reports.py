@@ -121,9 +121,10 @@ def _can_source_available(source) -> bool:
     副作用: 只查有限模型字段，不打开输入、DBC、writer或重建原始配置。
     """
     config = source.config
+    # 纯BLF只在absolute时带文件头时区；文字声明与模型中的时区分钟必须同时存在或同时缺省。
     return (source.source_type == 'can_blf' and isinstance(config, LegacyCANSpec)
         and config.name == source.name and config.legacy_profile == PROFILE_ID and config.unit == 's'
-        and source.time_unit == 's' and source.timezone_text is None)
+        and source.time_unit == 's' and (source.timezone_text is None) == (config.timezone_offset_minutes is None))
 
 
 def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
@@ -158,7 +159,7 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
         elif source.source_type == 'can_blf':
             # typed替换也不能跳过本profile的时间/名称能力限制；不重新读取或解析DBC。
             if not _can_source_available(source):
-                errors.append(f'{source.name}：CAN只支持固定单BLF profile与无timezone的原秒时间')
+                errors.append(f'{source.name}：CAN只支持固定单BLF profile与原秒时间，时区只在absolute时声明')
         elif source.source_type in ('can_asc','asc_or_blf','raw_can_csv') and (source.config.source_type!=source.source_type or source.config.name!=source.name):
             errors.append(f'{source.name}：文本CAN种类或名称与实际声明不符')
     source_map = {source.name: source for source in plan.sources}

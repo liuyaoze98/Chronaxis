@@ -89,7 +89,8 @@ class ConfigurationMixedCANTests(unittest.TestCase):
     def test_explicit_trace_and_raw_export_keep_binary_position(self):
         """请求追溯时保留BLF记录序号，不伪造物理行；原帧可经共同出口导出。"""
         self.raw['diagnostics']={'trace':True,'integrity':True}
-        self.raw['outputs']={'can_frames':{'format':'asc','output_offset':'-1700000000s'}}
+        # ASC无日期行、行首是自1970年起秒数，BLF文件头带日期；epoch声明两者同一记录时钟轴后一起写出。
+        self.raw['outputs']={'can_frames':{'format':'asc','output_offset':'-1700000000s','source_time_reference':'epoch'}}
         with AnalysisRunner().run(AnalysisPlan.from_dict(self.raw),work_dir=self.root/'trace') as result:
             self.assertEqual(next(result.iter_calculations()).value,4.)
             rows=tuple(result.iter_input_trace())

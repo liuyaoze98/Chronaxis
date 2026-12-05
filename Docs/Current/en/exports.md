@@ -36,7 +36,7 @@ BLF, ASC, and raw-message CSV frame exports all use `outputs.can_frames`.
 
 | `scope` value | Effect | Supported exports |
 |---|---|---|
-| Omitted or `session` | Export the session range. | Signal CSV and CAN frames |
+| Omitted or `session` | Export the session range; CAN original frames are exported up to and including the last record, unless an explicit `dataset.domain` ends no later than it. | Signal CSV and CAN frames |
 | `{window: context}` | Export segments from the window named `context`. | Signal CSV and CAN frames |
 | `{windows: all}` | Export segments from every window. | CAN frames only |
 

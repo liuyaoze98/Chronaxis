@@ -41,7 +41,7 @@ def facts(identity=None, compatibility=()):
     """返回一份独立的组点事实。参数: 帧型及兼容字段tuple。返回: dict。异常: 无。"""
     return dict(count=7, first_ns=0, last_ns=2000000000, decode_calls=5, first_order_time=Decimal('0'),
                 last_order_time=Decimal('2.000000000000000001'), compatibility_fields=compatibility,
-                frame_identity=identity)
+                frame_identity=identity, anchor_ns=-(2**63), anchor_fraction=False)
 
 
 def single(time, values):

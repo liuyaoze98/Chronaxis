@@ -2,13 +2,18 @@
 
 只保留当前报文，DBC由混合来源共用一次。账本计入本层对象；第三方解压器内部
 分配与原BLF路径一样不代表硬RSS上限。不扫描文件、不补日期、不改原帧字段。
+BLF没有公开规范：文件头起点是不带时区的日期时间（Windows SYSTEMTIME，到毫秒），对象时间为
+相对它的偏移。python-can按UTC数值换算文件头，得到的秒数即“记录时钟”；声明时区后，absolute
+分析时间为记录时钟减时区。文件头无效时读取库返回0，视为没有日期。
 """
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 from ..legacy.worker import _frame
 from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..timebase.conversion import convert_time, checked_add_ns, require_int64_ns
+from .file_boundaries import boundary_message
 from .raw_can import RawCANRecord, CANTextError
 
 
@@ -16,13 +21,22 @@ from .raw_can import RawCANRecord, CANTextError
 class BLFSpec:
     """单文件BLF声明；offset_ns仅平移分析坐标，原timestamp不改。"""
     path: Path
-    offset_ns: int = 0
+    offset_ns: int = 0  # 分析平移（来源与逐文件偏移之和）。
+    timezone_offset_minutes: int | None = None  # absolute时文件头所用时区；relative为None。
+    file_offset_ns: int = 0  # offset_ns中逐文件的部分；没有日期的文件导出时用它接续。
+    start_ns: int | None = None  # 显式记录开始时刻（不带时区的当地时间纳秒），替代文件头日期。
 
     def __post_init__(self):
-        """核对静态路径与偏移，不打开输入。失败抛类型或范围错误。"""
+        """核对静态路径、偏移、时区与开始时刻，不打开输入。失败抛类型或范围错误。"""
         if not isinstance(self.path, Path) or self.path.suffix.lower() != '.blf':
             raise ValueError('BLFSpec需要.blf文件Path')
-        require_int64_ns(self.offset_ns)
+        for value in (self.offset_ns, self.file_offset_ns) + (() if self.start_ns is None else (self.start_ns,)):
+            if type(value) is not int:
+                raise TypeError('BLF偏移与开始时刻需要整数纳秒')
+            require_int64_ns(value)
+        zone = self.timezone_offset_minutes
+        if zone is not None and (type(zone) is not int or not -1439 <= zone <= 1439):
+            raise ValueError('BLF时区偏移需-1439到1439整数分钟')
 
 
 class BLFRead:
@@ -62,6 +76,9 @@ class BLFRead:
             from ..execution.can_batch_reader import _float_seconds_ns
             self._convert_float=_float_seconds_ns
         self._file = self._reader = self._iterator = None
+        # 日期参照与平移在打开文件头后确定；构造失败时保持没有日期的初值。
+        self.anchor_ns, self.anchor_has_fraction = None, False
+        self.time_shift_ns, self._export_delta = spec.offset_ns, spec.file_offset_ns
         self._fixed_cost = self._held_cost = 0
         self._closed = False
         self.count = 0
@@ -76,9 +93,57 @@ class BLFRead:
             self._file = spec.path.open('rb')
             self._reader = can.BLFReader(self._file)
             self._iterator = iter(self._reader)
+            self._configure_clock()
         except BaseException as error:
             _cleanup_owner(self,error,'blf_read_cleanup_owner','混合来源BLF构造')
             raise
+
+    def _configure_clock(self) -> None:
+        """按文件头确定记录时钟、日期参照及分析平移。参数: 无。返回: None。
+
+        异常: CANTextError为absolute读取但文件头没有有效日期且未写start；int64越界。
+        记录时钟=读取库秒数+文件内固定差值（写start时把文件头换成start）；absolute分析再减时区，
+        relative分析保持原读取库秒数加offset，不因start改变。
+        """
+        # 读取库对无效文件头返回0，未提供该属性的替身读取器同样视为没有日期。
+        start = getattr(self._reader, 'start_timestamp', 0)
+        # converted与逐帧使用同一浮点换算；exact按文件头本身的毫秒精度取得，避免日期参照带浮点尾数。
+        converted = convert_time(start, 's').time_ns if start else None
+        exact = round(start * 1000) * 10**6 if start else None
+        spec = self.spec
+        if spec.start_ns is not None:
+            calendar = spec.start_ns - (0 if converted is None else converted)
+            self.anchor_ns = spec.start_ns
+        else:
+            calendar = 0
+            self.anchor_ns = exact
+        if spec.timezone_offset_minutes is not None and self.anchor_ns is None:
+            raise CANTextError(spec.path, None, 'BLF文件头没有有效日期，不能按absolute读取；可在paths项为该文件写start给出开始时刻')
+        self.anchor_has_fraction = self.anchor_ns is not None and self.anchor_ns % 10**9 != 0
+        # 分析平移：absolute=offset+start平移-时区；relative沿用offset。
+        shift = spec.offset_ns
+        if spec.timezone_offset_minutes is not None:
+            shift += calendar - spec.timezone_offset_minutes * 60 * 10**9
+        self.time_shift_ns = require_int64_ns(shift)
+        # 导出差值在文件内固定：有start时为start平移；有文件头时把浮点换算的起点校正到毫秒精确值，
+        # 首帧行时间因此为0；没有日期时加逐文件偏移把分卷接起来。
+        if spec.start_ns is not None:
+            self._export_delta = calendar
+        elif exact is not None:
+            self._export_delta = exact - converted
+        else:
+            self._export_delta = spec.file_offset_ns
+
+    def _boundary_error(self, sequence: int, mapped: int) -> CANTextError:
+        """组织投影路径上的时间回退错误。参数: sequence为本文件内的原序号；mapped为当前记录的分析纳秒。返回: CANTextError。异常: 无。
+
+        本文件首个检查时刻早于上一文件结尾时按分卷交界说明，否则沿用原记录回退文字。
+        """
+        if self.first_order_ns is None:
+            return CANTextError(self.spec.path, None, boundary_message(Decimal(f'{self.last_order_ns}e-9'),
+                Decimal(f'{mapped}e-9'), relative=False, name=self.spec.path.name, current_anchor=self.anchor_ns,
+                first_anchor=self.anchor_ns, current_fraction=self.anchor_has_fraction))
+        return CANTextError(self.spec.path, None, f'原记录{sequence}时间回退')
 
     @property
     def closed(self):
@@ -118,12 +183,12 @@ class BLFRead:
                     if self._time_scope=='selected' and not selected:
                         continue
                     raw_ns,quantized=self._convert_float(message.timestamp)
-                    mapped=checked_add_ns(raw_ns,self.spec.offset_ns)
+                    mapped=checked_add_ns(raw_ns,self.time_shift_ns)
                     self.first_ns=mapped if self.first_ns is None else min(self.first_ns,mapped)
                     self.last_ns=mapped if self.last_ns is None else max(self.last_ns,mapped)
                     if self._time_check_all or selected:
                         if self.last_order_ns is not None and mapped<self.last_order_ns:
-                            raise CANTextError(self.spec.path,None,f'原记录{sequence}时间回退')
+                            raise self._boundary_error(sequence,mapped)
                         if self.first_order_ns is None:
                             self.first_order_ns=mapped
                         self.last_order_ns=mapped
@@ -138,11 +203,14 @@ class BLFRead:
                     else:
                         timestamp = convert_time(frame.timestamp,'s')
                         raw_ns,quantized=timestamp.time_ns,timestamp.quantized
-                    mapped=checked_add_ns(raw_ns,self.spec.offset_ns)
+                    mapped=checked_add_ns(raw_ns,self.time_shift_ns)
                 # BLF远程帧已由读取库给出请求长度；保留明确的0，不能当作ASC省略DLC。
                 remote_dlc = frame.dlc if frame.is_remote_frame else None
+                # 导出时钟：有日期时为记录时钟（读取库秒数加日历平移），否则加逐文件偏移；只在保留原帧时提供。
+                if not self._retain_source_time:
+                    return RawCANRecord(frame,mapped,self.spec.path,None,sequence,None,'blf-v1',remote_dlc,quantized)
                 return RawCANRecord(frame,mapped,self.spec.path,None,sequence,None,'blf-v1',remote_dlc,
-                    quantized,raw_ns if self._retain_source_time else None)
+                    quantized,checked_add_ns(raw_ns,self._export_delta),self.anchor_ns)
         except StopIteration:
             self.close()
             raise

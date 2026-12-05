@@ -117,7 +117,8 @@ def verify_review_task(manifest_path, task):
         directory = manifest_path.parent / exports['directory'] / entry['directory']
         exported_manifest = directory / 'manifest.json'
         detail = json.loads(exported_manifest.read_bytes())
-        assert detail['status'] == 'completed' and detail['format'] == 'asc' and detail['frames'] == 3, detail
+        # 整会话导出包含最后一条记录（FIX-TIME-01决定2）：joint.asc在0、1、2、3秒共4帧。
+        assert detail['status'] == 'completed' and detail['format'] == 'asc' and detail['frames'] == 4, detail
         files = [directory / item['name'] for item in detail['files']]
         assert any(path.name == 'frames.asc' for path in files) and all(path.is_file() for path in files), files
         evidence.update(export_index=str(index), export_manifest=str(exported_manifest),

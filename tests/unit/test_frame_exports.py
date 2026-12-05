@@ -183,7 +183,10 @@ class FrameExportTests(unittest.TestCase):
         self.assertFalse((self.root/'out').exists())
 
     def test_real_date_timezone_mapping_and_validation(self):
-        """明确2023-11-15东八区午夜，加日内秒得到独立已知epoch；拒重复/非法日期。参数: 无。返回: None。异常: 断言失败。
+        """2023-11-15加日内秒写成BLF文件头的当地日期时间；时区只记入清单；拒重复/非法日期。参数: 无。返回: None。异常: 断言失败。
+
+        FIX-TIME-01起BLF文件头写不带时区的当地时间（与ASC日期行一致），不再换成UTC；
+        写库按UTC数值写文件头，因此读回秒数为当地06:13:20对应的数值1700028800。
         """
         import can
         time=(6*3600+13*60+20)*10**9+123
@@ -193,15 +196,18 @@ class FrameExportTests(unittest.TestCase):
             rows=list(reader)
         finally:
             reader.stop()
-        self.assertLessEqual(abs(rows[0].timestamp-1700000000.000000123),1e-6)
+        self.assertLessEqual(abs(rows[0].timestamp-1700028800.000000123),1e-6)
         info=json.loads((published_file(path,'manifest.json')).read_text(encoding='utf-8'))
         self.assertEqual((info['capture_date'],info['timezone_offset_minutes']),('2023-11-15',480))
         packet=json.loads((published_file(path,'frames.jsonl')).read_text(encoding='utf-8'))
-        self.assertEqual((packet['source_time_ns'],packet['output_time_ns']),(time,1700000000*10**9+123))
-        for date,zone,reference in (('2023-02-29',0,'relative'),('2023-11-15',None,'relative'),
-                ('2023-11-15',1440,'relative'),('2023-11-15',0,'epoch')):
+        self.assertEqual((packet['source_time_ns'],packet['output_time_ns']),(time,1700028800*10**9+123))
+        self.assertEqual((info['time_basis'],info['date_origin_ns']),('capture_date',1700006400*10**9))
+        # capture_date可单独填写；时区只在来源时区已知时用于换算。
+        FrameExportSpec('blf',0,'relative','2023-11-15',None)
+        for date,zone,reference in (('2023-02-29',0,'relative'),('2023-11-15',1440,'relative'),
+                ('2023-11-15',0,'epoch'),(None,480,'auto'),(None,None,'other')):
             with self.assertRaises(ValueError):
-                FrameExportSpec('blf',0,reference,date,zone)
+                FrameExportSpec('blf' if reference!='auto' else 'asc',0,reference,date,zone)
         with self.assertRaisesRegex(ValueError,'1990'):
             self.export([raw(1,0)],format='blf',target='early',reference='epoch')
         self.assertEqual(self.budget.ram_bytes,0)

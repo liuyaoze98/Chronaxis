@@ -67,8 +67,8 @@ class RecordExports:
                         keys.add(('utc',) if clock.time_type.value=='absolute' else ('relative',clock.timebase_id,clock.origin))
                 if len(keys)>1:raise ValueError('导出与片段缺少共同时间基准')
 
-    def _export(self,actual,segment_id=None):
-        """借同次封口原帧写一份所需输出。参数: 实际范围/父片段。返回: None。异常: 原消费/发布错。"""
+    def _export(self,actual,segment_id=None,include_end: bool = False):
+        """借同次封口原帧写一份所需输出。参数: 实际范围/父片段；include_end为是否包含范围终点的原帧。返回: None。异常: 原消费/发布错。"""
         option=self._option
         cursor=next(c for c in self._cursors if c.source_name==option.source)
         store=cursor._raw_store
@@ -100,7 +100,7 @@ class RecordExports:
             files=[]
             export_can_frames(self._rebuild or self._reader,option.spec,interval,self._exports.next_path(),self._budget,
                 source=option.source,device_label=self._plan.metadata.get('device_label','pending'),compact=True,
-                integrity=self._plan.diagnostics.integrity,file_consumer=files.extend)
+                integrity=self._plan.diagnostics.integrity,file_consumer=files.extend,include_end=include_end)
             if self._rebuild is not None:self._rebuild.close();self._rebuild=None
             if self._reader is not None:self._reader.close();self._reader=None
             self._exports.append('can_frames',option.scope,actual,segment_id=segment_id,completed_files=files)
@@ -113,12 +113,15 @@ class RecordExports:
         if self._signal is not None:self._signal.finish()
         if self._option is None or self._option.scope!='session': return
         cursor=next(c for c in self._cursors if c.source_name==self._option.source)
-        actual=None
+        actual=None;include_end=False
         if cursor.observed_start is not None and cursor.observed_end is not None:
             domain=self._plan.dataset.domain
             start,end=max(domain.start_ns,cursor.observed_start),min(domain.end_ns,cursor.observed_end)
             if start<=end: actual=Interval(start,end)
-        self._export(actual)
+            # 整会话原帧导出到最后观测时刻为止都要写出：省略domain或显式终点晚于最后观测时包含该时刻；
+            # 显式终点不晚于它时仍按含起点不含终点。
+            include_end=actual is not None and (not self._plan.dataset.domain_explicit or cursor.observed_end<domain.end_ns)
+        self._export(actual,include_end=include_end)
 
     def segment(self,segment):
         """直接接最终片段，不保存第二份片段历史。参数: CompactSegment。返回: None。异常: 原导出错。"""

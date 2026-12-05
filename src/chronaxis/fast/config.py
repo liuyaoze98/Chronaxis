@@ -83,13 +83,17 @@ def _source(plan):
         raise _unsupported('$.sources[0].reader', 'fast要求严格帧长')
     inputs = []
     if isinstance(cfg, LegacyCANSpec):
-        inputs = [dict(path=str(path), offset_ns=cfg.offset_ns) for path in cfg.input_paths]
+        # BLF时区随读取规格传给工作进程，由读取器按文件头确定实际分析平移。
+        inputs = [dict(path=str(path), offset_ns=cfg.offset_ns,
+                       blf_options=dict(offset_ns=cfg.offset_ns, timezone_offset_minutes=cfg.timezone_offset_minutes))
+                  for path in cfg.input_paths]
     else:
         for item in cfg.inputs:
             if isinstance(item, ASCSpec):
                 inputs.append(dict(path=str(item.path), asc_options={k:v for k,v in asdict(item).items() if k != 'path'}))
             else:
-                inputs.append(dict(path=str(item.path), offset_ns=item.offset_ns))
+                inputs.append(dict(path=str(item.path), offset_ns=item.offset_ns,
+                                   blf_options={k:v for k,v in asdict(item).items() if k != 'path'}))
     if not inputs:
         raise _unsupported('$.sources[0].paths', 'fast需要至少一个输入文件')
     domain = plan.dataset.domain

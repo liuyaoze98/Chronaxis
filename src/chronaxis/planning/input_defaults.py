@@ -31,7 +31,7 @@ def source_defaults(raw, index, *, inferred_type=None):
             raise PlanValidationError(path + '.source_type',
                 '无法唯一识别ASC/BLF格式；CSV或内存输入请明确source_type')
         result['source_type'] = ('can_asc' if suffixes == {'.asc'} else
-            'can_blf' if suffixes == {'.blf'} and 'offsets' not in result else 'asc_or_blf')
+            'can_blf' if suffixes == {'.blf'} and 'offsets' not in result and 'starts' not in result else 'asc_or_blf')
     # 不用“or {}”吞掉显式null；用户输入的错误必须仍然报出。
     clock = dict(object_at(result.get('time', {}), path + '.time', (),
                           ('time_type', 'unit', 'origin', 'offset', 'timezone', 'timezone_offset_minutes')))

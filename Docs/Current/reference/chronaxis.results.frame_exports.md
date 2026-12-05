@@ -2,10 +2,12 @@
 
 把明确范围内的原帧写成新ASC或复用旧封装的BLF，同时保精确逐帧索引。
 
-输入来自同次读取的新暂存，包含未参与分析和DBC未知的帧；不重新读日志/解码。
-ASC时间用整数纳秒文本；BLF沿现有writer及float秒接口，其精度和错误帧能力限制
-在清单记录，精确源时间和全部原字段保存在frames.jsonl。筛选使用分析坐标，
-写出仍保原坐标，只有显式output_offset_ns才移动输出时间。关闭后独占发布目录。
+输入来自同次读取的新暂存，包含未参与分析和DBC未知的帧；不重新读日志/解码。筛选使用分析坐标，
+写出时间来自读取时保留的导出时钟：来源带日期时（ASC日期行、BLF文件头或逐文件start）是不带时区的
+记录时钟，写回原当地日期时间；没有日期时是行时间加逐文件偏移。来源对齐用的time.offset不进入导出，
+只有显式output_offset_ns整体平移。ASC按Vector《ASC Logging Format Specification》v1.4.6写日期行、
+单个触发块与CR+LF；BLF沿现有writer及float秒接口，把记录时钟原样写进文件头，精度和错误帧能力限制
+在清单记录。关闭后独占发布目录。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
@@ -19,20 +21,28 @@ ASC时间用整数纳秒文本；BLF沿现有writer及float秒接口，其精度
 |---|---|
 |[`FrameExportSpec`](#api-FrameExportSpec)|声明报文写成ASC还是BLF，以及怎样解释原时间。无日期数据写BLF须明确采集日期和时区。|
 |[`FrameExportSpec.__post_init__`](#api-FrameExportSpec-__post_init__)|核格式与时间。|
-|[`FrameExportSpec.date_origin_ns`](#api-FrameExportSpec-date_origin_ns)|把日内零点映射到实际当地午夜。|
+|[`FrameExportSpec.date_origin_ns`](#api-FrameExportSpec-date_origin_ns)|取得capture_date当地零点。|
+|[`FrameExportSpec.zone_shift_ns`](#api-FrameExportSpec-zone_shift_ns)|记录时钟换到目标时区的平移。|
 |[`ExportCANFrame`](#api-ExportCANFrame)|统一真实/生成记录；保分析坐标、原输出坐标、完整原帧和有限原始定位。|
 |[`ExportCANFrame.__post_init__`](#api-ExportCANFrame-__post_init__)|核静态字段。|
 |[`SkippedCANFrame`](#api-SkippedCANFrame)|保存重建未生成的网格点；不是原帧，不进入ASC/BLF，也不伪装成零载荷。|
 |[`SkippedCANFrame.__post_init__`](#api-SkippedCANFrame-__post_init__)|核有界诊断。|
 |[`as_export_frame`](#api-as_export_frame)|保既有原帧及原坐标，转换有限导出外壳。|
+|[`_asc_date`](#api-_asc_date)|按规范英文版写date与Begin Triggerblock的日期时间。|
+|[`_asc_time`](#api-_asc_time)|写ASC行首时间。|
 |[`_asc_line`](#api-_asc_line)|写标准ASC数据行及无法表达的原字段名单。|
+|[`_OutputClock`](#api-_OutputClock)|按范围内首帧确定写出依据，把每帧的导出时钟换成写出时刻，并给出ASC日期行。|
+|[`_OutputClock.__init__`](#api-_OutputClock-__init__)|保存规格及固定平移。|
+|[`_OutputClock._start`](#api-_OutputClock-_start)|由首帧确定写出依据。|
+|[`_OutputClock.output`](#api-_OutputClock-output)|计算一帧的写出时刻。|
+|[`_asc_head`](#api-_asc_head)|写ASC文件头。|
 |[`export_can_frames`](#api-export_can_frames)|逐条筛选并写出原始范围，完整消费新暂存后发布。|
 
 <details><summary>导入与重导出来源（展开）</summary>
 
 ```python
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import date
 from fractions import Fraction
 from math import isfinite
 from ..core.models import Interval
@@ -64,11 +74,12 @@ class FrameExportSpec
 |---|---|---|---|---|
 |`format`|str|否|'asc'|asc或blf，目标报文格式。|
 |`output_offset_ns`|int|否|0|导出原报文时间另加的整数纳秒偏移，默认0；不是分析来源的time.offset。|
-|`source_time_reference`|str|否|'relative'|relative表示无日历的相对时间；epoch表示已有纪元时间。|
+|`source_time_reference`|str|否|'auto'|relative表示无日历的相对时间；epoch表示已有纪元时间。|
 |`capture_date`|str &#124; None|否|None|relative输出BLF时的实际采集日期；不能用电脑今天日期猜测。 None表示未提供；relative时间导出BLF时需要显式补齐该日期。|
 |`timezone_offset_minutes`|int &#124; None|否|None|采集日期的UTC偏移，整数分钟；例如北京时间480。 None表示未提供；需要用采集日期构造BLF绝对时间时必须补齐。|
+|`source_timezone_offset_minutes`|int &#124; None|否|None|来源记录时钟的时区分钟数，由来源absolute声明得到；未知为None，此时不能换算目标时区。|
 
-源码：[`src/chronaxis/results/frame_exports.py:28`](../../../src/chronaxis/results/frame_exports.py#L28)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:34`](../../../src/chronaxis/results/frame_exports.py#L34)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-FrameExportSpec-__post_init__"></a>
 ### `FrameExportSpec.__post_init__`
@@ -103,12 +114,12 @@ FrameExportSpec.__post_init__()
 - `ValueError`：需要YYYY-MM-DD实际采集日期及合法整数时区分钟。
 - `ValueError`：已有绝对时间不能重复叠加采集日期。
 
-源码：[`src/chronaxis/results/frame_exports.py:37`](../../../src/chronaxis/results/frame_exports.py#L37)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:51`](../../../src/chronaxis/results/frame_exports.py#L51)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-FrameExportSpec-date_origin_ns"></a>
 ### `FrameExportSpec.date_origin_ns`
 
-把日内零点映射到实际当地午夜。
+取得capture_date当地零点。
 
 ```python
 FrameExportSpec.date_origin_ns()
@@ -123,13 +134,41 @@ FrameExportSpec.date_origin_ns()
 
 #### 返回说明
 
-精确UTC纳秒或0。
+不带时区的当地时间纳秒，未填写为0。
 
 #### 异常说明
 
 int64溢出。
 
-源码：[`src/chronaxis/results/frame_exports.py:59`](../../../src/chronaxis/results/frame_exports.py#L59)（行号对应 Chronaxis 0.1.0 源码）。
+写出的ASC日期行与BLF文件头都是当地时间，日期零点不再按时区换算。
+
+源码：[`src/chronaxis/results/frame_exports.py:75`](../../../src/chronaxis/results/frame_exports.py#L75)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-FrameExportSpec-zone_shift_ns"></a>
+### `FrameExportSpec.zone_shift_ns`
+
+记录时钟换到目标时区的平移。
+
+```python
+FrameExportSpec.zone_shift_ns()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+int纳秒；没有可换算的两个时区时为0。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/results/frame_exports.py:86`](../../../src/chronaxis/results/frame_exports.py#L86)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ExportCANFrame"></a>
 ## `ExportCANFrame`
@@ -151,8 +190,9 @@ class ExportCANFrame
 |`provenance`|tuple[tuple[str, str &#124; int &#124; float &#124; bool &#124; None], ...]|是|无|不可变来源信息键值对元组，指向输入文件、行号或原消息。|
 |`frame_origin`|str|否|'passthrough'|passthrough表示原帧透传，generated表示生成帧；默认passthrough。|
 |`remote_dlc_known`|bool|否|True|远程帧的长度是否由原记录明确给出；未知不能写成零。|
+|`clock_anchor_ns`|int &#124; None|否|None|来源带日期时该帧的日期参照（不带时区的当地时间纳秒）；output_time_ns此时是记录时钟。None表示没有日期。|
 
-源码：[`src/chronaxis/results/frame_exports.py:74`](../../../src/chronaxis/results/frame_exports.py#L74)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:95`](../../../src/chronaxis/results/frame_exports.py#L95)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ExportCANFrame-__post_init__"></a>
 ### `ExportCANFrame.__post_init__`
@@ -185,7 +225,7 @@ ExportCANFrame.__post_init__()
 - `TypeError`：帧定位需要有限键值tuple。
 - `ValueError`：帧定位重复或非有限。
 
-源码：[`src/chronaxis/results/frame_exports.py:85`](../../../src/chronaxis/results/frame_exports.py#L85)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:108`](../../../src/chronaxis/results/frame_exports.py#L108)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-SkippedCANFrame"></a>
 ## `SkippedCANFrame`
@@ -204,7 +244,7 @@ class SkippedCANFrame
 |`reason`|str|是|无|未生成原因，例如缺少端点或两端间隔过大。|
 |`details`|str|是|无|补充定位信息的不可变键值对元组；不放伪造报文字节。|
 
-源码：[`src/chronaxis/results/frame_exports.py:106`](../../../src/chronaxis/results/frame_exports.py#L106)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:131`](../../../src/chronaxis/results/frame_exports.py#L131)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-SkippedCANFrame-__post_init__"></a>
 ### `SkippedCANFrame.__post_init__`
@@ -234,7 +274,7 @@ SkippedCANFrame.__post_init__()
 
 - `ValueError`：未生成帧需要有限原因及JSON说明文本。
 
-源码：[`src/chronaxis/results/frame_exports.py:113`](../../../src/chronaxis/results/frame_exports.py#L113)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:138`](../../../src/chronaxis/results/frame_exports.py#L138)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-as_export_frame"></a>
 ## `as_export_frame`
@@ -264,7 +304,61 @@ ExportCANFrame。
 
 - `TypeError`：帧导出需要同次原始/解码暂存记录。
 
-源码：[`src/chronaxis/results/frame_exports.py:121`](../../../src/chronaxis/results/frame_exports.py#L121)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:146`](../../../src/chronaxis/results/frame_exports.py#L146)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-_asc_date"></a>
+## `_asc_date`
+
+按规范英文版写date与Begin Triggerblock的日期时间。
+
+```python
+_asc_date(value: int) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`value`|int|是|无|位置或关键字。value为不带时区的当地时间纳秒，已截到整毫秒。|
+
+### 返回说明
+
+如Fri Oct 23 02:05:40.123 pm 2026（12小时制、小写am/pm、3位毫秒，与规范示例一致）。
+
+### 异常说明
+
+ValueError为年份超出1至9999。
+
+返回类型：str。
+
+源码：[`src/chronaxis/results/frame_exports.py:171`](../../../src/chronaxis/results/frame_exports.py#L171)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-_asc_time"></a>
+## `_asc_time`
+
+写ASC行首时间。
+
+```python
+_asc_time(value: int) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`value`|int|是|无|位置或关键字。value为非负整数纳秒。|
+
+### 返回说明
+
+能精确到微秒时6位小数（CANoe常见写法），否则9位。
+
+### 异常说明
+
+无。
+
+返回类型：str。
+
+源码：[`src/chronaxis/results/frame_exports.py:189`](../../../src/chronaxis/results/frame_exports.py#L189)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_asc_line"></a>
 ## `_asc_line`
@@ -298,7 +392,132 @@ _asc_line(record, output_ns)
 - `ValueError`：ASC FD长度或DLC不一致。
 - `ValueError`：ASC经典帧长度不一致。
 
-源码：[`src/chronaxis/results/frame_exports.py:145`](../../../src/chronaxis/results/frame_exports.py#L145)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:195`](../../../src/chronaxis/results/frame_exports.py#L195)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-_OutputClock"></a>
+## `_OutputClock`
+
+按范围内首帧确定写出依据，把每帧的导出时钟换成写出时刻，并给出ASC日期行。
+
+三种依据：recorded写回记录时钟（来源带日期，或显式epoch）；capture_date以采集日期零点加经过秒数；
+elapsed只写经过秒数（仅ASC）。除epoch外，同一次导出的帧必须都带日期或都不带，不能混合猜测；
+epoch由用户声明没有日期的时间本身就是日历时间，所有帧的导出时钟都按记录时钟写出。
+
+```python
+_OutputClock(spec: 'FrameExportSpec')
+```
+
+
+源码：[`src/chronaxis/results/frame_exports.py:240`](../../../src/chronaxis/results/frame_exports.py#L240)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-_OutputClock-__init__"></a>
+### `_OutputClock.__init__`
+
+保存规格及固定平移。
+
+```python
+_OutputClock.__init__(spec: 'FrameExportSpec')
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`spec`|'[FrameExportSpec](chronaxis.results.frame_exports.md#api-FrameExportSpec)'|是|无|位置或关键字。spec为FrameExportSpec。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/results/frame_exports.py:248`](../../../src/chronaxis/results/frame_exports.py#L248)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-_OutputClock-_start"></a>
+### `_OutputClock._start`
+
+由首帧确定写出依据。
+
+```python
+_OutputClock._start(record: 'ExportCANFrame') -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`record`|'[ExportCANFrame](chronaxis.results.frame_exports.md#api-ExportCANFrame)'|是|无|位置或关键字。record为首个范围内的帧。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+ValueError为带日期来源又填capture_date，或没有日期却要写BLF。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/frame_exports.py:254`](../../../src/chronaxis/results/frame_exports.py#L254)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-_OutputClock-output"></a>
+### `_OutputClock.output`
+
+计算一帧的写出时刻。
+
+```python
+_OutputClock.output(record: 'ExportCANFrame') -> int
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`record`|'[ExportCANFrame](chronaxis.results.frame_exports.md#api-ExportCANFrame)'|是|无|位置或关键字。record为范围内的导出帧。|
+
+#### 返回说明
+
+不带时区的当地时间纳秒或经过纳秒。
+
+#### 异常说明
+
+ValueError为非epoch模式下带日期与不带日期的帧混合；int64越界。
+
+返回类型：int。
+
+源码：[`src/chronaxis/results/frame_exports.py:271`](../../../src/chronaxis/results/frame_exports.py#L271)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-_asc_head"></a>
+## `_asc_head`
+
+写ASC文件头。
+
+```python
+_asc_head(date_line: int | None) -> bytes
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`date_line`|int &#124; None|是|无|位置或关键字。date_line为日期行当地时间纳秒，None表示来源没有日期。|
+
+### 返回说明
+
+CR+LF分行的bytes。
+
+### 异常说明
+
+日期越界。
+
+有日期时按规范写date、base、内部事件行及唯一的Begin Triggerblock；没有日期时只写base与内部事件行，
+因为规范的触发块必须带日期。不写冒充CANoe版本的// version行，也不写Start of measurement事件。
+
+返回类型：bytes。
+
+源码：[`src/chronaxis/results/frame_exports.py:301`](../../../src/chronaxis/results/frame_exports.py#L301)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-export_can_frames"></a>
 ## `export_can_frames`
@@ -306,7 +525,7 @@ _asc_line(record, output_ns)
 逐条筛选并写出原始范围，完整消费新暂存后发布。
 
 ```python
-export_can_frames(records, spec, interval, destination, budget, *, source, device_label, check_cancel=None, compact=False, integrity=True, file_consumer=None)
+export_can_frames(records, spec, interval, destination, budget, *, source, device_label, check_cancel=None, compact=False, integrity=True, file_consumer=None, include_end: bool=False)
 ```
 
 ### 参数
@@ -324,6 +543,7 @@ export_can_frames(records, spec, interval, destination, budget, *, source, devic
 |`compact`|bool|否|False|仅关键字。控制CAN导出的附加诊断：True仅保目标报文与必要清单；False额外保存逐帧副本、时间及误差信息。默认False；公共Runner使用其明确选择的摘要模式。|
 |`integrity`|bool|否|True|仅关键字。是否执行本对象的额外内容摘要或认证核验；False仍保留结构、类型、预算及必要文件变化检查。|
 |`file_consumer`|Callable &#124; None|否|None|仅关键字。可选内部回调，接收已关闭并发布的至多16个文件写入事实；用于登记复用，不重新扫描内容。|
+|`include_end`|bool|否|False|仅关键字。include_end为True时包含恰在范围终点的原帧（整会话导出到最后观测时刻），否则按含起点不含终点。|
 
 ### 返回说明
 
@@ -342,4 +562,4 @@ export_can_frames(records, spec, interval, destination, budget, *, source, devic
 - `ValueError`：现有BLF写库不支持1990年以前的日期，不能改写为固定参考日期。
 - `ValueError`：BLF需要0至65534的明确整数通道，避免写库隐式改通道。
 
-源码：[`src/chronaxis/results/frame_exports.py:189`](../../../src/chronaxis/results/frame_exports.py#L189)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:316`](../../../src/chronaxis/results/frame_exports.py#L316)（行号对应 Chronaxis 0.2.0 源码）。

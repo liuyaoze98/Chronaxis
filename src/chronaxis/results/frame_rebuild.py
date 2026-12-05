@@ -94,6 +94,9 @@ def _frame_packet(record):
         packet['provenance']=record.provenance
     if not record.remote_dlc_known:
         packet['remote_dlc_known']=False
+    # 日期参照只在来源带日期时出现；它决定ASC日期行，不随无日期来源写入暂存。
+    if record.clock_anchor_ns is not None:
+        packet['clock_anchor_ns']=record.clock_anchor_ns
     return packet
 
 
@@ -106,7 +109,7 @@ def _restore_frame(packet):
         frame=dict(frame,timestamp=output/10**9)
     return ExportCANFrame(packet['sequence'],packet['time_ns'],output,
         frame_from_dict(frame),tuple(tuple(p) for p in packet.get('provenance',())),packet['frame_origin'],
-        remote_dlc_known=packet.get('remote_dlc_known',True))
+        remote_dlc_known=packet.get('remote_dlc_known',True),clock_anchor_ns=packet.get('clock_anchor_ns'))
 
 
 def _sample_packet(sample):
@@ -359,7 +362,9 @@ class FrameRebuildRead:
                 'layout':base.layout,'quantization_rule':'nearest_even-v1','quantization':quantization,
                 'checksum_recomputed':False}
             provenance=(('reconstruction',json.dumps(details,ensure_ascii=False,allow_nan=False,separators=(',',':'))),)
-        result=ExportCANFrame(base.record.sequence,time_ns,output_ns,replace(frame,timestamp=output_ns/10**9),provenance,'generated')
+        # 生成帧沿用基础帧的日期参照：写出时刻按同一文件的记录时钟计算。
+        result=ExportCANFrame(base.record.sequence,time_ns,output_ns,replace(frame,timestamp=output_ns/10**9),provenance,'generated',
+            clock_anchor_ns=base.record.clock_anchor_ns)
         self._output(result,identity)
 
     def _nearest(self,time_ns,left,right,left_bad,right_bad,identity):

@@ -69,6 +69,8 @@ class LegacyCANSpec:
     paths: tuple[Path, ...] = ()  # 显式连续BLF；空tuple沿用path单文件，首项必须等于path。
     decode_policy: str = 'legacy'  # 新版本默认strict；旧调用保原宽松解码。
     file_merge: str = 'concatenate'  # concatenate按文件顺序；time_order按原时间稳定归并。
+    # absolute时BLF文件头所用的时区分钟数；分析时间为记录时钟减该时区，relative为None。
+    timezone_offset_minutes: int | None = None
 
     @property
     def input_paths(self):
@@ -108,6 +110,9 @@ class LegacyCANSpec:
         if type(self.offset_ns) is not int:
             raise TypeError('CAN offset_ns需要原生int')
         require_int64_ns(self.offset_ns, 'can.offset_ns')
+        zone = self.timezone_offset_minutes
+        if zone is not None and (type(zone) is not int or not -1439 <= zone <= 1439):
+            raise ValueError('CAN BLF时区偏移需-1439到1439整数分钟')
         # 本模型只检查选项值；requested与整个计划的兼容性由静态规划统一检查。
         if type(self.decode_scope) is not str:
             raise TypeError('CAN decode_scope需要原生str')

@@ -39,7 +39,11 @@ class RawCANRecord:
     parser_version: str  # 固定格式版本，不在半途自动切换。
     dlc_code: int | None  # 真正DLC编码；错误帧及未声明长度的远程帧没有该值。
     time_quantized: bool = False  # 文本比纳秒更细时的实际舍入事实。
-    source_time_ns: int | None = None  # 显式平移前的精确时间；手工旧构造省略时与time_ns相同。
+    # 导出时钟：有日期时为不带时区的记录时钟（当地日期时间纳秒），没有日期时为行时间加逐文件偏移；
+    # 只在保留原帧时提供，手工旧构造省略时与time_ns相同。
+    source_time_ns: int | None = None
+    # 有日期时该记录所属的日期参照（ASC的date/触发块日期、BLF文件头或逐文件start）；None表示没有日期。
+    clock_anchor_ns: int | None = None
 
     def __post_init__(self):
         """检查定位和快照。参数: 无。返回: None。异常: 类型、时间或位置错误。
@@ -50,6 +54,11 @@ class RawCANRecord:
         require_int64_ns(self.time_ns)
         if self.source_time_ns is not None:
             require_int64_ns(self.source_time_ns)
+        # 日期参照只与导出时钟一起出现，避免没有记录时钟却声称带日期。
+        if self.clock_anchor_ns is not None:
+            if self.source_time_ns is None:
+                raise ValueError('日期参照需要同时提供导出时钟')
+            require_int64_ns(self.clock_anchor_ns)
         if ((self.line_number is None and self.parser_version != 'blf-v1')
                 or self.line_number is not None and (type(self.line_number) is not int or self.line_number < 1)
                 or type(self.sequence) is not int or self.sequence < 0):
@@ -63,11 +72,12 @@ class RawCANRecord:
 
 
 def _raw_record_from_validated_fields(frame, time_ns, path, line_number, sequence, raw_time, parser_version,
-                                      dlc_code, time_quantized=False, source_time_ns=None):
+                                      dlc_code, time_quantized=False, source_time_ns=None, clock_anchor_ns: int | None = None):
     """供已核验字段的文本读取器构造记录，不重复__post_init__检查。
 
     参数: 与RawCANRecord字段相同；调用方须已证明frame为LegacyRawFrame、时间在int64内、
-        行号/序号/DLC编码合法。返回: 冻结RawCANRecord。异常: 仅分配错误。
+        行号/序号/DLC编码合法；clock_anchor_ns为日期参照，只随导出时钟提供，None表示没有日期。返回: 冻结RawCANRecord。异常: 仅分配错误。
+    日期参照缺省时不写实例字段，沿用类默认None，不为不导出的普通读取增加逐条开销。
     """
     record = object.__new__(RawCANRecord)
     setter = object.__setattr__
@@ -81,4 +91,6 @@ def _raw_record_from_validated_fields(frame, time_ns, path, line_number, sequenc
     setter(record, 'dlc_code', dlc_code)
     setter(record, 'time_quantized', time_quantized)
     setter(record, 'source_time_ns', source_time_ns)
+    if clock_anchor_ns is not None:
+        setter(record, 'clock_anchor_ns', clock_anchor_ns)
     return record

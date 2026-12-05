@@ -4,7 +4,7 @@
 
 ## 完整最小例与网格扩展
 
-[export-can-minimal.yaml](examples/export-can-minimal.yaml)包含joint.asc和joint.dbc的来源、voltage绑定及导出配置；[0,3)导出0、1、2秒的3条原帧，电压积分13V*s。
+[export-can-minimal.yaml](examples/export-can-minimal.yaml)包含joint.asc和joint.dbc的来源、voltage绑定及导出配置。joint.asc没有日期行，导出按经过秒数写出0、1、2、3秒的4条原帧（整会话导出包含最后一条记录）；电压积分13V*s。
 
 [export-can-grid.yaml](examples/export-can-grid.yaml)只增加500ms报文网格，重建DBC字段Voltage，其他位取基础帧。6个目标位置中，0、0.5、1、1.5、2秒可写出共5帧，2.5秒因范围内没有右端帧而跳过；积分仍为13V*s。
 
@@ -48,10 +48,10 @@ outputs:                         # 选择额外导出的数据及格式；默认
 |format|字符串|是|无|选择输出文件格式；按后续读取工具的支持情况选择。`"asc"`输出文本CAN日志；`"blf"`输出二进制BLF日志。|
 |scope|字符串或对象|否|`session`|选择要导出的时间范围。整会话用session；单窗口用`{window: context}`；全部窗口用`{windows: all}`。窗口名称来自windows[].name，见[共同范围](exports.md#export-scope)。|
 |resampling|对象或null|否|`null`|控制保留原帧还是生成等间隔重建帧。省略或null保留原帧；填写对象则按下面的报文规则重新生成等间隔帧。|
-|output_offset|时间字符串|否|`"0s"`|给导出的报文时间另加偏移，可正可负，根据原采集时间与目标时间的已知关系填写。它不修改分析时间；例如相对采集时间要加8小时，写 `"28800s"`。|
-|source_time_reference|字符串|否|绝对时间来源为epoch，相对时间来源为relative|声明原始报文时间的基准；从采集记录或日志格式说明取得。`"relative"`表示原时间是相对某个起点的秒数；`"epoch"`表示原时间已从1970-01-01 UTC起算。根据原数据含义填写，不按数字大小猜测。|
-|capture_date|字符串或null|相对时间输出BLF时必填|`null`|相对时间转日历时间所需的实际采集日期，从试验记录取得，格式 `"YYYY-MM-DD"`，例如 `"2026-10-23"`。须与timezone一起填写；epoch时不填。|
-|timezone|字符串或null|填写capture_date时必填|`null`|声明capture_date所用的采集地固定时区，例如`+08:00`或`UTC`，与来源time.timezone使用相同写法；不按当前电脑地区猜测。|
+|output_offset|时间字符串|否|`"0s"`|给写出的报文时间整体加一个固定偏移，可正可负；不改变分析时间。来源对齐用的`sources[].time.offset`不进入导出。例如没有日期的记录从0秒计时、实际从08:00开始，写 `"28800s"`；不要用它给已带日期的时间再加一次时区。|
+|source_time_reference|字符串|否|`"auto"`；原始CAN表的绝对时间为`"epoch"`|选择写出时间的依据，一般省略。`"auto"`：来源带日期（ASC日期行、BLF文件头或逐文件start）时写回原记录的当地日期时间，没有日期时写经过秒数；`"relative"`：去掉日期，只写经过秒数，导出BLF仍须填capture_date；`"epoch"`：按记录时钟写出日期时间，来源须带日期，或时间本身就是日历时间（原始CAN表的绝对时间、行首为自1970年起秒数的ASC）；同一来源有的文件带日期、有的没有时，可用它统一写出。|
+|capture_date|字符串或null|没有日期的来源导出BLF时必填|`null`|没有日期的来源写出时使用的当地采集日期，从试验记录取得，格式 `"YYYY-MM-DD"`，例如 `"2026-10-23"`；经过秒数从该日零点起算。来源已带日期时不能填写。|
+|timezone|字符串或null|否|`null`|写出文件中日期时间所属的固定时区，例如`+08:00`或`UTC`。来源在`time`中按absolute声明了timezone时，把原记录时间换到这个时区再写；配合capture_date时只记入清单。来源没有声明时区时不能填写；与来源相同可以省略。|
 
 不设置resampling就保存范围内原报文，包括DBC未定义的ID和同刻的不同帧。公开执行路径输出`frames.asc`或`frames.blf`及该导出的`manifest.json`，不生成`frames.jsonl`原帧副本。配置了重采样后，只对messages中明确列出的报文及其continuous字段重新取值；这里的Voltage是**DBC字段名**，不是分析别名voltage。
 
@@ -98,9 +98,52 @@ outputs:                         # 选择额外导出的数据及格式；默认
 
 同一自动规则若匹配到两种实际帧型，会提示补充相应类型选项；不会把标准帧重建成扩展帧，也不会因为DBC标为FD而把经典CAN改成FD。报文名称由已加载的DBC取得，不再填写`message`。
 
-## 无日期数据输出BLF
+<a id="export-time"></a>
+## 导出的日期和时间
 
-BLF需要日历时间。假设确知试验在2026年10月23日北京时间08:00开始，原报文从0秒计时，可以这样填写：
+导出写的是**原记录的时间**，不是分析时间。按来源是否带日期分两种情况：
+
+- 来源带日期：ASC的`date`行或`Begin Triggerblock`行、BLF文件头，或者在paths项写的[start](inputs.md#file-start)。导出写回原来的当地日期时间。
+- 来源没有日期：例如没有`date`行的ASC。导出写经过的秒数；多个分卷时加上各自的逐文件offset。
+
+例如原ASC的日期行是`date Fri Oct 23 02:05:40.123 pm 2026`，第一帧行首为0.5秒：
+
+|读取 → 导出|写出结果|
+|---|---|
+|ASC → ASC|日期行仍为`date Fri Oct 23 02:05:40.123 pm 2026`，行首仍为0.5秒|
+|ASC → BLF|BLF文件头为2026-10-23 14:05:40.623，即首帧的当地时刻|
+|BLF → ASC|日期行取BLF文件头，行首为各帧距文件头的秒数|
+|BLF → BLF|文件头日期时间不变|
+
+`sources[].time.offset`只用于把多个来源对齐后做分析，不进入导出：上例即使来源写了`offset: 5s`，导出仍是0.5秒。要整体平移写出时间，写`output_offset`。ASC日期行和BLF文件头都是不带时区的当地时间，两者互转不需要填写时区；只有要换成另一个时区时才写`timezone`，并且来源须按absolute声明了`time.timezone`。
+
+### 写出的ASC格式
+
+ASC按Vector《ASC Logging Format Specification》v1.4.6写出：
+
+```text
+date Fri Oct 23 02:05:40.123 pm 2026
+base hex  timestamps absolute
+no internal events logged
+Begin Triggerblock Fri Oct 23 02:05:40.123 pm 2026
+0.500000 1 100 Rx d 2 01 05
+1.250000 1 100 Rx d 2 03 06
+End TriggerBlock
+```
+
+- 日期行用英文星期和月份、12小时制、小写am/pm及3位毫秒，取首帧所属文件的日期（加output_offset）；毫秒以下的部分并入行首时间。
+- 行首时间是写出时刻减去日期行。单个文件导出时与原文件的行首相同，只导出中间一段也相同，方便对照原文件。
+- 能精确到微秒时行首写6位小数，否则写9位，不丢精度。换行为CR+LF。
+- 不写内部事件、`Start of measurement`，也不写冒充CANoe版本的`// version`行。
+- 来源没有日期时只写`base`和内部事件两行，没有日期行和触发块，因为规范的触发块必须带日期。
+
+### BLF的文件头时间
+
+BLF文件头写原记录的当地日期时间，与ASC日期行的约定相同。写库只接受浮点秒，2026年前后的精度约为0.25微秒；读取BLF同样经过浮点秒。写库不支持1990年以前的日期。
+
+### 没有日期的数据导出BLF
+
+BLF文件头需要日期。假设确知试验在2026年10月23日08:00开始，原报文从0秒计时，可以这样填写：
 
 应用位置：以[dual-grid.yaml](examples/dual-grid.yaml)为基础，找到根级outputs，仅加入或替换其中的`can_frames`子项，保留outputs下其他子项；代码中的outputs只表示位置，不重复粘贴父键。保留未展示的其他根字段，不再添加第二个同名父键。
 
@@ -108,14 +151,33 @@ BLF需要日历时间。假设确知试验在2026年10月23日北京时间08:00�
 outputs:                        # 选择额外导出的数据及格式；默认结果表由运行入口提供
   can_frames:                   # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
     format: blf                 # 选择输出报文文件格式；asc为文本，blf为二进制
-    capture_date: '2026-10-23'  # 提供相对时间输出BLF的采集日期；与timezone及output_offset共同定位日历时间
-    output_offset: 28800s       # 给导出时间增加固定偏移；按目标文件的时间基准填写
-    timezone: +08:00            # 声明采集日期的时区偏移；按采集记录填写如+08:00
+    capture_date: '2026-10-23'  # 提供没有日期的来源所用的当地采集日期；经过秒数从该日零点起算
+    output_offset: 28800s       # 给写出时间增加固定偏移；这里把零点移到当天08:00
 ```
 
-这里日期先定位到当天零点，再加28800秒，得到08:00。这个日期仅展示格式，实际填写采集日期。若原时间已经是从1970-01-01 UTC起算的绝对时间，则选择epoch，并省略capture_date及timezone。
+写出的BLF文件头为2026-10-23 08:00:00（当地时间）。这个日期仅展示格式，实际填写采集日期。可以另写`timezone: +08:00`，它只记入导出清单，不改变写出的时间。
 
-如果原始日内时间已经是14:05:40，不能再加一次14小时；如果原始时间从试验开始计0，才按真实开始时刻补偏移。分析用time.offset解决来源间对齐，不自动改原报文的导出时刻。这些字段的类型与组合检查见[FrameExportSpec](reference/chronaxis.results.frame_exports.md#api-FrameExportSpec)。
+如果原始时间已经是一天中的时刻，例如14:05:40，就不能再加一次14小时；只有原始时间从试验开始计0时，才按真实开始时刻补偏移。来源已带日期时不能填capture_date；BLF文件头无效（读取库给出1970年附近的时间）时，在paths项为该文件写start。这些字段的类型与组合检查见[FrameExportSpec](reference/chronaxis.results.frame_exports.md#api-FrameExportSpec)。
+
+### 多个分卷与写出顺序
+
+没有日期的分卷按逐文件offset接起来：`paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`中两个文件都从0秒计时，写出为0、1、100、101秒。带日期的分卷各自按自己的日期写出。
+
+写出时间一旦倒退就报错，文件不发布，导出不会重新排序原记录。例如相对时间下按offset接续两个文件，但后一个文件的日期比前一个更早。同一来源中有的文件带日期、有的没有时也报错：为没有日期的文件写start；没有日期的文件行首本身就是日历时间（自1970年起的秒数）时，也可设`source_time_reference: epoch`统一按记录时钟写出。
+
+### 整会话导出包含最后一条记录
+
+scope为session时，原帧导出到最后一条记录为止，上面joint.asc在3秒的那一帧也会写出。显式填写的`dataset.domain`终点不晚于最后一条记录时，仍按含起点、不含终点处理。窗口导出和重采样网格的范围不变。
+
+### 常见报错
+
+|报错要点|原因|处理|
+|---|---|---|
+|来源已带日期……不能再填capture_date|ASC有日期行、BLF有文件头或写了start，再加日期会把日期算两遍|删去capture_date；需要整体平移写output_offset|
+|BLF文件头已带日期，不能再填capture_date|同上，在检查配置时就能确定|同上；文件头无效时在paths项为该文件写start|
+|来源未声明时区，不能换算到目标时区|导出写了timezone，但来源没有按absolute声明时区|在来源`time`中写`time_type: absolute`和`timezone`，或删去导出的timezone|
+|有的文件带日期、有的没有|同一来源的文件日期情况不一致|为没有日期的文件写start；行首本身是日历时间时可设`source_time_reference: epoch`|
+|写出时间倒退|逐文件offset、start或文件日期与读取顺序矛盾|核对各文件的offset和日期，必要时改用start|
 
 ## 使用DBC周期的完整导出例
 

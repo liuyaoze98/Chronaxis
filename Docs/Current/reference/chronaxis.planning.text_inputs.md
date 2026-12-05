@@ -26,7 +26,7 @@ from ..sources.raw_csv import CANCSVSpec, CSVTimeSpec
 from ..sources.raw_csv_layout import CANCSVLayout
 from ..sources.text_can_spec import CANTextSpec
 from ..timebase.conversion import checked_add_ns
-from .checks import PlanValidationError, absolute_path, array_at, canonical, choice_at, coordinate_at, duration_at, metadata_at, model_at, object_at, text_at, timezone_at
+from .checks import PlanValidationError, absolute_path, array_at, canonical, choice_at, coordinate_at, duration_at, fixed_zone_minutes, metadata_at, model_at, object_at, text_at, timezone_at
 ```
 
 </details>
@@ -56,4 +56,4 @@ SourcePlan。
 
 PlanValidationError定位配置问题；不发生原始输入I/O。
 
-源码：[`src/chronaxis/planning/text_inputs.py:22`](../../../src/chronaxis/planning/text_inputs.py#L22)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/planning/text_inputs.py:22`](../../../src/chronaxis/planning/text_inputs.py#L22)（行号对应 Chronaxis 0.2.0 源码）。

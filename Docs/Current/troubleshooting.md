@@ -69,7 +69,10 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 现象 | 检查步骤 | 修正动作 |
 |---|---|---|
 | 配置校验通过但run提示文件/列不存在 | 静态检查没有读取业务文件；相对路径以声明文件目录为起点 | 用config origins查看声明位置；核对path、time_column、field的实际拼写。 |
-| 连续文件时间回退 | 后一个文件从0重新计时，或paths顺序错误 | 只有连续试验才放在同一来源；根据已知起点明确offset/offsets，不能任意增加时间掩盖回退。 |
+| 连续文件时间回退 | 后一个文件从0重新计时，paths顺序错误，或分卷日期只写到整秒造成交界重叠 | 只有连续试验才放在同一来源。报错会给出按日期算出的offset，或说明整秒日期重叠；按提示写offset、改用time_order或[逐文件start](inputs.md#file-start)，不能任意增加时间掩盖回退。 |
+| BLF按absolute读取时要求time.timezone | BLF文件头是不带时区的当地时间 | 写记录设备所在的时区，例如+08:00；要保持0.1.0及以前的结果写UTC。文件头无效时写[逐文件start](inputs.md#file-start)。 |
+| 导出报“不能再填capture_date” | 来源已带日期（ASC日期行、BLF文件头或start） | 删去capture_date；需要整体平移写output_offset，见[导出的日期和时间](can-exports.md#export-time)。 |
+| 导出的BLF时间差了几个小时 | 原来用0.1.0及以前版本把文件头写成了UTC，或读取时把文件头时区声明错了 | 当前版本按原记录的当地时间写文件头；读取时把time.timezone写成记录设备所在的时区。 |
 | 两来源不能联合计算 | time.time_type/time.clock/单位或偏移不能证明同一时刻 | 使用真实同步依据设置共同时间基准，见[时间同步](inputs.md)。 |
 | CAN报文不能解码 | 通道、标准/扩展帧、FD标志、ID或DBC定义不相符 | 核对field中的channel、frame_id、signal和DBC映射；帧型通常自动识别，提示歧义时才补充is_extended或is_fd。再检查实际帧长度。 |
 | ASC或原始CSV格式错误 | reader.version、列映射、分隔符或时间格式与文件不一致 | 对照[文本CAN输入](text-inputs.md)；结构错误不能靠partial解码策略跳过。 |

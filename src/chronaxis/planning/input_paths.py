@@ -9,7 +9,7 @@ from glob import iglob
 from pathlib import Path
 import re
 
-from .checks import PlanValidationError, absolute_path, array_at, coordinate_at, object_at, text_at
+from .checks import PlanValidationError, absolute_path, array_at, coordinate_at, local_datetime_at, object_at, text_at
 
 # 明确后缀的文件只做词法定位，保持现有静态配置不访问业务文件的行为。
 FILE_SUFFIXES = frozenset(('.asc', '.blf', '.csv', '.txt'))
@@ -31,34 +31,45 @@ def natural_path_key(path):
     return parts, text.casefold(), text
 
 
-def expand_source_files(raw, base, where):
+def expand_source_files(raw, base, where, *, with_starts=False):
     """按声明展开来源路径；目录只取该来源支持的格式。
 
-    参数: raw为来源字典，base为配置文件目录，where为来源错误位置。
-    返回: (绝对Path元组, 可选逐文件偏移字符串元组)。异常: PlanValidationError表示缺项、空匹配或超限；
+    参数: raw为来源字典，base为配置文件目录，where为来源错误位置；with_starts为True时接受
+        ASC/BLF文件项的start（文件记录开始的当地时刻）并一起返回。
+    返回: (绝对Path元组, 可选逐文件偏移字符串元组)；with_starts时再加可选逐文件开始纳秒元组。
+    异常: PlanValidationError表示缺项、空匹配、超限或不支持的start；
         OSError由目录读取产生并转换为带配置位置的错误。
     副作用: 仅目录/通配符声明枚举文件名；明确文件不stat、不读数据内容。
     """
     if ('path' in raw) == ('paths' in raw):
         raise PlanValidationError(where, 'path与paths必须且只能提供一个')
+    # starts只由文件项内的start生成，不接受直接书写的数组，避免与文件顺序脱节。
+    if 'starts' in raw:
+        raise PlanValidationError(where + '.starts', 'starts不是配置字段；请在paths的文件项中写start')
     key = 'path' if 'path' in raw else 'paths'
     value = raw[key]
     entries = [value] if type(value) in (str, dict) else array_at(value, where + '.' + key)
     if not entries:
         raise PlanValidationError(where + '.' + key, '至少需要一个输入文件或目录')
     allowed = SOURCE_SUFFIXES.get(raw.get('source_type'), {'.asc', '.blf'})
-    result, shifts, has_shifts = [], [], False
+    result, shifts, has_shifts, starts, has_starts = [], [], False, [], False
     for index, entry in enumerate(entries):
         location = f'{where}.{key}[{index}]'
         # 文件自己的偏移跟在同一条声明内，展开目录时该偏移作用于其中各文件。
-        shift = '0s'
+        shift, start = '0s', None
         if type(entry) is dict:
-            item = object_at(entry, location, ('path',), ('offset',))
+            item = object_at(entry, location, ('path',), ('offset', 'start'))
             text = text_at(item['path'], location + '.path')
             if 'offset' in item:
                 coordinate_at(item['offset'], location + '.offset')
                 shift = item['offset']
                 has_shifts = True
+            # start是该文件记录开始的当地时刻，只替代ASC日期行或BLF文件头；CSV有自己的时间列。
+            if 'start' in item:
+                if not with_starts or raw.get('source_type') in ('signal_csv', 'raw_can_csv'):
+                    raise PlanValidationError(location + '.start', 'start只适用于来源中的ASC/BLF文件')
+                start = local_datetime_at(item['start'], location + '.start')
+                has_starts = True
         else:
             text = text_at(entry, location)
         target = absolute_path(text, base, location)
@@ -91,10 +102,13 @@ def expand_source_files(raw, base, where):
         # 不重排显式列表、不合并不同声明项，也不因内容相同而删除真实文件。
         result.extend(selected)
         shifts.extend([shift] * len(selected))
+        starts.extend([start] * len(selected))
         if len(result) > MAX_INPUT_FILES:
             raise PlanValidationError(location, '输入文件超过4096项')
     if has_shifts and 'offsets' in raw:
         raise PlanValidationError(where, '文件内offset与来源offsets不能同时填写')
+    if with_starts:
+        return tuple(result), tuple(shifts) if has_shifts else None, tuple(starts) if has_starts else None
     return tuple(result), tuple(shifts) if has_shifts else None
 
 
@@ -120,11 +134,11 @@ def source_path_fields(source, where='$.sources'):
         if type(value) is str:
             yield source, key
             continue
-        # 每项可以是路径文字或带自己偏移的文件声明，工具不能把对象转成字符串。
+        # 每项可以是路径文字或带自己偏移/开始时刻的文件声明，工具不能把对象转成字符串。
         entries = [value] if type(value) is dict else array_at(value, where + '.' + key)
         for index, item in enumerate(entries):
             if type(item) is dict:
-                object_at(item, f'{where}.{key}[{index}]', ('path',), ('offset',))
+                object_at(item, f'{where}.{key}[{index}]', ('path',), ('offset', 'start'))
                 yield item, 'path'
             else:
                 text_at(item, f'{where}.{key}[{index}]')

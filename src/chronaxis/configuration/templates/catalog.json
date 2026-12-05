@@ -126,7 +126,7 @@
       "title": "CAN原帧导出",
       "config_type": "analysis",
       "entrypoint": "plan.yaml",
-      "expected": "分析积分13V·s；自动观测范围[0s,3s)内的3条原帧按原顺序导出，不重采样。",
+      "expected": "分析积分13V·s；整会话导出包含最后一条记录，0—3秒的4条原帧按原顺序导出，不重采样。",
       "files": [
         {
           "source": "shared/sample.asc",

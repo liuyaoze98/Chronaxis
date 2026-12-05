@@ -14,8 +14,8 @@
 |---|---|
 |[`ASCSpec`](#api-ASCSpec)|固定一次ASC读取的格式、编码、时间参考；不猜测本地时区。|
 |[`ASCSpec.__post_init__`](#api-ASCSpec-__post_init__)|检查配置字段的类型、取值及相互关系，不读取数据文件。|
+|[`_calendar_ns`](#api-_calendar_ns)|解析date行或Begin Triggerblock行的日期时间，得到不带时区的当地时间纳秒。|
 |[`_seconds_from_ns`](#api-_seconds_from_ns)|从整数纳秒得到精确Decimal秒，不受调用方Decimal精度或舍入模式影响。|
-|[`_date`](#api-_date)|解析ASC英文日期，不调用宿主时区。|
 |[`_unsigned`](#api-_unsigned)|严格解析无符号字段。|
 |[`_status_event`](#api-_status_event)|识别已知CAN控制器状态事件，验证格式后告知调用方不产生数据帧。|
 |[`_fd_error_diagnostics`](#api-_fd_error_diagnostics)|检查Vector CAN FD错误帧的结构，返回描述实际帧类型的扩展标志。|
@@ -28,10 +28,12 @@
 |[`ASCRead.last_exact_time`](#api-ASCRead-last_exact_time)|取得最近参与时间顺序检查的精确秒值，供下一连续文件接续比较。|
 |[`ASCRead._materialize_order`](#api-ASCRead-_materialize_order)|把快速路径的整数纳秒比较状态转成原Decimal秒视图。|
 |[`ASCRead.__iter__`](#api-ASCRead-__iter__)|返回本次读取。|
-|[`ASCRead._set_date`](#api-ASCRead-_set_date)|设置段基准。|
+|[`ASCRead._measurement_closer`](#api-ASCRead-_measurement_closer)|比较两种解释下首条事件离触发块开始时刻的远近。|
+|[`ASCRead._resolve`](#api-ASCRead-_resolve)|在首个计时行或新触发块的首条事件处确定行时间所加的参照日期。|
 |[`ASCRead._line`](#api-ASCRead-_line)|解释一行。|
 |[`ASCRead._fast_data_line`](#api-ASCRead-_fast_data_line)|解析hex/absolute头下的标准经典数据帧；结果与原_frame路径逐字段相同。|
 |[`ASCRead._check_order`](#api-ASCRead-_check_order)|拒绝所需时间序列回退，包括舍入后相同的亚纳秒回退。|
+|[`ASCRead._boundary_message`](#api-ASCRead-_boundary_message)|组织分卷交界回退说明。|
 |[`ASCRead.__next__`](#api-ASCRead-__next__)|读取到下一帧或EOF。|
 |[`ASCRead.close`](#api-ASCRead-close)|关闭自有文件再归还预算，可重试。|
 |[`ASCRead.__enter__`](#api-ASCRead-__enter__)|支持显式读取上下文。|
@@ -41,12 +43,13 @@
 
 ```python
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date
 from decimal import Decimal, getcontext, localcontext
 from pathlib import Path
 from ..legacy.records import LegacyRawFrame, _raw_frame_from_validated_fields
 from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..timebase.conversion import INT64_MAX, INT64_MIN, checked_add_ns, convert_time, require_int64_ns
+from .file_boundaries import boundary_message
 from .raw_can import CANTextError, RawCANRecord, _raw_record_from_validated_fields
 ```
 
@@ -68,11 +71,14 @@ class ASCSpec
 |`path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|单文件，连续多文件的时序合并由外层负责。|
 |`parser_version`|str|否|'vector-asc-v1'|标准布局含统计尾；statistics保留显式入口，sclicer须显式选择。|
 |`encoding`|str|否|'utf-8-sig'|严格解码，兼容UTF-8 BOM，不自动换编码。|
-|`time_reference`|str|否|'relative'|relative为首段原点，epoch为显式日期/时区。|
+|`time_reference`|str|否|'relative'|relative为首个参照日期原点，epoch为记录时钟减显式时区。|
 |`timezone_offset_minutes`|int &#124; None|否|None|epoch必填，避免依赖宿主时区。 None适用于不需要绝对epoch换算的相对时间；time_reference=epoch时必须填写。|
-|`offset_ns`|int|否|0|一次明确的int64平移，不更改原始时间文本。|
+|`offset_ns`|int|否|0|一次明确的int64分析平移（来源与逐文件偏移之和），不更改原始时间文本。|
+|`file_offset_ns`|int|否|0|offset_ns中逐文件的部分；无日期文件导出时用它把分卷接起来。|
+|`start_ns`|int &#124; None|否|None|显式给出的记录开始时刻（不带时区的当地时间纳秒），替代文件日期。|
+|`trigger_block_time`|str|否|'auto'|多触发块行时间的解释：auto按块开始核对，measurement或block强制。|
 
-源码：[`src/chronaxis/sources/asc.py:36`](../../../src/chronaxis/sources/asc.py#L36)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:50`](../../../src/chronaxis/sources/asc.py#L50)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCSpec-__post_init__"></a>
 ### `ASCSpec.__post_init__`
@@ -106,7 +112,36 @@ ASCSpec.__post_init__()
 - `ValueError`：ASC时区偏移需-1439到1439整数分钟。
 - `ValueError`：ASC日历时间需要显式时区偏移。
 
-源码：[`src/chronaxis/sources/asc.py:46`](../../../src/chronaxis/sources/asc.py#L46)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:63`](../../../src/chronaxis/sources/asc.py#L63)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-_calendar_ns"></a>
+## `_calendar_ns`
+
+解析date行或Begin Triggerblock行的日期时间，得到不带时区的当地时间纳秒。
+
+```python
+_calendar_ns(text: str) -> tuple[int, bool]
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`text`|str|是|无|位置或关键字。text为关键字之后的文字，官方顺序为<星期> <月> <日> <时刻> [am&#124;pm] <年>。|
+
+### 返回说明
+
+(以1970-01-01 00:00为零的整数纳秒, 时刻是否带小数)；不换算任何时区。
+
+### 异常说明
+
+ValueError为月份/星期无法识别、字段数量不符、时刻或日期不存在、闰秒60。
+兼容: 英文及德文版名称、大小写不规范、缺少星期、日期不补零、微秒或纳秒小数、
+    python-can写的24小时制。星期只说明日期，与日期不符时以日期为准。
+
+返回类型：tuple[int, bool]。
+
+源码：[`src/chronaxis/sources/asc.py:89`](../../../src/chronaxis/sources/asc.py#L89)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_seconds_from_ns"></a>
 ## `_seconds_from_ns`
@@ -132,37 +167,7 @@ _seconds_from_ns(value)
 仅分配失败。
 字符串构造不做上下文舍入，避免首末时刻被截短后漏报跨文件或回退行的乱序。
 
-源码：[`src/chronaxis/sources/asc.py:66`](../../../src/chronaxis/sources/asc.py#L66)（行号对应 Chronaxis 0.1.0 源码）。
-
-<a id="api-_date"></a>
-## `_date`
-
-解析ASC英文日期，不调用宿主时区。
-
-```python
-_date(text)
-```
-
-### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`text`|str|是|无|位置或关键字。去掉星期部分后的ASC日期文本，解析为文件头的日期和时刻。|
-
-### 返回说明
-
-无时区datetime。
-
-### 异常说明
-
-ValueError为月份或日期格式不支持。
-
-本函数直接报告的具体错误：
-
-- `ValueError`：ASC日期格式或取值无效。
-- `ValueError`：ASC日期需要英文月份和明确年月日。
-
-源码：[`src/chronaxis/sources/asc.py:75`](../../../src/chronaxis/sources/asc.py#L75)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:132`](../../../src/chronaxis/sources/asc.py#L132)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_unsigned"></a>
 ## `_unsigned`
@@ -190,7 +195,7 @@ int。
 
 ValueError为符号、非法字符、空值或越界；拒绝下划线和隐式前缀。
 
-源码：[`src/chronaxis/sources/asc.py:95`](../../../src/chronaxis/sources/asc.py#L95)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:141`](../../../src/chronaxis/sources/asc.py#L141)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_status_event"></a>
 ## `_status_event`
@@ -217,7 +222,7 @@ ValueError为CAN事件的未知状态、通道、计数或残缺布局；不跳�
 
 返回类型：bool。
 
-源码：[`src/chronaxis/sources/asc.py:109`](../../../src/chronaxis/sources/asc.py#L109)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:155`](../../../src/chronaxis/sources/asc.py#L155)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_fd_error_diagnostics"></a>
 ## `_fd_error_diagnostics`
@@ -245,7 +250,7 @@ ValueError为未知阶段、缺字段、无效数值、载荷数量不符或保�
 
 返回类型：int。
 
-源码：[`src/chronaxis/sources/asc.py:135`](../../../src/chronaxis/sources/asc.py#L135)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:181`](../../../src/chronaxis/sources/asc.py#L181)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_error_diagnostics"></a>
 ## `_error_diagnostics`
@@ -273,7 +278,7 @@ ValueError为未知/残缺诊断或无效数值。
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/sources/asc.py:174`](../../../src/chronaxis/sources/asc.py#L174)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:220`](../../../src/chronaxis/sources/asc.py#L220)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_frame"></a>
 ## `_frame`
@@ -313,7 +318,7 @@ ValueError为未知布局、身份或载荷错误；附加诊断由_error_diagno
 - `ValueError`：CAN FD载荷或标准附加字段数量错误。
 - `ValueError`：经典CAN类型需要d或r。
 
-源码：[`src/chronaxis/sources/asc.py:199`](../../../src/chronaxis/sources/asc.py#L199)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:245`](../../../src/chronaxis/sources/asc.py#L245)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-_repository_frame"></a>
 ## `_repository_frame`
@@ -349,7 +354,7 @@ ValueError/IndexError为布局、统计身份或载荷错误。
 - `ValueError`：sclicer-asc-v1只接受明确的CAN FD数据行。
 - `ValueError`：Sclicer实际载荷与声明长度不一致。
 
-源码：[`src/chronaxis/sources/asc.py:285`](../../../src/chronaxis/sources/asc.py#L285)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:332`](../../../src/chronaxis/sources/asc.py#L332)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead"></a>
 ## `ASCRead`
@@ -357,11 +362,11 @@ ValueError/IndexError为布局、统计身份或载荷错误。
 拥有单个文件及固定行缓冲预算；完成、错误和取消均关闭，禁止中途重读。
 
 ```python
-ASCRead(spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, time_selector=None, previous_exact_time=None)
+ASCRead(spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, time_selector=None, previous_exact_time=None, first_anchor_ns: int | None=None)
 ```
 
 
-源码：[`src/chronaxis/sources/asc.py:326`](../../../src/chronaxis/sources/asc.py#L326)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:373`](../../../src/chronaxis/sources/asc.py#L373)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-__init__"></a>
 ### `ASCRead.__init__`
@@ -369,7 +374,7 @@ ASCRead(spec, budget, *, check_cancel=None, retain_original=True, retain_source_
 预约后打开一次。
 
 ```python
-ASCRead.__init__(spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, time_selector=None, previous_exact_time=None)
+ASCRead.__init__(spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, time_selector=None, previous_exact_time=None, first_anchor_ns: int | None=None)
 ```
 
 #### 参数
@@ -383,6 +388,7 @@ ASCRead.__init__(spec, budget, *, check_cancel=None, retain_original=True, retai
 |`retain_source_time`|bool|否|True|仅关键字。是否保留导出实际需要的源时间坐标；关闭时不额外保留源时间副本。|
 |`time_selector`|Callable[[[LegacyRawFrame](chronaxis.legacy.records.md#api-LegacyRawFrame)], bool] &#124; None|否|None|仅关键字。接收已解析原帧并返回是否参与顺序检查。None保持全量检查；选择模式仍准确累加relative时间，不改原帧时刻。默认/选择两种模式都保留输入结构检查和逐行取消。|
 |`previous_exact_time`|Decimal &#124; None|否|None|仅关键字。上一连续文件最近参与顺序检查的精确秒值，已含日期参考和文件偏移；None表示没有前序比较点。只用于当前比较状态，不加入逐帧记录或结果。|
+|`first_anchor_ns`|int &#124; None|否|None|仅关键字。只作比较状态。 first_anchor_ns为同一来源首个文件的日期参照，只在交界回退时用来给出逐文件offset建议。|
 
 #### 返回说明
 
@@ -397,7 +403,7 @@ ASCRead.__init__(spec, budget, *, check_cancel=None, retain_original=True, retai
 - `TypeError`：ASCRead需要ASCSpec和ResourceBudget。
 - `TypeError`：取消检查必须可调用。
 
-源码：[`src/chronaxis/sources/asc.py:329`](../../../src/chronaxis/sources/asc.py#L329)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:376`](../../../src/chronaxis/sources/asc.py#L376)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-closed"></a>
 ### `ASCRead.closed`
@@ -425,7 +431,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无。
 
-源码：[`src/chronaxis/sources/asc.py:369`](../../../src/chronaxis/sources/asc.py#L369)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:431`](../../../src/chronaxis/sources/asc.py#L431)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-last_exact_time"></a>
 ### `ASCRead.last_exact_time`
@@ -453,7 +459,7 @@ Decimal或None。含日期参考和文件offset；空文件保持前序比较点
 
 无。不向逐帧记录或输出增加另一套时间，关闭后仍可取得该比较状态。
 
-源码：[`src/chronaxis/sources/asc.py:375`](../../../src/chronaxis/sources/asc.py#L375)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:437`](../../../src/chronaxis/sources/asc.py#L437)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-_materialize_order"></a>
 ### `ASCRead._materialize_order`
@@ -479,7 +485,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/sources/asc.py:384`](../../../src/chronaxis/sources/asc.py#L384)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:446`](../../../src/chronaxis/sources/asc.py#L446)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-__iter__"></a>
 ### `ASCRead.__iter__`
@@ -505,33 +511,69 @@ ASCRead.__iter__()
 
 无；不启动第二次扫描。
 
-源码：[`src/chronaxis/sources/asc.py:390`](../../../src/chronaxis/sources/asc.py#L390)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:452`](../../../src/chronaxis/sources/asc.py#L452)（行号对应 Chronaxis 0.2.0 源码）。
 
-<a id="api-ASCRead-_set_date"></a>
-### `ASCRead._set_date`
+<a id="api-ASCRead-_measurement_closer"></a>
+### `ASCRead._measurement_closer`
 
-设置段基准。
+比较两种解释下首条事件离触发块开始时刻的远近。
 
 ```python
-ASCRead._set_date(value, trigger=False)
+ASCRead._measurement_closer(reference: int, block: int, measured: Decimal, restarted: Decimal) -> bool
+```
+
+装饰器：`staticmethod`。
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`reference`|int|是|无|位置或关键字。reference为“距测量开始”解释的参照日期|
+|`block`|int|是|无|位置或关键字。block为触发块日期（均为当地时间纳秒）|
+|`measured`|Decimal|是|无|位置或关键字。measured为该解释下首条事件的行时间秒|
+|`restarted`|Decimal|是|无|位置或关键字。restarted为“本块重新计时”时的行时间秒。|
+
+#### 返回说明
+
+bool，官方解释至少一样近时为True（相等取官方）。
+
+#### 异常说明
+
+无。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/sources/asc.py:458`](../../../src/chronaxis/sources/asc.py#L458)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-ASCRead-_resolve"></a>
+### `ASCRead._resolve`
+
+在首个计时行或新触发块的首条事件处确定行时间所加的参照日期。
+
+```python
+ASCRead._resolve(value: Decimal) -> None
 ```
 
 #### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`value`|datetime|是|无|位置或关键字。从ASC文件头实际解析出的日期和时刻，保存为本次读取的时间依据。|
-|`trigger`|bool|否|False|位置或关键字。trigger是否真实触发块。|
+|`value`|Decimal|是|无|位置或关键字。value为本行时间文字的精确秒（relative模式为与上一事件之差）。|
 
 #### 返回说明
 
-返回None，不返回额外的计算值。
+None；更新分析基准、记录时钟参照及导出差值。
 
 #### 异常说明
 
-时间越界。
+ValueError为epoch缺日期、无日期记录后才出现触发块日期或int64越界。
+规则: 没有触发块时参照date行；首块同时有date行与块日期且两者不同，按首条事件更贴近
+    块开始的一种取date行（距测量开始）或块日期（python-can等工具的写法）；后续触发块
+    同样在“距测量开始”和“本块重新计时”中选择，可由spec强制。
 
-源码：[`src/chronaxis/sources/asc.py:395`](../../../src/chronaxis/sources/asc.py#L395)（行号对应 Chronaxis 0.1.0 源码）。
+返回类型：None。
+
+源码：[`src/chronaxis/sources/asc.py:470`](../../../src/chronaxis/sources/asc.py#L470)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-_line"></a>
 ### `ASCRead._line`
@@ -566,12 +608,14 @@ RawCANRecord或元数据None。
 - `ValueError`：ASC进制仅接受在头部定义一次。
 - `ValueError`：ASC头需base hex/dec timestamps absolute/relative。
 
-源码：[`src/chronaxis/sources/asc.py:411`](../../../src/chronaxis/sources/asc.py#L411)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:522`](../../../src/chronaxis/sources/asc.py#L522)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-_fast_data_line"></a>
 ### `ASCRead._fast_data_line`
 
 解析hex/absolute头下的标准经典数据帧；结果与原_frame路径逐字段相同。
+
+调用前参照日期已确定（首个计时行和新触发块首条事件由慢路径处理）。
 
 ```python
 ASCRead._fast_data_line(line)
@@ -594,7 +638,7 @@ RawCANRecord，或None表示
 ValueError仅为时间回退（与原路径相同的消息和检查时机）。
 条件: 时间≤9位小数时纳秒换算无舍入，量化标志为False；所有范围与原_unsigned一致。
 
-源码：[`src/chronaxis/sources/asc.py:473`](../../../src/chronaxis/sources/asc.py#L473)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:597`](../../../src/chronaxis/sources/asc.py#L597)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-_check_order"></a>
 ### `ASCRead._check_order`
@@ -620,7 +664,34 @@ None。
 ValueError为回退。
 只保存最近参与检查的时刻；不排序、不钳平，也不改写返回报文。
 
-源码：[`src/chronaxis/sources/asc.py:538`](../../../src/chronaxis/sources/asc.py#L538)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:672`](../../../src/chronaxis/sources/asc.py#L672)（行号对应 Chronaxis 0.2.0 源码）。
+
+<a id="api-ASCRead-_boundary_message"></a>
+### `ASCRead._boundary_message`
+
+组织分卷交界回退说明。
+
+```python
+ASCRead._boundary_message(current: Decimal) -> str
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`current`|Decimal|是|无|位置或关键字。current为本文件首个检查时刻（含偏移，早于前序）。|
+
+#### 返回说明
+
+中文说明。
+
+#### 异常说明
+
+无。
+
+返回类型：str。
+
+源码：[`src/chronaxis/sources/asc.py:694`](../../../src/chronaxis/sources/asc.py#L694)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-__next__"></a>
 ### `ASCRead.__next__`
@@ -648,7 +719,7 @@ RawCANRecord。
 
 完成/失败后释放自有资源；已返回前缀不会重复。取消回调在每个物理行前检查。
 
-源码：[`src/chronaxis/sources/asc.py:557`](../../../src/chronaxis/sources/asc.py#L557)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:701`](../../../src/chronaxis/sources/asc.py#L701)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-close"></a>
 ### `ASCRead.close`
@@ -674,7 +745,7 @@ ASCRead.close()
 
 关闭或预算原错。
 
-源码：[`src/chronaxis/sources/asc.py:595`](../../../src/chronaxis/sources/asc.py#L595)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:739`](../../../src/chronaxis/sources/asc.py#L739)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-__enter__"></a>
 ### `ASCRead.__enter__`
@@ -700,7 +771,7 @@ ASCRead.__enter__()
 
 无。
 
-源码：[`src/chronaxis/sources/asc.py:608`](../../../src/chronaxis/sources/asc.py#L608)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:752`](../../../src/chronaxis/sources/asc.py#L752)（行号对应 Chronaxis 0.2.0 源码）。
 
 <a id="api-ASCRead-__exit__"></a>
 ### `ASCRead.__exit__`
@@ -727,4 +798,4 @@ False。
 
 无原错时的关闭失败。
 
-源码：[`src/chronaxis/sources/asc.py:613`](../../../src/chronaxis/sources/asc.py#L613)（行号对应 Chronaxis 0.1.0 源码）。
+源码：[`src/chronaxis/sources/asc.py:757`](../../../src/chronaxis/sources/asc.py#L757)（行号对应 Chronaxis 0.2.0 源码）。

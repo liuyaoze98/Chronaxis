@@ -49,7 +49,7 @@ Paths are relative to `sources[]`; for example, `reader.decode_policy` is `sourc
 | `time.unit` | Required for CSV; optional for ASC | s for ASC | s/ms/us/ns or ISO8601 date text. ASC must use s. CSV combinations follow the time-format table below. |
 | `time.clock` | Optional for relative; absent for absolute | Source-specific name | An established relative origin, such as `test_start`. Naming does not synchronize devices. |
 | `time.offset` | Optional duration string | `"0s"` | Source-wide signed correction from calibration. Original 5 s plus -2s becomes common 3 s. |
-| `time.timezone` | String, required for ASC absolute or date text needing a timezone | None | Fixed timezone such as UTC or +08:00. Omit for relative and numeric time. Use equipment/location settings; it cannot supply a missing date. |
+| `time.timezone` | String, required for ASC absolute or date text needing a timezone | None | Fixed timezone such as UTC or +08:00. ASC date lines are local times without a timezone, so absolute reading needs the timezone of the recording device. Omit for relative and numeric time. Use equipment/location settings; it cannot supply a missing date. |
 | `offsets` | Optional duration-string array | `"0s"` per file | Per-file corrections, with one item per expanded path. Add to source `time.offset`, based on known acquisition origins. |
 | `reader` | Required object for raw CSV; optional for ASC | ASC defaults below | ASC dialect or CSV columns/time format. Match the actual exporter; do not copy another layout blindly. |
 | `reader.decode_policy` | Optional string | `strict` | strict, partial, or legacy DBC behavior. Usually strict; choose alternatives only for a specific requirement. See [decoding policy](inputs.md#decode-policy) for exact failure and missing-value behavior. |
@@ -74,7 +74,8 @@ Fields below are inside `sources[].reader`.
 | ASC field | Type and requirement | Default | Meaning and basis |
 |---|---|---|---|
 | `version` | Optional string | `"vector-asc-v1"` | Select one of the three line layouts below by actual message structure, not filename. |
-| `encoding` | Optional string | `"utf-8-sig"` | utf-8, utf-8-sig, ascii, gbk, cp1252, iso8859-1, or standard aliases. Match the export encoding; no guessing. |
+| `encoding` | Optional string | `"utf-8-sig"` | utf-8, utf-8-sig, ascii, gbk, cp1252, iso8859-1, or standard aliases. Match the export encoding; no guessing. German dates with `Mär` often need cp1252. |
+| `trigger_block_time` | Optional string | `"auto"` | How line times are read when one file has several `Begin Triggerblock` lines. `"auto"` checks each block against its start time and takes the closer reading; `"measurement"` forces time since measurement start; `"block"` forces a restart at each block. See [Trigger blocks](#asc-trigger-blocks); usually omitted. |
 
 | `reader.version` | Supported layout |
 |---|---|
@@ -84,7 +85,7 @@ Fields below are inside `sources[].reader`.
 
 ASC time unit defaults to s and, if explicit, must be s. Encoding defaults to utf-8-sig; UTF-16/32 are unsupported. A line not matching the selected dialect fails; the reader does not try different parsers until one accepts it.
 
-ASC channel 1 is configuration channel 1. ID suffix `x` marks extended frames; ID magnitude alone cannot decide. FD DLC differs from byte count: DLC 10 means 16 bytes, 15 means 64. A zero-byte FD data frame is not automatically a remote frame.
+ASC channel 1 is configuration channel 1. ID suffix `x` marks extended frames; ID magnitude alone cannot decide. FD DLC differs from byte count: DLC 10 means 16 bytes, 15 means 64. A zero-byte FD data frame is not automatically a remote frame. Direction is `Rx` or `Tx` by the specification; some converters write lowercase `rx`/`tx` or all capitals. Case does not change the meaning, so such lines are read directly, and exports always write `Rx`/`Tx`.
 
 A classic frame may have a suffix such as `Length = 238000 BitCount = 123 ID = 440`. All three fields must be present in that order with nonnegative decimal values. The trailing ID must equal the main message ID: hexadecimal `1B8`, for example, matches decimal `440`. The suffix is recognized during the same read; missing fields, wrong order and inconsistent IDs still fail.
 
@@ -99,13 +100,58 @@ ASC also accepts the following records:
 
 Error frames remain error frames: diagnostic IDs, DLCs and possibly damaged data are not decoded as normal messages. Unknown events, incomplete diagnostics and malformed data rows still fail with the file and physical line number.
 
-Two meanings of absolute/relative time must be distinguished:
+<a id="asc-time"></a>
+### How ASC dates and times are read
+
+Times are read according to Vector's *ASC Logging Format Specification* v1.4.6. A typical header is:
+
+```text
+date Fri Oct 23 02:05:40.123 pm 2026
+base hex  timestamps absolute
+internal events logged
+Begin Triggerblock Fri Oct 23 02:05:40.123 pm 2026
+0.000000 Start of measurement
+0.500000 1 100 Rx d 2 01 05
+```
+
+Three meanings of absolute/relative time must be distinguished:
 
 | Location | Meaning |
 |---|---|
-| ASC header `timestamps absolute` | Each line is elapsed time from the log-block origin. Values 0.1 and 0.2 mean 0.1 and 0.2 seconds since that origin. |
-| ASC header `timestamps relative` | Each line is elapsed time since the preceding record; the reader accumulates increments. |
-| Configuration `time.time_type="absolute"` | Analysis time corresponds to a calendar date, using the ASC header date and declared timezone. |
+| ASC header `timestamps absolute` | Each line is the time since measurement start; 0.5 means 0.5 seconds after the start. |
+| ASC header `timestamps relative` | Each line is the time since the preceding record; the reader accumulates increments exactly. |
+| Configuration `time.time_type="absolute"` | Analysis time is converted to UTC using the date line and the declared `time.timezone`. |
+
+`date` and `Begin Triggerblock` lines hold a local date and time without a timezone, as `<weekday> <month> <day> <h:m:s> [am|pm] <year>`. The English version of the specification uses the 12-hour clock with am/pm, such as `02:05:40.123 pm`; the German version uses the 24-hour clock and German weekday and month names, such as `date Fre Okt 23 14:05:40.123 2026`. A line time added to the date is the record time of that frame: the first frame above is 2026-10-23 14:05:40.623. Frame exports write this time back; see [Date and time of exported frames](can-exports.md#export-time).
+
+<a id="asc-trigger-blocks"></a>
+#### Several trigger blocks
+
+The specification defines `timestamps absolute` as seconds since measurement start, so line times in later trigger blocks normally keep growing; some tools, however, restart at zero in each block. The reader uses the start time written on each `Begin Triggerblock` line as a check and takes the reading under which the first record of the block is closer to the block start:
+
+| Block 2 starts 10 s after measurement start; its first line says | Since measurement start | Restart per block | Reader uses |
+|---|---|---|---|
+| 10.5 | 10.5 s after start, right at the block start | 20.5 s after start | Since measurement start |
+| 0.5 | 0.5 s after start, 9.5 s before the block start | 10.5 s after start | Restart per block |
+
+When both are equally close, the specification wins. The first block is checked the same way: in ASC written by python-can, the `date` line is the file creation time and the trigger block is the first frame with line times from zero, so the trigger block date is used; when recording starts some time after measurement start, line times already include that time and the `date` line is used. If you know how a file was written, force the reading with `reader.trigger_block_time`.
+
+#### Continuous files
+
+Each file starts from its own `date` line. With `time_type: absolute`, files join automatically by date. With relative time each file still counts from zero at its own date, so later files need per-file offsets; the boundary error computes the required offset from the two files' dates, for example "write {path: CS_3.asc, offset: 196s} in paths". Files whose dates stop at whole seconds may start up to one second before the previous file ends; the error explains this, and you can switch to `file_merge: time_order` or give the exact start with a [per-file start](inputs.md#file-start). The specification's split comment `// 60.0000 previous log file: part1.asc` is recognized as a comment and not used for timing.
+
+#### Forms read directly
+
+| Form | Handling |
+|---|---|
+| English 12-hour or 24-hour clock; am/pm in any case; no milliseconds or up to nine decimals; days without a leading zero such as `Mar 7` | Read by date |
+| German weekday and month names, March as `Mär` or `Mrz`; `Start der Messung` for measurement start | Read by date |
+| Missing weekday, such as `date Oct 23 02:05:40.123 pm 2026`; weekday not matching the date | The date wins |
+| `date` after `base`; `End Triggerblock` without a begin line; tab separators; mixed CRLF and LF | Read normally |
+| No `date` line | Relative reading works; absolute reading and BLF export need a [per-file start](inputs.md#file-start) |
+| Unknown month, impossible time or date, second 60 | Error; nothing is guessed |
+
+Conversion tools sometimes write the conversion time into the `date` line while line times are seconds of the day, so the sum is many hours off. This cannot be detected from the file contents; give the real start with a per-file `start`.
 
 Without a reliable acquisition date, use relative analysis time. Do not substitute today's computer date for the log date.
 

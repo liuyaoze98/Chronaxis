@@ -41,13 +41,13 @@
   "files": [
     {
       "path": "exports/export-00000000/frames.asc",
-      "bytes": 86,
-      "sha256": "61513d799f51d1879e36a100c24e9f1c3cd991cecf764e422f53d43529725e73"
+      "bytes": 87,
+      "sha256": "a308365e640e4fd7d9cc02e8e1b8295b02b749dff79bc822c433fbc9a06483e0"
     },
     {
       "path": "exports/export-00000000/manifest.json",
-      "bytes": 552,
-      "sha256": "94f17764c73fb43a17d5ef5a82db0a7b7bf64cb93edcbe681112f4e966bde9ba",
+      "bytes": 659,
+      "sha256": "f1b51816ac091eac3e884f7459d487b24af67ee742c66600c72b90db202b96c5",
       "frames": 1,
       "generated": 0,
       "passthrough": 1,
@@ -57,13 +57,13 @@
     },
     {
       "path": "exports/export-00000001/frames.asc",
-      "bytes": 117,
-      "sha256": "b567e5cd9f1dca590f3664d200e9f53070b6ea0bf003f2967f27d002d39cfde6"
+      "bytes": 116,
+      "sha256": "c4d1d018fb7fee0d7d072b69e30b919c5e115fc982a85a35097a0add08d079e6"
     },
     {
       "path": "exports/export-00000001/manifest.json",
-      "bytes": 544,
-      "sha256": "7f268e3b1571be890b15c22e27ffceccc711d333337b34c6dce260a23ea902d8",
+      "bytes": 651,
+      "sha256": "a09f4c24b82a51cf0520fc75b19850231e122e655909715bc501402636986ce4",
       "frames": 2,
       "generated": 0,
       "passthrough": 2,
@@ -74,7 +74,7 @@
     {
       "path": "exports.jsonl",
       "bytes": 652,
-      "sha256": "8be4c357efeacad28a5be108f40ac10dc34af224b343f116dbe61f4692113777"
+      "sha256": "ddd11195d5d64f587e970f21cd0390a08869517968ca65f809ebdd122df99fc0"
     },
     {
       "path": "事件结果.csv",

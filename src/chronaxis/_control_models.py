@@ -7,7 +7,10 @@ _SIGNAL = ('name source field dtype unit valid_for_ns input_unit scale offset ch
            'invalid_values sample_policy same_time_policy semantic_id semantic_contract_version '
            'mapping_version sign_convention measurement_location input_sign_convention direction_factor '
            'config_version input_dtype code_dtype capture_code').split()
-_ASC = 'path parser_version encoding time_reference timezone_offset_minutes offset_ns'.split()
+_ASC = ('path parser_version encoding time_reference timezone_offset_minutes offset_ns file_offset_ns start_ns '
+        'trigger_block_time').split()
+# BLF单文件声明：时区只在absolute时出现；逐文件偏移和start用于记录时钟与无日期文件的导出。
+_BLF = 'path offset_ns timezone_offset_minutes file_offset_ns start_ns'.split()
 _CSV_TIME = 'format unit offset_ns timezone_offset_minutes rollover_min_drop_ns'.split()
 _COLUMN = 'column fixed value_map strip'.split()
 _LAYOUT = 'fields encoding delimiter has_header skip_rows layout_version'.split()
@@ -144,7 +147,9 @@ def pack_input(item):
         value['path'] = str(value['path'])
         return ['asc', native(value)]
     if type(item) is BLFSpec:
-        return ['blf', dict(path=str(item.path), offset_ns=item.offset_ns)]
+        value = extract(item, _BLF)
+        value['path'] = str(value['path'])
+        return ['blf', native(value)]
     if type(item) is CANCSVSpec:
         layout = extract(item.layout, _LAYOUT)
         layout['fields'] = {name: extract(mapping, _COLUMN) for name,mapping in item.layout.fields.items()}
@@ -173,8 +178,9 @@ def restore_input(data):
         value['path'] = Path(value['path'])
         return ASCSpec(**value)
     if kind == 'blf':
-        keys(value, ('path','offset_ns'))
-        return BLFSpec(Path(value['path']),value['offset_ns'])
+        value = dict(keys(value, _BLF))
+        value['path'] = Path(value['path'])
+        return BLFSpec(**value)
     if kind == 'csv':
         value = dict(keys(value, ('path','layout','time','id_base','length_base','channel_origin','payload_style')))
         layout = dict(keys(value['layout'], _LAYOUT))
@@ -407,7 +413,7 @@ def restore_message(family, operation, arguments):
 
 
 
-_FAST_KEYS = set(('path dbc channel offset_ns asc_options domain_ns table_format file_merge process_count '
+_FAST_KEYS = set(('path dbc channel offset_ns asc_options blf_options domain_ns table_format file_merge process_count '
                  'memory_budget_bytes spool_quota_bytes metrics inputs _dbc_digest _profile').split())
 _METRIC_KEYS = set(('name frame_id is_extended is_fd expr unit signals parameters direction output_scale program').split())
 
@@ -489,6 +495,8 @@ def check_fast_spec(value):
             _object(item,('path',),_FAST_KEYS-{'inputs'})
     if 'asc_options' in value:
         _object(value['asc_options'],(),set(_ASC)-{'path'})
+    if 'blf_options' in value:
+        _object(value['blf_options'],(),set(_BLF)-{'path'})
 
 
 

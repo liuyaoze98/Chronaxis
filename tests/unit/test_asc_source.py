@@ -84,6 +84,18 @@ class ASCSourceTests(unittest.TestCase):
         self.assertTrue(error.frame.is_error_frame)
         self.assertIsNone(error.dlc_code)
 
+    def test_direction_case_insensitive(self):
+        """BUG-TIME-012：转换工具写的小写或全大写方向与规范Rx/Tx含义相同。参数: 无。返回: None。异常: 断言失败。
+        """
+        # 前四行走快速路径（rx、tx、RX、TX），第五行混合大小写rX交原解析；CAN FD行的方向同样不区分大小写。
+        records = self.read('0 1 218 rx d 2 02 00\n1 1 228 tx d 1 09\n2 1 258 RX d 0\n'
+                            '3 1 277 TX d 0\n4 1 278 rX d 1 05\n5 CANFD 1 tx 123 0 0 0 0\n')
+        self.assertEqual([r.frame.is_rx for r in records], [True, False, True, False, True, False])
+        self.assertEqual(records[0].frame.data, b'\x02\x00')
+        # 方向以外的文字仍报原错误，不猜测方向。
+        with self.assertRaisesRegex(CANTextError, 'ASC方向需要Rx或Tx'):
+            self.read('0 1 218 xx d 1 02\n')
+
     def test_fd_error_keeps_transmit_direction(self):
         """错误帧仍保留明确Tx方向。参数: 无。返回: None。异常: 断言失败。
         """

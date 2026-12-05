@@ -10,7 +10,7 @@
 # 精确配置时间与确定身份只依赖标准库。
 import json
 import re
-from datetime import timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from math import isfinite
 from pathlib import Path
 from collections.abc import Mapping
@@ -328,6 +328,46 @@ def timezone_at(value, path: str):
     except (KeyError, ValueError) as error:
         # 保留原依赖/名称异常供调用者修正。
         raise PlanValidationError(path, f'时区不可用：{value}') from error
+
+
+def local_datetime_at(value: object, path: str) -> int:
+    """解析不带时区的当地日期时间，供逐文件start替代ASC日期行或BLF文件头。
+
+    参数: value为'YYYY-MM-DD HH:MM:SS'文字（日期与时刻间可用T，可带1至9位小数）；path为错误位置。
+    返回: 以1970-01-01 00:00为零的整数纳秒，不换算时区。
+    异常: PlanValidationError为格式错误、日期不存在或带了时区；时区由来源time.timezone另行声明。
+    """
+    text_at(value, path)
+    match = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?', value)
+    if match is None:
+        raise PlanValidationError(path, "start需要不带时区的当地时间，例如'2026-07-03 15:59:06.250'；时区写在time.timezone")
+    try:
+        day = date(int(match[1]), int(match[2]), int(match[3]))
+        moment = datetime(day.year, day.month, day.day, int(match[4]), int(match[5]), int(match[6]))
+    except ValueError as error:
+        raise PlanValidationError(path, 'start日期或时刻不存在') from error
+    seconds = (moment - datetime(1970, 1, 1)) // timedelta(seconds=1)
+    fraction = match[7] or ''
+    value_ns = seconds * 10**9 + (int(fraction.ljust(9, '0')) if fraction else 0)
+    if not -(2**63) <= value_ns < 2**63:
+        raise PlanValidationError(path, 'start超出int64纳秒范围')
+    return value_ns
+
+
+def fixed_zone_minutes(value: object, path: str) -> int | None:
+    """把固定时区声明换成整数分钟，供ASC日期行与BLF文件头这类不带时区的日期使用。
+
+    参数: value为None、UTC或±HH:MM文本；path为错误位置。
+    返回: None或-1439至1439的整数分钟。
+    异常: PlanValidationError为地区名或非整分钟偏移；报文日期不随夏令时变化，必须写固定偏移。
+    """
+    zone = timezone_at(value, path)
+    if zone is None:
+        return None
+    delta = zone.utcoffset(None)
+    if delta is None or delta.total_seconds() % 60:
+        raise PlanValidationError(path, '此原始报文读取器需要固定时区：UTC或±HH:MM')
+    return int(delta.total_seconds() // 60)
 
 
 def metadata_at(value, path: str):

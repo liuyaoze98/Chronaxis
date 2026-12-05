@@ -55,6 +55,16 @@ from ..timebase.conversion import checked_add_ns, convert_time, require_int64_ns
 from .history import _metadata_bytes, _pending_bytes
 
 
+def _zone_ns(spec: object) -> int:
+    """absolute时BLF文件头时区对应的平移纳秒，供旧适配器从分析平移中减去。
+
+    参数: spec为LegacyCANSpec或测试中只带offset_ns的同形对象。返回: int；relative或未声明时为0。
+    异常: 无；offset_ns仍由调用处按原规则检查，结果越界由原有int64检查报告。
+    """
+    zone = getattr(spec, 'timezone_offset_minutes', None)
+    return zone * 60 * 10**9 if zone else 0
+
+
 @dataclass(frozen=True)
 class CANObservation:
     """保存本read实际全部yield的完成事实，不接受请求范围作为原行首末。"""
@@ -708,7 +718,7 @@ class CANObservationRead:
                     self._message_store.seal()
                 return False
             conversion = convert_time(record.frame.timestamp, 's')
-            mapped = checked_add_ns(conversion.time_ns, self._spec.offset_ns)
+            mapped = checked_add_ns(conversion.time_ns, self._spec.offset_ns - _zone_ns(self._spec))
             if self._last_ns is not None and mapped < self._last_ns:
                 raise SourceReadError('CAN原yield时间回退，禁止重排')
             if self._raw_store is not None:
