@@ -19438,7 +19438,11 @@
       },
       "fast_rows": {
         "type": "dict | None",
-        "description": "请求总量时收集各任务未舍入行，按任务名存放。"
+        "description": "请求总量或命令行摘要需要各文件数值时，收集各任务未舍入行，按任务名存放；None时工作进程不回传结果行。"
+      },
+      "fast_total": {
+        "type": "bool | None",
+        "description": "本批是否求总量；True时工作进程核对模板DBC未变。None沿用原规则，即请求结果行就视为求总量；命令行摘要只取结果行时传False。"
       }
     }
   },

@@ -20,7 +20,7 @@ from ..legacy.disjunction import LegacyDisjunction
 from ..core.types import SignalDType
 from ..sources.can_spec import LegacyCANSpec, can_field_from_key
 from ..sources.text_can_spec import CANTextSpec
-from .diagnostic_collection import usable_node, collect_node_error
+from .diagnostic_collection import usable_node, collect_node_error, current_collection
 from .checks import PlanValidationError, array_at, choice_at, model_at, object_at, text_at
 from .models import LegacyMessageSelector, MessageCalculationPlan
 from .nodes import expression_at, register_id
@@ -169,6 +169,11 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
                 item = object_at(raw['split_by_sign'], path + '.split_by_sign', ('signal', 'bucket'), ('value_policy',))
                 disjunction = model_at(LegacyDisjunction, path + '.split_by_sign',
                     item['signal'], item['bucket'], item.get('value_policy', 'raw_decoded-v1'))
+                # 分桶信号自身定义已报错时，只记依赖阻断，不再伪报“未知信号别名”（AI-PROG-01/B3）。
+                active = current_collection()
+                if active is not None and disjunction.signal in active.invalid_names:
+                    raise PlanValidationError(path + '.split_by_sign.signal',
+                        '依赖的信号无效：' + disjunction.signal + '；先修正该信号的定义', 'blocked_dependency')
                 model_at(bindings.resolve, path + '.split_by_sign.signal', disjunction.signal)
             calculation = model_at(MessageCalculationPlan, path, calculation_id, source_name, profile, operation,
                               selector, expression, unit, parameters, policy, disjunction)

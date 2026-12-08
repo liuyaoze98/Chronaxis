@@ -3,6 +3,8 @@
 输入是当前源码树及core/input/docs/install分组；所有公开unit测试均进入一个组，
 没有专门分类的新测试默认进入core。仅沿用公开导出已有的内部测试排除清单，
 不会因导入失败、缺少Node或资料锁漂移而跳过。报告写到显式路径；运行状态原样返回。
+运行测试前设置CHRONAXIS_INTERNAL_CHECKS=1（调用者已显式设置时保持原值），
+让程序内部算出的数值数组也做完整逐值检查；测试启动的子进程继承该设置。
 """
 
 import argparse
@@ -90,6 +92,9 @@ def main(argv=None):
                'group': args.group, 'executed': False}
     code = 0
     if not args.list_only:
+        # 必须在加载测试模块（进而导入产品）之前设置；产品只在导入时读一次。
+        os.environ.setdefault('CHRONAXIS_INTERNAL_CHECKS', '1')
+        summary['internal_checks'] = os.environ['CHRONAXIS_INTERNAL_CHECKS']
         # 产品通过前置pip install -e .[test]导入；这里只加入测试及文档工具模块路径。
         for directory in (ROOT, ROOT / 'tools', ROOT / 'tests/unit'):
             sys.path.insert(0, str(directory))

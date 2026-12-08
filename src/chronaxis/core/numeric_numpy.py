@@ -10,10 +10,18 @@
 本模块依赖NumPy及核心类型规则，不读写文件或加载旧解码路径。
 仅共享静态类型与模型检查，不调用标量参考数值函数，也不以object数组
 或逐样本Python回调代替列运算；输出复制存储，不修改调用者数组。
+
+数组有两条构造途径。公开构造NumericArray(...)逐值检查质量位、有效掩码、
+浮点有限性和枚举编码，用于外部输入及扩展函数等不受本程序控制的数据。
+本模块运算的结果由已检查的输入算出，质量原因和有效掩码由算法本身保证，
+经_array_from_checked_parts只做开销固定的结构检查；环境变量
+CHRONAXIS_INTERNAL_CHECKS=1时这些结果也走完整检查，测试据此发现内部运算错误。
 """
 
 # 冻结模型及静态白名单；数组内核使用实际ufunc和掩码。
 from dataclasses import dataclass
+# 测试模式开关只在导入时读一次，运行中不反复查询环境。
+from os import environ
 # 只读静态映射或显式质量/type枚举用于结构协议。
 from types import MappingProxyType
 # NumPy显式加载，承担真实typed列/ufunc与掩码计算。
@@ -33,6 +41,12 @@ DTYPES = MappingProxyType({SignalDType.INT64: np.dtype('int64'), SignalDType.UIN
 # ufunc只来自静态注册，用户不能传自由函数。
 COMPARE_UFUNCS = MappingProxyType({'eq': np.equal, 'ne': np.not_equal, 'lt': np.less,
                                   'le': np.less_equal, 'gt': np.greater, 'ge': np.greater_equal})
+# 为True时，内部算出的数组也逐值完整检查；tools/run_ci_tests.py为全部测试设置该变量。
+# 正常运行不设置，内部结果只做结构检查；外部数据始终走公开构造的完整检查。
+INTERNAL_CHECKS = environ.get('CHRONAXIS_INTERNAL_CHECKS') == '1'
+# 结构检查使用的固定dtype对象，避免每次构造重新解析类型名。
+_BOOL = np.dtype('bool')
+_UINT16 = np.dtype('uint16')
 
 
 def _readonly(array: np.ndarray) -> np.ndarray:
@@ -73,11 +87,13 @@ class NumericArray:
         """按活动行切出标签及所需原码，保持同一坐标系。
 
         参数: indices 为行号或布尔掩码。返回: 对应行的独立 NumericArray。
-        异常: 索引或布局不合法时传播数组错误。
+        异常: 索引或布局不合法时传播数组错误；切出结果维度不是一维时报TypeError。
+        边界: 已检查数组的任意行子集仍满足全部逐值不变量，因此只核结构，
+            测试模式下仍完整检查。
         """
-        return NumericArray(self.dtype, self.values[indices], self.valid[indices],
-                            self.quality[indices], self.labels,
-                            None if self.code is None else self.code.take(indices))
+        return _array_from_checked_parts(self.dtype, self.values[indices], self.valid[indices],
+                                         self.quality[indices], self.labels,
+                                         None if self.code is None else self.code.take(indices))
 
     def __post_init__(self) -> None:
         """验证布局、基础质量、有限性及enum域后冻结独立副本。
@@ -135,15 +151,72 @@ class NumericArray:
             object.__setattr__(self, field, _readonly(getattr(self, field)))
 
 
-def _output(dtype, values, quality, labels=()) -> NumericArray:
-    """用已有质量列建立统一有效性结果。
+def _array_from_checked_parts(dtype: SignalDType, values: np.ndarray, valid: np.ndarray, quality: np.ndarray,
+                              labels: tuple[str, ...] = (), code: 'NumericArray | None' = None) -> NumericArray:
+    """把本程序由已检查数据算出的列组装为NumericArray，只做结构检查。
 
-    参数: dtype/values/quality为局部结果；labels为enum域。
-    返回: 独立只读NumericArray。
-    异常: 模型校验/分配错误传播，不改变数值政策。
+    调用方必须保证逐值不变量：质量只含已知原因位，valid等于quality == 0，有效位置的
+    浮点有限，枚举标签为合法文本且有效编码在域内。外部输入、扩展函数结果等不受
+    本程序控制的数据不能使用本函数，应调用公开构造。
+
+    参数:
+        dtype (SignalDType): 逻辑类型，决定values应有的物理dtype。
+        values (ndarray, shape=(N,)): 数值列；无效位置只是存储占位。
+        valid (ndarray[bool], shape=(N,)): 可正常使用的位置，等于quality == 0。
+        quality (ndarray[uint16], shape=(N,)): 每个位置的质量原因位，0表示正常。
+        labels (tuple[str, ...]): 枚举的固定标签顺序；非枚举为空元组。
+        code (NumericArray | None): 枚举按需附带的等长整数原码列；不需要时为None。
+    返回: 字段与公开构造相同的冻结NumericArray，三列各自复制并设为只读。
+    异常: TypeError、ValueError为结构错误，文字与公开构造相同；分配错误传播。
+        环境变量CHRONAXIS_INTERNAL_CHECKS=1时改走公开构造，违反逐值不变量同样报错。
+    边界: 结构检查次数固定、与行数无关；跳过的是质量位范围、valid与quality一致、
+        浮点有限、枚举标签文本和枚举编码范围这五项逐值扫描。
     """
-    # 只有质量NONE的位置可以正常使用。
-    return NumericArray(dtype, values, quality == 0, quality, labels)
+    # 测试模式与公开构造完全相同，内部运算若产生违反不变量的列会在测试中报错。
+    if INTERNAL_CHECKS:
+        return NumericArray(dtype, values, valid, quality, labels, code)
+    # 逻辑类型与标签容器必须明确，否则无法确定物理布局。
+    if not isinstance(dtype, SignalDType) or not isinstance(labels, tuple):
+        raise TypeError('NumericArray需要typed dtype与tuple labels')
+    # 三列的类型、维度和物理dtype与公开构造要求相同，不靠astype补救。
+    for array, expected in ((values, DTYPES[dtype]), (valid, _BOOL), (quality, _UINT16)):
+        if type(array) is not np.ndarray or array.ndim != 1 or array.dtype != expected:
+            raise TypeError('NumericArray需要1维精确dtype ndarray')
+    # 长度不同说明行错位，不截断也不广播。
+    if not (len(values) == len(valid) == len(quality)):
+        raise ValueError('数值/valid/quality长度不同')
+    # 原码列只属于枚举，并且必须是与值列等长的整数列。
+    if code is not None and (dtype is not SignalDType.ENUM or not isinstance(code, NumericArray)
+            or code.dtype not in (SignalDType.INT64, SignalDType.UINT64) or len(code.values) != len(values)):
+        raise ValueError('只有枚举可附带等长整数原码列')
+    # 枚举需要非空且不重复的标签域；其他类型不能隐藏携带标签。
+    if dtype is SignalDType.ENUM:
+        if not labels or len(set(labels)) != len(labels):
+            raise ValueError('enum需要非空唯一域')
+    elif labels:
+        raise ValueError('非enum不能携带labels')
+    # 逐值不变量由调用方的算法保证；三列仍各自复制并设为只读，所有权与公开构造相同。
+    result = object.__new__(NumericArray)
+    object.__setattr__(result, 'dtype', dtype)
+    object.__setattr__(result, 'values', _readonly(values))
+    object.__setattr__(result, 'valid', _readonly(valid))
+    object.__setattr__(result, 'quality', _readonly(quality))
+    object.__setattr__(result, 'labels', labels)
+    object.__setattr__(result, 'code', code)
+    return result
+
+
+def _output(dtype, values, quality, labels=()) -> NumericArray:
+    """用本模块及核心数组运算算出的值和质量建立统一有效性结果。
+
+    参数: dtype/values/quality为局部结果；labels为enum域。调用方须保证质量只含
+        已知原因位、有效位置的浮点有限、枚举编码在域内；外部数据改用公开构造。
+    返回: 独立只读NumericArray，valid由quality == 0得到。
+    异常: 结构错误报TypeError/ValueError，分配错误传播；逐值不变量只在
+        CHRONAXIS_INTERNAL_CHECKS=1的测试模式检查，不改变数值政策。
+    """
+    # 只有质量NONE的位置可以正常使用；数据来自本程序运算，只核结构。
+    return _array_from_checked_parts(dtype, values, quality == 0, quality, labels)
 
 
 def _magnitude(values: np.ndarray) -> np.ndarray:

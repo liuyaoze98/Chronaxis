@@ -17,8 +17,8 @@
     {
       "source": "Docs/Current/ai-guide.md",
       "target": "Docs/Current/en/ai-guide.md",
-      "source_sha256": "d5c37114235a1f3aec0f25d30628cff18cd3bd97d4c15a6560a7039b6dd04a9f",
-      "target_sha256": "956c879c07de44707fb7fae42c63e59543a587d055d1fa31baac09858b84b5f5"
+      "source_sha256": "6fe59388f8244e7bb334cbf28e2d8eb2ef438861965dd9e2daca1dcd17bb356b",
+      "target_sha256": "c51c1c461615e61ea370b94b277d1f79a4b7649da5514573c2dac31a9601a7f2"
     },
     {
       "source": "Docs/Current/api-usage.md",
@@ -41,8 +41,8 @@
     {
       "source": "Docs/Current/batch.md",
       "target": "Docs/Current/en/batch.md",
-      "source_sha256": "3323e79d837283809a72ae2f08cd383defbd93ad9c6cfa6c6bed67e4e73da8f2",
-      "target_sha256": "b8cfabcd3cea9301e5ce6ec4245b577e3fb94e2fd01d38c753c03e7179f4459d"
+      "source_sha256": "25cdb8fb3d6750db076a200db5103f6fbb9bc1d36c2bdbb0ddcab8666cec8822",
+      "target_sha256": "6bdbd75a3b17ced1873eb5ec1ca30211515881a520b64a783cdbe49fee850dca"
     },
     {
       "source": "Docs/Current/calculations.md",
@@ -59,8 +59,8 @@
     {
       "source": "Docs/Current/cli.md",
       "target": "Docs/Current/en/cli.md",
-      "source_sha256": "796333f23eab28e3a93a639dfe4432dac38ed14ce1143c670a6b957ef1396516",
-      "target_sha256": "b1d15ae2c8ebe4ae96a31137d374a57f75f50cebc2e86a790948646bdced8b60"
+      "source_sha256": "7314884a8a4f7edffba27ec3f27d214fbf0ca09b6bab17173db5ae1858fe637f",
+      "target_sha256": "7f4abb8828c11f6c3a329db0d25aa8f739ab37fd30d2479b705532331b32a3ec"
     },
     {
       "source": "Docs/Current/concepts.md",
@@ -71,8 +71,8 @@
     {
       "source": "Docs/Current/conditional-energy.md",
       "target": "Docs/Current/en/conditional-energy.md",
-      "source_sha256": "610d49424fd4228a0bf728b67af4811cb60c222d08a8a3cd0c2e1bf19c6d204e",
-      "target_sha256": "0a6d0b31723b9bf450b541f61a9f2da84c64b0840649e1cb067405de88966377"
+      "source_sha256": "2c7e566f80a3ef3de3b7173f878f7d17ee1cecfc99e3486fc27512578701d114",
+      "target_sha256": "1d6571f214f5344eb988e5c0cd0eb66608166360b02e9b7e0b3ffdefea5ead66"
     },
     {
       "source": "Docs/Current/configuration-language.md",
@@ -101,8 +101,8 @@
     {
       "source": "Docs/Current/continuous-files.md",
       "target": "Docs/Current/en/continuous-files.md",
-      "source_sha256": "df3c5842934bfe9e4ab357b0b11cfd174a06e17889b578bcf1a9e0d7da197c34",
-      "target_sha256": "875bd8f86fa34fa5dadd503d877d54c611754e78cc38b56eaa2509fa2e7e4ffb"
+      "source_sha256": "588115d4a7dd7b4f111f96bbec1a06c88e975ff92ae7b2b186f10287d79c577d",
+      "target_sha256": "c56f607fc90b9707c55609ea986f14a75f933df2849dfa11a6e37a885e8f82e0"
     },
     {
       "source": "Docs/Current/dataset.md",
@@ -143,8 +143,8 @@
     {
       "source": "Docs/Current/fast-energy.md",
       "target": "Docs/Current/en/fast-energy.md",
-      "source_sha256": "c1c96ac13cfadc59fc5da39151ec528ddbad76c4b0deacaf7eb03d928b673f3d",
-      "target_sha256": "6eac32614ebe6f6f4b0214f01c37b6e7e3419ec5cb2ba76a62a887b2062c0060"
+      "source_sha256": "3477182c34913f58d92e86172aa4acff113ed0e1f569370d85f982aa2fd48b30",
+      "target_sha256": "860c2c99c952e347f52bf85dfbebc4283746a61b09370ccdebf681d2171b955e"
     },
     {
       "source": "Docs/Current/host-extensions.md",
@@ -173,8 +173,8 @@
     {
       "source": "Docs/Current/installation.md",
       "target": "Docs/Current/en/installation.md",
-      "source_sha256": "57bb651c00f4bc7100c74e2d90d9ac504583e06878ff2294d224c5eb5097e549",
-      "target_sha256": "eee9bcc139470b2062abe59511397b567c3450dbf003045c76ccffdd5b62a2bf"
+      "source_sha256": "679640e842cc16cbfc0de500981c94c85ec99a0a265b2a54f21b4fb5944b1506",
+      "target_sha256": "389a43ad8dcc4e157464c2071038ef54365c134b411edcc67ba83a049b7ce275"
     },
     {
       "source": "Docs/Current/intervals.md",
@@ -185,8 +185,8 @@
     {
       "source": "Docs/Current/maintenance.md",
       "target": "Docs/Current/en/maintenance.md",
-      "source_sha256": "c7919b0095e4464a2ba3cad968117d917e2c9e4a61385767e414dcaf7d595a8a",
-      "target_sha256": "9a2ba6a7d10a5bc4a4a85d5764f16a83d989dee6c006c5a157886ebced6015bc"
+      "source_sha256": "7360469203f339a4e49a2854a2faa5896e4cc12170e115eec9729480ac0e0e3d",
+      "target_sha256": "c66ce9131c3884c990f86aede659b1e94013e3b0fe45beb5c7b5ad101d1f113a"
     },
     {
       "source": "Docs/Current/message-calculations.md",
@@ -203,8 +203,8 @@
     {
       "source": "Docs/Current/quickstart.md",
       "target": "Docs/Current/en/quickstart.md",
-      "source_sha256": "e21643d4e27473c352d033f976bfbb8088e81511d36c7840b17dc9c686a34203",
-      "target_sha256": "b75ee7ca15d859a9f4311eacb5bef88750e6ba5482f089c5f609942f580044f5"
+      "source_sha256": "14c5d4303ba3455e07c2d017f7cd3b9c54e11a0743b0ac24570ab498a8ee62e4",
+      "target_sha256": "fd2a4fe6789d9423e84a3fc43e1688cb5dea719577469526044fbc4b1cd87567"
     },
     {
       "source": "Docs/Current/results.md",
@@ -239,14 +239,14 @@
     {
       "source": "Docs/Current/signals.md",
       "target": "Docs/Current/en/signals.md",
-      "source_sha256": "390de81cfde1581fcd32b5f60026b3b91a0115328fc899b8d0ab8c34ace84651",
-      "target_sha256": "62fc309f9a710917bbe3ce19a51c2d3e95ea4cc1da9b13b1bbcf230bfbf9b894"
+      "source_sha256": "f0c49c44f4cf12e8f4a2b5a32aa6835c4b3770e776f00492a1ea814051e2481a",
+      "target_sha256": "fc7850d1e299ab3418dc0b0af6147d4326d688fa7850d58e28cc76bf300f6e27"
     },
     {
       "source": "Docs/Current/status.md",
       "target": "Docs/Current/en/status.md",
-      "source_sha256": "643b4d9471811950d7fa327dc6d230375cf6ce9ec906f4cdb6ff19acec3c863f",
-      "target_sha256": "d026700e3a6c45fc34c6544083d0424a89b6714100109c73a03ab3ea64d5a149"
+      "source_sha256": "fde637b02fe2884a04edc9ef6952b932ca3cd69ebb13bdfaf66ba559adfd54a8",
+      "target_sha256": "e16085a7caab8c96b75e2ad04e8629506e9be1365ac01cb8125d0e6069d38f51"
     },
     {
       "source": "Docs/Current/temporal-transforms.md",
@@ -263,8 +263,8 @@
     {
       "source": "Docs/Current/text-inputs.md",
       "target": "Docs/Current/en/text-inputs.md",
-      "source_sha256": "094d9793e31a23637ed9eb4d5cff5f77ed114a211899d7f402f38f95c6fad21e",
-      "target_sha256": "f010f906696c6e837ba6822bbdb5b4c14c909571be58e08ebdb17177a1160b62"
+      "source_sha256": "25705b4f95c562e0deaa7c2b5755c56faceefe9cac468f1b1d6bd231dec12b49",
+      "target_sha256": "58a798fb42f559a6bd67d3f33a3ae9475d49dad255d280cded34ff9695403b72"
     },
     {
       "source": "Docs/Current/troubleshooting.md",
@@ -281,242 +281,242 @@
     {
       "source": "Docs/Current/public-api/AnalysisError.md",
       "target": "Docs/Current/en/public-api/AnalysisError.md",
-      "source_sha256": "60cf8df3f7ac05066658c06e7d1c5279299f33073fd3b4abfa4b6a3d737cdbd2",
-      "target_sha256": "547c4101d2c9a35cc529b7fc5c5e7b6d760723808e9360164fec216a6650ffb9"
+      "source_sha256": "0af5f6ab2b0191391739be75fa46f64ef0c3cd840afa6c45fef61398b79b4c1c",
+      "target_sha256": "b7edd0493d45aa8d2915a4d600109d35fe4cfa47b984b9d639eb478cf847f140"
     },
     {
       "source": "Docs/Current/public-api/AnalysisPlan.md",
       "target": "Docs/Current/en/public-api/AnalysisPlan.md",
-      "source_sha256": "fc75d3da0cc401d2eceff94095fdc12962f70e661c9ebf55398147c51ddfc9db",
-      "target_sha256": "4b513ad604ececa49f10c9a82179df8c358c934c643113c732fabc31fb4b215f"
+      "source_sha256": "5e4e3c8dcefaff2279602c24c3d31476986c516423abb5aab4b812d3b8716ebb",
+      "target_sha256": "433c24874440e06169fb3aa01f8af53ee62968b3b454b7fd9b8492b57c0cd644"
     },
     {
       "source": "Docs/Current/public-api/AnalysisResult.md",
       "target": "Docs/Current/en/public-api/AnalysisResult.md",
-      "source_sha256": "16f6d5905526c6cd54462ddb43d4e99ba40a5110ceb74604480198ccf24f937b",
-      "target_sha256": "bab9eab6ed8f6330105b336de13cf371590ce66bb254f4322e8c07b4e9d5316a"
+      "source_sha256": "4ca7a9deca1b9dbd2096f38e97d3dc2b2f172e002e6f4293938a4a3ce385a071",
+      "target_sha256": "9598a2323e99a83e5962f4fb6108ea8cb225c4d93beaaba330c34a480556a6b6"
     },
     {
       "source": "Docs/Current/public-api/AnalysisRunner.md",
       "target": "Docs/Current/en/public-api/AnalysisRunner.md",
-      "source_sha256": "32a04edb0ec6b11f2ab949109bd1d025953becf05d825ff8aca9585e4886f6ab",
-      "target_sha256": "2bde5681b68a1e7b61519dbb64b2a8806623a585344bf255e3992858aa125eee"
+      "source_sha256": "944f61b59755833bc9acb97a24cd40ed751484a437bdace7d3e9d34588af4ab7",
+      "target_sha256": "c417ad5d8caec0df0ffc37a4cd531574890d77fbb2cae28eb03680a3d6ef3600"
     },
     {
       "source": "Docs/Current/public-api/BatchJob.md",
       "target": "Docs/Current/en/public-api/BatchJob.md",
-      "source_sha256": "458e30bb03d6ee428ead498487d31790beeca72b98caad7447a49f4563035130",
-      "target_sha256": "f51bfed12540984a751fd9f8dd854a983f5aedb968a2c1ff74004d72cbc2602b"
+      "source_sha256": "25b86dd2445f67c808d7835388b0549a7f1c54e060fa77be4a642f4ae10bff5b",
+      "target_sha256": "c37cfa79d90316671f46d172c9a13f8aeffb35387fd8c6f71709288a656e38e2"
     },
     {
       "source": "Docs/Current/public-api/BatchJobResult.md",
       "target": "Docs/Current/en/public-api/BatchJobResult.md",
-      "source_sha256": "bc1cd0d349f542971f57bd08d6738630fe0fcb0dc69e847c57bbc95c4e2c949f",
-      "target_sha256": "d9ded8fa1f9b28a9c4c3f85e24f6960b0aa176a68dfbf373ec9498cf8f2a71ce"
+      "source_sha256": "a5e1744fae9442e377cd3dd0b9c1965ca3aa9c5c3f8e274368dfdf88372b145f",
+      "target_sha256": "b7e0f0d21dc69af677f6d885c1fc18deff5cc96f5f8b646e59d623f5676f915d"
     },
     {
       "source": "Docs/Current/public-api/BatchPlan.md",
       "target": "Docs/Current/en/public-api/BatchPlan.md",
-      "source_sha256": "92a002c431fa74494a97d6c87f6d1747842aa74d4d4642d468ffecd72f859ed3",
-      "target_sha256": "a5c78845188057858f0b2a5c2cd9d740e8bf5e7e76371534031d49a5075cd17f"
+      "source_sha256": "f9a1818a9c0ad9dc156abe7c1afecbb551477645b6342ccd66acf441bb333aed",
+      "target_sha256": "caabcdc70263a6392e3a25ec036ad2354005cc5d9510e7d9cdfa31eea6d05e70"
     },
     {
       "source": "Docs/Current/public-api/BatchReport.md",
       "target": "Docs/Current/en/public-api/BatchReport.md",
-      "source_sha256": "3aa558acd879515adc6410eadcc779add9cd1b66360a66891d4883d5981b321e",
-      "target_sha256": "621da710f4f41ed17aa0df5d029195bc60f4af099d67f42454e0d99a78de7830"
+      "source_sha256": "dc94b2134a9fb041cd288256c58cdde77c8d15af5179f0275d80842cb4279ab2",
+      "target_sha256": "32eea18f399e2f08ba690beea8cbbb082fc2dfdc87eee9dab330ac24c64a8e14"
     },
     {
       "source": "Docs/Current/public-api/BatchRunner.md",
       "target": "Docs/Current/en/public-api/BatchRunner.md",
-      "source_sha256": "38e2daa8bfc16f21e367b95ed4b1656b0ad7e8a1e2b432762b98d3eedd62d2a6",
-      "target_sha256": "6deb68282501c14037da5c8b892deeee503221f7070d20f6f57adf8ccf453307"
+      "source_sha256": "e76d8e015506801d6ec92d0e4cee54f6502a85ceffdac89984e388c8352f3f5b",
+      "target_sha256": "b856e63e35fdae8fddfa09d31c2f3bf3a91d6bda1c9274890dd225cb87eb2dcb"
     },
     {
       "source": "Docs/Current/public-api/build_preset.md",
       "target": "Docs/Current/en/public-api/build_preset.md",
-      "source_sha256": "c98af10a14f2173a09edfcffaacb922a63b0997bfee851e653c327618af00bf6",
-      "target_sha256": "a4bf38c26a522326e7546b315bfb8813e1d9854b8971b85bf92f2dd1bedacbe4"
+      "source_sha256": "42769e8c9c190af4db621e87f06f7207de8e64061f644f8e4ac6cf7e2ed0cfac",
+      "target_sha256": "88c84d3c1ce604280d74148aeb73119cd248be0aea0f3f206b61b0f21553d89f"
     },
     {
       "source": "Docs/Current/public-api/checked_add_ns.md",
       "target": "Docs/Current/en/public-api/checked_add_ns.md",
-      "source_sha256": "861324ed9bf62854392194b348f2df82a2f40458e53885078ac43e19f99dfa8d",
-      "target_sha256": "d7c59141deaf987e779168e125cf92c607b64ca76b940e04ae6ba8928aac2a92"
+      "source_sha256": "672c9c5eebe4ca1983496b52e4d7ae7710250f8c6e82a89a8c60fecb128195c9",
+      "target_sha256": "6e6630245237dfe47ecdeabc60d91d55a2477e0c89b68f83e0901fb79b2e371b"
     },
     {
       "source": "Docs/Current/public-api/convert_time.md",
       "target": "Docs/Current/en/public-api/convert_time.md",
-      "source_sha256": "58b64de4e19f0a8c8747c3b7ec0bc4d05c59552a82194e10048bbb3148f09fe7",
-      "target_sha256": "9a84caeb013012b7e4911e7a101b63b38c3030fa94db2fed252d2c9a095ceb9b"
+      "source_sha256": "8a0262bacfff06fea17ff52424a4d2fa4cb9e4e51ed5777839aca0e8dbdf9bab",
+      "target_sha256": "37c8ecb99715421ec61b67c4d76630544930415db38ce8f99259a71cab26f5f2"
     },
     {
       "source": "Docs/Current/public-api/explain_analysis_plan.md",
       "target": "Docs/Current/en/public-api/explain_analysis_plan.md",
-      "source_sha256": "06e8f7c2d74cc3dd8aff5f6d6582f16a04f4e8ba391af367b9cd6a6c3dcfc924",
-      "target_sha256": "607f7a4cacc485b56d20554d928c769cdad6d2896aeb0d9e156271d7b4c2319b"
+      "source_sha256": "9fb9f1c471416f787a2041d3b3345636c96fa70ef916040d2cf282d744907ee7",
+      "target_sha256": "b0685e34b0ac8160e23e21ae66e3a72d8f43d20be32299f4489550afd0866971"
     },
     {
       "source": "Docs/Current/public-api/ExportManifest.md",
       "target": "Docs/Current/en/public-api/ExportManifest.md",
-      "source_sha256": "d98a5e8470b8f4b5956524dac19c8e91959be4dfca381467ed16499fb9a19523",
-      "target_sha256": "5733727520b977dee76272e1a0b2ced3316d64c8dd1585511dd89ee16769cd3b"
+      "source_sha256": "a0b79a16139718b027e1b4c03ff421c5d0ab3d4edc97eab1cb28a220fa5934a9",
+      "target_sha256": "d533ef98139e4a0dd166a845d7c3581b0de0c46e20a5eda553da508dea524cf0"
     },
     {
       "source": "Docs/Current/public-api/ExtensionRegistry.md",
       "target": "Docs/Current/en/public-api/ExtensionRegistry.md",
-      "source_sha256": "300d8ec0016c805490d98fb5d9244852d92561ca22e49a97220fecc354b504d4",
-      "target_sha256": "2e7c2c973c896d807d77fc5c7c998e98a78d221da8170485027a7ee3b4e8a1ce"
+      "source_sha256": "36f255a5042f60349cf65ef333240f89739986a36e632a82d820aae2511cfb8f",
+      "target_sha256": "09aabf9cae40f2a8d416c67c6e0a5051897e50d5ebe0f6b2843263214d2709e0"
     },
     {
       "source": "Docs/Current/public-api/fast.batch.run_batch.md",
       "target": "Docs/Current/en/public-api/fast.batch.run_batch.md",
-      "source_sha256": "f5d0587598a4dec619c37b96fda3846ce9f949b670c034b68de4978cec7f289e",
-      "target_sha256": "ed44032d223e214b30dde6483f811fd8254316a5c0ac3df29142afe8d3b0fde3"
+      "source_sha256": "4679b4510d54a5b706e8d318300418a9ab0fe6bbb7197185df0a2865e13511fa",
+      "target_sha256": "9d346622c2716f1031b6bd5ff029520d34dfee2ae78c7f3eda266f41f46290fa"
     },
     {
       "source": "Docs/Current/public-api/fast.run.md",
       "target": "Docs/Current/en/public-api/fast.run.md",
-      "source_sha256": "c066c82ad66ce05a6ea11ceec5d0ed2a85f76d9e76d51b6b3cbe7f4902a0e416",
-      "target_sha256": "90b20e2f874c93b9ea0867cf5beda9847ff33bfef0ef673545d66b1044dc7624"
+      "source_sha256": "405512e22737eb200cb46929ea2b07d3842886d0f752b3fbc7224dd1e58e66ff",
+      "target_sha256": "e24d735a24e8856ed8f636e0a289eacfa3ec4fa96fc8c6f7f479587d4dfbdb04"
     },
     {
       "source": "Docs/Current/public-api/FunctionSpec.md",
       "target": "Docs/Current/en/public-api/FunctionSpec.md",
-      "source_sha256": "a60542560b081fc099e80aba3aaaa4475155d029fd3ccfb7b3a81e99044646df",
-      "target_sha256": "931fbd9469ea37f45b0f96cdfc23553d5ebcb21d70a9dad60c59dbfb2576cdea"
+      "source_sha256": "20014841a83f667e6be341513ce97a2a2dcb7eb89e660275064d8ef6854b6b48",
+      "target_sha256": "d37a080eade75cb57a4af289c594a172b67cc302d35c6d9d2bac929784e11066"
     },
     {
       "source": "Docs/Current/public-api/load_analysis_plan.md",
       "target": "Docs/Current/en/public-api/load_analysis_plan.md",
-      "source_sha256": "791ea9625ed05cda09bdf78f862ca5ae4acf249fc36dcef21a711e4c9dc4910e",
-      "target_sha256": "d058b01d3c1cd711597505067e994d8e69276c0213f3471ddab08b9abd764ff5"
+      "source_sha256": "4597242f31588b1cd7b0131c7ef87bd4c600d59fc873be7afa4007f07578bd56",
+      "target_sha256": "e3d6d0453474659488af1ce4b669ce8a869fe7aa92497264881909dc9ec37d05"
     },
     {
       "source": "Docs/Current/public-api/load_batch_plan.md",
       "target": "Docs/Current/en/public-api/load_batch_plan.md",
-      "source_sha256": "2a2792ceecaf3f73958f4325aadb3d120f0764aa3068bae373475799eed39724",
-      "target_sha256": "0c22145ebbe111e7310e3f6e490cbe5db3c66be754e9ae952bfaee710d182e46"
+      "source_sha256": "739b9bd09f186f0a6238f072c1b985fef8bdf71588b38e6ff26101661387f23e",
+      "target_sha256": "7629908701f3fb1484d3b6334edff81f2ea3c13ac7771de6131f128a35722b50"
     },
     {
       "source": "Docs/Current/public-api/OutputManifest.md",
       "target": "Docs/Current/en/public-api/OutputManifest.md",
-      "source_sha256": "5eb0b9f0a058c52fa56ae220d5d1574e9dcbec64e2f066a79cd6c9fcf6a39cce",
-      "target_sha256": "a851592322dec0bb6bdbfbccee67605e8919bd2fed57acf577ed4219a2338391"
+      "source_sha256": "e2c0ba6c21e671e2668e26f570f2265a55c3c41b31473ba6593990863dcba14e",
+      "target_sha256": "8e2a55eb6d9cd81dd0bc54fd1180ac4c441562e6a153fc06c04ae99981c9bd79"
     },
     {
       "source": "Docs/Current/public-api/parse_datetime_ns.md",
       "target": "Docs/Current/en/public-api/parse_datetime_ns.md",
-      "source_sha256": "e8f17a5e9d7ea4bd5d6a6b961e81be4f60c112ce2c898e592d7c5085f3760164",
-      "target_sha256": "c035c63220f01ff17d35a381a9e4232a6d7da8997c04b36843555341a521dc6c"
+      "source_sha256": "e759c1256f08d1530e3b964d072153d2dbfb7b10ba1b80d1749d3dc83cf171c4",
+      "target_sha256": "f65f854981c3e6ec83cbb0bad836e41815089d11ad09b53c4ccbce1d34cc243a"
     },
     {
       "source": "Docs/Current/public-api/parse_duration.md",
       "target": "Docs/Current/en/public-api/parse_duration.md",
-      "source_sha256": "6a5d5f6ed5d53ce4d4735639487853d78422f1a781bda012617bbee07a63213d",
-      "target_sha256": "36cabcc8acdde0dab54063416d52d98d0223a2ab7e74d6bf774496205590631d"
+      "source_sha256": "b051068ecbf96391581d591b8fb52e551a37ab9bfceee26389c8eb3cbbf62e90",
+      "target_sha256": "0b10b96657917c51371958f716eb88f9321b19987bdf821c4ae14e670a5b7189"
     },
     {
       "source": "Docs/Current/public-api/PlanFragment.md",
       "target": "Docs/Current/en/public-api/PlanFragment.md",
-      "source_sha256": "b29741f726d5d4b78d0a99bfc156d0d3bcf226d7575bf2f796e792b41e9aa663",
-      "target_sha256": "a7eb1a3953526f9b674dff0eca6e7c12f40e053839e557bfd30477c18cbf5fd2"
+      "source_sha256": "51db7ddc3296435917658b8ab23647b8978a6eb25fe054dd524e0dd416672ea5",
+      "target_sha256": "e5dbaf01277d948c1210238aba11dc432621a41821c60026a09a1aaef3b725f1"
     },
     {
       "source": "Docs/Current/public-api/PlanValidationError.md",
       "target": "Docs/Current/en/public-api/PlanValidationError.md",
-      "source_sha256": "44658036c3392bb336c58480aab531313374631b6e689b3da31cc5bd70c4e7c9",
-      "target_sha256": "e397d321e528ca2b15948b6a1b1a8a847e3cfbec7526b0fc597b8581f9271efa"
+      "source_sha256": "9b528dacff3b13288d8c5311e501a7134cc01c911051945500c38aabade935e2",
+      "target_sha256": "a4593d26fa6e7f0b1be922135041a82230c05c36de89840193bdc0cd208d4363"
     },
     {
       "source": "Docs/Current/public-api/PresetSpec.md",
       "target": "Docs/Current/en/public-api/PresetSpec.md",
-      "source_sha256": "f1abfa394d9b5472c1b62d92af0883d3b7c71254cb098df7fcd5b62f766c3215",
-      "target_sha256": "ad9f4247ad8ffbafae613bfa529e133b9c9576b00e7656056475434292dc3783"
+      "source_sha256": "da54364bcc8c14c0f35fc2066fb2162953db4343b82becd1b0dffe4cd05c0044",
+      "target_sha256": "fad19778cd2a272eb06c15a498029602d6006b787b93358b75b919e3c665bad3"
     },
     {
       "source": "Docs/Current/public-api/ReductionSpec.md",
       "target": "Docs/Current/en/public-api/ReductionSpec.md",
-      "source_sha256": "9a63848921deb29d549ba0741036df7d73584ac6d2180fa8db7c93f3d04a1823",
-      "target_sha256": "7ac0d66e43ffd01ae76cc8645bb1fce01160a928946a88564e75254027c5091d"
+      "source_sha256": "c2a1d43f783f09dc06c260b939644645ff1f4f5ce6cb3e446846528e2cc3036a",
+      "target_sha256": "6a8e74c756a591c5332bc85ab9d9080b9d30b68bbec073bde4dc6eb60846e01d"
     },
     {
       "source": "Docs/Current/public-api/resolve_preset_roles.md",
       "target": "Docs/Current/en/public-api/resolve_preset_roles.md",
-      "source_sha256": "3607185f0c9e557d94bdd5c8f90e7b42c2a45863acb7004ffe0da20aa650823a",
-      "target_sha256": "7a8d38e689e162678e02ac9e63fa08664541bf769ca9fe3caaa165ecfae88edc"
+      "source_sha256": "fb362d030b9c29950a52397a5aa2a4c0042872c8ce1931e2ff35f21b74fcc9b2",
+      "target_sha256": "8ec51e44c45e98ccb0c6abd50e91a61ea531430e56d2da32122efcfc3b8eff46"
     },
     {
       "source": "Docs/Current/public-api/ResultClosedError.md",
       "target": "Docs/Current/en/public-api/ResultClosedError.md",
-      "source_sha256": "1586e41d5ef23235227cbba24089a587667e623421f4bcc20ac0feba71c7bdd7",
-      "target_sha256": "4d015dc5db97b0b48ace0e3c4559179095f993c4f35a85cea4b6cd4d377f18e5"
+      "source_sha256": "7ee65432ee8303594a6bb7090113970e8ad2f4be2a843bfbc48c799b467e850a",
+      "target_sha256": "35e071c831c9805c1f9d968ef2bee7835ea3ab1c00f9a676b7ea1ba8028f1330"
     },
     {
       "source": "Docs/Current/public-api/run_batch.md",
       "target": "Docs/Current/en/public-api/run_batch.md",
-      "source_sha256": "41801aadab19ad67705698dc63b0908a7b43a67231f8157317d74d3aa43650f2",
-      "target_sha256": "306033b6c0becedbcd81b83377b3e2d9de06c82bcb3c8d80e998b00dfbee7690"
+      "source_sha256": "4bc40438b4659396856bbbad2228898e6f5a8acae28a8d3cddc9a2242cd263a3",
+      "target_sha256": "cc56cd467c3686318e1ec5f8453da7ed3f3b0b5ed530a7afef9b0f8307be29da"
     },
     {
       "source": "Docs/Current/public-api/RunMetadata.md",
       "target": "Docs/Current/en/public-api/RunMetadata.md",
-      "source_sha256": "defdf572bfd85836d7a8ca55405294ff4eeea5fc6ae4c2dfd629d1e31e6bb466",
-      "target_sha256": "629e60f07d2e20d65d9029cd824ad5143b1530c78ca154e8d7cde34ebfe7b757"
+      "source_sha256": "2010cc161b38b1edc5a2aba95f41202d42f1c40179c547ec0e9ab85caae31842",
+      "target_sha256": "29d72d4ff1d177c88072a50093eef6925c721d54df5dfe73b5d9c5a57e23c533"
     },
     {
       "source": "Docs/Current/public-api/shift_times_reference.md",
       "target": "Docs/Current/en/public-api/shift_times_reference.md",
-      "source_sha256": "65e8cfd7c7c06b04871302b07e5e34173709c7df27a6c06a80c77e7c50597e35",
-      "target_sha256": "20ee2ee3814b3849d2817c00cbfb0155c670a27049386d4bf3a27a89a04c8a11"
+      "source_sha256": "c5b472b1e7c7fe45638bb60112629f26f1ebcf7cb942991dc651b088dd852117",
+      "target_sha256": "076deec2a4e64eb03c0e5eb1b1430197d183b6906211a3cc6d2a6802492ea150"
     },
     {
       "source": "Docs/Current/public-api/time_deltas_reference.md",
       "target": "Docs/Current/en/public-api/time_deltas_reference.md",
-      "source_sha256": "4efc3928d414b36c2265ca13b5c24c7aea3832764e2c57ba298307398018cf63",
-      "target_sha256": "1438bee0f549b69d3a5bdf346231f2af5447d6d3f16f60c0d57198fd1b93a4b6"
+      "source_sha256": "91f160ea8a9b5fe6be4a4bc5ed7e01efb42954590038e9f9afdf5a23d8f3dfaa",
+      "target_sha256": "2cad85fc921263fe866a076dff4d741bfe6159ec9162916d3fbfe28e369d354f"
     },
     {
       "source": "Docs/Current/public-api/TimeConversion.md",
       "target": "Docs/Current/en/public-api/TimeConversion.md",
-      "source_sha256": "34720ec0fd3abec7b5750cd2620f162fa2426d46952a7a1473552ebacff66992",
-      "target_sha256": "b08be80b429341db568b424fc0d50a3f6dd523bf950ba95da17c7ae288e39fc8"
+      "source_sha256": "382cc519ad8e57286ed125b3b97c8197e399ec4d4426b32da17d5db5a5470645",
+      "target_sha256": "1d379e733d8b10bc80087f2f139cc4e86392f70c6fcc7033dac067dc0c8916e6"
     },
     {
       "source": "Docs/Current/public-api/TimeOverflowError.md",
       "target": "Docs/Current/en/public-api/TimeOverflowError.md",
-      "source_sha256": "097d6f1c215f1f29d1ffdd74befedc134dc84955394f92057757294c22dc1c09",
-      "target_sha256": "581685e04e5f5c96cb242b49a0eb7af1dc4016dfc9b28cc584948a12940f4e91"
+      "source_sha256": "38eeee1dd3016eb8956ccde387185adaab8d09cdbcc7c37f13accf07024ba77f",
+      "target_sha256": "d1383b929975e3b2148e99e33507b6f2e8a8ed8eb940ca15ee6d198847edada8"
     },
     {
       "source": "Docs/Current/public-api/TransformSpec.md",
       "target": "Docs/Current/en/public-api/TransformSpec.md",
-      "source_sha256": "35029b45201504a55764e0311b46448e4c7b45acf96e97f1c1e61b2ac253f163",
-      "target_sha256": "df8e1480e48243a5c4df39606110ade242490afe1b7e0ab73e2abcc92ae8920a"
+      "source_sha256": "40f72e2a5d1f501d9603075224b6ce147ae86da9bc136071478aa776bc014a9c",
+      "target_sha256": "f2d97a672b4549fb1d045c866d1184634e38ac2484535fa89e3213c6c155d8f0"
     },
     {
       "source": "Docs/Current/public-api/validate_analysis_plan.md",
       "target": "Docs/Current/en/public-api/validate_analysis_plan.md",
-      "source_sha256": "8c582bb786867240bf1b6ca29f666c8fa01e80469551d058d4bf08be1fe698df",
-      "target_sha256": "66096db3f268a0297916f7a71a4a33bdb256b095b11f855b918eb1a9e98f6b43"
+      "source_sha256": "c9e5dc39d1ffc9274532e41b4a3f5e96dc8ed69438a177f59c0c8174216b49b9",
+      "target_sha256": "55da4f835deda9ebc1434190bf1e00f45e1304d41f0ee026c7a53e684314125b"
     },
     {
       "source": "Docs/AI/README.md",
       "target": "Docs/AI/en/README.md",
-      "source_sha256": "3fb3b740987f242487825fb730ce455fb8705652ec4ebe13e18989aa29696846",
-      "target_sha256": "c31dc04aed03715cb2df64181bea129cb9518e21acfd5d97d76d5e54989a96f0"
+      "source_sha256": "6ff2856b2569f462bd25afdae7948168284331a5f77979dc68a9e50c17e465eb",
+      "target_sha256": "dd991d0074c8b7a5d2afd2cccc36f76ccb41c023d173e65a3742ca8983ed7ffc"
     },
     {
       "source": "Docs/AI/workflow.md",
       "target": "Docs/AI/en/workflow.md",
-      "source_sha256": "bce516f4f13ad369d54d08ff5ee6293ee845ec5a57e75eade3c2bde8567ee7c8",
-      "target_sha256": "1066bdc2c4389cb4d4a7516c2af7b64fb8f9e10c2cd1c0a278d4d9c221108896"
+      "source_sha256": "e86fc4ad0951380e6d5e17237f1484852a1ea08f00d8b9e18caa18015c4df401",
+      "target_sha256": "706e7333ea34f679396ac69cdf07bc9e8443ff7dc5b5e85670d1b7e671b68101"
     },
     {
       "source": "Docs/AI/semantics.md",
       "target": "Docs/AI/en/semantics.md",
-      "source_sha256": "a20365cbba305accd26a514b3b34fe8d82b678ecd8315463658a7e373ee91ee8",
-      "target_sha256": "541a0d2e7f61f67ec99ec28d57483a46448495784f730d77714d03f06d06aa12"
+      "source_sha256": "da47725f74dbfc6b6c5f9753fc00b33b9490f8212415631d105cb0e79164558a",
+      "target_sha256": "24446f2d5a9fd6c6f853812da5ab3dca5fcd1b05d41993cdba401bc95ed187c3"
     },
     {
       "source": "Docs/AI/tasks.json",

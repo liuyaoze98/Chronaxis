@@ -147,7 +147,8 @@ def explanation_text(plan,report,*,backend_override=None):
             lines.append(f'    通道 {config.channel + 1}，DBC {config.dbc_path}（缺省信号声明按需读取元数据，未读取报文）')
         execution=next((item for item in report.source_execution if item['source']==source.name),None)
         if execution is not None:
-            merge='按文件顺序接续' if execution['file_merge']=='concatenate' else '按记录时间归并，需要磁盘暂存'
+            merge=('按文件顺序接续' if execution['file_merge']=='concatenate' else
+                   '按记录时间归并，需要磁盘暂存' if execution['temporary_merge_files'] else '按记录时间归并，在当前进程内存归并')
             lines.append(f"    {execution['file_count']}个文件；{merge}；读取子进程上限{execution['read_process_limit']}；保持一个连续会话（未实测输入时间）")
     lines.append('输入信号：')
     signal_paths={}

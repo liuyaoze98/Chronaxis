@@ -2,7 +2,7 @@
 
 ## 生成配置前先核实
 
-生成配置前，按下表逐项向用户核实；缺少的事实列为待确认，不要自行假定。
+生成配置前，按下表逐项向用户核实；缺少的事实列为待确认，不要自行假定，也不要读日志内容推断。确认的先后顺序（输入文件→DBC信号→计算口径→配置→经同意运行）见[README](README.md)。
 
 |任务|必须核实|判断方法|
 |---|---|---|
@@ -36,7 +36,7 @@
 - 进程数：execution.process_count为正整数，设置文件工作进程上限，默认1，基础示例保留4。命令行`run`、`validate`、`explain`用`--process-count`覆盖；Python中写在方法上，只能按名称传入：`AnalysisRunner().run(plan, process_count=4)`，`validate`和`explain`同理。`AnalysisRunner(...)`构造函数只接受`backend`和`extensions`，不能把process_count写进去。主进程保留跨文件分析状态，适用的积分可以按[计算实现的选择](#backend-choice)中的条件并行计算。
 - 文件接续：file_merge: concatenate按文件顺序接续；time_order在各文件内部所需时间有序且时钟可比较时稳定归并，不平移、不去重。
 - 当前范围：仅一个ASC/BLF来源、requested解码；批量worker内不嵌套文件池。
-- 默认行为：默认1加concatenate时ASC/BLF在当前进程读取解码；time_order即使上限为1也使用文件工作进程，并使用本次受配额暂存。资源共用，不保证进程越多越快。
+- 默认行为：默认1加concatenate时ASC/BLF在当前进程读取解码；time_order上限为1时，纯BLF在当前进程内存归并，不用工作进程和暂存；含ASC的来源，或只做会话积分、由auto交给工作进程完成积分的计划，仍使用一个文件工作进程和本次受配额暂存；上限大于1时都用工作进程和暂存。资源共用，不保证进程越多越快。
 
 ## 统计：功率波动与结果总体
 
@@ -110,9 +110,9 @@ origins回答字段来自哪个声明；resolve展示展开后的配置和当前
 
 ASC默认仅对本任务所需通道/ID检查时间先后；来源范围仍在同次读取中取所有帧的最早/最晚时间。目标回退仍报错，完整检查或原帧导出仍要求全来源有序。不要运行额外全文件检查再自动清洗；微秒差小也不能作为修改输入的理由。
 
-ASC默认可读取严格匹配的`Length = … BitCount = … ID = …`统计尾，无需仅为此添加`reader.version`。已知`chip status`状态事件会先推进relative时钟再跳过，不生成信号；经典错误帧支持裸记录、8位二进制ECC和完整有序的Flags/CodeExt/Code/ID/DLC/Position/Length诊断尾，仍按错误帧处理。标准Vector读取支持完整CAN FD错误诊断布局（Arb./Data.阶段、部分载荷和七项计时尾），诊断载荷不参与信号解码。未知事件、未知诊断布局和损坏字段报错，不建议用户自行删除这些行绕过检查。经典远程帧可缺省DLC，表示未知；ASC导出保留省略，BLF导出拒绝补造长度。原始CAN CSV仍要求远程帧显式提供DLC。
+ASC默认可读取严格匹配的`Length = … BitCount = … ID = …`统计尾，无需仅为此添加`reader.version`。已知`chip status`状态事件会先推进relative时钟再跳过，不生成信号；经典错误帧支持裸记录、8位二进制ECC和完整有序的Flags/CodeExt/Code/ID/DLC/Position/Length诊断尾，仍按错误帧处理。标准Vector读取支持完整CAN FD错误诊断布局（Arb./Data.阶段、部分载荷和七项计时尾），诊断载荷不参与信号解码。未知事件、未知诊断布局和损坏字段报错，不建议用户自行删除这些行绕过检查。ASC与原始CAN CSV的经典数据帧DLC可为9～15（按CAN标准表示8字节，须正好8个数据字节，保留原编码，与BLF读取同一帧一致），导出ASC按原编码写出；经典远程帧可缺省DLC，表示未知；ASC导出保留省略，BLF导出拒绝补造长度。原始CAN CSV仍要求远程帧显式提供DLC。
 
-ASC与BLF的日期都是不带时区的当地时间：ASC的`date`/`Begin Triggerblock`行、BLF文件头。`time_type: absolute`时必须写`time.timezone`（BLF也必填；保持0.1.0结果写UTC），不要按电脑地区猜测。日期写错或缺失时用文件项`start`，不要改写输入文件。多触发块按规范以块开始时刻核对，一般不需要`reader.trigger_block_time`。原帧导出写回原记录的日期时间；来源带日期时不要填`capture_date`，`sources[].time.offset`不进入导出，整体平移用`output_offset`。字段规则见[来源字段](../Schema/analysis.schema.json#/properties/sources)与[导出字段](../Schema/analysis.schema.json#/properties/outputs)。
+默认`relative`下，BLF沿用文件头的日期时刻，同一次记录的分卷自动接上，不要再加`offset`；ASC每个分卷从自己的日期行起算0秒，分卷要按报错建议写`offset`或改用`absolute`。日期只到秒或毫秒造成的交界回退按报错改用`file_merge: time_order`，不要用`start`或`offset`修补。ASC与BLF的日期都是不带时区的当地时间：ASC的`date`/`Begin Triggerblock`行、BLF文件头。`time_type: absolute`时必须写`time.timezone`（BLF也必填；保持0.1.0结果写UTC），不要按电脑地区猜测。日期写错或缺失时用文件项`start`，不要改写输入文件。多触发块按规范以块开始时刻核对，一般不需要`reader.trigger_block_time`。原帧导出写回原记录的日期时间；来源带日期时不要填`capture_date`，`sources[].time.offset`不进入导出，整体平移用`output_offset`。字段规则见[来源字段](../Schema/analysis.schema.json#/properties/sources)与[导出字段](../Schema/analysis.schema.json#/properties/outputs)。
 
 已解码`signal_csv`默认使用`utf-8-sig`，可直接读取普通UTF-8和Excel带文件头BOM的UTF-8；显式编码仍优先。不要删除文件中间的`U+FEFF`。表头尾部匿名列仅在对应单元格为空时可忽略，不能丢弃非空或仅含空格的匿名数据；中间空列名、重名和有名列缺失仍须修正输入说明。
 

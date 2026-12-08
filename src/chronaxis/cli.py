@@ -32,6 +32,13 @@ def _parser() -> argparse.ArgumentParser:
     fast_batch.add_argument('--output',required=True)
     fast_batch.add_argument('--process-count', type=int, default=None, help='覆盖独立任务工作进程数；不建立嵌套池')
     fast_batch.add_argument('--total',action='store_true',help='对同一模板内可比指标求总量')
+    # AI-PROG-01/B2：写配置前只读概览输入；不写文件，每次调用扫描一遍所给文件。
+    inspect = commands.add_parser('inspect', help='只读概览输入：报文ID、时间范围、DBC信号单位与取值范围')
+    inspect.add_argument('inputs', nargs='+', help='ASC/BLF或已解码信号CSV文件，可写多个')
+    inspect.add_argument('--dbc', action='append', help='DBC路径（解码全部通道）或 通道=DBC路径；可重复')
+    inspect.add_argument('--encoding', default='utf-8-sig', help='CSV编码，默认utf-8-sig')
+    inspect.add_argument('--delimiter', default=',', help='CSV分隔符，默认逗号')
+    inspect.add_argument('--format', choices=('text', 'json'), default='text', help='默认中文文本，json用于程序读取')
     guide = commands.add_parser('guide', help='显示可直接阅读的AI指南路径')
     guide.add_argument('--language', choices=('zh', 'en'), default='zh', help='阅读入口语言，默认zh；不写文件')
     guide.add_argument('--output', help='可选：另存完整双语ZIP；父目录须存在，目标不能已存在')
@@ -106,6 +113,14 @@ def main(argv=None) -> int:
             from .user_guide import manual_path
             print(manual_path(arguments.language))
             return 0
+        if arguments.command == 'inspect':
+            # 逐文件记录读取失败并继续其他文件；任一文件失败时退出码为1。
+            from .input_overview import overview, overview_text, parse_dbc_options
+            report = overview(arguments.inputs, dbc=parse_dbc_options(arguments.dbc),
+                              encoding=arguments.encoding, delimiter=arguments.delimiter)
+            print(json.dumps(report, ensure_ascii=False, allow_nan=False) if arguments.format == 'json'
+                  else overview_text(report))
+            return 1 if any('error' in item for item in report['files']) else 0
         if arguments.command == 'fast':
             from .fast.cli import execute
             return execute(arguments)

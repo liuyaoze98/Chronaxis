@@ -1,6 +1,6 @@
 {
   "device_label": "school",
-  "updated_at": "2026-12-05T08:42:58+08:00",
+  "updated_at": "2026-12-08T18:21:28+08:00",
   "objects": [
     {
       "name": "TimeConversion",
@@ -1853,6 +1853,6 @@
     "unchanged": true,
     "note": "另3个继承内建异常类没有inspect.signature，沿用异常类入口，不捏造签名。"
   },
-  "baseline": "f49abc8c62cff4c89d9b47c4ec37dd8667bac661",
+  "baseline": "7167a3e73934110aa184d1bdf599c4a40d945929",
   "language": "en"
 }

@@ -4,6 +4,8 @@
 表达式声明；每个驱动更新最多返回一个(time, value, valid_until)计算点。
 按实际更新时间判断valid_for，参考及生产逐点数值核独立；真正批量数组入口不变。固定周期
 不进入此组件。最新值归state持有，临时求值空间在共享预算中预付。
+参考后端对浮点四则、浮点比较和三值逻辑子集使用逐项复刻参考核的闭包；同一完整组内，
+同一状态上身份与驱动相同的多个实例共用一次evaluate结果。
 这是新按需执行的内部接点，不生成CompiledExpression或伪造EOF/绑定证据，
 不改变公开表达式入口拒绝StaticExpression的契约。来源读取/同刻归组由调用方负责。
 """
@@ -17,6 +19,7 @@ from ..core.where_updates import contains_where
 from ..core.enum_codes import expire_value
 from ..core.declarations import DeclarationBindings
 from ..core.numeric import ScalarValue
+from ..core.scalar import _scalar_from_validated_fields
 from ..core.types import SignalDType as D, QualityFlag as Q
 from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..results.errors import ResultClosedError
@@ -50,6 +53,7 @@ class DriverExpression:
         self._held_cost = self._fixed_cost = self._work_cost = 0
         self._closed = self._closing = self._failed = False
         self._static = self._definitions = self._point_program = None
+        self._compiled = None
         self._last_revision = 0
         self._last_group_time = None
         self._invalidated_at = None
@@ -82,6 +86,12 @@ class DriverExpression:
             # 原固定预算已预付节点/常量/查表引用，准备结果随当前owner关闭。
             self._point_program = PointProgram(self._static.root) if backend == 'numpy' else None
             self._has_where = contains_where(checked.root)
+            # 参考后端对已逐项复刻的浮点四则、浮点比较与三值逻辑子集用闭包求值，
+            # 取值、有效性和原因与逐节点参考核相同；其余表达式仍用参考核。
+            self._compiled = None
+            if backend == 'reference' and not self._has_where:
+                from .same_frame_integrals import compile_point_program
+                self._compiled = compile_point_program(checked.root)
             self._definitions = tuple((name, state.definitions[name]) for name in static.dependencies)
             # 费用随表达式复杂度和依赖数增长，不随输入记录数增长。
             nodes, pending = 0, [checked.root]
@@ -136,7 +146,13 @@ class DriverExpression:
         value = names = None
         cache = {}
         try:
-            if self._backend == 'reference':
+            if self._compiled is not None:
+                program, dtype, names = self._compiled
+                number, reason = program({name: (item.value, None) if item.valid else (None, item.quality)
+                                          for name, item in context.items()})
+                value = (_scalar_from_validated_fields(number, dtype) if reason is None
+                         else _scalar_from_validated_fields(None, dtype, False, reason))
+            elif self._backend == 'reference':
                 value = expression_reference._evaluate(self._static.root, context, cache).value
                 names = (node.name for node in expression_reference.visited_nodes(cache) if node.operator == 'name')
             else:
@@ -237,6 +253,34 @@ class DriverExpression:
             实际有效截止)；None截止表示所有依赖在int64时间域内没有未来过期点。
         异常: 跳过未消费组、预算、计算结构或取消错误；失败后不再交付结果。
         约束: 必须在每次完整组提交后调用，不能用最新状态补算丢掉的历史组。
+        复用: 同一状态上、同一表达式身份和驱动的另一实例已为本组求值时，直接沿用
+            它的结果及失效时刻。两者从同一状态起点逐组调用、输入完全相同，所以
+            各自的上次值和上次组时间也相同，沿用不改变结果。
+        """
+        self._require_open()
+        revision = self._state.revision
+        # 已消费本组或跳过组的情况仍走原检查，不查共用结果。
+        if revision != self._last_revision + 1:
+            return self._evaluate_group()
+        state = self._state
+        if state._expression_memo_revision != revision:
+            # 新组到来时丢弃上一组的全部条目，不跨组保留结果。
+            state._expression_memo_revision, state._expression_memo = revision, {}
+        key = (self._static.identity, self._driver, self._backend, id(self._observation_ends))
+        entry = state._expression_memo.get(key)
+        if entry is not None:
+            result, self._invalidated_at, self._last_value = entry
+            self._last_group_time, self._last_revision = state.last_time_ns, revision
+            return result
+        result = self._evaluate_group()
+        # 只登记本组已完整处理的结果；求值失败时上面的调用已抛出，不留下半成品。
+        state._expression_memo[key] = (result, self._invalidated_at, self._last_value)
+        return result
+
+    def _evaluate_group(self):
+        """evaluate的实际求值，不查共用结果。
+
+        参数: 无。返回: 与evaluate相同。异常: 与evaluate相同；失败后不再交付结果。
         """
         self._require_open()
         context = result = output = sample = None
@@ -368,12 +412,35 @@ class DriverExpression:
                     raise
                 primary.add_note('规则边界求值费用释放失败：'+type(cleanup).__name__)
 
+    def evaluate_point_right(self, time_ns: int) -> tuple:
+        """一次取得规则需要的点值、右侧保持值及右侧截止。
+
+        参数:
+            time_ns (int): 查询时刻纳秒，不得早于已提交组。仅供无where表达式使用。
+        返回: (点值ScalarValue, 右侧值ScalarValue, 截止int或None)，依次等于
+            evaluate_at(time_ns, continuous=False)[0]和evaluate_at(time_ns)。
+        异常: where表达式ValueError；其余与evaluate_at相同，失败后仅可关闭。
+        做法: 点视图和右侧视图只在某依赖来源恰好在time_ns结束时不同；
+            其余时刻两者的上下文完全相同，只求值一次。
+        """
+        if self._has_where:
+            raise ValueError('where表达式需要分别查询点值与右侧值')
+        self._require_open()
+        ends = self._observation_ends or {}
+        if any(ends.get(definition.source) == time_ns for _, definition in self._definitions):
+            point, _ = self.evaluate_at(time_ns, continuous=False)
+            right, deadline = self.evaluate_at(time_ns)
+            return point, right, deadline
+        right, deadline = self.evaluate_at(time_ns)
+        return right, right, deadline
+
     def close(self):
         """释放自有树/费用，借用state保持原所有者负责。参数: 无。返回: None。异常: 释放失败可重试。"""
         if self._closed:
             return
         self._closing = True
         self._static = self._definitions = self._state = self._last_value = self._observation_ends = self._point_program = None
+        self._compiled = None
         _release_owned_ram(self, self._work_cost, '_work_cost')
         _release_owned_ram(self, self._fixed_cost, '_fixed_cost')
         self._closed = True

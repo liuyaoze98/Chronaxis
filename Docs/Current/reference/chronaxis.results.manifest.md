@@ -92,7 +92,7 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`worker_process_count`|int|否|0|实际启动并完成读取或计算的文件工作进程数，取值在0与process_count之间；0表示全部在主进程内完成。|
 |`selection_origins`|tuple[tuple[str, str], ...]|否|()|被事件计算引用的持续条件规则及实际统计起点，每项为(规则名, onset或confirmed)元组；没有这类规则时为空元组。写入清单时成为规则名到起点的对象。|
 
-源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-RunMetadata-__post_init__"></a>
 ### `RunMetadata.__post_init__`
@@ -149,7 +149,7 @@ TypeError/ValueError为结构或事实格式错误。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:77`](../../../src/chronaxis/results/manifest.py#L77)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:77`](../../../src/chronaxis/results/manifest.py#L77)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -177,7 +177,7 @@ RunMetadata.estimated_bytes() -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:220`](../../../src/chronaxis/results/manifest.py#L220)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:220`](../../../src/chronaxis/results/manifest.py#L220)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-RunMetadata-to_dict"></a>
 ### `RunMetadata.to_dict`
@@ -205,7 +205,7 @@ RunMetadata.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:232`](../../../src/chronaxis/results/manifest.py#L232)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:232`](../../../src/chronaxis/results/manifest.py#L232)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-_metadata_size"></a>
 ## `_metadata_size`
@@ -232,7 +232,7 @@ _metadata_size(value) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:329`](../../../src/chronaxis/results/manifest.py#L329)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:329`](../../../src/chronaxis/results/manifest.py#L329)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-OutputManifest"></a>
 ## `OutputManifest`
@@ -254,7 +254,7 @@ OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Pat
 |`row_counts`|tuple[tuple[str, int], ...]|是|无|各固定结果表的实际行数记录。|
 |`status`|str|否|'completed'|本次发布结果状态，成功为completed。|
 
-源码：[`src/chronaxis/results/manifest.py:356`](../../../src/chronaxis/results/manifest.py#L356)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:356`](../../../src/chronaxis/results/manifest.py#L356)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-OutputManifest-__post_init__"></a>
 ### `OutputManifest.__post_init__`
@@ -288,7 +288,7 @@ TypeError/ValueError为字段错误。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:366`](../../../src/chronaxis/results/manifest.py#L366)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:366`](../../../src/chronaxis/results/manifest.py#L366)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-ExportManifest"></a>
 ## `ExportManifest`
@@ -307,7 +307,7 @@ ExportManifest(output_dir: pathlib.Path, manifest_path: pathlib.Path, output_fil
 |`manifest_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|本次带时间后缀的完成清单Path，直接使用实际返回路径。|
 |`output_files`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), ...]|是|无|本次导出的数据文件Path元组，不含由manifest_path单独提供的完成清单。|
 
-源码：[`src/chronaxis/results/manifest.py:383`](../../../src/chronaxis/results/manifest.py#L383)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:383`](../../../src/chronaxis/results/manifest.py#L383)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-ExportManifest-__post_init__"></a>
 ### `ExportManifest.__post_init__`
@@ -333,4 +333,4 @@ None。
 
 类型或路径错，不访问文件。
 
-源码：[`src/chronaxis/results/manifest.py:390`](../../../src/chronaxis/results/manifest.py#L390)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:390`](../../../src/chronaxis/results/manifest.py#L390)（行号对应 Chronaxis 0.3.0 源码）。

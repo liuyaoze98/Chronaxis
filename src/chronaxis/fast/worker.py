@@ -25,10 +25,11 @@ def _run_file(packet, directory, cancel):
             if before != spec['_dbc_digest'] or _dbc_digest(dbc) != before:
                 raise ValueError('求总量期间模板的 DBC 内容发生改变')
         directory.mkdir(exist_ok=False)
+        # 是否回传结果小行由rows单独决定（省略时沿用total）；求总量时调度方同时请求小行。
         value = run_prepared(spec,directory/'output',engine='base_hpc_v1',
-                             _return_rows=packet['total'], cancel_event=cancel,database=database,
+                             _return_rows=packet.get('rows', packet['total']), cancel_event=cancel,database=database,
                              _programs_checked=True)
-        manifest, rows = value if packet['total'] else (value, None)
+        manifest, rows = value if packet.get('rows', packet['total']) else (value, None)
         return dict(**facts,status='completed',output_dir=manifest.parent,manifest_path=manifest,
                               run_id=directory.name,elapsed_seconds=perf_counter()-start), rows
     except InterruptedError as exc:
@@ -55,4 +56,5 @@ def file_response(packet, directory, cancel):
         rows = None
     result['worker_pid'] = os.getpid()
     response = ('fast_result', result, False)
-    return response + (rows,) if packet['total'] else response
+    # 请求了小行就附带（失败时为None），调度方按四元消息取回；未请求保持原三元消息。
+    return response + (rows,) if packet.get('rows', packet['total']) else response

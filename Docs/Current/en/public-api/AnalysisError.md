@@ -15,4 +15,4 @@ Base class: `RuntimeError`. No additional fields are declared by this class.
 
 ## Source locations
 
-- [`src/chronaxis/results/errors.py:8`](../../../../src/chronaxis/results/errors.py#L8) — line number in the Chronaxis 0.2.0 source.
+- [`src/chronaxis/results/errors.py:8`](../../../../src/chronaxis/results/errors.py#L8) — line number in the Chronaxis 0.3.0 source.

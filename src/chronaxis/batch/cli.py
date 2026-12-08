@@ -14,6 +14,9 @@ from .api import run_batch
 from .config import load_batch_plan
 from .runner import _new_root
 
+# 摘要中最多列出的任务数；更多任务见批量报告（AI-PROG-01/B1）。
+JOB_LIMIT = 20
+
 
 def run_batch_cli(arguments) -> int:
     """执行真实批量入口。参数: argparse参数。返回: 0/1/130。异常: 外层CLI处理的原错或配置错。"""
@@ -40,9 +43,13 @@ def run_batch_cli(arguments) -> int:
         cleanup_failed = True
         print('批量结果清理失败：' + type(error).__name__ + ': ' + str(error), file=sys.stderr)
     document = report.to_dict()
+    # AI-PROG-01/B1：按报告顺序列出前20个任务的状态、结果清单与错误，免去再打开报告查找；完整列表仍在报告中。
+    jobs = [{key: job.get(key) for key in ('job_id', 'status', 'plan_path', 'input_identity', 'manifest_path', 'error_message')}
+            for job in document['jobs'][:JOB_LIMIT]]
     print(json.dumps(dict(status=report.status, counts=document['counts'],
         output=str(report.output_dir), report=str(report.report_path),
-        cleanup_pending=cleanup_failed, device_label=label), ensure_ascii=False, allow_nan=False))
+        cleanup_pending=cleanup_failed, device_label=label,
+        jobs=jobs, jobs_more=len(document['jobs']) > JOB_LIMIT), ensure_ascii=False, allow_nan=False))
     if cleanup_failed or report.status == 'failed':
         return 1
     return 130 if report.status == 'cancelled' else 0

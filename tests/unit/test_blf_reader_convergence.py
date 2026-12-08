@@ -160,7 +160,10 @@ class BLFConvergenceTests(unittest.TestCase):
         self.assertEqual(budget.ram_bytes,0)
 
     def test_explain_reports_real_serial_and_parallel_schedule(self):
-        """串行在宿主内执行报0；多文件或time_order按实际工作槽报告上限。"""
+        """串行在宿主内执行报0；多文件或time_order按实际工作槽报告上限。
+
+        PERF-READ-01起，纯BLF的time_order在实际读取进程为1时改在当前进程内存归并，也报0。
+        """
         from chronaxis.planning.process_execution import source_execution_facts
         for count in (1,4):
             for size in (1,2):
@@ -169,7 +172,8 @@ class BLFConvergenceTests(unittest.TestCase):
                     source=plan.sources[0]
                     plan=replace(plan,sources=(replace(source,config=replace(source.config,file_merge=merge)),),
                         execution=replace(plan.execution,process_count=count))
-                    expected=min(count,size) if merge=='time_order' or min(count,size)>1 else 0
+                    serial=merge=='time_order' and min(count,size)==1
+                    expected=0 if serial else min(count,size) if merge=='time_order' or min(count,size)>1 else 0
                     self.assertEqual(source_execution_facts(plan)[0]['read_process_limit'],expected)
 
     def test_header_failure_closes_file_and_refunds(self):

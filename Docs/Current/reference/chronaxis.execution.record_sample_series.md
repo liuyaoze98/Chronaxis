@@ -53,4 +53,4 @@ CalculationSeries。
 
 类型/时间错误。
 
-源码：[`src/chronaxis/execution/record_sample_series.py:12`](../../../src/chronaxis/execution/record_sample_series.py#L12)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/execution/record_sample_series.py:12`](../../../src/chronaxis/execution/record_sample_series.py#L12)（行号对应 Chronaxis 0.3.0 源码）。

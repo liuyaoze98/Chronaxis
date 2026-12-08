@@ -1,5 +1,5 @@
 {
-  "baseline": "f49abc8c62cff4c89d9b47c4ec37dd8667bac661",
+  "baseline": "7167a3e73934110aa184d1bdf599c4a40d945929",
   "device_label": "school",
   "modules": [
     {
@@ -114,7 +114,7 @@
     {
       "module": "chronaxis._control_models",
       "path": "src/chronaxis/_control_models.py",
-      "sha256": "bbf14970fa033ece92b264d48cdf692f6c42d2f0340f2b325ae96031fd85cf3f",
+      "sha256": "1b42b06f9a80c07d6a9c122c930d94720c1eaf2c95d13a7509abafea2c6403c8",
       "exports": [],
       "objects": [
         {
@@ -1190,7 +1190,7 @@
     {
       "module": "chronaxis.analysis_cli",
       "path": "src/chronaxis/analysis_cli.py",
-      "sha256": "42d70b7214a5175c52a3c3d13cc38ade21614589559423c232ce3343e0aef19d",
+      "sha256": "42968a9730d7b6f496398670c565cc0f70d15bac460985108bf3e6a54aa60d83",
       "exports": [],
       "objects": [
         {
@@ -1354,13 +1354,13 @@
     {
       "module": "chronaxis.batch.cli",
       "path": "src/chronaxis/batch/cli.py",
-      "sha256": "6451fc26b2e94417bbfe5b1d776e964ae812a60e3de3dc043b95c4a2ce35b187",
+      "sha256": "efe918f9bf7f794c6562248b0ce3416093fdc41defbe7d399daed98694c7427c",
       "exports": [],
       "objects": [
         {
           "name": "run_batch_cli",
           "kind": "function",
-          "line": 18,
+          "line": 21,
           "summary": "执行真实批量入口。",
           "parameters": [
             {
@@ -1873,7 +1873,7 @@
     {
       "module": "chronaxis.batch.process_transport",
       "path": "src/chronaxis/batch/process_transport.py",
-      "sha256": "4da4dd3c2316bacd71e5f024b6202c7b45e394920ecbd03438b76e88a43b09e6",
+      "sha256": "30c52837529826d0b270f24c52f5b79694e3a501719175557762889ffb6d834c",
       "exports": [],
       "objects": [
         {
@@ -2003,6 +2003,12 @@
               "type": "",
               "default": "必填",
               "kind": "位置或关键字"
+            },
+            {
+              "name": "rows",
+              "type": "bool | None",
+              "default": "None",
+              "kind": "位置或关键字"
             }
           ],
           "decorators": []
@@ -2010,7 +2016,7 @@
         {
           "name": "ProcessWorker.cancel_fast",
           "kind": "function",
-          "line": 92,
+          "line": 96,
           "summary": "通知在途文件，协作退出超过五秒才结束本次拥有的进程树。返回是否已强制回收。",
           "parameters": [
             {
@@ -2025,7 +2031,7 @@
         {
           "name": "ProcessWorker.ready",
           "kind": "function",
-          "line": 103,
+          "line": 107,
           "summary": "查询结果或异常退出。",
           "parameters": [
             {
@@ -2040,7 +2046,7 @@
         {
           "name": "ProcessWorker.receive",
           "kind": "function",
-          "line": 112,
+          "line": 116,
           "summary": "取结果并挂远程恢复句柄。",
           "parameters": [
             {
@@ -2055,7 +2061,7 @@
         {
           "name": "ProcessWorker.close",
           "kind": "function",
-          "line": 133,
+          "line": 137,
           "summary": "先重试待办远程清理，再关闭本次工作进程树、启动管道和进程句柄；重复调用从尚未完成的阶段继续。",
           "parameters": [
             {
@@ -2280,7 +2286,7 @@
     {
       "module": "chronaxis.batch.runner",
       "path": "src/chronaxis/batch/runner.py",
-      "sha256": "64eae50ce2b5368213e8ecf8cdc0a2f9f710023565ed2612e0329629f1289116",
+      "sha256": "4fed8bb696a4d49420cc6d8d130867e0356d6f0cd62f97d40aa94b473f9f85f5",
       "exports": [],
       "objects": [
         {
@@ -2528,7 +2534,7 @@
           "name": "BatchRunner._run",
           "kind": "function",
           "line": 134,
-          "summary": "共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收汇总所需小行。",
+          "summary": "共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收各文件结果小行。",
           "parameters": [
             {
               "name": "self",
@@ -2568,6 +2574,12 @@
             },
             {
               "name": "fast_rows",
+              "type": "",
+              "default": "None",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "fast_total",
               "type": "",
               "default": "None",
               "kind": "仅关键字"
@@ -2681,7 +2693,7 @@
     {
       "module": "chronaxis.cli",
       "path": "src/chronaxis/cli.py",
-      "sha256": "f87c939439b6a810e6dc13672e56120988e4cd97542bd516254dbc1c2ddceb3c",
+      "sha256": "396bd765c4425710e4b0220945c887c023a821ce4dc7c6b89e2e1a2dd7aefe2f",
       "exports": [],
       "objects": [
         {
@@ -2695,7 +2707,7 @@
         {
           "name": "main",
           "kind": "function",
-          "line": 87,
+          "line": 94,
           "summary": "执行共享CLI并给出固定退出码，完整事实保在报告和原异常中。",
           "parameters": [
             {
@@ -2876,7 +2888,7 @@
     {
       "module": "chronaxis.configuration.explanation",
       "path": "src/chronaxis/configuration/explanation.py",
-      "sha256": "40726580b4d42f0f7507ac4ad4b7a055494671f04a1d856287550aa928bf2d8b",
+      "sha256": "d51dec9c828434991025c3ffc0e6055dd563b54933cd514debd3f84ccea5e3b7",
       "exports": [],
       "objects": [
         {
@@ -13311,13 +13323,13 @@
     {
       "module": "chronaxis.core.numeric_numpy",
       "path": "src/chronaxis/core/numeric_numpy.py",
-      "sha256": "e928d6a79632415cf8927c85891a64411c2905ad67f2e0646694c6c7bd8ec221",
+      "sha256": "e136dd27d75afc75d07ec26694b595927c5ea8b172162034c2a7c316d3ac3b37",
       "exports": [],
       "objects": [
         {
           "name": "_readonly",
           "kind": "function",
-          "line": 38,
+          "line": 52,
           "summary": "复制列并设置普通只读所有权约定。",
           "parameters": [
             {
@@ -13332,7 +13344,7 @@
         {
           "name": "NumericArray",
           "kind": "class",
-          "line": 54,
+          "line": 68,
           "summary": "保存没有时间轴的一组数值，以及每个位置的有效性和质量原因。",
           "fields": [
             {
@@ -13377,7 +13389,7 @@
         {
           "name": "NumericArray.take",
           "kind": "function",
-          "line": 72,
+          "line": 86,
           "summary": "按活动行切出标签及所需原码，保持同一坐标系。",
           "parameters": [
             {
@@ -13398,7 +13410,7 @@
         {
           "name": "NumericArray.__post_init__",
           "kind": "function",
-          "line": 82,
+          "line": 98,
           "summary": "验证布局、基础质量、有限性及enum域后冻结独立副本。",
           "parameters": [
             {
@@ -13411,10 +13423,55 @@
           "decorators": []
         },
         {
+          "name": "_array_from_checked_parts",
+          "kind": "function",
+          "line": 154,
+          "summary": "把本程序由已检查数据算出的列组装为NumericArray，只做结构检查。",
+          "parameters": [
+            {
+              "name": "dtype",
+              "type": "SignalDType",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "values",
+              "type": "np.ndarray",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "valid",
+              "type": "np.ndarray",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "quality",
+              "type": "np.ndarray",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "labels",
+              "type": "tuple[str, ...]",
+              "default": "()",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "code",
+              "type": "'NumericArray | None'",
+              "default": "None",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
           "name": "_output",
           "kind": "function",
-          "line": 138,
-          "summary": "用已有质量列建立统一有效性结果。",
+          "line": 209,
+          "summary": "用本模块及核心数组运算算出的值和质量建立统一有效性结果。",
           "parameters": [
             {
               "name": "dtype",
@@ -13446,7 +13503,7 @@
         {
           "name": "_magnitude",
           "kind": "function",
-          "line": 149,
+          "line": 222,
           "summary": "在uint64中取得整数列的精确绝对幅度。",
           "parameters": [
             {
@@ -13461,7 +13518,7 @@
         {
           "name": "_from_magnitude",
           "kind": "function",
-          "line": 173,
+          "line": 246,
           "summary": "将已检查范围的整数绝对值与符号组合成int64数组。",
           "parameters": [
             {
@@ -13482,7 +13539,7 @@
         {
           "name": "to_float_numpy",
           "kind": "function",
-          "line": 196,
+          "line": 269,
           "summary": "用固定11个尾位掩码独立检查整数到float64是否精确。",
           "parameters": [
             {
@@ -13497,7 +13554,7 @@
         {
           "name": "_integer_compare",
           "kind": "function",
-          "line": 236,
+          "line": 309,
           "summary": "在整数域精确比较signed/unsigned两列。",
           "parameters": [
             {
@@ -13530,7 +13587,7 @@
         {
           "name": "_integer_arithmetic",
           "kind": "function",
-          "line": 269,
+          "line": 342,
           "summary": "先检查整数结果是否超界，再计算安全位置的加减乘。",
           "parameters": [
             {
@@ -13563,7 +13620,7 @@
         {
           "name": "binary_numpy",
           "kind": "function",
-          "line": 333,
+          "line": 406,
           "summary": "对两列执行注册算术或比较，只计算质量允许的位置。",
           "parameters": [
             {
@@ -13596,7 +13653,7 @@
         {
           "name": "unary_numpy",
           "kind": "function",
-          "line": 422,
+          "line": 495,
           "summary": "独立数组abs/neg，signed min和unsigned负号先拒绝。",
           "parameters": [
             {
@@ -19440,7 +19497,7 @@
     {
       "module": "chronaxis.core.unit_conversion",
       "path": "src/chronaxis/core/unit_conversion.py",
-      "sha256": "f2a744b9606ba8310404cc8878dd6640af4f96b178a3409114194b4fca4bc936",
+      "sha256": "5276b41550096c43142de7a6dfb70515b9e4f05c4d4f6865b273c7d37c902101",
       "exports": [],
       "objects": [
         {
@@ -19503,7 +19560,7 @@
         {
           "name": "validate_conversion_v4",
           "kind": "function",
-          "line": 63,
+          "line": 64,
           "summary": "验证调用方已经确定的完整转换，不再次叠加单位倍率。",
           "parameters": [
             {
@@ -19542,7 +19599,7 @@
         {
           "name": "converted_dtype",
           "kind": "function",
-          "line": 89,
+          "line": 90,
           "summary": "在编译期决定单位转换是否需要浮点类型。",
           "parameters": [
             {
@@ -25448,13 +25505,13 @@
     {
       "module": "chronaxis.execution.driver_expression",
       "path": "src/chronaxis/execution/driver_expression.py",
-      "sha256": "6548fe79022a63a9a8c4d199d9a0d75a5a1f395bc0d476dcf317d63605213a62",
+      "sha256": "afdd04f86cd49e89d19dbea2c6f85bc03e787a2229ff91a2d54c099fc78a45a4",
       "exports": [],
       "objects": [
         {
           "name": "DriverExpression",
           "kind": "class",
-          "line": 30,
+          "line": 33,
           "summary": "借用最新状态，持有已核实的表达式树与依赖；不跨组缓存计算值。",
           "fields": [],
           "bases": []
@@ -25462,7 +25519,7 @@
         {
           "name": "DriverExpression.__init__",
           "kind": "function",
-          "line": 33,
+          "line": 36,
           "summary": "核对声明与实际状态映射，预付树和依赖引用费用。",
           "parameters": [
             {
@@ -25513,7 +25570,7 @@
         {
           "name": "DriverExpression._require_open",
           "kind": "function",
-          "line": 102,
+          "line": 112,
           "summary": "拒绝失败或关闭后的求值。",
           "parameters": [
             {
@@ -25528,7 +25585,7 @@
         {
           "name": "DriverExpression._context_at",
           "kind": "function",
-          "line": 107,
+          "line": 117,
           "summary": "读取当前持有值在实际时刻的有效性。",
           "parameters": [
             {
@@ -25555,7 +25612,7 @@
         {
           "name": "DriverExpression._evaluate_values",
           "kind": "function",
-          "line": 134,
+          "line": 144,
           "summary": "使用独立逐点实现。",
           "parameters": [
             {
@@ -25582,7 +25639,7 @@
         {
           "name": "DriverExpression.actual_update_at",
           "kind": "function",
-          "line": 157,
+          "line": 173,
           "summary": "检查真实数值更新。",
           "parameters": [
             {
@@ -25603,7 +25660,7 @@
         {
           "name": "DriverExpression.active_end_at",
           "kind": "function",
-          "line": 161,
+          "line": 177,
           "summary": "检查活动来源末端。",
           "parameters": [
             {
@@ -25624,7 +25681,7 @@
         {
           "name": "DriverExpression.actual_unknown_at",
           "kind": "function",
-          "line": 165,
+          "line": 181,
           "summary": "区分真实中断与并列 TTL。",
           "parameters": [
             {
@@ -25651,7 +25708,7 @@
         {
           "name": "DriverExpression._point_evidence",
           "kind": "function",
-          "line": 169,
+          "line": 185,
           "summary": "检查点上的活动更新、未知原因或活动来源末端，不推进驱动。",
           "parameters": [
             {
@@ -25684,7 +25741,7 @@
         {
           "name": "DriverExpression._output_deadline",
           "kind": "function",
-          "line": 218,
+          "line": 234,
           "summary": "选取首次可见失效。",
           "parameters": [
             {
@@ -25717,8 +25774,23 @@
         {
           "name": "DriverExpression.evaluate",
           "kind": "function",
-          "line": 233,
+          "line": 249,
           "summary": "仅在最新完整组包含驱动更新时求值一次；其他组仅由state保存最新值。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "DriverExpression._evaluate_group",
+          "kind": "function",
+          "line": 280,
+          "summary": "evaluate的实际求值，不查共用结果。",
           "parameters": [
             {
               "name": "self",
@@ -25732,7 +25804,7 @@
         {
           "name": "DriverExpression.invalidated_at",
           "kind": "function",
-          "line": 322,
+          "line": 366,
           "summary": "当前已消费组使数值依赖失效的实际时刻。",
           "parameters": [
             {
@@ -25749,7 +25821,7 @@
         {
           "name": "DriverExpression.evaluate_at",
           "kind": "function",
-          "line": 327,
+          "line": 371,
           "summary": "在当前最新状态上查询实际边界，供规则的TTL和等待调度使用。",
           "parameters": [
             {
@@ -25780,9 +25852,30 @@
           "decorators": []
         },
         {
+          "name": "DriverExpression.evaluate_point_right",
+          "kind": "function",
+          "line": 415,
+          "summary": "一次取得规则需要的点值、右侧保持值及右侧截止。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "time_ns",
+              "type": "int",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
           "name": "DriverExpression.close",
           "kind": "function",
-          "line": 371,
+          "line": 437,
           "summary": "释放自有树/费用，借用state保持原所有者负责。",
           "parameters": [
             {
@@ -31706,13 +31799,34 @@
     {
       "module": "chronaxis.execution.raw_signal_groups",
       "path": "src/chronaxis/execution/raw_signal_groups.py",
-      "sha256": "c1609b1c0d718a4519e370134c1ce4e946e75b6e2355024a34a36909ca148462",
+      "sha256": "ef2aa669864d63f18435c325aaa19ab8b5f384679857a6d72716d2fa7ea27081",
       "exports": [],
       "objects": [
         {
+          "name": "_reference_scalar",
+          "kind": "function",
+          "line": 24,
+          "summary": "按参考核归一化一条报文中的一个数值或BOOL字段，直接得到标量。",
+          "parameters": [
+            {
+              "name": "definition",
+              "type": "'SignalDefinition'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "original",
+              "type": "'int | float | bool | str | None'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
           "name": "RawSignalGroups",
           "kind": "class",
-          "line": 23,
+          "line": 44,
           "summary": "保存当前同一时刻的必要更新；组交付后立即释放，消费方另行承担最新值状态。",
           "fields": [],
           "bases": []
@@ -31720,7 +31834,7 @@
         {
           "name": "RawSignalGroups.__init__",
           "kind": "function",
-          "line": 26,
+          "line": 47,
           "summary": "建立所需帧/信号索引和固定来源引用，不打开原始文件。",
           "parameters": [
             {
@@ -31771,7 +31885,7 @@
         {
           "name": "RawSignalGroups._require_open",
           "kind": "function",
-          "line": 72,
+          "line": 93,
           "summary": "拒绝失败/关闭后的输入。",
           "parameters": [
             {
@@ -31786,7 +31900,7 @@
         {
           "name": "RawSignalGroups.configure_metadata",
           "kind": "function",
-          "line": 77,
+          "line": 98,
           "summary": "借用同次DBC候选识别纯时钟字段，不解码或读取额外记录。",
           "parameters": [
             {
@@ -31807,7 +31921,7 @@
         {
           "name": "RawSignalGroups.consume",
           "kind": "function",
-          "line": 92,
+          "line": 113,
           "summary": "接收一条已投影更新，仅所需帧参与时间检查与同一时刻归组。",
           "parameters": [
             {
@@ -31828,7 +31942,7 @@
         {
           "name": "RawSignalGroups._flush",
           "kind": "function",
-          "line": 157,
+          "line": 183,
           "summary": "同步借出完整组后释放本组，不保输出副本。",
           "parameters": [
             {
@@ -31843,7 +31957,7 @@
         {
           "name": "RawSignalGroups.finish",
           "kind": "function",
-          "line": 170,
+          "line": 196,
           "summary": "所有输入EOF并成功关闭后交付末组，不创建末尾周期。",
           "parameters": [
             {
@@ -31858,7 +31972,7 @@
         {
           "name": "RawSignalGroups.close",
           "kind": "function",
-          "line": 182,
+          "line": 208,
           "summary": "仅退自有费用，不替调用方完成剩余组。",
           "parameters": [
             {
@@ -33507,13 +33621,13 @@
     {
       "module": "chronaxis.execution.record_rule_timeline",
       "path": "src/chronaxis/execution/record_rule_timeline.py",
-      "sha256": "2800edad83f4ed029d13a5c99ec8a7706d99af17b09b830753ae8c6883d5b751",
+      "sha256": "d1caaa373cce106b9445bba15a9d2d8f6eac4cb1e8eeb7f739ecaf9de568712e",
       "exports": [],
       "objects": [
         {
           "name": "RecordRuleTimeline",
           "kind": "class",
-          "line": 20,
+          "line": 29,
           "summary": "拥有规则表达式、检测器和一个待定条件组；原始组由父会话原子提交。",
           "fields": [],
           "bases": []
@@ -33521,7 +33635,7 @@
         {
           "name": "RecordRuleTimeline.__init__",
           "kind": "function",
-          "line": 23,
+          "line": 32,
           "summary": "建立有限声明，不读来源，也不把请求域当作已观测范围。",
           "parameters": [
             {
@@ -33583,6 +33697,12 @@
               "type": "",
               "default": "None",
               "kind": "位置或关键字"
+            },
+            {
+              "name": "batch_ticks",
+              "type": "",
+              "default": "False",
+              "kind": "仅关键字"
             }
           ],
           "decorators": []
@@ -33590,7 +33710,7 @@
         {
           "name": "RecordRuleTimeline.extend_observation",
           "kind": "function",
-          "line": 91,
+          "line": 113,
           "summary": "更新单遍读取已见的末端；最后条件组仍等待后继或EOF。",
           "parameters": [
             {
@@ -33611,7 +33731,7 @@
         {
           "name": "RecordRuleTimeline._open",
           "kind": "function",
-          "line": 101,
+          "line": 125,
           "summary": "拒绝失效实例。",
           "parameters": [
             {
@@ -33626,7 +33746,7 @@
         {
           "name": "RecordRuleTimeline.begin",
           "kind": "function",
-          "line": 106,
+          "line": 130,
           "summary": "用实际观察起点建立检测器，空来源由父跳过。",
           "parameters": [
             {
@@ -33647,7 +33767,7 @@
         {
           "name": "RecordRuleTimeline._snapshot",
           "kind": "function",
-          "line": 135,
+          "line": 159,
           "summary": "收齐进出条件的点/右侧值，保一个必要组。",
           "parameters": [
             {
@@ -33680,7 +33800,7 @@
         {
           "name": "RecordRuleTimeline._commit",
           "kind": "function",
-          "line": 177,
+          "line": 205,
           "summary": "交付一个完整条件组和增量事件，消费失败不返回前缀。",
           "parameters": [
             {
@@ -33693,9 +33813,72 @@
           "decorators": []
         },
         {
+          "name": "RecordRuleTimeline._must_flush",
+          "kind": "function",
+          "line": 253,
+          "summary": "判断刚入队的条件点之后是否必须推送整批。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "tick",
+              "type": "ConditionTick",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "previous",
+              "type": "tuple",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "RecordRuleTimeline._flush_ticks",
+          "kind": "function",
+          "line": 268,
+          "summary": "把暂存条件点按原顺序一次推给检测器，并交付期间产生的事件。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "RecordRuleTimeline._note_ticks",
+          "kind": "function",
+          "line": 297,
+          "summary": "更新本规则的条件概况与计数质量，不推进检测器。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "ticks",
+              "type": "tuple",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
           "name": "RecordRuleTimeline._drain_before",
           "kind": "function",
-          "line": 227,
+          "line": 320,
           "summary": "只推进已经由后续观测证明存在的区间。",
           "parameters": [
             {
@@ -33716,7 +33899,7 @@
         {
           "name": "RecordRuleTimeline.before_group",
           "kind": "function",
-          "line": 241,
+          "line": 334,
           "summary": "父提交新组前处理旧状态上的TTL和实际等待。",
           "parameters": [
             {
@@ -33737,7 +33920,7 @@
         {
           "name": "RecordRuleTimeline.after_group",
           "kind": "function",
-          "line": 256,
+          "line": 349,
           "summary": "父原子提交后保存新条件组；实际终点在同一时刻更新之后结算。",
           "parameters": [
             {
@@ -33758,7 +33941,7 @@
         {
           "name": "RecordRuleTimeline.clock_group",
           "kind": "function",
-          "line": 277,
+          "line": 370,
           "summary": "待定旧条件已经交付后，接收报警累计所需的完整驱动对。",
           "parameters": [
             {
@@ -33779,7 +33962,7 @@
         {
           "name": "RecordRuleTimeline.finish",
           "kind": "function",
-          "line": 286,
+          "line": 379,
           "summary": "所有必要来源EOF后按真实末端封口，不外推到请求结束。",
           "parameters": [
             {
@@ -33800,7 +33983,7 @@
         {
           "name": "RecordRuleTimeline.outcome",
           "kind": "function",
-          "line": 316,
+          "line": 411,
           "summary": "冻结规则结果原因，不读取输入。",
           "parameters": [
             {
@@ -33815,7 +33998,7 @@
         {
           "name": "RecordRuleTimeline.count_evidence",
           "kind": "function",
-          "line": 343,
+          "line": 438,
           "summary": "判定规则实际观测是否覆盖整个目标会话，保留发现是否完整的证据。",
           "parameters": [
             {
@@ -33836,7 +34019,7 @@
         {
           "name": "RecordRuleTimeline.duration_result",
           "kind": "function",
-          "line": 362,
+          "line": 457,
           "summary": "借出明确请求的最终累计；空来源返回无观测。",
           "parameters": [
             {
@@ -33853,7 +34036,7 @@
         {
           "name": "RecordRuleTimeline.closed",
           "kind": "function",
-          "line": 371,
+          "line": 466,
           "summary": "返回资源关闭状态。",
           "parameters": [
             {
@@ -33870,7 +34053,7 @@
         {
           "name": "RecordRuleTimeline.close",
           "kind": "function",
-          "line": 375,
+          "line": 470,
           "summary": "释放自有批、表达式和检测器，保留失败槽供重试。",
           "parameters": [
             {
@@ -34969,7 +35152,7 @@
     {
       "module": "chronaxis.execution.record_session_calculations",
       "path": "src/chronaxis/execution/record_session_calculations.py",
-      "sha256": "352c6ad826a0a64c9913b0e89a50c4d8b0d00210aa884d22886e700330223a2e",
+      "sha256": "c6666a4f1ee86612fa87929655698209783055e00cfec991597ed448837cc651",
       "exports": [],
       "objects": [
         {
@@ -35363,7 +35546,7 @@
         {
           "name": "RecordSessionCalculations._complete_results",
           "kind": "function",
-          "line": 553,
+          "line": 557,
           "summary": "输入真正EOF后完成尾部、统计和结果汇总，不发布未完成前缀。",
           "parameters": [
             {
@@ -35390,7 +35573,7 @@
         {
           "name": "RecordSessionCalculations._append_aggregate_input",
           "kind": "function",
-          "line": 601,
+          "line": 605,
           "summary": "从同一源行同时得到公开记录和聚合输入，不复制或重扫源表。",
           "parameters": [
             {
@@ -35411,7 +35594,7 @@
         {
           "name": "RecordSessionCalculations._finish_actual_tails",
           "kind": "function",
-          "line": 609,
+          "line": 613,
           "summary": "以实际来源EOF结算连续计算和样本统计，固定周期不凭空加报文。",
           "parameters": [
             {
@@ -35426,7 +35609,7 @@
         {
           "name": "RecordSessionCalculations._consume_constants",
           "kind": "function",
-          "line": 648,
+          "line": 652,
           "summary": "常量只需真实首末范围，EOF后复用相同统计核，不创建假信号或逐行值。",
           "parameters": [
             {
@@ -35441,7 +35624,7 @@
         {
           "name": "RecordSessionCalculations._emit_event",
           "kind": "function",
-          "line": 671,
+          "line": 675,
           "summary": "将必要事件字段直接写一次最终结果仓。",
           "parameters": [
             {
@@ -35462,7 +35645,7 @@
         {
           "name": "RecordSessionCalculations._emit_event_duration",
           "kind": "function",
-          "line": 686,
+          "line": 690,
           "summary": "把每段事件指标直接写最终指标表。",
           "parameters": [
             {
@@ -35495,7 +35678,7 @@
         {
           "name": "RecordSessionCalculations._emit_segment",
           "kind": "function",
-          "line": 700,
+          "line": 704,
           "summary": "只写实际片段与父关联，后续指标借用同一片段。",
           "parameters": [
             {
@@ -35516,7 +35699,7 @@
         {
           "name": "RecordSessionCalculations._count_outcome",
           "kind": "function",
-          "line": 716,
+          "line": 720,
           "summary": "随已写出的指标计数。",
           "parameters": [
             {
@@ -35543,7 +35726,7 @@
         {
           "name": "RecordSessionCalculations.analysis_outcome",
           "kind": "function",
-          "line": 722,
+          "line": 726,
           "summary": "取得同次规则和指标概况。",
           "parameters": [
             {
@@ -35558,7 +35741,7 @@
         {
           "name": "RecordSessionCalculations.threshold_summaries",
           "kind": "function",
-          "line": 727,
+          "line": 731,
           "summary": "生成明确预设请求的有限汇总，不复制状态轨迹。",
           "parameters": [
             {
@@ -35573,7 +35756,7 @@
         {
           "name": "RecordSessionCalculations._emit_sequence",
           "kind": "function",
-          "line": 740,
+          "line": 744,
           "summary": "只写最终配对结论，不复制事件全文。",
           "parameters": [
             {
@@ -35594,7 +35777,7 @@
         {
           "name": "RecordSessionCalculations._consume_message",
           "kind": "function",
-          "line": 752,
+          "line": 756,
           "summary": "按原序收集有限目标批，供同来源各累计器共用。",
           "parameters": [
             {
@@ -35615,7 +35798,7 @@
         {
           "name": "RecordSessionCalculations._flush_messages",
           "kind": "function",
-          "line": 793,
+          "line": 797,
           "summary": "共享当前目标批完成各汇总计算，不创建历史或逐次输出。",
           "parameters": [
             {
@@ -35630,7 +35813,7 @@
         {
           "name": "RecordSessionCalculations._consume_direct_update",
           "kind": "function",
-          "line": 821,
+          "line": 825,
           "summary": "向已完成首帧前检查的同帧owner交付更新。",
           "parameters": [
             {
@@ -35651,7 +35834,7 @@
         {
           "name": "RecordSessionCalculations._before_direct_group",
           "kind": "function",
-          "line": 825,
+          "line": 829,
           "summary": "结算前更新省略domain的实际范围；显式裁剪不额外查询。",
           "parameters": [
             {
@@ -35666,7 +35849,7 @@
         {
           "name": "RecordSessionCalculations._advance_observed_domain",
           "kind": "function",
-          "line": 833,
+          "line": 837,
           "summary": "用已付费游标的真实首末更新在线范围，不读取更多输入或保存时间序列。",
           "parameters": [
             {
@@ -35681,7 +35864,7 @@
         {
           "name": "RecordSessionCalculations._merge_sources",
           "kind": "function",
-          "line": 865,
+          "line": 869,
           "summary": "每来源只取已付费前瞻，收齐同一时刻更新再求值。",
           "parameters": [
             {
@@ -35696,7 +35879,7 @@
         {
           "name": "RecordSessionCalculations._close_slot",
           "kind": "function",
-          "line": 927,
+          "line": 931,
           "summary": "关闭成功才解除责任。",
           "parameters": [
             {
@@ -35717,7 +35900,7 @@
         {
           "name": "RecordSessionCalculations._require_closed",
           "kind": "function",
-          "line": 936,
+          "line": 940,
           "summary": "核实子资源真实关闭再撤槽。",
           "parameters": [
             {
@@ -35734,7 +35917,7 @@
         {
           "name": "RecordSessionCalculations.close",
           "kind": "function",
-          "line": 941,
+          "line": 945,
           "summary": "反向释放自有资源，保留失败槽供父会话重试。",
           "parameters": [
             {
@@ -37959,13 +38142,13 @@
     {
       "module": "chronaxis.execution.same_frame_integrals",
       "path": "src/chronaxis/execution/same_frame_integrals.py",
-      "sha256": "768c87e75e37959b0437a6b5870b64c83195a243075cb8046684d058f40fc177",
+      "sha256": "fcb3704f0256fd4d575c0a2f497365f1672793769c797ecc4554ed3e27554fbd",
       "exports": [],
       "objects": [
         {
           "name": "_direct_interval",
           "kind": "function",
-          "line": 37,
+          "line": 39,
           "summary": "判断一个已解析间隔能否由同帧分组直接驱动，不读取DBC或数据。",
           "parameters": [
             {
@@ -37986,7 +38169,7 @@
         {
           "name": "direct_integral_inputs",
           "kind": "function",
-          "line": 52,
+          "line": 54,
           "summary": "检查直接积分的完整静态边界，不读取DBC或数据。",
           "parameters": [
             {
@@ -38001,7 +38184,7 @@
         {
           "name": "direct_integral_interval",
           "kind": "function",
-          "line": 95,
+          "line": 97,
           "summary": "读取已通过direct_integral_inputs的计划共用的积分间隔。",
           "parameters": [
             {
@@ -38016,7 +38199,7 @@
         {
           "name": "dbc_driver_cycle",
           "kind": "function",
-          "line": 111,
+          "line": 113,
           "summary": "从同次DBC字段事实取各积分驱动报文的共同周期，不加载DBC。",
           "parameters": [
             {
@@ -38037,7 +38220,7 @@
         {
           "name": "SameFrameBinding",
           "kind": "class",
-          "line": 134,
+          "line": 136,
           "summary": "保存同次DBC证明的共同定位；fd可为None，真实歧义继续由原投影器检查。",
           "fields": [
             {
@@ -38082,7 +38265,7 @@
         {
           "name": "SameFrameBinding.matches",
           "kind": "function",
-          "line": 144,
+          "line": 146,
           "summary": "匹配已投影更新。",
           "parameters": [
             {
@@ -38103,7 +38286,7 @@
         {
           "name": "same_frame_binding",
           "kind": "function",
-          "line": 153,
+          "line": 155,
           "summary": "复用同次DBC字段事实证明唯一共同绑定，不加载文件。",
           "parameters": [
             {
@@ -38124,7 +38307,7 @@
         {
           "name": "_NotCompilable",
           "kind": "class",
-          "line": 191,
+          "line": 193,
           "summary": "静态表达式或信号声明不在浮点快速子集内；调用方保留原通用求值。",
           "fields": [],
           "bases": [
@@ -38134,7 +38317,7 @@
         {
           "name": "_has_shared_composite_nodes",
           "kind": "function",
-          "line": 200,
+          "line": 202,
           "summary": "检查闭包递归是否会重复展开同一个复合节点。",
           "parameters": [
             {
@@ -38149,7 +38332,7 @@
         {
           "name": "_compile_float_program",
           "kind": "function",
-          "line": 220,
+          "line": 222,
           "summary": "把全FLOAT64的简单表达式编译为闭包，逐项复刻参考核的数值与质量规则。",
           "parameters": [
             {
@@ -38164,7 +38347,7 @@
         {
           "name": "_compile_float_program.binary",
           "kind": "function",
-          "line": 245,
+          "line": 247,
           "summary": "计算两侧并合并质量。",
           "parameters": [
             {
@@ -38197,7 +38380,7 @@
         {
           "name": "_compile_float_program.unary",
           "kind": "function",
-          "line": 274,
+          "line": 276,
           "summary": "取负值或绝对值。",
           "parameters": [
             {
@@ -38224,7 +38407,7 @@
         {
           "name": "_compile_float_program.affine",
           "kind": "function",
-          "line": 292,
+          "line": 294,
           "summary": "执行已编译单位换算。",
           "parameters": [
             {
@@ -38255,9 +38438,120 @@
           "decorators": []
         },
         {
+          "name": "_compile_bool_program",
+          "kind": "function",
+          "line": 312,
+          "summary": "把以浮点比较和与或非组成的BOOL表达式编译为闭包，逐项复刻参考核规则。",
+          "parameters": [
+            {
+              "name": "node",
+              "type": "ExprNode",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_compile_bool_program.comparison",
+          "kind": "function",
+          "line": 333,
+          "summary": "比较两侧浮点值。",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "dict",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "first",
+              "type": "Callable",
+              "default": "first",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "second",
+              "type": "Callable",
+              "default": "second",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "compare",
+              "type": "Callable",
+              "default": "compare",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_compile_bool_program.negation",
+          "kind": "function",
+          "line": 355,
+          "summary": "取反已知值，未知保留原因。",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "dict",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "child",
+              "type": "Callable",
+              "default": "child",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_compile_bool_program.logic",
+          "kind": "function",
+          "line": 368,
+          "summary": "三值与/或：先求全部子项，再按决断值和未知原因合成。",
+          "parameters": [
+            {
+              "name": "context",
+              "type": "dict",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "children",
+              "type": "tuple",
+              "default": "children",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "deciding",
+              "type": "bool",
+              "default": "deciding",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "compile_point_program",
+          "kind": "function",
+          "line": 391,
+          "summary": "为参考后端的单点求值编译闭包；只覆盖已有逐项复刻的子集。",
+          "parameters": [
+            {
+              "name": "root",
+              "type": "ExprNode",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
           "name": "_float_normalizer",
           "kind": "function",
-          "line": 310,
+          "line": 423,
           "summary": "FLOAT64信号的快速归一化：普通有限数直接按原顺序计算value*scale+offset。",
           "parameters": [
             {
@@ -38272,7 +38566,7 @@
         {
           "name": "_float_normalizer.slow",
           "kind": "function",
-          "line": 323,
+          "line": 436,
           "summary": "复用参考归一化。",
           "parameters": [
             {
@@ -38287,7 +38581,7 @@
         {
           "name": "_float_normalizer.normalize",
           "kind": "function",
-          "line": 334,
+          "line": 447,
           "summary": "直接换算有限原数值，其他输入交参考核。",
           "parameters": [
             {
@@ -38302,7 +38596,7 @@
         {
           "name": "_same_value",
           "kind": "function",
-          "line": 357,
+          "line": 470,
           "summary": "沿用同一时刻事实比较。",
           "parameters": [
             {
@@ -38323,7 +38617,7 @@
         {
           "name": "_reference_group_values",
           "kind": "function",
-          "line": 364,
+          "line": 477,
           "summary": "共用标量表达式及真实TTL求值，既有单进程与文件工作进程使用相同算法。",
           "parameters": [
             {
@@ -38356,7 +38650,7 @@
         {
           "name": "same_frame_evaluator_cost",
           "kind": "function",
-          "line": 384,
+          "line": 497,
           "summary": "计算求值器实际预约费用，供首帧前预算选择与构造共用。",
           "parameters": [
             {
@@ -38383,7 +38677,7 @@
         {
           "name": "SameFrameEvaluator",
           "kind": "class",
-          "line": 395,
+          "line": 508,
           "summary": "共享归一化、表达式和TTL的有限求值器，不归组、不累计面积。",
           "fields": [],
           "bases": []
@@ -38391,7 +38685,7 @@
         {
           "name": "SameFrameEvaluator.__init__",
           "kind": "function",
-          "line": 398,
+          "line": 511,
           "summary": "验证实际定义与已冻结表达式并预约静态及求值空间。",
           "parameters": [
             {
@@ -38442,7 +38736,7 @@
         {
           "name": "SameFrameEvaluator.normalize",
           "kind": "function",
-          "line": 458,
+          "line": 571,
           "summary": "归一化一条已投影报文，保留原质量规则。",
           "parameters": [
             {
@@ -38463,7 +38757,7 @@
         {
           "name": "SameFrameEvaluator.evaluate",
           "kind": "function",
-          "line": 482,
+          "line": 595,
           "summary": "对一个已解决同一时刻选择的组求值。",
           "parameters": [
             {
@@ -38490,7 +38784,7 @@
         {
           "name": "SameFrameEvaluator.close",
           "kind": "function",
-          "line": 507,
+          "line": 620,
           "summary": "先解除闭包和声明引用再退款。",
           "parameters": [
             {
@@ -38505,7 +38799,7 @@
         {
           "name": "same_frame_integrals_cost",
           "kind": "function",
-          "line": 517,
+          "line": 630,
           "summary": "估算SameFrameIntegrals构造后常驻的自有费用，供首帧前准入使用。",
           "parameters": [
             {
@@ -38532,7 +38826,7 @@
         {
           "name": "SameFrameIntegrals",
           "kind": "class",
-          "line": 529,
+          "line": 642,
           "summary": "拥有同一时刻选择和表达式上下文；借用积分器，关闭时不代替父会话关闭它们。",
           "fields": [],
           "bases": []
@@ -38540,7 +38834,7 @@
         {
           "name": "SameFrameIntegrals.__init__",
           "kind": "function",
-          "line": 532,
+          "line": 645,
           "summary": "检查静态表达式与实定义，预付有界状态，不读取输入。",
           "parameters": [
             {
@@ -38603,7 +38897,7 @@
         {
           "name": "SameFrameIntegrals._require_open",
           "kind": "function",
-          "line": 627,
+          "line": 740,
           "summary": "失败后仅允许关闭。",
           "parameters": [
             {
@@ -38618,7 +38912,7 @@
         {
           "name": "SameFrameIntegrals.consume",
           "kind": "function",
-          "line": 632,
+          "line": 745,
           "summary": "接收一条已投影报文，完整同一时刻组才推进积分。",
           "parameters": [
             {
@@ -38639,7 +38933,7 @@
         {
           "name": "SameFrameIntegrals._consume_fast",
           "kind": "function",
-          "line": 686,
+          "line": 799,
           "summary": "浮点快速路径逐帧接收；检查、同一时刻选择和冲突规则与consume相同。",
           "parameters": [
             {
@@ -38660,7 +38954,7 @@
         {
           "name": "SameFrameIntegrals.consume_group",
           "kind": "function",
-          "line": 738,
+          "line": 851,
           "summary": "接收主进程已归并并通过冲突检查的一个同一时刻组，按与逐帧接收相同的规则求值并交给积分器。",
           "parameters": [
             {
@@ -38687,7 +38981,7 @@
         {
           "name": "SameFrameIntegrals._flush_fast",
           "kind": "function",
-          "line": 769,
+          "line": 882,
           "summary": "提交完整同一时刻组，取最早有效截止并追加到借用积分器。",
           "parameters": [
             {
@@ -38702,7 +38996,7 @@
         {
           "name": "SameFrameIntegrals._flush",
           "kind": "function",
-          "line": 800,
+          "line": 913,
           "summary": "按已选求值路径提交完整同一时刻值并复用积分器。",
           "parameters": [
             {
@@ -38717,7 +39011,7 @@
         {
           "name": "SameFrameIntegrals.finish",
           "kind": "function",
-          "line": 839,
+          "line": 952,
           "summary": "在原读取器确认EOF并关闭后，实际间隔补算到来源真实末端的保持尾段。",
           "parameters": [
             {
@@ -38738,7 +39032,7 @@
         {
           "name": "SameFrameIntegrals.close",
           "kind": "function",
-          "line": 865,
+          "line": 978,
           "summary": "释放自有上下文及费用，借用积分器由父会话关闭。",
           "parameters": [
             {
@@ -38753,7 +39047,7 @@
       ],
       "lambdas": [
         {
-          "line": 236,
+          "line": 238,
           "parameters": [
             {
               "name": "context",
@@ -38765,7 +39059,7 @@
           "expression": "lambda context: pair"
         },
         {
-          "line": 241,
+          "line": 243,
           "parameters": [
             {
               "name": "context",
@@ -38777,6 +39071,366 @@
           "expression": "lambda context: context[name]"
         }
       ]
+    },
+    {
+      "module": "chronaxis.execution.serial_time_order",
+      "path": "src/chronaxis/execution/serial_time_order.py",
+      "sha256": "503bad45247845cbb604a9647846062a30d430d8b42571edf0dc72fa6230abc2",
+      "exports": [],
+      "objects": [
+        {
+          "name": "serial_time_order",
+          "kind": "function",
+          "line": 29,
+          "summary": "判断一个来源是否改用单进程内存归并。",
+          "parameters": [
+            {
+              "name": "inputs",
+              "type": "tuple",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "file_merge",
+              "type": "str",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "process_count",
+              "type": "int",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead",
+          "kind": "class",
+          "line": 44,
+          "summary": "拥有逐文件读取器、一个最多每文件一条记录的堆和冻结元数据；文件EOF不结束来源。",
+          "fields": [],
+          "bases": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.__init__",
+          "kind": "function",
+          "line": 47,
+          "summary": "保存冻结文件任务，不读输入。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "spec",
+              "type": "'CANTextSpec'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "budget",
+              "type": "'ResourceBudget'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "signals",
+              "type": "tuple",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "process_count",
+              "type": "int",
+              "default": "必填",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "work_dir",
+              "type": "'Path'",
+              "default": "必填",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "emit_frame_ids",
+              "type": "'Iterable[int] | None'",
+              "default": "None",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "options",
+              "type": "",
+              "default": "{}",
+              "kind": "可变关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.closed",
+          "kind": "function",
+          "line": 82,
+          "summary": "返回实际关闭事实。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.exhausted",
+          "kind": "function",
+          "line": 87,
+          "summary": "返回全部文件读完的事实。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.worker_process_count",
+          "kind": "function",
+          "line": 92,
+          "summary": "返回实际启动的读取工作进程数；本类在当前进程读取，恒为0。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.metadata",
+          "kind": "function",
+          "line": 97,
+          "summary": "返回同次DBC元数据。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead._file_facts",
+          "kind": "function",
+          "line": 103,
+          "summary": "列出每个文件当前的(帧数, 解码次数, 最早, 最晚)。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.count",
+          "kind": "function",
+          "line": 109,
+          "summary": "返回已读原始帧总数。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.decode_calls",
+          "kind": "function",
+          "line": 114,
+          "summary": "返回已发生的DBC解码次数。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.first_ns",
+          "kind": "function",
+          "line": 119,
+          "summary": "返回已读帧的最早分析纳秒。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.last_ns",
+          "kind": "function",
+          "line": 125,
+          "summary": "返回已读帧的最晚分析纳秒。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead._wrapped",
+          "kind": "function",
+          "line": 130,
+          "summary": "按工作进程原有格式包装单个文件的读取错误。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "index",
+              "type": "int",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "error",
+              "type": "Exception",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.prepare_metadata",
+          "kind": "function",
+          "line": 141,
+          "summary": "按文件顺序打开全部读取器并取得同次DBC元数据，不读取报文。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead._push",
+          "kind": "function",
+          "line": 186,
+          "summary": "为一个文件取下一条记录放入堆；文件EOF时保留其事实并关闭读取器。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "index",
+              "type": "int",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.__iter__",
+          "kind": "function",
+          "line": 214,
+          "summary": "返回本次游标。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.__next__",
+          "kind": "function",
+          "line": 218,
+          "summary": "返回按时间、文件位置、文件内序号归并的下一条记录。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "SerialTimeOrderDecodeRead.close",
+          "kind": "function",
+          "line": 251,
+          "summary": "关闭全部读取器并释放自有费用；关闭失败保留读取器供重试。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        }
+      ],
+      "lambdas": []
     },
     {
       "module": "chronaxis.execution.signal_validity",
@@ -38811,7 +39465,7 @@
     {
       "module": "chronaxis.execution.state",
       "path": "src/chronaxis/execution/state.py",
-      "sha256": "c336d5a3b854305826c625f42d8d85d3bab44f2974cd9cbbadaea6d9d11ceb06",
+      "sha256": "068020a1306bb5488fc77964a58fefac2e680dcf1a79c80454627678918a82e2",
       "exports": [],
       "objects": [
         {
@@ -39005,7 +39659,7 @@
         {
           "name": "LatestSignalState.budget",
           "kind": "function",
-          "line": 155,
+          "line": 159,
           "summary": "返回共用的资源用量记录引用。",
           "parameters": [
             {
@@ -39022,7 +39676,7 @@
         {
           "name": "LatestSignalState.session_id",
           "kind": "function",
-          "line": 160,
+          "line": 164,
           "summary": "返回固定会话标识。",
           "parameters": [
             {
@@ -39039,7 +39693,7 @@
         {
           "name": "LatestSignalState.closed",
           "kind": "function",
-          "line": 165,
+          "line": 169,
           "summary": "返回关闭状态。",
           "parameters": [
             {
@@ -39056,7 +39710,7 @@
         {
           "name": "LatestSignalState.definitions",
           "kind": "function",
-          "line": 170,
+          "line": 174,
           "summary": "返回固定声明只读视图。",
           "parameters": [
             {
@@ -39073,7 +39727,7 @@
         {
           "name": "LatestSignalState.latest",
           "kind": "function",
-          "line": 176,
+          "line": 180,
           "summary": "返回当前快照只读视图。",
           "parameters": [
             {
@@ -39090,7 +39744,7 @@
         {
           "name": "LatestSignalState.fixed_cost",
           "kind": "function",
-          "line": 185,
+          "line": 189,
           "summary": "返回声明预算量。",
           "parameters": [
             {
@@ -39107,7 +39761,7 @@
         {
           "name": "LatestSignalState.retained_cost",
           "kind": "function",
-          "line": 190,
+          "line": 194,
           "summary": "返回最新记录预算量。",
           "parameters": [
             {
@@ -39124,7 +39778,7 @@
         {
           "name": "LatestSignalState._transaction_delta",
           "kind": "function",
-          "line": 195,
+          "line": 199,
           "summary": "取得实际已付量与当前快照的差额。",
           "parameters": [
             {
@@ -39141,7 +39795,7 @@
         {
           "name": "LatestSignalState.last_time_ns",
           "kind": "function",
-          "line": 200,
+          "line": 204,
           "summary": "返回最后完整组时间。",
           "parameters": [
             {
@@ -39158,7 +39812,7 @@
         {
           "name": "LatestSignalState.conflict_count",
           "kind": "function",
-          "line": 205,
+          "line": 209,
           "summary": "返回累计显式冲突数。",
           "parameters": [
             {
@@ -39175,7 +39829,7 @@
         {
           "name": "LatestSignalState.revision",
           "kind": "function",
-          "line": 210,
+          "line": 214,
           "summary": "读取成功完整组的提交版本，失败提交不推进该版本。",
           "parameters": [
             {
@@ -39192,7 +39846,7 @@
         {
           "name": "LatestSignalState._ensure_open",
           "kind": "function",
-          "line": 220,
+          "line": 224,
           "summary": "拒绝关闭后访问。",
           "parameters": [
             {
@@ -39207,7 +39861,7 @@
         {
           "name": "LatestSignalState.get",
           "kind": "function",
-          "line": 225,
+          "line": 229,
           "summary": "返回当前原样规范观测；无更新是None，无效更新不会回退旧值。",
           "parameters": [
             {
@@ -39228,7 +39882,7 @@
         {
           "name": "LatestSignalState._before_group",
           "kind": "function",
-          "line": 234,
+          "line": 238,
           "summary": "查组前标量。",
           "parameters": [
             {
@@ -39249,7 +39903,7 @@
         {
           "name": "LatestSignalState.apply",
           "kind": "function",
-          "line": 242,
+          "line": 246,
           "summary": "整个组检查/选择成功后一次替换最新状态，任何失败保持旧状态。",
           "parameters": [
             {
@@ -39270,7 +39924,7 @@
         {
           "name": "LatestSignalState._change_budget",
           "kind": "function",
-          "line": 351,
+          "line": 355,
           "summary": "为一次直接预算操作登记实际增减，操作完成后取消也不会遗失归属。",
           "parameters": [
             {
@@ -39291,7 +39945,7 @@
         {
           "name": "LatestSignalState._restore_transaction",
           "kind": "function",
-          "line": 369,
+          "line": 373,
           "summary": "恢复未提交事务的实际费用差额，清理失败不替换最先发生的错误。",
           "parameters": [
             {
@@ -39312,7 +39966,7 @@
         {
           "name": "LatestSignalState.close",
           "kind": "function",
-          "line": 389,
+          "line": 393,
           "summary": "丢弃自有声明与最新记录，抵销账本，不删除历史或修改返回对象。",
           "parameters": [
             {
@@ -39327,7 +39981,7 @@
         {
           "name": "_sequence",
           "kind": "function",
-          "line": 410,
+          "line": 415,
           "summary": "选定稳定原序号。",
           "parameters": [
             {
@@ -40068,7 +40722,7 @@
     {
       "module": "chronaxis.execution.text_can_reader",
       "path": "src/chronaxis/execution/text_can_reader.py",
-      "sha256": "b906af198636b8a39e473bd46cc1fe795099d8d4b66dbfa4ad7fa1a520d0c41d",
+      "sha256": "5672bf7d7ce5ccb66f88cb6b935a0dad3237718874688675d0860188e708dcd0",
       "exports": [],
       "objects": [
         {
@@ -40383,7 +41037,7 @@
         {
           "name": "TextCANObservationRead.closed",
           "kind": "function",
-          "line": 245,
+          "line": 248,
           "summary": "返回真实关闭状态。",
           "parameters": [
             {
@@ -40400,7 +41054,7 @@
         {
           "name": "TextCANObservationRead.failed",
           "kind": "function",
-          "line": 251,
+          "line": 254,
           "summary": "返回当前读取是否失败。",
           "parameters": [
             {
@@ -40417,7 +41071,7 @@
         {
           "name": "TextCANObservationRead.worker_process_count",
           "kind": "function",
-          "line": 257,
+          "line": 260,
           "summary": "返回本次读取实际启动的文件工作进程数；单进程解码器没有工作进程。",
           "parameters": [
             {
@@ -40434,7 +41088,7 @@
         {
           "name": "TextCANObservationRead.exhausted",
           "kind": "function",
-          "line": 265,
+          "line": 268,
           "summary": "返回完整EOF及解析器关闭事实。",
           "parameters": [
             {
@@ -40451,7 +41105,7 @@
         {
           "name": "TextCANObservationRead.observation",
           "kind": "function",
-          "line": 271,
+          "line": 274,
           "summary": "仅交付本read已完成的真实观测。",
           "parameters": [
             {
@@ -40468,7 +41122,7 @@
         {
           "name": "TextCANObservationRead.observed_bounds",
           "kind": "function",
-          "line": 279,
+          "line": 282,
           "summary": "返回同次解析已经看到的首末时间，不额外扫描或冒充EOF。",
           "parameters": [
             {
@@ -40485,7 +41139,7 @@
         {
           "name": "TextCANObservationRead.runtime_metadata",
           "kind": "function",
-          "line": 291,
+          "line": 294,
           "summary": "交付同次DBC身份与解码次数。",
           "parameters": [
             {
@@ -40502,7 +41156,7 @@
         {
           "name": "TextCANObservationRead.prepare_metadata",
           "kind": "function",
-          "line": 297,
+          "line": 300,
           "summary": "在读取前取得同次DBC周期，不冒充最终解码计数。",
           "parameters": [
             {
@@ -40517,7 +41171,7 @@
         {
           "name": "TextCANObservationRead.__iter__",
           "kind": "function",
-          "line": 314,
+          "line": 317,
           "summary": "返回独立游标。",
           "parameters": [
             {
@@ -40532,7 +41186,7 @@
         {
           "name": "TextCANObservationRead._accept",
           "kind": "function",
-          "line": 319,
+          "line": 322,
           "summary": "按既有批合同核同一时刻组，保留所需pending费用。",
           "parameters": [
             {
@@ -40553,7 +41207,7 @@
         {
           "name": "TextCANObservationRead._fill",
           "kind": "function",
-          "line": 332,
+          "line": 335,
           "summary": "按全部别名的样本容量取有限原记录，所有值只解码一次。",
           "parameters": [
             {
@@ -40568,7 +41222,7 @@
         {
           "name": "TextCANObservationRead.__next__",
           "kind": "function",
-          "line": 357,
+          "line": 360,
           "summary": "交付全局时间非递减的有界批，最终EOF后保完成事实。",
           "parameters": [
             {
@@ -40583,7 +41237,7 @@
         {
           "name": "TextCANObservationRead._finish",
           "kind": "function",
-          "line": 395,
+          "line": 398,
           "summary": "封口可选原帧仓，解析器真正关闭后提交完整事实。",
           "parameters": [
             {
@@ -40598,7 +41252,7 @@
         {
           "name": "TextCANObservationRead.take_raw_store",
           "kind": "function",
-          "line": 418,
+          "line": 421,
           "summary": "移交本read的同次封口原帧仓。",
           "parameters": [
             {
@@ -40625,7 +41279,7 @@
         {
           "name": "TextCANObservationRead.close",
           "kind": "function",
-          "line": 427,
+          "line": 430,
           "summary": "关闭实际解析器/原帧仓并释放自身费用，不释放共享DBC。",
           "parameters": [
             {
@@ -41523,7 +42177,7 @@
     {
       "module": "chronaxis.extension_runtime",
       "path": "src/chronaxis/extension_runtime.py",
-      "sha256": "459eeeeb8efcda7ef3cb36b6466538faf1f0a759d86ae73ed2079917431e23c3",
+      "sha256": "262b73fcbff1a7c63210dbbc3cc7f923a71bd36c785e1a572f39281551062ffe",
       "exports": [],
       "objects": [
         {
@@ -41702,7 +42356,7 @@
         {
           "name": "_HostedState",
           "kind": "class",
-          "line": 124,
+          "line": 125,
           "summary": "持有一个工厂状态及其独立资源用量记录；失败后仅接受取消和关闭。",
           "fields": [],
           "bases": []
@@ -41710,7 +42364,7 @@
         {
           "name": "_HostedState.__init__",
           "kind": "function",
-          "line": 127,
+          "line": 128,
           "summary": "",
           "parameters": [
             {
@@ -41749,7 +42403,7 @@
         {
           "name": "_HostedState._require_open",
           "kind": "function",
-          "line": 146,
+          "line": 147,
           "summary": "",
           "parameters": [
             {
@@ -41764,7 +42418,7 @@
         {
           "name": "_HostedState.close",
           "kind": "function",
-          "line": 151,
+          "line": 152,
           "summary": "通知取消、关闭状态、归还费用。",
           "parameters": [
             {
@@ -41785,7 +42439,7 @@
         {
           "name": "HostedReduction",
           "kind": "class",
-          "line": 168,
+          "line": 169,
           "summary": "每个统计范围独享一次样本归约，已结束的状态不会再次消费。",
           "fields": [],
           "bases": [
@@ -41795,7 +42449,7 @@
         {
           "name": "HostedReduction.__init__",
           "kind": "function",
-          "line": 171,
+          "line": 172,
           "summary": "",
           "parameters": [
             {
@@ -41828,7 +42482,7 @@
         {
           "name": "HostedReduction.consume",
           "kind": "function",
-          "line": 178,
+          "line": 179,
           "summary": "",
           "parameters": [
             {
@@ -41849,7 +42503,7 @@
         {
           "name": "HostedReduction.merge",
           "kind": "function",
-          "line": 190,
+          "line": 191,
           "summary": "",
           "parameters": [
             {
@@ -41870,7 +42524,7 @@
         {
           "name": "HostedReduction.finalize",
           "kind": "function",
-          "line": 205,
+          "line": 206,
           "summary": "",
           "parameters": [
             {
@@ -41885,7 +42539,7 @@
         {
           "name": "HostedTransform",
           "kind": "class",
-          "line": 217,
+          "line": 218,
           "summary": "只持有此时序请求的状态，按原时基的实际网格递增推进。",
           "fields": [],
           "bases": [
@@ -41895,7 +42549,7 @@
         {
           "name": "HostedTransform.__init__",
           "kind": "function",
-          "line": 220,
+          "line": 221,
           "summary": "",
           "parameters": [
             {
@@ -41928,7 +42582,7 @@
         {
           "name": "HostedTransform.advance",
           "kind": "function",
-          "line": 227,
+          "line": 228,
           "summary": "",
           "parameters": [
             {
@@ -41967,7 +42621,7 @@
         {
           "name": "advance_grid",
           "kind": "function",
-          "line": 254,
+          "line": 255,
           "summary": "将已覆盖区间按正序交给宿主，并保留实际或所选周期的纳秒权重。",
           "parameters": [
             {
@@ -42442,7 +43096,7 @@
     {
       "module": "chronaxis.fast.batch",
       "path": "src/chronaxis/fast/batch.py",
-      "sha256": "4eaf52ca26d3ff95ce9ec506b0373301e6193a63f23612b01c890c15a157c714",
+      "sha256": "ae54648ceb432d2191441fa1c9eb4d1208188c3a23d16cacb0a1e83763c70c7b",
       "exports": [],
       "objects": [
         {
@@ -42496,6 +43150,51 @@
               "name": "total",
               "type": "",
               "default": "False",
+              "kind": "仅关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_run_batch",
+          "kind": "function",
+          "line": 62,
+          "summary": "run_batch的实现，另可把各文件结果小行交给调用者。",
+          "parameters": [
+            {
+              "name": "plan_path",
+              "type": "str | Path",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "output",
+              "type": "str | Path",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "process_count",
+              "type": "int | None",
+              "default": "必填",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "cancel_event",
+              "type": "object | None",
+              "default": "必填",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "total",
+              "type": "bool",
+              "default": "必填",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "job_rows",
+              "type": "dict | None",
+              "default": "必填",
               "kind": "仅关键字"
             }
           ],
@@ -42675,13 +43374,13 @@
     {
       "module": "chronaxis.fast.cli",
       "path": "src/chronaxis/fast/cli.py",
-      "sha256": "6b26a057c1d967055c17ff70d5e7dbd7523fa40c944aa04e47853dd5a794ae04",
+      "sha256": "502770202f659435d5c18d2a04d83fb69d95dee92a529aebc9e20f5ed1903c37",
       "exports": [],
       "objects": [
         {
           "name": "execute",
           "kind": "function",
-          "line": 12,
+          "line": 20,
           "summary": "参数为 CLI 已解析的配置路径和动作。成功返回 0，配置或执行失败返回非零。",
           "parameters": [
             {
@@ -42694,9 +43393,66 @@
           "decorators": []
         },
         {
+          "name": "_published",
+          "kind": "function",
+          "line": 64,
+          "summary": "列出fast单会话本次发布的结果表和清单绝对路径。",
+          "parameters": [
+            {
+              "name": "manifest_path",
+              "type": "str | Path",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_plain_row",
+          "kind": "function",
+          "line": 81,
+          "summary": "把fast结果行限定为结果表的五个字段，供摘要输出。",
+          "parameters": [
+            {
+              "name": "row",
+              "type": "dict",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_job_summaries",
+          "kind": "function",
+          "line": 86,
+          "summary": "按报告顺序列出前limit个任务的状态、结果位置和（如有）结果行。",
+          "parameters": [
+            {
+              "name": "data",
+              "type": "dict",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "rows",
+              "type": "dict",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "JOB_LIMIT",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
           "name": "_batch",
           "kind": "function",
-          "line": 54,
+          "line": 103,
           "summary": "执行一份独立文件清单。CLI 保留实际报告位置，失败和取消返回非零。",
           "parameters": [
             {
@@ -43198,24 +43954,94 @@
     {
       "module": "chronaxis.fast.config",
       "path": "src/chronaxis/fast/config.py",
-      "sha256": "2d06c5102bc13ee432d6d21cd1eedf5a340e04280fa1268c7c443e6f40eaa7fb",
+      "sha256": "52f13454fb061eb91d284a53f4f12d1e1e9ddeebc5352baf7c5674b695f66ec6",
       "exports": [],
       "objects": [
         {
-          "name": "_unsupported",
-          "kind": "function",
+          "name": "_FastFix",
+          "kind": "class",
           "line": 21,
-          "summary": "构造可由已有配置诊断和 CLI 消费的错误。",
+          "summary": "fast子集拒绝某个信号声明时，携带可直接照写的修法（AI-PROG-01/B3，2026-12-05 school liuyaoze）。",
+          "fields": [],
+          "bases": [
+            "ValueError"
+          ]
+        },
+        {
+          "name": "_FastFix.__init__",
+          "kind": "function",
+          "line": 28,
+          "summary": "保存原因与修法。",
           "parameters": [
             {
-              "name": "path",
+              "name": "self",
               "type": "",
               "default": "必填",
               "kind": "位置或关键字"
             },
             {
               "name": "message",
-              "type": "",
+              "type": "str",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "hint",
+              "type": "str",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_unsupported",
+          "kind": "function",
+          "line": 39,
+          "summary": "构造可由已有配置诊断和 CLI 消费的错误。",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "str",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "message",
+              "type": "str",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "hint",
+              "type": "str | None",
+              "default": "None",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_unit_fix",
+          "kind": "function",
+          "line": 49,
+          "summary": "说明fast为何不能核实信号单位，并给出可照写的配置。",
+          "parameters": [
+            {
+              "name": "name",
+              "type": "str",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "signal",
+              "type": "str",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "definition",
+              "type": "'SignalDefinition'",
               "default": "必填",
               "kind": "位置或关键字"
             }
@@ -43225,7 +44051,7 @@
         {
           "name": "_capabilities",
           "kind": "function",
-          "line": 26,
+          "line": 67,
           "summary": "仅检查显式请求，避免把通用计划的默认设置误判为用户要求。",
           "parameters": [
             {
@@ -43240,7 +44066,7 @@
         {
           "name": "_source",
           "kind": "function",
-          "line": 73,
+          "line": 114,
           "summary": "展开同一来源的文件和时间解释，不打开日志。",
           "parameters": [
             {
@@ -43255,7 +44081,7 @@
         {
           "name": "_flag",
           "kind": "function",
-          "line": 108,
+          "line": 149,
           "summary": "合并同一公式中每个信号和选择器的身份限制；显式矛盾不可合并。",
           "parameters": [
             {
@@ -43282,7 +44108,7 @@
         {
           "name": "_metric",
           "kind": "function",
-          "line": 116,
+          "line": 157,
           "summary": "静态验证本次请求的信号及原单位，将已检查的表达式树编码为简单数值指令。",
           "parameters": [
             {
@@ -43309,7 +44135,7 @@
         {
           "name": "_compile_plan",
           "kind": "function",
-          "line": 160,
+          "line": 205,
           "summary": "将公共分析计划编译为同一会话的多文件执行声明，冻结公式、来源和资源选项。",
           "parameters": [
             {
@@ -43330,7 +44156,7 @@
         {
           "name": "compile_template_plan",
           "kind": "function",
-          "line": 196,
+          "line": 242,
           "summary": "为 batch.template_jobs 展开的一个真实文件编译 fast 任务。",
           "parameters": [
             {
@@ -43357,7 +44183,7 @@
         {
           "name": "compile_config",
           "kind": "function",
-          "line": 223,
+          "line": 269,
           "summary": "读取配置及导入定义，验证DBC与fast子集，返回可序列化的单会话文件清单和计算定义。",
           "parameters": [
             {
@@ -44443,7 +45269,7 @@
     {
       "module": "chronaxis.fast.worker",
       "path": "src/chronaxis/fast/worker.py",
-      "sha256": "f2a0e6d9c03d7e652d7334df302924b788be309b65e7fb5efa20104d8092d3b2",
+      "sha256": "a92bba2de71b6e427a079d9b49cc87210e04131cc826c4aed9c95f320356250b",
       "exports": [],
       "objects": [
         {
@@ -44476,7 +45302,7 @@
         {
           "name": "_dbc_digest",
           "kind": "function",
-          "line": 42,
+          "line": 43,
           "summary": "读取解码声明的摘要；只在请求跨文件求和时使用。",
           "parameters": [
             {
@@ -44491,7 +45317,7 @@
         {
           "name": "file_response",
           "kind": "function",
-          "line": 48,
+          "line": 49,
           "summary": "仅传已冻结的结果字段；接收方使用与通用批量相同的结果模型校验。",
           "parameters": [
             {
@@ -44517,6 +45343,255 @@
         }
       ],
       "lambdas": []
+    },
+    {
+      "module": "chronaxis.input_overview",
+      "path": "src/chronaxis/input_overview.py",
+      "sha256": "075a998dce4401212311a9b36b2e00ca522ae9c5823585ace6ccf8483a3ff714",
+      "exports": [],
+      "objects": [
+        {
+          "name": "_local_text",
+          "kind": "function",
+          "line": 23,
+          "summary": "把不带时区的当地时间纳秒写成ISO文本。",
+          "parameters": [
+            {
+              "name": "value",
+              "type": "int | None",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_milliseconds",
+          "kind": "function",
+          "line": 33,
+          "summary": "把整数纳秒间隔写成毫秒数值。",
+          "parameters": [
+            {
+              "name": "value",
+              "type": "int | None",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "parse_dbc_options",
+          "kind": "function",
+          "line": 38,
+          "summary": "解析--dbc参数。",
+          "parameters": [
+            {
+              "name": "values",
+              "type": "list[str] | None",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_MessageStats",
+          "kind": "class",
+          "line": 61,
+          "summary": "一个(通道, ID, 扩展帧, FD)组合的累计量。",
+          "fields": [],
+          "bases": []
+        },
+        {
+          "name": "_MessageStats.__init__",
+          "kind": "function",
+          "line": 68,
+          "summary": "建立空累计量。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_MessageStats.add",
+          "kind": "function",
+          "line": 76,
+          "summary": "计入一帧的时间与DLC。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "time_ns",
+              "type": "int",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "dlc",
+              "type": "int",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_MessageStats.decoded",
+          "kind": "function",
+          "line": 89,
+          "summary": "计入一帧解码后的信号值。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "values",
+              "type": "dict",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_decoder_index",
+          "kind": "function",
+          "line": 100,
+          "summary": "按(ID, 扩展帧)建立DBC报文索引。",
+          "parameters": [
+            {
+              "name": "database",
+              "type": "'cantools.database.can.Database'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "overview_can",
+          "kind": "function",
+          "line": 105,
+          "summary": "逐条读取一个ASC/BLF文件并累计概览。",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "Path",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "dbc",
+              "type": "dict[int | None, Path] | None",
+              "default": "None",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "overview_csv",
+          "kind": "function",
+          "line": 192,
+          "summary": "统计已解码信号CSV的表头、行数及各列非空数与数值范围。",
+          "parameters": [
+            {
+              "name": "path",
+              "type": "Path",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "encoding",
+              "type": "str",
+              "default": "'utf-8-sig'",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "delimiter",
+              "type": "str",
+              "default": "','",
+              "kind": "仅关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "overview",
+          "kind": "function",
+          "line": 235,
+          "summary": "依次概览多个输入文件；某个文件失败时记录原因并继续其余文件。",
+          "parameters": [
+            {
+              "name": "paths",
+              "type": "list[str | Path]",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "dbc",
+              "type": "dict[int | None, Path] | None",
+              "default": "None",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "encoding",
+              "type": "str",
+              "default": "'utf-8-sig'",
+              "kind": "仅关键字"
+            },
+            {
+              "name": "delimiter",
+              "type": "str",
+              "default": "','",
+              "kind": "仅关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "overview_text",
+          "kind": "function",
+          "line": 258,
+          "summary": "把概览写成中文文本。",
+          "parameters": [
+            {
+              "name": "report",
+              "type": "dict",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        }
+      ],
+      "lambdas": [
+        {
+          "line": 157,
+          "parameters": [
+            {
+              "name": "pair",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "expression": "lambda pair: ((0, pair[0][0], '') if isinstance(pair[0][0], int) else (1, 0, str(pair[0][0])),) + pair[0][1:]"
+        }
+      ]
     },
     {
       "module": "chronaxis.legacy",
@@ -52051,7 +53126,7 @@
     {
       "module": "chronaxis.planning.inputs",
       "path": "src/chronaxis/planning/inputs.py",
-      "sha256": "7b30d57544c89cd27acf502517a03e679aa4132ddb29f96cdab56a4afc76f11b",
+      "sha256": "99bb7d694bb5b1e12efb85599fe0adadc3cb4a30b9ce9c354d5619a21ad63b77",
       "exports": [],
       "objects": [
         {
@@ -52471,7 +53546,7 @@
     {
       "module": "chronaxis.planning.message_calculations",
       "path": "src/chronaxis/planning/message_calculations.py",
-      "sha256": "20b4162338277b22ba4945e0fcb1e1922ec068b6c0f190201cbcdf18bf070a57",
+      "sha256": "0d637ca564420c4bdd44ceb4816e48989d4431aff650f716efd6bf7bc912edae",
       "exports": [],
       "objects": [
         {
@@ -54068,7 +55143,7 @@
     {
       "module": "chronaxis.planning.process_execution",
       "path": "src/chronaxis/planning/process_execution.py",
-      "sha256": "6c644158defc883758bca9cc6c61b93a85774ae25a9983f9301880e40c67fda4",
+      "sha256": "919ff4450b525fa5da66a2a6507e29c6a9e88eb818048245e4b834557c2cf307",
       "exports": [],
       "objects": [
         {
@@ -54087,9 +55162,24 @@
           "decorators": []
         },
         {
-          "name": "source_execution_facts",
+          "name": "_point_workers",
           "kind": "function",
           "line": 34,
+          "summary": "判断计划是否会先走time_order组点并行（该路径单进程也用文件工作进程和暂存）。",
+          "parameters": [
+            {
+              "name": "plan",
+              "type": "'AnalysisPlan'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "source_execution_facts",
+          "kind": "function",
+          "line": 52,
           "summary": "解释文件组织与读取进程上限。",
           "parameters": [
             {
@@ -57062,7 +58152,7 @@
     {
       "module": "chronaxis.results.frame_exports",
       "path": "src/chronaxis/results/frame_exports.py",
-      "sha256": "f1760a89f24ffa3be83820835d628390755de595495c22195034f2d56f6273fb",
+      "sha256": "0c25fe2fa912bc4ab7d1a8655f8b10aba23d3b889561416b666cd0dd77567f2f",
       "exports": [],
       "objects": [
         {
@@ -57344,7 +58434,7 @@
         {
           "name": "_OutputClock",
           "kind": "class",
-          "line": 240,
+          "line": 241,
           "summary": "按范围内首帧确定写出依据，把每帧的导出时钟换成写出时刻，并给出ASC日期行。",
           "fields": [],
           "bases": []
@@ -57352,7 +58442,7 @@
         {
           "name": "_OutputClock.__init__",
           "kind": "function",
-          "line": 248,
+          "line": 249,
           "summary": "保存规格及固定平移。",
           "parameters": [
             {
@@ -57373,7 +58463,7 @@
         {
           "name": "_OutputClock._start",
           "kind": "function",
-          "line": 254,
+          "line": 255,
           "summary": "由首帧确定写出依据。",
           "parameters": [
             {
@@ -57394,7 +58484,7 @@
         {
           "name": "_OutputClock.output",
           "kind": "function",
-          "line": 271,
+          "line": 272,
           "summary": "计算一帧的写出时刻。",
           "parameters": [
             {
@@ -57415,7 +58505,7 @@
         {
           "name": "_asc_head",
           "kind": "function",
-          "line": 301,
+          "line": 302,
           "summary": "写ASC文件头。",
           "parameters": [
             {
@@ -57430,7 +58520,7 @@
         {
           "name": "export_can_frames",
           "kind": "function",
-          "line": 316,
+          "line": 317,
           "summary": "逐条筛选并写出原始范围，完整消费新暂存后发布。",
           "parameters": [
             {
@@ -61677,6 +62767,102 @@
       "lambdas": []
     },
     {
+      "module": "chronaxis.results.run_preview",
+      "path": "src/chronaxis/results/run_preview.py",
+      "sha256": "5e42ecdd3068f5e229d94d960be430056a492f8e23f63de65d2b3d9bc448cdca",
+      "exports": [],
+      "objects": [
+        {
+          "name": "published_files",
+          "kind": "function",
+          "line": 29,
+          "summary": "列出本次发布的全部顶层文件，完成清单放在最后。",
+          "parameters": [
+            {
+              "name": "manifest",
+              "type": "'OutputManifest'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "export_entries",
+          "kind": "function",
+          "line": 39,
+          "summary": "读取本次导出索引的前limit项，给出每个导出目录中文件的绝对路径。",
+          "parameters": [
+            {
+              "name": "manifest",
+              "type": "'OutputManifest'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "PREVIEW_LIMIT",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_plain",
+          "kind": "function",
+          "line": 67,
+          "summary": "把结果行字段转换为JSON原生值。",
+          "parameters": [
+            {
+              "name": "value",
+              "type": "object",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "_row",
+          "kind": "function",
+          "line": 88,
+          "summary": "把一条结果行转为预览字典，纳秒字段改为秒文本。",
+          "parameters": [
+            {
+              "name": "row",
+              "type": "object",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "table_preview",
+          "kind": "function",
+          "line": 106,
+          "summary": "按结果表读取前limit行，并标出是否还有更多行。",
+          "parameters": [
+            {
+              "name": "result",
+              "type": "'AnalysisResult'",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "limit",
+              "type": "int",
+              "default": "PREVIEW_LIMIT",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        }
+      ],
+      "lambdas": []
+    },
+    {
       "module": "chronaxis.results.signal_exports",
       "path": "src/chronaxis/results/signal_exports.py",
       "sha256": "c9f5fb64d21225987da32064ff640c0f1d8f023110f936ad79033b0edefee162",
@@ -64191,13 +65377,13 @@
     {
       "module": "chronaxis.sources.asc",
       "path": "src/chronaxis/sources/asc.py",
-      "sha256": "4a00e2d4750a18c868f46c199018f6700dcc30fc9c8454500c20aadc075f2762",
+      "sha256": "9e4490442bc632413535d460cc0b0be43d0ad548ace09f5eab83ef078eecc820",
       "exports": [],
       "objects": [
         {
           "name": "ASCSpec",
           "kind": "class",
-          "line": 50,
+          "line": 54,
           "summary": "固定一次ASC读取的格式、编码、时间参考；不猜测本地时区。",
           "fields": [
             {
@@ -64260,7 +65446,7 @@
         {
           "name": "ASCSpec.__post_init__",
           "kind": "function",
-          "line": 63,
+          "line": 67,
           "summary": "检查配置字段的类型、取值及相互关系，不读取数据文件。",
           "parameters": [
             {
@@ -64275,7 +65461,7 @@
         {
           "name": "_calendar_ns",
           "kind": "function",
-          "line": 89,
+          "line": 93,
           "summary": "解析date行或Begin Triggerblock行的日期时间，得到不带时区的当地时间纳秒。",
           "parameters": [
             {
@@ -64290,7 +65476,7 @@
         {
           "name": "_seconds_from_ns",
           "kind": "function",
-          "line": 132,
+          "line": 136,
           "summary": "从整数纳秒得到精确Decimal秒，不受调用方Decimal精度或舍入模式影响。",
           "parameters": [
             {
@@ -64305,7 +65491,7 @@
         {
           "name": "_unsigned",
           "kind": "function",
-          "line": 141,
+          "line": 145,
           "summary": "严格解析无符号字段。",
           "parameters": [
             {
@@ -64338,7 +65524,7 @@
         {
           "name": "_status_event",
           "kind": "function",
-          "line": 155,
+          "line": 159,
           "summary": "识别已知CAN控制器状态事件，验证格式后告知调用方不产生数据帧。",
           "parameters": [
             {
@@ -64353,7 +65539,7 @@
         {
           "name": "_fd_error_diagnostics",
           "kind": "function",
-          "line": 181,
+          "line": 185,
           "summary": "检查Vector CAN FD错误帧的结构，返回描述实际帧类型的扩展标志。",
           "parameters": [
             {
@@ -64368,7 +65554,7 @@
         {
           "name": "_error_diagnostics",
           "kind": "function",
-          "line": 220,
+          "line": 224,
           "summary": "验证错误帧的已知诊断尾，不将可能受损的诊断ID或DLC当成正常帧字段。",
           "parameters": [
             {
@@ -64389,7 +65575,7 @@
         {
           "name": "_frame",
           "kind": "function",
-          "line": 245,
+          "line": 249,
           "summary": "解析标准数据部分，精确检查长度。",
           "parameters": [
             {
@@ -64416,7 +65602,7 @@
         {
           "name": "_repository_frame",
           "kind": "function",
-          "line": 332,
+          "line": 340,
           "summary": "同次解析标准统计尾或显式Sclicer布局，再复用标准字段检查。",
           "parameters": [
             {
@@ -64449,7 +65635,7 @@
         {
           "name": "ASCRead",
           "kind": "class",
-          "line": 373,
+          "line": 381,
           "summary": "拥有单个文件及固定行缓冲预算；完成、错误和取消均关闭，禁止中途重读。",
           "fields": [],
           "bases": []
@@ -64457,7 +65643,7 @@
         {
           "name": "ASCRead.__init__",
           "kind": "function",
-          "line": 376,
+          "line": 384,
           "summary": "预约后打开一次。",
           "parameters": [
             {
@@ -64520,7 +65706,7 @@
         {
           "name": "ASCRead.closed",
           "kind": "function",
-          "line": 431,
+          "line": 439,
           "summary": "提供真实关闭状态。",
           "parameters": [
             {
@@ -64537,7 +65723,7 @@
         {
           "name": "ASCRead.last_exact_time",
           "kind": "function",
-          "line": 437,
+          "line": 445,
           "summary": "取得最近参与时间顺序检查的精确秒值，供下一连续文件接续比较。",
           "parameters": [
             {
@@ -64554,7 +65740,7 @@
         {
           "name": "ASCRead._materialize_order",
           "kind": "function",
-          "line": 446,
+          "line": 454,
           "summary": "把快速路径的整数纳秒比较状态转成原Decimal秒视图。",
           "parameters": [
             {
@@ -64569,7 +65755,7 @@
         {
           "name": "ASCRead.__iter__",
           "kind": "function",
-          "line": 452,
+          "line": 460,
           "summary": "返回本次读取。",
           "parameters": [
             {
@@ -64584,7 +65770,7 @@
         {
           "name": "ASCRead._measurement_closer",
           "kind": "function",
-          "line": 458,
+          "line": 466,
           "summary": "比较两种解释下首条事件离触发块开始时刻的远近。",
           "parameters": [
             {
@@ -64619,7 +65805,7 @@
         {
           "name": "ASCRead._resolve",
           "kind": "function",
-          "line": 470,
+          "line": 478,
           "summary": "在首个计时行或新触发块的首条事件处确定行时间所加的参照日期。",
           "parameters": [
             {
@@ -64640,7 +65826,7 @@
         {
           "name": "ASCRead._line",
           "kind": "function",
-          "line": 522,
+          "line": 530,
           "summary": "解释一行。",
           "parameters": [
             {
@@ -64661,8 +65847,8 @@
         {
           "name": "ASCRead._fast_data_line",
           "kind": "function",
-          "line": 597,
-          "summary": "解析hex/absolute头下的标准经典数据帧；结果与原_frame路径逐字段相同。",
+          "line": 605,
+          "summary": "解析hex/absolute头下的标准经典数据帧；结果与原_repository_frame/_frame路径逐字段相同。",
           "parameters": [
             {
               "name": "self",
@@ -64682,7 +65868,7 @@
         {
           "name": "ASCRead._check_order",
           "kind": "function",
-          "line": 672,
+          "line": 698,
           "summary": "拒绝所需时间序列回退，包括舍入后相同的亚纳秒回退。",
           "parameters": [
             {
@@ -64703,7 +65889,7 @@
         {
           "name": "ASCRead._boundary_message",
           "kind": "function",
-          "line": 694,
+          "line": 720,
           "summary": "组织分卷交界回退说明。",
           "parameters": [
             {
@@ -64724,7 +65910,7 @@
         {
           "name": "ASCRead.__next__",
           "kind": "function",
-          "line": 701,
+          "line": 727,
           "summary": "读取到下一帧或EOF。",
           "parameters": [
             {
@@ -64739,7 +65925,7 @@
         {
           "name": "ASCRead.close",
           "kind": "function",
-          "line": 739,
+          "line": 765,
           "summary": "关闭自有文件再归还预算，可重试。",
           "parameters": [
             {
@@ -64754,7 +65940,7 @@
         {
           "name": "ASCRead.__enter__",
           "kind": "function",
-          "line": 752,
+          "line": 778,
           "summary": "支持显式读取上下文。",
           "parameters": [
             {
@@ -64769,7 +65955,7 @@
         {
           "name": "ASCRead.__exit__",
           "kind": "function",
-          "line": 757,
+          "line": 783,
           "summary": "保留原错并收尾。",
           "parameters": [
             {
@@ -64805,7 +65991,7 @@
     {
       "module": "chronaxis.sources.blf",
       "path": "src/chronaxis/sources/blf.py",
-      "sha256": "dc3d974601aae069840a5b6ec2e44f498b68d733ee73a925e189ea39517e3916",
+      "sha256": "9d7fd2861622db5b69e97ed67fa7c263f23b6bfd078cd5e9bc61f5ea7d4f302f",
       "exports": [],
       "objects": [
         {
@@ -64972,7 +66158,7 @@
         {
           "name": "BLFRead._configure_clock",
           "kind": "function",
-          "line": 101,
+          "line": 113,
           "summary": "按文件头确定记录时钟、日期参照及分析平移。",
           "parameters": [
             {
@@ -64987,7 +66173,7 @@
         {
           "name": "BLFRead._boundary_error",
           "kind": "function",
-          "line": 137,
+          "line": 149,
           "summary": "组织投影路径上的时间回退错误。",
           "parameters": [
             {
@@ -65014,8 +66200,80 @@
         {
           "name": "BLFRead.closed",
           "kind": "function",
-          "line": 149,
+          "line": 161,
           "summary": "返回本层所有文件和费用是否已释放。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "BLFRead._mapped",
+          "kind": "function",
+          "line": 165,
+          "summary": "把安全范围内的原始秒精确换算成分析纳秒。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            },
+            {
+              "name": "seconds",
+              "type": "float",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": []
+        },
+        {
+          "name": "BLFRead.first_ns",
+          "kind": "function",
+          "line": 176,
+          "summary": "返回已读帧的最早分析纳秒，读取时才精确换算。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "BLFRead.last_ns",
+          "kind": "function",
+          "line": 185,
+          "summary": "返回已读帧的最晚分析纳秒，读取时才精确换算。",
+          "parameters": [
+            {
+              "name": "self",
+              "type": "",
+              "default": "必填",
+              "kind": "位置或关键字"
+            }
+          ],
+          "decorators": [
+            "property"
+          ]
+        },
+        {
+          "name": "BLFRead.last_order_ns",
+          "kind": "function",
+          "line": 194,
+          "summary": "返回最近一次顺序检查帧的分析纳秒（含前文件延续值）。",
           "parameters": [
             {
               "name": "self",
@@ -65031,7 +66289,7 @@
         {
           "name": "BLFRead.__iter__",
           "kind": "function",
-          "line": 153,
+          "line": 201,
           "summary": "返回同次迭代器，不重复打开文件。",
           "parameters": [
             {
@@ -65046,7 +66304,7 @@
         {
           "name": "BLFRead.__next__",
           "kind": "function",
-          "line": 157,
+          "line": 205,
           "summary": "读取下一实际帧，先按ID选择再转换；失败保原异常并清理。",
           "parameters": [
             {
@@ -65061,7 +66319,7 @@
         {
           "name": "BLFRead.close",
           "kind": "function",
-          "line": 221,
+          "line": 295,
           "summary": "关闭本次库迭代器和文件再释放费用；失败保留owner以便重试。",
           "parameters": [
             {
@@ -65076,7 +66334,7 @@
         {
           "name": "_UntimedBLFRecord",
           "kind": "class",
-          "line": 238,
+          "line": 312,
           "summary": "内部按需消息：保存真实输入身份与载荷，明确没有采集分析时间，禁止原帧导出。",
           "fields": [
             {
@@ -67107,7 +68365,7 @@
     {
       "module": "chronaxis.sources.raw_csv",
       "path": "src/chronaxis/sources/raw_csv.py",
-      "sha256": "8248e9dc26483c992d14a8be1093e09d7347db7d21cb0dae9faedc7436bb4ce4",
+      "sha256": "cc2f364252881f00bd31bfe4f28e34d0702d475fb0ae1b4f62c6851b3d548554",
       "exports": [],
       "objects": [
         {
@@ -67370,7 +68628,7 @@
         {
           "name": "_CSVLines",
           "kind": "class",
-          "line": 256,
+          "line": 259,
           "summary": "把一次有界表记录的物理行交给标准CSV解析器，位置/字节累计由父reader持有。",
           "fields": [],
           "bases": []
@@ -67378,7 +68636,7 @@
         {
           "name": "_CSVLines.__init__",
           "kind": "function",
-          "line": 259,
+          "line": 262,
           "summary": "借用父对象。",
           "parameters": [
             {
@@ -67399,7 +68657,7 @@
         {
           "name": "_CSVLines.__iter__",
           "kind": "function",
-          "line": 264,
+          "line": 267,
           "summary": "不重新打开文件。",
           "parameters": [
             {
@@ -67414,7 +68672,7 @@
         {
           "name": "_CSVLines.__next__",
           "kind": "function",
-          "line": 269,
+          "line": 272,
           "summary": "提供一个实际物理行。",
           "parameters": [
             {
@@ -67429,7 +68687,7 @@
         {
           "name": "CANCSVRead",
           "kind": "class",
-          "line": 295,
+          "line": 298,
           "summary": "拥有一个文件、CSV语法迭代器和时钟，正常/失败/取消均关闭自有资源。",
           "fields": [],
           "bases": []
@@ -67437,7 +68695,7 @@
         {
           "name": "CANCSVRead.__init__",
           "kind": "function",
-          "line": 298,
+          "line": 301,
           "summary": "预约并只读打开一次。",
           "parameters": [
             {
@@ -67494,7 +68752,7 @@
         {
           "name": "CANCSVRead.closed",
           "kind": "function",
-          "line": 338,
+          "line": 341,
           "summary": "查看本对象负责的资源是否已经全部关闭。",
           "parameters": [
             {
@@ -67511,7 +68769,7 @@
         {
           "name": "CANCSVRead.__iter__",
           "kind": "function",
-          "line": 343,
+          "line": 346,
           "summary": "迭代同次扫描。",
           "parameters": [
             {
@@ -67526,7 +68784,7 @@
         {
           "name": "CANCSVRead._next_row",
           "kind": "function",
-          "line": 348,
+          "line": 351,
           "summary": "取得一条有界CSV表记录。",
           "parameters": [
             {
@@ -67541,7 +68799,7 @@
         {
           "name": "CANCSVRead._initialize",
           "kind": "function",
-          "line": 363,
+          "line": 366,
           "summary": "按声明跳过记录/绑定表头一次。",
           "parameters": [
             {
@@ -67556,7 +68814,7 @@
         {
           "name": "CANCSVRead.__next__",
           "kind": "function",
-          "line": 388,
+          "line": 391,
           "summary": "返回下一原始CAN记录。",
           "parameters": [
             {
@@ -67571,7 +68829,7 @@
         {
           "name": "CANCSVRead.close",
           "kind": "function",
-          "line": 441,
+          "line": 444,
           "summary": "关闭文件和解析状态再归还自有预算，可重试。",
           "parameters": [
             {
@@ -67586,7 +68844,7 @@
         {
           "name": "CANCSVRead.__enter__",
           "kind": "function",
-          "line": 457,
+          "line": 460,
           "summary": "提供受控读取上下文。",
           "parameters": [
             {
@@ -67601,7 +68859,7 @@
         {
           "name": "CANCSVRead.__exit__",
           "kind": "function",
-          "line": 462,
+          "line": 465,
           "summary": "保留原错并收尾。",
           "parameters": [
             {
@@ -69489,5 +70747,5 @@
       "lambdas": []
     }
   ],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

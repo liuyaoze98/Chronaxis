@@ -94,7 +94,7 @@ def point_call(spec, backend, args):
                       _check_scalar(implementation(args,resources),spec.output))
         else:
             import numpy as np
-            from .core.numeric_numpy import DTYPES, NumericArray, _output
+            from .core.numeric_numpy import DTYPES, NumericArray
             size = len(args[0].values)
             if any(not isinstance(v,NumericArray) or v.dtype is not p.dtype or len(v.values) != size
                    for v,p in zip(args,spec.inputs)):
@@ -113,7 +113,8 @@ def point_call(spec, backend, args):
                     raise TypeError('数组逐点扩展返回的dtype或行数错误')
                 out[selected] = column.values
                 quality[selected] = column.quality
-            result = _output(spec.output.dtype,out,quality)
+            # 结果含扩展函数返回的值，按外部数据走公开构造的完整逐值检查。
+            result = NumericArray(spec.output.dtype,out,quality == 0,quality)
         resources.close()
         return result
     except BaseException as error:
@@ -265,10 +266,12 @@ def advance_grid(host, time_ns, window_ns, latest_first, weights, conversion):
         durations = tuple(int(w) if w.denominator == 1 else w for w in reversed(weights))
     else:
         import numpy as np
-        from .core.numeric_numpy import DTYPES,_output
+        from .core.numeric_numpy import DTYPES,NumericArray
         from .core.calculation_output_numpy import convert_result_numpy as convert
         array = np.asarray(latest_first,dtype=DTYPES[host.spec.input.dtype])[::-1]
-        inputs = _output(host.spec.input.dtype,array,np.zeros(len(array),dtype=np.uint16))
+        reasons = np.zeros(len(array),dtype=np.uint16)
+        # 这列交给扩展宿主，仍走公开构造的完整逐值检查。
+        inputs = NumericArray(host.spec.input.dtype,array,reasons == 0,reasons)
         # 只为数值加权转换分数，时间线的窗口裁剪与驱动位置仍保持精确有理数。
         durations = np.fromiter(reversed(weights),dtype=np.int64 if integral else np.float64,count=len(weights))
     result = host.advance(time_ns,window_ns,inputs,durations)

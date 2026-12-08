@@ -19,7 +19,7 @@ python -m chronaxis run continuous-parallel.yaml --output result-continuous
 
 `validate` checks configuration, `explain` describes execution, and `run` reads and analyzes the logs. With two files, `source_execution[].file_count` and `read_process_limit` are both 2; four is only the limit. Use `manifest` in the completion summary to locate this run's actual output files. The integral is 38 J; see the [worked result](example-results.md#continuous-parallel-yaml).
 
-Ordinary `explain` reports `read_process_limit` as a bound derived from configuration and source type, not the number of workers already started. For one ASC, configured limit 4 and default `concatenate`, reading takes place in the current process and `read_process_limit` is 0; two files with that limit yield 2. Ordinary `time_order` uses one file child even at a configured limit of 1. Fast `worker_process_limit` follows its own scheduling rules and is 0 for inline execution. These are plan facts; actual PIDs can only be established during execution.
+Ordinary `explain` reports `read_process_limit` as a bound derived from configuration and source type, not the number of workers already started. For one ASC, configured limit 4 and default `concatenate`, reading takes place in the current process and `read_process_limit` is 0; two files with that limit yield 2. With a configured limit of 1, ordinary `time_order` merges a pure BLF source in the current process and reports `read_process_limit` 0; sources that include ASC, or plans that only compute session integrals and whose integration `auto` hands to file workers, still report 1. Fast `worker_process_limit` follows its own scheduling rules and is 0 for inline execution. These are plan facts; actual PIDs can only be established during execution.
 
 Append `--process-count 2` for a temporary override without editing the configuration. A single CSV, memory or multi-source plan uses `process_count: 1`. Independent tasks use the batch-root count; see [execution settings](execution.md).
 
@@ -39,6 +39,7 @@ Append `--process-count 2` for a temporary override without editing the configur
 | `python -m chronaxis fast batch BATCH` | Required `--output`; optional `--total` and `--process-count` | Compute independent files. `--total` requests totals for comparable template calculations; see [fast batch](fast-energy.md). |
 | `python -m chronaxis guide` | Optional `--language zh/en`, `--output new.zip` | Print the existing README path; save a bilingual ZIP only if output is requested. |
 | `python -m chronaxis manual` | Optional `--language zh/en` | Print the bundled Markdown user manual home page path; writes no files. |
+| `python -m chronaxis inspect FILE...` | Optional `--dbc` (repeatable), `--format text/json`; for CSV also `--encoding`, `--delimiter` | Read-only overview of ASC/BLF or decoded CSV: which messages exist, the time range, DBC signal units and value ranges. Writes no files; see [Inspect input files](#查看输入概览). |
 
 Replace `PLAN` and `BATCH` with paths. An installed package also provides the `chronaxis` command. Success returns `0` and cancellation returns `130`. Failure codes `1` and `2` depend on the command and stage, as explained in [Exit codes and failure stages](#退出码与错误位置); “file error” alone does not determine the code. Use `python -m chronaxis --help` and each subcommand's `--help`. The full implementation is in the [CLI reference](../reference/chronaxis.cli.md) (Chinese implementation reference).
 
@@ -53,6 +54,11 @@ For fast run, execution.process_count controls session workers; fast batch uses 
 | `--format` | String | Optional for `validate`/`explain` | `text` | `text` prints readable diagnostics; `json` returns a report object. It does not change result table formats. |
 | `--format` | String | Optional for `config resolve` | Terminal: `yaml`; file: suffix | Expanded configuration as `yaml`/`json`; an explicit value must match the output suffix. |
 | `--format` | String | Optional for `config origins` | `text` | `text` lists origins; `json` gives a field-origin report, not analysis results. |
+| `--format` | String | Optional for `inspect` | `text` | `text` prints a readable overview (in Chinese); `json` returns the same content for programs. |
+| `FILE...` | One or more file paths | `inspect` | None | ASC, BLF or decoded signal CSV (`.csv`/`.txt`), which may be mixed. Write options after all file paths. |
+| `--dbc` | Text, repeatable | Optional; `inspect` only | No decoding; frame statistics only | A plain DBC path decodes all channels; `CHANNEL=PATH` (e.g. `1=data/power.dbc`) decodes only that channel, counting from 1. Each channel may be given once. |
+| `--encoding` | String | Optional; `inspect` CSV only | `utf-8-sig` | CSV encoding, as for the reader `encoding` in an analysis plan. |
+| `--delimiter` | String | Optional; `inspect` CSV only | Comma | CSV field separator. |
 | `--backend` | String | Optional | Plan's `backend` | `auto` selects from the whole plan; `reference` and `numpy` fix the numerical implementation. This option overrides the plan. Applies to `validate`, `explain`, and `run`. |
 |--output|Directory path|run, batch run, fast run/batch|Required|Reusable result directory; each run creates distinct timestamped files.|
 | `--work-dir` | Directory path | Optional; ordinary `run` only | Create a dedicated work directory | Holds intermediate data and staged results. An explicit path must not already exist. |
@@ -90,7 +96,74 @@ Run `chronaxis validate plan.yaml --format json`. When fields can be parsed, it 
 
 Repair malformed YAML/JSON syntax first. An invalid source or signal can prevent dependent checks; blocked_checks explains those checks instead of inventing values. Run validation again after repairs. A configuration error prevents run from starting analysis. Static checks may read DBC metadata when configuration defaults require it, but do not read business message contents.
 
-The run summary returns the actual manifest path; batch run returns the actual report path. Output filenames receive a timestamp suffix; see [result publication](results.md#result-publication).
+The run summary returns the actual manifest path; batch run returns the actual report path. Output filenames receive a timestamp suffix; see [result publication](results.md#result-publication). Both summaries also list this run's files and the first 20 result rows; see [Completion summaries](#运行结束摘要).
+
+<a id="查看输入概览"></a>
+## Inspect input files
+
+Before writing an analysis plan, you can see which messages a log contains, where its time starts and ends, which units the DBC signals use and roughly what values they take, without reading the log line by line or writing a script. In the [manual's examples directory](installation.md#find-examples), run:
+
+```text
+python -m chronaxis inspect data/message-direction.asc --dbc data/message-direction.dbc
+```
+
+Terminal output (`<examples>` stands for the absolute path of the examples directory; the text overview is printed in Chinese):
+
+```text
+文件：<examples>\data\message-direction.asc
+  ASC：4条记录（错误帧0，远程帧0），时间 0 ~ 3 s（relative），日期参照 2024-01-01T00:00:00
+  - 通道1 0x100 Power：4帧，0 ~ 3 s，间隔 1000.0 ~ 1000.0 ms，DLC [3]
+      Power：W，系数1/0，范围 0 ~ 4000
+      Direction：1，系数1/0，范围 -1 ~ 1
+```
+
+The lines read: file; ASC with 4 records (0 error frames, 0 remote frames), time 0 to 3 s (relative), date reference 2024-01-01T00:00:00; channel 1, ID 0x100, DBC message `Power`: 4 frames from 0 to 3 s, interval 1000 to 1000 ms, DLC 3; each signal with its unit, factor/offset and decoded range.
+
+- **Time** uses the default relative coordinate, the same one used by `dataset.domain` and other time settings in a plan. The date reference is the local date and time recorded by the ASC `date` line or the BLF file header, or “无” (none) when absent. Under relative time a BLF keeps its file timestamps, usually seconds since 1970 (for example 1700000000); write `domain` and `offset` in that coordinate.
+- **Interval** is the smallest and largest gap between consecutive frames of the same message. A maximum much larger than the minimum means frames are missing.
+- **Factor** (系数) is the DBC factor/offset; **range** (范围) is the minimum and maximum after DBC decoding, with the factor already applied. Do not apply it again in the plan.
+- A DBC signal with an empty unit is shown as “无单位” (no unit). Declare its unit yourself when you bind it; see [unit conversion](signals.md#signal-conversion). fast accepts only signals whose units can be verified.
+- Messages present in the log but not in the DBC are marked “（DBC中没有）” (not in the DBC); DBC messages absent from this file are listed at the end. Frames whose payload length does not match the DBC count as decode failures (解码失败). Without `--dbc`, only frame statistics are listed.
+- For decoded CSV the overview gives the row count, non-empty count per column, and the minimum and maximum of numeric columns. It does not decide which column is time. A raw-frame CSV receives the same column statistics; its frames are not parsed.
+
+`--format json` returns the same content. Each item of the top-level `files` array is one file. ASC/BLF items have `path`, `format`, `date`, `first_s`, `last_s`, `records`, `error_frames`, `remote_frames` and `messages`. Each message has `channel`, `frame_id`, `extended`, `fd`, `count`, `first_s`, `last_s`, `min_interval_ms`, `max_interval_ms` and `dlc`; with a DBC it also has `dbc_message`, `signals` (`name`, `unit`, `unit_missing`, `scale`, `offset`, `choices`, `decoded`, `min`, `max`) and `decode_errors`, and the file-level `dbc` lists `messages_not_in_file`. CSV items have `columns` (`name`, `non_empty`, `numeric`, `min`, `max`, `first`) and `rows`. A file that cannot be read has only `path` and `error`.
+
+`inspect` is read-only and writes no files. Each call reads the given files completely, so a large file takes about as long as one read. If one file fails, the other files are still reported and the exit code is 1.
+
+<a id="运行结束摘要"></a>
+## Completion summaries
+
+After a successful `run`, the terminal prints one JSON line. Besides the existing `status`, `manifest`, `row_counts` and other fields, it lists this run's files and results directly, so you need not search the directory or open the result tables:
+
+| Field | Content |
+|---|---|
+| `files` | Absolute paths of all files published by this run; the completion manifest comes last. |
+| `exports` | Present only when frames or signals are exported. Each item of `items` gives the export `type`, `scope`, `segment_id`, `interval_s` and the absolute paths of that export's `files`; `more` is true when there are more than 20 items, the rest being listed in the export index file. |
+| `preview` | The first 20 rows of each result table actually kept by this plan: `events`, `segments`, `sequences`, `calculations`, `aggregations`, `selections`. Each table has `rows` and `more`; `more` is true when the table has more than 20 rows, and the full content is in the result table listed in `files`. |
+| `preview_error` | Present only if reading the preview failed. The results were already published completely; open the result tables from `files`. The exit code remains 0. |
+
+For the [conditional energy](conditional-energy.md) example, `preview` is:
+
+```json
+{"events": {"rows": [{"rule_id": "eligible",
+                      "event_id": "f85d837a996d08c1902ecf5bff9fcb9f8d4a39dbaf1de44fd06d555b5fdf0953",
+                      "start_s": "61", "confirmed_s": "121.000000001", "end_s": "122",
+                      "status": "closed", "trigger": "condition_duration"}], "more": false},
+ "calculations": {"rows": [{"calculation_id": "energy_kwh", "operation": "integral", "scope": "event",
+                            "parent_id": "f85d837a996d08c1902ecf5bff9fcb9f8d4a39dbaf1de44fd06d555b5fdf0953",
+                            "value": 0.06777777777777777, "unit": "kWh",
+                            "status": "complete", "reason": "ok"}], "more": false}}
+```
+
+Fields ending in `_s` are seconds in the same time coordinate as the result tables, written as text to stay exact. A calculation row's `parent_id` equals the `event_id` of its event or the `segment_id` of its segment, and is null for session-level calculations. `status` and `reason` are machine values (such as complete and ok) that correspond one-to-one to the words in readable result tables; see [Results](results.md).
+
+Completion summaries of the other commands:
+
+- **fast run** also returns `files` (result table and manifest) and `results`. Each item of `results` is one calculation's `name`, `value`, `unit`, `status` and `reason`, the same values as in the result table. For example, `message-minimal.yaml` gives `[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`.
+- **fast batch** also returns `jobs` and `jobs_more`. `jobs` lists the first 20 jobs in report order with `job_id`, `status`, `plan_path`, `input_identity` (the input file of a template job), `manifest_path` and `error_message`; completed jobs also carry that file's `results`. With `--total`, `totals` is added.
+- **batch run** also returns `jobs` and `jobs_more` with the same fields but without per-job values; read those through each job's `manifest_path`.
+
+The summaries read only results already computed by this run and this run's export index. They do not read the inputs again and write no extra files.
 
 ## AI guide
 

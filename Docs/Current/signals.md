@@ -256,6 +256,7 @@ CAN读取器先从位编码取得数值，再执行DBC的factor和offset。CSV�
 | 已知单位A→A，想填scale=2或offset=-2 | 当前公开入口拒绝 | 这两个字段不是任意标定入口 |
 | 已知单位A→A，想填scale=-1反向 | 当前公开入口拒绝 | sign_convention只声明方向，不能改变数值 |
 | 任一单位不在当前单位表 | 有限scale/offset仍按声明执行，单位关系记unverified | 表示程序没有验证单位关系，不代表换算正确 |
+| DBC没有给单位（如方向、模式、计数），分析按无量纲使用 | 填unit='1'和conversion.input_unit='1'，不填scale/offset | 单位关系已核实，fast可以使用该信号。只写unit='1'会报“DBC 没有给信号…单位”；两项都不写时普通分析按unknown标为unverified，fast拒绝 |
 
 已登记单位支持电学单位、时间、温度、温差、角度、转速、压力及组合单位，完整规则见[表达式的单位说明](expressions.md)。例如degC→K允许273.15偏移；绝对温度与温差不能互换。
 

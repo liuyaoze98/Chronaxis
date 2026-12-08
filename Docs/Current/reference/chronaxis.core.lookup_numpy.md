@@ -51,4 +51,4 @@ lookup_numpy(table, value)
 
 类型、分配或布局错误。
 
-源码：[`src/chronaxis/core/lookup_numpy.py:13`](../../../src/chronaxis/core/lookup_numpy.py#L13)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/core/lookup_numpy.py:13`](../../../src/chronaxis/core/lookup_numpy.py#L13)（行号对应 Chronaxis 0.3.0 源码）。

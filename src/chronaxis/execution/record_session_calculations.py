@@ -531,6 +531,10 @@ class RecordSessionCalculations:
                     steps[request.sequence_id]=step
                 self._sequences=self._new(RecordSequences,'record_sequences_cleanup_owner',
                     plan,state,self._budget,steps,self._emit_sequence)
+            # 事件只写结果和事件指标时，可以晚于逐点推送交付：两者按事件自身的起止计算，
+            # 历史只增不删。窗口、序列、事件时长、汇总、导出和诊断仍逐点交付。
+            batch_ticks=(self._event_durations is None and self._sequences is None and self._windows is None
+                         and not plan.aggregations and self._exports is None and self._diagnostics is None)
             for request in plan.rules:
                 if any(p.preset_type=='threshold_excursion' and request.rule_id==p.id+'_activity' for p in plan.presets):
                     request=replace(request,stability=replace(request.stability,track_duration=True))
@@ -543,12 +547,12 @@ class RecordSessionCalculations:
                               if item['locator']==locator)
                 self._rules.append(self._new(RecordRuleTimeline,'record_rule_cleanup_owner',
                     plan,request,state,self._budget,step,choice.driver,self._source_ends,self._emit_event,
-                    step_consumer=None if self._sequences is None else self._sequences.observe))
+                    step_consumer=None if self._sequences is None else self._sequences.observe,batch_ticks=batch_ticks))
         finally:
             # 仅放开本栈帧的临时引用；返回值已交付，子资源仍由会话所有者关闭。
             session_values = choices = definitions = source_cursors = state = plan = hosted_reductions = derived = request = choice = metadata = expression = condition = static = None
             descriptor = spec = factory = extra = event_requests = index_ids = drivers = steps = definition = locator = scope_requests = None
-            driver = None
+            driver = batch_ticks = None
 
     def _complete_results(self, session_values, spool):
         """输入真正EOF后完成尾部、统计和结果汇总，不发布未完成前缀。

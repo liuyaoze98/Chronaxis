@@ -16,8 +16,29 @@ from .groups import DecodedTimeGroup
 from .history import _metadata_bytes
 from .record_sample import _record_from_validated_fields
 from .calculation_values import _scalar_from_validated_column
-from ..core.numeric import ScalarValue
+from ..core.numeric import ScalarValue, normalize_reference
+from ..core.scalar import _scalar_from_validated_fields
 from ..core.types import QualityFlag as Q,SignalDType as D
+
+
+def _reference_scalar(definition: 'SignalDefinition', original: 'int | float | bool | str | None') -> ScalarValue:
+    """按参考核归一化一条报文中的一个数值或BOOL字段，直接得到标量。
+
+    参数:
+        definition (SignalDefinition): 本字段的声明；调用方已排除ENUM和要求原码的声明。
+        original (int | float | bool | str | None): 本条报文解码出的原值，缺字段为None。
+    返回:
+        ScalarValue: 有效时取值、类型与pack_message_values加_scalar_from_validated_column的
+        往返结果相同；无效时不保留原值，只带无效原因，与该往返中数值数组不存原值一致。
+    异常:
+        TypeError: 原值不是原生标量，沿用normalize_reference的检查。
+    """
+    normalized = normalize_reference(definition, original)
+    # 有效值已是目标类型的原生int、float或bool，数组存取不会改变它，可直接使用。
+    if normalized.valid:
+        return _scalar_from_validated_fields(normalized.value, definition.dtype)
+    # 无效值的原值只用于诊断，数组往返本来就丢弃它；这里同样只留原因。
+    return _scalar_from_validated_fields(None, definition.dtype, False, normalized.quality)
 
 
 class RawSignalGroups:
@@ -132,11 +153,16 @@ class RawSignalGroups:
                 if definition.name in self._clock_values:
                     value=self._clock_values[definition.name]
                     array_value=False if definition.dtype is D.BOOL else 0. if definition.dtype is D.FLOAT64 else 0
+                elif self._backend == 'reference' and definition.dtype is not D.ENUM and not definition.capture_code:
+                    # 参考后端的单条值直接归一化成标量，不再建一元素数组再取回；
+                    # 取值、有效性和原因与数组往返逐位相同，见_reference_scalar。
+                    value = _reference_scalar(definition, update.values.get(name))
+                    array_value = None
                 else:
                     column = pack_message_values(definition, (update.values.get(name),), self._backend)
                     value = _scalar_from_validated_column(column, 0)
                     array_value=column.values[0].item() if definition.dtype is D.ENUM else None
-                # pack_message_values刚完成数值检查；时间/序号来自已校验更新。
+                # 两条归一化路径都刚完成数值检查；时间/序号来自已校验更新。
                 sample = _record_from_validated_fields(definition.name, update.time_ns, update.sequence,
                     value, definition.unit, ref, array_value if definition.dtype is D.ENUM else None)
                 self._samples.append(sample)

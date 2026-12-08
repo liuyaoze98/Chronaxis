@@ -110,7 +110,11 @@ class ProcessCapabilityEntryTests(unittest.TestCase):
     """调用现有校验/说明入口，警告不改变配置有效性和命令退出码。"""
 
     def test_ordinary_validate_explain_follow_source_scheduling(self):
-        """普通time_order单工作槽也检查，接续有效上限1不检查。参数: 无。返回: None。异常: 断言失败。"""
+        """普通time_order单工作槽也检查，接续有效上限1不检查。参数: 无。返回: None。异常: 断言失败。
+
+        PERF-READ-01起，纯BLF只有一个文件的time_order在当前进程读取，不建工作槽，也不检查；
+        两个文件、上限1时本例只算会话积分，auto选中组点并行，仍用一个工作槽并检查。
+        """
         for files in (1, 2):
             for count in (1, 4):
                 for merge in ('concatenate', 'time_order'):
@@ -128,7 +132,7 @@ class ProcessCapabilityEntryTests(unittest.TestCase):
                                                  side_effect=AssertionError('不应启动进程')))
                         runner = AnalysisRunner()
                         validation, explanation = runner.validate(plan), runner.explain(plan)
-                    expected = min(count, files) > 1 or merge == 'time_order'
+                    expected = min(count, files) > 1 or merge == 'time_order' and files > 1
                     self.assertEqual(probe.call_count, 2 if expected else 0)
                     self.assertTrue(validation.valid)
                     self.assertEqual(any('pidfd' in text for text in validation.warnings), expected)

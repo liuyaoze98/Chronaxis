@@ -51,7 +51,8 @@ def affine_conversion(input_unit: str, unit: str) -> tuple[int | float, int | fl
     source, target = resolve_unit(input_unit), resolve_unit(unit)
     if source is None or target is None:
         if input_unit != unit:
-            raise ValueError('未知单位之间不能自动推导转换，请填写完整scale/offset')
+            # 列出两端单位，用户可直接核对哪一端不在登记表中（AI-PROG-01/B3）。
+            raise ValueError(f'未知单位之间不能自动推导转换（{input_unit} → {unit}），请填写完整scale/offset')
         return 1, 0, 'unverified'
     scale, offset = conversion(source, target)
     factor = (scale.factor.numerator if scale.pi_power == 0 and scale.factor.denominator == 1

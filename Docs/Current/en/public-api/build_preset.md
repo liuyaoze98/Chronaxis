@@ -24,4 +24,4 @@ Processing checks roles, generates an expression using simple aliases, construct
 
 ## Source locations
 
-- [`src/chronaxis/presets.py:158`](../../../../src/chronaxis/presets.py#L158) — line number in the Chronaxis 0.2.0 source.
+- [`src/chronaxis/presets.py:158`](../../../../src/chronaxis/presets.py#L158) — line number in the Chronaxis 0.3.0 source.

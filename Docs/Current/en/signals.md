@@ -253,6 +253,7 @@ A CAN reader extracts bit-encoded values, then applies the DBC factor and offset
 | Known A → A with scale 2 or offset -2 | Rejected by the public entry point | Not an arbitrary calibration interface. |
 | Known A → A with scale -1 | Rejected by the public entry point | `sign_convention` declares direction without changing values. |
 | Either unit is outside the supported unit table | Finite scale/offset are applied as declared; compatibility is `unverified` | An unchecked unit relationship is not a verified conversion. |
+| The DBC gives no unit (e.g. direction, mode, count) and the analysis treats the signal as dimensionless | Set unit='1' and conversion.input_unit='1'; omit scale/offset. | The unit relationship is verified and fast can use the signal. Writing only unit='1' reports “DBC 没有给信号…单位” (the DBC gives no unit for the signal); with neither, ordinary analysis treats the unit as unknown and marks it unverified, and fast rejects it. |
 
 Registered units include electrical units, time, temperature, temperature differences, angle, rotation speed, pressure, and compound units. See [expression unit rules](expressions.md) for the full scope. For example, degC → K permits offset 273.15; absolute temperatures and temperature differences are distinct.
 

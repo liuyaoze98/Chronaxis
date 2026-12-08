@@ -19,6 +19,13 @@ These commands only print paths; they do not generate or extract files. The inst
 
 To save a separate offline copy, optionally use `python -m chronaxis guide --output my-guide.zip`. The target must be new and always contains both languages. This step is unnecessary for reading.
 
-Reading the guide does not require Chronaxis to be installed; the lookup script uses only Python's standard library. Running analysis examples requires Chronaxis and its dependencies. Select a matching example from the task index, check its inputs, time units, and expected result, then adapt it to your files. Resolve missing information that would affect the result before running the analysis.
+Reading the guide does not require Chronaxis to be installed; the lookup script uses only Python's standard library (except `lookup.py dbc`, which searches DBC signals by keyword and needs a Python with Chronaxis installed). Running analysis examples requires Chronaxis and its dependencies. Select a matching example from the task index, check its inputs, time units, and expected result, then adapt it to your files. Resolve missing information that would affect the result before running the analysis.
 
-When generating a configuration, choose the process limit from the file relationship: continuous volumes of one ASC/BLF source use `execution.process_count: 4`; independent trials use batch-root `process_count: 4` with each child plan at 1; CSV, memory and multi-source plans must use 1. See [execution settings](execution.md) for the complete rules.
+An AI that follows the guide confirms with you step by step and does not ask again about what your request already states:
+
+1. Which log and DBC files to use, and whether several logs are one continuous recording. The AI uses only the files you name and does not search your computer.
+2. Which DBC signals to use. The AI reads only the DBC to list candidates and does not read log contents to guess signal meanings, current direction or state codes.
+3. How to calculate: condition, expression (including its sign), unit, integration start, and how boundaries and invalid values are handled.
+4. Delivering the configuration. If you asked only for a configuration, it stops there; it runs only when you ask for results or agree, and explains any error before changing the configuration.
+
+The process limit affects only speed, not results. Keep the limit written in a task example; for more speed, continuous volumes of one ASC/BLF source can use `execution.process_count: 4`, and independent trials batch-root `process_count: 4` with each child plan at 1; CSV, memory and multi-source plans must use 1. See [execution settings](execution.md) for the complete rules.

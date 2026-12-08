@@ -131,8 +131,11 @@ class BatchRunner:
         """
         return self._run(jobs, output_dir, cancel_event=cancel_event, device_label=device_label)
 
-    def _run(self, jobs, output_dir, *, cancel_event, device_label, fast_specs=None, fast_rows=None):
-        """共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收汇总所需小行。"""
+    def _run(self, jobs, output_dir, *, cancel_event, device_label, fast_specs=None, fast_rows=None, fast_total=None):
+        """共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收各文件结果小行。
+
+        fast_total表示本批求总量；省略时沿用原规则（请求小行即求总量）。命令行摘要只取小行时传False。
+        """
         from .process_transport import ProcessWorker
         if type(jobs) is not tuple or any(not isinstance(j, BatchJob) for j in jobs):
             raise TypeError('批量任务需要BatchJob tuple')
@@ -202,7 +205,10 @@ class BatchRunner:
                         if fast_specs is None:
                             worker.submit(jobs[index], directory, self.backend)
                         else:
-                            worker.submit_fast(jobs[index], directory, fast_specs[jobs[index].job_id], fast_rows is not None)
+                            # 求总量与回传小行分开传递：前者核对DBC，后者只决定是否回传本文件结果行。
+                            worker.submit_fast(jobs[index], directory, fast_specs[jobs[index].job_id],
+                                               fast_rows is not None if fast_total is None else fast_total,
+                                               fast_rows is not None)
                     except Exception as error:
                         results[index] = BatchJobResult(**_facts(jobs[index]), status='failed',
                             worker_pid=worker.pid, error_type=type(error).__name__, error_message=str(error))

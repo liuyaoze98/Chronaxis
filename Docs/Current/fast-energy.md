@@ -10,7 +10,7 @@
 
 ## 安装与运行
 
-先按[安装说明](installation.md)安装 Chronaxis 0.2.0，推荐 `pip install "chronaxis==0.2.0"`。然后进入[手册的 examples 目录](installation.md#find-examples)下的 `fast` 子目录，保持其中 data 子目录结构。下面的命令假定已激活虚拟环境；未激活时把 `python` 换成虚拟环境中的 `python.exe` 完整路径，见[安装页](installation.md#run-without-activation)。
+先按[安装说明](installation.md)安装 Chronaxis 0.3.0，推荐 `pip install "chronaxis==0.3.0"`。然后进入[手册的 examples 目录](installation.md#find-examples)下的 `fast` 子目录，保持其中 data 子目录结构。下面的命令假定已激活虚拟环境；未激活时把 `python` 换成虚拟环境中的 `python.exe` 完整路径，见[安装页](installation.md#run-without-activation)。
 
 ```powershell
 python -m chronaxis fast --help
@@ -55,7 +55,7 @@ execution:                        # 设置本次分析的文件工作进程上�
 
 YAML 通过缩进表示父子关系。`frame_id` 指向报文 0x100，`Power` 是 DBC 信号名，`power` 是用于公式的名字。DBC 将这条信号解成 W。通道 1 在配置中写为 DBC 映射的字符串键。公式参数 `frame_duration` 的 0.1 s 是每条报文计入能量的时间，只乘一次；它来自采集或业务定义。本例只用当条报文，不沿用前值，因此信号无需填写 `period` 或 `valid_for`。若需要按前后两条报文的实际间隔积分，使用通用 `chronaxis run` 的积分配置。
 
-run2.asc 中 0 秒出现两条 4000 W 的目标报文，每条贡献 400 J，输出的 energy 为 **800 J**。这两条报文即使同刻也都参与计算。BLF 示例包含同样的两次有效读数，结果也是 800 J。终端返回本轮 manifest_path。打开该 JSON 的 outputs 所列 CSV，可见一行「计算项 energy，结果 800.0，单位 J，状态 完整」。重复运行时从本轮返回的路径读取结果。
+run2.asc 中 0 秒出现两条 4000 W 的目标报文，每条贡献 400 J，输出的 energy 为 **800 J**。这两条报文即使同刻也都参与计算。BLF 示例包含同样的两次有效读数，结果也是 800 J。终端返回本轮 manifest_path，并直接给出 files（结果表和清单的绝对路径）和 results：`[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`。files 中的 CSV 有一行「计算项 energy，结果 800.0，单位 J，状态 完整」，与 results 是同一批数值。字段说明见[运行结束摘要](cli.md#运行结束摘要)。
 
 ## 同一次记录的多个分卷
 
@@ -132,7 +132,7 @@ process_count: 4               # 最多4个独立任务并行；两个输入最�
 
 下载[batch-analysis.yaml](examples/fast/batch-analysis.yaml)作为子模板。它与单独运行的分析使用相同公式，但显式设置 `execution.process_count: 1`；外层批量已并行运行各文件，不在子任务中再次建池。批量CLI可用 `--process-count` 覆盖根级数量。
 
-本例按自然序分别处理 run2.asc 和 run10.asc。前者有两条报文，得到 800 J；后者有一条，得到 400 J。终端返回 report_path。批量报告的 jobs 列出逐文件状态，传入 `--total` 时，totals 中的 energy 为 **1200.0 J**，status 为 complete。只处理 BLF 时可以把 inputs 改为 `data/*.blf` 并选择相应模板。本例中不把 BLF 副本再计入同一总量。
+本例按自然序分别处理 run2.asc 和 run10.asc。前者有两条报文，得到 800 J；后者有一条，得到 400 J。终端返回 report_path，并在 jobs 中按报告顺序列出每个文件（input_identity）的状态、结果清单和 results 数值，不必再逐个打开结果表。传入 `--total` 时，终端和批量报告的 totals 中 energy 为 **1200.0 J**，status 为 complete。只处理 BLF 时可以把 inputs 改为 `data/*.blf` 并选择相应模板。本例中不把 BLF 副本再计入同一总量。
 
 单项总量要求该计算项在全部预期文件有有效结果。某个文件没有对应目标帧时，该项为 null；有有效目标帧但没有进入所请求的方向桶时，零可以参加求和。同一文件若发生公式错误（如除零）会失败。fast 在筛选目标帧后先求值，再按原 DBC 解码值分正/负方向。请先核实电流符号；正负不自动解释为充电或放电。普通多文件 paths 描述连续来源；要为每个文件新建累计状态，请使用批量模板。
 
@@ -146,6 +146,7 @@ process_count: 4               # 最多4个独立任务并行；两个输入最�
 |DBC 枚举标签、复用或容器报文、沿用另一个 ID 的信号，或事件窗口|按通用入口支持范围配置，或调整输入格式。fast 在打开日志前指出不支持的绑定。|
 |受管理资源额度或完整贡献明细|fast流式读取，支持上述内存/暂存额度；完整贡献明细使用通用分析。两者的受管理预算均不等于整个进程树RSS硬上限。|
 |缺观测或坏数据|没有目标帧时得到 null。相关报文解码或数值计算失败会使该文件失败；批量默认继续处理其他独立文件，各文件状态见批量报告的 jobs。|
+|DBC 没有给某个信号单位|fast 只接受单位可核实的信号，会报“<信号> 未验证单位或换算”，提示中写明哪条 DBC 信号缺单位。方向、模式等无量纲信号在 signals 中写 `unit: '1'` 和 `conversion: {input_unit: '1'}`，见[单位换算](signals.md#signal-conversion)。可先用 [inspect](cli.md#查看输入概览) 查看哪些信号“无单位”。|
 
 ## 用 Python 调用
 

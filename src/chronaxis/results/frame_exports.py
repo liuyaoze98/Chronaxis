@@ -229,7 +229,8 @@ def _asc_line(record,output_ns):
                 raise ValueError('ASC FD长度或DLC不一致')
             body=f'CANFD {channel} {direction} {identifier} {int(frame.bitrate_switch)} {int(frame.error_state_indicator)} {lengths.index(frame.dlc):x} {frame.dlc} '+frame.data.hex(' ')
         else:
-            if frame.dlc!=len(frame.data) or frame.dlc>8:
+            # 经典数据帧DLC 9–15按CAN标准表示8字节（BUG-ASC-002），按原编码写出（如d e），读回与原帧一致。
+            if type(frame.dlc) is not int or not 0<=frame.dlc<=15 or min(frame.dlc,8)!=len(frame.data):
                 raise ValueError('ASC经典帧长度不一致')
             body=f'{channel} {identifier} {direction} d {frame.dlc:x} '+frame.data.hex(' ')
         if not frame.is_fd:

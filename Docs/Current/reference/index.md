@@ -1,6 +1,6 @@
 # 完整API参考
 
-> 对应 Chronaxis 0.2.0。
+> 对应 Chronaxis 0.3.0。
 
 覆盖包内全部Python模块、类、手写方法、函数、私有/嵌套函数、构造字段和参数。测试、示例、tools不是包API，见[示例索引](../examples.md)及[维护说明](../maintenance.md)。
 
@@ -99,7 +99,7 @@
 |[chronaxis.core.moments_reference](chronaxis.core.moments_reference.md)|以精确有理数维护参考端的加权中心矩或均方。|4|
 |[chronaxis.core.normalize_numpy](chronaxis.core.normalize_numpy.md)|按信号声明转换一列原字段值，并保留有效性、质量和原来源身份。|4|
 |[chronaxis.core.numeric](chronaxis.core.numeric.md)|把已解码的单个值转换成声明类型，并提供独立的标量运算参考实现。|7|
-|[chronaxis.core.numeric_numpy](chronaxis.core.numeric_numpy.md)|对同长度数值列执行算术和比较，并逐位置记录有效性与质量。|12|
+|[chronaxis.core.numeric_numpy](chronaxis.core.numeric_numpy.md)|对同长度数值列执行算术和比较，并逐位置记录有效性与质量。|13|
 |[chronaxis.core.numeric_point](chronaxis.core.numeric_point.md)|生产逐点计算的定宽数值原语，不构造单元素数组。|11|
 |[chronaxis.core.quantile_numpy](chronaxis.core.quantile_numpy.md)|为已付费的样本数组作原dtype全局排序，然后仅恢复两个标量端点。|1|
 |[chronaxis.core.quantile_reference](chronaxis.core.quantile_reference.md)|在标量原dtype域排序并对唯一一对相邻样本作精确加权插值。|1|
@@ -151,7 +151,7 @@
 |[chronaxis.execution.csv_observation](chronaxis.execution.csv_observation.md)|在读取CSV的同时记录实际第一行和最后一行的时间。只有读到文件末尾并完成清理后，才能取得完整的观测范围；该范围来自数据行，不从请求窗口推算。|37|
 |[chronaxis.execution.csv_reader](chronaxis.execution.csv_reader.md)|在独立信号CSV读取、引用记录累积和数组分配前申请共享预算。|48|
 |[chronaxis.execution.current_message_calculation](chronaxis.execution.current_message_calculation.md)|用三格式共用的消息计算一项逐报文累计，不建立消息历史或原帧副本。|9|
-|[chronaxis.execution.driver_expression](chronaxis.execution.driver_expression.md)|从已提交的同一时刻信号状态取得所选驱动的数值或BOOL表达式，不保存输入历史。|14|
+|[chronaxis.execution.driver_expression](chronaxis.execution.driver_expression.md)|从已提交的同一时刻信号状态取得所选驱动的数值或BOOL表达式，不保存输入历史。|16|
 |[chronaxis.execution.file_group_points](chronaxis.execution.file_group_points.md)|time_order直接积分的文件工作进程端：把一个文件的目标帧归成同一时刻组点。|14|
 |[chronaxis.execution.file_integral_terms](chronaxis.execution.file_integral_terms.md)|按文件并行计算原序面积，父进程独自处理跨文件边界和误差求和。|36|
 |[chronaxis.execution.frame_capture](chronaxis.execution.frame_capture.md)|为显式报文导出保存同次记录和新编码所需DBC上下文。|15|
@@ -170,7 +170,7 @@
 |[chronaxis.execution.parallel_integral_worker](chronaxis.execution.parallel_integral_worker.md)|一个积分工作槽按许可读取文件并生成原序面积块或同一时刻组点块。|9|
 |[chronaxis.execution.parallel_point_pool](chronaxis.execution.parallel_point_pool.md)|time_order直接积分的读取段：文件工作进程产出组点，主进程谁先就绪先收并写入暂存。|15|
 |[chronaxis.execution.parallel_point_session](chronaxis.execution.parallel_point_session.md)|time_order直接积分的组点并行会话：文件工作进程送同一时刻组点，主进程按串行顺序归并并积分。|13|
-|[chronaxis.execution.raw_signal_groups](chronaxis.execution.raw_signal_groups.md)|把三格式共用的已解码更新交给实时完整同一时刻组消费者，不写历史文件。|8|
+|[chronaxis.execution.raw_signal_groups](chronaxis.execution.raw_signal_groups.md)|把三格式共用的已解码更新交给实时完整同一时刻组消费者，不写历史文件。|9|
 |[chronaxis.execution.record_alarm_duration](chronaxis.execution.record_alarm_duration.md)|仅在请求报警累计时，按实际有效区间折算所选周期。|7|
 |[chronaxis.execution.record_delta_condition](chronaxis.execution.record_delta_condition.md)|在当前窗口内保留必要数值片段，输出窗口变化量的三值条件。|8|
 |[chronaxis.execution.record_diagnostics](chronaxis.execution.record_diagnostics.md)|仅在请求追溯或完整性诊断时观察同次输入，不增加来源扫描。|5|
@@ -180,7 +180,7 @@
 |[chronaxis.execution.record_integral](chronaxis.execution.record_integral.md)|在有限内存内累计已求值的驱动记录对，保留实际端点直到比例裁剪完成。|10|
 |[chronaxis.execution.record_object_counts](chronaxis.execution.record_object_counts.md)|从已经封口的规则与窗口输出构建会话级对象计数，不回读结果仓。|1|
 |[chronaxis.execution.record_point_buffer](chronaxis.execution.record_point_buffer.md)|共享有限驱动点的接收与失效处理，不执行数值统计或创建历史。|5|
-|[chronaxis.execution.record_rule_timeline](chronaxis.execution.record_rule_timeline.md)|用最新必要信号在线推进一条规则，不保存输入历史或第二时间轴。|17|
+|[chronaxis.execution.record_rule_timeline](chronaxis.execution.record_rule_timeline.md)|用最新必要信号在线推进一条规则，不保存输入历史或第二时间轴。|20|
 |[chronaxis.execution.record_sample](chronaxis.execution.record_sample.md)|记录流只保一份逻辑值；枚举单独保必要整数码，公共来源定义共享引用。|6|
 |[chronaxis.execution.record_sample_series](chronaxis.execution.record_sample_series.md)|把一小批实际记录及有效截止交给既有样本统计/选择核。|1|
 |[chronaxis.execution.record_scope_calculations](chronaxis.execution.record_scope_calculations.md)|只对明确的事件指标保存必要计算值，并按事件真实范围回读。|15|
@@ -195,7 +195,8 @@
 |[chronaxis.execution.record_windows](chronaxis.execution.record_windows.md)|从最终事件表生成窗口，不再复制一份事件阶段或重扫原输入。|8|
 |[chronaxis.execution.result_aggregations](chronaxis.execution.result_aggregations.md)|在最终结果行产生时按具名引用分组。只保存归约状态和精确分位数所需的样本。|12|
 |[chronaxis.execution.run_session](chronaxis.execution.run_session.md)|执行一份分析计划：读取来源并保存历史，再生成事件、窗口片段和指标，最后返回统一的结果对象。它还负责将本次资源交给结果对象管理，避免读取结束后文件仍无人关闭。|18|
-|[chronaxis.execution.same_frame_integrals](chronaxis.execution.same_frame_integrals.md)|把同一物理报文的简单数值表达式直接交给现役积分器（实际间隔或同一固定间隔）。|35|
+|[chronaxis.execution.same_frame_integrals](chronaxis.execution.same_frame_integrals.md)|把同一物理报文的简单数值表达式直接交给现役积分器（实际间隔或同一固定间隔）。|40|
+|[chronaxis.execution.serial_time_order](chronaxis.execution.serial_time_order.md)|单进程按时间归并纯BLF分卷：在当前进程逐文件读取，在内存中归并，不起工作进程、不写暂存。|18|
 |[chronaxis.execution.signal_validity](chronaxis.execution.signal_validity.md)|从本次已经加载的DBC元数据补全必要信号的有效期。|1|
 |[chronaxis.execution.state](chronaxis.execution.state.md)|保存每个信号最新的值。同一时刻的全部更新收齐后一起写入状态，表达式不会看到“电压已更新、电流还未更新”的半成品。状态还保存时间、有效期和质量原因。|26|
 |[chronaxis.execution.static_metadata](chronaxis.execution.static_metadata.md)|按实际对象身份估算一次运行借用的静态声明，不展开重复引用。|2|
@@ -210,18 +211,19 @@
 |[chronaxis.fast](chronaxis.fast.md)|CAN同帧累计入口：单会话可并行处理分卷，主进程按确定顺序累计。|0|
 |[chronaxis.fast.__main__](chronaxis.fast.__main__.md)|直接运行fast单会话配置；输入可包含同一来源的多个分卷。|0|
 |[chronaxis.fast.baseline](chronaxis.fast.baseline.md)|修复版 base 的测量入口。输入为冻结的文件参数，只测读取、直接累计及发布。|1|
-|[chronaxis.fast.batch](chronaxis.fast.batch.md)|先检查整批 fast 配置，再交给文件级工作进程；结果按声明顺序发布。|2|
+|[chronaxis.fast.batch](chronaxis.fast.batch.md)|先检查整批 fast 配置，再交给文件级工作进程；结果按声明顺序发布。|3|
 |[chronaxis.fast.blocks](chronaxis.fast.blocks.md)|贡献块的有界二进制编码。浮点使用binary64，时间和记录序号保持整数。|3|
 |[chronaxis.fast.can_io](chronaxis.fast.can_io.md)|修复版 ChrgInfo 文件循环：先选 ID，再解码一次并更新该帧的全部公式。|3|
-|[chronaxis.fast.cli](chronaxis.fast.cli.md)|fast单会话及独立批量命令的JSON响应；静态命令不读取报文文件。|2|
+|[chronaxis.fast.cli](chronaxis.fast.cli.md)|fast单会话及独立批量命令的JSON响应；静态命令不读取报文文件。|5|
 |[chronaxis.fast.compute](chronaxis.fast.compute.md)|把单帧数值公式准备成直接读取解码字典的函数，按原始到达顺序累计。|20|
-|[chronaxis.fast.config](chronaxis.fast.config.md)|把一个CAN来源编译成fast会话，共用Chronaxis的单位、类型与来源位置规则。|8|
+|[chronaxis.fast.config](chronaxis.fast.config.md)|把一个CAN来源编译成fast会话，共用Chronaxis的单位、类型与来源位置规则。|11|
 |[chronaxis.fast.run](chronaxis.fast.run.md)|准备和执行单会话同帧累计，仅在全部输入、累计和资源关闭成功后发布结果。|2|
 |[chronaxis.fast.session](chronaxis.fast.session.md)|一个fast会话的多文件调度和最终累计。|30|
 |[chronaxis.fast.session_worker](chronaxis.fast.session_worker.md)|可复用文件worker：流式求贡献，获得父进程许可后直传或直接写暂存。|1|
 |[chronaxis.fast.stream](chronaxis.fast.stream.md)|流式读取单文件并产出当前帧贡献，不维护跨帧信号或最终累计。|8|
 |[chronaxis.fast.totals](chronaxis.fast.totals.md)|按独立文件模板的声明顺序汇总同一业务指标。只在请求 --total 时使用。|4|
 |[chronaxis.fast.worker](chronaxis.fast.worker.md)|在本工作进程内执行事先验证的参数，只上传本文件的少量结果。|3|
+|[chronaxis.input_overview](chronaxis.input_overview.md)|只读概览输入文件：写分析配置前看清报文、时间范围、DBC信号单位与取值范围。|12|
 |[chronaxis.legacy](chronaxis.legacy.md)|公开旧CAN记录，以及按需加载的记录仓、逐次模型与贡献累计原语。|1|
 |[chronaxis.legacy.batch_read](chronaxis.legacy.batch_read.md)|在共享预算内按批取得BLF解码结果，按配置保留观测时间与所需原始记录。|13|
 |[chronaxis.legacy.batch_validation](chronaxis.legacy.batch_validation.md)|校验批次中不再保存的原报文，避免为丢弃的数据建立完整解码记录副本。|3|
@@ -263,7 +265,7 @@
 |[chronaxis.planning.nodes](chronaxis.planning.nodes.md)|检查计算条件、窗口和指标配置，保存静态依赖与边界声明。|6|
 |[chronaxis.planning.plan](chronaxis.planning.plan.md)|把分析配置转换成经过静态检查的分析计划。|6|
 |[chronaxis.planning.preset_models](chronaxis.planning.preset_models.md)|定义预设配置及其角色要求。例如充电预设需要电流角色，角色可要求特定单位、方向或测量位置。展开后的规则、窗口和指标仍是普通分析配置，可以保存为JSON。|9|
-|[chronaxis.planning.process_execution](chronaxis.planning.process_execution.md)|静态检查单会话文件读取并行的支持范围，不打开日志或DBC。|2|
+|[chronaxis.planning.process_execution](chronaxis.planning.process_execution.md)|静态检查单会话文件读取并行的支持范围，不打开日志或DBC。|3|
 |[chronaxis.planning.record_execution](chronaxis.planning.record_execution.md)|声明新记录流当前可执行范围；静态报告与实际会话共用同一检查。|2|
 |[chronaxis.planning.reports](chronaxis.planning.reports.md)|解释已构建计划的声明检查结果、计算依赖和当前能力限制。|9|
 |[chronaxis.planning.sequences](chronaxis.planning.sequences.md)|检查请求/响应点事件配对的公开声明，不读取信号或执行配对。|4|
@@ -299,6 +301,7 @@
 |[chronaxis.results.readable_format](chronaxis.results.readable_format.md)|将已计算的时间、状态和质量格式化为可读文字，不改变计算结果。|4|
 |[chronaxis.results.result](chronaxis.results.result.md)|管理一次已完成的分析结果。游标逐行读取平坦摘要，write向新目录发布；close关闭读取资源，默认清理本次程序为本次运行创建的临时数据，原输入与已发布结果保留。|33|
 |[chronaxis.results.rows](chronaxis.results.rows.md)|为当前平坦结果确定所属表和稳定排序键，不构造额外结果包装。|2|
+|[chronaxis.results.run_preview](chronaxis.results.run_preview.md)|运行结束时给命令行摘要的结果预览：本次文件的绝对路径、导出位置和结果表前若干行。|5|
 |[chronaxis.results.signal_exports](chronaxis.results.signal_exports.md)|将指定信号的已解码历史写为原始采样及可选连续量网格CSV长表。|12|
 |[chronaxis.results.signal_grid](chronaxis.results.signal_grid.md)|把明确选中的连续信号整理为等间隔记录：实测点保留，可靠相邻点之间线性估计，其余位置输出缺失原因。分析规则不会使用这些估计值。|12|
 |[chronaxis.results.spool](chronaxis.results.spool.md)|把结果行先写到专用临时目录，内存中只保留有限缓冲；写入结束后按稳定顺序合并各部分。之后可顺序读取并发布结果。写入或关闭失败时保留错误和清理所需资源，避免把不完整文件当作完成结果。|18|
@@ -308,7 +311,7 @@
 |[chronaxis.runner](chronaxis.runner.md)|这是大多数应用只需要调用的执行入口。先用load_analysis_plan读取配置，再用AnalysisRunner.validate检查声明、AnalysisRunner.explain查看将用哪些信号，最后AnalysisRunner.run实际读取数据并计算。run返回的AnalysisResult可逐行读取，也可write到可复用的结果目录；用with语句保证文件和游标及时关闭。|7|
 |[chronaxis.sources](chronaxis.sources.md)|按需公开来源适配器和批次模型；读取 BLF 不加载无关的数组后端。|1|
 |[chronaxis.sources.asc](chronaxis.sources.asc.md)|按明确指定的ASC版本逐行读取原始CAN报文，保留文件位置与原时间；格式错误立即报告，不自动切换解析器。公共can_asc入口使用本读取器。|26|
-|[chronaxis.sources.blf](chronaxis.sources.blf.md)|为普通分析与高性能积分器共用既有python-can BLFReader；不重新实现BLF格式解析。|11|
+|[chronaxis.sources.blf](chronaxis.sources.blf.md)|为普通分析与高性能积分器共用既有python-can BLFReader；不重新实现BLF格式解析。|15|
 |[chronaxis.sources.can_spec](chronaxis.sources.can_spec.md)|声明有序BLF来源，并保存解码样本的完整CAN定位。|8|
 |[chronaxis.sources.can_updates](chronaxis.sources.can_updates.md)|把三种原始报文入口的必要值交付给同一个逐消息计算模型。|10|
 |[chronaxis.sources.csv_spec](chronaxis.sources.csv_spec.md)|声明独立已解码信号表的格式，并保存每个CSV样本的位置。|4|
@@ -833,6 +836,7 @@
 |[`chronaxis.core.numeric_numpy.NumericArray`](chronaxis.core.numeric_numpy.md#api-NumericArray)|class|
 |[`chronaxis.core.numeric_numpy.NumericArray.take`](chronaxis.core.numeric_numpy.md#api-NumericArray-take)|function|
 |[`chronaxis.core.numeric_numpy.NumericArray.__post_init__`](chronaxis.core.numeric_numpy.md#api-NumericArray-__post_init__)|function|
+|[`chronaxis.core.numeric_numpy._array_from_checked_parts`](chronaxis.core.numeric_numpy.md#api-_array_from_checked_parts)|function|
 |[`chronaxis.core.numeric_numpy._output`](chronaxis.core.numeric_numpy.md#api-_output)|function|
 |[`chronaxis.core.numeric_numpy._magnitude`](chronaxis.core.numeric_numpy.md#api-_magnitude)|function|
 |[`chronaxis.core.numeric_numpy._from_magnitude`](chronaxis.core.numeric_numpy.md#api-_from_magnitude)|function|
@@ -1327,8 +1331,10 @@
 |[`chronaxis.execution.driver_expression.DriverExpression._point_evidence`](chronaxis.execution.driver_expression.md#api-DriverExpression-_point_evidence)|function|
 |[`chronaxis.execution.driver_expression.DriverExpression._output_deadline`](chronaxis.execution.driver_expression.md#api-DriverExpression-_output_deadline)|function|
 |[`chronaxis.execution.driver_expression.DriverExpression.evaluate`](chronaxis.execution.driver_expression.md#api-DriverExpression-evaluate)|function|
+|[`chronaxis.execution.driver_expression.DriverExpression._evaluate_group`](chronaxis.execution.driver_expression.md#api-DriverExpression-_evaluate_group)|function|
 |[`chronaxis.execution.driver_expression.DriverExpression.invalidated_at`](chronaxis.execution.driver_expression.md#api-DriverExpression-invalidated_at)|function|
 |[`chronaxis.execution.driver_expression.DriverExpression.evaluate_at`](chronaxis.execution.driver_expression.md#api-DriverExpression-evaluate_at)|function|
+|[`chronaxis.execution.driver_expression.DriverExpression.evaluate_point_right`](chronaxis.execution.driver_expression.md#api-DriverExpression-evaluate_point_right)|function|
 |[`chronaxis.execution.driver_expression.DriverExpression.close`](chronaxis.execution.driver_expression.md#api-DriverExpression-close)|function|
 |[`chronaxis.execution.file_group_points.DeferredPointError`](chronaxis.execution.file_group_points.md#api-DeferredPointError)|class|
 |[`chronaxis.execution.file_group_points.file_points_minimum_cost`](chronaxis.execution.file_group_points.md#api-file_points_minimum_cost)|function|
@@ -1582,6 +1588,7 @@
 |[`chronaxis.execution.parallel_point_session.ParallelPointSession.execute`](chronaxis.execution.parallel_point_session.md#api-ParallelPointSession-execute)|function|
 |[`chronaxis.execution.parallel_point_session.ParallelPointSession.worker_process_count`](chronaxis.execution.parallel_point_session.md#api-ParallelPointSession-worker_process_count)|function|
 |[`chronaxis.execution.parallel_point_session.ParallelPointSession.close`](chronaxis.execution.parallel_point_session.md#api-ParallelPointSession-close)|function|
+|[`chronaxis.execution.raw_signal_groups._reference_scalar`](chronaxis.execution.raw_signal_groups.md#api-_reference_scalar)|function|
 |[`chronaxis.execution.raw_signal_groups.RawSignalGroups`](chronaxis.execution.raw_signal_groups.md#api-RawSignalGroups)|class|
 |[`chronaxis.execution.raw_signal_groups.RawSignalGroups.__init__`](chronaxis.execution.raw_signal_groups.md#api-RawSignalGroups-__init__)|function|
 |[`chronaxis.execution.raw_signal_groups.RawSignalGroups._require_open`](chronaxis.execution.raw_signal_groups.md#api-RawSignalGroups-_require_open)|function|
@@ -1661,6 +1668,9 @@
 |[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline.begin`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-begin)|function|
 |[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline._snapshot`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-_snapshot)|function|
 |[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline._commit`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-_commit)|function|
+|[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline._must_flush`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-_must_flush)|function|
+|[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline._flush_ticks`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-_flush_ticks)|function|
+|[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline._note_ticks`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-_note_ticks)|function|
 |[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline._drain_before`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-_drain_before)|function|
 |[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline.before_group`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-before_group)|function|
 |[`chronaxis.execution.record_rule_timeline.RecordRuleTimeline.after_group`](chronaxis.execution.record_rule_timeline.md#api-RecordRuleTimeline-after_group)|function|
@@ -1851,6 +1861,11 @@
 |[`chronaxis.execution.same_frame_integrals._compile_float_program.binary`](chronaxis.execution.same_frame_integrals.md#api-_compile_float_program-binary)|function|
 |[`chronaxis.execution.same_frame_integrals._compile_float_program.unary`](chronaxis.execution.same_frame_integrals.md#api-_compile_float_program-unary)|function|
 |[`chronaxis.execution.same_frame_integrals._compile_float_program.affine`](chronaxis.execution.same_frame_integrals.md#api-_compile_float_program-affine)|function|
+|[`chronaxis.execution.same_frame_integrals._compile_bool_program`](chronaxis.execution.same_frame_integrals.md#api-_compile_bool_program)|function|
+|[`chronaxis.execution.same_frame_integrals._compile_bool_program.comparison`](chronaxis.execution.same_frame_integrals.md#api-_compile_bool_program-comparison)|function|
+|[`chronaxis.execution.same_frame_integrals._compile_bool_program.negation`](chronaxis.execution.same_frame_integrals.md#api-_compile_bool_program-negation)|function|
+|[`chronaxis.execution.same_frame_integrals._compile_bool_program.logic`](chronaxis.execution.same_frame_integrals.md#api-_compile_bool_program-logic)|function|
+|[`chronaxis.execution.same_frame_integrals.compile_point_program`](chronaxis.execution.same_frame_integrals.md#api-compile_point_program)|function|
 |[`chronaxis.execution.same_frame_integrals._float_normalizer`](chronaxis.execution.same_frame_integrals.md#api-_float_normalizer)|function|
 |[`chronaxis.execution.same_frame_integrals._float_normalizer.slow`](chronaxis.execution.same_frame_integrals.md#api-_float_normalizer-slow)|function|
 |[`chronaxis.execution.same_frame_integrals._float_normalizer.normalize`](chronaxis.execution.same_frame_integrals.md#api-_float_normalizer-normalize)|function|
@@ -1873,6 +1888,24 @@
 |[`chronaxis.execution.same_frame_integrals.SameFrameIntegrals._flush`](chronaxis.execution.same_frame_integrals.md#api-SameFrameIntegrals-_flush)|function|
 |[`chronaxis.execution.same_frame_integrals.SameFrameIntegrals.finish`](chronaxis.execution.same_frame_integrals.md#api-SameFrameIntegrals-finish)|function|
 |[`chronaxis.execution.same_frame_integrals.SameFrameIntegrals.close`](chronaxis.execution.same_frame_integrals.md#api-SameFrameIntegrals-close)|function|
+|[`chronaxis.execution.serial_time_order.serial_time_order`](chronaxis.execution.serial_time_order.md#api-serial_time_order)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead)|class|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.__init__`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-__init__)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.closed`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-closed)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.exhausted`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-exhausted)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.worker_process_count`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-worker_process_count)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.metadata`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-metadata)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead._file_facts`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-_file_facts)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.count`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-count)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.decode_calls`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-decode_calls)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.first_ns`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-first_ns)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.last_ns`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-last_ns)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead._wrapped`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-_wrapped)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.prepare_metadata`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-prepare_metadata)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead._push`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-_push)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.__iter__`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-__iter__)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.__next__`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-__next__)|function|
+|[`chronaxis.execution.serial_time_order.SerialTimeOrderDecodeRead.close`](chronaxis.execution.serial_time_order.md#api-SerialTimeOrderDecodeRead-close)|function|
 |[`chronaxis.execution.signal_validity.resolve_signal_validity`](chronaxis.execution.signal_validity.md#api-resolve_signal_validity)|function|
 |[`chronaxis.execution.state.CommittedUpdates`](chronaxis.execution.state.md#api-CommittedUpdates)|class|
 |[`chronaxis.execution.state.CommittedUpdates.__post_init__`](chronaxis.execution.state.md#api-CommittedUpdates-__post_init__)|function|
@@ -2032,6 +2065,7 @@
 |[`chronaxis.fast.baseline.main`](chronaxis.fast.baseline.md#api-main)|function|
 |[`chronaxis.fast.batch.prepare_batch`](chronaxis.fast.batch.md#api-prepare_batch)|function|
 |[`chronaxis.fast.batch.run_batch`](chronaxis.fast.batch.md#api-run_batch)|function|
+|[`chronaxis.fast.batch._run_batch`](chronaxis.fast.batch.md#api-_run_batch)|function|
 |[`chronaxis.fast.blocks.encode`](chronaxis.fast.blocks.md#api-encode)|function|
 |[`chronaxis.fast.blocks.decode`](chronaxis.fast.blocks.md#api-decode)|function|
 |[`chronaxis.fast.blocks.batches`](chronaxis.fast.blocks.md#api-batches)|function|
@@ -2039,6 +2073,9 @@
 |[`chronaxis.fast.can_io._prepare`](chronaxis.fast.can_io.md#api-_prepare)|function|
 |[`chronaxis.fast.can_io.run_one`](chronaxis.fast.can_io.md#api-run_one)|function|
 |[`chronaxis.fast.cli.execute`](chronaxis.fast.cli.md#api-execute)|function|
+|[`chronaxis.fast.cli._published`](chronaxis.fast.cli.md#api-_published)|function|
+|[`chronaxis.fast.cli._plain_row`](chronaxis.fast.cli.md#api-_plain_row)|function|
+|[`chronaxis.fast.cli._job_summaries`](chronaxis.fast.cli.md#api-_job_summaries)|function|
 |[`chronaxis.fast.cli._batch`](chronaxis.fast.cli.md#api-_batch)|function|
 |[`chronaxis.fast.compute._float`](chronaxis.fast.compute.md#api-_float)|function|
 |[`chronaxis.fast.compute._typed`](chronaxis.fast.compute.md#api-_typed)|function|
@@ -2060,7 +2097,10 @@
 |[`chronaxis.fast.compute.prepare_metric`](chronaxis.fast.compute.md#api-prepare_metric)|function|
 |[`chronaxis.fast.compute._prepare_program_metric`](chronaxis.fast.compute.md#api-_prepare_program_metric)|function|
 |[`chronaxis.fast.compute._check_program_spec`](chronaxis.fast.compute.md#api-_check_program_spec)|function|
+|[`chronaxis.fast.config._FastFix`](chronaxis.fast.config.md#api-_FastFix)|class|
+|[`chronaxis.fast.config._FastFix.__init__`](chronaxis.fast.config.md#api-_FastFix-__init__)|function|
 |[`chronaxis.fast.config._unsupported`](chronaxis.fast.config.md#api-_unsupported)|function|
+|[`chronaxis.fast.config._unit_fix`](chronaxis.fast.config.md#api-_unit_fix)|function|
 |[`chronaxis.fast.config._capabilities`](chronaxis.fast.config.md#api-_capabilities)|function|
 |[`chronaxis.fast.config._source`](chronaxis.fast.config.md#api-_source)|function|
 |[`chronaxis.fast.config._flag`](chronaxis.fast.config.md#api-_flag)|function|
@@ -2116,6 +2156,18 @@
 |[`chronaxis.fast.worker._run_file`](chronaxis.fast.worker.md#api-_run_file)|function|
 |[`chronaxis.fast.worker._dbc_digest`](chronaxis.fast.worker.md#api-_dbc_digest)|function|
 |[`chronaxis.fast.worker.file_response`](chronaxis.fast.worker.md#api-file_response)|function|
+|[`chronaxis.input_overview._local_text`](chronaxis.input_overview.md#api-_local_text)|function|
+|[`chronaxis.input_overview._milliseconds`](chronaxis.input_overview.md#api-_milliseconds)|function|
+|[`chronaxis.input_overview.parse_dbc_options`](chronaxis.input_overview.md#api-parse_dbc_options)|function|
+|[`chronaxis.input_overview._MessageStats`](chronaxis.input_overview.md#api-_MessageStats)|class|
+|[`chronaxis.input_overview._MessageStats.__init__`](chronaxis.input_overview.md#api-_MessageStats-__init__)|function|
+|[`chronaxis.input_overview._MessageStats.add`](chronaxis.input_overview.md#api-_MessageStats-add)|function|
+|[`chronaxis.input_overview._MessageStats.decoded`](chronaxis.input_overview.md#api-_MessageStats-decoded)|function|
+|[`chronaxis.input_overview._decoder_index`](chronaxis.input_overview.md#api-_decoder_index)|function|
+|[`chronaxis.input_overview.overview_can`](chronaxis.input_overview.md#api-overview_can)|function|
+|[`chronaxis.input_overview.overview_csv`](chronaxis.input_overview.md#api-overview_csv)|function|
+|[`chronaxis.input_overview.overview`](chronaxis.input_overview.md#api-overview)|function|
+|[`chronaxis.input_overview.overview_text`](chronaxis.input_overview.md#api-overview_text)|function|
 |[`chronaxis.legacy.__getattr__`](chronaxis.legacy.md#api-__getattr__)|function|
 |[`chronaxis.legacy.batch_read.LegacyCANBatchRead`](chronaxis.legacy.batch_read.md#api-LegacyCANBatchRead)|class|
 |[`chronaxis.legacy.batch_read.LegacyCANBatchRead.__init__`](chronaxis.legacy.batch_read.md#api-LegacyCANBatchRead-__init__)|function|
@@ -2493,6 +2545,7 @@
 |[`chronaxis.planning.preset_models.PlanFragment`](chronaxis.planning.preset_models.md#api-PlanFragment)|class|
 |[`chronaxis.planning.preset_models.PlanFragment.to_dict`](chronaxis.planning.preset_models.md#api-PlanFragment-to_dict)|function|
 |[`chronaxis.planning.process_execution.process_execution_errors`](chronaxis.planning.process_execution.md#api-process_execution_errors)|function|
+|[`chronaxis.planning.process_execution._point_workers`](chronaxis.planning.process_execution.md#api-_point_workers)|function|
 |[`chronaxis.planning.process_execution.source_execution_facts`](chronaxis.planning.process_execution.md#api-source_execution_facts)|function|
 |[`chronaxis.planning.record_execution.is_event_duration`](chronaxis.planning.record_execution.md#api-is_event_duration)|function|
 |[`chronaxis.planning.record_execution.record_execution_errors`](chronaxis.planning.record_execution.md#api-record_execution_errors)|function|
@@ -2795,6 +2848,11 @@
 |[`chronaxis.results.result.AnalysisResult.__exit__`](chronaxis.results.result.md#api-AnalysisResult-__exit__)|function|
 |[`chronaxis.results.rows.row_table`](chronaxis.results.rows.md#api-row_table)|function|
 |[`chronaxis.results.rows.row_sort_key`](chronaxis.results.rows.md#api-row_sort_key)|function|
+|[`chronaxis.results.run_preview.published_files`](chronaxis.results.run_preview.md#api-published_files)|function|
+|[`chronaxis.results.run_preview.export_entries`](chronaxis.results.run_preview.md#api-export_entries)|function|
+|[`chronaxis.results.run_preview._plain`](chronaxis.results.run_preview.md#api-_plain)|function|
+|[`chronaxis.results.run_preview._row`](chronaxis.results.run_preview.md#api-_row)|function|
+|[`chronaxis.results.run_preview.table_preview`](chronaxis.results.run_preview.md#api-table_preview)|function|
 |[`chronaxis.results.signal_exports.SignalCSVExportSpec`](chronaxis.results.signal_exports.md#api-SignalCSVExportSpec)|class|
 |[`chronaxis.results.signal_exports.SignalCSVExportSpec.__post_init__`](chronaxis.results.signal_exports.md#api-SignalCSVExportSpec-__post_init__)|function|
 |[`chronaxis.results.signal_exports._csv_bytes`](chronaxis.results.signal_exports.md#api-_csv_bytes)|function|
@@ -2910,6 +2968,10 @@
 |[`chronaxis.sources.blf.BLFRead._configure_clock`](chronaxis.sources.blf.md#api-BLFRead-_configure_clock)|function|
 |[`chronaxis.sources.blf.BLFRead._boundary_error`](chronaxis.sources.blf.md#api-BLFRead-_boundary_error)|function|
 |[`chronaxis.sources.blf.BLFRead.closed`](chronaxis.sources.blf.md#api-BLFRead-closed)|function|
+|[`chronaxis.sources.blf.BLFRead._mapped`](chronaxis.sources.blf.md#api-BLFRead-_mapped)|function|
+|[`chronaxis.sources.blf.BLFRead.first_ns`](chronaxis.sources.blf.md#api-BLFRead-first_ns)|function|
+|[`chronaxis.sources.blf.BLFRead.last_ns`](chronaxis.sources.blf.md#api-BLFRead-last_ns)|function|
+|[`chronaxis.sources.blf.BLFRead.last_order_ns`](chronaxis.sources.blf.md#api-BLFRead-last_order_ns)|function|
 |[`chronaxis.sources.blf.BLFRead.__iter__`](chronaxis.sources.blf.md#api-BLFRead-__iter__)|function|
 |[`chronaxis.sources.blf.BLFRead.__next__`](chronaxis.sources.blf.md#api-BLFRead-__next__)|function|
 |[`chronaxis.sources.blf.BLFRead.close`](chronaxis.sources.blf.md#api-BLFRead-close)|function|

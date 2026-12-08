@@ -7,11 +7,31 @@ Give the AI this README and the [documentation version](../../Current/documentat
 
 ## Start here: steps and rules you must follow
 
-**Steps.** In an installed environment:
+**Steps: confirm with the user in this order.** Anything the user has already stated in the request (file paths, DBC, signal names, conditions, formula, units, whether results are wanted) counts as confirmed and is not asked again. At each step ask only about what is still missing and would change the result, and ask all questions of a step at once.
 
-1. Find the task: `$guide = Split-Path (python -m chronaxis guide)`, then run `python "$guide/lookup.py" --language en task <keyword>` (for example "condition", "message", "continuous", "batch", or "export"). Open the complete `example` configuration it returns and adapt it; if the record has `references`, read them first.
-2. Write and check the configuration: `python -m chronaxis validate config.yaml --format json`. Errors give the field location and a fix hint; change only what the error points to.
-3. Run: `python -m chronaxis run config.yaml --output result-directory`, then check the results as described under "Reading results".
+1. **Confirm the input files.** Ask for the paths of the log files or folder and of the DBC, and whether several logs belong to one continuous recording. Use only the files the user names; do not search the user's computer for logs or DBC files. If the user asks you to find them, list the candidates for the user to choose from; do not pick one yourself from file contents.
+2. **Confirm signals from the DBC.** Look up candidate signals in the confirmed DBC: `$guide = Split-Path (python -m chronaxis guide)`, then `python "$guide/lookup.py" --language en dbc file.dbc --match keyword` (repeat `--match`, for example `Cur`, `Vol`, `SOC`, `Sta`). It reads only the DBC and lists message ID, signal name, unit, scaling, value table (raw code, decoded value and text), comment and cycle time. Put the candidates in a table for the user to confirm. Ask about facts the DBC does not give but that change the result, such as which current direction means charging, what each state code means, or which of two SOC signals to use.
+3. **Confirm how to calculate.** In one table give the condition, the expression (including its sign), the result unit, the integration start (`selection_origin`), whether boundaries are inclusive, and how invalid codes or expired signals are handled, and ask the user to confirm. To exclude codes the value table marks as Invalid, Reserved or similar, prefer writing the valid range after conversion as the signal's `valid_range` (for example `[-600, 600]` when the current is valid up to 600 A); alternatively list the decoded `value` given by the `dbc` query in `invalid_values`. Do not write the raw code (such as 16383): the program compares decoded values, so a raw code never matches.
+4. **Write the configuration and check it.** Find the task with `python "$guide/lookup.py" --language en task <keyword>` (for example "condition", "message", "continuous", "batch", or "export"); when nothing matches, it lists every task ID and its purpose. Get the task card with `python "$guide/lookup.py" --language en card <task ID>`: in one call it gives the facts to confirm first, when the task applies and when it does not, the complete example configuration, and an outline of the related fields (one line each: position, type, required, default, allowed values and description). Rewrite the example, changing only the fields this task needs and keeping the rest as in the example or at their defaults (see "Which fields to change" below); other forms of a field are shown by `python "$guide/lookup.py" --language en outline <topic> --branch <form>`. Check with `python -m chronaxis validate config.yaml --format json` and change only what the diagnostics name (the `hint` often contains a setting you can copy); use `explain` to see dependencies and budgets. Neither command reads log contents. Give the configuration and the check result to the user. **If the user asked only for a configuration, stop here without running it.**
+5. **Run only after the user agrees.** Run `python -m chronaxis run config.yaml --output result-directory` (`fast run` for fast) only when the user asks for results or agrees after seeing the configuration, and run it once. If it fails, tell the user the diagnostics and the change you intend to make; change and run again only after the user agrees. Report as described under "Reading results".
+
+When the request already names the files, DBC, signals and conditions and asks for results, steps 1–3 are satisfied; go straight to steps 4 and 5.
+
+**What not to do.**
+
+- Do not read or scan log contents to decide the configuration: do not pick a DBC by message-ID coverage, infer state meanings, current direction or the SOC signal from values or signs, choose or drop files from the data, or read first-frame times to write `start` or `offset`. `python -m chronaxis inspect` reads logs; use it only when the user asks or agrees, to check something (for example that the files contain the needed messages, or that their times are continuous), report the result truthfully, and do not change the calculation on your own because of it.
+- Do not run trial runs, sample runs or repeated runs without the user's agreement, and do not leave intermediate files or debug logs in the user's data folders.
+- Do not list the guide directory recursively, print `tasks.json` whole or parse `schemas/*.json` directly: the full validation schemas are large and slow to read, and `task`, `card`, `outline` and `dbc` give what you need. In the installed guide directory, `README.md` is the Chinese guide and `en/README.md` this one; `workflow.md` is the requirement checklist, `semantics.md` explains time and result semantics, `examples/` holds complete examples, `topics/` the topic pages, `api/` the Python interface pages, `tasks.json` and `fields/` are indexes that `lookup.py` queries, and `schemas/` holds the full validation schemas the program uses.
+
+**Which fields to change.**
+
+|Kind|Fields|What to do|
+|---|---|---|
+|Decided by the user|logs and DBC, file range, signals, conditions, thresholds, comparisons, durations, integration start, expression (including sign), result unit, handling of invalid codes|Fill them in after steps 1–3; ask when something is missing.|
+|Changed only at the user's request|`time_type`, `time.timezone`|When the user wants results as calendar times (for example Beijing time), use `absolute` and the time zone the user states; otherwise keep the default `relative`.|
+|Keep the default; do not write|`start` and `offset` on file entries, `file_merge`, `memory_budget_bytes`, `spool_quota_bytes`, `backend`|The defaults join the volumes of one recording correctly; do not add or enlarge them "to be safe", for speed, or to get past an error.|
+|Change after a diagnostic or the user's explanation, with agreement|`file_merge: time_order`, `offset` for ASC volumes, `start` for a file with a wrong date, budget fields|Only when a validate or run diagnostic suggests it, or the user says a file's date is wrong: tell the user the reason and the intended change, and change it after the user agrees.|
+|Does not affect results|`execution.process_count`|Keep the value from the task card example; do not change it for data size or machine. Explain it when the user asks for more speed.|
 
 **Rules you must follow.**
 
@@ -21,13 +41,16 @@ Give the AI this README and the [documentation version](../../Current/documentat
 
 **Time and dates.**
 
-- The default is `relative`: time counts from each file's recording start. Several dated volumes of one recording that each start at 0 fail with a time-goes-backwards error (the message text is Chinese, 时间回退), and the error suggests an `offset` computed from the dates. Write it on the matching file entry, for example `paths: [a.asc, {path: b.asc, offset: 150s}]`, or use `absolute`.
+- The default `relative` handles several volumes of one recording; usually no `offset` or `start` is needed:
+  - BLF: reading keeps the date and time from each file header, so the volumes join by their headers. Do not add `offset` to BLF volumes; it would shift the times a second time, and events that cross files would be split into one per file.
+  - ASC: each volume counts from 0 at its own `date` line, so later volumes fail with a time-goes-backwards error (the message text is Chinese, 时间回退) that suggests an `offset` computed from the dates. Write it on that file entry, for example `paths: [a.asc, {path: b.asc, offset: 150s}]`, or use `absolute`.
+- When file headers or date lines are only exact to the second or millisecond, a volume may begin slightly before the previous one ends and fail with 时间回退. Follow the error and use `file_merge: time_order`; do not cover the gap with `start` or `offset`, which move the times of every message in the file.
 - With `time_type: absolute`, ASC date lines and BLF headers are local time without a time zone, so `time.timezone` is required (for example `'+08:00'`). Times in the result tables are UTC seconds since 1970; convert them to local time when the user asks for it.
-- If a file has no date or a wrong one, write `start` on its file entry. Raw-frame exports write back the original recording date and time; do not set `capture_date` when the source is dated.
+- Write `start` on a file entry only when the file has no date, or the user confirms its date is wrong (for example a logger wrote an afternoon time as morning). Raw-frame exports write back the original recording date and time; do not set `capture_date` when the source is dated.
 
 **Reading results.**
 
-- Result file names carry this run's time suffix; find this run's files from the `manifest` in the JSON printed by the command.
+- Read the one JSON line printed by the command first: `files` holds the absolute paths of all files of this run, and `preview` gives the first 20 rows of each table (event `start_s`/`end_s`; calculation `value`/`unit`/`status`/`reason`, with `parent_id` matching the event's `event_id`). `fast run` returns `results`; `fast batch` returns each file's `jobs[].results` and, with `--total`, `totals`. Open the result tables in `files` only when `more` is true; do not list directories to find files.
 - A calculation that references a rule gives one row per event; for a total, add the rows and say that the total is their sum.
 - Check each item's status and explanation columns first. An empty value means there was nothing to compute; it is not 0, and having no events does not mean the energy is 0.
 
@@ -38,7 +61,7 @@ Run these PowerShell commands from your own working directory. They read the ins
 
 ```powershell
 $guide = Split-Path (python -m chronaxis guide)
-python "$guide/lookup.py" --language en task CONDITION_ENERGY
+python "$guide/lookup.py" --language en card CONDITION_ENERGY
 python "$guide/run_analysis.py" "$guide/examples/conditional-energy.yaml" result-energy
 ```
 
@@ -73,14 +96,14 @@ Select by calculation meaning, rather than matching only the word “energy”:
 <a id="一个从输入到结果的任务"></a>
 ## Choose execution workers
 
-For continuous volumes from one ASC/BLF source, add this block at the analysis root. If `execution` already exists, merge `process_count` into it instead of repeating the parent key:
+`execution.process_count` affects only speed, not results, and the software default is 1. Keep a limit of 4 when the task card example has it, and do not raise or lower it for data size or machine. When the user asks for more speed and the input is continuous volumes from one ASC/BLF source, you may suggest adding this block at the analysis root. If `execution` already exists, merge `process_count` into it instead of repeating the parent key:
 
 ```yaml
 execution:                     # Execution settings for this analysis
   process_count: 4             # File-worker limit 4; creation and count depend on inputs and merge mode
 ```
 
-In a general analysis, workers read and decode. For the continuous-session integrals described in [execution semantics](semantics.md), they also evaluate expressions and calculate areas within each file under `concatenate`, or group messages that share a timestamp under `time_order`; the main process handles cross-file state and accumulates the results in their original order. Other analyses keep their event and calculation state in the main process. High-performance integrator workers also evaluate same-frame contributions. Four is this manual's starting limit; the software default remains one. A single ASC using default concatenation reads in the current process, with ordinary `read_process_limit: 0`. Ordinary `time_order` uses one file child even at a configured limit of 1. Plan limits are not measured PIDs. Four is not optimal on every machine: more workers use more resources, so adjust it for your inputs.
+In a general analysis, workers read and decode. For the continuous-session integrals described in [execution semantics](semantics.md), they also evaluate expressions and calculate areas within each file under `concatenate`, or group messages that share a timestamp under `time_order`; the main process handles cross-file state and accumulates the results in their original order. Other analyses keep their event and calculation state in the main process. High-performance integrator workers also evaluate same-frame contributions. A single ASC using default concatenation reads in the current process, with ordinary `read_process_limit: 0`. At a limit of 1, `time_order` on pure BLF merges in memory in the current process, while `time_order` with ASC still uses one file child. Plan limits are not measured PIDs. Four is not optimal on every machine: more workers use more resources, so adjust it for your inputs.
 
 Independent trials use batch-root `process_count: 4` and `execution.process_count: 1` in each child plan to avoid nested file pools. A CSV, memory, multi-source or `decode_scope: all` plan currently sets the limit to 1 and reads in the current process. Independent trials can run in an outer batch; do not split a continuous session merely to obtain parallelism. Put Python execution under `if __name__ == "__main__":`; the supplied `run_analysis.py` already does this.
 
@@ -109,7 +132,7 @@ python ../run_analysis.py ../../Current/examples/conditional-energy.yaml result-
 This example reads two continuous ASC volumes and decodes state, current, and voltage with a DBC. It requires `state == 0x2 and current >= 10` for strictly more than 60 seconds, then integrates over the entire qualifying event. The first activity lasts exactly 60 seconds and is excluded. The second crosses the file boundary, covers `[61,122)` seconds, and gives `4000 × 61 / 3600000 = 0.06777777777777777 kWh`. Integration starts at condition onset by default, including the first 60 seconds. `confirmed_ns=121000000001` is the strict-duration confirmation time, not the integration start. Use task `CONDITION_ENERGY`; `CHARGE` is not a replacement when its current comparison differs.
 
 - Result files: the output directory can be reused; this publication uses a common timestamp suffix. Default `readable_csv` output places exact-second boundaries and `energy_kwh（kWh）` on the same row in `事件结果_<run timestamp>.csv` (event results). Check each metric's status and explanation. [View the actual teaching-example result table](../../Current/examples/results/conditional-energy-yaml/事件结果.csv).
-- Finding this run's files: read the manifest path returned by the CLI or API, then use its `outputs` list.
+- Finding this run's files: `files` in the CLI output lists the absolute paths of all files of this run; with the API, read the returned manifest path, then use its `outputs` list.
 - Interchange format: to consume original interchange tables linked by `parent_id`, explicitly select `outputs.tables: csv` or `jsonl`.
 - No events: CLI and manifest `analysis_outcome` distinguish no observation, unknown conditions, conditions not met, insufficient duration, and detected events. No event does not mean zero energy.
 
@@ -127,15 +150,15 @@ Cancellation of `fast.run` raises `InterruptedError`. A managed memory budget is
 
 ## Install Chronaxis and its default dependencies
 
-A normal installation includes the runtime dependencies for BLF, ASC, raw-message CSV, DBC decoding, decoded-signal CSV, and memory tasks. These Windows PowerShell commands create an environment and install 0.2.0, matching this guide, from PyPI:
+A normal installation includes the runtime dependencies for BLF, ASC, raw-message CSV, DBC decoding, decoded-signal CSV, and memory tasks. These Windows PowerShell commands create an environment and install 0.3.0, matching this guide, from PyPI:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.2.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.3.0"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-With the matching wheel, replace `"chronaxis==0.2.0"` with the wheel's actual path. With the matching source tree, run `.\.venv\Scripts\python.exe -m pip install .` from its root containing `pyproject.toml`.
+With the matching wheel, replace `"chronaxis==0.3.0"` with the wheel's actual path. With the matching source tree, run `.\.venv\Scripts\python.exe -m pip install .` from its root containing `pyproject.toml`.
 
 Use the same `.venv\Scripts\python.exe` for subsequent commands; activation is optional. Python 3.12 and 3.13 are allowed. Default CAN dependencies are `python-can==4.6.1`, `cantools>=39.4.3,<46` and `natsort==8.4.0`, constrained by the installed wheel metadata. NumPy requires `>=1.26.3,<2.6` on Python 3.12 and `>=2.1,<2.6` on Python 3.13; jsonschema requires `>=4.25.1,<4.27`. The source `requirements/` directory contains four exact Windows environment snapshots. Allowed ranges do not prove every intermediate or cross-combination was tested. Use the release or wheel requested by the user, and prepare dependency wheels for offline installation. Do not change signals, thresholds or the DBC to fix an installation error.
 

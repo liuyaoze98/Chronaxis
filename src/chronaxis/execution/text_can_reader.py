@@ -214,7 +214,10 @@ class TextCANObservationRead:
                 parallel_options = dict(emit_frame_ids=owner._emit_frame_ids,blf_time_scope=owner._blf_time_scope,serial_blf_policy=owner._serial_blf_policy,post_decode_frame_ids=owner._post_decode_frame_ids)
                 if owner._process_count > 1 or owner.spec.file_merge == 'time_order':
                     from .parallel_can_decode import ParallelCANDecodeRead
-                    factory = ParallelCANDecodeRead
+                    from .serial_time_order import SerialTimeOrderDecodeRead, serial_time_order
+                    # 纯BLF按时间归并且实际只用1个读取进程时，在当前进程内存归并，不起工作进程、不写暂存。
+                    factory = (SerialTimeOrderDecodeRead if serial_time_order(owner.spec.inputs,
+                               owner.spec.file_merge, owner._process_count) else ParallelCANDecodeRead)
                     parallel_options = dict(process_count=owner._process_count,work_dir=owner.work_dir,
                                             emit_frame_ids=owner._emit_frame_ids,blf_time_scope=owner._blf_time_scope)
                 self._decoder=factory(owner.spec,self._budget,

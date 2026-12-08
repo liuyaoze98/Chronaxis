@@ -54,7 +54,7 @@ natural_path_key(path)
 
 无主动异常；不访问文件系统。
 
-源码：[`src/chronaxis/planning/input_paths.py:21`](../../../src/chronaxis/planning/input_paths.py#L21)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:21`](../../../src/chronaxis/planning/input_paths.py#L21)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-expand_source_files"></a>
 ## `expand_source_files`
@@ -87,7 +87,7 @@ PlanValidationError表示缺项、空匹配、超限或不支持的start；
 
 仅目录/通配符声明枚举文件名；明确文件不stat、不读数据内容。
 
-源码：[`src/chronaxis/planning/input_paths.py:34`](../../../src/chronaxis/planning/input_paths.py#L34)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:34`](../../../src/chronaxis/planning/input_paths.py#L34)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-expand_input_paths"></a>
 ## `expand_input_paths`
@@ -114,7 +114,7 @@ Path元组。
 
 与expand_source_files一致；目录扫描只执行一次。
 
-源码：[`src/chronaxis/planning/input_paths.py:115`](../../../src/chronaxis/planning/input_paths.py#L115)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:115`](../../../src/chronaxis/planning/input_paths.py#L115)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-source_path_fields"></a>
 ## `source_path_fields`
@@ -140,4 +140,4 @@ source_path_fields(source, where='$.sources')
 
 PlanValidationError为错误结构。不扫描目录，不改变offset或其他元数据。
 
-源码：[`src/chronaxis/planning/input_paths.py:124`](../../../src/chronaxis/planning/input_paths.py#L124)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:124`](../../../src/chronaxis/planning/input_paths.py#L124)（行号对应 Chronaxis 0.3.0 源码）。

@@ -32,7 +32,11 @@ MAX_ASC_LINE_CHARS = 16384
 _HEX_DIGITS = re.compile(r'[0-9a-fA-F]+')
 _DEC_DIGITS = re.compile(r'[0-9]+')
 _TIMESTAMP = re.compile(r'\d+(?:\.\d+)?')
-_DLC_TEXT = frozenset('012345678')
+# 快速解析接受的经典帧DLC：单个十六进制字符，9–F按CAN标准表示8字节（BUG-ASC-001）。
+_FAST_DLC_TEXT = frozenset('0123456789abcdefABCDEF')
+# 标准统计尾的字段名与等号位置，与_repository_frame的检查相同。
+_STATISTICS_NAMES = ['Length', 'BitCount', 'ID']
+_STATISTICS_EQUALS = ['=', '=', '=']
 # BUG-TIME-012：方向按规范写Rx/Tx；部分转换工具（如CSVConvert）写成rx/tx或RX/TX。大小写不改变含义，
 # 快速路径直接接受这几种常见写法（值为是否接收），其他大小写组合交给原解析按不区分大小写处理。
 _FAST_DIRECTIONS = {'Rx': True, 'Tx': False, 'rx': True, 'tx': False, 'RX': True, 'TX': False}
@@ -318,13 +322,17 @@ def _frame(tokens, base, seconds):
         if not tail:
             raise ValueError('经典CAN数据帧缺少DLC')
         dlc_text, *payload = tail
-        code = length = _unsigned(dlc_text, base, 8, '经典CAN DLC')
+        # 经典数据帧的DLC 9–15按CAN标准表示8字节（BUG-ASC-001）：CANoe从BLF导出时会原样写出E、F等编码，
+        # 读取BLF同一帧时DLC保留原编码、数据8字节，这里一致。远程帧仍只接受0–8。
+        code = _unsigned(dlc_text, base, 15 if frame_type == 'd' else 8, '经典CAN DLC')
+        length = min(code, 8)
         fields['is_remote_frame'] = frame_type == 'r'
         if fields['is_remote_frame']:
             length = 0
     if len(payload) != length:
         raise ValueError('ASC实际载荷与声明长度不一致')
-    fields['dlc'] = code if fields['is_remote_frame'] else length
+    # 远程帧和经典帧记录原DLC编码（0–8时等于字节数）；CAN FD记录实际字节数。
+    fields['dlc'] = code if fields['is_remote_frame'] or not fd else length
     fields['data'] = bytes(_unsigned(item, base, 255, 'ASC载荷字节') for item in payload)
     return LegacyRawFrame(**fields), code
 
@@ -595,12 +603,14 @@ class ASCRead:
                             source, anchor)
 
     def _fast_data_line(self, line):
-        """解析hex/absolute头下的标准经典数据帧；结果与原_frame路径逐字段相同。
+        """解析hex/absolute头下的标准经典数据帧；结果与原_repository_frame/_frame路径逐字段相同。
 
         调用前参照日期已确定（首个计时行和新触发块首条事件由慢路径处理）。
+        接受经典DLC 0–F（9–F表示8字节，记录原编码）及行尾完整的标准统计尾
+        `Length = n BitCount = n ID = n`（PERF-ASC-01）。
         参数: line为已去空白、以数字开头的数据行。返回: RawCANRecord，或None表示
-            本行不完全符合快速条件（统计尾、FD、错误/远程帧、多余字段、超过9位小数秒、
-            非两位十六进制载荷等），由原解析器处理并报告原错误。
+            本行不完全符合快速条件（FD、错误/远程帧、不完整或不一致的统计尾、多余字段、
+            超过9位小数秒、非两位十六进制载荷等），由原解析器处理并报告原错误。
         异常: ValueError仅为时间回退（与原路径相同的消息和检查时机）。
         条件: 时间≤9位小数时纳秒换算无舍入，量化标志为False；所有范围与原_unsigned一致。
         """
@@ -615,10 +625,17 @@ class ASCRead:
         stamp, channel, identifier, direction, kind, dlc_text = tokens[:6]
         # 常见方向写法直接查表得到是否接收；查不到（其他大小写或非方向文字）时交原解析处理或报错。
         is_rx = _FAST_DIRECTIONS.get(direction)
-        if (kind != 'd' or is_rx is None or len(dlc_text) != 1 or dlc_text not in _DLC_TEXT
-                or len(tokens) != 6 + int(dlc_text)):
+        if kind != 'd' or is_rx is None or len(dlc_text) != 1 or dlc_text not in _FAST_DLC_TEXT:
             return None
-        payload = tokens[6:]
+        code = int(dlc_text, 16)
+        length = min(code, 8)
+        # 行尾可为空，或为完整的标准统计尾（9个字段）；其他数量交原解析报告原错误。
+        tail = tokens[6 + length:]
+        if tail and (len(tail) != 9 or tail[0::3] != _STATISTICS_NAMES or tail[1::3] != _STATISTICS_EQUALS):
+            return None
+        payload = tokens[6:6 + length]
+        if len(payload) != length:
+            return None
         if any(len(item) != 2 for item in payload):
             return None
         try:
@@ -636,6 +653,14 @@ class ASCRead:
         arbitration = int(identity, 16)
         if arbitration > (0x1fffffff if extended else 0x7ff):
             return None
+        if tail:
+            # 统计字段须为不超过64位的十进制非负整数，尾部ID须等于报文ID；否则交原解析报错。
+            numbers = tail[2::3]
+            if not all(_DEC_DIGITS.fullmatch(item) for item in numbers):
+                return None
+            values = [int(item, 10) for item in numbers]
+            if any(value > 0xffffffffffffffff for value in values) or values[2] != arbitration:
+                return None
         if not stamp.isascii() or not _TIMESTAMP.fullmatch(stamp):
             return None
         whole, _, fraction = stamp.partition('.')
@@ -646,8 +671,9 @@ class ASCRead:
         ns = source_ns + self.spec.offset_ns
         if not (INT64_MIN <= source_ns <= INT64_MAX and INT64_MIN <= ns <= INT64_MAX):
             return None
+        # 经典帧记录原DLC编码（0–8时等于字节数），与原_frame相同。
         frame = _raw_frame_from_validated_fields(ns / 10**9, arbitration, extended, False, False, channel_value - 1,
-                                                 len(data), data, False, is_rx, False, False)
+                                                 code, data, False, is_rx, False, False)
         # 有效行的时间检查结果与原“先查时间再查载荷”相同；选择模式仍只检查所选帧。
         if self._time_selector is None or self._time_selector(frame):
             if self._fast_last_ns is not None:
@@ -664,9 +690,9 @@ class ASCRead:
         # 导出时钟与分析基准只差一个整数；≤9位小数无舍入，直接相加即与慢路径逐位相同。
         if not self._retain_source_time:
             return _raw_record_from_validated_fields(frame, ns, self.spec.path, self.line_number, self.count,
-                stamp if self._retain_original else None, self.spec.parser_version, len(data), False)
+                stamp if self._retain_original else None, self.spec.parser_version, code, False)
         return _raw_record_from_validated_fields(frame, ns, self.spec.path, self.line_number, self.count,
-            stamp if self._retain_original else None, self.spec.parser_version, len(data), False,
+            stamp if self._retain_original else None, self.spec.parser_version, code, False,
             checked_add_ns(source_ns, self._export_delta), self._record_ns)
 
     def _check_order(self, exact):

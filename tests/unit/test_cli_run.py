@@ -220,7 +220,9 @@ class CLIRunTests(unittest.TestCase):
         self.assertEqual(completed.stderr, '')
         self.assertEqual(len(completed.stdout.strip().splitlines()), 1)
         value = json.loads(completed.stdout)
-        self.assertEqual(set(value), {'status', 'run_id', 'plan_identity', 'backend', 'output', 'manifest', 'row_counts', 'device_label', 'analysis_outcome'})
+        # AI-PROG-01/B1（2026-12-05 school liuyaoze）新增files与preview；原字段与含义不变。
+        self.assertEqual(set(value), {'status', 'run_id', 'plan_identity', 'backend', 'output', 'manifest', 'row_counts',
+                                      'device_label', 'analysis_outcome', 'files', 'preview'})
         self.assertEqual((value['status'], value['plan_identity'], value['backend'], value['device_label']),
             ('completed', plan.identity, backend, 'home'))
         self.assertEqual(value['output'], str(output))
@@ -236,6 +238,21 @@ class CLIRunTests(unittest.TestCase):
         self.assertEqual(value['analysis_outcome'], manifest['run']['analysis_outcome'])
         counts=value['analysis_outcome']['calculations']
         self.assertEqual(sum(counts[key] for key in ('complete','partial','indeterminate')),1)
+        # 文件列表是清单记录的本次输出加清单本身，均为绝对路径且已存在。
+        self.assertEqual(value['files'], [str(output / item['name']) for item in manifest['outputs']] + [value['manifest']])
+        self.assertTrue(all(Path(item).is_file() for item in value['files']))
+        # 预览与手算一致：活动[1,2)s、片段[0,3)s、积分2J；三表都只有一行。
+        preview = value['preview']
+        self.assertEqual(set(preview), {'events', 'segments', 'calculations'})
+        self.assertFalse(any(table['more'] for table in preview.values()))
+        event, = preview['events']['rows']
+        self.assertEqual((event['start_s'], event['end_s'], event['status']), ('1', '2', 'closed'))
+        segment, = preview['segments']['rows']
+        self.assertEqual((segment['start_s'], segment['end_s']), ('0', '3'))
+        calculation, = preview['calculations']['rows']
+        self.assertEqual((calculation['value'], calculation['unit']), (2.0, 'J'))
+        # 状态与同一摘要的结果计数一致（本夹具三种状态之一恰有1项）。
+        self.assertEqual(counts[calculation['status']], 1)
         return value, manifest
 
     def assert_cli_closed(self, facts):

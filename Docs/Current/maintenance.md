@@ -20,7 +20,7 @@ npm install --prefix Docs/Current/_build/tooling marked@17.0.5 highlight.js@11.1
 
 `.github/workflows/verify.yml`在push、pull_request或手动触发时，用Windows 2022与Python 3.12.4执行四组检查：core覆盖核心和配置，input覆盖输入、执行与导出，docs检查双语资料并实际构建HTML，install从sdist构建wheel后在检出目录外运行随包任务。工作流只有读取权限，不上传PyPI或部署网站；两个发布工作流仍手动运行。
 
-公开测试由`tools/run_ci_tests.py`自动发现，每个模块只归一组，新增未分类模块进入core。原有9个依赖内部资料的测试仍不随公开源码分发；JSON报告列出排除清单、失败及跳过原因，跳过不能当作已验证。文档组显式安装Node.js 24.22.1、marked 17.0.5和highlight.js 11.11.1；缺少工具或资料锁不一致都会失败，不自动重锁。
+公开测试由`tools/run_ci_tests.py`自动发现，每个模块只归一组，新增未分类模块进入core。原有9个依赖内部资料的测试仍不随公开源码分发；JSON报告列出排除清单、失败及跳过原因，跳过不能当作已验证。运行测试前，脚本把环境变量`CHRONAXIS_INTERNAL_CHECKS`设为1（已显式设置时保持原值），让程序内部算出的数值数组也逐值完整检查；正常运行不设置该变量，这类数组只检查结构。直接用`python -m unittest`运行单个测试模块时，可先自行设置该变量。文档组显式安装Node.js 24.22.1、marked 17.0.5和highlight.js 11.11.1；缺少工具或资料锁不一致都会失败，不自动重锁。
 
 在已安装`.[test]`及文档依赖、资料与锁已同步的干净公开源码中，可用下面的命令复核单组，将core换成input、docs或install可选择其他组：
 

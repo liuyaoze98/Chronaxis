@@ -280,6 +280,8 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                     hint='填写sources中已声明的name：'+', '.join(source_map))
             # memory行已在配置内可见时检查实际字段，不为CSV额外读表头。
             config = source_map[source].config
+            # 记录DBC是否因没有单位而补成unknown，只用于换算失败时给出具体修法（AI-PROG-01/B3）。
+            dbc_signal_without_unit = None
             if isinstance(config, (LegacyCANSpec,CANTextSpec)):
                 # 原CAN定位严格复用六字段模型；只保存规范键，不把点号原名变成DSL属性。
                 # 当前来源只有一个DBC通道；省略时继承，显式错误仍由原模型检查。
@@ -292,7 +294,11 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                 locator = model_at(field_from_dict, path + '.field', field_raw)
                 if locator.channel != config.channel:
                     raise PlanValidationError(path + '.field.channel', '信号通道必须与来源唯一DBC通道一致')
+                declared_input_unit = 'input_unit' in raw
                 raw = defaults.fill(raw,config,locator,path,config_version=config_version,need_code=raw['name'] in enum_codes)
+                # 用户未写输入单位且公共补全得到unknown，说明DBC未给单位；不改变补全结果本身。
+                if not declared_input_unit and raw.get('input_unit') == 'unknown':
+                    dbc_signal_without_unit = locator.signal
                 try:
                     # 规范定位也受CAN读取协议的有界JSON约束；生成失败仍归为当前位置的配置错误。
                     field = locator.key
@@ -329,6 +335,15 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             scale, offset = raw.get("scale", 1), raw.get("offset", 0)
             original_dtype = SignalDType(dtype)
             if "scale" not in raw and "offset" not in raw:
+                if dbc_signal_without_unit is not None and raw["unit"] != 'unknown':
+                    # DBC无单位却写了目标单位：推导必然失败。直接指出原因和输入单位写法，判定与原来相同。
+                    try:
+                        affine_conversion(raw["input_unit"], raw["unit"])
+                    except ValueError as error:
+                        raise PlanValidationError(path + ".conversion",
+                            f'DBC 没有给信号 {dbc_signal_without_unit} 单位，不能自动推导到 {raw["unit"]}',
+                            hint="无量纲信号（如方向、模式、计数）写 conversion: {input_unit: '1'}；"
+                                 "有物理单位时把 conversion.input_unit 写成解码值的单位，程序再换算到 unit") from error
                 scale, offset, _ = model_at(affine_conversion, path + ".conversion",
                     raw.get("input_unit", raw["unit"]), raw["unit"])
             dtype = model_at(converted_dtype, path + ".dtype", original_dtype, scale, offset).value

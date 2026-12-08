@@ -3,6 +3,9 @@
 只暂留一个完整条件组，等下一组或真实EOF确定其是否为末点。实际模式调度
 必要TTL和规则截止；记录周期模式只在选定驱动更新时增加等待量。输出直接
 交调用方结果消费者，输入/共享状态和结果仓不归本对象所有。
+调用方允许事件稍后交付时，单条件规则把已确定的条件点最多攒64个再一次推给
+检测器；条件进入或离开TRUE、遇到终点或检测器有待确认截止时立即推送，
+因此每组读到的确认截止与逐点推送相同，事件内容与次序不变。
 """
 
 from dataclasses import replace
@@ -16,20 +19,38 @@ from .history import _metadata_bytes
 from .record_alarm_duration import RecordAlarmDuration
 from .record_delta_condition import RecordDeltaCondition
 
+# 成批推送时最多暂存的条件点数。实测每批64点与4096点推送耗时相同，
+# 小批让检测器每次按批申请的工作区保持在几MB以内。
+_TICK_BATCH = 64
+# 暂存一个条件点的保守字节数，成批模式构造时按_TICK_BATCH一次预付。
+_TICK_BYTES = 4096
+
 
 class RecordRuleTimeline:
     """拥有规则表达式、检测器和一个待定条件组；原始组由父会话原子提交。"""
 
-    def __init__(self,plan,request,state,budget,step_ns,driver,observation_ends,consumer,step_consumer=None):
+    def __init__(self,plan,request,state,budget,step_ns,driver,observation_ends,consumer,step_consumer=None,*,batch_ticks=False):
         """建立有限声明，不读来源，也不把请求域当作已观测范围。
 
         参数: plan/request同计划规则、state共享最新值、budget共享预算、step_ns
             为None或周期，driver为所选别名，observation_ends借用EOF终点，consumer接事件。
+            batch_ticks为True表示调用方的事件消费者允许事件稍后交付（只写结果和事件指标），
+            此时单条件、按实际更新推进且没有防抖、报警、window_delta、序列的规则成批推送条件点。
         返回: 新owner。异常: 原构造错误附record_rule_cleanup_owner。
         """
+        if type(batch_ticks) is not bool:
+            raise TypeError('batch_ticks需要bool')
         self._plan,self._request,self._state,self._budget=plan,request,state,budget
         self._step,self._driver,self._ends,self._consumer=step_ns,driver,observation_ends,consumer
         self._step_consumer=step_consumer
+        # 只有逐点推送与成批推送产生相同事件、且事件晚交付不影响消费者时才成批。
+        self._batching=(batch_ticks and step_ns is None and step_consumer is None and request.stability is None
+                        and request.window_delta is None and request.start_end is None
+                        and len(request.expressions)==1)
+        # 已提交但尚未推给检测器的条件点，按时间顺序。
+        self._queue=[]
+        # 最后一个入队条件点的(右侧状态, 点状态)；初值与检测器起始的未知状态一致。
+        self._queue_states=(T.UNKNOWN,T.UNKNOWN)
         self._held_cost=self._fixed_cost=0
         self._expressions=[]
         self._detector=self._pending_owner=self._batch=None
@@ -55,7 +76,8 @@ class RecordRuleTimeline:
         self._full_domain=not plan.dataset.domain_explicit
         self._closed=self._closing=self._failed=self._finished=False
         try:
-            _reserve_owned_ram(self,131584+32*_metadata_bytes(request),'_fixed_cost')
+            _reserve_owned_ram(self,131584+32*_metadata_bytes(request)
+                               +(_TICK_BATCH*_TICK_BYTES if self._batching else 0),'_fixed_cost')
             for expression in request.expressions:
                 try:
                     owner=DriverExpression(expression,state,None,backend=plan.execution.backend,
@@ -94,6 +116,8 @@ class RecordRuleTimeline:
             return
         self._end=end_ns
         if self._detector is not None:
+            # 已暂存的条件点先按原终点推送，与逐点推送时的先后次序相同。
+            self._flush_ticks()
             self._detector.extend_observed_end(end_ns)
         if self._alarm is not None:
             self._alarm._window=self._plan.dataset.domain
@@ -139,9 +163,13 @@ class RecordRuleTimeline:
         selected=self._state.get(self._driver) if self._driver else None
         is_driver=actual and selected is not None and selected.time_ns==time_ns
         for expression in self._expressions:
-            evidence=self._required_aliases if expression._has_where else None
-            point,_=expression.evaluate_at(time_ns,continuous=False,unobserved=evidence)
-            right,deadline=expression.evaluate_at(time_ns,unobserved=evidence if not terminal else None)
+            if expression._has_where:
+                evidence=self._required_aliases
+                point,_=expression.evaluate_at(time_ns,continuous=False,unobserved=evidence)
+                right,deadline=expression.evaluate_at(time_ns,unobserved=evidence if not terminal else None)
+            else:
+                # 无where时两次查询都不收集缺项；点值与右侧值仅在来源恰在此刻结束时不同。
+                point,right,deadline=expression.evaluate_point_right(time_ns)
             if self._delta is not None:
                 point,right=self._delta.update(time_ns,point,right,deadline,driver=is_driver)
                 deadline=self._delta.next_deadline
@@ -175,8 +203,20 @@ class RecordRuleTimeline:
         self._next_expiry=min(deadlines) if deadlines else None
 
     def _commit(self):
-        """交付一个完整条件组和增量事件，消费失败不返回前缀。参数: 无。返回: None。异常: 原错。"""
+        """交付一个完整条件组和增量事件，消费失败不返回前缀。参数: 无。返回: None。异常: 原错。
+
+        成批模式只记账并入队；_must_flush判定需要时再整批推送。
+        """
         ticks,advance,driver=self._pending
+        if self._batching:
+            self._note_ticks(ticks)
+            tick=ticks[0]
+            previous,self._queue_states=self._queue_states,(tick.state,tick.point_state)
+            self._queue.append(tick)
+            if self._must_flush(tick,previous):
+                self._flush_ticks()
+            self._pending=None
+            return
         self._batch=self._detector.push((ticks[0],),None if len(ticks)==1 else (ticks[1],),
             advances=None if advance is None else (advance,))
         events=self._batch.events
@@ -185,21 +225,7 @@ class RecordRuleTimeline:
                 events=()
             elif events:
                 self._delta_emitted=True
-        # 真实末点可以说明当时条件，但EOF人为补出的UNKNOWN不算数据缺口。
-        tick=ticks[0]
-        truths=(tick.point_state,) if tick.terminal else (tick.state,tick.point_state)
-        self._seen_true |= T.TRUE in truths
-        if self._track_count:
-            for item in ticks:
-                self._count_quality |= item.diagnostic_quality & Q.ESTIMATED
-            for item in ticks:
-                if item.point_state == T.UNKNOWN:
-                    self._count_quality |= item.point_quality
-                if not item.terminal and item.state == T.UNKNOWN:
-                    self._count_quality |= item.quality
-        self._seen_false |= T.FALSE in truths
-        self._seen_unknown |= any(T.UNKNOWN in ((item.point_state,) if item.terminal
-                                  else (item.state,item.point_state)) for item in ticks)
+        self._note_ticks(ticks)
         self._event_count += len(events)
         primary=None
         try:
@@ -224,9 +250,76 @@ class RecordRuleTimeline:
                 primary.add_note('规则输出批清理失败：'+type(cleanup).__name__)
         self._pending=None
 
+    def _must_flush(self,tick: ConditionTick,previous: tuple) -> bool:
+        """判断刚入队的条件点之后是否必须推送整批。
+
+        参数:
+            tick (ConditionTick): 刚入队的条件点。
+            previous (tuple[Truth, Truth]): 入队前最后一个点的(右侧状态, 点状态)。
+        返回: bool。异常: 无。
+        依据: 父对象每组都读取检测器的确认截止。检测器只在条件进入或离开TRUE、遇到观测终点、
+            会话终点或真实未知时改变候选，因而改变截止；状态不变的点只会延续原候选。
+            所以遇到这些点、或检测器已有待确认截止时立即推送，其余点可以暂存，
+            暂存期间读到的截止与逐点推送时相同。
+        """
+        return (len(self._queue)>=_TICK_BATCH or tick.terminal or tick.observation_end or tick.actual_unknown
+                or (tick.state,tick.point_state)!=previous or self._detector.next_deadline_ns is not None)
+
+    def _flush_ticks(self) -> None:
+        """把暂存条件点按原顺序一次推给检测器，并交付期间产生的事件。
+
+        参数: 无。返回: None。异常: 检测器或事件消费者原错；批清理失败附在原错上。
+        """
+        if not self._queue:
+            return
+        ticks=tuple(self._queue)
+        self._queue.clear()
+        self._batch=self._detector.push(ticks)
+        events=self._batch.events
+        self._event_count += len(events)
+        primary=None
+        try:
+            for event in events:
+                self._consumer(event)
+        except BaseException as error:
+            primary=error
+            raise
+        finally:
+            event=ticks=None
+            try:
+                self._batch.close()
+                self._batch=None
+            except BaseException as cleanup:
+                if primary is None:
+                    raise
+                primary.add_note('规则输出批清理失败：'+type(cleanup).__name__)
+
+    def _note_ticks(self,ticks: tuple) -> None:
+        """更新本规则的条件概况与计数质量，不推进检测器。
+
+        参数:
+            ticks (tuple[ConditionTick, ...]): 本组的条件点，单条件规则只有一个。
+        返回: None。异常: 无。
+        """
+        # 真实末点可以说明当时条件，但EOF人为补出的UNKNOWN不算数据缺口。
+        tick=ticks[0]
+        truths=(tick.point_state,) if tick.terminal else (tick.state,tick.point_state)
+        self._seen_true |= T.TRUE in truths
+        if self._track_count:
+            for item in ticks:
+                self._count_quality |= item.diagnostic_quality & Q.ESTIMATED
+            for item in ticks:
+                if item.point_state == T.UNKNOWN:
+                    self._count_quality |= item.point_quality
+                if not item.terminal and item.state == T.UNKNOWN:
+                    self._count_quality |= item.quality
+        self._seen_false |= T.FALSE in truths
+        self._seen_unknown |= any(T.UNKNOWN in ((item.point_state,) if item.terminal
+                                  else (item.state,item.point_state)) for item in ticks)
+
     def _drain_before(self,time_ns):
         """只推进已经由后续观测证明存在的区间。参数: 下个实际边界。返回: None。异常: 原推进错。"""
-        if self._pending is None and self._detector._detector.last_time is None and self._start<time_ns:
+        if self._pending is None and self._detector._detector.last_time is None and not self._queue and self._start<time_ns:
             self._snapshot(self._start,False)
         while True:
             if self._pending is not None:
@@ -296,6 +389,8 @@ class RecordRuleTimeline:
             if end<self._start:
                 self._finished=True
                 return
+            # 暂存点先按原终点推送，再收紧终点，次序与逐点推送相同。
+            self._flush_ticks()
             self._detector.set_observed_end(end)
             self._end=end
             self._drain_before(end)
@@ -386,5 +481,6 @@ class RecordRuleTimeline:
             if owner is not None:
                 owner.close();self._expressions[index]=None
         self._pending=self._consumer=self._step_consumer=self._state=self._plan=self._ends=self._required_aliases=None
+        self._queue=[]
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost')
         self._closed=True

@@ -123,6 +123,10 @@ class LatestSignalState:
         # _held_cost记录本对象实际已付总额；与当前快照费用的差额是未提交事务。
         # 这项差额从当前快照推导，成功时只需安装一个快照指针，不再同步第二个标志。
         self._held_cost = 0
+        # 同一完整组内、同一表达式的驱动求值结果，供共用此状态的多个DriverExpression复用。
+        # 只保留当前revision的条目，revision变化即整体丢弃；条目只引用调用方本就持有的
+        # 结果对象，额外的字典槽由各DriverExpression构造时的固定申请覆盖。
+        self._expression_memo_revision, self._expression_memo = None, {}
         try:
             # 申请也在保护区；单线程账本可辨别操作成功但返回被取消的交接。
             _reserve_owned_ram(self, cost, '_fixed_cost')
@@ -404,6 +408,7 @@ class LatestSignalState:
             if released or self.budget.ram_bytes == before - cost:
                 self._closed = True
                 self._snapshot = self._definitions = self._labels = None
+                self._expression_memo_revision, self._expression_memo = None, {}
                 self._fixed_cost = self._held_cost = 0
 
 

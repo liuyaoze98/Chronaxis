@@ -64,7 +64,7 @@ chronaxis run analysis.yaml --output new-result
 
 ## 核对结果
 
-run 结束时终端会列出本次生成的结果文件（`result_files`），在 `new-result` 目录中打开其中的 `会话结果_<运行时间>.csv`。也可以直接看随册保存的[本例实际运行结果与逐列解释](example-results.md#analysis-yaml)，不必先安装程序才能知道输出长什么样。三项结果应为：
+run 结束时终端会列出本次生成的结果文件（`result_files`）及其绝对路径（`files`），`preview` 中直接给出三项计算结果的数值，详见[运行结束摘要](cli.md#运行结束摘要)。也可以在 `new-result` 目录中打开 `会话结果_<运行时间>.csv`。也可以直接看随册保存的[本例实际运行结果与逐列解释](example-results.md#analysis-yaml)，不必先安装程序才能知道输出长什么样。三项结果应为：
 
 |计算名|手工计算|结果|
 |---|---|---|

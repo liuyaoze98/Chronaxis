@@ -21,7 +21,7 @@
 |[`BatchRunner`](#api-BatchRunner)|通过有限spawn工作进程执行独立任务；同一任务的连续文件保持原顺序。|
 |[`BatchRunner.__init__`](#api-BatchRunner-__init__)|配置调度。|
 |[`BatchRunner.run`](#api-BatchRunner-run)|运行独立任务，原声明顺序返回报告。|
-|[`BatchRunner._run`](#api-BatchRunner-_run)|共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收汇总所需小行。|
+|[`BatchRunner._run`](#api-BatchRunner-_run)|共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收各文件结果小行。|
 
 <details><summary>导入与重导出来源（展开）</summary>
 
@@ -65,7 +65,7 @@ _new_root(value) -> Path
 
 返回类型：[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)。
 
-源码：[`src/chronaxis/batch/runner.py:24`](../../../src/chronaxis/batch/runner.py#L24)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:24`](../../../src/chronaxis/batch/runner.py#L24)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-_facts"></a>
 ## `_facts`
@@ -93,7 +93,7 @@ _facts(job, plan=None) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/batch/runner.py:30`](../../../src/chronaxis/batch/runner.py#L30)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:30`](../../../src/chronaxis/batch/runner.py#L30)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-_cancelled"></a>
 ## `_cancelled`
@@ -121,7 +121,7 @@ _cancelled(job, reason) -> BatchJobResult
 
 返回类型：[BatchJobResult](chronaxis.batch.models.md#api-BatchJobResult)。
 
-源码：[`src/chronaxis/batch/runner.py:41`](../../../src/chronaxis/batch/runner.py#L41)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:41`](../../../src/chronaxis/batch/runner.py#L41)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-_report"></a>
 ## `_report`
@@ -155,7 +155,7 @@ _report(root, jobs, results, process_count, fail_fast, cancelled, label, reason)
 
 返回类型：[BatchReport](chronaxis.batch.models.md#api-BatchReport)。
 
-源码：[`src/chronaxis/batch/runner.py:46`](../../../src/chronaxis/batch/runner.py#L46)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:46`](../../../src/chronaxis/batch/runner.py#L46)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-_run_job"></a>
 ## `_run_job`
@@ -186,7 +186,7 @@ _run_job(job, directory, backend, stop, cancel) -> BatchJobResult
 
 返回类型：[BatchJobResult](chronaxis.batch.models.md#api-BatchJobResult)。
 
-源码：[`src/chronaxis/batch/runner.py:55`](../../../src/chronaxis/batch/runner.py#L55)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:55`](../../../src/chronaxis/batch/runner.py#L55)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-_pause"></a>
 ## `_pause`
@@ -212,7 +212,7 @@ None。
 
 主进程取消。
 
-源码：[`src/chronaxis/batch/runner.py:103`](../../../src/chronaxis/batch/runner.py#L103)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:103`](../../../src/chronaxis/batch/runner.py#L103)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-BatchRunner"></a>
 ## `BatchRunner`
@@ -224,7 +224,7 @@ BatchRunner(process_count=1, *, fail_fast=False, backend=None)
 ```
 
 
-源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-BatchRunner-__init__"></a>
 ### `BatchRunner.__init__`
@@ -256,7 +256,7 @@ None。初始化调度选项；调用BatchRunner(...)才创建并取得实例。
 - `ValueError`：process_count需要正原生int。
 - `TypeError`：fail_fast需要bool。
 
-源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-BatchRunner-run"></a>
 ### `BatchRunner.run`
@@ -297,15 +297,17 @@ BatchReport；jobs各项的manifest_path为实际完成清单。本方法不写�
 
 返回类型：[BatchReport](chronaxis.batch.models.md#api-BatchReport)。
 
-源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-BatchRunner-_run"></a>
 ### `BatchRunner._run`
 
-共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收汇总所需小行。
+共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收各文件结果小行。
+
+fast_total表示本批求总量；省略时沿用原规则（请求小行即求总量）。命令行摘要只取小行时传False。
 
 ```python
-BatchRunner._run(jobs, output_dir, *, cancel_event, device_label, fast_specs=None, fast_rows=None)
+BatchRunner._run(jobs, output_dir, *, cancel_event, device_label, fast_specs=None, fast_rows=None, fast_total=None)
 ```
 
 #### 参数
@@ -317,6 +319,7 @@ BatchRunner._run(jobs, output_dir, *, cancel_event, device_label, fast_specs=Non
 |`cancel_event`|[threading.Event](https://docs.python.org/3.12/library/threading.html#event-objects) &#124; None|是|无|仅关键字。已设置时取消本次操作，省略时按调用方的正常生命周期运行。|
 |`device_label`|str|是|无|仅关键字。报告标记所用设备的来源名称。|
 |`fast_specs`|dict &#124; None|否|None|仅关键字。任务名到文件级计算参数的映射，启用 fast 时传入。|
-|`fast_rows`|dict &#124; None|否|None|仅关键字。请求总量时收集各任务未舍入行，按任务名存放。|
+|`fast_rows`|dict &#124; None|否|None|仅关键字。请求总量或命令行摘要需要各文件数值时，收集各任务未舍入行，按任务名存放；None时工作进程不回传结果行。|
+|`fast_total`|bool &#124; None|否|None|仅关键字。本批是否求总量；True时工作进程核对模板DBC未变。None沿用原规则，即请求结果行就视为求总量；命令行摘要只取结果行时传False。|
 
-源码：[`src/chronaxis/batch/runner.py:134`](../../../src/chronaxis/batch/runner.py#L134)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:134`](../../../src/chronaxis/batch/runner.py#L134)（行号对应 Chronaxis 0.3.0 源码）。

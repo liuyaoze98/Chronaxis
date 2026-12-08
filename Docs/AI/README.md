@@ -8,11 +8,31 @@
 
 ## 先看这一节：做法与必须遵守的规则
 
-**做法。** 在已安装环境中依次执行：
+**做法：按顺序和用户确认。** 用户在请求里已经明确给出的内容（文件路径、DBC、信号名、条件、公式、单位、是否要结果）算作已确认，不再重复问；每一步只问还没给出、又会改变结果的内容，并把同一步的问题一次问完。
 
-1. 找任务：`$guide = Split-Path (python -m chronaxis guide)`，再运行 `python "$guide/lookup.py" task <关键词>`（如“持续”“逐报文”“批量”“导出”），打开返回的`example`完整配置照着改；返回记录有`references`时先读。
-2. 写配置并检查：`python -m chronaxis validate 配置.yaml --format json`。报错给出字段位置和修正提示，只改报错指出的地方。
-3. 运行：`python -m chronaxis run 配置.yaml --output 结果目录`，再按下面的“读结果”核对。
+1. **确认输入文件。** 问清日志文件或目录、DBC文件的路径，以及多个日志是否同一次连续记录。只使用用户指定的文件，不要在用户电脑上搜索日志或DBC。用户请你代找时，把找到的候选列给用户选，不要自己按文件内容挑选。
+2. **按DBC确认信号。** 在用户确认的DBC里按请求查候选信号：`$guide = Split-Path (python -m chronaxis guide)`，再运行 `python "$guide/lookup.py" dbc 文件.dbc --match 关键词`（可写多个`--match`，例如`Cur`、`Vol`、`SOC`、`Sta`、`充电`）。它只读DBC，列出报文ID、信号名、单位、换算、取值表（原始码、解码值和文字）、注释和周期。把候选信号整理成表请用户确认。DBC里没有、又会改变结果的事实，例如电流哪个方向是充电、状态码各表示什么、有两个SOC时用哪一个，列成问题请用户回答。
+3. **确认计算口径。** 用一张表写出条件、表达式（含正负号）、结果单位、积分起点（`selection_origin`）、边界是否包含端点、遇到无效码或信号过期时怎么处理，请用户确认。取值表里标为Invalid、Reserved等的码要排除时，优先按换算后的有效范围写信号的`valid_range`（例如电流有效到600A时写`[-600, 600]`）；也可以把`dbc`查询给出的解码值`value`原样写进`invalid_values`。不要写原始码（如16383）：程序按解码后的值比较，原始码不会命中。
+4. **写配置并检查。** 找任务：`python "$guide/lookup.py" task <关键词>`（如“持续”“逐报文”“批量”“导出”），没有匹配时会列出全部任务ID和用途；取任务卡：`python "$guide/lookup.py" card <任务ID>`，一次给出要先确认的事实、适用与不适用范围、完整示例配置和相关字段速查（每个字段一行：位置、类型、是否必填、默认值、可选值和说明）。照示例改写，只改本任务需要的字段，其余保持示例或默认（见下面“哪些字段可以改”）；某个字段的其他写法用 `python "$guide/lookup.py" outline <主题> --branch <写法>` 查。用 `python -m chronaxis validate 配置.yaml --format json` 检查，只改诊断指出的地方（`hint`常含可照抄的写法）；需要看依赖和预算时用 `explain`。这两条命令不读日志内容。把配置和检查结果交给用户。**用户只要配置时，到这里结束，不运行。**
+5. **经同意后运行。** 用户要求得到结果，或看过配置后同意运行，才运行 `python -m chronaxis run 配置.yaml --output 结果目录`（fast用`fast run`），并且只运行一次。报错时把诊断和准备做的修改告诉用户，同意后再改、再跑。按下面的“读结果”报告。
+
+用户已在请求中给出文件、DBC、信号和条件并要求计算结果时，第1—3步已经满足，直接做第4、5步。
+
+**不要做的事。**
+
+- 不要读取或扫描日志内容来决定配置：不按报文ID覆盖率挑DBC，不按信号取值或正负推断状态含义、电流方向或SOC口径，不按数据挑选或剔除文件，不读首帧时间来写`start`或`offset`。`python -m chronaxis inspect`会读日志，只在用户要求或同意后用来核对（例如确认文件里有所需报文、时间是否相连），结果如实告诉用户，不据此自行改变口径。
+- 不要未经同意试跑、抽样跑或反复重跑；不要在用户的数据目录里留下中间文件或调试日志。
+- 不要递归列出指南目录、整体打印`tasks.json`或直接解析`schemas/*.json`：完整校验规范很大，读起来慢，所需内容都能用`task`、`card`、`outline`、`dbc`查到。已安装指南目录中：`README.md`为本文，`workflow.md`是需求保持对照，`semantics.md`说明时间与结果语义，`examples/`是完整示例，`topics/`是专题，`api/`是Python接口说明，`tasks.json`和`fields/`是供`lookup.py`查询的索引，`schemas/`是程序使用的完整校验规范。
+
+**哪些字段可以改。**
+
+|类别|字段|怎么做|
+|---|---|---|
+|由用户决定|日志与DBC、文件范围、信号、条件、阈值、比较符、持续时长、积分起点、表达式（含正负号）、结果单位、无效码处理|按上面第1—3步确认后填写；缺少就问。|
+|按用户要求才改|`time_type`、`time.timezone`|用户要求结果用日期时刻（例如北京时间）时，改为`absolute`并按用户说明写时区；否则保持默认`relative`。|
+|保持默认，不要写|文件项`start`与`offset`、`file_merge`、`memory_budget_bytes`、`spool_quota_bytes`、`backend`|默认就能正确接续同一次记录的分卷；不要为“保险”“提速”或绕过报错自行添加或改大。|
+|报错或用户说明后，经同意再改|`file_merge: time_order`、ASC分卷的`offset`、日期写错的文件的`start`、预算类字段|只有validate或run的诊断给出这类建议，或用户说明文件日期有误时，把依据和拟改内容告诉用户，同意后修改。|
+|不影响结果|`execution.process_count`|任务卡示例里的值可以保留；不要按数据量或机器自行改动，用户要求提速时再说明。|
 
 **必须遵守。**
 
@@ -22,13 +42,16 @@
 
 **时间与日期。**
 
-- 默认`relative`：时间从文件的记录起点算起。同一次记录的多个带日期分卷各自从0计时，读取会报“时间回退”，报错按日期给出建议的`offset`；把它写进对应文件项，例如`paths: [a.asc, {path: b.asc, offset: 150s}]`，或改用`absolute`。
+- 默认`relative`即可处理同一次记录的多个分卷，一般不需要写`offset`或`start`：
+  - BLF：读取时沿用文件头的日期时刻，多个分卷按文件头自动接上。不要给BLF分卷加`offset`，否则时间会被再平移一次，跨文件的事件会被拆成每个文件一段。
+  - ASC：每个分卷从自己的`date`行起算0秒，后面的分卷会报“时间回退”，报错按日期给出建议的`offset`；把它写进对应文件项，例如`paths: [a.asc, {path: b.asc, offset: 150s}]`，或改用`absolute`。
+- 文件头或日期行只精确到秒或毫秒时，分卷交界可能比上一份结尾早一点，报“时间回退”。按报错建议改用`file_merge: time_order`；不要用`start`或`offset`去补这点差，它们会移动整份文件所有报文的时间。
 - `time_type: absolute`时，ASC日期行和BLF文件头都是不带时区的当地时间，必须写`time.timezone`（如`'+08:00'`）。结果表中的时刻是自1970年起的UTC秒数，按用户要求换算回当地时间再报告。
-- 文件没有日期或日期写错时，在文件项写`start`。原帧导出自动写回原记录的日期和时间；来源带日期时不要填`capture_date`。
+- 文件没有日期、或用户确认日期写错时（例如记录仪把下午写成上午），才在文件项写`start`。原帧导出自动写回原记录的日期和时间；来源带日期时不要填`capture_date`。
 
 **读结果。**
 
-- 结果文件名带本次时间后缀；从终端返回JSON的`manifest`找到本次文件。
+- 先读终端返回的那一行JSON：`files`是本次全部文件的绝对路径，`preview`按表给出前20行（事件起止`start_s`/`end_s`、计算的`value`/`unit`/`status`/`reason`，计算行用`parent_id`对应事件的`event_id`）；`fast run`给`results`，`fast batch`给每个文件的`jobs[].results`和`--total`时的`totals`。只有`more`为true时才需要打开`files`中的结果表；不要再列目录查找文件。
 - 引用规则的计算每个事件一行；要总量时把各行相加，并说明总量是相加得到的。
 - 先看每项的“状态”和“说明”列。空值表示没有可计算的数据，不等于0；没有事件也不等于能量为0。
 
@@ -38,7 +61,7 @@
 
 ```powershell
 $guide = Split-Path (python -m chronaxis guide)
-python "$guide/lookup.py" task CONDITION_ENERGY
+python "$guide/lookup.py" card CONDITION_ENERGY
 python "$guide/run_analysis.py" "$guide/examples/conditional-energy.yaml" result-energy
 ```
 
@@ -71,14 +94,14 @@ python "$guide/run_analysis.py" "$guide/examples/conditional-energy.yaml" result
 
 ## 选择执行进程
 
-一个ASC/BLF来源的连续分卷，在分析配置根级加入下面的块。已有 `execution` 时只合并 `process_count`，不要重复父键：
+`execution.process_count`只影响速度，不影响结果，程序默认是1。任务卡示例里写了4时可以保留；生成配置时不要按数据量或机器自行增减。用户要求提速、且输入是一个ASC/BLF来源的连续分卷时，可以建议在分析配置根级加入下面的块。已有 `execution` 时只合并 `process_count`，不要重复父键：
 
 ```yaml
 execution:                     # 本次分析的执行方式
   process_count: 4             # 文件工作进程上限4；是否启动及数量由输入和归并方式决定
 ```
 
-普通分析的工作进程读取和解码；满足[执行语义](semantics.md)中的连续积分条件时，`concatenate`下还会求表达式和计算文件内面积，`time_order`下还会把同一时刻的报文整理成组，由主进程处理跨文件状态并按原序累计。其他分析继续由主进程延续事件及计算。高性能积分器的工作进程还计算同帧贡献。4是本手册选择的起始上限，程序默认仍是1；单个ASC按默认接续方式在当前进程读取，普通`explain`的`read_process_limit`为0；普通`time_order`即使上限1也使用一个文件子进程。计划上限不等于已测PID数量。它不是所有机器上的最优值，增加进程会增加资源使用，应结合实际输入调整。
+普通分析的工作进程读取和解码；满足[执行语义](semantics.md)中的连续积分条件时，`concatenate`下还会求表达式和计算文件内面积，`time_order`下还会把同一时刻的报文整理成组，由主进程处理跨文件状态并按原序累计。其他分析继续由主进程延续事件及计算。高性能积分器的工作进程还计算同帧贡献。单个ASC按默认接续方式在当前进程读取，普通`explain`的`read_process_limit`为0；上限为1时，纯BLF的`time_order`在当前进程内存归并，含ASC的`time_order`仍使用一个文件子进程。计划上限不等于已测PID数量。它不是所有机器上的最优值，增加进程会增加资源使用，应结合实际输入调整。
 
 独立试验使用批量配置根级 `process_count: 4`，子计划保留 `execution.process_count: 1`，避免再建立文件进程池。CSV、内存、多来源或`decode_scope: all`的单个计划目前将进程上限设为1，在当前进程读取；独立试验可在外层批量并行，不能为了并行拆开连续会话。Python运行须放在 `if __name__ == "__main__":` 内，附带的 `run_analysis.py` 已这样处理。
 
@@ -107,7 +130,7 @@ python run_analysis.py ../Current/examples/conditional-energy.yaml result-energy
 这个例子连续读取两卷ASC，用DBC解码状态、电流和电压，要求`state == 0x2 and current >= 10`连续严格超过60秒，再对整个合格事件积分。恰好60秒的第一段被排除；第二段跨越分卷，实际区间为[61,122)秒，结果4000×61/3600000＝0.06777777777777777kWh。默认从条件开始时刻积分，包括最初60秒；`confirmed_ns=121000000001`表示严格超过60秒的确认时刻，不是积分起点。完整配置位于任务`CONDITION_ENERGY`；预设`CHARGE`采用不同电流比较时，不能替代这个任务。
 
 - 结果文件：结果目录可以重复使用；本次结果文件统一增加时间后缀。默认readable_csv在`事件结果_<本次时间>.csv`同一行给出精确秒起止和energy_kwh（kWh），先检查每项指标的状态和说明。[查看教学示例的实际结果表](../Current/examples/results/conditional-energy-yaml/事件结果.csv)。
-- 找到本次文件：从CLI返回的manifest或API返回的manifest_path读取清单，再从outputs找到本次实际文件。
+- 找到本次文件：CLI返回的`files`直接列出本次全部文件的绝对路径；API从返回清单的manifest_path读取，再从outputs找到本次实际文件。
 - 交换格式：原程序交换格式须显式设置outputs.tables为csv或jsonl，才按parent_id关联原表。
 - 没有事件时：CLI与清单中的`analysis_outcome`区分无观测、未知、条件未成立、时长不足和已有事件。没有事件不等于能量为0。
 - 换成自己的数据：按实际DBC替换路径、ID、信号和条件；已解码信号表仍可选`CSV`任务，不应用合成阈值替用户决定生产参数。
@@ -124,15 +147,15 @@ python run_analysis.py ../Current/examples/conditional-energy.yaml result-energy
 
 ## 安装Chronaxis及默认运行依赖
 
-普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.2.0：
+普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.3.0：
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.2.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.3.0"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-已有同版 wheel 时，把安装命令中的 `"chronaxis==0.2.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
+已有同版 wheel 时，把安装命令中的 `"chronaxis==0.3.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
 
 在后续命令中用同一个 `.venv\Scripts\python.exe`；无需激活环境。Python支持3.12和3.13。默认CAN依赖为 `python-can==4.6.1`、`cantools>=39.4.3,<46`、`natsort==8.4.0`，以所安装wheel的元数据为准。NumPy在Python3.12要求 `>=1.26.3,<2.6`，在Python3.13要求 `>=2.1,<2.6`；jsonschema要求 `>=4.25.1,<4.27`。源码 `requirements/` 保存四个Windows精确环境快照；允许范围不代表所有中间版本及交叉组合都经过测试。按用户指定的发布版本或wheel安装，离线安装须事先备齐依赖；不要为解决安装错误更改信号、阈值或DBC。
 

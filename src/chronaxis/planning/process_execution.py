@@ -31,6 +31,24 @@ def process_execution_errors(plan):
     return tuple(errors)
 
 
+def _point_workers(plan: 'AnalysisPlan') -> bool:
+    """判断计划是否会先走time_order组点并行（该路径单进程也用文件工作进程和暂存）。
+
+    参数: plan为有效计划。返回: bool；原后端为auto且组点并行的静态条件成立时为True。
+    异常: 无；后端不可用时按False处理，由原计划校验报错。
+    运行时若组点并行的准备阶段不适用，会退回普通路径；这里只给静态声明。
+    """
+    if plan.execution.backend != 'auto':
+        return False
+    from .backend_selection import execution_plan
+    from ..execution.parallel_point_session import parallel_point_inputs
+    try:
+        chosen = execution_plan(plan)
+    except ValueError:
+        return False
+    return parallel_point_inputs(chosen) is not None
+
+
 def source_execution_facts(plan):
     """解释文件组织与读取进程上限。参数: 有效计划。返回: 有限dict元组。异常: 无；不读输入。
     """
@@ -53,9 +71,13 @@ def source_execution_facts(plan):
         requested=plan.execution.process_count
         merge=config.file_merge
         # 接续只有多文件且有效上限大于1才建读取进程；时间归并沿独立工作槽。
+        # 纯BLF时间归并且有效上限为1时，普通路径在当前进程内存归并，不建读取进程、不写归并暂存；
+        # 只算积分且由auto选中组点并行的计划仍用文件工作进程和暂存。
+        from ..execution.serial_time_order import serial_time_order
         effective=min(requested,len(files))
-        limit=effective if effective>1 or merge=='time_order' else 0
+        serial=serial_time_order(tuple(files),merge,requested) and not _point_workers(plan)
+        limit=0 if serial else effective if effective>1 or merge=='time_order' else 0
         result.append(dict(source=source.name,file_count=len(files),file_merge=merge,
             read_process_limit=limit,continuous_session=True,
-            temporary_merge_files=merge=='time_order'))
+            temporary_merge_files=merge=='time_order' and not serial))
     return tuple(result)

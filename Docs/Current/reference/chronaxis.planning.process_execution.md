@@ -12,6 +12,7 @@
 |对象|用途|
 |---|---|
 |[`process_execution_errors`](#api-process_execution_errors)|核有效计划的进程与归并声明。|
+|[`_point_workers`](#api-_point_workers)|判断计划是否会先走time_order组点并行（该路径单进程也用文件工作进程和暂存）。|
 |[`source_execution_facts`](#api-source_execution_facts)|解释文件组织与读取进程上限。|
 
 <a id="api-process_execution_errors"></a>
@@ -37,7 +38,35 @@ process_execution_errors(plan)
 
 无输入IO。
 
-源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.3.0 源码）。
+
+<a id="api-_point_workers"></a>
+## `_point_workers`
+
+判断计划是否会先走time_order组点并行（该路径单进程也用文件工作进程和暂存）。
+
+```python
+_point_workers(plan: 'AnalysisPlan') -> bool
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`plan`|'AnalysisPlan'|是|无|位置或关键字。plan为有效计划。|
+
+### 返回说明
+
+bool；原后端为auto且组点并行的静态条件成立时为True。
+
+### 异常说明
+
+无；后端不可用时按False处理，由原计划校验报错。
+运行时若组点并行的准备阶段不适用，会退回普通路径；这里只给静态声明。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/planning/process_execution.py:34`](../../../src/chronaxis/planning/process_execution.py#L34)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-source_execution_facts"></a>
 ## `source_execution_facts`
@@ -62,4 +91,4 @@ source_execution_facts(plan)
 
 无；不读输入。
 
-源码：[`src/chronaxis/planning/process_execution.py:34`](../../../src/chronaxis/planning/process_execution.py#L34)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:52`](../../../src/chronaxis/planning/process_execution.py#L52)（行号对应 Chronaxis 0.3.0 源码）。

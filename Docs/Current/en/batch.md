@@ -29,7 +29,7 @@ process_count: 4              # Up to four independent workers; these two jobs n
 python -m chronaxis batch run batch-extended.yaml --output batch-output
 ```
 
-Open this run's batch report returned by the command. Check both entries in `jobs`, then follow each job's output locations. Verify 38 J for energy and 13 V·s for voltage integration; their different units mean these values do not form one total.
+The command returns this run's batch report path and lists, in `jobs`, each job's status, plan and result manifest path (first 20 jobs; see [completion summaries](cli.md#运行结束摘要)). Check both entries in `jobs`, then read the results through each job's `manifest_path`. Verify 38 J for energy and 13 V·s for voltage integration; their different units mean these values do not form one total.
 
 Omit job names, `fail_fast`, and backend settings unless you need to change their defaults. Use `jobs[].name` to customize output-directory names.
 

@@ -18,9 +18,50 @@ from ..sources.can_spec import LegacyCANSpec, can_field_from_key
 from .compute import encode_program, _prepare_program_metric
 
 
-def _unsupported(path, message):
-    """构造可由已有配置诊断和 CLI 消费的错误。"""
-    return PlanValidationError(path, message, 'unsupported_fast', hint='修改配置或使用通用 chronaxis run')
+class _FastFix(ValueError):
+    """fast子集拒绝某个信号声明时，携带可直接照写的修法（AI-PROG-01/B3，2026-12-05 school liuyaoze）。
+
+    参数: message为违反的约束；hint为针对该声明的具体修改说明。
+    状态: hint只读文本；错误代码和拒绝条件仍由调用处原判定决定，不放宽fast子集。
+    """
+
+    def __init__(self, message: str, hint: str):
+        """保存原因与修法。
+
+        参数: message为违反的约束说明；hint为针对该声明、可直接照写的修改说明。
+        返回: None。异常: 无。
+        """
+        super().__init__(message)
+        # 修法随异常传给_compile_plan，替换通用提示；不改变错误代码或路径。
+        self.hint = hint
+
+
+def _unsupported(path: str, message: str, hint: str | None = None) -> PlanValidationError:
+    """构造可由已有配置诊断和 CLI 消费的错误。
+
+    参数: path为配置位置；message为原因；hint为具体修法，省略时用通用提示。
+    返回: PlanValidationError，代码固定unsupported_fast。异常: 无。
+    """
+    # 没有专门修法的能力限制仍沿用原通用提示。
+    return PlanValidationError(path, message, 'unsupported_fast', hint=hint or '修改配置或使用通用 chronaxis run')
+
+
+def _unit_fix(name: str, signal: str, definition: 'SignalDefinition') -> _FastFix:
+    """说明fast为何不能核实信号单位，并给出可照写的配置。
+
+    参数: name为分析别名；signal为DBC信号名；definition为已解析SignalDefinition。
+    返回: _FastFix；原因含实际unit与输入单位。异常: 无（由调用者抛出）。
+    """
+    detail = f'（单位 {definition.unit}，输入单位 {definition.input_unit}）'
+    # DBC没有单位时公共补全写unknown；这是最常见原因，修法需要同时写目标单位和输入单位。
+    if 'unknown' in (definition.unit, definition.input_unit):
+        return _FastFix(name + ' 未验证单位或换算' + detail,
+                        f"DBC 没有给信号 {signal} 单位。fast 只接受单位已核实的信号：无量纲信号（如方向、模式、计数）"
+                        f"在 signals 的 {name} 下写 unit: '1' 和 conversion: {{input_unit: '1'}}；"
+                        "有物理单位时写实际 unit，并把 conversion.input_unit 写成解码值的单位")
+    # 其余情况是单位文本不在登记表中，程序不能猜测其倍率。
+    return _FastFix(name + ' 未验证单位或换算' + detail,
+                    '单位写法不在已登记单位中，fast 无法核实换算。改用手册单位表中的写法，或改用通用 chronaxis run')
 
 
 def _capabilities(raw):
@@ -125,9 +166,10 @@ def _metric(plan, item, database):
             raise ValueError(name + ' 需要数值类型')
         if definition.valid_range or definition.invalid_values:
             raise ValueError(name + ' 声明了 fast 尚不支持的有效范围或无效值')
-        if definition.unit_status != 'verified':
-            raise ValueError(name + ' 未验证单位或换算')
+        # 先取得DBC信号名，未核实单位的报错才能指出具体信号和写法；拒绝条件不变。
         field = can_field_from_key(definition.field)
+        if definition.unit_status != 'verified':
+            raise _unit_fix(name, field.signal, definition)
         fields[name] = field
         signals[name] = dict(signal=field.signal, dtype=definition.dtype.value,
                              scale=definition.scale, offset=definition.offset)
@@ -144,8 +186,11 @@ def _metric(plan, item, database):
         raise ValueError('fast 首版不支持 container 或 multiplex 报文')
     for name, field in fields.items():
         unit = message.get_signal_by_name(field.signal).unit
-        if unit and unit != plan.bindings.resolve(name).input_unit:
-            raise ValueError(name + ' 的 DBC 单位与声明的输入单位不符')
+        declared = plan.bindings.resolve(name).input_unit
+        if unit and unit != declared:
+            # 两个单位都列出，避免用户再去翻DBC；仍拒绝，不替用户选哪一个。
+            raise _FastFix(f'{name} 的 DBC 单位 {unit} 与声明的输入单位 {declared} 不符',
+                           f'删去 signals 中 {name} 的 conversion.input_unit 由 DBC 提供，或把它改为 {unit}')
     direction = item.disjunction
     spec = dict(name=item.calculation_id,frame_id=selector.frame_id,is_extended=message.is_extended_frame,
                 is_fd=fd,expr=item.expr.text,unit=item.unit,signals=signals,
@@ -184,7 +229,8 @@ def _compile_plan(plan, with_database):
                     raise ValueError(f'ID {key[0]:#x} 在同一实际帧型中对应多个 DBC 定义')
             metrics.append(metric)
         except (TypeError, ValueError, OverflowError) as exc:
-            errors.append(_unsupported(f'$.message_calculations[{i}]', str(exc)))
+            # 有具体修法的拒绝带上自身提示；其他能力限制沿用通用提示。
+            errors.append(_unsupported(f'$.message_calculations[{i}]', str(exc), getattr(exc, 'hint', None)))
     if errors:
         raise PlanValidationError.from_diagnostics(errors)
     result['metrics'] = metrics

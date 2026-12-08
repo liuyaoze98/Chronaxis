@@ -68,7 +68,7 @@ The output directory can be reused; each publication uses timestamped filenames.
 <a id="核对结果"></a>
 ## 3. Check the results
 
-When `run` finishes, the terminal lists the published files under `result_files`. Open `会话结果_<run timestamp>.csv` (session results) in `new-result`. The [example output](example-results.md#analysis-yaml) explains the columns.
+When `run` finishes, the terminal lists the published files under `result_files` and their absolute paths under `files`; `preview` already shows the values of the three calculations (see [completion summaries](cli.md#运行结束摘要)). You can also open `会话结果_<run timestamp>.csv` (session results) in `new-result`. The [example output](example-results.md#analysis-yaml) explains the columns.
 
 | Calculation | Expected value | Meaning |
 |---|---|---|

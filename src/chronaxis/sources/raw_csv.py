@@ -216,8 +216,10 @@ def _csv_frame(values, spec, time_ns, flag_resolver=None):
     if type(extended) is not bool or type(fd) is not bool or not extended and identifier > 0x7ff:
         raise ValueError('CSV报文ID与标准/扩展帧声明不符')
     # DLC编码和载荷字节数分别解析，CAN FD的编码9对应12字节，不能混用。
+    # 经典数据帧的DLC 9–15按CAN标准表示8字节（BUG-ASC-002），与ASC、BLF读取同一帧一致；
+    # 经典远程帧和错误帧的编码上限仍为8。
     data = _payload(values['data'],spec.payload_style)
-    code = (_uint(values['dlc_code'],spec.length_base,15 if fd else 8,'CSV DLC编码')
+    code = (_uint(values['dlc_code'],spec.length_base,15 if fd or frame_type == 'data' else 8,'CSV DLC编码')
             if 'dlc_code' in values else None)
     length = (_uint(values['payload_length'],spec.length_base,64 if fd else 8,'CSV载荷长度')
               if 'payload_length' in values else len(data))
@@ -235,14 +237,15 @@ def _csv_frame(values, spec, time_ns, flag_resolver=None):
         code,dlc = None,0
     else:
         # 数据帧必须同时满足实际载荷长度和协议DLC；缺编码时才由长度导出。
-        expected = FD_LENGTHS[code] if fd and code is not None else code
+        # 经典帧编码9–15对应8字节；记录的DLC保留原编码（0–8时等于字节数），CAN FD记录实际字节数。
+        expected = None if code is None else FD_LENGTHS[code] if fd else min(code, 8)
         if code is not None and expected != length:
             raise ValueError('CSV DLC编码与载荷长度不一致')
         if fd and length not in FD_LENGTHS:
             raise ValueError('CAN FD字节数不能对应合法DLC编码')
         if code is None:
             code = FD_LENGTHS.index(length) if fd else length
-        dlc = length
+        dlc = length if fd else code
     brs,esi = values.get('bitrate_switch',False),values.get('error_state_indicator',False)
     # FD专用标志不能套在经典帧上；float秒仅为既有原帧模型的兼容表示。
     if not fd and (brs or esi):

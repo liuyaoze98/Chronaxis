@@ -3,6 +3,8 @@
 本对象只保存一个待完成同刻组；不构造信号数组、历史或通用最新状态。
 读取、DBC投影、范围推进、积分器及结果发布仍由原会话负责。只有首帧前
 证明绑定一致的内部调用方使用本入口，运行错误不切换路径或重读输入。
+compile_point_program把同一套逐项复刻的闭包也提供给参考后端的驱动表达式，
+覆盖浮点四则、浮点比较和三值与或非；其余表达式仍用逐节点参考核。
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from typing import Callable, Mapping, Sequence, TYPE_CHECKING
 from ..core.binding import SignalDefinition
 from ..core.expression import validate_expression
 from ..core.expression_reference import _evaluate
-from ..core.numeric import _exact_float, normalize_reference, ScalarValue
+from ..core.numeric import _exact_float, normalize_reference, ScalarValue, COMPARE_FUNCTIONS
 from ..core.scalar import _scalar_from_validated_fields
 from ..core.types import QualityFlag as Q, SignalDType as D
 from ..legacy.records import field_from_dict
@@ -29,7 +31,7 @@ from .static_metadata import static_metadata_bytes
 SAME_FRAME_EVALUATOR_BASE_COST = 196608  # 求值状态固定费用；启动前下界与真实预约共用。
 
 if TYPE_CHECKING:
-    from ..core.expression import StaticExpression
+    from ..core.expression import ExprNode, StaticExpression
     from ..planning.plan import AnalysisPlan
     from .record_integral import RecordIntegral
 
@@ -305,6 +307,117 @@ def _compile_float_program(node):
             return result, None
         return affine
     raise _NotCompilable(op)
+
+
+def _compile_bool_program(node: ExprNode) -> Callable:
+    """把以浮点比较和与或非组成的BOOL表达式编译为闭包，逐项复刻参考核规则。
+
+    参数:
+        node (ExprNode): 已校验的表达式节点，输出类型为BOOL。
+    返回: callable(context)->(bool | None, QualityFlag | None)。
+    异常: _NotCompilable为BOOL信号名、整数比较、where或其他未覆盖算子。
+    规则来源: binary_reference的比较分支（两侧任一无效时返回两侧原因并集；浮点两侧
+        都已是有限float，_exact_float不再改变取值）；expression_reference._logic的三值与或非
+        （全部子项都求值；已知决断值优先，否则有未知即未知并合并原因）。
+    """
+    op = node.operator
+    if node.dtype is not D.BOOL:
+        raise _NotCompilable(node.dtype)
+    if op in COMPARE_FUNCTIONS:
+        left, right = node.args
+        if left.dtype is not D.FLOAT64 or right.dtype is not D.FLOAT64:
+            raise _NotCompilable(op)
+        first, second = _compile_float_program(left), _compile_float_program(right)
+        compare = COMPARE_FUNCTIONS[op]
+
+        def comparison(context: dict, first: Callable = first, second: Callable = second,
+                       compare: Callable = compare) -> tuple:
+            """比较两侧浮点值。
+
+            参数:
+                context (dict[str, tuple]): 信号名到(数值, 无效原因)的映射。
+                first (Callable): 左侧已编译程序，定义时捕获。
+                second (Callable): 右侧已编译程序，定义时捕获。
+                compare (Callable): operator模块中与算子对应的比较函数，定义时捕获。
+            返回: bool与None，或None与两侧原因并集。异常: 内部上下文缺键KeyError。
+            """
+            a, qa = first(context)
+            b, qb = second(context)
+            if qa is not None or qb is not None:
+                return None, (qa or Q.NONE) | (qb or Q.NONE)
+            return compare(a, b), None
+        return comparison
+    if op in ('and', 'or', 'not'):
+        children = tuple(_compile_bool_program(arg) for arg in node.args)
+        if op == 'not':
+            child = children[0]
+
+            def negation(context: dict, child: Callable = child) -> tuple:
+                """取反已知值，未知保留原因。
+
+                参数:
+                    context (dict[str, tuple]): 信号名到(数值, 无效原因)的映射。
+                    child (Callable): 被取反的已编译程序，定义时捕获。
+                返回: (bool, None)或(None, 原因)。异常: 内部上下文缺键KeyError。
+                """
+                value, quality = child(context)
+                return (None, quality) if quality is not None else (not value, None)
+            return negation
+        deciding = op == 'or'
+
+        def logic(context: dict, children: tuple = children, deciding: bool = deciding) -> tuple:
+            """三值与/或：先求全部子项，再按决断值和未知原因合成。
+
+            参数:
+                context (dict[str, tuple]): 信号名到(数值, 无效原因)的映射。
+                children (tuple[Callable, ...]): 各子项的已编译程序，定义时捕获。
+                deciding (bool): 能单独决定结果的已知值；and为False，or为True。
+            返回: (bool, None)或(None, 原因)。异常: 内部上下文缺键KeyError。
+            """
+            pairs = [child(context) for child in children]
+            quality = Q.NONE
+            for _, reason in pairs:
+                if reason is not None:
+                    quality |= reason
+            if any(reason is None and value is deciding for value, reason in pairs):
+                return deciding, None
+            if quality != Q.NONE:
+                return None, quality
+            return (not deciding), None
+        return logic
+    raise _NotCompilable(op)
+
+
+def compile_point_program(root: ExprNode) -> tuple | None:
+    """为参考后端的单点求值编译闭包；只覆盖已有逐项复刻的子集。
+
+    参数:
+        root (ExprNode): 已校验表达式的根节点。
+    返回: (callable(context)->(value, quality), 输出SignalDType, 名称tuple)；子集之外返回None。
+        context是名称到(数值, 无效原因)的映射：有效值为(原值, None)，无效值为(None, 原因)。
+        名称tuple是树中全部信号名；这个子集没有where，参考核会访问全部名称。
+    异常: 非法内部树的属性错误；不把不支持的结构当成错误。
+    """
+    if root.operator == 'name' or _has_shared_composite_nodes((root,)):
+        return None
+    names, pending = set(), [root]
+    while pending:
+        node = pending.pop()
+        if node.operator == 'name':
+            if node.dtype is not D.FLOAT64:
+                return None
+            names.add(node.name)
+        pending.extend(node.args)
+    try:
+        if root.dtype is D.FLOAT64:
+            program = _compile_float_program(root)
+        elif root.dtype is D.BOOL:
+            program = _compile_bool_program(root)
+        else:
+            return None
+    except _NotCompilable:
+        return None
+    return program, root.dtype, tuple(sorted(names))
 
 
 def _float_normalizer(definition):

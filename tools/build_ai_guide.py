@@ -209,6 +209,11 @@ def add_task_topics(files, sources):
             "text-inputs.md#asc-time": root + "schemas/analysis.schema.json#/properties/sources",
             "configuration-language.md": "#yaml-values",
             "quickstart.md": "../workflow.md",
+            # AI-PROG-01（2026-12-05 school liuyaoze）：fast运行后直接读数值、inspect的unit_missing在workflow说明（README为入口，不在专题映射中）；
+            # DBC无单位信号的unit与conversion.input_unit写法在信号字段规范中（英文另有同语言字段卡）。
+            "cli.md#运行结束摘要": "../workflow.md",
+            "cli.md#查看输入概览": "../workflow.md",
+            "signals.md#signal-conversion": root + "schemas/analysis.schema.json#/properties/signals",
         }
         if en:
             # 人读解释采用同语言字段卡；原始Schema及其机器定位保持不变。
@@ -220,6 +225,7 @@ def add_task_topics(files, sources):
                 "text-inputs.md#asc-time": "asc-time.md",
                 "can-exports.md#export-time": "../semantics.md",
                 "inputs.md#can-field": "can-bindings.md",
+                "signals.md#signal-conversion": "can-bindings.md",
                 "dataset.md": "../fields/analysis/dataset-all-1.json",
                 "intervals.md": "../fields/analysis/intervals-all-1.json",
             })

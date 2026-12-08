@@ -83,9 +83,13 @@ class ProcessWorker:
         """发送独立任务。参数: job/目录/后端。返回: None。异常: 转换或通信错误。"""
         self.connection.send(('run', job_packet(job), str(directory), backend))
 
-    def submit_fast(self, job, directory, spec, total):
-        """只传准备完成的文件参数，工作进程不重新解析模板或建立下层进程。"""
-        packet = dict(job_id=job.job_id, spec=spec, total=total,
+    def submit_fast(self, job, directory, spec, total, rows: bool | None = None):
+        """只传准备完成的文件参数，工作进程不重新解析模板或建立下层进程。
+
+        参数: total表示本批求总量（工作进程据此核对DBC未变）；rows表示回传本文件结果小行，
+            省略时与total相同（AI-PROG-01/B1把两者分开，命令行摘要不求总量也能取得各文件数值）。
+        """
+        packet = dict(job_id=job.job_id, spec=spec, total=total, rows=total if rows is None else rows,
                       path=str(job.plan) if isinstance(job.plan, Path) else None)
         self.connection.send(('fast', packet, str(directory), None))
 

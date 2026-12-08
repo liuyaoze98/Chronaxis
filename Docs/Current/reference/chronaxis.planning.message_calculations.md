@@ -36,7 +36,7 @@ from ..legacy.disjunction import LegacyDisjunction
 from ..core.types import SignalDType
 from ..sources.can_spec import LegacyCANSpec, can_field_from_key
 from ..sources.text_can_spec import CANTextSpec
-from .diagnostic_collection import usable_node, collect_node_error
+from .diagnostic_collection import usable_node, collect_node_error, current_collection
 from .checks import PlanValidationError, array_at, choice_at, model_at, object_at, text_at
 from .models import LegacyMessageSelector, MessageCalculationPlan
 from .nodes import expression_at, register_id
@@ -90,7 +90,7 @@ TypeError为指标/绑定模型错误；ValueError为来源能力、声明或定
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/message_calculations.py:29`](../../../src/chronaxis/planning/message_calculations.py#L29)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/message_calculations.py:29`](../../../src/chronaxis/planning/message_calculations.py#L29)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-parse_message_calculations"></a>
 ## `parse_message_calculations`
@@ -124,4 +124,4 @@ PlanValidationError保具体JSON路径；cache_policy报旧完整缓存能力尚
 
 返回类型：tuple[[MessageCalculationPlan](chronaxis.planning.models.md#api-MessageCalculationPlan), ...]。
 
-源码：[`src/chronaxis/planning/message_calculations.py:99`](../../../src/chronaxis/planning/message_calculations.py#L99)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/message_calculations.py:99`](../../../src/chronaxis/planning/message_calculations.py#L99)（行号对应 Chronaxis 0.3.0 源码）。

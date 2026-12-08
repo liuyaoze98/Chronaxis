@@ -87,6 +87,8 @@ ASC time unit defaults to s and, if explicit, must be s. Encoding defaults to ut
 
 ASC channel 1 is configuration channel 1. ID suffix `x` marks extended frames; ID magnitude alone cannot decide. FD DLC differs from byte count: DLC 10 means 16 bytes, 15 means 64. A zero-byte FD data frame is not automatically a remote frame. Direction is `Rx` or `Tx` by the specification; some converters write lowercase `rx`/`tx` or all capitals. Case does not change the meaning, so such lines are read directly, and exports always write `Rx`/`Tx`.
 
+A classic data frame normally has DLC 0–8, equal to its byte count. By the CAN specification a classic data frame may also use DLC 9–15 (hexadecimal 9–F), which still means 8 bytes. Exactly eight data bytes must follow; otherwise the line fails with `实际载荷与声明长度不一致` (the payload does not match the declared length), and a DLC above 15 fails as out of range. The original DLC code is kept, matching what reading the same frame from BLF gives, and raw-frame export to ASC writes the same code. For example, ASC files exported with CANoe/CANalyzer from some BLF logs contain lines such as `0.000401 1  D4  Rx   d E D6 B4 70 80 01 80 60 00`; they are read directly. Classic remote frames still accept only DLC 0–8.
+
 A classic frame may have a suffix such as `Length = 238000 BitCount = 123 ID = 440`. All three fields must be present in that order with nonnegative decimal values. The trailing ID must equal the main message ID: hexadecimal `1B8`, for example, matches decimal `440`. The suffix is recognized during the same read; missing fields, wrong order and inconsistent IDs still fail.
 
 ASC also accepts the following records:
@@ -260,7 +262,7 @@ Types below are obtained after parsing cell text. Select a column directly or us
 | `frame_kind` | Optional string; default `data` | `data` carries data, `remote` requests transmission, `error` is an error frame. Map actual kind codes, or use a fixed value only when confirmed constant. Length rules follow below. |
 | `data` | Required string | Actual byte text such as `"01 FF"` or `"01FF"`, parsed using payload_style. Empty payload is an empty string, not a decoded physical value. |
 | `payload_length` | String/integer; data frames may omit | Actual byte count: classic 0–8, FD at most 64. If declared, it must equal the payload's actual byte count. |
-| `dlc_code` | String/integer; data frames may omit, remote requires it | Data length code. Classic 0–8; FD 0–15, where 9–15 represent 12, 16, 20, 24, 32, 48, 64 bytes. Use actual DLC, not byte count. |
+| `dlc_code` | String/integer; data frames may omit, remote requires it | Data length code. Classic data frames 0–15, where 9–15 also mean 8 bytes by the CAN specification; classic remote frames 0–8; FD 0–15, where 9–15 represent 12, 16, 20, 24, 32, 48, 64 bytes. Use actual DLC, not byte count. |
 | `bitrate_switch` | Optional Boolean; default false | FD data-phase bitrate switching: true switches, false does not. Classic CAN requires false. Map actual BRS flags rather than invent them. |
 | `error_state_indicator` | Optional Boolean; default false | FD transmitting node's ESI: true error-passive, false error-active. Classic CAN requires false. This does not indicate whether analysis failed. |
 
@@ -268,7 +270,7 @@ Omitting type columns works only where analysis bindings and DBC uniquely identi
 
 Configuration ID syntax does not change file ID syntax: unprefixed ASC IDs may be hexadecimal; CSV follows `id_base`.
 
-Data-frame DLC must agree with byte count. Remote frames must be classic CAN with empty data and an explicit requested DLC; an explicit payload_length must be zero because no bytes are present. Error frames require empty data and omitted/zero DLC. Zero bytes alone do not make a remote frame.
+Data-frame DLC must correspond to the byte count: a classic DLC of 0–8 equals the byte count, 9–15 requires exactly eight bytes and the original code is kept, and FD follows the mapping above. Remote frames must be classic CAN with empty data and an explicit requested DLC; an explicit payload_length must be zero because no bytes are present. Error frames require empty data and omitted/zero DLC. Zero bytes alone do not make a remote frame.
 
 <a id="每个字段怎样取值columnfixedvalue_mapstrip"></a>
 ### Value selection: column, fixed, value_map, and strip

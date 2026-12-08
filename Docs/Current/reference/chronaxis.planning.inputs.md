@@ -79,7 +79,7 @@ PlanValidationError: 字段、格式、名称、时序、时间基准或来源�
 
 返回类型：tuple[[SourcePlan](chronaxis.planning.models.md#api-SourcePlan), ...]。
 
-源码：[`src/chronaxis/planning/inputs.py:40`](../../../src/chronaxis/planning/inputs.py#L40)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:40`](../../../src/chronaxis/planning/inputs.py#L40)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-parse_signals"></a>
 ## `parse_signals`
@@ -115,4 +115,4 @@ PlanValidationError: 结构、来源、字段、类型、单位、有效期或�
 
 返回类型：tuple[[SignalPlan](chronaxis.planning.models.md#api-SignalPlan), ...]。
 
-源码：[`src/chronaxis/planning/inputs.py:232`](../../../src/chronaxis/planning/inputs.py#L232)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:232`](../../../src/chronaxis/planning/inputs.py#L232)（行号对应 Chronaxis 0.3.0 源码）。

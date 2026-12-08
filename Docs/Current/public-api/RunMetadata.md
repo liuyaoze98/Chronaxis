@@ -56,7 +56,7 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`worker_process_count`|int|否|0|实际启动并完成读取或计算的文件工作进程数，取值在0与process_count之间；0表示全部在主进程内完成。|
 |`selection_origins`|tuple[tuple[str, str], ...]|否|()|被事件计算引用的持续条件规则及实际统计起点，每项为(规则名, onset或confirmed)元组；没有这类规则时为空元组。写入清单时成为规则名到起点的对象。|
 
-源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -84,7 +84,7 @@ RunMetadata.estimated_bytes() -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:220`](../../../src/chronaxis/results/manifest.py#L220)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:220`](../../../src/chronaxis/results/manifest.py#L220)（行号对应 Chronaxis 0.3.0 源码）。
 
 <a id="api-RunMetadata-to_dict"></a>
 ### `RunMetadata.to_dict`
@@ -112,4 +112,4 @@ RunMetadata.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:232`](../../../src/chronaxis/results/manifest.py#L232)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:232`](../../../src/chronaxis/results/manifest.py#L232)（行号对应 Chronaxis 0.3.0 源码）。

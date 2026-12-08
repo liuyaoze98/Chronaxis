@@ -169,6 +169,17 @@ def run_analysis(arguments) -> int:
                 from .results.readable_format import outcome_messages
                 summary['result_files'] = [path.name for path in manifest.output_files]
                 summary['result_messages'] = outcome_messages(result.metadata.analysis_outcome)
+            # AI-PROG-01/B1：直接给出本次文件绝对路径、导出位置和各结果表前20行，免去再找、再读文件。
+            from .results.run_preview import export_entries, published_files, table_preview
+            summary['files'] = published_files(manifest)
+            try:
+                exports = export_entries(manifest)
+                if exports is not None:
+                    summary['exports'] = exports
+                summary['preview'] = table_preview(result)
+            except (AnalysisError, OSError, ValueError, KeyError) as error:
+                # 结果已经完整发布；预览只是附加说明，失败时如实写出原因，不把本次运行判为失败。
+                summary['preview_error'] = type(error).__name__ + ': ' + str(error)
     except (AnalysisError, OSError) as error:
         chain = _cause_chain(error)
         # AnalysisRunner可能包装构造内存/编程错误；保留该公开异常及原cause，不归类普通失败。

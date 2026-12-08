@@ -10,7 +10,7 @@ Download the [ASC plan](../examples/fast/analysis.yaml), [BLF plan](../examples/
 
 ## Install and run
 
-First install Chronaxis 0.2.0 as described in [Installation](installation.md); `pip install "chronaxis==0.2.0"` is recommended. Then change to the `fast` subdirectory of the manual's [examples directory](installation.md#find-examples), keeping its data subdirectory. The commands below assume an activated environment; otherwise replace `python` with the full path of the environment's `python.exe`, as described in [Installation](installation.md#run-without-activation).
+First install Chronaxis 0.3.0 as described in [Installation](installation.md); `pip install "chronaxis==0.3.0"` is recommended. Then change to the `fast` subdirectory of the manual's [examples directory](installation.md#find-examples), keeping its data subdirectory. The commands below assume an activated environment; otherwise replace `python` with the full path of the environment's `python.exe`, as described in [Installation](installation.md#run-without-activation).
 
 ```powershell
 python -m chronaxis fast --help
@@ -55,7 +55,7 @@ execution:                        # File-worker limit for this analysis
 
 Indentation groups the fields in YAML. The DBC maps message 0x100 on channel 1 to the Power signal in W. The formula calls this signal power. The formula parameter `frame_duration` supplies the duration counted for **each matched message**, 0.1 s. Obtain it from the capture or business definition. This current-message calculation needs no held previous value, so its signal declaration omits `period` and `valid_for`. For a time integral based on actual observed intervals, use the general run command with an integral plan.
 
-The first ASC contains two messages at the same timestamp, each at 4000 W. Each contributes 400 J. The CSV energy row therefore contains **800.0 J**, with complete status (完整 in the default Chinese table). The BLF contains the same two power readings and also produces 800 J. Read the manifest_path printed for this run, then open the table named in its outputs. Repeated runs have distinct output filenames.
+The first ASC contains two messages at the same timestamp, each at 4000 W. Each contributes 400 J. The CSV energy row therefore contains **800.0 J**, with complete status (完整 in the default Chinese table). The BLF contains the same two power readings and also produces 800 J. The command prints this run's manifest_path together with `files` (absolute paths of the result table and manifest) and `results`: `[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`. The CSV in `files` holds the same values. Repeated runs have distinct output filenames. See [completion summaries](cli.md#运行结束摘要).
 
 ## Multiple volumes from one recording
 
@@ -132,7 +132,7 @@ process_count: 4               # Up to four independent jobs; two inputs need at
 
 Download [batch-analysis.yaml](../examples/fast/batch-analysis.yaml) as the child template. It uses the same formula as the standalone plan but explicitly sets `execution.process_count: 1`. The outer batch runs files in parallel; children do not start nested pools. The batch CLI accepts `--process-count` to override the root limit.
 
-The report lists run2.asc before run10.asc in natural order; parallel tasks may complete in another order. The first yields 800 J, the second 400 J. Open the report_path printed by the batch command. Its jobs list reports each file independently. With `--total`, totals contains energy = **1200.0 J** and status = complete. To process independent BLFs, select a BLF template and change inputs to `data/*.blf`. The example keeps the duplicate BLF out of the ASC total.
+The report lists run2.asc before run10.asc in natural order; parallel tasks may complete in another order. The first yields 800 J, the second 400 J. The batch command prints report_path and, in `jobs`, each file (`input_identity`) with its status, result manifest and `results` values, so the result tables need not be opened one by one. With `--total`, `totals` in the terminal output and the batch report contains energy = **1200.0 J** and status = complete. To process independent BLFs, select a BLF template and change inputs to `data/*.blf`. The example keeps the duplicate BLF out of the ASC total.
 
 A complete total requires a valid value from every expected member for that metric. No observed target produces null. Valid targets with no contribution in the requested sign bucket can yield a true zero. An evaluation error such as division by zero fails the file. Fast evaluates the matching formula before selecting its bucket from the original DBC physical reading. Confirm the meaning of current polarity for your device. Multiple paths in an ordinary source describe a continuous recording. Use the batch template when each file is an independent run.
 
@@ -146,6 +146,7 @@ A complete total requires a valid value from every expected member for that metr
 |A named DBC choice, multiplexed or container payload, a held signal from a different ID, or an event window|Use the general engine for the requested feature where supported, or adjust the input format. Fast reports unsupported bindings before it opens the recording.|
 |Managed memory/staging budgets or full contribution evidence|Fast streams files and supports the three execution options above. Full per-message evidence requires ordinary analysis. Neither managed budget is a hard whole-process RSS limit.|
 |Missing or bad readings|No target gives null. A relevant decoding or numeric failure fails the file. The default batch policy continues other independent files. See the individual jobs in the batch report.|
+|A signal without a unit in the DBC|fast accepts only signals whose units can be verified and reports “<signal> 未验证单位或换算” (unit or conversion not verified); the hint names the DBC signal that lacks a unit. For dimensionless signals such as direction or mode, write `unit: '1'` and `conversion: {input_unit: '1'}` in `signals`; see [unit conversion](signals.md#signal-conversion). [inspect](cli.md#查看输入概览) shows which signals have no unit (无单位).|
 
 ## Using Python
 

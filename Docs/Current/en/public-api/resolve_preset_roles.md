@@ -24,4 +24,4 @@ Explicit aliases do not require semantic_id, but type, unit, direction, location
 
 ## Source locations
 
-- [`src/chronaxis/presets.py:104`](../../../../src/chronaxis/presets.py#L104) — line number in the Chronaxis 0.2.0 source.
+- [`src/chronaxis/presets.py:104`](../../../../src/chronaxis/presets.py#L104) — line number in the Chronaxis 0.3.0 source.

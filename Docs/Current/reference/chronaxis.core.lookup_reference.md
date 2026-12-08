@@ -52,4 +52,4 @@ lookup_reference(table, value)
 
 非法声明类型。
 
-源码：[`src/chronaxis/core/lookup_reference.py:13`](../../../src/chronaxis/core/lookup_reference.py#L13)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/core/lookup_reference.py:13`](../../../src/chronaxis/core/lookup_reference.py#L13)（行号对应 Chronaxis 0.3.0 源码）。

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ..legacy.worker import _frame
 from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
-from ..timebase.conversion import convert_time, checked_add_ns, require_int64_ns
+from ..timebase.conversion import convert_time, checked_add_ns, require_int64_ns, INT64_MAX
 from .file_boundaries import boundary_message
 from .raw_can import RawCANRecord, CANTextError
 
@@ -69,8 +69,16 @@ class BLFRead:
         self._time_scope=time_scope
         if time_scope not in ('source','selected','none') or time_scope!='source' and not self._projection_only:
             raise ValueError('按需BLF时间范围必须配合明确的目标帧投影')
-        self.first_ns=self.last_ns=self.first_order_ns=None
-        self.last_order_ns=previous_order_ns
+        self.first_order_ns=None
+        # 投影路径的首末时间和顺序比较点先按原始浮点秒保存，读取时才换算成纳秒。
+        # 精确换算对浮点秒单调不减、固定偏移保持顺序，所以浮点的最小/最大值换算后
+        # 就是纳秒的最小/最大值；浮点不降时纳秒也不降，只有浮点回退才需要精确比较。
+        self._lo_f=self._hi_f=None  # 已读帧原始秒的最小、最大值。
+        self._lo_cache=self._hi_cache=None  # (浮点秒, 纳秒)换算缓存，浮点值变化才重算。
+        self._last_order_exact=previous_order_ns  # 顺序比较点的精确纳秒；_order_dirty时以_order_f为准。
+        self._order_f=None  # 最近一次顺序检查帧的原始秒；None表示本文件尚未检查过。
+        self._order_dirty=False
+        self._safe_lo=self._safe_hi=0.0  # 换算加偏移一定不越界的原始秒开区间，打开文件头后确定。
         if self._projection_only or binary_time:
             # 复用已有批读取的精确二进制秒转换，避免对无关帧建立完整模型。
             from ..execution.can_batch_reader import _float_seconds_ns
@@ -94,6 +102,10 @@ class BLFRead:
             self._reader = can.BLFReader(self._file)
             self._iterator = iter(self._reader)
             self._configure_clock()
+            # 原始秒的绝对值留出1秒余量后仍小于该界，换算并加偏移就不会超出int64。
+            limit=(INT64_MAX-abs(self.time_shift_ns))/1e9-1.0
+            if limit>0:
+                self._safe_lo,self._safe_hi=-limit,limit
         except BaseException as error:
             _cleanup_owner(self,error,'blf_read_cleanup_owner','混合来源BLF构造')
             raise
@@ -150,6 +162,42 @@ class BLFRead:
         """返回本层所有文件和费用是否已释放。"""
         return self._closed
 
+    def _mapped(self, seconds: float) -> int:
+        """把安全范围内的原始秒精确换算成分析纳秒。
+
+        参数:
+            seconds (float): 已确认在安全开区间内的有限原始秒。
+        返回: int，精确舍入后加分析平移的纳秒，必在int64范围内。
+        异常: 无；越界或非有限的帧不进入本函数。
+        """
+        return self._convert_float(seconds)[0]+self.time_shift_ns
+
+    @property
+    def first_ns(self):
+        """返回已读帧的最早分析纳秒，读取时才精确换算。参数: 无。返回: int或None。异常: 无。"""
+        if self._lo_f is None:
+            return None
+        if self._lo_cache is None or self._lo_cache[0] is not self._lo_f:
+            self._lo_cache=(self._lo_f,self._mapped(self._lo_f))
+        return self._lo_cache[1]
+
+    @property
+    def last_ns(self):
+        """返回已读帧的最晚分析纳秒，读取时才精确换算。参数: 无。返回: int或None。异常: 无。"""
+        if self._hi_f is None:
+            return None
+        if self._hi_cache is None or self._hi_cache[0] is not self._hi_f:
+            self._hi_cache=(self._hi_f,self._mapped(self._hi_f))
+        return self._hi_cache[1]
+
+    @property
+    def last_order_ns(self):
+        """返回最近一次顺序检查帧的分析纳秒（含前文件延续值）。参数: 无。返回: int或None。异常: 无。"""
+        if self._order_dirty:
+            self._last_order_exact=self._mapped(self._order_f)
+            self._order_dirty=False
+        return self._last_order_exact
+
     def __iter__(self):
         """返回同次迭代器，不重复打开文件。"""
         return self
@@ -182,16 +230,42 @@ class BLFRead:
                         return _UntimedBLFRecord(message,self.spec.path,sequence)
                     if self._time_scope=='selected' and not selected:
                         continue
-                    raw_ns,quantized=self._convert_float(message.timestamp)
+                    seconds=message.timestamp
+                    if not selected and type(seconds) is float and self._safe_lo<seconds<self._safe_hi:
+                        # 非目标帧且换算不会越界：只用原始秒更新首末和顺序，结果与逐帧精确换算相同。
+                        if self._lo_f is None or seconds<self._lo_f:
+                            self._lo_f=seconds
+                        if self._hi_f is None or seconds>self._hi_f:
+                            self._hi_f=seconds
+                        if self._time_check_all:
+                            if self._order_f is not None and seconds>=self._order_f:
+                                # 原始秒不降，换算后也不降，不会回退；比较点改为本帧。
+                                self._order_f,self._order_dirty=seconds,True
+                            else:
+                                # 本文件首次检查或原始秒回退：按精确纳秒判断，舍入成同一纳秒时不算回退。
+                                mapped=self._mapped(seconds)
+                                previous=self.last_order_ns
+                                if previous is not None and mapped<previous:
+                                    raise self._boundary_error(sequence,mapped)
+                                if self.first_order_ns is None:
+                                    self.first_order_ns=mapped
+                                self._order_f,self._last_order_exact,self._order_dirty=seconds,mapped,False
+                        continue
+                    # 目标帧及安全范围外的帧沿原逐帧精确换算，越界、非有限和类型错误按原样报出。
+                    raw_ns,quantized=self._convert_float(seconds)
                     mapped=checked_add_ns(raw_ns,self.time_shift_ns)
-                    self.first_ns=mapped if self.first_ns is None else min(self.first_ns,mapped)
-                    self.last_ns=mapped if self.last_ns is None else max(self.last_ns,mapped)
+                    # 走到这里时seconds已是有限float且换算成功，可以并入浮点首末。
+                    if self._lo_f is None or seconds<self._lo_f:
+                        self._lo_f=seconds
+                    if self._hi_f is None or seconds>self._hi_f:
+                        self._hi_f=seconds
                     if self._time_check_all or selected:
-                        if self.last_order_ns is not None and mapped<self.last_order_ns:
+                        previous=self.last_order_ns
+                        if previous is not None and mapped<previous:
                             raise self._boundary_error(sequence,mapped)
                         if self.first_order_ns is None:
                             self.first_order_ns=mapped
-                        self.last_order_ns=mapped
+                        self._order_f,self._last_order_exact,self._order_dirty=seconds,mapped,False
                     if not selected:
                         continue
                 if self._selected_ids is not None and message.arbitration_id not in self._selected_ids:

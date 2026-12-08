@@ -561,8 +561,12 @@ def check_message_fields(family, operation, arguments):
             if 'config' in packet and type(packet['config']) is not dict:
                 raise ValueError('batch内存配置需要对象')
         else:
-            keys(packet,('job_id','path','spec','total'))
-            if type(packet['job_id']) is not str or packet['path'] is not None and type(packet['path']) is not str or type(packet['total']) is not bool:
+            # rows与total分开：前者回传本文件结果小行，后者核对求总量所需的同一DBC（AI-PROG-01/B1）。
+            # 省略rows的原四字段消息仍有效，含义与原来相同（rows=total）。
+            keys(packet,('job_id','path','spec','total','rows') if 'rows' in packet else ('job_id','path','spec','total'))
+            rows = packet.get('rows', packet['total'])
+            if (type(packet['job_id']) is not str or packet['path'] is not None and type(packet['path']) is not str
+                    or type(packet['total']) is not bool or type(rows) is not bool or packet['total'] and not rows):
                 raise ValueError('fast批量任务字段非法')
             check_fast_spec(packet['spec'])
     elif family=='batch' and operation in ('result','fast_result'):

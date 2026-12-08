@@ -110,6 +110,6 @@ Return type: dict。
 
 ## Source locations
 
-- [`src/chronaxis/results/manifest.py:29`](../../../../src/chronaxis/results/manifest.py#L29) — line number in the Chronaxis 0.2.0 source.
-- [`src/chronaxis/results/manifest.py:220`](../../../../src/chronaxis/results/manifest.py#L220) — line number in the Chronaxis 0.2.0 source.
-- [`src/chronaxis/results/manifest.py:232`](../../../../src/chronaxis/results/manifest.py#L232) — line number in the Chronaxis 0.2.0 source.
+- [`src/chronaxis/results/manifest.py:29`](../../../../src/chronaxis/results/manifest.py#L29) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/results/manifest.py:220`](../../../../src/chronaxis/results/manifest.py#L220) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/results/manifest.py:232`](../../../../src/chronaxis/results/manifest.py#L232) — line number in the Chronaxis 0.3.0 source.

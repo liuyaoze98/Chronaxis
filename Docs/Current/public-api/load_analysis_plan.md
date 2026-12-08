@@ -48,4 +48,4 @@ from chronaxis import load_analysis_plan
 plan = load_analysis_plan("examples/analysis.yaml")
 ```
 
-源码：[`src/chronaxis/planning/plan.py:380`](../../../src/chronaxis/planning/plan.py#L380)（行号对应 Chronaxis 0.2.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:380`](../../../src/chronaxis/planning/plan.py#L380)（行号对应 Chronaxis 0.3.0 源码）。
