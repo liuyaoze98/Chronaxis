@@ -13,7 +13,7 @@
 |输入关系|配置进程数的位置|完整示例与核对结果|
 |---|---|---|
 |同一次记录的连续ASC/BLF分卷|分析根级`execution.process_count`；跨文件保留状态|[两卷读取](examples/continuous-parallel.yaml)，积分38J；[跨卷持续条件](examples/conditional-energy.yaml)，61～122秒能量0.06777777777777777kWh|
-|同一次记录的文件时间范围交叠|同上，并明确`sources[].file_merge: time_order`|[按时间归并](examples/continuous-time-order.yaml)，积分38J；各文件内部所需记录须有序|
+|同一次记录的文件时间范围交叠|同上；交叠不超过1秒时默认`file_merge: auto`自动按时间归并，更大的交叠确认后明确写`sources[].file_merge: time_order`|[按时间归并](examples/continuous-time-order.yaml)，积分38J；各文件内部所需记录须有序|
 |同帧公式逐报文累计|同样使用分析根级`execution.process_count`|[高性能积分器连续会话](examples/fast/session.yaml)，1200J；使用`chronaxis fast run`|
 |多次独立试验|批量根级`process_count`；每个子任务使用1|[独立批量](examples/batch-extended.yaml)，分别保留各任务结果；使用`chronaxis batch run`|
 |CSV、内存或多来源联合分析|分析内使用1；独立任务可由外层批量并行|[CAN与CSV联合任务](examples/can-joint-analysis.yaml)，26J|

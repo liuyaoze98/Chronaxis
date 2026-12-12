@@ -118,6 +118,13 @@ class AnalysisRunner:
         validation = validate_analysis_plan(effective)
         if validation.errors or not validation.valid or not validation.execution_ready:
             raise AnalysisError('计划尚不能执行：' + ('；'.join(validation.errors) or '所需执行路径不可用'))
+        # file_merge: auto与ASC相对时间分卷对齐在静态检查通过后、正式读取前决定，只读文件头（FIX-RIGID-01/B）；计划身份不变。
+        # 选中按时间归并的条件（单来源、非批量工作进程、decode_scope: requested）由选择步骤自己核对。
+        from .sources.file_merge_auto import resolve_plan_file_merge
+        try:
+            effective = resolve_plan_file_merge(effective)
+        except ValueError as error:
+            raise AnalysisError('计划尚不能执行：' + str(error)) from error
         session = None
         try:
             # 惰性加载保证validate/explain没有实际来源组件的创建或调用。

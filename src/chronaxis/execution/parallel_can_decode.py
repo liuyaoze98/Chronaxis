@@ -3,6 +3,12 @@
 concatenate只预读每个工作进程的一块，按文件顺序消费；time_order先把已校验
 的有序文件流写入本次受配额约束的暂存，再稳定归并。父层继续使用原同刻组及
 状态机。所有工作进程、管道、暂存和费用归本owner，关闭不会删除输入或他人文件。
+
+列块模式（PERF-COL-01，构造时column_blocks=True）：工作进程把同一次读取和解码的结果收成
+列块发送，本类用next_columns按块交出，不再逐条还原记录对象。按文件顺序接续时，序号、文件
+边界检查和文件事实与逐条模式相同；按时间归并时，各文件的包先留在内存（不超过内存预算的
+八分之一），超出部分才写暂存，然后按“时间、文件位置、文件内先后”归并，输出顺序与逐条堆
+归并相同。列块不含原始帧，只能用于不导出原始报文、未开启完整性核对的分析。
 """
 from dataclasses import replace
 import heapq
@@ -15,12 +21,19 @@ from time import perf_counter
 from uuid import uuid4
 
 from .._control_wire import ControlChannel
+import numpy as np
+
 from .can_block_codec import decode_block, decode_block_prefix, decode_metadata
+from .can_columns import decode_chunk, decode_chunk_prefix, merge_time_order
 from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..sources.models import freeze_metadata
 from ..sources.protocol import SourceReadError
 from .history import _metadata_bytes
 from .parallel_can_worker import BLOCK_RAM, WIRE_LIMIT, worker_main
+
+
+# 列块模式按时间归并时，各文件的包留在内存的份额：内存预算除以此数；超出部分写暂存。
+COLUMN_MEMORY_DIVISOR = 8
 
 
 def _with_position(record, input_index, sequence):
@@ -62,6 +75,12 @@ class ParallelCANDecodeRead:
         self._work_dir=Path(work_dir)
         self._options=dict(options,emit_frame_ids=emit_frame_ids)
         self._integrity=options.get('integrity',True)
+        # 列块模式随文件任务告知工作进程；列块不带完整性摘要，两者不能同时开启。
+        self._columns=bool(options.get('column_blocks',False))
+        if self._columns and self._integrity:
+            raise ValueError('列块模式不支持完整性核对')
+        self._packets_cost=0
+        self._column_packets=[];self._column_handles={};self._merged=None
         context=self._options.pop('database_context',None)
         self._frame_context=None if context is None else (context.rules,context._cycle_periods,context._integrity if hasattr(context,'_integrity') else options.get('integrity',True))
         self._held_cost=self._fixed_cost=self._workers_cost=self._merge_cost=0
@@ -293,7 +312,7 @@ class ParallelCANDecodeRead:
             self._record_identity(index,records)
         else:
             # 暂存路径不在这里展开记录：块号仍须连续，事实仍立即用于观测范围。
-            number,eof,facts=decode_block_prefix(packet)
+            number,eof,facts=(decode_chunk_prefix if self._columns else decode_block_prefix)(packet)
             records=None
             if number!=slot['block']:
                 raise SourceReadError('CAN文件数据块序号或长度不符')
@@ -466,6 +485,188 @@ class ParallelCANDecodeRead:
         self._stream_records[index]=(records,position+1)
         heapq.heappush(self._heap,(record.raw.time_ns,index,record.raw.sequence,record))
 
+    def _collect_columns(self):
+        """按时间归并前收齐各文件的列块包：先留内存，超出份额后写暂存。
+
+        参数: 无。返回: None；返回时工作进程已正常结束。异常: 读取、预算、配额或IO错误。
+        内存份额为内存预算的八分之一；一旦开始写暂存，之后的包都写暂存，保证每个文件内
+        “内存中的包在前、暂存中的包在后”，读回时顺序不变。
+        """
+        count=len(self.spec.inputs)
+        share=self._budget.memory_budget_bytes//COLUMN_MEMORY_DIVISOR
+        self._column_packets=[[] for _ in range(count)]
+        writers={}
+        try:
+            # 轮询已就绪的槽，慢文件不阻止其他文件继续解码。
+            while self._file_slots:
+                ready=[index for index,slot in self._file_slots.items() if slot.get('reply') is not None or slot['control'].poll() or slot['process'].exitcode is not None]
+                if not ready:
+                    index=next(iter(self._file_slots))
+                    self._file_slots[index]['control'].poll(0.05)
+                    continue
+                for index in ready:
+                    _,eof,_,packet=self._block(index,records=False)
+                    if self._root is None and self._packets_cost+len(packet)<=share:
+                        _reserve_owned_ram(self,len(packet),'_packets_cost')
+                        self._column_packets[index].append(packet)
+                    else:
+                        if self._root is None:
+                            root=self._work_dir/('file-merge-'+uuid4().hex)
+                            root.mkdir(parents=True,exist_ok=False)
+                            self._root=root
+                        if index not in writers:
+                            path=self._root/(str(index)+'.columns')
+                            handle=path.open('xb');self._paths.append(path);writers[index]=handle
+                        # 暂存分帧：4字节包长加原包；写入前先记磁盘配额。
+                        self._budget.reserve_spool(4+len(packet))
+                        writers[index].write(struct.pack('!I',len(packet)))
+                        writers[index].write(packet)
+                    packet=None
+                    if eof:
+                        if index in writers:
+                            writers.pop(index).close()
+                        self._next_task(index)
+                    else:
+                        self._file_slots[index]['control'].send(('next',))
+        finally:
+            for handle in writers.values():
+                handle.close()
+        self._stop_workers(completed=True)
+        for index in range(count):
+            path=self._root/(str(index)+'.columns') if self._root is not None else None
+            if path is not None and path in self._paths:
+                handle=path.open('rb');self._handles.append(handle);self._column_handles[index]=handle
+        # 归并时每个文件通常只有一两块在内存；先按每文件1MiB预约，实际超出时由_hold补足。
+        _reserve_owned_ram(self,count*1048576,'_merge_cost')
+
+    def _hold(self,loaded):
+        """归并中已取出、尚未交出的行超过已预约空间时补足预约。
+
+        参数: loaded为这些行当前所占字节。返回: None。异常: 预算不足时原预算错误。
+        取出的块、切出的前后两段和归并输出会短暂并存，所以按两倍加每文件1MiB计。
+        """
+        needed=2*loaded+len(self.spec.inputs)*1048576
+        if needed>self._merge_cost:
+            _reserve_owned_ram(self,needed-self._merge_cost,'_merge_cost')
+
+    def _column_stream(self,index):
+        """按文件内顺序交出一个文件已收齐的列块，供归并使用。
+
+        参数: index为文件位置。返回: 生成器，逐个交出CANColumnChunk。
+        异常: SourceReadError为块号不连续、暂存截断或缺少文件结束标志；列块身份不符时CANBlockError。
+        内存中的包解开后立即退还其预约；暂存中的包按写入顺序读回。
+        """
+        path=str(self.spec.inputs[index].path)
+        number=0
+        eof=False
+        packets=self._column_packets[index]
+        for position in range(len(packets)):
+            packet=packets[position];packets[position]=None
+            found,chunk,eof,_=decode_chunk(packet,source=self.spec.name,path=path)
+            size=len(packet);packet=None
+            _release_owned_ram(self,size,'_packets_cost')
+            if found!=number:
+                raise SourceReadError('CAN归并暂存块序号不符')
+            number+=1
+            yield chunk
+        handle=self._column_handles.get(index)
+        while handle is not None:
+            header=handle.read(4)
+            if not header:
+                break
+            if eof:
+                raise SourceReadError('CAN归并暂存在EOF后仍有数据')
+            if len(header)!=4:
+                raise SourceReadError('CAN归并暂存长度头截断')
+            size=struct.unpack('!I',header)[0]
+            if not 0<size<=WIRE_LIMIT:
+                raise SourceReadError('CAN归并暂存数据块版本或长度非法')
+            packet=handle.read(size)
+            if len(packet)!=size:
+                raise SourceReadError('CAN归并暂存数据块截断')
+            found,chunk,eof,_=decode_chunk(packet,source=self.spec.name,path=path)
+            packet=None
+            if found!=number:
+                raise SourceReadError('CAN归并暂存块序号不符')
+            number+=1
+            yield chunk
+        if not eof:
+            raise SourceReadError('CAN归并暂存缺少文件EOF')
+
+    def next_columns(self):
+        """列块模式下返回按归并政策排好的下一个列块。
+
+        参数: 无。返回: CANColumnChunk（至少一行），序号列已是来源内的最终序号；来源结束返回None。
+        异常: 读取、预算、文件边界回退（文字与逐条模式相同）或“CAN归并输出时间回退”。
+        按文件顺序接续：序号＝此前各文件的报文总数＋文件内序号，与逐条模式相同。
+        按时间归并：序号为输出计数，与逐条模式相同。
+        """
+        if not self._columns:
+            raise SourceReadError('并行CAN未启用列块模式')
+        if self._closed or self._exhausted:
+            return None
+        try:
+            self.prepare_metadata()
+            if self.spec.file_merge=='time_order':
+                if self._merged is None:
+                    self._collect_columns()
+                    self._merged=merge_time_order([self._column_stream(index) for index in range(len(self.spec.inputs))],self._hold)
+                chunk=next(self._merged,None)
+                if chunk is None:
+                    self._exhausted=True
+                    return None
+                chunk.sequences=np.arange(self._sequence,self._sequence+len(chunk),dtype=np.int64)
+                self._sequence+=len(chunk)
+            else:
+                while True:
+                    if self._pending_eof:
+                        # 与逐条模式相同：文件读完时再核一次边界，累计序号偏移并把工作槽交给下一个文件。
+                        fact=self._facts[self._index]
+                        if fact['first_order_time'] is not None and self._last_order is not None and fact['first_order_time']<self._last_order:
+                            raise SourceReadError(self._boundary(fact))
+                        self._last_order=fact['last_order_time'] if fact['last_order_time'] is not None else self._last_order
+                        self._offset+=fact['count'];self._next_task(self._index);self._index+=1
+                        self._pending_eof=False
+                    if self._index==len(self.spec.inputs):
+                        self._stop_workers(completed=True);self._exhausted=True
+                        return None
+                    _,eof,fact,packet=self._block(self._index,records=False)
+                    if fact['first_order_time'] is not None and self._last_order is not None and fact['first_order_time']<self._last_order:
+                        raise SourceReadError(self._boundary(fact))
+                    _,chunk,_,_=decode_chunk(packet,source=self.spec.name,path=str(self.spec.inputs[self._index].path))
+                    self._pending_eof=eof
+                    # 当前包已解开；子进程可以开始构造下一块。
+                    packet=None
+                    if not eof:
+                        self._file_slots[self._index]['control'].send(('next',))
+                    if len(chunk):
+                        chunk.sequences=chunk.sequences+self._offset
+                        break
+            self._check_column_times(chunk)
+            self.retained_count+=len(chunk)
+            return chunk
+        except BaseException as error:
+            _cleanup_owner(self,error,'text_can_cleanup_owner','并行CAN读取')
+            raise
+
+    def _check_column_times(self,chunk):
+        """核对输出时间不回退，规则与逐条模式逐条比较相同。
+
+        参数: chunk为即将交出的列块。返回: None。异常: SourceReadError('CAN归并输出时间回退')。
+        没有时间的行不参与比较，并使下一行不与更早的行比较（逐条模式的原有行为）。
+        """
+        times=chunk.times
+        if chunk.missing is None:
+            if (self._last_time is not None and int(times[0])<self._last_time) or bool(np.any(times[1:]<times[:-1])):
+                raise SourceReadError('CAN归并输出时间回退')
+            self._last_time=int(times[-1])
+            return
+        for value,absent in zip(times.tolist(),chunk.missing.tolist()):
+            current=None if absent else value
+            if current is not None and self._last_time is not None and current<self._last_time:
+                raise SourceReadError('CAN归并输出时间回退')
+            self._last_time=current
+
     def __iter__(self):
         """返回本次游标。参数: 无。返回: self。异常: 无。"""
         return self
@@ -479,13 +680,16 @@ class ParallelCANDecodeRead:
         from ..sources.file_boundaries import boundary_message
         item=self.spec.inputs[self._index]
         first=next((self._facts[i]['anchor_ns'] for i in sorted(self._facts) if self._facts[i]['anchor_ns'] is not None),None)
+        # 已有逐文件偏移（手写或运行开始自动补的，FIX-RIGID-01/B2）时不再建议按日期写offset，只说明整秒日期或顺序问题。
         return boundary_message(self._last_order,fact['first_order_time'],
-            relative=type(item) is ASCSpec and item.time_reference=='relative',name=item.path.name,
+            relative=type(item) is ASCSpec and item.time_reference=='relative' and not item.file_offset_ns,name=item.path.name,
             current_anchor=fact['anchor_ns'],first_anchor=first,current_fraction=fact['anchor_fraction'])
 
     def __next__(self):
         """返回按明确归并政策排序的下一记录。参数: 无。返回: DecodedCANRecord。异常: EOF或读取/预算错。
         """
+        if self._columns:
+            raise SourceReadError('列块模式须用next_columns读取')
         if self._closed or self._exhausted:
             raise StopIteration
         try:
@@ -541,6 +745,11 @@ class ParallelCANDecodeRead:
         self._records=();self._heap.clear()
         if hasattr(self,'_stream_records'):
             self._stream_records.clear()
+        # 列块模式：先停归并生成器，再丢弃仍在内存的包并退还其预约；暂存文件由下面的统一清理删除。
+        if self._merged is not None:
+            self._merged.close();self._merged=None
+        self._column_packets=[];self._column_handles={}
+        _release_owned_ram(self,self._packets_cost,'_packets_cost')
         self._stop_workers()
         while self._handles:
             self._handles[-1].close();self._handles.pop()

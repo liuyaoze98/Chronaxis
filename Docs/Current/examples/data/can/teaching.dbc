@@ -12,7 +12,7 @@ BO_ 259 ModeCodeFrame: 1 Teaching
  SG_ ModeCode : 0|8@1+ (1,0) [0|255] "1" Teaching
 SIG_VALTYPE_ 256 Power : 2;
 VAL_ 259 ModeCode 0 "idle" 7 "running";
-CM_ "device_label: home; Synthetic teaching records; times, values and invalid codes are declared by the examples, not vehicle recommendations.";
+CM_ "Synthetic teaching records; times, values and invalid codes are declared by the examples, not vehicle recommendations.";
 BO_ 272 ActiveFrame: 8 Teaching
  SG_ Active : 0|64@1- (1,0) [-9223372036854775808|9223372036854775807] "1" Teaching
 BO_ 273 AlarmFrame: 1 Teaching

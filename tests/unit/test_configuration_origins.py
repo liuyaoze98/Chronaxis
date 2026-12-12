@@ -58,12 +58,15 @@ class ConfigurationOriginsTests(unittest.TestCase):
         self.assertEqual(error.object_name,'信号 local')
 
     def test_missing_imported_field_and_bad_derived_point_to_real_declaration(self):
-        """缺字段回指所属对象，派生表达式错误保原名称路径。参数: 无。返回: None。异常: 断言。"""
-        raw,path=self.split();signal=deepcopy(self.config['signals'][0]);signal.pop('dtype')
+        """缺字段回指所属对象，派生表达式错误保原名称路径。参数: 无。返回: None。异常: 断言。
+
+        已解码来源的dtype可省略（FIX-DTYPE-01），缺字段用仍然必填的unit验证。
+        """
+        raw,path=self.split();signal=deepcopy(self.config['signals'][0]);signal.pop('unit')
         fragment=self.write('shared/signals.json',{'signals':[signal]})
         with self.assertRaises(PlanValidationError) as caught:load_analysis_plan(path)
         self.assertEqual(caught.exception.source,str(fragment))
-        self.assertEqual(caught.exception.path,'$.signals[0].dtype')
+        self.assertEqual(caught.exception.path,'$.signals[0].unit')
         self.assertEqual(caught.exception.value_preview,'未提供')
         self.write('shared/signals.json',{'signals':self.config['signals'],
                    'derived':{'broken':{'expr':'power + missing','unit':'W'}}})

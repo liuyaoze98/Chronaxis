@@ -352,6 +352,42 @@ class LatestSignalState:
             self._restore_transaction(error)
             raise
 
+    def install_latest(self, time_ns, samples, group_count):
+        """一次装入按列驱动算出的各信号最新样本，相当于连续提交了group_count个完整组之后的状态。
+
+        供会话级按列驱动在读取结束时调用（PERF-COL-01阶段B）：逐组的同刻政策和绑定检查已由按列驱动
+        按相同规则完成，这里只安装结果，使结束处理仍能从本状态查询各信号的最后一次更新。
+
+        参数: time_ns为最后一个完整组的时间；samples为{别名: 样本}，只含至少更新过一次的别名，
+            样本与逐组提交时保留的对象结构相同；group_count为这段时间内的完整组数，须为正。
+        返回: None。
+        异常: ResultClosedError为状态已关闭或有未恢复的事务；ValueError为未声明别名、组数不为正或时间回退；
+            预算错误原样传播，失败时保持原状态。
+        不记录“上一组被替换的值”：它只供where表达式使用，按列驱动不接受含where的计划。
+        """
+        self._ensure_open()
+        if self._transaction_delta:
+            raise ResultClosedError('最新信号状态尚有未恢复的事务费用，请先关闭state_cleanup_owner')
+        if type(group_count) is not int or group_count <= 0 or any(name not in self.definitions for name in samples):
+            raise ValueError('整批安装需要正的组数和已声明的别名')
+        if self.last_time_ns is not None and time_ns <= self.last_time_ns:
+            raise ValueError('状态完整组必须严格递增，不能重复提交或回退')
+        latest, costs = dict(self.latest), dict(self._snapshot.costs)
+        retained = self.retained_cost
+        for name, sample in samples.items():
+            cost = estimate_record_bytes(sample)
+            retained += cost - costs[name]
+            costs[name], latest[name] = cost, sample
+        snapshot = _StateSnapshot(MappingProxyType(latest), time_ns, self.conflict_count, retained,
+                                  self.revision + group_count, MappingProxyType(costs), None)
+        try:
+            # 先按差额调整账本，再安装快照；调整失败时旧快照原样保留。
+            self._change_budget(retained - self.retained_cost)
+            self._snapshot = snapshot
+        except BaseException as error:
+            self._restore_transaction(error)
+            raise
+
     def _change_budget(self, delta):
         """为一次直接预算操作登记实际增减，操作完成后取消也不会遗失归属。
 

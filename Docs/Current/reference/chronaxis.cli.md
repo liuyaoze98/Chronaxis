@@ -53,7 +53,7 @@ ArgumentParser，不读取任何配置或来源。
 
 返回类型：argparse.ArgumentParser。
 
-源码：[`src/chronaxis/cli.py:14`](../../../src/chronaxis/cli.py#L14)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/cli.py:14`](../../../src/chronaxis/cli.py#L14)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-main"></a>
 ## `main`
@@ -72,8 +72,7 @@ main(argv=None) -> int
 
 ### 返回说明
 
-0成功、130取消；失败按入口/阶段返回1或2。普通文件失败为1，
-    fast单会话准备失败（含文件错误）为2、运行失败为1；批量规则见手册CLI。
+0成功、130取消；失败按入口/阶段返回1或2。普通文件失败为1，fast单会话准备失败（含文件错误）为2、运行失败为1；批量规则见手册CLI。
 
 ### 异常说明
 
@@ -85,4 +84,4 @@ argparse帮助/参数错误按标准抛SystemExit；MemoryError及内部编程�
 
 返回类型：int。
 
-源码：[`src/chronaxis/cli.py:94`](../../../src/chronaxis/cli.py#L94)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/cli.py:94`](../../../src/chronaxis/cli.py#L94)（行号对应 Chronaxis 0.4.0 源码）。

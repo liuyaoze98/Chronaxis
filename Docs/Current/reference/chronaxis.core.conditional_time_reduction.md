@@ -56,10 +56,9 @@ TypeError/ValueError为类型、重叠、反序或越界。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：条件时间未知范围需要tuple。
-- `ValueError`：条件时间未知范围必须有序、不重叠且在实际窗口内。
+- `TypeError`：条件时间未知范围需要tuple。- `ValueError`：条件时间未知范围必须有序、不重叠且在实际窗口内。
 
-源码：[`src/chronaxis/core/conditional_time_reduction.py:19`](../../../src/chronaxis/core/conditional_time_reduction.py#L19)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction.py:19`](../../../src/chronaxis/core/conditional_time_reduction.py#L19)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ConditionalTimeCalculationFacts"></a>
 ## `ConditionalTimeCalculationFacts`
@@ -96,7 +95,7 @@ class ConditionalTimeCalculationFacts
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|是|无|参与计算的数据来源及其位置，例如来源名、字段名和原记录位置。保留具体SourceRef子类，便于从结果追溯输入。|
 |`ranges_retained`|bool|否|True|False只留分类所需计数，不构造未知范围。|
 
-源码：[`src/chronaxis/core/conditional_time_reduction.py:38`](../../../src/chronaxis/core/conditional_time_reduction.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction.py:38`](../../../src/chronaxis/core/conditional_time_reduction.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ConditionalTimeCalculationFacts-__post_init__"></a>
 ### `ConditionalTimeCalculationFacts.__post_init__`
@@ -124,15 +123,9 @@ TypeError/ValueError为配置、几何或交集矛盾。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：条件时间实际范围需要Interval或None。
-- `ValueError`：条件时间实际范围越过原请求。
-- `ValueError`：条件时间覆盖需要实际跨度内原生非负int。
-- `ValueError`：条件时间样本、选择、有效FALSE及已知交集矛盾。
-- `ValueError`：条件时间值有效与未知未完整划分实际窗口。
-- `ValueError`：条件时间已知与外条件未知未完整划分实际窗口。
-- `TypeError`：条件时间需要带有明确类型的质量和完整来源tuple。
+- `TypeError`：条件时间实际范围需要Interval或None。- `ValueError`：条件时间实际范围越过原请求。- `ValueError`：条件时间覆盖需要实际跨度内原生非负int。- `ValueError`：条件时间样本、选择、有效FALSE及已知交集矛盾。- `ValueError`：条件时间值有效与未知未完整划分实际窗口。- `ValueError`：条件时间已知与外条件未知未完整划分实际窗口。- `TypeError`：条件时间需要带有明确类型的质量和完整来源tuple。
 
-源码：[`src/chronaxis/core/conditional_time_reduction.py:64`](../../../src/chronaxis/core/conditional_time_reduction.py#L64)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction.py:64`](../../../src/chronaxis/core/conditional_time_reduction.py#L64)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_conditional_time_series"></a>
 ## `require_conditional_time_series`
@@ -162,8 +155,6 @@ TypeError/ValueError/OverflowError。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：条件时间归约需要CalculationSeries。
-- `ValueError`：条件时间归约需要同单位同dtype及显式BOOL条件。
-- `OverflowError`：条件时间正交集跨度超过int64。
+- `TypeError`：条件时间归约需要CalculationSeries。- `ValueError`：条件时间归约需要同单位同dtype及显式BOOL条件。- `OverflowError`：条件时间正交集跨度超过int64。
 
-源码：[`src/chronaxis/core/conditional_time_reduction.py:104`](../../../src/chronaxis/core/conditional_time_reduction.py#L104)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction.py:104`](../../../src/chronaxis/core/conditional_time_reduction.py#L104)（行号对应 Chronaxis 0.4.0 源码）。

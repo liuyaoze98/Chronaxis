@@ -6,6 +6,8 @@
 次遍按已知总权重规范化，避免先求面积溢出。
 临时文件由本owner关闭时删除，不默认留现场；结果不附历史、贡献或时间对照。
 调用者必须先确认来源EOF及关闭成功再finish，本对象不替代公共AnalysisRunner发布。
+实际间隔、参考后端下的时长、时间极值与时间加权均值另有按列入口（基类consume_columns，PERF-COL-01阶段B）：
+一批驱动点以数组交来，各区间的时长事实整列算出，结果与逐点入口相同。
 """
 
 from ..core.moments import SAMPLE_MOMENTS
@@ -18,9 +20,9 @@ from tempfile import TemporaryFile
 import numpy as np
 
 from ..core.calculations import CalculationDefinition, CalculationSeries, classify_calculation_value
-from ..core.calculations import classify_coverage
+from ..core.calculations import classify_coverage, coverage_ratio
 from ..core.models import Interval
-from ..core.types import SignalDType as D, QualityFlag as Q
+from ..core.types import SignalDType as D, QualityFlag as Q, _QUALITY_BY_MASK
 from ..core.time_reduction import require_time_config, TimeReductionResult
 from ..core.time_reduction_reference import ReferenceTimeReduction
 from ..core.time_reduction_numpy import NumpyTimeReduction
@@ -52,6 +54,7 @@ class RecordTimeResult:
     reason: str
     quality: Q
     coverage_status: str | None = None
+    coverage: float | None = None  # 部分有效时的有效覆盖率0—1（FIX-RIGID-02/A1），其余为None。
 
 
 class RecordTimeCalculation(RecordPointBuffer):
@@ -258,6 +261,90 @@ class RecordTimeCalculation(RecordPointBuffer):
                     raise
                 primary.add_note('时间统计临时费用释放失败：'+type(cleanup).__name__)
 
+    @property
+    def accepts_columns(self):
+        """本统计能否使用按列入口consume_columns。
+
+        参数: 无。返回: bool。实际间隔、参考后端下的时长、时间极值与时间加权均值为True（时长的输入是BOOL，
+            其余须是FLOAT64）；样本类统计、固定或DBC间隔、整数输入、其他运算仍走逐点入口。
+        异常: 无。
+        """
+        return (not self._samples and self._step_ns is None and self._backend == 'reference'
+                and self._spec.operation in ('duration', 'min_time', 'max_time', 'time_weighted_mean')
+                and (self._dtype is D.FLOAT64 or self._spec.operation == 'duration'))
+
+    def _accept_columns(self, moments, value, condition):
+        """整批累计相邻点之间各区间的时长事实，规则与两个时间归约参考核相同。
+
+        参数: moments为int64时间数组（至少两点）；value、condition为consume_columns所述的五个数组
+            （已接上左端点），condition可为None。
+        返回: None。异常: 均值暂存的预算与IO错误、归约的原错误。
+        形状：输入长度N，区间N-1个；时间、时长为整数纳秒。
+        做法：每个区间先按窗口裁剪，再按截止裁剪，无效的值或条件有效时长为零；有效且被选中的正长度部分
+        计入时长，并作为极值候选或均值的一项（值与纳秒权重，原样写入均值暂存）。
+        """
+        window = self._spec.window
+        start, end = max(int(moments[0]), window.start_ns), min(int(moments[-1]), window.end_ns)
+        span = end - start if start <= end else 0
+        left, right = np.maximum(start, moments[:-1]), np.minimum(end, moments[1:])
+        positive = left < right
+        operation = self._spec.operation
+
+        def prepare(columns):
+            """取各区间左端的有效性、原因位、取值，以及裁剪后的有效终点（无效时等于左端）。
+
+            参数: columns为五个数组。返回: (是否有效, 原因位, 取值, 有效终点)。异常: 无。
+            """
+            valid, quality, values, has_deadline, deadlines = (item[:-1] for item in columns)
+            stop = np.where(has_deadline, np.maximum(left, np.minimum(right, deadlines)), right)
+            return valid, quality, values, np.where(valid, stop, left)
+        value_valid, value_quality, numbers, value_end = prepare(value)
+        bits = int(np.bitwise_or.reduce(value_quality[positive])) if positive.any() else 0
+        # 有效的值没有保持到区间右端，记为过期；无效的值只带自己的原因。
+        shortened = value_valid & (value_end < right)
+        if condition is None:
+            counted = positive & (value_end > left)
+            length = value_end - left
+            value_ns = int(length[counted].sum())
+            known_ns, unknown_ns, false_ns = span, span - value_ns, 0
+        else:
+            condition_valid, condition_quality, truth, condition_end = prepare(condition)
+            # 接上的左端点无效时取值以0占位，这里统一成bool，后面的取反才是逻辑取反。
+            truth = truth.astype(bool)
+            if positive.any():
+                bits |= int(np.bitwise_or.reduce(condition_quality[positive]))
+            shortened = shortened | condition_valid & (condition_end < right)
+            value_ns = int((value_end - left)[positive].sum())
+            known_ns = int((condition_end - left)[positive].sum())
+            known = positive & (condition_end > left)
+            false_ns = int((condition_end - left)[known & ~truth].sum())
+            chosen_end = np.minimum(value_end, condition_end)
+            unknown_ns = int((condition_end - chosen_end)[known & truth].sum())
+            counted = known & truth & (chosen_end > left)
+            length = chosen_end - left
+        if (positive & shortened).any():
+            bits |= int(Q.STALE)
+        # 时长统计只把取值为真的部分算作已选；其余运算凡计入的都算已选。
+        picked = counted & numbers.astype(bool) if operation == 'duration' else counted
+        selected_ns = int(length[picked].sum())
+        candidate = None
+        if operation in ('min_time', 'max_time') and counted.any():
+            chosen = numbers[counted]
+            extreme = chosen.min() if operation == 'min_time' else chosen.max()
+            # 相等的候选保留最先出现的那个（正零与负零相等），与逐点比较的结果相同。
+            candidate = float(chosen[np.argmax(chosen == extreme)])
+        self._reduction.push_totals(value_ns, selected_ns, int(counted.sum()), candidate)
+        if self._coverage_value_ns is not None:
+            self._coverage_value_ns += value_ns
+        if operation == 'time_weighted_mean':
+            self._append_mean(numbers[counted].tolist(), length[counted].tolist())
+        self._covered_ns += span
+        self._known_ns += known_ns
+        self._selected_ns += selected_ns
+        self._selected_unknown_ns += unknown_ns
+        self._false_ns += false_ns
+        self._quality |= _QUALITY_BY_MASK[bits]
+
     def _finish_mean(self):
         """分批回读必要数值/权重，复用原归一化及原序求和，最终只换单位一次。
 
@@ -332,7 +419,8 @@ class RecordTimeCalculation(RecordPointBuffer):
                 self._file = None
             coverage=None if self._coverage_value_ns is None else classify_coverage(
                 self._spec,self._covered_ns,self._coverage_value_ns,self._known_ns)
-            self._result = RecordTimeResult(value, self._unit, status, reason, self._quality | number.quality,coverage)
+            self._result = RecordTimeResult(value, self._unit, status, reason, self._quality | number.quality,coverage,
+                coverage_ratio(self._spec, reason, self._known_ns, self._selected_unknown_ns))
             if self._transform_partial or getattr(self._reduction,'partial',False):
                 from .transform_partial import partial_result
                 self._result=partial_result(self._result,self._spec.partial_policy)

@@ -1,6 +1,6 @@
 {
   "device_label": "school",
-  "updated_at": "2026-12-08T18:21:28+08:00",
+  "updated_at": "2026-12-13T01:48:27+08:00",
   "objects": [
     {
       "name": "TimeConversion",
@@ -556,7 +556,7 @@
       "qualified": "PresetSpec",
       "group": "Domain presets",
       "kind": "class",
-      "signature": "(id: str, preset_type: str, version: str, role_bindings: collections.abc.Mapping, parameters: collections.abc.Mapping) -> None",
+      "signature": "(id: str, preset_type: str, role_bindings: collections.abc.Mapping, parameters: collections.abc.Mapping) -> None",
       "parameters": [
         {
           "name": "id",
@@ -567,13 +567,6 @@
         },
         {
           "name": "preset_type",
-          "kind": "POSITIONAL_OR_KEYWORD",
-          "type": "str",
-          "required": true,
-          "default": null
-        },
-        {
-          "name": "version",
           "kind": "POSITIONAL_OR_KEYWORD",
           "type": "str",
           "required": true,
@@ -604,7 +597,7 @@
       "qualified": "PlanFragment",
       "group": "Domain presets",
       "kind": "class",
-      "signature": "(derived: tuple[chronaxis.core.expression.DerivedDefinition, ...] = (), rules: tuple[chronaxis.planning.preset_models.PresetRule, ...] = (), windows: tuple[chronaxis.core.windows.WindowSpec, ...] = (), calculations: tuple[chronaxis.planning.preset_models.PresetCalculation, ...] = (), sequences: tuple[chronaxis.planning.sequences.SequencePlan, ...] = ()) -> None",
+      "signature": "(derived: tuple[chronaxis.core.expression.DerivedDefinition, ...] = (), rules: tuple[chronaxis.planning.preset_models.PresetRule, ...] = (), windows: tuple[chronaxis.core.windows.WindowSpec, ...] = (), calculations: tuple[chronaxis.planning.preset_models.PresetCalculation, ...] = (), sequences: tuple[chronaxis.planning.sequences.SequencePlan, ...] = (), aggregations: tuple[chronaxis.planning.preset_models.PresetAggregation, ...] = ()) -> None",
       "parameters": [
         {
           "name": "derived",
@@ -638,6 +631,13 @@
           "name": "sequences",
           "kind": "POSITIONAL_OR_KEYWORD",
           "type": "tuple[chronaxis.planning.sequences.SequencePlan, ...]",
+          "required": false,
+          "default": "()"
+        },
+        {
+          "name": "aggregations",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[chronaxis.planning.preset_models.PresetAggregation, ...]",
           "required": false,
           "default": "()"
         }
@@ -843,7 +843,7 @@
       "qualified": "RunMetadata",
       "group": "Execution and results",
       "kind": "class",
-      "signature": "(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = ()) -> None",
+      "signature": "(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = (), file_merge_notes: tuple[str, ...] = ()) -> None",
       "parameters": [
         {
           "name": "run_id",
@@ -1066,6 +1066,13 @@
           "name": "selection_origins",
           "kind": "POSITIONAL_OR_KEYWORD",
           "type": "tuple[tuple[str, str], ...]",
+          "required": false,
+          "default": "()"
+        },
+        {
+          "name": "file_merge_notes",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[str, ...]",
           "required": false,
           "default": "()"
         }
@@ -1853,6 +1860,6 @@
     "unchanged": true,
     "note": "另3个继承内建异常类没有inspect.signature，沿用异常类入口，不捏造签名。"
   },
-  "baseline": "7167a3e73934110aa184d1bdf599c4a40d945929",
+  "baseline": "880186d996542ffa4ced8b843a5507eebed61498",
   "language": "en"
 }

@@ -53,16 +53,16 @@ None: 只读验证，不转换或复制输入。
 ### 异常说明
 
 TypeError: 非ndarray、MaskedArray或dtype不为原生int64。
-    ValueError: 不是一维列数组。
+
+ValueError: 不是一维列数组。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：时间数组必须为无MaskedArray掩码、dtype=int64的ndarray。
-- `ValueError`：时间数组形状必须为(N,)。
+- `TypeError`：时间数组必须为无MaskedArray掩码、dtype=int64的ndarray。- `ValueError`：时间数组形状必须为(N,)。
 
 返回类型：None。
 
-源码：[`src/chronaxis/timebase/numpy_ops.py:18`](../../../src/chronaxis/timebase/numpy_ops.py#L18)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/numpy_ops.py:18`](../../../src/chronaxis/timebase/numpy_ops.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-shift_times_numpy"></a>
 ## `shift_times_numpy`
@@ -87,7 +87,8 @@ ndarray[int64], shape=(N,): 独立的新数组；输入不修改，空输入返�
 ### 异常说明
 
 TypeError或ValueError: 输入类型、数据类型或形状不符合要求。
-    TimeOverflowError: 偏移本身或任一偏移后坐标超出int64范围。
+
+TimeOverflowError: 偏移本身或任一偏移后坐标超出int64范围。
 
 ### 副作用说明
 
@@ -95,7 +96,7 @@ TypeError或ValueError: 输入类型、数据类型或形状不符合要求。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/timebase/numpy_ops.py:39`](../../../src/chronaxis/timebase/numpy_ops.py#L39)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/numpy_ops.py:39`](../../../src/chronaxis/timebase/numpy_ops.py#L39)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-time_deltas_numpy"></a>
 ## `time_deltas_numpy`
@@ -119,12 +120,12 @@ ndarray[int64], shape=(max(N-1, 0),): 独立的新数组，保存非负相邻跨
 ### 异常说明
 
 TypeError或ValueError: 输入类型、数据类型或形状错误，或者时间严格回退。
-    TimeOverflowError: 两端坐标均合法，但相邻跨度超过int64上限。
+
+TimeOverflowError: 两端坐标均合法，但相邻跨度超过int64上限。
 
 ### 处理流程说明
 
-对负左端计算MAX+left作为安全右端阈值，右端严格超出阈值时拒绝。
-    全部检查通过后再减法，不先计算可能回绕的差值。
+对负左端计算MAX+left作为安全右端阈值，右端严格超出阈值时拒绝。全部检查通过后再减法，不先计算可能回绕的差值。
 
 ### 副作用说明
 
@@ -132,4 +133,4 @@ TypeError或ValueError: 输入类型、数据类型或形状错误，或者时�
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/timebase/numpy_ops.py:69`](../../../src/chronaxis/timebase/numpy_ops.py#L69)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/numpy_ops.py:69`](../../../src/chronaxis/timebase/numpy_ops.py#L69)（行号对应 Chronaxis 0.4.0 源码）。

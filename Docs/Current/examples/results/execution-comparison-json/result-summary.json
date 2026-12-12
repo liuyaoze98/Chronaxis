@@ -11,6 +11,7 @@
     "calculations": {
       "complete": 3,
       "indeterminate": 0,
+      "lowest_coverage": 0.6666666666666666,
       "no_observation": 0,
       "partial": 1
     },
@@ -27,8 +28,8 @@
   "files": [
     {
       "path": "calculations.csv",
-      "bytes": 683,
-      "sha256": "edf0459c5e5baad90981b74d3dd4c44825214fe0d547d5c6bcc428fc9a1d374e",
+      "bytes": 714,
+      "sha256": "894220dd834c70038a691843018cf336e7d066843a3dc150cefd486272a2fe73",
       "rows": 4
     },
     {

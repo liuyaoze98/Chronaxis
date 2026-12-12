@@ -51,7 +51,7 @@ _MergeResources(owner)
 ```
 
 
-源码：[`src/chronaxis/results/merge_runs.py:24`](../../../src/chronaxis/results/merge_runs.py#L24)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:24`](../../../src/chronaxis/results/merge_runs.py#L24)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_MergeResources-__init__"></a>
 ### `_MergeResources.__init__`
@@ -76,7 +76,7 @@ None；初始化实例状态。
 
 分配错误。
 
-源码：[`src/chronaxis/results/merge_runs.py:31`](../../../src/chronaxis/results/merge_runs.py#L31)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:31`](../../../src/chronaxis/results/merge_runs.py#L31)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_MergeResources-open"></a>
 ### `_MergeResources.open`
@@ -103,7 +103,7 @@ _MergeResources.open(path, mode, buffering)
 
 原打开/登记/取消错误；已打开的FD仍由pending或handles持有。
 
-源码：[`src/chronaxis/results/merge_runs.py:37`](../../../src/chronaxis/results/merge_runs.py#L37)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:37`](../../../src/chronaxis/results/merge_runs.py#L37)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_MergeResources-_close_slot"></a>
 ### `_MergeResources._close_slot`
@@ -128,7 +128,7 @@ _MergeResources._close_slot(position)
 
 原close错误；未关对象保原槽。
 
-源码：[`src/chronaxis/results/merge_runs.py:50`](../../../src/chronaxis/results/merge_runs.py#L50)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:50`](../../../src/chronaxis/results/merge_runs.py#L50)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_MergeResources-close"></a>
 ### `_MergeResources.close`
@@ -152,10 +152,9 @@ None；closed后幂等。
 
 #### 异常说明
 
-首个清理错误为主，其他错误附note；
-    存活FD或未抵销费用时保owner._merge_run_resources，绝不释放借用余额。
+首个清理错误为主，其他错误附note；存活FD或未抵销费用时保owner._merge_run_resources，绝不释放借用余额。
 
-源码：[`src/chronaxis/results/merge_runs.py:65`](../../../src/chronaxis/results/merge_runs.py#L65)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:65`](../../../src/chronaxis/results/merge_runs.py#L65)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-merge_runs"></a>
 ## `merge_runs`
@@ -181,11 +180,10 @@ None；目标JSONL经真实关闭后才成功返回。
 
 ### 异常说明
 
-配置/预算/行损坏、排序回退、文件错误和原取消；清理副错只附note，
-    未退RAM仍留在同一owner._merge_cost，可由owner.close继续处理。
+配置/预算/行损坏、排序回退、文件错误和原取消；清理副错只附note，未退RAM仍留在同一owner._merge_cost，可由owner.close继续处理。
 
 ### 边界说明
 
 相等键按输入路序稳定取出；每次写后先丢旧行再读该路下一行。
 
-源码：[`src/chronaxis/results/merge_runs.py:133`](../../../src/chronaxis/results/merge_runs.py#L133)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:133`](../../../src/chronaxis/results/merge_runs.py#L133)（行号对应 Chronaxis 0.4.0 源码）。

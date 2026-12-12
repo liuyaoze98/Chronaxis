@@ -38,7 +38,7 @@ process_execution_errors(plan)
 
 无输入IO。
 
-源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_point_workers"></a>
 ## `_point_workers`
@@ -53,7 +53,7 @@ _point_workers(plan: 'AnalysisPlan') -> bool
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`plan`|'AnalysisPlan'|是|无|位置或关键字。plan为有效计划。|
+|`plan`|AnalysisPlan|是|无|位置或关键字。plan为有效计划。|
 
 ### 返回说明
 
@@ -61,12 +61,11 @@ bool；原后端为auto且组点并行的静态条件成立时为True。
 
 ### 异常说明
 
-无；后端不可用时按False处理，由原计划校验报错。
-运行时若组点并行的准备阶段不适用，会退回普通路径；这里只给静态声明。
+无；后端不可用时按False处理，由原计划校验报错。运行时若组点并行的准备阶段不适用，会退回普通路径；这里只给静态声明。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/process_execution.py:34`](../../../src/chronaxis/planning/process_execution.py#L34)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:35`](../../../src/chronaxis/planning/process_execution.py#L35)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-source_execution_facts"></a>
 ## `source_execution_facts`
@@ -91,4 +90,4 @@ source_execution_facts(plan)
 
 无；不读输入。
 
-源码：[`src/chronaxis/planning/process_execution.py:52`](../../../src/chronaxis/planning/process_execution.py#L52)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:53`](../../../src/chronaxis/planning/process_execution.py#L53)（行号对应 Chronaxis 0.4.0 源码）。

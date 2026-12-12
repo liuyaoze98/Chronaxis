@@ -26,17 +26,15 @@ load_analysis_plan(path: Path | str, *, extensions=None) -> AnalysisPlan
 
 ### 返回说明
 
-AnalysisPlan：已检查并编译的计划。加载主配置与显式公共定义，按声明展开文件集合，必要时读取DBC元数据；不读取业务报文或CSV记录。
+检查通过的分析计划（AnalysisPlan）。读取的是配置文件本身和它imports的公共定义文件；目录形式的输入会展开成文件清单；信号省略类型、单位或取值表时会读取DBC里的定义。不读取日志报文或CSV记录。
 
 ### 异常说明
 
-PlanValidationError: 路径类型错误、文件读取或编码错误、JSON/YAML语法错误、
-        重复键、非有限常量或配置声明错误。加载错误带配置文件定位，
-        通过原异常链保留更详细的原因。
+PlanValidationError: 路径类型错误、文件读取或编码错误、JSON/YAML语法错误、重复键、非有限常量或配置声明错误。加载错误带配置文件定位，通过原异常链保留更详细的原因。
 
 ### 副作用说明
 
-打开指定配置及公共定义文件，按需求读取DBC或枚举目录；句柄在正常或异常返回前关闭，不创建结果文件。
+打开配置文件和它引用的公共定义文件；需要时读取DBC或列出输入目录里的文件名。所有文件在函数返回（包括出错返回）前关闭，不创建任何文件。
 
 返回类型：[AnalysisPlan](AnalysisPlan.md#api-AnalysisPlan)。
 
@@ -48,4 +46,4 @@ from chronaxis import load_analysis_plan
 plan = load_analysis_plan("examples/analysis.yaml")
 ```
 
-源码：[`src/chronaxis/planning/plan.py:380`](../../../src/chronaxis/planning/plan.py#L380)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:382`](../../../src/chronaxis/planning/plan.py#L382)（行号对应 Chronaxis 0.4.0 源码）。

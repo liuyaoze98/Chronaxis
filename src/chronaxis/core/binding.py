@@ -115,6 +115,14 @@ class SignalDefinition:
     input_dtype: SignalDType | None = dataclass_field(default=None, kw_only=True)  # 配置推导前类型；不新增用户字段。
     code_dtype: SignalDType | None = dataclass_field(default=None, kw_only=True)  # 仅 v4 枚举的原始整数类型。
     capture_code: bool = dataclass_field(default=False, kw_only=True, compare=False, repr=False)  # 当前执行投影要求。
+    # DBC取值表标出的无效码换算成的解码值闭区间（FIX-INVALID-01/E1）；额外换算前比较，与invalid_values取并集。
+    invalid_ranges: tuple[tuple[int | float, int | float], ...] = dataclass_field(default=(), kw_only=True)
+    # 无效码识别状态与说明，只供validate/run诊断显示：None非DBC信号；ignored/float/none/found见dbc_defaults.dbc_invalid。
+    dbc_invalid_status: str | None = dataclass_field(default=None, kw_only=True, compare=False, repr=False)  # 识别状态。
+    dbc_invalid_note: str | None = dataclass_field(default=None, kw_only=True, compare=False, repr=False)  # 识别到的原始码与解码值文字。
+    # 数值CAN信号的DBC取值表（FIX-STATE-01）：((解码值, 可读文字), ...)，只供表达式与预设把状态文字换成数值；
+    # 由计划编译从DBC求得，不进入身份、进程间传输与清单。枚举信号的文字在choices中，不用此字段。
+    state_labels: tuple[tuple[int | float, str], ...] = dataclass_field(default=(), kw_only=True, compare=False, repr=False)  # 取值表。
     unit_status: str = dataclass_field(init=False)  # 构造校验所得单位状态。
 
     def __post_init__(self) -> None:
@@ -197,6 +205,19 @@ class SignalDefinition:
         for value in self.invalid_values:
             # 无效原标量可含NaN，数值层另行标记NONFINITE。
             require_scalar(value)
+        # 无效区间只接受有限数值端点的二元tuple且下界不大于上界；bool不是数值端点。
+        if not isinstance(self.invalid_ranges, tuple):
+            raise TypeError("invalid_ranges必须为tuple")
+        for item in self.invalid_ranges:
+            if (not isinstance(item, tuple) or len(item) != 2
+                    or any(type(end) not in (int, float) or type(end) is float and end != end or end in (float('inf'), float('-inf'))
+                           for end in item) or item[0] > item[1]):
+                raise ValueError("invalid_ranges各项须为有限数值(下界, 上界)且下界不大于上界")
+        # 取值表（FIX-STATE-01）每项须为(数值, 非空文字)；它只影响文字换数值，不改变解码与质量判断。
+        if not isinstance(self.state_labels, tuple) or any(
+                not isinstance(item, tuple) or len(item) != 2 or type(item[0]) not in (int, float) or type(item[1]) is not str
+                for item in self.state_labels):
+            raise TypeError("state_labels须为(数值, 文字)二元tuple组成的tuple")
         # 编码身份类型化，避免Python的True==1掩盖冲突。
         keys = set()
         # 每条映射都需明确原编码和目标标签。
@@ -282,7 +303,7 @@ class SignalDefinition:
         # 全部影响绑定/质量/单位的字段进入身份，基础质量固定九位全禁。
         payload = (self.name, self.source, self.field, self.dtype.value, self.unit, self.valid_for_ns,
                 self.input_unit, self.scale, self.offset, self.choices, self.valid_range,
-                self.invalid_values, self.sample_policy, self.same_time_policy, self.semantic_id,
+                self.invalid_values, self.invalid_ranges, self.sample_policy, self.same_time_policy, self.semantic_id,
                 self.semantic_contract_version, self.mapping_version, self.sign_convention,
                 self.measurement_location, self.input_sign_convention, self.direction_factor,
                 self.unit_status)

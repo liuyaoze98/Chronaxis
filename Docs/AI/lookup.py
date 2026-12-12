@@ -354,6 +354,22 @@ def _scaled(signal, code):
         return None
 
 
+def _auto_invalid(signal):
+    """列出分析运行按取值表自动排除的码（与程序同一识别函数，FIX-INVALID-01）。
+
+    参数: signal为分析解析得到的cantools信号。返回: [{raw:[起,止], label:文字, value:[解码下界,上界]}]；
+        取值表没有表示无效的文字时为空列表；IEEE浮点信号或当前chronaxis没有该识别函数时为None。异常: 无。
+    """
+    try:
+        from chronaxis.planning.dbc_defaults import _decoded_interval, _invalid_raw_ranges
+    except ImportError:
+        return None
+    if signal.is_float:
+        return None
+    return [dict(raw=[first, last], label=label, value=list(_decoded_interval(signal, first, last)))
+            for first, last, label in _invalid_raw_ranges(signal)]
+
+
 def dbc_signals(path, matches=(), language="zh"):
     """按关键词列出DBC中的报文与信号，供与用户确认用哪些信号；只读DBC，不读日志。
 
@@ -364,7 +380,8 @@ def dbc_signals(path, matches=(), language="zh"):
         language (str): 保留参数，输出字段名不随语言变化。
     返回: list[dict]。有关键词时每个命中信号一条：frame_id（十六进制）、extended、message、cycle_time_ms、is_fd、
         signal、unit、scale、offset、minimum、maximum、comment，以及choices：取值表每项一条{raw原始码、value解码值、
-        label文字}，没有取值表为null。value与分析运行解码得到的值相同，标为Invalid等的码要写invalid_values时照抄value。
+        label文字}，没有取值表为null。value与分析运行解码得到的值相同。auto_invalid列出分析运行默认自动排除的码
+        （见_auto_invalid）；取值表没有标出、但数据规范规定的无效码，把raw写进invalid_raw_codes。
     异常: ModuleNotFoundError表示当前Python未安装chronaxis或cantools；DBC打开或解析错误原样传播。
     名称、ID、换算与分析运行一致（同一加载函数）；注释与取值表文字见_display_texts。
     """
@@ -383,7 +400,7 @@ def dbc_signals(path, matches=(), language="zh"):
             continue
         for signal in message.signals:
             comment, choices = texts.get((message.frame_id, signal.name), (signal.comment, signal.choices))
-            # 取值表的键是原始码；按信号自身的换算求出分析运行解码后的值，写invalid_values时须用这个值。
+            # 取值表的键是原始码（写invalid_raw_codes用它）；按信号自身的换算求出分析运行解码后的值，写invalid_values时须用这个值。
             labels = [dict(raw=int(code), value=_scaled(signal, code), label=str(label))
                       for code, label in (choices or {}).items()] or None
             haystack = " ".join([signal.name, message.name, signal.unit or "", comment or "",
@@ -391,7 +408,8 @@ def dbc_signals(path, matches=(), language="zh"):
             # 任一关键词出现在名称、单位、注释或取值文字中即列出；不按日志数据筛选或排序。
             if any(term in haystack for term in terms):
                 rows.append(dict(head, signal=signal.name, unit=signal.unit, scale=signal.scale, offset=signal.offset,
-                                 minimum=signal.minimum, maximum=signal.maximum, choices=labels, comment=comment))
+                                 minimum=signal.minimum, maximum=signal.maximum, choices=labels, comment=comment,
+                                 auto_invalid=_auto_invalid(signal)))
     return rows
 
 

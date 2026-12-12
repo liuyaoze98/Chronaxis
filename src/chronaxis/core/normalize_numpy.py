@@ -165,6 +165,24 @@ def _float_limit(value, *, lower):
     return result
 
 
+def _in_range(raw, low, high):
+    """求一列原值是否落在无效闭区间内（FIX-INVALID-01/E1）。
+
+    参数: raw为一维int/uint/float64数组；low、high为区间两端（int或float，low<=high）。
+    返回: 与raw同长的bool数组；整数列与区间没有交集时返回None。异常: 无。
+    整数列先把端点收成该dtype内的整数（下界向上取整、上界向下取整），避免NumPy把超宽Python整数或
+    负数与uint64比较时提升为float；浮点列直接比较，端点由与解码相同的换算求得。
+    """
+    if raw.dtype.kind in 'iu':
+        info = np.iinfo(raw.dtype)
+        lower = max(int(ceil(low)) if type(low) is float else low, int(info.min))
+        upper = min(int(floor(high)) if type(high) is float else high, int(info.max))
+        if lower > upper:
+            return None
+        return (raw >= lower) & (raw <= upper)
+    return (raw >= low) & (raw <= high)
+
+
 def normalize_numpy(definition: SignalDefinition, raw: np.ndarray, quality: np.ndarray | None = None) -> NumericArray:
     """按声明批量转换原列，检查编码映射、无效原值和转换后的业务范围。
 
@@ -210,6 +228,12 @@ def normalize_numpy(definition: SignalDefinition, raw: np.ndarray, quality: np.n
         if type(value) is native_type and (native_type is not int or np.iinfo(raw.dtype).min <= value <= np.iinfo(raw.dtype).max):
             # 仅正常尚未失败的位置拒绝原无效码。
             reasons[(reasons == 0) & (raw == value)] |= np.uint16(QualityFlag.OUT_OF_RANGE)
+    # DBC取值表标出的无效码按解码值闭区间批量判定；每个区间一次整列比较，只用于数值列。
+    if raw.dtype.kind in 'iuf':
+        for low, high in definition.invalid_ranges:
+            hit = _in_range(raw, low, high)
+            if hit is not None:
+                reasons[(reasons == 0) & hit] |= np.uint16(QualityFlag.OUT_OF_RANGE)
     # 目标列物理dtype明确，无效为仅存储占位。
     values = np.zeros(len(raw), dtype=DTYPES[definition.dtype])
     # enum域按显式映射第一次标签顺序固定。

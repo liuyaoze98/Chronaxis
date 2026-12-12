@@ -113,10 +113,10 @@ class AnalysisPlanTests(unittest.TestCase):
         self.assertEqual(plan.derived_expressions[0].dependencies, ('current', 'voltage'))
         self.assertEqual(plan.calculations[0].unit, 'Wh')
         self.assertEqual(plan.rules[0].minimum_duration_ns, 1_000_000_000)
-        # 省略后端由auto按计划选择；其余默认预算保持已发布的数值。
+        # 省略后端由auto按计划选择；内存预算默认1GiB（BUG-PERF-005由256MiB调大），其余默认值不变。
         self.assertEqual((plan.execution.backend, plan.execution.batch_rows, plan.execution.memory_budget_bytes,
                           plan.execution.result_buffer_rows, plan.execution.spool_quota_bytes),
-                         ('auto', 65536, 268435456, 4096, None))
+                         ('auto', 65536, 1073741824, 4096, None))
         self.assertEqual((plan.outputs.tables, plan.outputs.manifest), ('readable_csv', 'json'))
 
     def test_deep_freeze_and_input_isolation(self):
@@ -353,7 +353,7 @@ class AnalysisPlanTests(unittest.TestCase):
         self.assertTrue(any('metadata_status=declared' in item for item in validation.warnings))
         # 3s的pre超过2s TTL，规则和片段指标全部原依赖保留3s历史声明。
         self.assertEqual(dict(explanation.history_ns), {'current': 3_000_000_000, 'voltage': 3_000_000_000, 'alarm': 2_000_000_000})
-        self.assertEqual(explanation.budget['memory_budget_bytes'], 268435456)
+        self.assertEqual(explanation.budget['memory_budget_bytes'], 1073741824)
         self.assertEqual(next(node for node in explanation.nodes if node.node_id == 'context_mean').dependencies, ('current', 'voltage'))
         # 静态表达式仍不能通过真正执行编译门槛。
         with self.assertRaises(TypeError):

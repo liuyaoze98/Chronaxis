@@ -32,6 +32,14 @@ From clean public source with `.[test]`, documentation dependencies, and matchin
 python -X utf8 -B tools/run_ci_tests.py --group core --report work/ci/core.json
 ```
 
+The command above runs every test module of the group one after another in a single process. With `--jobs 5`, each test module runs in its own process, at most five at a time. The tests themselves do not change; the report lists the same test count, failures, errors, and skips as a sequential run, and additionally records how long each module took:
+
+```powershell
+python -X utf8 -B tools/run_ci_tests.py --group core --jobs 5 --report work/ci/core.json
+```
+
+Total time is bounded by the slowest few test modules. In one measurement on a 6-core machine, `--jobs 5` took about one third of the sequential time. Choose a process count one below the number of processor cores, because some tests start processes of their own. If a module fails only in a parallel run, run it alone with `--module <name>` (for example `--module test_cli_run`) to tell a problem in the test itself from an effect of running in parallel. The cloud workflow does not use `--jobs` and still runs sequentially.
+
 Beyond grouped tests, docs and install must complete the workflow's HTML, AI ZIP, sdist/wheel, and isolated installation checks. Before release, verify all four groups and installation artifacts for the same candidate source. Fix failures and record unexecuted or environment-skipped checks explicitly. Local success is not evidence of a cloud CI run, and a test report does not itself authorize publication.
 
 <a id="从公开源码重建"></a>

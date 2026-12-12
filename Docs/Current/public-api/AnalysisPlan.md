@@ -55,8 +55,8 @@ AnalysisPlan(config_version: int, dataset: chronaxis.planning.models.DatasetPlan
 |`identity`|str|是|无|配置及来源定位声明的SHA-256哈希，不是文件内容哈希。|
 |`message_calculations`|tuple[[MessageCalculationPlan](../reference/chronaxis.planning.models.md#api-MessageCalculationPlan), ...]|否|()|保存message_calculations配置解析后的逐消息计算项元组；空元组表示没有此类计算。与普通calculations分别执行。|
 |`sequences`|tuple[[SequencePlan](../reference/chronaxis.planning.sequences.md#api-SequencePlan), ...]|否|()|保存sequences配置解析后的请求/响应配对元组；空元组表示不进行配对。|
-|`intervals`|'[IntervalPlan](../reference/chronaxis.planning.intervals.md#api-IntervalPlan) &#124; None'|否|None|当前记录流的有限间隔声明。|
-|`diagnostics`|'[DiagnosticPlan](../reference/chronaxis.planning.intervals.md#api-DiagnosticPlan) &#124; None'|否|None|分别声明追溯、完整性检查与现场留存。|
+|`intervals`|[IntervalPlan](../reference/chronaxis.planning.intervals.md#api-IntervalPlan) &#124; None|否|None|当前记录流的有限间隔声明。|
+|`diagnostics`|[DiagnosticPlan](../reference/chronaxis.planning.intervals.md#api-DiagnosticPlan) &#124; None|否|None|分别声明追溯、完整性检查与现场留存。|
 |`aggregations`|tuple[[AggregationPlan](../reference/chronaxis.planning.aggregations.md#api-AggregationPlan), ...]|否|()|本计划中已通过检查的结果聚合定义，按声明顺序保存。默认空元组表示无需订阅任何结果总体。|
 |`transforms`|tuple[[TemporalTransformPlan](../reference/chronaxis.planning.transforms.md#api-TemporalTransformPlan), ...]|否|()|编译后的时序变换元组，所依赖的变换先于使用它的变换。|
 
@@ -75,7 +75,7 @@ for preset, bindings in zip(plan.presets, plan.preset_bindings):
 # demo_preset current current explicit
 ```
 
-源码：[`src/chronaxis/planning/plan.py:63`](../../../src/chronaxis/planning/plan.py#L63)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:65`](../../../src/chronaxis/planning/plan.py#L65)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisPlan-extensions"></a>
 ### `AnalysisPlan.extensions`
@@ -97,13 +97,13 @@ AnalysisPlan.extensions
 
 #### 返回说明
 
-ExtensionRegistry或None。
+创建计划时传入的宿主扩展注册（ExtensionRegistry）；创建时没有传入则为None。
 
 #### 异常说明
 
 无。
 
-源码：[`src/chronaxis/planning/plan.py:109`](../../../src/chronaxis/planning/plan.py#L109)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:111`](../../../src/chronaxis/planning/plan.py#L111)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisPlan-lookups"></a>
 ### `AnalysisPlan.lookups`
@@ -125,13 +125,13 @@ AnalysisPlan.lookups
 
 #### 返回说明
 
-LookupTablePlan 元组。
+配置里lookups声明的全部标定表，每个是一个LookupTablePlan，按声明顺序放在元组里；没有声明时为空元组。
 
 #### 异常说明
 
 无。
 
-源码：[`src/chronaxis/planning/plan.py:114`](../../../src/chronaxis/planning/plan.py#L114)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:116`](../../../src/chronaxis/planning/plan.py#L116)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisPlan-from_dict"></a>
 ### `AnalysisPlan.from_dict`
@@ -154,19 +154,18 @@ AnalysisPlan.from_dict(config: dict, *, base_dir: Path | str | None=None, extens
 
 #### 返回说明
 
-AnalysisPlan: 保存经过静态检查的来源、信号及计算节点。
-        raw_config和metadata是独立的只读快照；创建计划不读取分析数据。
+检查通过的分析计划（AnalysisPlan），里面是解析好的来源、信号和各项计算。计划另存一份原始配置（raw_config）和metadata的只读副本，之后修改传入的字典不会影响计划。创建计划时不读取日志或CSV数据。
 
 #### 异常说明
 
-PlanValidationError: 字段或版本不合法，名称冲突、表达式或引用错误，
-        输入模型不合规，或配置请求尚未接入的能力；错误保留配置位置。
-    OSError: 获取当前工作目录或转换路径时发生系统错误，可原样传播。
+PlanValidationError: 字段或版本不合法，名称冲突、表达式或引用错误，输入模型不合规，或配置请求尚未接入的能力；错误保留配置位置。
+
+OSError: 获取当前工作目录或转换路径时发生系统错误，可原样传播。
 
 #### 处理流程说明
 
 检查当前公开配置并展开节点，解析来源和信号；目录声明枚举文件名，缺省CAN元数据从DBC补全。随后检查引用、类型与单位，构造独立计划；不读取业务记录或执行分析。
 
-返回类型：'[AnalysisPlan](AnalysisPlan.md#api-AnalysisPlan)'。
+返回类型：[AnalysisPlan](AnalysisPlan.md#api-AnalysisPlan)。
 
-源码：[`src/chronaxis/planning/plan.py:121`](../../../src/chronaxis/planning/plan.py#L121)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:123`](../../../src/chronaxis/planning/plan.py#L123)（行号对应 Chronaxis 0.4.0 源码）。

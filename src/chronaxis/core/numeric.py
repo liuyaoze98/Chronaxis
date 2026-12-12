@@ -49,7 +49,7 @@ def result_dtype(operator: str, left: SignalDType, right: SignalDType, allow_flo
     参数:
         operator: 已注册的算术或比较名称。
         left、right: 两侧SignalDType声明。
-        allow_float_literal: 编译器已证明混合类型中的浮点侧是字面量时才为True。
+        allow_float_literal: 编译器允许整数与float64混用时为True；浮点一侧可以是字面量、单位换算结果或普通信号，字段名沿用。
     返回:
         SignalDType。比较返回BOOL；除法或允许的浮点算术返回FLOAT64。
     异常:
@@ -77,9 +77,9 @@ def result_dtype(operator: str, left: SignalDType, right: SignalDType, allow_flo
         return SignalDType.BOOL
     # 两种定宽整数比较在整数域精确，不能隐藏转float。
     if operator in COMPARISONS:
-        # 仅整数/float信号混合比较需先显式归一化。
+        # 整数与float混合比较须由编译器给出许可标志；直接调用数值核而不带标志仍拒绝。
         if left is not right and SignalDType.FLOAT64 in (left, right) and not allow_float_literal:
-            # 常量路径须由编译器证明，信号路径配置拒绝。
+            # 表达式编译器对整数与float64的混用一律给出标志（FIX-DTYPE-01）。
             raise ValueError("整数/float信号比较需显式归一化")
         # 同型或signed/unsigned比较输出bool。
         return SignalDType.BOOL
@@ -87,7 +87,7 @@ def result_dtype(operator: str, left: SignalDType, right: SignalDType, allow_flo
     if left is not right and not (allow_float_literal and SignalDType.FLOAT64 in (left, right)):
         # 配置错误不伪装成样本缺失。
         raise ValueError("不同dtype信号算术需显式归一化")
-    # 除法或明确浮点字面量算术使用float64，先检查整数精度。
+    # 除法或整数与float64混用的算术使用float64，先检查整数精度。
     return SignalDType.FLOAT64 if operator == "div" or SignalDType.FLOAT64 in (left, right) else left
 
 
@@ -143,7 +143,7 @@ def binary_reference(operator: str, left: ScalarValue, right: ScalarValue, *, al
 
     参数:
         operator: 已注册的二元运算名称；left、right为ScalarValue。
-        allow_float_literal: 由编译器证明浮点字面量可以参与混合类型运算。
+        allow_float_literal: 编译器允许整数与float64混用时为True；整数一侧先检查能否被float64精确表示。
     返回:
         ScalarValue。输入无效时传播两侧原因；整数超界、除零、非有限结果
         或浮点转换丢精度时返回无效结果，不以零或舍入值替代。
@@ -285,6 +285,9 @@ def normalize_reference(definition: SignalDefinition, value, quality: QualityFla
     # 无效值规则使用原类型与值，bool不隐式等于int编码。
     if any(type(item) is type(value) and item == value for item in definition.invalid_values):
         # 明示业务无效值没有正常计算意义。
+        return ScalarValue(value, definition.dtype, False, QualityFlag.OUT_OF_RANGE, labels)
+    # DBC取值表标出的无效码（解码值闭区间）与明示无效值同样处理；只比较int/float，bool不是数值编码。
+    if type(value) in (int, float) and any(low <= value <= high for low, high in definition.invalid_ranges):
         return ScalarValue(value, definition.dtype, False, QualityFlag.OUT_OF_RANGE, labels)
     # 逻辑映射与数值转换分开，不能通过truthiness猜标签。
     if definition.dtype in (SignalDType.BOOL, SignalDType.ENUM):

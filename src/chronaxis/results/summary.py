@@ -7,7 +7,7 @@
 
 from ..core.moments import MOMENTS
 from ..core.quantiles import SAMPLE_QUANTILES
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from math import isfinite
 
@@ -37,6 +37,8 @@ class SummaryCalculationRow:
     status: str
     reason: str
     quality: Q
+    # 部分有效时的有效覆盖率0—1（FIX-RIGID-02/A1）；其余为None。只按名称传入，不改变原有位置参数。
+    coverage: float | None = field(default=None, kw_only=True)
 
     def __post_init__(self):
         """核对身份、数值类型及状态，不补造来源或时间信息。
@@ -74,6 +76,10 @@ class SummaryCalculationRow:
             raise ValueError('无法确定的指标不能含可用数值')
         if not isinstance(self.quality, Q):
             raise TypeError('精简指标质量需要QualityFlag')
+        # 覆盖率只说明“部分有效/有效数据不足”差多少，完整结果不带。
+        if self.coverage is not None and (type(self.coverage) is not float or not 0.0 <= self.coverage <= 1.0
+                                          or self.status == 'complete'):
+            raise ValueError('有效覆盖率需要0—1的float，且只用于非完整结果')
 
 
 SUMMARY_FIELDS = ('sequence', 'dataset_id', 'entity_id', 'session_id', 'calculation_id', 'operation',
@@ -363,6 +369,20 @@ SUMMARY_MODELS[SummaryCoverageCalculationRow] = ('calculations',SUMMARY_FIELDS+(
 SUMMARY_MODELS[SummaryHostedCalculationRow] = ('calculations',SUMMARY_FIELDS+('extension_version','coverage_status'),16)
 
 
+# 带有效覆盖率的计算行使用另一组版本号（FIX-RIGID-02/A1）：字段在原版本后追加coverage；不带覆盖率的行版本不变，
+# 全部完整的结果输出与此前逐字节相同。
+COVERAGE_VERSIONS = {SummaryCalculationRow: 17, SummaryCoverageCalculationRow: 18, SummaryHostedCalculationRow: 19}
+
+
+def row_layout(row):
+    """取得一行实际使用的表名、字段与版本。参数: 已登记的结果行。返回: (表名, 字段tuple, 版本)。
+    异常: KeyError为未登记类型。带覆盖率的计算行在原字段后追加coverage并使用COVERAGE_VERSIONS的版本。"""
+    table, names, version = SUMMARY_MODELS[type(row)]
+    if type(row) in COVERAGE_VERSIONS and row.coverage is not None:
+        return table, names + ('coverage',), COVERAGE_VERSIONS[type(row)]
+    return table, names, version
+
+
 def summary_fields(row):
     """转换必要平坦字段，CSV和JSONL共用，不附另一份row_json。
 
@@ -371,7 +391,7 @@ def summary_fields(row):
     try:
         if type(row) not in SUMMARY_MODELS:
             raise TypeError('精简字段需要SummaryCalculationRow')
-        result = {name: getattr(row, name) for name in SUMMARY_MODELS[type(row)][1]}
+        result = {name: getattr(row, name) for name in row_layout(row)[1]}
         result['quality'] = int(row.quality)
         return result
     finally:

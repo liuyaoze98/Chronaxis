@@ -2,7 +2,7 @@
 
 <a id="分析配置结构"></a>
 
-Use YAML for hand-written configurations and JSON for exchange between tools. Both use the same fields. Analysis configurations require the integer `config_version: 4`. A missing or unsupported version is rejected. JSON Schema describes the accepted structure; it is not another configuration format.
+Use YAML for hand-written configurations and JSON for exchange between tools. Both use the same fields. Analysis configurations require the integer `config_version: 4`. A missing or unsupported version is rejected. Look up each field's purpose, type, conditions, range and default in the [field reference](configuration-reference.md). JSON Schema describes the accepted structure; it is not another configuration format. If YAML fields, indentation and lists are new to you, read [Fields, indentation and lists](configuration-language.md#先认识字段映射和列表) first.
 
 The root sections below are siblings. For example, `signals` is not nested inside `sources`, and `calculations` is not nested inside `dataset`.
 
@@ -12,10 +12,10 @@ The root sections below are siblings. For example, `signals` is not nested insid
 | Field | What it controls and what omission means |
 |---|---|
 | `config_version` | Required integer: `4`. Other analysis configuration versions are rejected. |
-| `dataset` | Required analysis identity, normally just `name`. `entity` and `session` inherit that name. Omit `domain` to use the actual observed range. |
+| `dataset` | Required analysis identity, normally just `name`. `entity` and `session` inherit that name. Omit `domain` to use the actual observed range. See [Dataset and analysis range](dataset.md). |
 | `sources` | Input definitions. At least one must exist after shared definitions are expanded. ASC/BLF can be detected automatically; CSV and memory sources need their appropriate source type and reader settings. |
-| `signals` | Signal definitions, which may come from shared definitions. CAN data can obtain `dtype` and `unit` from the DBC; decoded CSV and memory inputs need explicit definitions. See the signal chapter for `valid_for` defaults. |
-| `imports` | Optional ordered list of local shared files. They can supply `sources`, `signals`, and `derived`, one level deep. Duplicate definitions are rejected; intentional changes use `overrides`. |
+| `signals` | Signal definitions, which may come from shared definitions. CAN data can obtain `dtype` and `unit` from the DBC; decoded CSV and memory inputs need explicit definitions. See [Signals](signals.md) for `valid_for` defaults. |
+| `imports` | Optional ordered list of local shared files. They can supply `sources`, `signals`, and `derived`, one level deep. Duplicate definitions are rejected; intentional changes use `overrides`. See [Shared definitions](imports.md). |
 | `overrides` | Optional changes to allowed fields of existing named definitions. It cannot create new definitions. |
 | `lookups` | Optional. Map an input to a value from calibration points; see the [lookup and interpolation field reference](expressions.md#lookup-reference) and [voltage example](../examples/lookup-power.yaml). |
 | `derived` | Optional named expressions; defaults to empty. Units are inferred, and an explicitly supplied unit is checked. |
@@ -30,15 +30,15 @@ The root sections below are siblings. For example, `signals` is not nested insid
 | `intervals` | Shared calculation-interval choice; defaults to actual intervals. A local `interval` overrides the shared choice. |
 | `outputs` | Defaults to readable Chinese CSV tables and a manifest. CSV/JSONL can be selected explicitly. Contribution details, signal exports, and raw CAN exports are off unless requested. |
 | `execution` | File-reading worker count, calculation implementation, resource limits, and handling of incomplete data; every field can be omitted. See [Execution settings](execution.md). |
-| `diagnostics` | Optional diagnostics; all switches default to false. |
-| `metadata` | Optional notes, default `{}`. `device_label` accepts any nonblank string and defaults to `pending` for both analysis and exports; other notes do not affect computation. |
+| `diagnostics` | Optional diagnostics; all switches default to false. Enable them only for troubleshooting; see [Diagnostics](execution.md#diagnostics). |
+| `metadata` | Optional notes, default `{}`. `device_label` accepts any nonblank string and defaults to `pending` for both analysis and exports; other notes do not affect computation. See [Execution settings](execution.md). |
 
 Field names are case-sensitive. Unknown fields are errors. A diagnostic may suggest a spelling correction, but the program does not silently accept it. Duplicate YAML keys and conflicting object names are also rejected. Preserve DBC names exactly; use a signal's user-facing `name` as your convenient alias.
 
 <a id="常用字段怎样简写"></a>
 ## Keeping ordinary configurations short
 
-Omit a field when its documented default, inheritance, or reliable detection already gives the behavior you want. User-assigned names use `name`; references identify their target with fields such as `source`, `rule`, or `window`. A CAN message number is `frame_id`, and the signal's DBC name is `field.signal`. Expressions refer to configured signal names.
+For an ordinary BLF/ASC task, start from the [minimal quick-start configuration](quickstart.md) and add only what the task needs. Omit a field when its documented default, inheritance, or reliable detection already gives the behavior you want. User-assigned names use `name`; references identify their target with fields such as `source`, `rule`, or `window`. A CAN message number is `frame_id`, and the signal's DBC name is `field.signal`. Expressions refer to configured signal names.
 
 The manual's basic examples contain this root-level fragment: when one source has several ASC/BLF files, up to four workers read them in parallel. If `execution` already exists, set only its `process_count` child; do not add a second parent key.
 
@@ -58,7 +58,7 @@ calculations:            # Requested statistics or selected rows
     expr: power          # Formula using the declared signal or derived names
 ```
 
-Keep every other section, including sources, signals, and execution settings. Do not append a second `calculations` key. Specify a calculation scope or an interval only when this task needs a choice other than the defaults.
+Keep every other section, including sources, signals, and execution settings. Do not append a second `calculations` key. Specify a calculation scope or an interval only when this task needs a choice other than the defaults; see [Calculations](calculations.md) and [Intervals](intervals.md).
 
 Reader settings are grouped under `reader`; value conversions are grouped under `conversion`. `time.clock` identifies a shared time origin, whereas `resampling.start` identifies the start of a sampling grid. These names describe different choices.
 

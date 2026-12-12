@@ -25,9 +25,7 @@ validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport
 
 ### 返回说明
 
-ValidationReport。合法已接入计划valid为True且errors为空；warnings保留尚未核实的
-    字段、观测范围和单位状态，capability_status记录当前接入情况。
-    execution_ready随静态能力错误为False或True，不表示已读取或保证实际RAM。
+检查报告（ValidationReport）。配置合法且用到的功能都已支持时，valid为True、errors为空。warnings列出只能在运行时核实的事项，例如实际字段是否存在、观测范围和单位；capability_status记录各项功能的支持情况。execution_ready表示按静态检查能否执行，不代表已经读过输入，也不保证运行时内存够用。
 
 ### 异常说明
 
@@ -39,7 +37,7 @@ TypeError: 输入不是AnalysisPlan；配置构建错误应由构建入口先报
 
 ### 副作用说明
 
-无来源读取，不重新核实CSV、BLF/DBC、实际字段或物理测量含义。
+不读取输入。CSV、BLF、DBC的实际内容、实际字段和测量的物理含义都不在这里核实。
 
 返回类型：[ValidationReport](../reference/chronaxis.planning.reports.md#api-ValidationReport)。
 
@@ -53,4 +51,4 @@ report = validate_analysis_plan(plan)
 print(report.valid, report.execution_ready)
 ```
 
-源码：[`src/chronaxis/planning/reports.py:288`](../../../src/chronaxis/planning/reports.py#L288)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:383`](../../../src/chronaxis/planning/reports.py#L383)（行号对应 Chronaxis 0.4.0 源码）。

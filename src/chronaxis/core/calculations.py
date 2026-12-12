@@ -463,6 +463,21 @@ def classify_calculation_value(spec, value, observed_duration_ns, known_duration
     return value, status, reason
 
 
+def coverage_ratio(spec, reason, known_duration_ns, selected_unknown_duration_ns):
+    """部分有效结果的有效覆盖率，供结果说明写出“差多少”（FIX-RIGID-02/A1，用户选择只写覆盖率、状态规则不变）。
+
+    参数: spec为已校验请求；reason为classify_calculation_value给出的原因；known_duration_ns为条件已知时长，
+        selected_unknown_duration_ns为条件成立但数值未知的时长，均为整数纳秒。
+    返回: 0—1的float；只有原因为partial_coverage或insufficient_coverage且请求范围非零时给出，否则为None。
+    异常: 无。未知部分为“请求范围外未观测＋条件未知＋选中但数值未知”，覆盖率＝1－未知部分÷请求时长，
+        即（条件已知时长－选中但数值未知时长）÷请求时长；不改变数值、状态或原因。
+    """
+    requested_duration_ns = spec.window.end_ns - spec.window.start_ns
+    if reason not in ('partial_coverage', 'insufficient_coverage') or requested_duration_ns <= 0:
+        return None
+    return min(1.0, max(0.0, (known_duration_ns - selected_unknown_duration_ns) / requested_duration_ns))
+
+
 def classify_coverage(spec,observed_duration_ns,value_duration_ns,known_duration_ns):
     """只在请求门槛时判断三种真实覆盖，不影响report/strict的数值政策。
 

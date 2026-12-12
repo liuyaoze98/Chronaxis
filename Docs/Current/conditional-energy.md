@@ -15,7 +15,7 @@
 | [part-2.asc](examples/data/can/conditional-energy/part-2.asc) | 第2卷，90～123秒；延续上一卷的条件状态。|
 | [signals.dbc](examples/data/can/conditional-energy/signals.dbc) | 合成报文0x100的状态、电流、电压及1000ms周期。|
 
-本例对应 Chronaxis 0.3.0。先按[安装说明](installation.md)安装，推荐 `pip install "chronaxis==0.3.0"`；安装会自动带上本版声明的 CAN 依赖，不要另行更换 cantools 版本。然后进入[手册的 examples 目录](installation.md#find-examples)执行：
+本例对应 Chronaxis 0.4.0。先按[安装说明](installation.md)安装，推荐 `pip install "chronaxis==0.4.0"`；安装会自动带上本版声明的 CAN 依赖，不要另行更换 cantools 版本。然后进入[手册的 examples 目录](installation.md#find-examples)执行：
 
 ```powershell
 chronaxis validate conditional-energy.yaml --format json
@@ -79,7 +79,7 @@ ASC/BLF格式自动识别；唯一来源及通道不用在每条信号中重复�
 
 `execution.process_count`只让文件并行读取和解码，不把事件或积分按文件切开；取值见[执行设置](execution.md)，交叠文件按时间归并见[连续记录多进程](continuous-files.md)。
 
-本例写了`selection_origin: onset`：从条件首次成立处开始积分。规则被计算的`scope.rule`引用时这一项必须写明，省略会在校验时报错；需要从持续确认的时刻开始积分时，把它改为`selection_origin: confirmed`，与`minimum_duration`同级。省略的是实际时间间隔模式和默认结果输出。`duration_comparison`必须明确填写：本例要求严格超过，选择`">"`；要求达到门槛则选择`">="`。省略会报告缺少字段。状态直接保留整数，表达式中的`0x2`等于十进制2，无需先配置bool或enum映射。更换真实数据时，报文ID、信号名和状态编码以实际DBC及设备定义为准。
+本例写了`selection_origin: onset`：从条件首次成立处开始积分。本例设了60秒门槛，规则又被计算的`scope.rule`引用，这一项必须写明，省略会在校验时报错（不设门槛的规则可以省略，见[持续条件规则](rules.md#duration-selection-origin)）；需要从持续确认的时刻开始积分时，把它改为`selection_origin: confirmed`，与`minimum_duration`同级。省略的是实际时间间隔模式和默认结果输出。`duration_comparison`必须明确填写：本例要求严格超过，选择`">"`；要求达到门槛则选择`">="`。省略会报告缺少字段。状态直接保留整数，表达式中的`0x2`等于十进制2，无需先配置bool或enum映射。更换真实数据时，报文ID、信号名和状态编码以实际DBC及设备定义为准。
 
 ## 输入发生了什么，为什么只有一条能量结果
 

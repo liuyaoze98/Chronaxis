@@ -56,7 +56,7 @@ class IntegralFacts
 |`binding_identity`|str|是|无|产生这份数值输入的信号绑定标识。调用方用它检查各块是否来自同一次配置和输入，不能把不同绑定的块混在一起累计。|
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|是|无|参与计算的数据来源及其位置，例如来源名、字段名和原记录位置。保留具体SourceRef子类，便于从结果追溯输入。|
 
-源码：[`src/chronaxis/core/integral_terms.py:21`](../../../src/chronaxis/core/integral_terms.py#L21)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_terms.py:21`](../../../src/chronaxis/core/integral_terms.py#L21)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-IntegralFacts-__post_init__"></a>
 ### `IntegralFacts.__post_init__`
@@ -84,13 +84,9 @@ IntegralFacts.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `TypeError`：积分项事实需要integral CalculationDefinition。
-- `TypeError`：积分项实际范围需要Interval或None。
-- `ValueError`：积分项覆盖或样本数不合法。
-- `ValueError`：积分项未知范围必须位于实际窗口。
-- `TypeError`：积分项需要带有明确类型的质量与完整来源tuple。
+- `TypeError`：积分项事实需要integral CalculationDefinition。- `TypeError`：积分项实际范围需要Interval或None。- `ValueError`：积分项覆盖或样本数不合法。- `ValueError`：积分项未知范围必须位于实际窗口。- `TypeError`：积分项需要带有明确类型的质量与完整来源tuple。
 
-源码：[`src/chronaxis/core/integral_terms.py:38`](../../../src/chronaxis/core/integral_terms.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_terms.py:38`](../../../src/chronaxis/core/integral_terms.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ReferenceIntegralTerms"></a>
 ## `ReferenceIntegralTerms`
@@ -109,7 +105,7 @@ class ReferenceIntegralTerms
 |`valid`|tuple[bool, ...]|是|无|只有True位置可参与后续数值归约。|
 |`facts`|[IntegralFacts](chronaxis.core.integral_terms.md#api-IntegralFacts)|是|无|当前块覆盖/原请求/诊断，不是最终CalculationResult。|
 
-源码：[`src/chronaxis/core/integral_terms.py:68`](../../../src/chronaxis/core/integral_terms.py#L68)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_terms.py:68`](../../../src/chronaxis/core/integral_terms.py#L68)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ReferenceIntegralTerms-__post_init__"></a>
 ### `ReferenceIntegralTerms.__post_init__`
@@ -137,10 +133,9 @@ TypeError/ValueError为列/掩码/面积错误。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：参考积分项需要同长tuple及IntegralFacts。
-- `ValueError`：参考积分面积需有限float，未知使用掩码及0存储。
+- `TypeError`：参考积分项需要同长tuple及IntegralFacts。- `ValueError`：参考积分面积需有限float，未知使用掩码及0存储。
 
-源码：[`src/chronaxis/core/integral_terms.py:75`](../../../src/chronaxis/core/integral_terms.py#L75)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_terms.py:75`](../../../src/chronaxis/core/integral_terms.py#L75)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_valid_until"></a>
 ## `require_valid_until`
@@ -166,7 +161,7 @@ None。
 
 类型/长度/范围错误。
 
-源码：[`src/chronaxis/core/integral_terms.py:88`](../../../src/chronaxis/core/integral_terms.py#L88)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_terms.py:88`](../../../src/chronaxis/core/integral_terms.py#L88)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_integral_terms"></a>
 ## `require_integral_terms`
@@ -196,7 +191,6 @@ require_integral_terms(series, spec, *, step_ns=None, valid_until_ns=None)
 
 本函数直接报告的具体错误：
 
-- `ValueError`：当前积分项只支持无选择条件的integral。
-- `OverflowError`：积分区间时长不能超过正int64。
+- `ValueError`：当前积分项只支持无选择条件的integral。- `OverflowError`：积分区间时长不能超过正int64。
 
-源码：[`src/chronaxis/core/integral_terms.py:98`](../../../src/chronaxis/core/integral_terms.py#L98)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_terms.py:98`](../../../src/chronaxis/core/integral_terms.py#L98)（行号对应 Chronaxis 0.4.0 源码）。

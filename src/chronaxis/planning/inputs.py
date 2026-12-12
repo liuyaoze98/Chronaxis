@@ -37,6 +37,56 @@ from .input_paths import expand_source_files
 from .dbc_defaults import DBCDefaults
 
 
+def decoded_dtype(raw: dict, config: SourceSpec | SignalCSVSpec, field: str, path: str) -> str:
+    """确定已解码来源（信号表CSV、内存行）省略dtype时使用的类型（FIX-DTYPE-01）。
+
+    参数:
+        raw (dict): 当前信号配置，只读取choices。
+        config (SourceSpec | SignalCSVSpec): 来源规格；SourceSpec为内存来源，其余按信号表CSV处理。
+        field (str): 信号对应的原字段名。
+        path (str): 当前信号的配置位置，用于报错。
+    返回:
+        str。SignalDType的取值文本，规则依次为：
+        1. 填了choices：目标全部是文字为enum，全部是真假值为bool（与CAN信号相同）。
+        2. 内存来源：按该字段各行的原生类型定。全部是真假值为bool；全部是整数为int64，
+           有值超过int64上限且没有负数时为uint64；整数和小数都有、或只有小数为float64；
+           没有任何非空值（含空来源、字段从未出现）为float64。
+        3. 信号表CSV：float64。检查配置时不读文件，不按内容猜类型。
+    异常:
+        PlanValidationError: 内存字段含文字，或真假值与数字混在同一字段，无法确定类型。
+    边界:
+        只读取配置中已有的内存行，不读取CSV或日志，不加载DBC；不修改任何输入。
+        内存行的None表示缺失，不参与定类型。超出64位的整数仍定为整数类型，逐点规范化时记为溢出。
+    """
+    # 手工映射已明确目标类型，与DBCDefaults.fill对CAN信号的推导相同。
+    choices = raw.get('choices')
+    if type(choices) is list and choices:
+        if all(type(pair) is list and len(pair) == 2 and type(pair[1]) is str for pair in choices):
+            return 'enum'
+        if all(type(pair) is list and len(pair) == 2 and type(pair[1]) is bool for pair in choices):
+            return 'bool'
+    # 信号表的单元格是文本，数字列按小数处理；要做位运算、读真假值或状态文字时由用户声明。
+    if not isinstance(config, SourceSpec):
+        return 'float64'
+    # 内存行的值已经是原生类型，直接读取类型，不解析、不转换。
+    values = [row.values[field] for row in config.rows if field in row.values and row.values[field] is not None]
+    kinds = {type(item) for item in values}
+    if str in kinds:
+        raise PlanValidationError(path + '.dtype', f'内存字段{field}含文字，无法自动确定类型', 'missing_field',
+            hint='状态文字请写 dtype: enum 并在 choices 中列出每个文字；真假值请直接传 true/false')
+    if bool in kinds:
+        if kinds != {bool}:
+            raise PlanValidationError(path + '.dtype', f'内存字段{field}同时含真假值与数字，无法自动确定类型',
+                'missing_field', hint='按数据含义写 dtype：真假值为 bool（数字编码用 choices 映射），数值为 float64 或 int64')
+        return 'bool'
+    if float in kinds or not kinds:
+        return 'float64'
+    # 只剩整数：能放进int64就用int64；有超过int64上限的值且没有负数时用uint64。
+    if any(item >= 2 ** 63 for item in values) and all(item >= 0 for item in values):
+        return 'uint64'
+    return 'int64'
+
+
 def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
     """按声明顺序解析内存、已解码CSV或原始CAN规格，不读取分析文件。
 
@@ -203,7 +253,7 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                         paths if len(paths)>1 else (),
                         choice_at(options.get('decode_policy','strict'),
                             ('strict','partial','legacy'),path+'.reader_options.decode_policy'),
-                        file_merge=choice_at(raw.get('file_merge','concatenate'),('concatenate','time_order'),path+'.file_merge'),
+                        file_merge=choice_at(raw.get('file_merge','auto'),('auto','concatenate','time_order'),path+'.file_merge'),
                         timezone_offset_minutes=blf_zone)
                     # 默认按实际需求执行，不回填raw；实际执行策略还进入来源描述和运行证明。
                     # 实际绝对定位进入来源声明身份，不读取路径内容或猜测DBC元数据。
@@ -230,13 +280,14 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
 
 
 def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int = 4,
-                  enum_codes=()) -> tuple[SignalPlan, ...]:
+                  enum_codes=(), state_text=()) -> tuple[SignalPlan, ...]:
     """检查原字段到简单别名的转换与有效期声明。
 
     参数:
         value (list): signals配置数组，声明来源、原字段、类型、单位及可选period/valid_for。
         sources (tuple[SourcePlan, ...]): 当前计划已经解析的来源。
         config_version (int): 当前仅支持4；只在两个系数都缺省时自动推导。
+        state_text (Collection[str]): 与状态文字比较的信号名（FIX-STATE-01）；只为这些数值CAN信号读取DBC取值表。
     返回:
         tuple[SignalPlan, ...]。保持信号顺序，choices原编码类型保留，
         valid_for转为正整数纳秒；缺省且等待DBC时保存None，转换和可选语义按核心模型检查。
@@ -255,6 +306,7 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
     result = []
     # 可选项来自当前配置schema，不开放自由质量或额外有效期政策。
     optional = ('valid_for', 'period', 'input_unit', 'scale', 'offset', 'sample_policy', 'same_time_policy', 'choices', 'valid_range', 'invalid_values',
+                'invalid_raw_codes', 'dbc_invalid',
                 'sign_convention', 'measurement_location', 'mapping_version', 'semantic_id', 'semantic_contract_version', 'metadata')
     # 不将字符串解释为signal迭代器。
     from .signal_groups import signal_entries
@@ -282,6 +334,10 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             config = source_map[source].config
             # 记录DBC是否因没有单位而补成unknown，只用于换算失败时给出具体修法（AI-PROG-01/B3）。
             dbc_signal_without_unit = None
+            # DBC取值表无效码识别结果（FIX-INVALID-01/E1）；非DBC信号保持空区间与None状态。
+            invalid_ranges, dbc_invalid_status, dbc_invalid_note = (), None, None
+            # 数值CAN信号的DBC取值表（FIX-STATE-01）；非DBC信号为空。
+            state_labels = ()
             if isinstance(config, (LegacyCANSpec,CANTextSpec)):
                 # 原CAN定位严格复用六字段模型；只保存规范键，不把点号原名变成DSL属性。
                 # 当前来源只有一个DBC通道；省略时继承，显式错误仍由原模型检查。
@@ -296,6 +352,19 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                     raise PlanValidationError(path + '.field.channel', '信号通道必须与来源唯一DBC通道一致')
                 declared_input_unit = 'input_unit' in raw
                 raw = defaults.fill(raw,config,locator,path,config_version=config_version,need_code=raw['name'] in enum_codes)
+                # 无效值（BUG-AI-009）：原始码按DBC换算并入invalid_values，永远不会命中的invalid_values在此报错。
+                # 两项都省略时不打开DBC；返回值替换配置中的invalid_values，invalid_raw_codes不再向下传。
+                if 'invalid_values' in raw or 'invalid_raw_codes' in raw:
+                    raw = dict(raw, invalid_values=list(defaults.invalid_values(dict(raw,
+                        invalid_values=array_at(raw.get('invalid_values', []), path + '.invalid_values'),
+                        invalid_raw_codes=array_at(raw.get('invalid_raw_codes', []), path + '.invalid_raw_codes')),
+                        config, locator, path)))
+                # 默认按DBC取值表自动判定无效码；写dbc_invalid: ignore时不读取取值表。
+                invalid_ranges, dbc_invalid_status, dbc_invalid_note = defaults.dbc_invalid(raw, config, locator, path)
+                # 取值表供条件中写状态文字；枚举信号的文字已在choices中，这里只为数值信号保留。
+                # 只为条件或预设中实际与文字比较的信号读取，没有用到时不打开DBC（按需读取）。
+                if raw.get('dtype') != 'enum' and raw['name'] in state_text:
+                    state_labels = defaults.state_labels(config, locator, path)
                 # 用户未写输入单位且公共补全得到unknown，说明DBC未给单位；不改变补全结果本身。
                 if not declared_input_unit and raw.get('input_unit') == 'unknown':
                     dbc_signal_without_unit = locator.signal
@@ -307,9 +376,21 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             else:
                 # memory/CSV仍只接受原字段文本，不能借CAN对象扩展其他来源的定位语义。
                 field = text_at(raw['field'], path + '.field')
-                for key in ('dtype', 'unit'):
-                    if key not in raw:
-                        raise PlanValidationError(path + '.' + key,'已解析数据没有DBC元数据，请提供' + key, 'missing_field')
+                # 原始码只对DBC解码的CAN信号有意义；已解码数据直接在invalid_values写原值。
+                if 'invalid_raw_codes' in raw:
+                    raise PlanValidationError(path + '.invalid_raw_codes',
+                        'invalid_raw_codes只适用于由DBC解码的CAN信号（ASC、BLF、原始CAN CSV）',
+                        hint='已解码信号表或内存数据请在 invalid_values 写表中的原值')
+                # 已解码数据没有DBC取值表，自动判定无从谈起；写了就指出，避免误以为已排除无效码。
+                if 'dbc_invalid' in raw:
+                    raise PlanValidationError(path + '.dbc_invalid',
+                        'dbc_invalid只适用于由DBC解码的CAN信号（ASC、BLF、原始CAN CSV）',
+                        hint='已解码信号表或内存数据请删除此字段，需要时在 invalid_values 写表中的无效原值')
+                # 单位没有可靠的默认来源，仍须填写；类型省略时由程序确定（FIX-DTYPE-01）。
+                if 'unit' not in raw:
+                    raise PlanValidationError(path + '.unit','已解析数据没有DBC元数据，请提供unit', 'missing_field')
+                if 'dtype' not in raw:
+                    raw = dict(raw, dtype=decoded_dtype(raw, config, field, path))
             # 空memory无实际字段证明，保留空观测状态供报告。
             if isinstance(config, SourceSpec) and config.rows and not any(field in row.values for row in config.rows):
                 # 不造虚拟字段通过T39。
@@ -347,6 +428,9 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                 scale, offset, _ = model_at(affine_conversion, path + ".conversion",
                     raw.get("input_unit", raw["unit"]), raw["unit"])
             dtype = model_at(converted_dtype, path + ".dtype", original_dtype, scale, offset).value
+            # 文字换成解码值只在没有额外换算时成立；做了换算（scale或offset不为默认）或不是数值类型时不提供。
+            if scale != 1 or offset != 0 or SignalDType(dtype) not in (SignalDType.INT64, SignalDType.UINT64, SignalDType.FLOAT64):
+                state_labels = ()
             # core检查所有声明转换及语义，额外factor只在解码输出之后应用一次。
             definition = model_at(SignalDefinition, path, name=raw['name'], source=source, field=field,
                                   dtype=SignalDType(dtype), unit=raw['unit'], valid_for_ns=valid_for_ns,
@@ -355,6 +439,8 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                                   code_dtype=SignalDType(choice_at(raw['code_dtype'], ('int64','uint64'), path+'.code_dtype'))
                                   if 'code_dtype' in raw else None,
                                   valid_range=valid_range, invalid_values=tuple(array_at(raw.get('invalid_values', []), path + '.invalid_values')),
+                                  invalid_ranges=invalid_ranges, dbc_invalid_status=dbc_invalid_status, dbc_invalid_note=dbc_invalid_note,
+                                  state_labels=state_labels,
                                   sample_policy=raw.get('sample_policy', 'backward_hold'), same_time_policy=raw.get('same_time_policy', 'error'),
                                   semantic_id=raw.get('semantic_id'), semantic_contract_version=raw.get('semantic_contract_version'),
                                   mapping_version=raw.get('mapping_version'), sign_convention=raw.get('sign_convention'), measurement_location=raw.get('measurement_location'))

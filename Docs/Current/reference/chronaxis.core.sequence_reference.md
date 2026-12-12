@@ -21,6 +21,7 @@
 |[`SequenceDetector`](#api-SequenceDetector)|维护一个dataset/session/group/rule的等待队列与观测状态。|
 |[`SequenceDetector.__init__`](#api-SequenceDetector-__init__)|建立独立状态，不从别的组或会话复制候选。|
 |[`SequenceDetector.pending_count`](#api-SequenceDetector-pending_count)|返回尚未决定的请求数量，不暴露可修改队列。|
+|[`SequenceDetector.next_deadline_ns`](#api-SequenceDetector-next_deadline_ns)|最早一个等待中的请求的截止时刻。|
 |[`SequenceDetector._note`](#api-SequenceDetector-_note)|累计本段未知原因，供各请求按自己的起点查询。|
 |[`SequenceDetector._advance`](#api-SequenceDetector-_advance)|结算上个时间组至指定时刻的连续观测，不推断额外响应。|
 |[`SequenceDetector._result`](#api-SequenceDetector-_result)|把一个请求的匹配、超时或无法判断状态转换为结果，并保留原请求和响应事件。|
@@ -59,7 +60,7 @@ SequenceDetector(rule: SequenceRule, start_ns: int, end_ns: int, *, max_pending:
 ```
 
 
-源码：[`src/chronaxis/core/sequence_reference.py:25`](../../../src/chronaxis/core/sequence_reference.py#L25)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:25`](../../../src/chronaxis/core/sequence_reference.py#L25)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SequenceDetector-__init__"></a>
 ### `SequenceDetector.__init__`
@@ -91,7 +92,7 @@ TypeError/ValueError/OverflowError为规则、范围或容量错误。
 
 - `TypeError`：需要SequenceRule及正int max_pending。
 
-源码：[`src/chronaxis/core/sequence_reference.py:33`](../../../src/chronaxis/core/sequence_reference.py#L33)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:33`](../../../src/chronaxis/core/sequence_reference.py#L33)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SequenceDetector-pending_count"></a>
 ### `SequenceDetector.pending_count`
@@ -119,7 +120,35 @@ SequenceDetector.pending_count
 
 无主动异常。
 
-源码：[`src/chronaxis/core/sequence_reference.py:55`](../../../src/chronaxis/core/sequence_reference.py#L55)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:55`](../../../src/chronaxis/core/sequence_reference.py#L55)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-SequenceDetector-next_deadline_ns"></a>
+### `SequenceDetector.next_deadline_ns`
+
+最早一个等待中的请求的截止时刻。
+
+```python
+SequenceDetector.next_deadline_ns
+```
+
+装饰器：`property`。
+
+读取属性，不使用调用括号。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+int纳秒；没有等待中的请求，或按记录周期计时（截止不是时间坐标）时为None。
+
+#### 异常说明
+
+无主动异常。请求按时间入队、等待上限相同，所以队首就是最早的截止。
+
+源码：[`src/chronaxis/core/sequence_reference.py:66`](../../../src/chronaxis/core/sequence_reference.py#L66)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SequenceDetector-_note"></a>
 ### `SequenceDetector._note`
@@ -144,7 +173,7 @@ None，更新固定长度计数器。
 
 无主动异常；只由内部协议调用。
 
-源码：[`src/chronaxis/core/sequence_reference.py:65`](../../../src/chronaxis/core/sequence_reference.py#L65)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:75`](../../../src/chronaxis/core/sequence_reference.py#L75)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SequenceDetector-_advance"></a>
 ### `SequenceDetector._advance`
@@ -169,7 +198,7 @@ None；正长度未知区间计入质量，零长度不增加区间证据。
 
 无主动异常，外层已验证时间顺序。
 
-源码：[`src/chronaxis/core/sequence_reference.py:77`](../../../src/chronaxis/core/sequence_reference.py#L77)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:87`](../../../src/chronaxis/core/sequence_reference.py#L87)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SequenceDetector-_result"></a>
 ### `SequenceDetector._result`
@@ -197,7 +226,7 @@ SequenceResult，匹配或有质量依据的未匹配结果。
 
 模型校验或内存异常传播，不输出伪成功。
 
-源码：[`src/chronaxis/core/sequence_reference.py:89`](../../../src/chronaxis/core/sequence_reference.py#L89)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:99`](../../../src/chronaxis/core/sequence_reference.py#L99)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SequenceDetector-_consume"></a>
 ### `SequenceDetector._consume`
@@ -228,7 +257,7 @@ MemoryError为候选上限；结果构造失败传播。
 
 - `MemoryError`：sequence待响应请求超过max_pending。
 
-源码：[`src/chronaxis/core/sequence_reference.py:119`](../../../src/chronaxis/core/sequence_reference.py#L119)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:129`](../../../src/chronaxis/core/sequence_reference.py#L129)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SequenceDetector-push"></a>
 ### `SequenceDetector.push`
@@ -256,8 +285,7 @@ TypeError/ValueError/OverflowError为协议错误；MemoryError为容量不足�
 
 本函数直接报告的具体错误：
 
-- `ValueError`：sequence实例已失败或finish。
-- `TypeError`：push需要SequenceTick tuple。
+- `ValueError`：sequence实例已失败或finish。- `TypeError`：push需要SequenceTick tuple。
 
 #### 副作用说明
 
@@ -265,7 +293,7 @@ TypeError/ValueError/OverflowError为协议错误；MemoryError为容量不足�
 
 返回类型：tuple[[SequenceResult](chronaxis.core.sequence.md#api-SequenceResult), ...]。
 
-源码：[`src/chronaxis/core/sequence_reference.py:164`](../../../src/chronaxis/core/sequence_reference.py#L164)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:174`](../../../src/chronaxis/core/sequence_reference.py#L174)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SequenceDetector-finish"></a>
 ### `SequenceDetector.finish`
@@ -295,7 +323,7 @@ ValueError为缺EOF、失败或重复finish。
 
 - `ValueError`：finish需要完整terminal且实例未关闭。
 
-源码：[`src/chronaxis/core/sequence_reference.py:200`](../../../src/chronaxis/core/sequence_reference.py#L200)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:210`](../../../src/chronaxis/core/sequence_reference.py#L210)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pair_sequence"></a>
 ## `pair_sequence`
@@ -327,23 +355,19 @@ TypeError/ValueError为类型/归属/缺失事件时刻；容量与时间溢出�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：需要ConditionTimeline及正int batch_rows。
-- `ValueError`：响应观测来源不属于当前会话。
-- `ValueError`：事件确认时刻不在响应条件时间轴中。
-- `TypeError`：完整事件输入需要tuple。
-- `ValueError`：同一角色内事件ID重复。
+- `TypeError`：需要ConditionTimeline及正int batch_rows。- `ValueError`：响应观测来源不属于当前会话。- `ValueError`：事件确认时刻不在响应条件时间轴中。- `TypeError`：完整事件输入需要tuple。- `ValueError`：同一角色内事件ID重复。
 
 ### 边界说明
 
 不补采样、解析文件或推断同步；大数据上层直接分批使用SequenceDetector。
 
-源码：[`src/chronaxis/core/sequence_reference.py:213`](../../../src/chronaxis/core/sequence_reference.py#L213)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:223`](../../../src/chronaxis/core/sequence_reference.py#L223)（行号对应 Chronaxis 0.4.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-142"></a>
-### 第142行匿名函数
+<a id="lambda-152"></a>
+### 第152行匿名函数
 
 ```python
 lambda item: item.event_id
@@ -351,10 +375,10 @@ lambda item: item.event_id
 
 |参数|含义|返回/异常|
 |---|---|---|
-|`item`|本时间刻度的请求或响应事件。|返回event_id，按事件标识稳定排序。|
+|`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-148"></a>
-### 第148行匿名函数
+<a id="lambda-158"></a>
+### 第158行匿名函数
 
 ```python
 lambda item: item.event_id
@@ -362,4 +386,4 @@ lambda item: item.event_id
 
 |参数|含义|返回/异常|
 |---|---|---|
-|`item`|本时间刻度的请求或响应事件。|返回event_id，按事件标识稳定排序。|
+|`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|

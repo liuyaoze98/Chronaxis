@@ -31,4 +31,4 @@ print(report.valid, report.execution_ready)
 
 ## Source locations
 
-- [`src/chronaxis/planning/reports.py:288`](../../../../src/chronaxis/planning/reports.py#L288) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/planning/reports.py:383`](../../../../src/chronaxis/planning/reports.py#L383) — line number in the Chronaxis 0.4.0 source.

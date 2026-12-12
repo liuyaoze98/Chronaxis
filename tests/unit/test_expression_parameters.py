@@ -331,10 +331,11 @@ class ExpressionParameterTests(unittest.TestCase):
             with self.subTest(context=context), self.assertRaises(ValueError):
                 evaluate_reference(compiled, context, bindings)
 
-    def test_message_integer_mixing_checks_precision_and_does_not_enable_two_real_dtypes(self):
-        """消息参数混整数允许受检转换，有损2**53+1为质量失败，两个真实混型仍拒。
+    def test_message_integer_mixing_checks_precision_and_keeps_integer_pair_rejected(self):
+        """消息参数或浮点信号混整数都按受检转换计算，有损2**53+1为质量失败；int64与uint64的算术仍拒。
 
-        参数: 无。返回: None。异常: 隐式舍入、丢质量或普通规则被扩张时失败。
+        参数: 无。返回: None。异常: 隐式舍入、丢质量，或int64与uint64的算术被放行时失败。
+        整数信号与浮点信号直接混用自FIX-DTYPE-01起允许，精度检查与消息参数相同。
         """
         _, bindings, _ = self.message(parameters=(ExpressionParameter('factor', 1, '1'),))
         for name, dtype in (('counter', D.INT64), ('unsigned', D.UINT64)):
@@ -346,8 +347,16 @@ class ExpressionParameterTests(unittest.TestCase):
                 self.assertFalse(reference[1].value.valid)
                 self.assertTrue(reference[1].value.quality & Q.PRECISION_LOSS)
                 self.assertEqual(array.value.valid.tolist(), [True, False])
+        compiled = compile_expression('counter + ratio', bindings)
+        self.assertIs(compiled.root.dtype, D.FLOAT64)
+        reference, array = self.compare(compiled, bindings,
+            ({'counter': ScalarValue(2**53, D.INT64), 'ratio': ScalarValue(.5, D.FLOAT64)},
+             {'counter': ScalarValue(2**53 + 1, D.INT64), 'ratio': ScalarValue(.5, D.FLOAT64)}))
+        self.assertEqual(reference[0].value.value, float(2**53) + .5)
+        self.assertTrue(reference[1].value.quality & Q.PRECISION_LOSS)
+        self.assertEqual(array.value.valid.tolist(), [True, False])
         with self.assertRaises(ValueError):
-            compile_expression('counter + ratio', bindings)
+            compile_expression('counter + unsigned', bindings)
         # 原普通memory绑定从真实SourceSpec行构造，不使用消息参数扩张普通编译入口。
         source = SourceSpec('bus', self.clock, (MemoryRow(0, {'Raw.Power': 4000.0}, 0),),
             observation_start_ns=0, observation_end_ns=1)

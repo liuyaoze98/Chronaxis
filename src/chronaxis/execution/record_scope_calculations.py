@@ -2,6 +2,8 @@
 
 同表达式、条件和驱动共享一份紧凑历史；每次查询复用已验证的记录积分/统计核。
 窗口尚未确定前只接事件，默认会话统计不创建这个所有者。
+按列驱动（PERF-COL-01阶段C）时历史由调用方按列写入；事件范围回读时，声明支持按列入口的统计器
+按块接收数组，其余统计器仍逐点接收，结果相同。
 """
 import heapq
 from ..core.moments import SAMPLE_MOMENTS
@@ -29,9 +31,10 @@ class RecordScopeCalculations:
         self._plan,self._budget,self._path,self._consumer=plan,budget,path,consumer
         self._selection_consumer=selection_consumer
         self._requests,self._steps=requests,steps
-        self._held_cost=self._fixed_cost=self._queue_cost=0
+        self._held_cost=self._fixed_cost=self._queue_cost=self._block_cost=0
         self._streams,self._request_stream={},{}
         self._queue=[]
+        self._horizons=None  # 按列驱动重放写出次序时各流“已到达的最后驱动时刻”；None表示看历史实际内容。
         self._serial=0
         self._pending=self._calculation=None
         self._calculators=[]
@@ -98,6 +101,35 @@ class RecordScopeCalculations:
                     raise ValueError('事件值和条件必须共用驱动')
                 actual=history._sample_updates and value.actual_update_at(row[0])
                 history.append(row,selected,actual_update=actual)
+        self._flush()
+
+    def set_horizons(self,horizons):
+        """按列驱动重放逐组处理的写出次序时，设定各流此刻“已经到达”的最后驱动时刻。
+
+        参数: horizons为None（恢复以历史实际内容为准），或{流键: 时间或None}；不在其中的流仍看历史实际内容。
+        返回: None。异常: 设定（非None）时若已关闭或失败，ResultClosedError；恢复（None）不检查、不报错。
+        按列驱动把一整批驱动点先写进历史，再按原次序交付事件。“右端已有驱动点才结算”这个条件，要按逐组
+        处理到该事件交付那一刻历史里有哪些点来判断，而不是按整批写完之后的内容；计算本身只读到不早于
+        事件结束的第一个驱动点，历史里多出来的后续点不影响结果。
+        恢复发生在按列驱动一批的收尾里，那时可能正有事件指标自己的错误在向外传（它已把本对象标成失败）；
+        恢复若再报“已关闭或失败”，就会盖住真正的原因，所以恢复只改回默认、不做检查。
+        """
+        if horizons is not None:
+            self._open()
+        self._horizons=horizons
+
+    def _reach(self,key):
+        """一个流当前已到达的最后驱动时刻。参数: 流键。返回: int或None（还没有驱动点）。异常: 无。"""
+        if self._horizons is not None and key in self._horizons:
+            return self._horizons[key]
+        return self._streams[key][2].last_time
+
+    def flush_ready(self):
+        """按列驱动在一批历史写入之后调用：结算右端已有实际驱动点的等待事件，与observe_group末尾相同。
+
+        参数: 无。返回: None。异常: 原查询错误；失败后只能关闭。
+        """
+        self._open()
         self._flush()
 
     def observe_event(self,event):
@@ -170,9 +202,26 @@ class RecordScopeCalculations:
                 batch_intervals=min(self._plan.execution.batch_rows,4096),conditioned=condition is not None,
                 **extra)
             self._calculators.append(self._calculation);self._calculation=None
-        for point in history.rows(start_ns,end_ns):
+        # 支持按列入口的统计器按块接收数组；其余（样本类、固定间隔等）仍逐点接收。两组互不影响。
+        columnar=[calculation for calculation in self._calculators if getattr(calculation,'accepts_columns',False)]
+        blocks=history.column_blocks(start_ns,end_ns) if columnar else None
+        if blocks is None:
+            columnar=[]
+        else:
+            try:
+                for times,value,selected,last in blocks:
+                    _reserve_owned_ram(self,65536+128*len(times),'_block_cost')
+                    for calculation in columnar:
+                        calculation.consume_columns(times,value,last,condition=selected)
+                    times=value=selected=last=None
+                    _release_owned_ram(self,self._block_cost,'_block_cost')
+            finally:
+                blocks=times=value=selected=last=None
+                _release_owned_ram(self,self._block_cost,'_block_cost')
+        pointwise=[calculation for calculation in self._calculators if all(calculation is not item for item in columnar)]
+        for point in (history.rows(start_ns,end_ns) if pointwise else ()):
             time,value,deadline,selected,selected_end=point[:5]
-            for calculation in self._calculators:
+            for calculation in pointwise:
                 calculation.consume(((time,value,deadline),),**({} if condition is None else
                     {'conditions':(selected,),'condition_valid_until_ns':(selected_end,)}),
                     **({'actual_value_updates':(point[5],)} if getattr(calculation,'_samples',False) else {}))
@@ -249,8 +298,8 @@ class RecordScopeCalculations:
             while self._queue:
                 item=heapq.heappop(self._queue)
                 end,_,requests,parent,start,cost,estimated=item
-                histories=(self._streams[self._request_stream[request.calculation_id]][2] for request in requests)
-                if not final and any(history.last_time is None or history.last_time<end for history in histories):
+                reached=(self._reach(self._request_stream[request.calculation_id]) for request in requests)
+                if not final and any(last is None or last<end for last in reached):
                     pending.append(item)
                     continue
                 if estimated:
@@ -306,6 +355,7 @@ class RecordScopeCalculations:
         self._streams.clear()
         self._queue.clear()
         self._requests=self._plan=self._consumer=self._request_stream=None
+        _release_owned_ram(self,self._block_cost,'_block_cost')
         _release_owned_ram(self,self._queue_cost,'_queue_cost')
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost')
         self._closed=True

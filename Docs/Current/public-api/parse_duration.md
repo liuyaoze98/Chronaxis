@@ -25,14 +25,16 @@ parse_duration(text: str) -> TimeConversion
 
 ### 返回说明
 
-TimeConversion: 纳秒持续时间，原带单位文本保留。
+换算结果（TimeConversion）：整数纳秒表示的时长，并保留原来带单位的文本。
 
 ### 异常说明
 
 TypeError: 非文本。
-    ValueError: 缺单位、非法语法或原数值为负，即使负小值会舍为0。
-    TimeOverflowError: 换算/舍入超int64。
+
+ValueError: 缺单位、非法语法或原数值为负，即使负小值会舍为0。
+
+TimeOverflowError: 换算/舍入超int64。
 
 返回类型：[TimeConversion](TimeConversion.md#api-TimeConversion)。
 
-源码：[`src/chronaxis/timebase/conversion.py:210`](../../../src/chronaxis/timebase/conversion.py#L210)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:210`](../../../src/chronaxis/timebase/conversion.py#L210)（行号对应 Chronaxis 0.4.0 源码）。

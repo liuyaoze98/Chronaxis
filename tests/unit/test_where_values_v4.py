@@ -93,12 +93,14 @@ class WhereValueTests(unittest.TestCase):
         """
         bindings = where_bindings()
         for text in ('where(False, z, 1)', 'where(False, x.real, x)', 'where(x,1,2)',
-                     'where(False, c, 2)', 'where(False, x, d)', 'where(c, i, y)',
+                     'where(False, c, 2)', 'where(False, x, d)',
                      'where(c, 1, y=2)', 'where(c,i)', 'where(False,18446744073709551616,1)',
                      'where(False, abs(18446744073709551616), y)',
                      'where(c, quantity(25,"degC"), quantity(2,"delta_K"))'):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 compile_expression(text,bindings)
+        # 整数分支与浮点分支按float64选取（FIX-DTYPE-01）：i=1V（int64）、y=1V（float64）。
+        self.assertIs(compile_expression('where(c, i, y)',bindings).root.dtype,D.FLOAT64)
         # 当前where是保留函数名；不能再作为业务信号声明。
         with self.assertRaisesRegex(ValueError, 'where'):
             compile_expression('where', _bindings(definitions=(SignalDefinition('where','sensor','raw_i',D.FLOAT64,'A',2),)))

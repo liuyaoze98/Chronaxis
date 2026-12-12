@@ -172,7 +172,7 @@ print(names)             # ['MISSING', 'STALE']
 
 | 结果 | 判断字段与含义 | 模型 |
 |---|---|---|
-| 普通/逐消息汇总计算 | status=complete/partial/indeterminate：完整、部分可用、无法确定；reason说明原因 | [SummaryCalculationRow](reference/chronaxis.results.summary.md#api-SummaryCalculationRow) |
+| 普通/逐消息汇总计算 | status=complete/partial/indeterminate：完整、部分可用、无法确定；reason说明原因。reason为partial_coverage（仅统计有效部分）或insufficient_coverage（有效数据不足）时另有coverage：有效且条件已知的时长占统计范围的比例，0—1；可读结果表的“说明”列写成“仅统计有效部分（有效覆盖99.95%）”，csv/jsonl交换表只在出现这类行时多一列coverage，运行清单analysis_outcome.calculations.lowest_coverage给出最低一项 | [SummaryCalculationRow](reference/chronaxis.results.summary.md#api-SummaryCalculationRow) |
 | 有覆盖门槛的计算 | 还含coverage_status=sufficient/indeterminate，表示门槛判定；不是数值覆盖率 | [SummaryCoverageCalculationRow](reference/chronaxis.results.summary.md#api-SummaryCoverageCalculationRow) |
 | 事件 | status=point为点事件；closed正常结束；interrupted因未知中断；truncated观测结束；timeout超时。trigger是触发类型，事件没有reason列 | [SummaryEventRow](reference/chronaxis.results.summary.md#api-SummaryEventRow) |
 | 窗口片段 | status=complete/partial/empty；empty没有实际起止范围；没有reason列 | [SummarySegmentRow](reference/chronaxis.results.summary.md#api-SummarySegmentRow) |

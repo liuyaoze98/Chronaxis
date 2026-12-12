@@ -15,7 +15,7 @@ def run(output):
         dtype=SignalDType.FLOAT64, unit='degC', valid_for_ns=10_000_000_000)
     signals = (temperature,)
     spec = PresetSpec.from_dict(dict(
-        name='heat', preset_type='threshold_excursion', version='1',
+        name='heat', preset_type='threshold_excursion', 
         role_bindings={'signal': 'temperature'},
         parameters={'unit': 'degC', 'enter_threshold': 80, 'exit_threshold': 75}))
 

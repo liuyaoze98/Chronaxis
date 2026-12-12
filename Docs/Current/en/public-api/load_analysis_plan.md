@@ -34,4 +34,4 @@ Register trusted callbacks in Python and pass the same immutable registry when l
 
 ## Source locations
 
-- [`src/chronaxis/planning/plan.py:380`](../../../../src/chronaxis/planning/plan.py#L380) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/planning/plan.py:382`](../../../../src/chronaxis/planning/plan.py#L382) — line number in the Chronaxis 0.4.0 source.

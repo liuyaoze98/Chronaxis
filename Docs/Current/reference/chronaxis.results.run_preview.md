@@ -44,7 +44,7 @@ published_files(manifest: 'OutputManifest') -> list[str]
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`manifest`|'OutputManifest'|是|无|位置或关键字。manifest为write返回的OutputManifest。|
+|`manifest`|OutputManifest|是|无|位置或关键字。manifest为write返回的OutputManifest。|
 
 ### 返回说明
 
@@ -56,7 +56,7 @@ published_files(manifest: 'OutputManifest') -> list[str]
 
 返回类型：list[str]。
 
-源码：[`src/chronaxis/results/run_preview.py:29`](../../../src/chronaxis/results/run_preview.py#L29)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:29`](../../../src/chronaxis/results/run_preview.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-export_entries"></a>
 ## `export_entries`
@@ -71,7 +71,7 @@ export_entries(manifest: 'OutputManifest', limit: int=PREVIEW_LIMIT) -> dict | N
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`manifest`|'OutputManifest'|是|无|位置或关键字。manifest为OutputManifest|
+|`manifest`|OutputManifest|是|无|位置或关键字。manifest为OutputManifest|
 |`limit`|int|否|PREVIEW_LIMIT|位置或关键字。limit为最多列出的导出项数，正整数。|
 
 ### 返回说明
@@ -84,7 +84,7 @@ OSError为索引读取失败；json.JSONDecodeError/KeyError表示索引格式�
 
 返回类型：dict &#124; None。
 
-源码：[`src/chronaxis/results/run_preview.py:39`](../../../src/chronaxis/results/run_preview.py#L39)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:39`](../../../src/chronaxis/results/run_preview.py#L39)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_plain"></a>
 ## `_plain`
@@ -111,7 +111,7 @@ str/int/float/bool/None或其列表；非有限浮点转为文本以免JSON输�
 
 返回类型：str &#124; int &#124; float &#124; bool &#124; list &#124; None。
 
-源码：[`src/chronaxis/results/run_preview.py:67`](../../../src/chronaxis/results/run_preview.py#L67)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:67`](../../../src/chronaxis/results/run_preview.py#L67)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_row"></a>
 ## `_row`
@@ -138,7 +138,7 @@ _row(row: object) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/run_preview.py:88`](../../../src/chronaxis/results/run_preview.py#L88)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:88`](../../../src/chronaxis/results/run_preview.py#L88)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-table_preview"></a>
 ## `table_preview`
@@ -153,7 +153,7 @@ table_preview(result: 'AnalysisResult', limit: int=PREVIEW_LIMIT) -> dict
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`result`|'AnalysisResult'|是|无|位置或关键字。result为未关闭的AnalysisResult|
+|`result`|AnalysisResult|是|无|位置或关键字。result为未关闭的AnalysisResult|
 |`limit`|int|否|PREVIEW_LIMIT|位置或关键字。limit为每表最多行数，正整数。|
 
 ### 返回说明
@@ -166,4 +166,4 @@ AnalysisError/OSError为结果暂存读取失败，由调用者记录而不影�
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/run_preview.py:106`](../../../src/chronaxis/results/run_preview.py#L106)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:106`](../../../src/chronaxis/results/run_preview.py#L106)（行号对应 Chronaxis 0.4.0 源码）。

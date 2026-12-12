@@ -43,9 +43,8 @@ software_version() -> str
 
 ### 返回说明
 
-非空版本字符串。读取最多一份本地项目文件或本包生成模块；
-不读取全局distribution元数据，不依赖调用者工作目录，不修改任何文件。
+非空版本字符串。读取最多一份本地项目文件或本包生成模块；不读取全局distribution元数据，不依赖调用者工作目录，不修改任何文件。
 
 返回类型：str。
 
-源码：[`src/chronaxis/_version.py:11`](../../../src/chronaxis/_version.py#L11)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_version.py:11`](../../../src/chronaxis/_version.py#L11)（行号对应 Chronaxis 0.4.0 源码）。

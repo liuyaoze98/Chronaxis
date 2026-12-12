@@ -38,6 +38,8 @@ from .config_groups import public_errors
 from .diagnostic_collection import diagnose_plan, current_collection, usable_node, collect_node_error
 from ..core.models import Interval
 from ..core.types import TimeType
+# 执行选项省略内存预算时采用的默认值，与ResourceBudget及fast入口共用同一个常量。
+from ..results.budget import DEFAULT_MEMORY_BUDGET_BYTES
 # 固定CAN配置和profile标识只含静态模型，不导入reader、writer或旧依赖。
 from ..sources.can_spec import LegacyCANSpec
 from ..legacy.records import PROFILE_ID
@@ -210,9 +212,9 @@ class AnalysisPlan:
         signals = ()
         with collection.stage('$.signals', requires=bool(sources) and version is not None, check=False) as ready:
             if ready:
-                from .dbc_defaults import requested_enum_codes
+                from .dbc_defaults import requested_enum_codes, requested_state_text
                 signals = parse_signals(root['signals'], sources, config_version=version,
-                                        enum_codes=requested_enum_codes(root))
+                                        enum_codes=requested_enum_codes(root), state_text=requested_state_text(root))
         # 延迟导入避免公开预设直接导入时产生模块循环；只对局部副本展开，无来源I/O。
         from ..presets import expand_presets
         presets, preset_bindings = (), ()
@@ -288,7 +290,7 @@ class AnalysisPlan:
                 # 只允许'numpy'或'reference'，不为未知实现名称自动回退。
                 backend = choice_at(raw_execution.get('backend', 'auto'), ('numpy', 'reference', 'auto'), '$.execution.backend')
                 # 分批行数、内存预算和结果缓冲行数必须为正整数，不能是布尔值。
-                limits = tuple(number_at(raw_execution.get(key, default), '$.execution.' + key, integer=True, minimum=1) for key, default in (('batch_rows', 65536), ('memory_budget_bytes', 268435456), ('result_buffer_rows', 4096)))
+                limits = tuple(number_at(raw_execution.get(key, default), '$.execution.' + key, integer=True, minimum=1) for key, default in (('batch_rows', 65536), ('memory_budget_bytes', DEFAULT_MEMORY_BUDGET_BYTES), ('result_buffer_rows', 4096)))
                 # 检查数据覆盖不完整时采用'report'还是'strict'策略。
                 partial = choice_at(raw_execution.get('partial_policy', 'report'), ('report', 'strict'), '$.execution.partial_policy')
                 # 超出资源预算的处理只接受'error'，不允许静默丢数据。

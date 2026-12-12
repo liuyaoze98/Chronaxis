@@ -62,7 +62,7 @@ _reserve_owned_ram(owner, amount: int, slot: str) -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:14`](../../../src/chronaxis/results/budget.py#L14)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:20`](../../../src/chronaxis/results/budget.py#L20)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_release_owned_ram"></a>
 ## `_release_owned_ram`
@@ -91,7 +91,7 @@ _release_owned_ram(owner, amount: int, slot: str) -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:31`](../../../src/chronaxis/results/budget.py#L31)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:37`](../../../src/chronaxis/results/budget.py#L37)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_cleanup_owner"></a>
 ## `_cleanup_owner`
@@ -121,7 +121,7 @@ None，不覆盖原异常。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:49`](../../../src/chronaxis/results/budget.py#L49)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:55`](../../../src/chronaxis/results/budget.py#L55)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ResourceBudget"></a>
 ## `ResourceBudget`
@@ -129,11 +129,11 @@ None，不覆盖原异常。
 保存限额与单线程共享计数；每次申请失败都保持原计数不变。
 
 ```python
-ResourceBudget(memory_budget_bytes: int=268435456, spool_quota_bytes: int | None=None)
+ResourceBudget(memory_budget_bytes: int=1073741824, spool_quota_bytes: int | None=None)
 ```
 
 
-源码：[`src/chronaxis/results/budget.py:67`](../../../src/chronaxis/results/budget.py#L67)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:73`](../../../src/chronaxis/results/budget.py#L73)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ResourceBudget-__init__"></a>
 ### `ResourceBudget.__init__`
@@ -141,14 +141,14 @@ ResourceBudget(memory_budget_bytes: int=268435456, spool_quota_bytes: int | None
 校验并初始化资源计数，不分配数组或创建文件。
 
 ```python
-ResourceBudget.__init__(memory_budget_bytes: int=268435456, spool_quota_bytes: int | None=None)
+ResourceBudget.__init__(memory_budget_bytes: int=1073741824, spool_quota_bytes: int | None=None)
 ```
 
 #### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`memory_budget_bytes`|int|否|268435456|位置或关键字。memory_budget_bytes为RAM估算bytes|
+|`memory_budget_bytes`|int|否|1073741824|位置或关键字。memory_budget_bytes为RAM估算bytes，省略时1073741824（1GiB），与配置省略时的默认值相同|
 |`spool_quota_bytes`|int &#124; None|否|None|位置或关键字。spool_quota_bytes为可选累计限额。|
 
 #### 返回说明
@@ -161,10 +161,9 @@ ValueError为bool、非正数或非原生int。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：RAM限额不能省略。
-- `ValueError`：资源限额需要正原生int。
+- `ValueError`：RAM限额不能省略。- `ValueError`：资源限额需要正原生int。
 
-源码：[`src/chronaxis/results/budget.py:70`](../../../src/chronaxis/results/budget.py#L70)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:77`](../../../src/chronaxis/results/budget.py#L77)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ResourceBudget-reserve_ram"></a>
 ### `ResourceBudget.reserve_ram`
@@ -191,7 +190,7 @@ ValueError为金额错误；BudgetExceededError为超限。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:86`](../../../src/chronaxis/results/budget.py#L86)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:94`](../../../src/chronaxis/results/budget.py#L94)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ResourceBudget-release_ram"></a>
 ### `ResourceBudget.release_ram`
@@ -222,7 +221,7 @@ ValueError为金额错误或超出当前申请。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:99`](../../../src/chronaxis/results/budget.py#L99)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:111`](../../../src/chronaxis/results/budget.py#L111)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ResourceBudget-reserve_spool"></a>
 ### `ResourceBudget.reserve_spool`
@@ -253,7 +252,7 @@ ValueError为金额错误；BudgetExceededError为累计超配额。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:110`](../../../src/chronaxis/results/budget.py#L110)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:122`](../../../src/chronaxis/results/budget.py#L122)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ResourceBudget-_amount"></a>
 ### `ResourceBudget._amount`
@@ -286,7 +285,7 @@ ValueError为非法金额。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:122`](../../../src/chronaxis/results/budget.py#L122)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:134`](../../../src/chronaxis/results/budget.py#L134)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ResourceBudget-snapshot"></a>
 ### `ResourceBudget.snapshot`
@@ -314,4 +313,4 @@ ResourceBudget.snapshot() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/budget.py:130`](../../../src/chronaxis/results/budget.py#L130)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/budget.py:142`](../../../src/chronaxis/results/budget.py#L142)（行号对应 Chronaxis 0.4.0 源码）。

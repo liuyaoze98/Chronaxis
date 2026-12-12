@@ -64,7 +64,7 @@ TypeError/OverflowError为未声明时基或非法偏移；不读取输入。
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/descriptions.py:23`](../../../src/chronaxis/sources/descriptions.py#L23)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/descriptions.py:23`](../../../src/chronaxis/sources/descriptions.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-describe_fields"></a>
 ## `describe_fields`
@@ -85,9 +85,7 @@ describe_fields(source: str, signals: tuple[SignalDefinition, ...], locator: Map
 
 ### 返回说明
 
-tuple[FieldDescription, ...]。保持定义顺序，元数据和定位映射深度冻结。
-    valid_for_ns是有效值最多保持的时长声明；本函数不在此执行保持或过期判断。
-    原始CAN的None表示等待同次DBC周期解析，不表示无限保持。
+tuple[FieldDescription, ...]。保持定义顺序，元数据和定位映射深度冻结。valid_for_ns是有效值最多保持的时长声明；本函数不在此执行保持或过期判断。原始CAN的None表示等待同次DBC周期解析，不表示无限保持。
 
 ### 异常说明
 
@@ -99,4 +97,4 @@ TypeError或ValueError: 字段描述或定位信息不符合公共模型要求�
 
 返回类型：tuple[[FieldDescription](chronaxis.sources.models.md#api-FieldDescription), ...]。
 
-源码：[`src/chronaxis/sources/descriptions.py:38`](../../../src/chronaxis/sources/descriptions.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/descriptions.py:38`](../../../src/chronaxis/sources/descriptions.py#L38)（行号对应 Chronaxis 0.4.0 源码）。

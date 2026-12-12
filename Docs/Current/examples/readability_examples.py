@@ -73,6 +73,8 @@ def check_expressions():
         ('(missing > 0) and (missing < 1)', None),
         ('(missing > 0) or (missing < 1)', None),
         ('x / 0', None), ('abs(imin)', None), ('i + 9223372036854775807', None),
+        # 整数信号与小数信号直接运算和比较，按float64计算（FIX-DTYPE-01）。
+        ('x + i', 12.0), ('x > i', False),
     ]
     rejected = [
         'x ** 2', 'x % 2', 'x // 2', 'x @ y', 'i & 1', 'i | 1', 'i ^ 1', '~i',
@@ -85,7 +87,8 @@ def check_expressions():
         'x if alarm else y', 'x = 2', '(x := 2)', 'lambda x: x', "__import__('os')",
         'None', '1j', "b'abc'", "'a'+'b'", '1e309', 'true',
         'x and y', 'not x', 'alarm + True', "mode < 'charge'", "mode == 'charging'",
-        'x + i', 'x > i', 'voltage + current', 'unknown_signal',
+        # int64与uint64信号的算术仍然拒绝；比较（如i == u）允许。
+        'i + u', 'voltage + current', 'unknown_signal',
     ]
     records = []
     for expression, expected in accepted:

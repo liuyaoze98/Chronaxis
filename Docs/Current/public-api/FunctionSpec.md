@@ -44,4 +44,4 @@ FunctionSpec.require_backend(backend)
 
 [完整宿主示例](../host-extensions.md)
 
-源码：[`src/chronaxis/extensions.py:73`](../../../src/chronaxis/extensions.py#L73)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/extensions.py:73`](../../../src/chronaxis/extensions.py#L73)（行号对应 Chronaxis 0.4.0 源码）。

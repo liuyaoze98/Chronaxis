@@ -87,7 +87,7 @@ Omitted optional fields use their defaults. Except for metadata explicitly allow
 | `name` | Required string | Unique analysis name referenced by expressions and calculations, such as `current`. Start with a non-reserved English letter or underscore; no spaces. |
 | `source` | String; optional for a unique source | Select an existing `sources[].name`, such as `meter`, not a CSV path. |
 | `field` | Required string or mapping | CSV: exact header such as `Current_mA`; memory: a `rows[].values` key; CAN: channel, frame ID, and DBC signal name as described in [CAN fields](inputs.md#can-field). Names are case-sensitive. |
-| `dtype` | String; optional for CAN | `float64`: finite fractional values; `int64`: integers from -2^63 to 2^63-1; `uint64`: integers from 0 to 2^64-1; `bool`: true/false; `enum`: named states. For CAN without explicit `choices`, infer numeric type from the DBC physical range. All-Boolean or all-string explicit mapping targets can imply bool/enum. A DBC enumeration alone does not automatically select enum: `state == 1` remains valid. CSV/memory need an explicit type. |
+| `dtype` | String; optional | `float64`: finite fractional values; `int64`: integers from -2^63 to 2^63-1; `uint64`: integers from 0 to 2^64-1; `bool`: true/false; `enum`: named states. For CAN without explicit `choices`, infer numeric type from the DBC physical range. All-Boolean or all-string explicit mapping targets can imply bool/enum. A DBC enumeration alone does not automatically select enum: `state == 1` remains valid, and the value-table text works too, for example `state == "charging"`; see [state codes and state text](#signal-state-text). A signal-table CSV with omitted `dtype` uses `float64`: configuration checking does not read the file or guess from its content, so declare `int64`/`uint64` for bit operations or integers above 2^53, `bool` for `true`/`false` columns, and `enum` with `choices` for state text. Memory input with omitted `dtype` follows the values of that field: all Boolean gives `bool`; all integers give `int64` (`uint64` when a value exceeds the int64 maximum and none is negative); any fractional value gives `float64`; no value at all gives `float64`. Text values, or Boolean values mixed with numbers in one field, are reported with a hint on what to declare. With `choices` supplied and `dtype` omitted, CSV and memory infer `bool` or `enum` from the targets as CAN does. An explicit `dtype` always wins. |
 | `unit` | Nonempty string; optional for CAN | Target analysis unit such as `A` or `V`; quote dimensionless `"1"`. CAN defaults to the DBC unit; missing DBC units become `unknown`, while bool/enum use `"1"`. Version 4 converts compatible known units when both scale and offset are omitted. |
 | `valid_for` | Optional positive duration | Maximum time an update can be held, such as `200ms`, chosen from sampling and tolerated age. Zero, negative, null, and infinite durations are invalid. Default: three times `period` or the DBC message period. Missing required period information causes a configuration error. |
 | `period` | Optional positive duration | Normal update period, used to derive omitted validity. Use acquisition settings or message specifications, such as `100ms`. Overrides the DBC message period; never inferred from adjacent timestamps. Omission can use DBC; zero/null are invalid. Does not create samples. |
@@ -98,7 +98,9 @@ Omitted optional fields use their defaults. Except for metadata explicitly allow
 | `code_dtype` | Optional string; version 4 enums only | Original integer type used by enum_code: int64 or uint64. The DBC can supply it for an unscaled integer CAN signal; otherwise declare it when it cannot be inferred. Omit it for label-only comparisons. It must match actual code type and range. |
 | `choices` | List of two-item lists; CAN enum may use DBC; otherwise default `[]` | Map `[input code, analysis value]` using equipment definitions. Bool: `[[0,false],[1,true]]`; enum: `[[0,idle],[7,running]]`. Codes may be integers, Booleans, or strings, matched by type. Bool targets must be Boolean; enum targets nonempty text. CAN `dtype: enum` with omitted choices uses the DBC enumeration. Supply a manual table if needed; it replaces rather than merges the DBC table. Float decoded codes, including 0.5 or 1.0, cannot be mapped this way: retain numeric dtype and numeric conditions, without truncating or rescaling again. CSV/memory enums need a manual table. Omitted bool mapping accepts only native Booleans. Numeric signals do not use this field. |
 | `valid_range` | Optional two-number list | Inclusive bounds after conversion, such as `[-100,100]` A; lower must not exceed upper. 101 A becomes `OUT_OF_RANGE`, not 100 or zero. Omission adds no physical-range restriction; type and missing-value checks still apply. `[]`/null are invalid. Not applicable to bool/enum. |
-| `invalid_values` | Scalar list; default `[]` | Invalid sentinels matched by type and value before extra conversion. Check the parsed/decoded value: integer 65535 uses `[65535]`, not a converted 65.535. Omission/`[]` adds no sentinels; null is invalid. |
+| `invalid_values` | Scalar list; default `[]` | Invalid sentinels matched by type and value before extra conversion. Check the parsed/decoded value: integer 65535 uses `[65535]`, not a converted 65.535. Omission/`[]` adds no sentinels; null is invalid. For a CAN signal, configuration checking verifies that each number can result from DBC decoding; a value that can never match (such as 1038.3 for the decoded value 1038.3000000000002, or the raw code 16383) is an error that shows the correct setting. Strings, Booleans and IEEE float DBC signals are not checked. |
+| `invalid_raw_codes` | Integer list; default `[]` | Only for CAN signals decoded with a DBC (ASC, BLF, raw CAN CSV): write invalid raw codes that the data specification defines but the DBC value table does not mark, such as `[16383]`. Codes the value table already marks are [excluded automatically](#signal-dbc-invalid) and need not be written. Configuration checking converts them with the signal's DBC scaling into exactly the decoded values and adds them to `invalid_values`, with the same effect as writing the decoded values there. Codes must fit the signal's bit length; IEEE float DBC signals, decoded CSV and memory sources cannot use it and report an error. |
+| `dbc_invalid` | `auto` or `ignore`; default `auto` | Only for CAN signals decoded with a DBC. `auto`: raw codes whose value-table text means invalid are treated as invalid, and nothing is judged when the table has no such text; see [Invalid codes in the DBC value table](#signal-dbc-invalid). `ignore`: no judgement, these codes take part in calculations as ordinary values; use it when the table text is wrong or the original values are really needed. Decoded CSV and memory sources report an error for this field. |
 | `sample_policy` | String; default `backward_hold` | Only `backward_hold` is supported: retain the latest update within validity, without linear interpolation. Usually omit it. |
 | `same_time_policy` | String; default `error` | `error` rejects conflicting same-time values, types, validity, quality, or raw enum codes. Identical facts merge using the largest source sequence; `last_by_sequence` selects that sequence even when facts conflict. Choose from duplicate-record requirements, not magnitude or filename. |
 | `semantic_id` | Nonempty string or null; default null | Business meaning for preset role lookup or requested tracing. Ordinary calculations can omit it. For auto lookup, use the [role table](presets.md#preset-role-requirements), such as `battery.current`, not a guessed name. Expressions use `name`, not the dotted ID. |
@@ -128,11 +130,11 @@ A nonempty version such as `"2"` without `semantic_id` fails configuration loadi
 <a id="can信号的默认值与报文集中绑定"></a>
 ## CAN defaults and grouped message bindings
 
-CAN `dtype` and `unit` can be omitted. DBC lookup infers numeric types for numeric states, so conditions may use `state == 1` or `state == 0x1`. To use state text, declare `dtype: enum`; omitting `choices` then uses the DBC enumeration. A manual `choices` table replaces the DBC table without merging it.
+CAN `dtype` and `unit` can be omitted. DBC lookup infers numeric types for numeric states, so conditions may use `state == 1` or `state == 0x1`; when the DBC has a value table, the text works directly too, for example `state == "charging"`, without changing dtype; see [state codes and state text](#signal-state-text). Declare `dtype: enum` only when result tables should show the state text; omitting `choices` then uses the DBC enumeration, and codes or text both still work. Chinese value-table texts (GBK or UTF-8) are read as written, so if code 2 of `BMS_ChrgSta` is “充电中” the condition can be `state == "充电中"`; the encoding is judged once for the whole DBC, and Western texts such as `Über` or `°C` stay as they are. Text must match the value table exactly; text that is not in the value table is rejected with a list of the available texts, and when only letter case, spaces or full-width/half-width characters differ, the exact spelling is shown. A manual `choices` table replaces the DBC table without merging it.
 
 A float DBC output, even `1.0`, cannot currently be an enum code. Manual `choices` does not remove this restriction. Use a numeric type such as `float64` and a numeric comparison; do not truncate or round to bypass it.
 
-The loader reads the DBC when default metadata is missing and reuses the same database within that load. A missing DBC unit is `unknown`, not a confirmed physical unit. CSV and memory have no DBC and still need explicit type and unit. Reload the plan after changing its DBC.
+The loader reads the DBC when default metadata is missing and reuses the same database within that load. A missing DBC unit is `unknown`, not a confirmed physical unit. CSV and memory have no DBC and still need `unit`; `dtype` may be omitted as described in the field table above. Reload the plan after changing its DBC.
 
 Signals from one message can share location and period. This example uses separate companion files [pack.asc](../examples/grouped/pack.asc), [pack.dbc](../examples/grouped/pack.dbc), and [analysis.yaml](../examples/grouped/analysis.yaml) in the same directory. Message `0x120` contains `PackVoltage` and `ChargeState`; this excerpt cannot be inserted into the earlier `teaching.dbc` example.
 
@@ -196,6 +198,8 @@ First establish what CSV parsing or DBC decoding produces. These six settings ad
 | `choices` | Map actual parsed codes using equipment definitions. | Bool integers need explicit mapping; CAN enum can use its DBC table. Other enum sources require mapping. See [encoding](#signal-choices). |
 | `valid_range` | Use sensor limits or confirmed business limits in converted units; do not enlarge them to force success. | 5 A is within [-100,100]; 101 A becomes `OUT_OF_RANGE` until another valid update. Omission adds no range limit. |
 | `invalid_values` | Use invalid sentinels from the specification, confirming decoded type and value. | CSV `65535.0` parses as an integer, so use `[65535]`. Default `[]` adds no sentinels. It does not intercept arbitrary parsing failures. See [original types](#signal-invalid-values). |
+| `invalid_raw_codes` | Use when the data specification defines invalid codes that the DBC value table does not mark; copy the raw codes from the specification. Codes the table marks are excluded automatically; when the specification defines a range, use `valid_range` instead. | If the specification says current code 16383 is invalid and the table does not mark it, use `[16383]`; with scale 0.1 and offset −600 it excludes the decoded value 1038.3000000000002. Default `[]` adds nothing. |
+| `dbc_invalid` | Keep the default `auto`. If the automatic exclusions listed by configuration checking disagree with the data specification (for example a normal value marked Reserved), write `ignore` and then list the codes to exclude with `invalid_raw_codes` or `valid_range`. | Configuration checking shows that `current` excludes 12001～16381 (Reserved~), 16382 and 16383 from the value table; if that matches the specification, write nothing. |
 | `measurement_location` | Use the actual measurement point for required preset checks or requested tracing, not a guessed signal name. | `pack_terminal` means battery-pack terminal. Ordinary omission adds no location restriction; charging current/voltage roles reject missing or wrong location. See [preset roles](presets.md#preset-role-requirements). |
 
 <a id="signal-choices"></a>
@@ -239,6 +243,40 @@ Each choice has exactly two values: input code and analysis value. `[7,running]`
 
 Codes match by type: integer `1`, Boolean `true`, and string `"1"` differ. CSV contains text, so declaring both integer 1 and string `"1"` creates an ambiguous cell representation and is rejected when constructing the source. Normal code text must not also be a missing-value token. Without choices, bool accepts only native Boolean input, never arbitrary nonzero numbers. Enum requires a manual table or readable DBC enumeration. Unparseable CSV text may fail the read; mapping does not turn every malformed value into unknown.
 
+<a id="signal-state-text"></a>
+## State codes and state text
+
+A DBC value table (`VAL_`) maps state codes to text. For example, ChargeState in the [grouped example](#signal-field-decisions) has 0 for idle and 1 for charging. Conditions can use either the code or the text, without changing dtype:
+
+| Signal type | Code | Text | Shown in result tables |
+|---|---|---|---|
+| dtype omitted (numeric) | `state == 1` | `state == "charging"`, replaced by 1 from the value table when the configuration is checked | Number |
+| `dtype: enum` | `state == 1`, replaced by the matching text when the configuration is checked | `state == "charging"` | Text |
+
+- Only `==` and `!=` are supported. Text has no order, so `state > "idle"` is rejected.
+- When several codes share one text, `==` means equal to any of them and `!=` means equal to none of them.
+- When every code for a text is treated as invalid (for example a code marked Invalid; see [invalid codes in the DBC value table](#signal-dbc-invalid)), that text is rejected, because the condition could never hold.
+- When an enum signal is compared with a code whose text is also used by another code, comparing by text cannot tell them apart; the check fails and suggests `enum_code(state) == 1`.
+- Signals without a value table (decoded CSV, memory data, or a DBC without `VAL_`) accept numbers only. A signal with an extra unit conversion (scale or offset other than the default) also accepts only the converted numbers.
+- The charging preset's `mode_value` also accepts codes or text; see [charging preset parameters](presets.md#preset-charge-parameters).
+
+**Text must match the value table exactly.** Letter case, spaces (including leading and trailing spaces), full-width and half-width characters, and punctuation all count; the program does not match approximately. For `"Charging"`, `"charging "` or the full-width `"ｃｈａｒｇｉｎｇ"`, checking the configuration fails, lists the available text, and shows the exact spelling from the value table. The program prints this message in Chinese; it says that the value table of state has no text 'Charging', that the table writes it as 'charging' (letter case, spaces or full-width/half-width characters differ), that the text must match the value table exactly, and that the choices are 'idle' and 'charging':
+
+```text
+state的取值表中没有文字'Charging'；取值表中写作'charging'（大小写、空格或全角/半角不同），文字须与取值表完全相同；可选：'idle'、'charging'
+```
+
+The safest way is to copy the text from the DBC or from the error message rather than typing it. Chinese value tables in GBK or UTF-8 are compared after decoding, for example `"充电中"`.
+
+**Quotes decide whether text or the code is compared.** The quoted `"2"` is text and is looked up in the value table; the unquoted `2` is a number and compares the state code (the DBC-decoded value) directly. When codes and texts agree in the value table (for example 2 maps to “2”), both forms give the same result; otherwise they differ. For example, with the value table `0 "1"`, `1 "0"`:
+
+| Written as | State code selected |
+|---|---|
+| `state == "1"` | 0 (text “1” maps to code 0) |
+| `state == 1` | 1 |
+
+When the code for a quoted number-like text is not that number, configuration checking and the run output point out each place. The program prints this in Chinese; it says that `state` is compared with the text '1' by the value table, that text '1' maps to state code 0 rather than state code 1, and that the quotes should be removed to compare state code 1. When the value table has no such text, the check fails and suggests removing the quotes to compare the state code. In YAML, the charging preset's `mode_value: 2` is a state code and `mode_value: "2"` is text; in `condition: "state == 2"` the outer quotes are only YAML syntax, and the 2 inside the expression is still a number.
+
 <a id="signal-conversion"></a>
 <a id="dbc解码与信号额外换算"></a>
 ## DBC decoding and additional signal conversion
@@ -274,7 +312,49 @@ Before extra conversion, values have already been parsed/decoded; they may diffe
 | `NA`, declared in `sources[].reader.missing_values` | Missing `None` | Prefer `missing_values` for textual missing markers. |
 | `bad`, not a missing marker | Cannot parse as a number | Read error; it may never reach `invalid_values`. |
 
-`missing_values` matches original CSV text; `invalid_values` matches parsed type and value. If DBC decoding converts raw code 65535 to 6553.5, declare the decoded value and type rather than copying raw bits.
+`missing_values` matches original CSV text; `invalid_values` matches parsed type and value. If DBC decoding converts raw code 65535 to 6553.5, `invalid_values` needs 6553.5; 65535 never matches. It is simpler to list the raw code in `invalid_raw_codes` and let the program apply the DBC scaling. Invalid codes the DBC value table already marks are [excluded automatically](#signal-dbc-invalid); these settings are for codes the specification defines but the table does not mark.
+
+DBC scaling often produces binary floating-point numbers, so a value that looks like a tidy decimal may still be wrong. For example, a current signal has 14 bits, scale 0.1 and offset −600, and its value table contains `16383 "Invalid"`: raw code 16383 decodes to 1038.3000000000002, not 1038.3. The table shows what configuration checking does with each setting:
+
+| Setting | Result of configuration checking |
+|---|---|
+| No invalid-code setting | Accepted; the value table marks 16383 as Invalid, so the program [excludes it automatically](#signal-dbc-invalid), with the same effect as the next row |
+| `invalid_raw_codes: [16383]` | Accepted; the program converts it with the DBC to 1038.3000000000002 and adds it to `invalid_values` |
+| `invalid_values: [1038.3000000000002]` | Accepted; same effect as the previous row |
+| `invalid_values: [1038.3]` | Error: 1038.3 cannot result from decoding; the hint suggests `invalid_raw_codes: [16383]` or the exact value |
+| `invalid_values: [16383]` | Error: 16383 looks like a raw code; the hint gives its decoded value and the `invalid_raw_codes` setting |
+| `valid_range: [-600, 600]` | Accepted; 1038.3000000000002 is out of range, is marked OUT_OF_RANGE and is likewise excluded from calculations |
+
+`invalid_raw_codes` and `invalid_values` exclude only the listed codes; `valid_range` excludes every value outside the range. When the data specification defines a range of invalid values that the value table does not mark, use `valid_range` with the valid range; listing individual raw codes would miss that range.
+
+<a id="signal-dbc-invalid"></a>
+## Invalid codes in the DBC value table
+
+For CAN signals decoded with a DBC, the program by default judges invalid codes from the value-table text; no setting is needed:
+
+- codes whose text contains Invalid, Reserved, Not Available, SNA, Unused, 无效 or 保留 (case-insensitive, after trailing punctuation is removed) are invalid;
+- text ending in `~` covers a range: from that code up to the next listed code, and for the last entry up to the largest code the signal's bit length can hold;
+- Fault, Error, Init, Default, Unknown and similar texts are normal values of fault or state signals, not invalid;
+- codes the table does not list and IEEE float DBC signals are not judged. Chinese text in GBK encoding is recognised too.
+
+For example, a current signal has 14 bits, scale 0.1 and offset −600, and its value table is `0 "-600~"`, `12000 "600"`, `12001 "Reserved~"`, `16382 "Reserved"`, `16383 "Invalid"`. The program excludes raw codes 12001～16381, 16382 and 16383, i.e. decoded values 600.1000000000001～1038.3000000000002 A. `-600~` and `600` are numeric texts marking the two ends of the valid range; they are not invalid.
+
+An excluded frame is an invalid update: the previous value is not carried forward, it takes no part in calculations, and affected results show `部分有效` (partial). Enum and Boolean signals are handled the same way; for example charging state `7 "Invalid"` becomes unknown rather than a state named Invalid. The [high-performance integrator](fast-energy.md) excludes these frames by the same rules; its results show `部分有效` and the run manifest's warnings give the number of excluded frames.
+
+Configuration checking (validate) and runs (run) list the automatically excluded codes per signal, for example:
+
+```text
+current：按DBC取值表自动排除原始码12001～16381（Reserved~，解码值600.1000000000001～1038.1000000000001 A）、16382（Reserved，解码值1038.2 A）、16383（Invalid，解码值1038.3000000000002 A）；不需要时在该信号写 dbc_invalid: ignore。
+```
+
+The program prints this message in Chinese. It says: current — automatically excluded by the DBC value table: raw codes 12001～16381 (Reserved~, decoded 600.1000000000001～1038.1000000000001 A), 16382 (Reserved, decoded 1038.2 A), 16383 (Invalid, decoded 1038.3000000000002 A); if not wanted, write `dbc_invalid: ignore` on this signal. Signals whose value table marks no invalid codes are listed together in one message, and so are signals whose DBC value table could not be read, with the reason (a run needs the same DBC). Check against the data specification:
+
+| Situation | What to do |
+|---|---|
+| The listed codes match the specification | Write nothing |
+| The specification has individual invalid codes the table does not mark | Write `invalid_raw_codes` with the raw codes from the specification |
+| The specification defines an invalid range the table does not mark | Write `valid_range` with the valid range after conversion |
+| The table marks normal values as Reserved or similar, or the original values are needed | Write `dbc_invalid: ignore` on the signal, then list the codes to exclude per the specification |
 
 <a id="读取失败和无效更新"></a>
 ## Read failures and invalid updates
@@ -315,6 +395,6 @@ Related pages: [inputs](inputs.md), [expressions](expressions.md), and [business
 
 ## Read an enum's original integer code
 
-Use `mode == 'ready'` for a label comparison; no code type is needed. If a DBC labels both 7 and 9 as ready but only code 9 should count, use `enum_code(mode) == 9` in version 4. For an unscaled integer CAN signal the DBC supplies signedness. Otherwise, when the original integer type is not known, declare `code_dtype: uint64` or `int64` on the enum signal to match the data. A text label alone cannot tell you whether its original code was 7 or 9.
+Use `mode == 'ready'` for a label comparison; no code type is needed. If a DBC labels both 7 and 9 as ready but only code 9 should count, use `enum_code(mode) == 9` in version 4. This is needed only for a signal declared as `enum`: a CAN signal with `dtype` omitted and no hand-written `choices` is numeric, so write `mode == 9` directly. For an unscaled integer CAN signal the DBC supplies signedness. Otherwise, when the original integer type is not known, declare `code_dtype: uint64` or `int64` on the enum signal to match the data. A text label alone cannot tell you whether its original code was 7 or 9.
 
-Before the first sample arrives, integer, Boolean, and enum signals remain unknown. A choices mapping only explains codes after they arrive. An unmapped code or explicit invalid update replaces the previous valid state. A DBC label such as Invalid does not automatically mark a value invalid; invalid_values must use the decoded value before extra conversion, not an unscaled raw code.
+Before the first sample arrives, integer, Boolean, and enum signals remain unknown. A choices mapping only explains codes after they arrive. An unmapped code or explicit invalid update replaces the previous valid state. Codes the DBC value table marks as invalid (Invalid, Reserved and similar) are treated as invalid by default and become unknown rather than a state; see [Invalid codes in the DBC value table](#signal-dbc-invalid). With `dbc_invalid: ignore` they are still mapped to states from the table. For invalid codes the specification defines but the table does not mark, copy the raw code into invalid_raw_codes, or write the decoded value before extra conversion in invalid_values. An unscaled raw code does not belong in invalid_values.

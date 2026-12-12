@@ -58,6 +58,7 @@ class FastTotals:
         schema = dict(self.metrics)
         sums = dict.fromkeys(schema, 0.0)
         unavailable = {}
+        partial = {}  # 有成员为部分有效的计算项 → 成员给出的原因集合
         for job in self.members:
             rows = outcomes[job]
             if rows is None:
@@ -73,12 +74,15 @@ class FastTotals:
                 value = row['value']
                 if value is None and row['status'] == 'indeterminate':
                     unavailable.setdefault(name, 'member_value_unknown')
-                elif row['status'] != 'complete' or type(value) not in (float, int):
+                elif row['status'] not in ('complete', 'partial') or type(value) not in (float, int):
                     raise ValueError(f'{job} 的 {name} 数值与状态不符')
                 elif not math.isfinite(value) or float(value) != value:
                     raise ValueError(f'{job} 的 {name} 不能无损表示为有限 float64')
                 else:
                     sums[name] += value
+                    # 成员排除了无效帧时总计仍可相加，但只能算部分有效（FIX-INVALID-01/E2）。
+                    if row['status'] == 'partial':
+                        partial.setdefault(name, set()).add(row['reason'])
             if seen != schema.keys():
                 raise ValueError(f'{job} 缺少预期计算项')
         result = []
@@ -89,6 +93,9 @@ class FastTotals:
                 value = sums[name]
                 if not math.isfinite(value):
                     raise OverflowError(f'批量总计 {name} 溢出')
-            result.append(dict(name=name, unit=unit, value=value,
-                               status='complete' if reason is None else 'indeterminate', reason=reason))
+            status = 'indeterminate' if reason is not None else 'partial' if name in partial else 'complete'
+            if reason is None and name in partial:
+                # 有成员排除了无效帧时沿用该原因，否则为帧间隔超过有效期（FIX-RIGID-02/D1）。
+                reason = 'invalid_frames_excluded' if 'invalid_frames_excluded' in partial[name] else 'data_gaps'
+            result.append(dict(name=name, unit=unit, value=value, status=status, reason=reason))
         return result

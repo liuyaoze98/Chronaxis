@@ -299,6 +299,9 @@ class MessageCalculationPlan:
     parameters: tuple[ExpressionParameter, ...]  # 原单位、规范FLOAT64参数。
     message_policy: str  # 固定current_message-v1，不能与旧完整cache等义。
     disjunction: LegacyDisjunction | None = None  # 可选原解码方向选择，不进入表达式或TTL。
+    # 写成actual的时长参数名（FIX-RIGID-02/D1）：fast按每条目标报文到下一条的实际间隔取值，最多到信号有效期；
+    # 普通分析不接受。编译时该参数按1秒求值，表达式须对它线性。
+    interval_parameter: str | None = None
 
     def __post_init__(self) -> None:
         """检查固定模式及静态消息表达式的一致性，不打开任何来源。
@@ -332,6 +335,46 @@ class MessageCalculationPlan:
             raise ValueError('legacy_sum表达式必须为数值，不接受bool或enum')
         if self.expr.root.unit != self.unit:
             raise ValueError('legacy_sum单位必须与表达式结果一致')
+        if self.interval_parameter is not None:
+            found = [item for item in self.parameters if item.name == self.interval_parameter]
+            if len(found) != 1 or found[0].unit != 's' or found[0].value != 1.0:
+                raise ValueError('actual时长参数须是本计算按1秒登记的s参数')
+            if not interval_linear(self.expr.root, self.interval_parameter):
+                raise ValueError(f'表达式须对actual参数{self.interval_parameter}线性：只出现一次，且只经乘法、作分子的除法或取负与其余部分相连，'
+                                 f'例如 power * {self.interval_parameter}')
+
+
+def interval_linear(root, name):
+    """判断表达式是否对某个参数线性（FIX-RIGID-02/D1）。
+
+    参数: root为已编译表达式根；name为参数名。返回: bool。异常: 无。
+    要求参数只出现一次，且从根到它只经过乘法（任一侧）、除法（作被除数）、取负、转浮点或无偏移的单位换算；这样表达式值等于
+    “其余部分×参数”，按1秒求得的贡献乘以实际秒数就是按实际时长的贡献。
+    """
+    def holds(node):
+        """子树是否含该参数。参数: node。返回: bool。"""
+        return (node.operator == 'const' and node.name == name) or any(holds(item) for item in node.args)
+
+    def count(node):
+        """该参数在子树中出现的次数。参数: node。返回: int。"""
+        return int(node.operator == 'const' and node.name == name) + sum(count(item) for item in node.args)
+
+    def linear(node):
+        """子树是否等于“不含参数的部分×参数”。参数: node。返回: bool。"""
+        if node.operator == 'const' and node.name == name:
+            return True
+        if node.operator == 'mul':
+            left, right = node.args
+            return linear(left) and not holds(right) or linear(right) and not holds(left)
+        if node.operator == 'div':
+            return linear(node.args[0]) and not holds(node.args[1])
+        if node.operator in ('neg', 'to_float'):
+            return linear(node.args[0])
+        # 结果单位换算是“乘倍率加偏移”；只有偏移为0（如J→kWh）时仍线性，摄氏度等带偏移的换算不行。
+        if node.operator == 'unit_convert':
+            return type(node.value) is tuple and len(node.value) == 2 and node.value[1] == 0 and linear(node.args[0])
+        return False
+    return count(root) == 1 and linear(root)
 
 
 @dataclass(frozen=True)

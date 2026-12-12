@@ -112,7 +112,7 @@ class RecordRuleRunnerTests(unittest.TestCase):
             def edit(raw):
                 """只请求阈值预设，自带每事件时长和总累计。参数: raw。返回: None。异常: 无。"""
                 raw['calculations']=[]
-                raw['presets']=[dict(name='high',preset_type='threshold_excursion',version='1',
+                raw['presets']=[dict(name='high',preset_type='threshold_excursion',
                     role_bindings=dict(signal='voltage'),parameters=dict(unit='V',enter_threshold=350,exit_threshold=300))]
             with self.subTest(kind=kind,mode=mode):
                 with AnalysisRunner().run(self.plan(kind,path,mode,edit),self.root/uuid4().hex) as result:

@@ -47,7 +47,7 @@ class LegacyDisjunction
 |`bucket`|str|是|无|`"positive"`选择方向原值大于0的报文；`"negative"`选择小于0的报文。方向为0不进入任何一组，公式结果保留原符号。|
 |`value_policy`|str|否|'raw_decoded-v1'|填`"raw_decoded-v1"`：根据当前报文刚解码出的原始方向值分组，不先应用scale、offset或方向转换，也不使用前一次报文的值。|
 
-源码：[`src/chronaxis/legacy/disjunction.py:23`](../../../src/chronaxis/legacy/disjunction.py#L23)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/disjunction.py:23`](../../../src/chronaxis/legacy/disjunction.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyDisjunction-__post_init__"></a>
 ### `LegacyDisjunction.__post_init__`
@@ -75,13 +75,11 @@ TypeError为非原生文本；ValueError为别名、桶或策略不支持。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：disjunction别名、桶和value_policy需要原生str。
-- `ValueError`：disjunction.bucket仅支持positive或negative。
-- `ValueError`：disjunction.value_policy仅支持raw_decoded-v1。
+- `TypeError`：disjunction别名、桶和value_policy需要原生str。- `ValueError`：disjunction.bucket仅支持positive或negative。- `ValueError`：disjunction.value_policy仅支持raw_decoded-v1。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/disjunction.py:34`](../../../src/chronaxis/legacy/disjunction.py#L34)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/disjunction.py:34`](../../../src/chronaxis/legacy/disjunction.py#L34)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyDisjunctionTrace"></a>
 ## `LegacyDisjunctionTrace`
@@ -104,7 +102,7 @@ class LegacyDisjunctionTrace
 |`raw_value`|int &#124; float &#124; bool &#124; None|是|无|未归一化方向值；None为缺失。|
 |`source_ref`|[SourceRef](chronaxis.core.models.md#api-SourceRef)|是|无|同条原消息的真实来源引用。|
 
-源码：[`src/chronaxis/legacy/disjunction.py:51`](../../../src/chronaxis/legacy/disjunction.py#L51)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/disjunction.py:51`](../../../src/chronaxis/legacy/disjunction.py#L51)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyDisjunctionTrace-__post_init__"></a>
 ### `LegacyDisjunctionTrace.__post_init__`
@@ -132,11 +130,8 @@ TypeError为非模型/原生数值；ValueError为原字段与引用不一致。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：disjunction追溯需要LegacyDisjunction及原生field文本。
-- `TypeError`：disjunction原值需要原生int/float/bool或明确缺失None。
-- `TypeError`：disjunction追溯需要SourceRef。
-- `ValueError`：disjunction原field与来源引用不一致。
+- `TypeError`：disjunction追溯需要LegacyDisjunction及原生field文本。- `TypeError`：disjunction原值需要原生int/float/bool或明确缺失None。- `TypeError`：disjunction追溯需要SourceRef。- `ValueError`：disjunction原field与来源引用不一致。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/disjunction.py:63`](../../../src/chronaxis/legacy/disjunction.py#L63)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/disjunction.py:63`](../../../src/chronaxis/legacy/disjunction.py#L63)（行号对应 Chronaxis 0.4.0 源码）。

@@ -366,6 +366,7 @@ include Docs/Current/examples/results/power-statistics-yaml/窗口结果.csv
 include Docs/Current/examples/results/power-statistics-yaml/聚合结果.csv
 include Docs/Current/examples/results/preset-charge-energy-yaml/result-summary.json
 include Docs/Current/examples/results/preset-charge-energy-yaml/事件结果.csv
+include Docs/Current/examples/results/preset-charge-energy-yaml/聚合结果.csv
 include Docs/Current/examples/results/preset-charge-minimal-yaml/result-summary.json
 include Docs/Current/examples/results/preset-charge-minimal-yaml/事件结果.csv
 include Docs/Current/examples/results/preset-command-automatic-yaml/result-summary.json
@@ -592,6 +593,10 @@ include Docs/Release/release-notes-0.2.0.en.md
 include Docs/Release/release-notes-0.2.0.md
 include Docs/Release/release-notes-0.3.0.en.md
 include Docs/Release/release-notes-0.3.0.md
+include Docs/Release/release-notes-0.4.0-performance.en.svg
+include Docs/Release/release-notes-0.4.0-performance.svg
+include Docs/Release/release-notes-0.4.0.en.md
+include Docs/Release/release-notes-0.4.0.md
 include Docs/Release/security.md
 include Docs/Release/third-party.md
 include Docs/Release/trusted-publishing.en.md

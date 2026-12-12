@@ -30,7 +30,6 @@ signals:                                            # 把输入字段定义为�
 presets:                                            # 选择预先组合好的规则与计算，并提供角色信号和业务参数
   - name: demo_preset                               # 给本次预设实例取唯一名称；展开的规则/计算名称使用此前缀
     preset_type: command_response                   # 选择业务任务；charge_session充电、fault_context报警上下文、command_response配对、threshold_excursion阈值
-    version: '1'                                    # 选择预设定义版本；当前填写字符串"1"，与分析配置结构版本相互独立
     parameters:                                     # 提供本预设的业务参数；各预设支持的字段不同，不能互相套用
       max_delay: 2s                                 # 设置请求到响应的最大允许延迟；必须不小于最小延迟
       min_delay: 0s                                 # 设置请求到响应的最小允许延迟；按协议要求填写

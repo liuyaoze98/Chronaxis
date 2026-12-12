@@ -312,7 +312,11 @@ class StaticCLITests(unittest.TestCase):
                         script_arguments=(self.config, audit, json.dumps(current_fixture(blocked))))
                     self.success(completed)
                     facts = json.loads(audit.read_text(encoding='utf-8'))
-                    self.assertEqual(facts, {'config_opens': 1, 'forbidden_calls': []})
+                    # AGENTS 8.4.2例外（FIX-INVALID-01）：计划编译可读DBC定义以判定取值表无效码，每份DBC每次编译至多一次；日志仍一次都不读。
+                    dbc = blocked[2]
+                    self.assertEqual(facts['config_opens'], 1)
+                    self.assertLessEqual(facts['forbidden_calls'].count(dbc), 1)
+                    self.assertEqual([item for item in facts['forbidden_calls'] if item != dbc], [])
                     self.assertEqual(self.config.read_bytes(), encoded)
                     self.assertEqual(set(self.work.iterdir()), {self.inputs, self.logs})
 

@@ -4,6 +4,7 @@
 及尚未消费的同刻组，所有缓存逐笔付费；不建立磁盘历史或重复扫描输入。
 """
 
+import os
 from collections import deque
 from ..results.errors import AnalysisError, ResultClosedError
 from ..results.spool import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
@@ -16,6 +17,12 @@ from .text_can_reader import BudgetedTextCANSourceAdapter
 from .memory_reader import BudgetedMemorySourceAdapter
 from .csv_reader import BudgetedSignalCSVSourceAdapter
 from .frame_capture import FrameDBCContext
+
+
+# 原始报文来源是否按列块读取并按块归组（PERF-COL-01）。为False时全部走逐条路径，供同一份代码上的
+# 新旧结果对照和出现疑问时回退使用；不是用户配置项。导入时读一次内部环境变量
+# CHRONAXIS_COLUMN_BLOCKS（值为0表示关闭），测试启动的子进程因此与主进程走同一条路径。
+COLUMN_BLOCKS = os.environ.get('CHRONAXIS_COLUMN_BLOCKS', '1') != '0'
 
 
 def _queued_group_cost(sample_count):
@@ -57,6 +64,12 @@ class RecordSourceCursor:
         self._read_identity=None
         self.source_kind=source.source_type
         self._capture_messages=False
+        self.column_blocks=False  # 本来源是否实际按列块读取；供测试和诊断核对走了哪条路径。
+        # 会话级按列驱动接管后，列块不再交给归组生成时间组，而是整段交给这个接收者（PERF-COL-01阶段B）。
+        self._column_sink=None
+        # 信号表、内存来源交来的是已归一化的整批信号列；按列驱动接管后，整批交给这个接收者（阶段D）。
+        self.series_blocks=False
+        self._series_sink=None
         self._memory_first=(source.config.rows[0].time_ns+source.config.offset_ns
                             if observe_bounds and source.source_type=="memory" and source.config.rows else None)
         self.observed_start = self.observed_end = None
@@ -70,6 +83,8 @@ class RecordSourceCursor:
                     budget, grouped, plan.dataset.session_id, self._enqueue,
                     **({'backend': plan.execution.backend,
                         'clock_only':tuple(item.name for item in grouped if item.name in clocks-values)} if self._raw else {}))
+                # 非原始报文来源只有归组这一个消费者，信号批可以整批交给按列驱动。
+                self.series_blocks=COLUMN_BLOCKS and not self._raw
             options = dict(backend=plan.execution.backend)
             if self._raw:
                 output=plan.outputs.can_frames
@@ -90,6 +105,12 @@ class RecordSourceCursor:
                     *((f.channel, f.frame_id, f.is_extended, f.is_fd) for f in fields))))
                 options.update(work_dir=work_dir, retain_raw_frames=retain_frames, cycle_fields=cycles, metadata_fields=fields,
                     message_keys=keys, message_consumer=self._consume_message)
+                # 按块读取的适用条件：只有归组这一个消费者（没有逐消息消费者），不保存原帧，未开启完整性核对。
+                # 其余情况保持逐条路径，行为与原来完全相同。
+                if (COLUMN_BLOCKS and self._groups is not None and message_consumer is None
+                        and not retain_frames and not plan.diagnostics.integrity):
+                    options['column_consumer']=self._consume_columns
+                    self.column_blocks=True
                 files = source.config.input_paths if source.source_type=='can_blf' else source.config.inputs
                 # 进程数是上限；单文件或上限1的接续在宿主内读取，解码政策单独传递。
                 parallel = min(plan.execution.process_count,len(files)) > 1 or getattr(source.config,'file_merge','concatenate') == 'time_order'
@@ -180,6 +201,56 @@ class RecordSourceCursor:
         finally:
             update = None
 
+    def _consume_columns(self, chunk, projection):
+        """按块读取时把一段列块交给归组。参数: chunk为列块，projection为本次读取的报文投影。返回: None。异常: 原归组错误。"""
+        try:
+            if self._column_sink is not None:
+                self._column_sink(chunk, projection)
+            else:
+                self._groups.consume_columns(chunk, projection)
+        finally:
+            chunk = None
+
+    def attach_column_sink(self, sink):
+        """首次读取前把列块改交给会话级按列驱动。
+
+        参数: sink为callable(chunk, projection)，在读取回调中同步调用。返回: None。
+        异常: ResultClosedError为本来源不是按块读取、已经开始读取或已关闭。
+        接管后本游标不再产生时间组，调用方改用read_step推进读取。
+        """
+        if not self.column_blocks or self._reading_started or self._closed or self._failed:
+            raise ResultClosedError('只能在按块读取的来源首次读取前接管列块')
+        self._column_sink = sink
+
+    def attach_series_sink(self, sink):
+        """首次读取前把信号批改交给会话级按列驱动。
+
+        参数: sink为callable(batch)，每读到一批SignalBatch同步调用一次。返回: None。
+        异常: ResultClosedError为本来源不是信号批来源、已经开始读取或已关闭。
+        接管后本游标不再产生时间组，调用方改用read_step推进读取。
+        """
+        if not self.series_blocks or self._reading_started or self._closed or self._failed:
+            raise ResultClosedError('只能在信号批来源首次读取前接管信号批')
+        self._series_sink = sink
+
+    def read_step(self):
+        """推进一次读取：取一批输入（列块在回调中交给接收者），或在输入结束时完成收尾。
+
+        参数: 无。返回: bool，False表示输入已经真正结束且来源已关闭。
+        异常: 原输入、预算错误；失败后只清理。只在attach_column_sink或attach_series_sink之后使用。
+        """
+        if self._closed or self._closing or self._failed:
+            raise ResultClosedError('记录流来源已关闭或失败')
+        self._reading_started = True
+        try:
+            if not self._finished:
+                self._read_next()
+            return not self._finished
+        except BaseException as error:
+            self._failed = True
+            error.record_source_cleanup_owner = self
+            raise
+
     def _attach_raw_groups(self, definitions: tuple, session_id: str, backend: str) -> None:
         """候选绑定不适用时，在同一游标首帧前建立普通归组。
 
@@ -225,50 +296,9 @@ class RecordSourceCursor:
         if self._closed or self._closing or self._failed:
             raise ResultClosedError('记录流来源已关闭或失败')
         self._reading_started = True
-        batch = None
         try:
             while self._current is None and not self._queue and not self._finished:
-                try:
-                    batch = next(self._read)
-                except StopIteration:
-                    if (self._raw and not self._read.exhausted) or not self._raw and not self._saw_eof:
-                        raise AnalysisError('来源未交付真实完整EOF')
-                    if self._raw:
-                        observed = self._read.observation
-                        self.observed_start, self.observed_end = observed.first_ns, observed.last_ns
-                        # 读取器关闭前取下实际启动数，供运行清单汇总。
-                        self.worker_process_count = getattr(self._read, 'worker_process_count', 0)
-                        self._retain_frame_notices()
-                    if self._retain_frames:
-                        self._read.take_raw_store(self,'_raw_store')
-                    if self._capture_messages:
-                        self._read.take_message_store(self,'_message_store')
-                    self.metadata = None
-                    self._close_slot('_read')
-                    self._close_slot('_adapter')
-                    if self._groups is not None:
-                        self._groups.finish()
-                    self._finished = True
-                    break
-                self._saw_eof = batch.source_eof
-                if self._raw:
-                    self.observed_start,self.observed_end = self._read.observed_bounds
-                if not self._raw:
-                    for column in batch.series.values():
-                        if len(column.time_ns):
-                            first,last = int(column.time_ns[0]),int(column.time_ns[-1])
-                            self.observed_start = first if self.observed_start is None else min(first,self.observed_start)
-                            self.observed_end = last if self.observed_end is None else max(last,self.observed_end)
-                    if batch.observed_end_ns is not None:
-                        self.observed_end = int(batch.observed_end_ns)
-                    if self._observe_bounds:
-                        self.observed_start=(self._memory_first if self._memory_first is not None else
-                            getattr(self._read,'observed_start',self.observed_start))
-                    if self._groups is not None:
-                        self._groups.consume(batch)
-                elif batch.series:
-                    raise AnalysisError('原始记录流不应额外构造普通信号列')
-                batch = None
+                self._read_next()
             if self._current is None and self._queue:
                 self._current, self._current_cost = self._queue.popleft()
             return self._current
@@ -276,6 +306,58 @@ class RecordSourceCursor:
             self._failed = True
             error.record_source_cleanup_owner = self
             raise
+
+    def _read_next(self):
+        """向读取器要下一批；输入结束时取下观测范围、关闭读取器并让归组交付末组。
+
+        参数: 无。返回: None；结束时把_finished置为True。
+        异常: 原输入、预算错误，或来源没有交付真实完整EOF；由调用方标记失败。
+        peek与read_step共用这一步，两条路径的读取、范围更新和收尾完全相同。
+        """
+        batch = None
+        try:
+            try:
+                batch = next(self._read)
+            except StopIteration:
+                if (self._raw and not self._read.exhausted) or not self._raw and not self._saw_eof:
+                    raise AnalysisError('来源未交付真实完整EOF')
+                if self._raw:
+                    observed = self._read.observation
+                    self.observed_start, self.observed_end = observed.first_ns, observed.last_ns
+                    # 读取器关闭前取下实际启动数，供运行清单汇总。
+                    self.worker_process_count = getattr(self._read, 'worker_process_count', 0)
+                    self._retain_frame_notices()
+                if self._retain_frames:
+                    self._read.take_raw_store(self,'_raw_store')
+                if self._capture_messages:
+                    self._read.take_message_store(self,'_message_store')
+                self.metadata = None
+                self._close_slot('_read')
+                self._close_slot('_adapter')
+                if self._groups is not None:
+                    self._groups.finish()
+                self._finished = True
+                return
+            self._saw_eof = batch.source_eof
+            if self._raw:
+                self.observed_start,self.observed_end = self._read.observed_bounds
+            if not self._raw:
+                for column in batch.series.values():
+                    if len(column.time_ns):
+                        first,last = int(column.time_ns[0]),int(column.time_ns[-1])
+                        self.observed_start = first if self.observed_start is None else min(first,self.observed_start)
+                        self.observed_end = last if self.observed_end is None else max(last,self.observed_end)
+                if batch.observed_end_ns is not None:
+                    self.observed_end = int(batch.observed_end_ns)
+                if self._observe_bounds:
+                    self.observed_start=(self._memory_first if self._memory_first is not None else
+                        getattr(self._read,'observed_start',self.observed_start))
+                if self._series_sink is not None:
+                    self._series_sink(batch)
+                elif self._groups is not None:
+                    self._groups.consume(batch)
+            elif batch.series:
+                raise AnalysisError('原始记录流不应额外构造普通信号列')
         finally:
             batch = column = observed = None
 

@@ -40,7 +40,7 @@ AnalysisRunner.__init__(backend=None, *, extensions=None)
 
 #### Returns
 
-None; initializes the instance.
+Nothing. Creating the runner only records the backend and extension registry choices; it reads no configuration or data.
 
 #### Raises
 
@@ -72,7 +72,7 @@ None.
 
 #### Returns
 
-None/auto/reference/numpy.
+The backend given when the runner was created: None means no override, so each plan uses its own execution.backend; otherwise one of auto, reference or numpy. It is only an override option and does not tell which backend a particular run actually used.
 
 #### Raises
 
@@ -96,7 +96,7 @@ AnalysisRunner.validate(plan, *, process_count=None)
 
 #### Returns
 
-The shared ValidationReport, retaining warnings about actual fields/ranges that have not been verified.
+The check report (ValidationReport), identical to calling validate_analysis_plan on the plan adjusted for this runner's backend and process_count. Configuration problems are listed in the report's errors; warnings list what can be confirmed only at run time, such as whether the actual fields exist, the observed range and units.
 
 #### Raises
 
@@ -106,7 +106,7 @@ TypeError if plan is not AnalysisPlan or its execution model is invalid. Ordinar
 
 #### Side effects
 
-No source I/O or directory creation.
+Reads no input files and creates no directories.
 
 #### Example: share one registry instance
 
@@ -147,7 +147,7 @@ AnalysisRunner.explain(plan, *, process_count=None)
 
 #### Returns
 
-ExplainReport; plan_identity retains the original declaration identity.
+The explanation report (ExplainReport): which signals and nodes each calculation depends on, which backend each node uses, how much history must be kept, the memory budget and so on. The report's plan_identity is the original plan's identity and does not change with the backend or process_count overrides given here.
 
 #### Raises
 
@@ -157,7 +157,7 @@ TypeError for an invalid plan or execution type. Manually corrupted typed refere
 
 #### Side effects
 
-Does not read CSV/DBC or measure actual resource use.
+Reads no CSV, DBC or log files, and does not actually run or time anything.
 
 <a id="api-AnalysisRunner-run"></a>
 ### `AnalysisRunner.run`
@@ -178,7 +178,7 @@ AnalysisRunner.run(plan, work_dir=None, *, process_count=None)
 
 #### Returns
 
-AnalysisResult in analysis_complete state. The caller closes it explicitly or with a context manager; write publishes separately.
+The finished result object (AnalysisResult). Read results with methods such as iter_events and iter_calculations, and write result files with write. When done, call close() or manage it with a with statement to release temporary files. run itself writes no result files.
 
 #### Raises
 
@@ -190,7 +190,7 @@ AnalysisResult in analysis_complete state. The caller closes it explicitly or wi
 
 #### Side effects
 
-Creates staging for this run and scans sources once; any required subsequent history reads use the new staging. Publication is separate, and the returned result owns its cleanup lifecycle.
+Writes this run's temporary files in the work directory (work_dir; a dedicated directory is created when it is not given). Each input file is read once; later steps read back only the temporary data written by this run. It neither deletes temporary files nor writes result files; those happen when you call close() and write().
 
 #### Example
 
@@ -235,9 +235,9 @@ Register trusted callbacks in Python and pass the same immutable registry when l
 
 ## Source locations
 
-- [`src/chronaxis/runner.py:23`](../../../../src/chronaxis/runner.py#L23) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/runner.py:30`](../../../../src/chronaxis/runner.py#L30) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/runner.py:52`](../../../../src/chronaxis/runner.py#L52) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/runner.py:80`](../../../../src/chronaxis/runner.py#L80) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/runner.py:91`](../../../../src/chronaxis/runner.py#L91) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/runner.py:103`](../../../../src/chronaxis/runner.py#L103) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/runner.py:23`](../../../../src/chronaxis/runner.py#L23) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/runner.py:30`](../../../../src/chronaxis/runner.py#L30) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/runner.py:52`](../../../../src/chronaxis/runner.py#L52) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/runner.py:80`](../../../../src/chronaxis/runner.py#L80) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/runner.py:91`](../../../../src/chronaxis/runner.py#L91) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/runner.py:103`](../../../../src/chronaxis/runner.py#L103) — line number in the Chronaxis 0.4.0 source.

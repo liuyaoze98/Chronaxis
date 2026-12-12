@@ -167,8 +167,10 @@ class TextCANPublicTests(unittest.TestCase):
                 'messages':[dict(channel=1,frame_id=256,is_extended=False,is_fd=False,continuous=['Voltage'])]}}}
         for signal in config['signals']:
             signal['conversion']={'input_unit':signal['unit']}
+        # 计划编译按AGENTS 8.4.2读一次DBC定义（判定取值表无效码，FIX-INVALID-01）；这里只统计运行与重发的解码加载。
+        plan=AnalysisPlan.from_dict(current_fixture(config))
         with patch('cantools.database.load',wraps=cantools.database.load) as load:
-            result=AnalysisRunner().run(AnalysisPlan.from_dict(current_fixture(config)),work_dir=self.root/'run-exports')
+            result=AnalysisRunner().run(plan,work_dir=self.root/'run-exports')
             budget=result.spool.budget
             try:
                 self.assertEqual(load.call_count,1)

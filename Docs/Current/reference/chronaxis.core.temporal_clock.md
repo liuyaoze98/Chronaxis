@@ -39,4 +39,4 @@ None。
 
 TypeError/ValueError，不推进任何状态；首点不能虚构前序周期。
 
-源码：[`src/chronaxis/core/temporal_clock.py:8`](../../../src/chronaxis/core/temporal_clock.py#L8)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/temporal_clock.py:8`](../../../src/chronaxis/core/temporal_clock.py#L8)（行号对应 Chronaxis 0.4.0 源码）。

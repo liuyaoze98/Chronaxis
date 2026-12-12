@@ -74,6 +74,9 @@ def original_code(definition, original, quality=Q.NONE):
             quality = Q.OVERFLOW
         elif any(type(value) is int and value == original for value in definition.invalid_values):
             quality = Q.OUT_OF_RANGE
+        # DBC取值表标出的无效码与明示无效值同样处理（FIX-INVALID-01/E1）。
+        elif any(low <= original <= high for low, high in definition.invalid_ranges):
+            quality = Q.OUT_OF_RANGE
     return ScalarValue(original if not quality else None, dtype, not quality, quality)
 
 

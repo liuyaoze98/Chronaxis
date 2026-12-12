@@ -60,7 +60,7 @@ TypeError为非数值类型/系数；ValueError为非有限系数或错误类型
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/affine.py:18`](../../../src/chronaxis/core/affine.py#L18)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/affine.py:18`](../../../src/chronaxis/core/affine.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-affine_reference"></a>
 ## `affine_reference`
@@ -82,8 +82,7 @@ affine_reference(value: ScalarValue, scale: int | float, offset: int | float, dt
 
 ### 返回说明
 
-ScalarValue；超定宽为OVERFLOW，浮点非有限为NONFINITE，不能精确
-    转为浮点或纯倍率下溢到零为PRECISION_LOSS，输入无效则保留原原因。
+ScalarValue；超定宽为OVERFLOW，浮点非有限为NONFINITE，不能精确转为浮点或纯倍率下溢到零为PRECISION_LOSS，输入无效则保留原原因。
 
 ### 异常说明
 
@@ -91,9 +90,8 @@ TypeError或ValueError为声明结构错误；不将配置错误变成样本质�
 
 ### 边界说明
 
--273.15乘1再加273.15得到正常0；整数中间乘积可以超过64位，
-    只要完整仿射结果仍在目标范围。无副作用，不保留转换历史。
+-273.15乘1再加273.15得到正常0；整数中间乘积可以超过64位，只要完整仿射结果仍在目标范围。无副作用，不保留转换历史。
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/affine.py:41`](../../../src/chronaxis/core/affine.py#L41)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/affine.py:41`](../../../src/chronaxis/core/affine.py#L41)（行号对应 Chronaxis 0.4.0 源码）。

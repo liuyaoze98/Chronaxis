@@ -50,7 +50,7 @@ NumpyConditionalTimeReduction(spec, input_unit, dtype, *, selected_duration_ns=N
 ```
 
 
-源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:28`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L28)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:28`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L28)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyConditionalTimeReduction-__init__"></a>
 ### `NumpyConditionalTimeReduction.__init__`
@@ -81,7 +81,7 @@ NumpyConditionalTimeReduction.__init__(spec, input_unit, dtype, *, selected_dura
 
 配置、数组分配错误传播。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:31`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L31)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:31`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L31)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyConditionalTimeReduction-selected_weight_seconds"></a>
 ### `NumpyConditionalTimeReduction.selected_weight_seconds`
@@ -109,7 +109,7 @@ float或不适用None。
 
 权重求和故障。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:54`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L54)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:54`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L54)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyConditionalTimeReduction-selected_duration_ns"></a>
 ### `NumpyConditionalTimeReduction.selected_duration_ns`
@@ -137,7 +137,7 @@ NumpyConditionalTimeReduction.selected_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:64`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L64)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:64`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L64)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyConditionalTimeReduction-value_valid_duration_ns"></a>
 ### `NumpyConditionalTimeReduction.value_valid_duration_ns`
@@ -165,7 +165,7 @@ NumpyConditionalTimeReduction.value_valid_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:69`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L69)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:69`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L69)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyConditionalTimeReduction-push"></a>
 ### `NumpyConditionalTimeReduction.push`
@@ -192,14 +192,13 @@ ConditionalTimeCalculationFacts；权重故障仅改变数值失败状态，不�
 
 #### 异常说明
 
-结构、身份、容量、分配或取消错误传播，外层异常后只能清理owner。
-内存: 所有新输入/掩码列形状N或N-1，仅当前push存活，不修改调用者输入。
+结构、身份、容量、分配或取消错误传播，外层异常后只能清理owner。内存: 所有新输入/掩码列形状N或N-1，仅当前push存活，不修改调用者输入。
 
 本函数直接报告的具体错误：
 
 - `ValueError`：条件时间归约不能跨绑定身份累计。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:73`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L73)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:73`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L73)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyConditionalTimeReduction-finish"></a>
 ### `NumpyConditionalTimeReduction.finish`
@@ -223,12 +222,10 @@ NumpyConditionalTimeReduction.finish()
 
 #### 异常说明
 
-mean首遍RuntimeError、次遍分母不符ValueError；
-    配置/分配/取消传播，数值溢出和非零下溢返回计算失败。
+mean首遍RuntimeError、次遍分母不符ValueError；配置/分配/取消传播，数值溢出和非零下溢返回计算失败。
 
 本函数直接报告的具体错误：
 
-- `RuntimeError`：条件时间均值首遍只收事实，不能生成数值。
-- `ValueError`：条件均值次遍选择时长与全窗分母不同。
+- `RuntimeError`：条件时间均值首遍只收事实，不能生成数值。- `ValueError`：条件均值次遍选择时长与全窗分母不同。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:194`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L194)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_numpy.py:194`](../../../src/chronaxis/core/conditional_time_reduction_numpy.py#L194)（行号对应 Chronaxis 0.4.0 源码）。

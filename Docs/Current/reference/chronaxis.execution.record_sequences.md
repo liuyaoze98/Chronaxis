@@ -23,6 +23,7 @@
 |[`RecordSequences.bounds`](#api-RecordSequences-bounds)|从真实来源范围开始/收窄配对域，在末组交付之前调用。|
 |[`RecordSequences.observe`](#api-RecordSequences-observe)|借用规则批时先付费再保留必要点，不保存不参与配对的规则。|
 |[`RecordSequences.drivers`](#api-RecordSequences-drivers)|仅记录配对实际需要的驱动更新身份。|
+|[`RecordSequences.wake`](#api-RecordSequences-wake)|若有等待中的请求最迟在此刻到期，为此刻安排一次处理（按列驱动逐点重放略过时间组时用）。|
 |[`RecordSequences._consume`](#api-RecordSequences-_consume)|一次提交同一时刻A/B，候选到结果交付完毕才退费。|
 |[`RecordSequences.flush_before`](#api-RecordSequences-flush_before)|所有规则已交付边界后，按实际时间处理一次；None仅用于真实全体EOF。|
 |[`RecordSequences.closed`](#api-RecordSequences-closed)|返回资源关闭状态。|
@@ -54,7 +55,7 @@ RecordSequences(plan, state, budget, steps, consumer)
 ```
 
 
-源码：[`src/chronaxis/execution/record_sequences.py:19`](../../../src/chronaxis/execution/record_sequences.py#L19)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:19`](../../../src/chronaxis/execution/record_sequences.py#L19)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-__init__"></a>
 ### `RecordSequences.__init__`
@@ -83,7 +84,7 @@ owner。
 
 构造原错附owner。
 
-源码：[`src/chronaxis/execution/record_sequences.py:22`](../../../src/chronaxis/execution/record_sequences.py#L22)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:22`](../../../src/chronaxis/execution/record_sequences.py#L22)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-_open"></a>
 ### `RecordSequences._open`
@@ -109,7 +110,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/record_sequences.py:36`](../../../src/chronaxis/execution/record_sequences.py#L36)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:36`](../../../src/chronaxis/execution/record_sequences.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-_entry"></a>
 ### `RecordSequences._entry`
@@ -134,7 +135,7 @@ RecordSequences._entry(time_ns)
 
 预算原错。
 
-源码：[`src/chronaxis/execution/record_sequences.py:41`](../../../src/chronaxis/execution/record_sequences.py#L41)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:41`](../../../src/chronaxis/execution/record_sequences.py#L41)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-bounds"></a>
 ### `RecordSequences.bounds`
@@ -160,7 +161,7 @@ None。
 
 范围/预算错误。
 
-源码：[`src/chronaxis/execution/record_sequences.py:48`](../../../src/chronaxis/execution/record_sequences.py#L48)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:48`](../../../src/chronaxis/execution/record_sequences.py#L48)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-observe"></a>
 ### `RecordSequences.observe`
@@ -187,7 +188,7 @@ None。
 
 预算/重复点错误。
 
-源码：[`src/chronaxis/execution/record_sequences.py:92`](../../../src/chronaxis/execution/record_sequences.py#L92)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:92`](../../../src/chronaxis/execution/record_sequences.py#L92)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-drivers"></a>
 ### `RecordSequences.drivers`
@@ -212,7 +213,32 @@ None。
 
 预算错误。
 
-源码：[`src/chronaxis/execution/record_sequences.py:108`](../../../src/chronaxis/execution/record_sequences.py#L108)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:108`](../../../src/chronaxis/execution/record_sequences.py#L108)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordSequences-wake"></a>
+### `RecordSequences.wake`
+
+若有等待中的请求最迟在此刻到期，为此刻安排一次处理（按列驱动逐点重放略过时间组时用）。
+
+```python
+RecordSequences.wake(time_ns)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`time_ns`|int|是|无|位置或关键字。一个真实时间组的时间，纳秒；调用方须已确认逐组处理在这一组会收到所需规则的条件点。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+关闭或预算错误。逐组处理时每个时间组都有规则的条件点交来，等待中的请求因此在“不早于截止的第一个时间组”结算。规则的条件点被略过后这一组没有输入，这里补一个空的处理点：序列沿用上一个响应条件，结算的时刻、内容和先后都与逐组处理相同。没有请求到期时什么也不做。
+
+源码：[`src/chronaxis/execution/record_sequences.py:117`](../../../src/chronaxis/execution/record_sequences.py#L117)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-_consume"></a>
 ### `RecordSequences._consume`
@@ -239,7 +265,7 @@ None。
 
 原计算错。
 
-源码：[`src/chronaxis/execution/record_sequences.py:117`](../../../src/chronaxis/execution/record_sequences.py#L117)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:135`](../../../src/chronaxis/execution/record_sequences.py#L135)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-flush_before"></a>
 ### `RecordSequences.flush_before`
@@ -264,7 +290,7 @@ None。
 
 原错并封闭实例。
 
-源码：[`src/chronaxis/execution/record_sequences.py:163`](../../../src/chronaxis/execution/record_sequences.py#L163)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:181`](../../../src/chronaxis/execution/record_sequences.py#L181)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-closed"></a>
 ### `RecordSequences.closed`
@@ -292,7 +318,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_sequences.py:188`](../../../src/chronaxis/execution/record_sequences.py#L188)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:206`](../../../src/chronaxis/execution/record_sequences.py#L206)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSequences-close"></a>
 ### `RecordSequences.close`
@@ -318,4 +344,4 @@ None。
 
 预算释放原错可重试。
 
-源码：[`src/chronaxis/execution/record_sequences.py:192`](../../../src/chronaxis/execution/record_sequences.py#L192)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_sequences.py:210`](../../../src/chronaxis/execution/record_sequences.py#L210)（行号对应 Chronaxis 0.4.0 源码）。

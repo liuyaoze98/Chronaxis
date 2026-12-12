@@ -89,15 +89,20 @@ class FileBoundaryRunTests(unittest.TestCase):
         return str(caught.exception)
 
     def test_relative_and_absolute_messages_match_in_serial_and_parallel(self):
-        """相对时间给出offset: 196s；绝对时间说明0.154秒重叠。参数: 无。返回: None。异常: 断言失败。"""
+        """FIX-RIGID-01/B：显式concatenate时，相对时间已按日期自动补196秒偏移、不再建议写offset，相对与绝对时间都只剩整秒
+        日期造成的0.154秒交叠；默认auto两者都按时间归并完成并在运行清单说明。参数: 无。返回: None。异常: 断言失败。"""
         absolute = "    time:\n      time_type: absolute\n      timezone: '+08:00'\n"
         for processes in (1, 2):
-            with self.subTest(processes=processes):
-                relative = self.run_error(self.plan(''), processes)
-                self.assertIn('{path: CS_3.asc, offset: 196s}', relative)
-                overlap = self.run_error(self.plan(absolute), processes)
-                self.assertIn('连续文件时间回退0.154秒', overlap)
-                self.assertIn('只精确到秒', overlap)
+            for time in ('', absolute):
+                with self.subTest(processes=processes, absolute=bool(time)):
+                    message = self.run_error(self.plan(time, '    file_merge: concatenate\n'), processes)
+                    self.assertIn('连续文件时间回退0.154秒', message)
+                    self.assertIn('只精确到秒', message)
+                    self.assertNotIn('offset: 196s', message)
+                    with AnalysisRunner().run(self.plan(time), self.root / f'work-auto-{processes}-{bool(time)}',
+                                              process_count=processes) as result:
+                        self.assertEqual(len(tuple(result.iter_calculations())), 1)
+                        self.assertTrue(any('按时间归并' in note for note in result.metadata.file_merge_notes))
 
     def test_suggested_offset_makes_relative_files_continuous(self):
         """照建议写offset后相对时间分卷可以接续。参数: 无。返回: None。异常: 断言失败。"""

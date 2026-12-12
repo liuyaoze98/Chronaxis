@@ -164,8 +164,6 @@ def _metric(plan, item, database):
         definition = plan.bindings.resolve(name)
         if definition.dtype.value not in ('int64','uint64','float64'):
             raise ValueError(name + ' 需要数值类型')
-        if definition.valid_range or definition.invalid_values:
-            raise ValueError(name + ' 声明了 fast 尚不支持的有效范围或无效值')
         # 先取得DBC信号名，未核实单位的报错才能指出具体信号和写法；拒绝条件不变。
         field = can_field_from_key(definition.field)
         if definition.unit_status != 'verified':
@@ -175,6 +173,16 @@ def _metric(plan, item, database):
                              scale=definition.scale, offset=definition.offset)
         if definition.input_dtype is not None:
             signals[name]['input_dtype'] = definition.input_dtype.value
+        # 无效判定（FIX-INVALID-01/E2）：明示无效值、DBC取值表无效区间在额外换算前比较，valid_range在换算后比较；
+        # 任一输入无效的帧不累计。只带数值项，字符串/布尔/非有限值不可能等于数值解码结果。
+        numeric = [value for value in definition.invalid_values
+                   if type(value) in (int, float) and value == value and value not in (float('inf'), float('-inf'))]
+        if numeric:
+            signals[name]['invalid_values'] = numeric
+        if definition.invalid_ranges:
+            signals[name]['invalid_ranges'] = [list(pair) for pair in definition.invalid_ranges]
+        if definition.valid_range is not None:
+            signals[name]['valid_range'] = list(definition.valid_range)
     selector = item.update_message
     extended = _flag(selector, fields.values(), 'is_extended')
     fd = _flag(selector, fields.values(), 'is_fd')
@@ -197,6 +205,20 @@ def _metric(plan, item, database):
                 parameters={p.name:p.value for p in item.parameters},
                 direction=dict(signal=fields[direction.signal].signal,bucket=direction.bucket) if direction else None,
                 output_scale=1,program=encode_program(item.expr.root))
+    if item.interval_parameter is not None:
+        # 按实际帧间隔累计（FIX-RIGID-02/D1）：参数已按1秒编码，主进程乘以本帧到下一条目标帧的实际秒数；
+        # 一帧最多计到所用信号中最短的有效期，超出部分是间隙，不计入。没有有效期时不设上限。
+        # 与普通分析相同：没写valid_for/period的信号，有效期为本报文DBC周期的3倍；两者都没有时拒绝，
+        # 不能不设上限地跨过任意长的间隙。
+        from ..legacy.dbc_cycles import cycle_time_ns
+        default = 3 * cycle_time_ns(message.cycle_time) if message.cycle_time else None
+        holds = [plan.bindings.resolve(name).valid_for_ns for name in sorted(required)]
+        missing = [name for name, value in zip(sorted(required), holds) if value is None and default is None]
+        if missing:
+            raise _FastFix(f'{item.interval_parameter}写actual需要有效期，但{"、".join(missing)}没有valid_for/period，DBC报文也没有周期',
+                           f'在signals中为{"、".join(missing)}写valid_for（例如 valid_for: 30ms），或改用固定时长参数')
+        holds = [default if value is None else value for value in holds]
+        spec['interval'] = dict(parameter=item.interval_parameter, max_hold_ns=min(holds))
     # 公共编译器已检查原式；只绑定已编码指令，避免第二套文本语法重新解释同一公式。
     _prepare_program_metric(spec)
     return spec, message

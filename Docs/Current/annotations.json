@@ -260,6 +260,30 @@
       "author": "liuyaoze",
       "source_baseline": "06ae717f6c1a770473c5ba72da22a390f14447ca",
       "change": "固定间隔进入直接与并行积分后，补新增间隔参数step_ns（7处）及新函数_direct_interval两个参数的类型与用途。"
+    },
+    "preset_one_01": {
+      "updated_at": "2026-12-10T11:35:21+08:00",
+      "device_label": "school",
+      "author": "liuyaoze",
+      "change": "PRESET-ONE-01、FIX-STATE-01：充电预设函数改名（不分版本）并删除旧条目；新增状态文字匹配、按需读取取值表与表达式改写函数的参数类型与说明。"
+    },
+    "fix_state_01_a4": {
+      "updated_at": "2026-12-10T12:21:04+08:00",
+      "device_label": "school",
+      "author": "liuyaoze",
+      "change": "FIX-STATE-01/A4：像数字的状态文字的判断、提醒函数及检查报告函数的参数类型与说明。"
+    },
+    "perf_col_01": {
+      "updated_at": "2026-12-11T11:10:04+08:00",
+      "device_label": "school",
+      "author": "liuyaoze",
+      "change": "PERF-COL-01/F3：为整批处理新增与改签名的函数补参数类型与逐项说明，补六个类的__slots__与一个类属性说明；删去NumpyTemporalDetector._duration、_edges改签名后已不存在的参数说明。只补参考注释，不改任何行为说明。"
+    },
+    "fix_apidoc_01": {
+      "updated_at": "2026-12-12T23:16:49+08:00",
+      "device_label": "school",
+      "author": "liuyaoze",
+      "change": "FIX-APIDOC-01（BUG-DR13-052）：公开API页的52个返回说明与13个副作用说明改为完整易懂的中文覆盖说明；contributions_available按实际行为更正为“配置了message_calculations且outputs.contributions为full时为True”。只改说明，不改程序。"
     }
   },
   "chronaxis.core.conditional_time_reduction.require_conditional_time_series": {
@@ -706,7 +730,8 @@
       "aggregation_definitions": {
         "type": "tuple[AggregationPlan, ...]",
         "description": "本次运行使用的聚合定义及总体政策。非空时随清单序列化，省略时不增加该字段。"
-      }
+      },
+      "file_merge_notes": "本次运行file_merge: auto实际选择的衔接方式，以及ASC相对时间分卷自动补偏移的说明，每项一句文字；没有可说明的事项时为空元组。"
     },
     "summary": "保存一次运行的身份、实际计算后端、时间解释及诊断摘要。通常从仍打开的AnalysisResult.metadata读取，不需要自行构造。来源明细字段是可选模型：只有调用方提供真实读取明细时才有内容。当前AnalysisRunner没有填充can_sources和text_can_sources，两者保持空元组；这不表示没有读取CAN文件，也不表示DBC已经校验。to_dict的摘要与详细模式见下方方法说明。"
   },
@@ -1306,6 +1331,10 @@
       "post_decode_frame_ids": {
         "type": "tuple[int, ...] | None",
         "description": "仅串行all在每帧解码和完整值检查后筛选交付ID；None全部交付，不减少解码调用，也不下推并行。"
+      },
+      "column_consumer": {
+        "type": "Callable[[CANColumnChunk, CANUpdateProjection], None] | None",
+        "description": "按块消费者：给出后读取不再逐条交付更新，而是把同一次解码的结果按列块交给它。须与message_consumer一起传入，且不能与原帧保存或完整性核对同时使用；None时逐条交付。"
       }
     },
     "fields": {},
@@ -2487,7 +2516,10 @@
       "valid_for_ns": "正int64纳秒有效期；CAN声明阶段None表示尚未解析默认有效期。需要沿用历史样本的计算在使用前取本信号period的3倍，否则取DBC报文周期的3倍；仅使用当前报文值的计算无需解析未使用的有效期。到期按实际时间判断。",
       "input_sign_convention": {
         "description": "转换前方向证据，core typed元数据。 None表示没有提供转换前的方向说明。"
-      }
+      },
+      "invalid_ranges": "DBC取值表标出的无效原始码换算成的解码值闭区间，每项为(下界, 上界)；数值落在任一区间内即为无效更新，与invalid_values取并集。",
+      "dbc_invalid_status": "DBC取值表无效码的识别状态：None表示不是DBC信号；ignored表示写了dbc_invalid: ignore；float为IEEE浮点信号不判定；none为取值表没有无效文字；found为已识别；unavailable为读不到DBC或定位不到信号。只供诊断显示，不参与计划身份。",
+      "dbc_invalid_note": "识别到的无效原始码及其解码值的文字说明，例如“原始码16383（Invalid，解码值1038.3～1038.3 A）”；只供validate与run显示。"
     },
     "summary": "给一个原始字段建立分析用的名字，并声明数值类型、单位、有效期和转换方式。例如把来源table的Voltage列命名为u，再在表达式中写u*i。方向和测量位置等标签供预设检查含义；只填写标签不会自动改变数值。"
   },
@@ -2608,7 +2640,7 @@
         "description": "本节点实际依赖的原信号别名元组；派生信号会展开到它依赖的原信号。没有信号依赖时为空元组。"
       },
       "allow_float_literal": {
-        "description": "编译器已检查是否可以让浮点字面量参与当前运算。True表示可以，False表示不能走这条转换路径；普通用户不通过修改此字段放宽类型检查。"
+        "description": "编译器是否允许本节点的整数与float64两侧混用。True表示两侧类型不同且一侧是float64（字面量、单位换算结果或普通信号均可），数值核按float64计算并先检查整数能否精确表示；False表示两侧类型相同或不允许混用。字段名沿用；普通用户不通过修改此字段放宽类型检查。"
       },
       "operator": {
         "description": "节点执行的操作。`const`保存常量；`name`读取信号；`add/sub/mul/div`分别加、减、乘、除；`eq/ne/lt/le/gt/ge`分别等于、不等于、小于、小于或等于、大于、大于或等于；`and/or/not`为且、或、非；`abs/neg`取绝对值、相反数；`isclose`按给定容差比较；`to_float`转成浮点数；`int_literal_eq/ne/lt/le/gt/ge`按精确整数字面量边界作对应的六种比较。节点由编译器生成，普通用户在配置中填写表达式。"
@@ -2752,7 +2784,8 @@
   "chronaxis.planning.models.MessageCalculationPlan": {
     "fields": {
       "message_policy": "填`\"current_message-v1\"`：每次求值只取当前报文中的值，缺值就记录跳过原因，不借用前一条消息或另一条报文的值。",
-      "update_message": "选择触发计算的报文；channel和frame_id必填，is_extended和is_fd可省略，存在实际匹配歧义时补充。"
+      "update_message": "选择触发计算的报文；channel和frame_id必填，is_extended和is_fd可省略，存在实际匹配歧义时补充。",
+      "interval_parameter": "写成actual的时长参数名：fast按每条目标报文到下一条目标报文的实际间隔取值，最多到信号有效期；None表示没有这类参数。普通分析不接受。"
     }
   },
   "chronaxis.planning.models.ExecutionPlan": {
@@ -2804,7 +2837,8 @@
     "fields": {
       "decode_scope": "`\"requested\"`解码本次需要的报文和字段；`\"all\"`保留全解码与完整诊断。该字段记录或指定的是解码范围。",
       "input_check": "`\"auto\"`按本计划实际要计算的内容检查输入；`\"full\"`检查全部原帧及时间，即使某帧不参与指标也检查它。",
-      "file_merge": "控制本来源文件记录的组合顺序。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。默认concatenate，与进程数独立。"
+      "file_merge": "控制本来源文件记录的组合顺序。auto在运行开始时按文件头选择：BLF各文件不交叠按顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可比较时按时间归并。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。配置省略时为auto；直接构造本对象时默认concatenate。与进程数独立。",
+      "file_merge_notes": "auto选择的说明，由运行开始的选择步骤写入，供运行清单显示；不参与对象比较。"
     }
   },
   "chronaxis.sources.models.FieldDescription": {
@@ -2833,7 +2867,8 @@
       },
       "minimum_duration_ns": {
         "description": "duration门槛，单位ns。 None表示此规则不使用持续时长门槛。"
-      }
+      },
+      "duration_comparison": "持续规则的时长比较：>=达到门槛即可，>须严格超过；其他规则类型保持>=。"
     }
   },
   "chronaxis.planning.models.SourcePlan": {
@@ -3163,6 +3198,26 @@
     "summary": "处理当前数据块并返回覆盖统计；处理后只保留累计状态，不保存此前整列输入。",
     "异常": "结构、身份、容量或分配错误原样传播；外层不得继续使用异常前缀。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：时间归约不能跨绑定身份累计。"
   },
+  "chronaxis.core.time_reduction_reference.ReferenceTimeReduction.push_totals": {
+    "parameters": {
+      "value_duration_ns": {
+        "type": "int",
+        "description": "本批数值有效的时长合计，原生非负int，单位纳秒。"
+      },
+      "selected_duration_ns": {
+        "type": "int",
+        "description": "本批计入统计的已选时长合计，原生非负int，单位纳秒；不能大于value_duration_ns。"
+      },
+      "terms": {
+        "type": "int",
+        "description": "本批有效正区间的个数，非负。"
+      },
+      "candidate": {
+        "type": "int | float | None",
+        "description": "本批的极值候选；只有min_time、max_time可给，须是本批候选中按原顺序最先达到极值的那一个，本批没有候选时为None。"
+      }
+    }
+  },
   "chronaxis.analysis_cli._cause_chain": {
     "parameters": {
       "error": {
@@ -3194,7 +3249,7 @@
     "异常": "TypeError：plan不是BatchPlan或取消对象类型不合法。ValueError：并发/后端/任务声明不合法。目录创建、调度或报告发布失败按具体异常类型抛出；若已产生报告，异常batch_report保存实际进度，调用者仍须close处理cleanup_pending。单任务失败通常保存在报告jobs中，不作为整个函数抛错。见[按阶段处理错误](../troubleshooting.md#api-errors)。 worker构造期间KeyboardInterrupt且清理未完成时，原异常还可带batch_worker_cleanup_owner；未完成构造的worker可能不在报告任务中，须对实际存在的该对象重试close。",
     "example": "from chronaxis import load_batch_plan, run_batch\n\ndef main():\n    # 先准备batch.yaml；batch-output可以已有结果。\n    report = run_batch(load_batch_plan(\"batch.yaml\"), \"batch-output\")\n    try:\n        print(report.report_path)\n    finally:\n        report.close()\n\nif __name__ == \"__main__\":\n    main()",
     "summary": "执行一批独立分析并写出批量报告。使用spawn工作进程，各任务单独加载、分析、发布和清理；在Python脚本的main保护内调用。",
-    "返回": "BatchReport；report_path为本次实际报告，jobs各项的manifest_path为实际完成清单。failed/cancelled保留在报告，不伪装全部成功。"
+    "返回": "批量报告（BatchReport）：report_path是本次实际写出的批量报告文件，每个任务的manifest_path是它的运行清单。失败或取消的任务照实记在报告里，整批状态见status。"
   },
   "chronaxis.batch.runner._run_job": {
     "parameters": {
@@ -3236,7 +3291,7 @@
       }
     },
     "异常": "类型、范围或计算后端无效。构造时不读取业务数据，也不启动工作进程。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：process_count需要正原生int。\n- `TypeError`：fail_fast需要bool。",
-    "返回": "None。初始化调度选项；调用BatchRunner(...)才创建并取得实例。此时不启动工作进程或读取输入。"
+    "返回": "不返回值。只记下同时运行的进程数、遇错是否停止和后端选择；创建时不启动工作进程，也不读取输入。"
   },
   "chronaxis.batch.runner.BatchRunner.run": {
     "parameters": {
@@ -3259,7 +3314,8 @@
       }
     },
     "异常": "声明/路径错误在创建工作进程前拒绝；工作进程调度器等基础设施错误收尾后传播，产生报告时附batch_report。若Ctrl+C发生于worker构造且清理仍未完成，原KeyboardInterrupt附batch_worker_cleanup_owner传播；这个未构造完的worker可能不在报告任务中，需要保留恢复对象并重试close。已清理Ctrl+C仍按正常取消流程返回报告。\n\n本函数直接报告的具体错误：\n\n- `TypeError`：批量任务需要BatchJob tuple。\n- `ValueError`：批量job_id不能重复，大小写冲突也拒绝。\n- `TypeError`：cancel_event需要threading.Event。\n- `ValueError`：device_label需要非空文本。",
-    "返回": "BatchReport；jobs各项的manifest_path为实际完成清单。本方法不写批量报告，report_path为None；close可重试未完成清理。"
+    "返回": "批量报告（BatchReport），任务顺序与传入的jobs相同；每个任务的manifest_path是它实际写出的运行清单。本方法不写批量报告文件，所以report_path为None。有任务清理没有完成时，可以调用报告的close()重试。",
+    "副作用": "最多同时启动process_count个工作进程，每个任务各自写出结果。设置cancel_event后，还没派发的任务不再启动，已在运行的任务照常完成。"
   },
   "chronaxis.core.stability.StabilityDetector.__init__": {
     "parameters": {
@@ -3954,7 +4010,8 @@
         "description": "异常发生时的调用栈；正常离开时为None，由Python传入，供异常继续传播。"
       }
     },
-    "异常": "正常离开with时close失败会传播关闭错误；with内已有业务异常时保留该异常，并将清理问题附到__notes__。清理仍未完成时，原异常上的analysis_result_cleanup_owner保留本结果供close重试；不能假定每个异常都有该属性。"
+    "异常": "正常离开with时close失败会传播关闭错误；with内已有业务异常时保留该异常，并将清理问题附到__notes__。清理仍未完成时，原异常上的analysis_result_cleanup_owner保留本结果供close重试；不能假定每个异常都有该属性。",
+    "返回": "False：with块里发生的异常照常抛给调用者，不会被吞掉。退出with时会关闭结果对象。"
   },
   "chronaxis.results.signal_exports.export_signal_csv": {
     "parameters": {
@@ -4063,7 +4120,8 @@
         "description": "实际执行或检查计划时传入的宿主注册，必须与创建计划时使用的对象相同。"
       }
     },
-    "异常": "TypeError：backend非文本且不是None，或extensions不是ExtensionRegistry且不是None。ValueError：backend文本不在auto、reference、numpy中。构造器还未接收计划；注册对象是否与计划相同，在validate/explain/run调用时检查。\n\n本函数直接报告的具体错误：\n\n- `TypeError`：`AnalysisRunner backend需要auto、reference、numpy或None`。\n- `ValueError`：`AnalysisRunner仅支持auto、reference与numpy后端`。\n- `TypeError`：`extensions需要宿主建立的ExtensionRegistry`。"
+    "异常": "TypeError：backend非文本且不是None，或extensions不是ExtensionRegistry且不是None。ValueError：backend文本不在auto、reference、numpy中。构造器还未接收计划；注册对象是否与计划相同，在validate/explain/run调用时检查。\n\n本函数直接报告的具体错误：\n\n- `TypeError`：`AnalysisRunner backend需要auto、reference、numpy或None`。\n- `ValueError`：`AnalysisRunner仅支持auto、reference与numpy后端`。\n- `TypeError`：`extensions需要宿主建立的ExtensionRegistry`。",
+    "返回": "不返回值。创建运行器时只记下后端和扩展注册的选择，不读取任何配置或数据。"
   },
   "chronaxis.runner.AnalysisRunner.run": {
     "parameters": {
@@ -4082,7 +4140,9 @@
       }
     },
     "example": "\"\"\"从YAML配置执行分析并逐行读取结果；输入为配置路径，可选结果输出目录。\"\"\"\nimport argparse\nfrom pathlib import Path\n\nfrom chronaxis import AnalysisRunner, load_analysis_plan, validate_analysis_plan\n\n\ndef main():\n    \"\"\"检查配置后执行，显式关闭游标和结果。返回None；配置/执行错误保留异常链。\"\"\"\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument('plan', nargs='?', type=Path, default=Path(__file__).parent / 'analysis.yaml')\n    parser.add_argument('--output', type=Path, help='可复用的正式输出目录；省略则只打印结果')\n    args = parser.parse_args()\n    plan = load_analysis_plan(args.plan)\n    report = validate_analysis_plan(plan)\n    if not report.valid or not report.execution_ready:\n        raise RuntimeError(report)\n    with AnalysisRunner().run(plan) as result:\n        rows = result.iter_calculations()\n        try:\n            for row in rows:\n                print(row.calculation_id, row.value, row.unit, row.status, row.reason)\n        finally:\n            rows.close()\n        if args.output is not None:\n            manifest = result.write(args.output)\n            print(manifest)\n\n\nif __name__ == '__main__':\n    main()\n",
-    "异常": "TypeError：plan不是AnalysisPlan，或其执行声明类型错误。ValueError：显式process_count不是正整数（含bool），或AnalysisRunner与计划未共享同一个扩展注册。\n\nAnalysisError：计划校验未通过、无法执行，或分析运行失败。运行失败被包装时可通过异常的__cause__读取原错误；原AnalysisError及直接校验错误的__cause__可能为空。附加清理信息在__notes__中（若有）。加载配置时的PlanValidationError另有diagnostics，不能假定所有AnalysisError都有此属性。\n\nKeyboardInterrupt和SystemExit原样传播。清理持续失败时，从捕获的异常读取getattr(exc, \"runner_cleanup_owner\", None)；如果存在恢复对象，排除资源故障后调用该对象.close()重试。未附此属性不表示分析成功；仍须处理原异常。"
+    "异常": "TypeError：plan不是AnalysisPlan，或其执行声明类型错误。ValueError：显式process_count不是正整数（含bool），或AnalysisRunner与计划未共享同一个扩展注册。\n\nAnalysisError：计划校验未通过、无法执行，或分析运行失败。运行失败被包装时可通过异常的__cause__读取原错误；原AnalysisError及直接校验错误的__cause__可能为空。附加清理信息在__notes__中（若有）。加载配置时的PlanValidationError另有diagnostics，不能假定所有AnalysisError都有此属性。\n\nKeyboardInterrupt和SystemExit原样传播。清理持续失败时，从捕获的异常读取getattr(exc, \"runner_cleanup_owner\", None)；如果存在恢复对象，排除资源故障后调用该对象.close()重试。未附此属性不表示分析成功；仍须处理原异常。",
+    "返回": "分析完成的结果对象（AnalysisResult）。用iter_events、iter_calculations等方法读取结果，用write写出结果文件；用完调用close()或用with语句管理，以释放临时文件。run本身不写出结果文件。",
+    "副作用": "在工作目录（work_dir；未指定时自动建一个专用目录）里写本次的临时文件。每个输入文件只读取一次，之后的步骤只回读本次写下的临时数据。不自动删除临时文件，也不写出结果文件；这两件事分别在调用close()和write()时进行。"
   },
   "chronaxis.sources.asc.ASCRead.__exit__": {
     "parameters": {
@@ -4611,7 +4671,8 @@
       }
     },
     "summary": "接管已经结束写入的结果暂存，并记录analysis_complete，表示计算完成、结果可供读取。正式输出目录仍由write生成。",
-    "异常": "传入模型/表格式错误时拒绝构造；预算、暂存或内部清单写入失败可抛AnalysisError并保留cause。构造失败且仍有资源待关时，异常analysis_result_cleanup_owner提供close重试入口。一般调用者应取得AnalysisRunner.run返回的对象，避免自行接管spool。"
+    "异常": "传入模型/表格式错误时拒绝构造；预算、暂存或内部清单写入失败可抛AnalysisError并保留cause。构造失败且仍有资源待关时，异常analysis_result_cleanup_owner提供close重试入口。一般调用者应取得AnalysisRunner.run返回的对象，避免自行接管spool。",
+    "返回": "不返回值。结果对象由AnalysisRunner.run创建并返回，使用时一般不需要自己构造。"
   },
   "chronaxis.sources.raw_csv_layout.CANCSVLayout.bind_header": {
     "parameters": {
@@ -6255,47 +6316,25 @@
   },
   "chronaxis.core.temporal_numpy.NumpyTemporalDetector._duration": {
     "parameters": {
-      "ticks": {
-        "type": "tuple[ConditionTick, ...]",
-        "description": "已校验的完整时间组。",
-        "type_evidence": "docstring"
-      },
-      "times": {
-        "type": "numpy.ndarray[int64]",
-        "description": "本批按时间递增的纳秒坐标，逐段检查持续时长是否达到规则要求。"
-      },
-      "states": {
-        "type": "numpy.ndarray",
-        "description": "与times等长的内部状态码：0为TRUE、1为FALSE、2为UNKNOWN。"
-      },
-      "diagnostic": {
-        "type": "numpy.ndarray",
-        "description": "与本批条件组对应的QualityFlag位值，记录完整依赖中的质量原因。"
-      },
       "advances": {
         "type": "tuple[int, ...] | None",
         "description": "与本批完整时间组等长的非负计时增量；固定/DBC模式首组为0，实际时间模式必须为None。"
+      },
+      "columns": {
+        "type": "TickColumns",
+        "description": "已校验的完整时间组，N行；用到times、states、combined，以及活动结束那一行的更新、终点与原因各列。"
       }
     }
   },
   "chronaxis.core.temporal_numpy.NumpyTemporalDetector._edges": {
     "parameters": {
-      "ticks": {
-        "type": "tuple[ConditionTick, ...]",
-        "description": "完整时间组，含实际更新证据。",
-        "type_evidence": "docstring"
-      },
-      "times": {
-        "type": "numpy.ndarray[int64]",
-        "description": "本批纳秒时间轴，用于给上升沿、下降沿和初始化事件定时。"
-      },
-      "states": {
-        "type": "numpy.ndarray",
-        "description": "与times等长的状态码：0为TRUE、1为FALSE、2为UNKNOWN；比较相邻状态识别边沿。"
-      },
       "advances": {
         "type": "tuple[int, ...] | None",
         "description": "与本批完整时间组等长的非负计时增量；固定/DBC模式首组为0，实际时间模式必须为None。"
+      },
+      "columns": {
+        "type": "TickColumns",
+        "description": "完整时间组，N行；用到times、states、points、actual和匹配行的diagnostic。"
       }
     }
   },
@@ -7510,7 +7549,9 @@
       }
     },
     "异常": "TypeError：plan不是AnalysisPlan或其execution不是合法执行模型。正常计划的静态问题通过ValidationReport.errors返回，执行能力看execution_ready；不读取输入，不能把空errors当作实际日志已验证。\n\nValueError：process_count显式覆盖不是正原生int（含bool），或Runner与计划没有共享同一个ExtensionRegistry实例。注册对象按身份比较，即使声明内容相同也不能换成另一个对象；这些错误在返回报告之前直接抛出。本方法不接收extensions参数，需在创建Runner时传入计划所用的注册对象。支持范围错误在validate/explain的校验报告中返回，run拒绝执行并抛AnalysisError。",
-    "example": "\"\"\"共享注册实例的最小示例；仅校验并解释，不运行分析。\"\"\"\n# 从手册根目录（包含 examples 子目录）运行。\n# 此教学配置只使用内置算子；空注册对象用于演示同一实例的传递。\nfrom chronaxis import AnalysisRunner, load_analysis_plan\nfrom chronaxis.extensions import ExtensionRegistry\n\nregistry = ExtensionRegistry()\nplan = load_analysis_plan(\"examples/calculation-minimal.yaml\", extensions=registry)\nrunner = AnalysisRunner(extensions=registry)\nvalidation = runner.validate(plan)\nexplanation = runner.explain(plan)\nprint(validation.valid, validation.execution_ready)\nprint(type(explanation).__name__)\n# 预期输出：True True，随后为 ExplainReport。\n"
+    "example": "\"\"\"共享注册实例的最小示例；仅校验并解释，不运行分析。\"\"\"\n# 从手册根目录（包含 examples 子目录）运行。\n# 此教学配置只使用内置算子；空注册对象用于演示同一实例的传递。\nfrom chronaxis import AnalysisRunner, load_analysis_plan\nfrom chronaxis.extensions import ExtensionRegistry\n\nregistry = ExtensionRegistry()\nplan = load_analysis_plan(\"examples/calculation-minimal.yaml\", extensions=registry)\nrunner = AnalysisRunner(extensions=registry)\nvalidation = runner.validate(plan)\nexplanation = runner.explain(plan)\nprint(validation.valid, validation.execution_ready)\nprint(type(explanation).__name__)\n# 预期输出：True True，随后为 ExplainReport。\n",
+    "返回": "检查报告（ValidationReport），与按本运行器的后端和process_count调整后的计划调用validate_analysis_plan的结果相同。配置问题写在报告的errors里；warnings列出只能在运行时才能核实的事项，例如实际字段是否存在、观测范围和单位。",
+    "副作用": "不读取输入文件，也不创建目录。"
   },
   "chronaxis.runner.AnalysisRunner.explain": {
     "parameters": {
@@ -7524,7 +7565,12 @@
         "description": "本次静态检查使用的文件工作进程上限，不包含主进程。None沿用execution.process_count，正整数覆盖本次调用，不修改原计划；不能填bool、0或负数。只检查或解释计划，不启动工作进程；具体工作范围见[连续文件指南](../continuous-files.md#parallel-integrals)。"
       }
     },
-    "异常": "TypeError：plan不是AnalysisPlan或其execution类型不符。手工破坏typed引用可能引发AttributeError/KeyError；重新使用from_dict/load_analysis_plan构造合法计划。函数不打开CSV/DBC，不测量实际耗时或内存。\n\nValueError：process_count显式覆盖不是正原生int（含bool），或Runner与计划没有共享同一个ExtensionRegistry实例。注册对象按身份比较，即使声明内容相同也不能换成另一个对象；这些错误在返回报告之前直接抛出。本方法不接收extensions参数，需在创建Runner时传入计划所用的注册对象。支持范围错误在validate/explain的校验报告中返回，run拒绝执行并抛AnalysisError。"
+    "异常": "TypeError：plan不是AnalysisPlan或其execution类型不符。手工破坏typed引用可能引发AttributeError/KeyError；重新使用from_dict/load_analysis_plan构造合法计划。函数不打开CSV/DBC，不测量实际耗时或内存。\n\nValueError：process_count显式覆盖不是正原生int（含bool），或Runner与计划没有共享同一个ExtensionRegistry实例。注册对象按身份比较，即使声明内容相同也不能换成另一个对象；这些错误在返回报告之前直接抛出。本方法不接收extensions参数，需在创建Runner时传入计划所用的注册对象。支持范围错误在validate/explain的校验报告中返回，run拒绝执行并抛AnalysisError。",
+    "返回": "说明报告（ExplainReport）：各计算依赖哪些信号和节点、各节点用哪种后端、需要保留多长的历史数据、内存预算等。报告里的plan_identity是原计划的身份，不随这里的后端或process_count覆盖改变。",
+    "副作用": "不读取CSV、DBC或日志，也不实际运行或测量耗时。"
+  },
+  "chronaxis.runner.AnalysisRunner.backend": {
+    "返回": "创建运行器时指定的后端：`None`表示不覆盖，各计划按自己的execution.backend；否则是`auto`、`reference`或`numpy`之一。这只是覆盖选项，不代表某次运行实际用了哪个后端。"
   },
   "chronaxis.sources.asc.ASCRead.__init__": {
     "parameters": {
@@ -7734,7 +7780,8 @@
         "description": "解析计划中相对路径所用的目录；None表示使用当前工作目录。"
       }
     },
-    "异常": "PlanValidationError定位非法字段、重名、缺少模板输入或来源歧义。jobs可为空；jobs只保留计划路径，template会读取模板、展开文件集合并按需读取DBC元数据，不扫描业务报文。"
+    "异常": "PlanValidationError定位非法字段、重名、缺少模板输入或来源歧义。jobs可为空；jobs只保留计划路径，template会读取模板、展开文件集合并按需读取DBC元数据，不扫描业务报文。",
+    "返回": "检查通过的批量计划（BatchPlan），之后不能修改。jobs写法只记下各子配置的路径；template写法已按模板展开成各个任务。不读取日志数据，template写法可能读取DBC里的信号定义。"
   },
   "chronaxis.core.calculations_memory_numpy.build_calculation_series_numpy": {
     "parameters": {
@@ -8873,10 +8920,11 @@
     "parameters": {
       "value": {
         "type": "dict[str, object]",
-        "description": "预设配置字典：name、preset_type和parameters必填；version省略为字符串1，role_bindings省略为空映射。角色映射与业务约束见[业务预设](../presets.md)。"
+        "description": "预设配置字典：name、preset_type和parameters必填，role_bindings省略为空映射；预设没有version字段，写了会报错。角色映射与业务约束见[业务预设](../presets.md)。"
       }
     },
-    "example": "from chronaxis import PresetSpec\n\n# 构造预设声明；绑定和阈值的完整语义在组装计划时继续检查。\nspec = PresetSpec.from_dict({\n    \"name\": \"heat_alarm\",\n    \"preset_type\": \"threshold_excursion\",\n    \"version\": \"1\",\n    \"role_bindings\": {\"signal\": \"temperature\"},\n    \"parameters\": {\"unit\": \"degC\", \"enter_threshold\": 80, \"exit_threshold\": 75},\n})\nprint(spec.id, spec.preset_type)\n"
+    "example": "from chronaxis import PresetSpec\n\n# 构造预设声明；绑定和阈值的完整语义在组装计划时继续检查。\nspec = PresetSpec.from_dict({\n    \"name\": \"heat_alarm\",\n    \"preset_type\": \"threshold_excursion\",\n    \"role_bindings\": {\"signal\": \"temperature\"},\n    \"parameters\": {\"unit\": \"degC\", \"enter_threshold\": 80, \"exit_threshold\": 75},\n})\nprint(spec.id, spec.preset_type)\n",
+    "返回": "预设声明（PresetSpec），之后不能修改；没有写role_bindings时为空。"
   },
   "chronaxis.results.can_metadata._sha256": {
     "parameters": {
@@ -9466,7 +9514,7 @@
       "diagnostics": "读取诊断开关DiagnosticPlan；表示请求哪些诊断，不能证明这些诊断已执行。",
       "source_execution": {
         "type": "tuple[Mapping, ...]",
-        "description": "每个CAN来源的静态文件执行说明：source是来源名；file_count是展开后的文件数；file_merge选择接续或按时间归并；read_process_limit为读取工作进程上限；continuous_session为True；temporary_merge_files表示是否需要归并暂存。没有扫描日志，也不是实测进程数。"
+        "description": "每个CAN来源的静态文件执行说明：source是来源名；file_count是展开后的文件数；file_merge选择接续或按时间归并；read_process_limit为读取工作进程上限；continuous_session为True；temporary_merge_files表示是否可能写归并暂存文件。没有扫描日志，也不是实测进程数。"
       },
       "requested_backend": {
         "type": "str | None",
@@ -9546,9 +9594,13 @@
         "type": "tuple[PresetCalculation, ...]",
         "description": "预设生成的指标配置；空元组表示没有新增指标。"
       },
-      "sequences": "读取预设生成的SequencePlan元组；没有配对任务时为空。to_dict()将非空项转换为可合入完整配置的sequences列表。"
+      "sequences": "读取预设生成的SequencePlan元组；没有配对任务时为空。to_dict()将非空项转换为可合入完整配置的sequences列表。",
+      "aggregations": "预设生成的结果汇总，例如充电预设版本2写session_total时的全部充电段总量；为空时展开结果中不写aggregations。"
     },
     "summary": "预设生成的一组派生量、规则、窗口、指标及配对配置，合并进完整分析计划后执行。它不包含真实样本，也不会自行读取文件；生成的节点ID仍需与用户配置中的ID保持唯一。"
+  },
+  "chronaxis.planning.preset_models.PlanFragment.to_dict": {
+    "返回": "片段对应的配置字典，可以合并进分析配置后交给AnalysisPlan.from_dict。只包含预设生成的配置项，不含来源或运行结果；没有请求响应配对时不含sequences键。"
   },
   "chronaxis.batch.api": {
     "summary": "执行一份批量计划，并返回每个任务的状态和结果目录。任务按同一套AnalysisRunner接口运行；批量报告写出失败时，异常上的batch_report仍可用于查看已完成的任务和关闭资源。"
@@ -9704,7 +9756,13 @@
     "异常": "非法状态或成功缺少事实。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：批量任务状态无效。\n- `ValueError`：completed需要实际发布目录及运行身份。"
   },
   "chronaxis.batch.models.BatchReport.close": {
-    "返回": "返回None，不返回额外的计算值。"
+    "返回": "不返回值。重新尝试此前没有完成的清理；可以重复调用。"
+  },
+  "chronaxis.batch.models.BatchReport.status": {
+    "返回": "整批的状态：有任务失败或调度本身出错时为failed；否则有任务被取消时为cancelled；全部完成时为completed。"
+  },
+  "chronaxis.batch.models.BatchReport.to_dict": {
+    "返回": "可以直接写成JSON的字典：整批状态、结果目录、进程设置、取消情况、各状态的任务数，以及每个任务的to_dict结果。不含各任务的计算数值，数值在各任务自己的结果文件里。"
   },
   "chronaxis.core.conditional_integral_terms.ConditionalIntegralFacts.__post_init__": {
     "返回": "返回None，不返回额外的计算值。",
@@ -10243,12 +10301,12 @@
     "异常": "ResultClosedError。\n\n本函数直接报告的具体错误：\n\n- `ResultClosedError`：AnalysisResult已关闭或正在清理。"
   },
   "chronaxis.results.result.AnalysisResult.close": {
-    "返回": "None。可重复调用；失败后仍可重试未完成的清理。",
+    "返回": "不返回值。可以重复调用；清理没有完成时（例如文件仍被占用），稍后再调用close会继续清理。",
     "异常": "先尝试关闭全部活动结果游标；任一失败则保留后续资源供重试。游标全部关闭后，再依次关闭本结果拥有的写入器、暂存及目录。失败异常上的analysis_result_cleanup_owner保留同一结果对象；排除占用等原因后重试close，不重新计算，也不删除已发布结果。",
     "summary": "关闭游标并释放资源；默认清理本次自有暂存，retain_work为true时保留现场。原始输入及正式输出保留。"
   },
   "chronaxis.results.result.AnalysisResult.__enter__": {
-    "返回": "返回当前对象本身。后续迭代或with语句使用的仍是同一个对象。"
+    "返回": "结果对象本身；with语句里as后面的变量就是这个对象。"
   },
   "chronaxis.results.signal_exports.SignalCSVExportSpec.__post_init__": {
     "返回": "返回None，不返回额外的计算值。",
@@ -10430,7 +10488,8 @@
     "异常": "TypeError/ValueError/OverflowError为配置错误。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：非法首版时序规则/阈值/初始化策略。\n- `ValueError`：规则参数与kind不匹配。\n- `ValueError`：window_duration_ns仅且必须用于正时长start_only。"
   },
   "chronaxis.batch.models.BatchJobResult.to_dict": {
-    "summary": "把本任务的状态、结果目录和错误信息转换为可写入报告的字典。"
+    "summary": "把本任务的状态、结果目录和错误信息转换为可写入报告的字典。",
+    "返回": "可以直接写成JSON的字典：任务编号、状态、配置路径、结果目录、运行清单路径、耗时等，出错时还有错误类型、信息和原因链。"
   },
   "chronaxis.core.decoded_binding.DecodedBindings.require_synchronized": {
     "summary": "先检查用到的信号都已读取，再核对这些信号的时间基准或明确提供的同步依据。",
@@ -10455,16 +10514,17 @@
   },
   "chronaxis.results.result.AnalysisResult.iter_calculations": {
     "summary": "逐行读取计算摘要。检查scope区分会话、事件或片段，同时读取value、unit、status、reason及quality；select样本通过iter_selections读取。",
-    "返回": "可关闭迭代器，逐行产生SummaryCalculationRow；相关时间计算设置minimum_coverage大于0时产生带coverage_status的SummaryCoverageCalculationRow。用try/finally关闭游标，不能对游标使用with。",
+    "返回": "逐行给出计算结果（SummaryCalculationRow）的迭代器。某项时间计算设置了大于0的minimum_coverage时，这一项的行是多了coverage_status的SummaryCoverageCalculationRow。没读完就停止时，调用迭代器的close()释放它；迭代器本身不能用于with语句。",
     "异常": "ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取游标。BudgetExceededError：无法为游标保留预算。OSError：创建或迭代期间读取暂存文件失败。ResultFormatError：迭代时发现行格式、类型或长度不合法。先关闭游标；不要将读取失败当成空结果。"
   },
   "chronaxis.results.result.AnalysisResult.write": {
     "summary": "把暂存结果写入可复用目录，本次表和清单使用统一时间后缀。关闭文件后发布，完成清单最后出现；已有文件不覆盖。",
     "异常": "ResultClosedError：结果已关闭或正在关闭。AnalysisError：输出不是可用目录、位于将清理的自有工作目录内、平台不支持安全发布、预算/格式/文件写入失败；原错误通过__cause__保留。修正环境后，可向同一或其他目录重试，不会重读输入。",
-    "副作用": "发布带时间后缀的结果文件，完成清单最后发布。失败只清理本次文件；retain_work控制临时现场保留。断电或强制结束遗留的无清单文件不表示完成。",
+    "副作用": "在output_dir里写出本次的结果表和运行清单，文件名带同一个时间后缀，运行清单最后写出；目录里已有的文件不会被覆盖。写出失败时只删除本次写了一半的文件；设置了diagnostics.retain_work时保留临时文件供排查。写出过程中断电或进程被强制结束时，目录里可能留下没有对应运行清单的结果文件，它们不代表写出完成。",
     "parameters": {
       "output_dir": "可重复使用的结果目录，传str或Path，例如Path(\"results\")。本次文件统一增加时间后缀，不覆盖已有文件。返回OutputManifest包含实际manifest_path；结果仍需关闭。"
-    }
+    },
+    "返回": "写出完成后的输出清单（OutputManifest），包括运行编号、输出目录、运行清单文件路径、本次写出的结果文件和各表行数。"
   },
   "chronaxis.core.conditional_integral_terms.ConditionalIntegralFacts": {
     "fields": {
@@ -10522,6 +10582,118 @@
   "chronaxis.core.temporal_numpy.NumpyTemporalDetector.finish": {
     "summary": "处理过观测结束标记后结束检测，返回此前尚未取走的事件。",
     "异常": "ValueError为缺terminal或重复finish。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：finish需真正terminal且不能重复。"
+  },
+  "chronaxis.core.temporal_numpy.TickColumns.__init__": {
+    "parameters": {
+      "times": {
+        "type": "numpy.ndarray",
+        "description": "各条件点的时间，int64纳秒；全部数组等长，记作N行。"
+      },
+      "states": {
+        "type": "numpy.ndarray",
+        "description": "各点右侧的连续状态码，int8：0为TRUE、1为FALSE、2为UNKNOWN。"
+      },
+      "quality": {
+        "type": "numpy.ndarray",
+        "description": "连续状态为未知时的原因位，uint16，是QualityFlag的整数值。"
+      },
+      "points": {
+        "type": "numpy.ndarray",
+        "description": "各点当前时刻的点状态码，int8，取值含义与states相同。"
+      },
+      "point_quality": {
+        "type": "numpy.ndarray",
+        "description": "点状态为未知时的原因位，uint16。"
+      },
+      "diagnostic": {
+        "type": "numpy.ndarray",
+        "description": "全部依赖与边界的原因位，uint16，写进事件诊断。"
+      },
+      "actual": {
+        "type": "numpy.ndarray",
+        "description": "该时刻是否确有依赖更新，bool。"
+      },
+      "observation_end": {
+        "type": "numpy.ndarray",
+        "description": "该时刻是否为依赖来源的观测结束，bool。"
+      },
+      "terminal": {
+        "type": "numpy.ndarray",
+        "description": "该点是否为会话终点，bool。"
+      },
+      "actual_unknown": {
+        "type": "numpy.ndarray",
+        "description": "点状态未知是否由真实更新造成，bool。"
+      }
+    }
+  },
+  "chronaxis.core.temporal_numpy.TickColumns.from_ticks": {
+    "parameters": {
+      "ticks": {
+        "type": "tuple[ConditionTick, ...]",
+        "description": "已校验的非空条件点元组，逐项装成列。"
+      }
+    }
+  },
+  "chronaxis.core.temporal_numpy.TickColumns.to_ticks": {
+    "parameters": {
+      "start": {
+        "type": "int",
+        "description": "起始行下标（含）。"
+      },
+      "stop": {
+        "type": "int | None",
+        "description": "结束行下标（不含）；None表示到末尾。"
+      }
+    }
+  },
+  "chronaxis.core.temporal_numpy.TickColumns.require": {
+    "parameters": {
+      "start_ns": {
+        "type": "int",
+        "description": "检测域的起点，纳秒。"
+      },
+      "end_ns": {
+        "type": "int",
+        "description": "检测域的终点，纳秒。"
+      },
+      "previous_time_ns": {
+        "type": "int | None",
+        "description": "已消费的上一个条件点的时间；还没有时为None。"
+      },
+      "ended": {
+        "type": "bool",
+        "description": "此前是否已经见到会话终点；已见终点后不能再输入。"
+      }
+    }
+  },
+  "chronaxis.core.temporal_numpy.NumpyTemporalDetector.push_columns": {
+    "parameters": {
+      "columns": {
+        "type": "TickColumns",
+        "description": "调用方已按列算好的一批条件点；空批不改任何跨批状态。"
+      }
+    }
+  },
+  "chronaxis.core.temporal_numpy.NumpyTemporalDetector._advance": {
+    "parameters": {
+      "columns": {
+        "type": "TickColumns",
+        "description": "非空的已校验条件点列。"
+      },
+      "advances": {
+        "type": "tuple[int, ...] | None",
+        "description": "各组的记录周期增量；按实际时间推进时为None。"
+      }
+    }
+  },
+  "chronaxis.core.temporal_numpy.TickColumns": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
   },
   "chronaxis.core.temporal_reference.ReferenceTemporalDetector.push": {
     "summary": "处理一批时间组，保留尚待确认的活动和边沿状态，返回这次新确定的事件。",
@@ -10584,7 +10756,9 @@
         "description": "批量JSON/YAML路径；子计划、模板和inputs的路径以批量文件为基准。jobs在任务启动时加载，template在本调用中展开并编译各独立计划。"
       }
     },
-    "example": "from chronaxis import load_batch_plan\n# 先按批量指南准备batch.yaml和它引用的子计划。\nplan = load_batch_plan(\"batch.yaml\")"
+    "example": "from chronaxis import load_batch_plan\n# 先按批量指南准备batch.yaml和它引用的子计划。\nplan = load_batch_plan(\"batch.yaml\")",
+    "返回": "检查通过的批量计划（BatchPlan），之后不能修改。template写法已展开成各个任务；jobs写法只记下子配置路径，子配置在任务启动时才加载。不读取日志数据。",
+    "副作用": "读取批量配置文件；template写法还会读取模板，需要时读取DBC或列出输入目录。不创建结果目录。"
   },
   "chronaxis.batch.publication.write_batch_report": {
     "异常": "report 类型错误抛 TypeError；平台接口缺失或实际文件系统不支持不覆盖发布时抛 NotImplementedError。已有目标、写入、关闭或移动错误原样传播；关闭失败不安装报告。报告已发布后另有收尾失败时，异常的 published_report_path 指向实际报告；不删除已完成任务的结果。"
@@ -10603,6 +10777,26 @@
   },
   "chronaxis.core.conditional_time_reduction_reference.ReferenceConditionalTimeReduction.finish": {
     "异常": "mean首遍RuntimeError、次遍分母不符ValueError；\n    配置/分配错误传播，数值故障保留None和质量。\n\n本函数直接报告的具体错误：\n\n- `RuntimeError`：条件时间均值首遍只收事实，不能生成数值。\n- `ValueError`：条件均值次遍选择时长与全窗分母不同。"
+  },
+  "chronaxis.core.conditional_time_reduction_reference.ReferenceConditionalTimeReduction.push_totals": {
+    "parameters": {
+      "value_duration_ns": {
+        "type": "int",
+        "description": "本批数值有效的时长合计，原生非负int，单位纳秒。"
+      },
+      "selected_duration_ns": {
+        "type": "int",
+        "description": "本批计入统计的已选时长合计，原生非负int，单位纳秒；不能大于value_duration_ns。"
+      },
+      "terms": {
+        "type": "int",
+        "description": "本批有效正区间的个数，非负。"
+      },
+      "candidate": {
+        "type": "int | float | None",
+        "description": "本批的极值候选；只有min_time、max_time可给，须是本批候选中按原顺序最先达到极值的那一个，本批没有候选时为None。"
+      }
+    }
   },
   "chronaxis.core.declarations.DeclaredSource.__post_init__": {
     "异常": "TypeError/ValueError/TimeOverflowError为配置错误。\n\n本函数直接报告的具体错误：\n\n- `TypeError`：声明来源需要TimebaseSpec。"
@@ -10903,20 +11097,48 @@
     "example": "# 在手册首页所在的目录运行；该目录直接包含examples。\nfrom chronaxis import load_analysis_plan, validate_analysis_plan\nplan = load_analysis_plan(\"examples/analysis.yaml\")\nreport = validate_analysis_plan(plan)\nprint(report.valid, report.execution_ready)",
     "parameters": {
       "plan": "提供已校验的AnalysisPlan，通过load_analysis_plan(\"analysis.yaml\")取得，或用AnalysisPlan.from_dict(config)从Python字典建立；这里不接收YAML文件名字符串。"
-    }
+    },
+    "返回": "检查报告（ValidationReport）。配置合法且用到的功能都已支持时，valid为True、errors为空。warnings列出只能在运行时核实的事项，例如实际字段是否存在、观测范围和单位；capability_status记录各项功能的支持情况。execution_ready表示按静态检查能否执行，不代表已经读过输入，也不保证运行时内存够用。",
+    "副作用": "不读取输入。CSV、BLF、DBC的实际内容、实际字段和测量的物理含义都不在这里核实。"
   },
   "chronaxis.presets.resolve_preset_roles": {
     "异常": "PlanValidationError为类型、重复别名、未知角色、缺项、候选歧义或契约冲突。\n\n- PlanValidationError：需要PresetSpec与SignalDefinition tuple。\n- PlanValidationError：signal别名重复。\n- PlanValidationError：threshold_excursion必须显式指定signal角色。",
     "parameters": {
       "spec": "提供PresetSpec预设声明，可用PresetSpec.from_dict({...})从必填name、preset_type、parameters，以及可选version、role_bindings的Python字典建立；完整可运行调用见预设API示例。",
       "signals": "提供本计划的SignalDefinition元组，例如tuple(item.definition for item in plan.signals)，其中plan由load_analysis_plan取得；角色引用这些定义的name，不直接填CSV列名。"
-    }
+    },
+    "返回": "各角色实际绑定到的信号（RoleBinding）组成的元组。每项记下原信号定义和找到它的方式：explicit表示由role_bindings显式指定，semantic_unique表示按语义标识找到了唯一合格的信号。"
   },
   "chronaxis.presets.build_preset": {
     "异常": "PlanValidationError为参数/角色契约、模式编码范围及生成ID与信号冲突。\n\n- PlanValidationError：模式编码超出已声明dtype/valid_range。",
     "parameters": {
       "spec": "提供PresetSpec预设声明，可用PresetSpec.from_dict({...})从必填name、preset_type、parameters，以及可选version、role_bindings的Python字典建立；完整可运行调用见预设API示例。",
       "signals": "提供本计划的SignalDefinition元组，例如tuple(item.definition for item in plan.signals)，其中plan由load_analysis_plan取得；角色引用这些定义的name，不直接填CSV列名。"
+    },
+    "返回": "预设展开后的配置片段（PlanFragment）：按请求生成的功率、能量、安时计算，报警规则，阈值迟滞与逐段时长，或请求响应配对。用它的to_dict()得到对应的配置字典。"
+  },
+  "chronaxis.presets._condition_parameter": {
+    "parameters": {
+      "spec": {
+        "type": "PresetSpec",
+        "description": "版本2预设；用其role_bindings核对条件与角色只写一个。"
+      },
+      "raw": {
+        "type": "dict",
+        "description": "已检查键的参数对象。"
+      },
+      "key": {
+        "type": "str",
+        "description": "参数名：alarm_condition、request_condition或response_condition。"
+      },
+      "role": {
+        "type": "str",
+        "description": "该条件代替的布尔角色名。"
+      },
+      "path": {
+        "type": "str",
+        "description": "参数对象的诊断位置。"
+      }
     }
   },
   "chronaxis.results.artifact_exports.ArtifactExportStore.next_path": {
@@ -10980,7 +11202,9 @@
     "异常": "TypeError: 布尔或未支持的类型。\n    ValueError: 空文本或非法文本、非有限值或超过4096位有效数字。\n\n本函数直接报告的具体错误：\n\n- `TypeError`：布尔值不能表示时间。\n- `ValueError`：时间必须为有限数值。\n- `ValueError`：时间超过4096位有效数字限制。\n- `ValueError`：非法十进制时间文本。\n- `TypeError`：时间仅接受整数、十进制文本、Decimal或float。"
   },
   "chronaxis.timebase.conversion.time_deltas_reference": {
-    "异常": "TypeError/ValueError: 非整数或来源内时间回退。\n    TimeOverflowError: 输入或跨度超界，即使两端各自合法。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：时间序列必须非递减。"
+    "异常": "TypeError/ValueError: 非整数或来源内时间回退。\n    TimeOverflowError: 输入或跨度超界，即使两端各自合法。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：时间序列必须非递减。",
+    "返回": "相邻两个时间之差组成的元组（整数纳秒，都不小于0），长度比输入少1；输入少于两个时返回空元组。",
+    "副作用": "无。不修改输入，不排序或去重，也不调用NumPy实现。"
   },
   "chronaxis.timebase.numpy_ops._require_time_array": {
     "异常": "TypeError: 非ndarray、MaskedArray或dtype不为原生int64。\n    ValueError: 不是一维列数组。\n\n本函数直接报告的具体错误：\n\n- `TypeError`：时间数组必须为无MaskedArray掩码、dtype=int64的ndarray。\n- `ValueError`：时间数组形状必须为(N,)。"
@@ -11694,7 +11918,8 @@
       "coverage_status": {
         "description": "对明确配置的覆盖门槛给出的结论；独立于数值本身的complete/partial/indeterminate状态。",
         "type": "str | None"
-      }
+      },
+      "coverage": "部分有效或有效数据不足时的有效覆盖率，0—1；其余为None。"
     }
   },
   "chronaxis.execution.record_integral.RecordIntegral.__init__": {
@@ -12570,7 +12795,8 @@
       "reason": {
         "type": "str",
         "description": "说明数值完整、部分可用或不能确定的具体原因；与status一起读取，不能只看数值。"
-      }
+      },
+      "coverage": "部分有效或有效数据不足时的有效覆盖率，0—1；其余为None。"
     }
   },
   "chronaxis.execution.record_time_calculation.RecordTimeCalculation.__init__": {
@@ -13041,7 +13267,8 @@
         "description": "说明数值完整、部分可用或不能确定的具体原因；与status一起读取，不能只看数值。"
       },
       "sequence": "本次结果流的非负生成序号，各结果类型共用计数。单表可缺号、可按业务键重排；activity计算表实际顺序为3、1。跨表关联使用event_id/segment_id等实例标识及parent_id，不用此序号。",
-      "operation": "记录产生此行的计算操作，如integral、sample_mean、duration或逐消息legacy_sum；由对应计算配置生成，select通过选择结果表返回。"
+      "operation": "记录产生此行的计算操作，如integral、sample_mean、duration或逐消息legacy_sum；由对应计算配置生成，select通过选择结果表返回。",
+      "coverage": "有效覆盖率，0—1：条件已知且数值有效的时长占统计范围的比例。只在原因为partial_coverage（仅统计有效部分）或insufficient_coverage（有效数据不足）时给出，其余为None；只说明差多少，不改变状态。只能按名称传入。"
     }
   },
   "chronaxis.results.summary.SummaryCoverageCalculationRow": {
@@ -13610,6 +13837,14 @@
       }
     }
   },
+  "chronaxis.execution.record_sequences.RecordSequences.wake": {
+    "parameters": {
+      "time_ns": {
+        "type": "int",
+        "description": "一个真实时间组的时间，纳秒；调用方须已确认逐组处理在这一组会收到所需规则的条件点。"
+      }
+    }
+  },
   "chronaxis.execution.record_session_calculations.RecordSessionCalculations._emit_selection": {
     "parameters": {
       "parent": {
@@ -13686,6 +13921,30 @@
       }
     }
   },
+  "chronaxis.execution.record_time_calculation.RecordTimeCalculation._accept_columns": {
+    "parameters": {
+      "moments": {
+        "type": "numpy.ndarray",
+        "description": "本批各点的时间，int64纳秒，至少两点，已接上上一批留下的左端点。"
+      },
+      "value": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]",
+        "description": "数值的五个等长数组(valid, quality, values, has_deadline, deadlines)，与moments逐行对应。"
+      },
+      "condition": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray] | None",
+        "description": "条件的同形五个数组，values为bool数组；没有条件时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.record_time_calculation.RecordTimeCalculation._accept_columns.prepare": {
+    "parameters": {
+      "columns": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]",
+        "description": "一组五个数组(valid, quality, values, has_deadline, deadlines)，数值或条件都用这个形状。"
+      }
+    }
+  },
   "chronaxis.execution.record_value_history.RecordValueHistory.append": {
     "parameters": {
       "condition": {
@@ -13699,6 +13958,70 @@
       "row": {
         "type": "tuple[int, ScalarValue, int | None]",
         "description": "当前计算点的实际纳秒时刻、值以及实际有效截止；必须按递增时刻提交。"
+      }
+    }
+  },
+  "chronaxis.execution.record_value_history.RecordValueHistory.append_columns": {
+    "parameters": {
+      "times": {
+        "type": "numpy.ndarray",
+        "description": "本批各点的时间，严格递增的int64数组，且晚于已有末点。"
+      },
+      "value": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]",
+        "description": "数值的五个等长数组(valid, quality, values, has_deadline, deadlines)；quality在有效处为0，截止已并入各点之后、下一点之前的失效通知。"
+      },
+      "last": {
+        "type": "tuple",
+        "description": "本批最后一点的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止[, 真实更新])；留在内存，之后的expire_at照常作用于它。"
+      },
+      "condition": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray] | None",
+        "description": "条件的同形五个数组，values为bool；须与构造时的条件开关一致，没有条件时为None。"
+      },
+      "updates": {
+        "type": "numpy.ndarray | None",
+        "description": "各点“是否真实更新”的bool数组；须与构造时的样本更新开关一致，不记时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.record_value_history.RecordValueHistory.column_blocks": {
+    "parameters": {
+      "start_ns": {
+        "type": "int",
+        "description": "范围的实际起点，纳秒。"
+      },
+      "end_ns": {
+        "type": "int",
+        "description": "范围的实际终点，纳秒。"
+      }
+    }
+  },
+  "chronaxis.execution.record_value_history.RecordValueHistory._blocks": {
+    "parameters": {
+      "first": {
+        "type": "int",
+        "description": "首条记录的下标（含）。"
+      },
+      "last": {
+        "type": "int",
+        "description": "末条记录的下标（含）。"
+      },
+      "limit": {
+        "type": "int",
+        "description": "每块最多的记录数。"
+      }
+    }
+  },
+  "chronaxis.execution.record_value_history.RecordValueHistory._blocks.single": {
+    "parameters": {
+      "scalar": {
+        "type": "ScalarValue",
+        "description": "留在内存的末点的一个标量：数值或条件各调用一次。"
+      },
+      "deadline": {
+        "type": "int | None",
+        "description": "这个标量的截止；没有时为None。"
       }
     }
   },
@@ -14615,7 +14938,8 @@
       "path": "标识配置中的出错字段，例如$.signals[0].unit；由校验器根据实际声明位置生成。",
       "message": "解释该字段违反的要求，例如需要正整数；用于面向用户的错误正文，不应包含完整私有输入数据。",
       "code": "提供机器可识别的错误类别，默认invalid_config表示无效配置；读取异常时用code分类，不依赖中文message匹配。"
-    }
+    },
+    "返回": "不返回值。异常的文字说明包含出错的配置位置和原因。通常由程序在检查配置时创建，使用时只需捕获。"
   },
   "chronaxis.configuration.imports._reject": {
     "parameters": {
@@ -14762,19 +15086,19 @@
     }
   },
   "chronaxis.results.result.AnalysisResult.iter_events": {
-    "返回": "可关闭迭代器，逐行产生SummaryEventRow；使用try/finally关闭游标；外层AnalysisResult可用with管理，游标本身不支持with。",
+    "返回": "逐行给出事件（SummaryEventRow）的迭代器，不会一次把全部行读进内存。没读完就停止时，调用迭代器的close()释放它，可以写在try/finally里；迭代器本身不能用于with语句，with管理的是外层的AnalysisResult。",
     "异常": "ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取游标。BudgetExceededError：无法为游标保留预算。OSError：创建或迭代期间读取暂存文件失败。ResultFormatError：迭代时发现行格式、类型或长度不合法。先关闭游标；不要将读取失败当成空结果。"
   },
   "chronaxis.results.result.AnalysisResult.iter_sequences": {
-    "返回": "可关闭迭代器，逐行产生SummarySequenceRow；使用try/finally关闭游标；外层AnalysisResult可用with管理，游标本身不支持with。",
+    "返回": "逐行给出请求与响应配对结果（SummarySequenceRow）的迭代器；没有配置sequences时为空。没读完就停止时，调用迭代器的close()释放它，可以写在try/finally里；迭代器本身不能用于with语句，with管理的是外层的AnalysisResult。",
     "异常": "ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取游标。BudgetExceededError：无法为游标保留预算。OSError：创建或迭代期间读取暂存文件失败。ResultFormatError：迭代时发现行格式、类型或长度不合法。先关闭游标；不要将读取失败当成空结果。"
   },
   "chronaxis.results.result.AnalysisResult.iter_segments": {
-    "返回": "可关闭迭代器，逐行产生SummarySegmentRow；使用try/finally关闭游标；外层AnalysisResult可用with管理，游标本身不支持with。",
+    "返回": "逐行给出窗口片段（SummarySegmentRow）的迭代器，每行带它所属的全部事件编号。没读完就停止时，调用迭代器的close()释放它，可以写在try/finally里；迭代器本身不能用于with语句，with管理的是外层的AnalysisResult。",
     "异常": "ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取游标。BudgetExceededError：无法为游标保留预算。OSError：创建或迭代期间读取暂存文件失败。ResultFormatError：迭代时发现行格式、类型或长度不合法。先关闭游标；不要将读取失败当成空结果。"
   },
   "chronaxis.results.result.AnalysisResult.iter_input_trace": {
-    "返回": "逐行产生SummaryInputRow的可关闭游标。",
+    "返回": "逐行给出输入追溯记录（SummaryInputRow）的迭代器，每行是本次分析用到的一条输入记录。只有设置了diagnostics.trace时才生成；否则调用时报AnalysisError。没读完就停止时，调用迭代器的close()释放它。",
     "异常": "ResultClosedError：结果已关闭。AnalysisError：本次未生成输入追溯，需配置diagnostics.trace后重新运行。迭代期间可能传播ResultFormatError、BudgetExceededError和OSError。"
   },
   "chronaxis.configuration.initialization.lambda@21": {
@@ -14798,7 +15122,8 @@
     "result": "返回时间与排序序号二元组，确定缓存归并顺序。"
   },
   "chronaxis.results.result.AnalysisResult.iter_selections": {
-    "异常": "ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取游标。BudgetExceededError：无法为游标保留预算。OSError：创建或迭代期间读取暂存文件失败。ResultFormatError：迭代时发现行格式、类型或长度不合法。先关闭游标；不要将读取失败当成空结果。"
+    "异常": "ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取游标。BudgetExceededError：无法为游标保留预算。OSError：创建或迭代期间读取暂存文件失败。ResultFormatError：迭代时发现行格式、类型或长度不合法。先关闭游标；不要将读取失败当成空结果。",
+    "返回": "逐行给出select计算选中的样本（SummarySelectionRow）的迭代器；没有配置select计算时为空。"
   },
   "chronaxis.results.result.AnalysisResult": {
     "summary": "一次成功分析的结果对象。通常由AnalysisRunner.run返回；通过iter_*逐行读取，通过write发布，通过close或with释放资源。内部构造参数用于接管暂存，不建议业务调用者手工构造。"
@@ -14806,8 +15131,8 @@
   "chronaxis.planning.plan.load_analysis_plan": {
     "example": "# 在手册首页所在的目录运行；该目录直接包含examples。\nfrom chronaxis import load_analysis_plan\nplan = load_analysis_plan(\"examples/analysis.yaml\")",
     "summary": "加载JSON/YAML及显式公共定义，应用受限覆盖并编译分析计划。目录输入会展开文件名；信号缺省类型、单位或枚举映射时按需读取DBC，不扫描业务报文。",
-    "返回": "AnalysisPlan：已检查并编译的计划。加载主配置与显式公共定义，按声明展开文件集合，必要时读取DBC元数据；不读取业务报文或CSV记录。",
-    "副作用": "打开指定配置及公共定义文件，按需求读取DBC或枚举目录；句柄在正常或异常返回前关闭，不创建结果文件。",
+    "返回": "检查通过的分析计划（AnalysisPlan）。读取的是配置文件本身和它imports的公共定义文件；目录形式的输入会展开成文件清单；信号省略类型、单位或取值表时会读取DBC里的定义。不读取日志报文或CSV记录。",
+    "副作用": "打开配置文件和它引用的公共定义文件；需要时读取DBC或列出输入目录里的文件名。所有文件在函数返回（包括出错返回）前关闭，不创建任何文件。",
     "parameters": {
       "extensions": {
         "type": "ExtensionRegistry | None",
@@ -14819,7 +15144,9 @@
     "example": "# 在手册首页所在的目录运行；该目录直接包含examples。\nfrom chronaxis import load_analysis_plan, explain_analysis_plan\nplan = load_analysis_plan(\"examples/analysis.yaml\")\nprint(explain_analysis_plan(plan))",
     "parameters": {
       "plan": "提供已校验的AnalysisPlan，通过load_analysis_plan(\"analysis.yaml\")取得，或用AnalysisPlan.from_dict(config)从Python字典建立；这里不接收YAML文件名字符串。"
-    }
+    },
+    "返回": "说明报告（ExplainReport）：包括与validate_analysis_plan相同的检查限制、各计算依赖的信号和节点、各信号要保留的历史时长（history_ns）和内存预算（budget）。报告分别标出已有数组实现的节点和尚未接入数组实现的节点，不能把整份计划都当作按数组执行。",
+    "副作用": "不运行分析，不读取数据，也不测量内存。"
   },
   "chronaxis.legacy.records.LegacyCANField": {
     "fields": {
@@ -14848,6 +15175,42 @@
     "fields": {
       "definition": "当前信号的SignalDefinition；valid_for_ns可暂为None以等待DBC周期，不能以未解析定义执行状态计算。",
       "metadata": "只读业务元数据，不把自由键当作周期、有效期或帧型配置。"
+    }
+  },
+  "chronaxis.planning.models.interval_linear": {
+    "parameters": {
+      "root": {
+        "type": "ExprNode",
+        "description": "已编译的逐消息表达式根。"
+      },
+      "name": {
+        "type": "str",
+        "description": "写actual的时长参数名；判断表达式是否等于“其余部分×该参数”。"
+      }
+    }
+  },
+  "chronaxis.planning.models.interval_linear.holds": {
+    "parameters": {
+      "node": {
+        "type": "ExprNode",
+        "description": "要检查的表达式子树；判断其中是否含该时长参数。"
+      }
+    }
+  },
+  "chronaxis.planning.models.interval_linear.count": {
+    "parameters": {
+      "node": {
+        "type": "ExprNode",
+        "description": "要统计的表达式子树；返回该时长参数出现的次数。"
+      }
+    }
+  },
+  "chronaxis.planning.models.interval_linear.linear": {
+    "parameters": {
+      "node": {
+        "type": "ExprNode",
+        "description": "要检查的表达式子树；判断它是否等于“不含参数的部分×该参数”。"
+      }
     }
   },
   "chronaxis.results.can_metadata.CANFrameFormatNotice": {
@@ -15116,6 +15479,90 @@
       }
     }
   },
+  "chronaxis.execution.raw_signal_groups._FrameIdentity.__init__": {
+    "parameters": {
+      "identity": {
+        "type": "tuple",
+        "description": "(通道, ID, 扩展帧, FD, 远程帧, 错误帧)六项帧身份。"
+      }
+    }
+  },
+  "chronaxis.execution.raw_signal_groups.RawSignalGroups._layout_plan": {
+    "parameters": {
+      "projection": {
+        "type": "CANUpdateProjection",
+        "description": "本次读取的报文投影。"
+      },
+      "identity": {
+        "type": "tuple",
+        "description": "帧身份六元组。"
+      },
+      "keys": {
+        "type": "tuple",
+        "description": "该布局的字段键元组。"
+      },
+      "values": {
+        "type": "dict",
+        "description": "该布局首条报文的解码值字典；只用于构造一条更新，执行与逐条入口相同的身份校验。"
+      },
+      "sequence": {
+        "type": "int",
+        "description": "该布局首条报文的序号。"
+      },
+      "time_ns": {
+        "type": "int",
+        "description": "该布局首条报文的时间，纳秒。"
+      }
+    }
+  },
+  "chronaxis.execution.raw_signal_groups.RawSignalGroups.consume_columns": {
+    "parameters": {
+      "chunk": {
+        "type": "CANColumnChunk",
+        "description": "一批按列存放的报文，行按交付顺序排列。"
+      },
+      "projection": {
+        "type": "CANUpdateProjection",
+        "description": "本次读取的报文投影。"
+      }
+    }
+  },
+  "chronaxis.execution.raw_signal_groups.RawSignalGroups.column_updates": {
+    "parameters": {
+      "chunk": {
+        "type": "CANColumnChunk",
+        "description": "一批按列存放的报文，行按交付顺序排列。"
+      },
+      "projection": {
+        "type": "CANUpdateProjection",
+        "description": "本次读取的报文投影。"
+      }
+    }
+  },
+  "chronaxis.execution.raw_signal_groups.RawSignalGroups._layout_scalars": {
+    "parameters": {
+      "plan": {
+        "type": "tuple",
+        "description": "_layout_plan的结果，每项是(定义, 来源引用, 值列位置或None, 取值方式)。"
+      },
+      "columns": {
+        "type": "tuple",
+        "description": "该布局的值列元组。"
+      },
+      "count": {
+        "type": "int",
+        "description": "该布局在本批的行数。"
+      }
+    }
+  },
+  "chronaxis.execution.raw_signal_groups._FrameIdentity": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
   "chronaxis.legacy.batch_worker._parse_selected": {
     "parameters": {
       "processor": {
@@ -15141,7 +15588,10 @@
     }
   },
   "chronaxis.results.manifest.RunMetadata.to_dict": {
-    "返回": "独立JSON兼容dict。默认detailed_diagnostics=False只输出运行摘要及适用的可选摘要；即使模型的signal_bindings/preset_bindings/can_sources非空，也不输出这些详细键。True时展开详细模型，空的可选明细仍按规则省略。两种模式及键示例见[运行清单](../results.md#metadata-output)。"
+    "返回": "可以直接写成JSON的字典。默认（detailed_diagnostics为false）只含运行摘要和适用的可选摘要；即使有信号绑定、预设绑定或CAN来源的详情，也不输出这些键。设为true时展开详细内容，空的可选明细仍然省略。两种情况的键见[运行清单](../results.md#metadata-output)。"
+  },
+  "chronaxis.results.manifest.RunMetadata.estimated_bytes": {
+    "返回": "转换成字典时预计占用的字节数，宁大勿小，用于事先申请内存预算。"
   },
   "chronaxis.planning.plan.AnalysisPlan.from_dict": {
     "parameters": {
@@ -15154,10 +15604,12 @@
         "description": "宿主为版本4分析显式创建的注册表；省略时没有可额外调用的宿主操作。"
       }
     },
-    "处理流程": "检查当前公开配置并展开节点，解析来源和信号；目录声明枚举文件名，缺省CAN元数据从DBC补全。随后检查引用、类型与单位，构造独立计划；不读取业务记录或执行分析。"
+    "处理流程": "检查当前公开配置并展开节点，解析来源和信号；目录声明枚举文件名，缺省CAN元数据从DBC补全。随后检查引用、类型与单位，构造独立计划；不读取业务记录或执行分析。",
+    "返回": "检查通过的分析计划（AnalysisPlan），里面是解析好的来源、信号和各项计算。计划另存一份原始配置（raw_config）和metadata的只读副本，之后修改传入的字典不会影响计划。创建计划时不读取日志或CSV数据。"
   },
   "chronaxis.results.result.AnalysisResult.iter_contributions": {
-    "异常": "ContributionsUnavailableError：outputs.contributions没有请求full，需要修改计划重新运行才有明细。ResultClosedError：结果已关。读取暂存时发生预算、格式或I/O错误会保留异常链；不是输入解码器重新执行。"
+    "异常": "ContributionsUnavailableError：outputs.contributions没有请求full，需要修改计划重新运行才有明细。ResultClosedError：结果已关。读取暂存时发生预算、格式或I/O错误会保留异常链；不是输入解码器重新执行。",
+    "返回": "逐行给出逐报文计算贡献（SummaryContributionRow）的迭代器，被跳过的报文也有一行并写明原因。只有outputs.contributions设为full且配置了message_calculations时才生成这些行；否则调用时报ContributionsUnavailableError。"
   },
   "chronaxis.planning.plan.AnalysisPlan": {
     "fields": {
@@ -15177,13 +15629,24 @@
     },
     "example": "from chronaxis import load_analysis_plan\n\n# 在手册首页所在的目录运行；此文件已定义所需来源、信号和预设。\nplan = load_analysis_plan(\"examples/preset-charge-minimal.yaml\")\nfor preset, bindings in zip(plan.presets, plan.preset_bindings):\n    for binding in bindings:\n        print(preset.id, binding.contract.role,\n              binding.definition.name, binding.resolution)\n# demo_preset mode mode explicit\n# demo_preset current current explicit"
   },
+  "chronaxis.planning.plan.AnalysisPlan.extensions": {
+    "返回": "创建计划时传入的宿主扩展注册（ExtensionRegistry）；创建时没有传入则为None。"
+  },
+  "chronaxis.planning.plan.AnalysisPlan.lookups": {
+    "返回": "配置里lookups声明的全部标定表，每个是一个LookupTablePlan，按声明顺序放在元组里；没有声明时为空元组。"
+  },
   "chronaxis.planning.preset_models.PresetSpec": {
     "fields": {
       "id": "设置本预设实例唯一名称，例如hot；生成规则和计算使用此前缀，须避免与已有节点重名。",
       "preset_type": "选择任务：charge_session分析充电，fault_context提取故障前后文，command_response配对请求响应，threshold_excursion累计阈值报警。各类型的角色和参数见预设指南。",
-      "version": "选择预设模板版本，当前填写字符串\"1\"；不是整数1，也不是顶层config_version。",
       "role_bindings": "将业务角色关联到signals中已定义的分析名，例如{\"signal\": \"temperature\"}。允许角色由preset_type决定；省略角色时须符合语义声明自动查找要求。",
       "parameters": "提供所选预设的业务参数字典，例如阈值预设的unit、enter_threshold、exit_threshold。值来自业务阈值和设备单位；各类型字段不能互相套用，完整选项见预设指南。"
+    }
+  },
+  "chronaxis.planning.preset_models.PresetAggregation": {
+    "fields": {
+      "id": "汇总结果名称，例如charge_energy_total；与其他生成名称和已有节点不能重复。",
+      "calculation": "被汇总的逐段计算名称；汇总按sum求全部段之和，并纳入部分有效的段。"
     }
   },
   "chronaxis.batch.models.BatchJob": {
@@ -15286,6 +15749,214 @@
       "signal": {
         "type": "cantools.database.can.Signal",
         "description": "含choices和conversion的DBC信号；返回解码值到文字映射，浮点编码不截断。"
+      },
+      "readable": {
+        "type": "dict[int, str] | None",
+        "description": "_signal_labels给出的{原始码: 可读文字}；None时用cantools按cp1252读出的原文。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._label_variants": {
+    "parameters": {
+      "label": {
+        "type": "str | cantools.database.namedsignalvalue.NamedSignalValue",
+        "description": "一条取值表文字；按cp1252解析得到，GBK中文可能是乱码，函数尝试还原。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._label_kind": {
+    "parameters": {
+      "label": {
+        "type": "str | cantools.database.namedsignalvalue.NamedSignalValue",
+        "description": "一条取值表文字；判断它是否表示无效、是否以“~”结尾覆盖一段码。"
+      },
+      "readable": {
+        "type": "str | None",
+        "description": "按原始字节还原的可读文字；有时优先参与判断与显示。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._invalid_raw_ranges": {
+    "parameters": {
+      "signal": {
+        "type": "cantools.database.can.Signal",
+        "description": "非IEEE浮点的DBC信号定义；读取它的取值表与位长求无效原始码区间。"
+      },
+      "readable": {
+        "type": "dict[int, str] | None",
+        "description": "_signal_labels给出的{原始码: 可读文字}；None时用cantools按cp1252读出的原文。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._decoded_interval": {
+    "parameters": {
+      "signal": {
+        "type": "cantools.database.can.Signal",
+        "description": "DBC信号定义；用它自身的换算把原始码区间两端变成解码值。"
+      },
+      "first": {
+        "type": "int",
+        "description": "无效原始码区间的起始码（含）。"
+      },
+      "last": {
+        "type": "int",
+        "description": "无效原始码区间的结束码（含），不小于起始码。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._raw_text": {
+    "parameters": {
+      "first": {
+        "type": "int",
+        "description": "诊断中这一段原始码的起始码。"
+      },
+      "last": {
+        "type": "int",
+        "description": "诊断中这一段原始码的结束码；与起始码相同时只显示一个码。"
+      },
+      "label": {
+        "type": "str",
+        "description": "这一段在取值表中的文字（已还原），显示在括号中。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults.DBCDefaults._checked_signals": {
+    "parameters": {
+      "config": {
+        "type": "LegacyCANSpec | CANTextSpec",
+        "description": "当前原始报文来源规格，提供核对无效值所用的DBC路径。"
+      },
+      "field": {
+        "type": "CANReferenceTemplate",
+        "description": "信号定位；按它取出同ID的全部候选信号定义。"
+      },
+      "path": {
+        "type": "str",
+        "description": "信号声明的字段路径；DBC无法读取时报错指向这里。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults.DBCDefaults.dbc_invalid": {
+    "parameters": {
+      "raw": {
+        "type": "dict",
+        "description": "已补全的一条信号声明；读取可选的dbc_invalid（auto或ignore）。"
+      },
+      "config": {
+        "type": "LegacyCANSpec | CANTextSpec",
+        "description": "当前原始报文来源规格，提供取值表所在的DBC路径。"
+      },
+      "field": {
+        "type": "CANReferenceTemplate",
+        "description": "信号定位；同ID有多份定义时逐份识别并要求结果一致。"
+      },
+      "path": {
+        "type": "str",
+        "description": "信号声明的字段路径；dbc_invalid取值错误或多份定义不一致时报错指向这里。"
+      }
+    }
+  },
+  "chronaxis.core.normalize_numpy._in_range": {
+    "parameters": {
+      "raw": {
+        "type": "numpy.ndarray",
+        "description": "一维int64、uint64或float64原值列，形状(N,)，不修改。"
+      },
+      "low": {
+        "type": "int | float",
+        "description": "无效闭区间下界，由与解码相同的换算求得。"
+      },
+      "high": {
+        "type": "int | float",
+        "description": "无效闭区间上界，不小于下界。"
+      }
+    }
+  },
+  "chronaxis.planning.reports.dbc_invalid_messages": {
+    "parameters": {
+      "plan": {
+        "type": "AnalysisPlan",
+        "description": "已编译的分析计划；只读其中冻结的无效码识别结果，不重新读取DBC或日志。"
+      }
+    }
+  },
+  "chronaxis.fast.compute._is_invalid": {
+    "parameters": {
+      "value": {
+        "type": "int | float",
+        "description": "本帧该信号的DBC解码值；不是数值时不判定。"
+      },
+      "values": {
+        "type": "tuple[int | float, ...]",
+        "description": "明示无效值，按类型与值精确比较。"
+      },
+      "ranges": {
+        "type": "tuple[tuple[int | float, int | float], ...]",
+        "description": "DBC取值表无效区间，额外换算前的闭区间。"
+      },
+      "bounds": {
+        "type": "list[int | float] | None",
+        "description": "valid_range的两端，额外换算后比较；None表示没有声明。"
+      },
+      "scale": {
+        "type": "int | float",
+        "description": "信号的额外换算倍率，只用于valid_range比较。"
+      },
+      "offset": {
+        "type": "int | float",
+        "description": "信号的额外换算偏移，只用于valid_range比较。"
+      }
+    }
+  },
+  "chronaxis.fast.compute._Metric._invalid": {
+    "parameters": {
+      "decoded": {
+        "type": "dict[str, int | float]",
+        "description": "本帧按DBC信号名索引的解码值；逐个检查已声明无效判定的输入。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._raw_limits": {
+    "parameters": {
+      "signal": {
+        "type": "cantools.database.can.Signal",
+        "description": "DBC信号定义；按位长与有无符号求原始整数码可取的上下限。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._scaled": {
+    "parameters": {
+      "signal": {
+        "type": "cantools.database.can.Signal",
+        "description": "DBC信号定义；用它自身的倍率、偏移和数值类型换算原始码。"
+      },
+      "raw": {
+        "type": "int",
+        "description": "取值表或配置中的原始整数码。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._nearest": {
+    "parameters": {
+      "value": {
+        "type": "int | float",
+        "description": "invalid_values中的一个数值项；按信号换算反推最接近的原始码。"
+      },
+      "signal": {
+        "type": "cantools.database.can.Signal",
+        "description": "非IEEE浮点的DBC信号定义；倍率为0时无法反推，返回(None, None)。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._unreachable": {
+    "parameters": {
+      "value": {
+        "type": "int | float",
+        "description": "invalid_values中的一个数值项（不含布尔值）；检查它能否由解码得到。"
+      },
+      "signals": {
+        "type": "list[cantools.database.can.Signal]",
+        "description": "同一定位的全部候选DBC信号定义（经典/FD等）；任一定义能解码得到即视为可命中。"
       }
     }
   },
@@ -15308,6 +15979,46 @@
         "description": "原声明字段路径，失败用它定位配置。"
       },
       "need_code": "为真时读取枚举原始整数字段的有无符号信息。"
+    }
+  },
+  "chronaxis.planning.dbc_defaults.DBCDefaults._signals": {
+    "parameters": {
+      "config": {
+        "type": "LegacyCANSpec | CANTextSpec",
+        "description": "当前原始报文来源规格，提供DBC路径；同一路径在本次编译只加载一次。"
+      },
+      "field": {
+        "type": "CANReferenceTemplate",
+        "description": "信号定位，含报文ID、DBC信号名与可选帧型限制；用于从候选报文中取出信号定义。"
+      },
+      "path": {
+        "type": "str",
+        "description": "信号声明的字段路径；该DBC此前加载失败时用它报告阻塞位置。"
+      },
+      "readable": {
+        "type": "bool",
+        "description": "True时同时返回各候选信号的取值表可读文字。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults.DBCDefaults.invalid_values": {
+    "parameters": {
+      "raw": {
+        "type": "dict",
+        "description": "已补全的一条信号声明；读取其中的invalid_values与invalid_raw_codes列表。"
+      },
+      "config": {
+        "type": "LegacyCANSpec | CANTextSpec",
+        "description": "当前原始报文来源规格，提供换算与核对所用的DBC路径。"
+      },
+      "field": {
+        "type": "CANReferenceTemplate",
+        "description": "信号定位；按它找到同ID的全部候选信号定义后逐一换算。"
+      },
+      "path": {
+        "type": "str",
+        "description": "信号声明的字段路径；报错位置写成其下的invalid_values[i]或invalid_raw_codes[i]。"
+      }
     }
   },
   "chronaxis.planning.input_defaults.source_defaults": {
@@ -15580,12 +16291,29 @@
   "chronaxis.timebase.conversion.parse_datetime_ns": {
     "parameters": {
       "source_timezone": "为没有时区偏移的日期指定时区对象；如from datetime import timezone后传timezone.utc，或timezone(timedelta(hours=8))。必须是tzinfo实例，不能传YAML用的字符串。日期已有偏移时以日期为准；None且日期无偏移会报错。"
-    }
+    },
+    "返回": "换算结果（TimeConversion）：UTC纪元起的整数纳秒、是否发生舍入，以及实际采用的时区——文本里带偏移时用文本的偏移，否则用source_timezone。不会使用本机的时区设置。",
+    "副作用": "无。不读取系统时区，不加载时区数据库，也不访问文件。"
+  },
+  "chronaxis.timebase.conversion.checked_add_ns": {
+    "返回": "相加后的整数纳秒时间。相加成功只说明结果仍在int64范围内，不说明两个来源的时间已经对齐。"
+  },
+  "chronaxis.timebase.conversion.convert_time": {
+    "返回": "换算结果（TimeConversion）：整数纳秒值、原输入与单位，以及两项提示——是否为凑成整纳秒做了舍入，输入的浮点数本身是否已经不够精确。",
+    "副作用": "无。不修改输入，也不改变Decimal的全局设置或任何时间基准。"
+  },
+  "chronaxis.timebase.conversion.parse_duration": {
+    "返回": "换算结果（TimeConversion）：整数纳秒表示的时长，并保留原来带单位的文本。"
+  },
+  "chronaxis.timebase.conversion.shift_times_reference": {
+    "返回": "每个时间加上偏移后的整数纳秒，按输入顺序组成元组；输入为空时返回空元组。",
+    "副作用": "无。不修改输入，也不调用NumPy实现。"
   },
   "chronaxis.sources.text_can_spec.CANTextSpec": {
     "fields": {
       "input_check": "auto按任务所需的时间序列检查；full要求完整来源顺序。普通ASC/混合来源的auto只核所需通道/ID顺序，全部已解析帧在同次读取中用于来源最早/最晚范围；原帧导出仍要求完整顺序。不是解码范围或输出开关。",
-      "file_merge": "控制本来源文件记录的组合顺序。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。默认concatenate，与进程数独立。"
+      "file_merge": "控制本来源文件记录的组合顺序。auto在运行开始时按文件头选择：BLF各文件不交叠按顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可比较时按时间归并。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。配置省略时为auto；直接构造本对象时默认concatenate。与进程数独立。",
+      "file_merge_notes": "auto选择与ASC分卷对齐的说明，由运行开始的选择步骤写入，供运行清单显示；不参与对象比较。"
     }
   },
   "chronaxis.results.analysis_outcome.RuleOutcome": {
@@ -15603,7 +16331,8 @@
       "complete": "计算结果中status为complete的行数，不是数值总和。",
       "partial": "计算结果中status为partial的行数；这些行的value只代表已知部分。",
       "indeterminate": "计算结果中status为indeterminate的行数；不能把空值当作0。",
-      "no_observation": "计算结果中reason为no_observation的行数，是上述状态计数的子集，不能再与它们相加。"
+      "no_observation": "计算结果中reason为no_observation的行数，是上述状态计数的子集，不能再与它们相加。",
+      "lowest_coverage": "本次全部带有效覆盖率的计算结果中最低的一项，0—1；没有这类结果时为None，清单中也不写。"
     }
   },
   "chronaxis.can_dependencies.CANDependencyError": {
@@ -15623,6 +16352,10 @@
       "reason": {
         "type": "str | None",
         "description": "该计算行的实际原因；no_observation或no_evaluations额外计入无观测行数，其余原因不增加该项。"
+      },
+      "coverage": {
+        "type": "float | None",
+        "description": "该行的有效覆盖率；不为None时更新全部结果中的最低值。"
       }
     }
   },
@@ -15884,6 +16617,14 @@
       }
     }
   },
+  "chronaxis.results.readable_format.percent_text": {
+    "parameters": {
+      "ratio": {
+        "type": "float",
+        "description": "0—1的比例；写成百分数并向下截到两位小数。"
+      }
+    }
+  },
   "chronaxis.batch.process_transport.job_packet": {
     "parameters": {
       "job": {
@@ -15979,7 +16720,8 @@
         "type": "Iterable[dict]",
         "description": "可选阻断说明序列，每项是含path和reason的字典；默认空元组。"
       }
-    }
+    },
+    "返回": "只有一项错误、也没有被阻断的检查时，直接返回这一项；否则返回一个汇总的PlanValidationError，它的diagnostics列出全部错误，blocked_checks列出因前面的错误而没有执行的检查。"
   },
   "chronaxis.planning.diagnostic_collection.schema_validator": {
     "parameters": {
@@ -16157,7 +16899,13 @@
     "summary": "保存配置字段路径、原因和可选原文定位。diagnostics提供全部独立错误，单错也为一项；blocked_checks列出因上游声明无效而尚未执行的检查，其元素含path和reason，不是额外确认错误。"
   },
   "chronaxis.planning.checks.PlanValidationError.to_dict": {
-    "返回": "当前单项的原生dict；聚合异常的本方法只描述第一项。获取全部诊断时使用[item.to_dict() for item in error.diagnostics]。"
+    "返回": "当前这一项错误的字典：错误代码、来源文件、配置位置、说明、行号、列号、所属对象名、出错值和修正提示。一个异常汇总了多项错误时，这里只描述第一项；要得到全部，用[item.to_dict() for item in error.diagnostics]。"
+  },
+  "chronaxis.planning.checks.PlanValidationError.refresh_text": {
+    "返回": "不返回值。按当前的定位信息重新生成异常的文字说明。"
+  },
+  "chronaxis.planning.checks.PlanValidationError.diagnostics": {
+    "返回": "各项错误组成的元组；只有一项错误时，元组里就是这个异常本身。"
   },
   "chronaxis.results.publication.output_root": {
     "parameters": {
@@ -16970,6 +17718,38 @@
       }
     }
   },
+  "chronaxis.execution.record_rule_timeline.RecordRuleTimeline.seal_columns": {
+    "parameters": {
+      "end_ns": {
+        "type": "int",
+        "description": "必要来源的联合末端，纳秒；检测上界收到这里。"
+      }
+    }
+  },
+  "chronaxis.execution.record_rule_timeline.RecordRuleTimeline.push_columns": {
+    "parameters": {
+      "columns": {
+        "type": "TickColumns",
+        "description": "一批按列算好的条件点；内容与次序须与逐组处理生成的条件点相同。"
+      },
+      "maximum_events": {
+        "type": "int",
+        "description": "本批事件数的上界。"
+      },
+      "collector": {
+        "type": "list | None",
+        "description": "None时事件立即交给本规则的事件消费者；为list时只按原顺序追加到其中，稍后由调用方调用deliver交付。"
+      }
+    }
+  },
+  "chronaxis.execution.record_rule_timeline.RecordRuleTimeline.deliver": {
+    "parameters": {
+      "event": {
+        "type": "Event",
+        "description": "先前由push_columns收集起来的、本规则检测出的事件。"
+      }
+    }
+  },
   "chronaxis.execution.record_session_calculations.RecordSessionCalculations._append_aggregate_input": {
     "parameters": {
       "row": {
@@ -17296,8 +18076,14 @@
   },
   "chronaxis.results.result.AnalysisResult.iter_aggregations": {
     "summary": "在结果打开期间，逐组读取本次请求的统计值、群组身份及候选参与和排除计数。",
-    "返回": "可关闭的独立迭代器，逐行给出 SummaryAggregationRow。未配置聚合时为空。读取中止可关闭迭代器或所属结果。",
+    "返回": "逐行给出结果汇总（SummaryAggregationRow）的迭代器，每组一行；没有配置aggregations时为空。没读完就停止时，关闭迭代器或所属的结果对象。",
     "异常": "ResultClosedError 表示所属结果已关闭或正在清理。预算不足、暂存读取失败及行格式损坏可分别引发 BudgetExceededError、OSError 和 ResultFormatError。"
+  },
+  "chronaxis.results.result.AnalysisResult.run_manifest": {
+    "返回": "当前运行状态的字典副本：分析状态、运行信息、各结果表的行数和资源占用等；不含write写出的文件列表。每次调用得到新的副本，修改它不影响结果对象；结果关闭后仍可调用。"
+  },
+  "chronaxis.results.result.AnalysisResult.contributions_available": {
+    "返回": "True表示可以用iter_contributions读取逐报文贡献，即本次配置了message_calculations且outputs.contributions为full。False表示本次没有生成这些明细，iter_contributions会报错。结果关闭后仍可读取这个属性。"
   },
   "chronaxis.core.affine._validate_affine": {
     "parameters": {
@@ -17372,6 +18158,26 @@
       "input_dtype": {
         "type": "SignalDType",
         "description": "转换前的数值类型；据此区分可保留的整数与须提升的浮点结果。"
+      }
+    }
+  },
+  "chronaxis.core.calculations.coverage_ratio": {
+    "parameters": {
+      "spec": {
+        "type": "CalculationDefinition",
+        "description": "已核对的指标声明；用其请求范围长度作分母。"
+      },
+      "reason": {
+        "type": "str",
+        "description": "classify_calculation_value给出的原因；只有partial_coverage或insufficient_coverage时给出覆盖率。"
+      },
+      "known_duration_ns": {
+        "type": "int",
+        "description": "条件已知的整数纳秒时长。"
+      },
+      "selected_unknown_duration_ns": {
+        "type": "int",
+        "description": "条件成立但数值未知的整数纳秒时长。"
       }
     }
   },
@@ -19303,6 +20109,14 @@
       }
     }
   },
+  "chronaxis.results.summary.row_layout": {
+    "parameters": {
+      "row": {
+        "type": "SummaryCalculationRow | SummaryEventRow | SummarySequenceRow | SummarySegmentRow | SummaryContributionRow | SummaryInputRow | SummarySelectionRow | SummaryAggregationRow",
+        "description": "已登记的结果行；带有效覆盖率的计算行在原字段后追加coverage并使用另一版本号。"
+      }
+    }
+  },
   "chronaxis.core.binding.SignalBindings": {
     "fields": {
       "extensions": {
@@ -19354,6 +20168,22 @@
   "chronaxis.execution.record_scope_calculations.lambda@141": {
     "parameter": "已声明的计算请求。",
     "result": "用calculation_id查询已登记的输入流，按同流分组；键缺失传播KeyError。"
+  },
+  "chronaxis.execution.record_scope_calculations.RecordScopeCalculations.set_horizons": {
+    "parameters": {
+      "horizons": {
+        "type": "dict | None",
+        "description": "{流键: 时间或None}，是各流此刻“已经到达”的最后驱动时刻，不在其中的流仍看历史实际内容；None表示恢复以历史实际内容为准。"
+      }
+    }
+  },
+  "chronaxis.execution.record_scope_calculations.RecordScopeCalculations._reach": {
+    "parameters": {
+      "key": {
+        "type": "Hashable",
+        "description": "流键。"
+      }
+    }
   },
   "chronaxis.planning.diagnostic_collection.lambda@84": {
     "parameter": "候选 schema 分支的分数、子错误数量优先级、分支序号及实际错误清单。",
@@ -19884,6 +20714,74 @@
       }
     }
   },
+  "chronaxis.planning.dbc_defaults.load_dbc_entry": {
+    "parameters": {
+      "path": {
+        "type": "str | Path",
+        "description": "要读取的DBC路径；fast准备期间同一路径只加载一次。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults.readable_label": {
+    "parameters": {
+      "data": {
+        "type": "bytes | None",
+        "description": "一条取值表文字的原始字节；没有时按原文cp1252还原字节。"
+      },
+      "text": {
+        "type": "str",
+        "description": "cantools按cp1252读出的文字；无法还原时原样返回。"
+      },
+      "encoding": {
+        "type": "str | None",
+        "description": "label_encoding对整份DBC判断的编码；None时只按这一条判断。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._decode_label": {
+    "parameters": {
+      "data": {
+        "type": "bytes",
+        "description": "取值表文字的原始字节。"
+      },
+      "encoding": {
+        "type": "str",
+        "description": "utf-8或gbk；gbk只接受全部属于GB2312的结果。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._ideographs": {
+    "parameters": {
+      "text": {
+        "type": "str",
+        "description": "要统计常用汉字个数的文字。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults.label_encoding": {
+    "parameters": {
+      "datas": {
+        "type": "Iterable[bytes]",
+        "description": "一份DBC全部取值表文字的原始字节；只看非ASCII的。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._signal_labels": {
+    "parameters": {
+      "labels": {
+        "type": "dict[tuple[int, str], dict[int, bytes]]",
+        "description": "load_dbc_entry给出的原始文字表，键为(报文原始ID, 信号名)。"
+      },
+      "message": {
+        "type": "cantools.database.can.Message",
+        "description": "信号所在报文，用其ID与帧型求VAL_的报文原始ID。"
+      },
+      "signal": {
+        "type": "cantools.database.can.Signal",
+        "description": "要取可读文字的信号定义。"
+      }
+    }
+  },
   "chronaxis.fast.compute.lambda@124": {
     "parameter": "当前目标帧的 DBC 物理值字典；常量节点不读取它。",
     "result": "返回准备阶段核验过的有限常量。"
@@ -20390,6 +21288,18 @@
       }
     }
   },
+  "chronaxis.fast.session.SessionAccumulator._settle": {
+    "parameters": {
+      "index": {
+        "type": "int",
+        "description": "计算项序号。"
+      },
+      "until_ns": {
+        "type": "int",
+        "description": "挂起帧时长的终点：下一条目标帧或观测结尾的分析纳秒。"
+      }
+    }
+  },
   "chronaxis.fast.session.FilePool.__init__": {
     "parameters": {
       "specs": {
@@ -20643,6 +21553,14 @@
       }
     }
   },
+  "chronaxis.execution.parallel_can_worker.read_columns": {
+    "parameters": {
+      "reader": {
+        "type": "Iterator[DecodedCANRecord]",
+        "description": "逐条解码游标，按原顺序交付解码记录；本函数读一块并直接收成列，不丢弃、回读或重排记录。"
+      }
+    }
+  },
   "chronaxis.execution.csv_reader._CSVResources._pack_estimate": {
     "parameters": {
       "count": {
@@ -20706,6 +21624,34 @@
     },
     "异常": "文件打开、格式识别、解析及关闭错误原样传播。不会读取缓存环境变量、进入 diskcache、修改进程环境或保存数据库副本；调用方负责数据库复用和输入身份检查。",
     "返回": "cantools.database.load 返回的数据库；保留 frame_id_mask=None、prune_choices=False、strict=True 以及该接口的默认排序和其他解析参数。"
+  },
+  "chronaxis.dbc_loading._parse": {
+    "parameters": {
+      "stream": {
+        "type": "io.TextIOBase",
+        "description": "已按格式解码的DBC文本流；交给cantools公开load解析一次。"
+      },
+      "database_format": {
+        "type": "str",
+        "description": "文件后缀给出的格式名，如dbc、sym。"
+      },
+      "cantools": {
+        "type": "types.ModuleType",
+        "description": "调用方已导入的cantools模块。"
+      }
+    }
+  },
+  "chronaxis.dbc_loading.load_dbc_with_labels": {
+    "parameters": {
+      "path": {
+        "type": "str | os.PathLike[str]",
+        "description": "DBC路径；读一次字节，文本解析与load_dbc_file相同，另取VAL_文字原始字节。"
+      },
+      "cantools": {
+        "type": "types.ModuleType",
+        "description": "调用方已导入的cantools模块。"
+      }
+    }
   },
   "chronaxis.execution.csv_reader._expanded_integer_bytes": {
     "parameters": {
@@ -21085,8 +22031,8 @@
         "description": "已求值、换算和检查的当前帧贡献；入选时按原顺序加入总量。"
       },
       "keep": {
-        "type": "bool",
-        "description": "当前帧是否进入所选方向桶；False 仍增加匹配计数，不增加入选数或总量。"
+        "type": "bool | None",
+        "description": "当前帧是否进入所选方向桶；False 仍增加匹配计数，不增加入选数或总量；None 表示本帧有无效输入，不累计、计入排除帧数。"
       }
     }
   },
@@ -21179,6 +22125,18 @@
       "original": {
         "type": "BaseException",
         "description": "推进或取消时最先发生的异常；退款失败只附加说明及实际恢复对象，不替换它。"
+      }
+    }
+  },
+  "chronaxis.execution.temporal_buffer.BudgetedTemporalDetector.push_columns": {
+    "parameters": {
+      "columns": {
+        "type": "TickColumns",
+        "description": "一批按列的条件点。"
+      },
+      "maximum_events": {
+        "type": "int",
+        "description": "调用方按列算出的本批事件数上界，非负；用来申请事件及其标识文本的临时空间。"
       }
     }
   },
@@ -21523,6 +22481,14 @@
       "value": {
         "type": "dict[str, Any]",
         "description": "fast单文件原生声明；需path、dbc、channel及非空metrics，其他键和指令按固定白名单核对。"
+      }
+    }
+  },
+  "chronaxis._control_models.check_fast_spec._finite": {
+    "parameters": {
+      "item": {
+        "type": "object",
+        "description": "fast声明invalid_values中的一项；只有原生int或float且为有限数时为真。"
       }
     }
   },
@@ -21930,11 +22896,43 @@
       }
     }
   },
+  "chronaxis.execution.parallel_can_decode.ParallelCANDecodeRead._hold": {
+    "parameters": {
+      "loaded": {
+        "type": "int",
+        "description": "归并中已取出、尚未交出的行当前所占字节数。"
+      }
+    }
+  },
+  "chronaxis.execution.parallel_can_decode.ParallelCANDecodeRead._column_stream": {
+    "parameters": {
+      "index": {
+        "type": "int",
+        "description": "文件位置。"
+      }
+    }
+  },
+  "chronaxis.execution.parallel_can_decode.ParallelCANDecodeRead._check_column_times": {
+    "parameters": {
+      "chunk": {
+        "type": "CANColumnChunk",
+        "description": "即将交出的列块。"
+      }
+    }
+  },
   "chronaxis.execution.text_can_reader._record_metadata_bytes": {
     "parameters": {
       "record": {
         "type": "DecodedCANRecord",
         "description": "已读取的固定解码记录；计算其当前模型和引用所需的保守费用，不重复按名称通用分派整个结构。"
+      }
+    }
+  },
+  "chronaxis.execution.text_can_reader.TextCANObservationRead._read_chunk": {
+    "parameters": {
+      "rows": {
+        "type": "int",
+        "description": "进程内读取时一块的行数上限，与交给按块消费者的每段行数上限相同。"
       }
     }
   },
@@ -22279,6 +23277,34 @@
       }
     }
   },
+  "chronaxis.execution.record_source_cursor.RecordSourceCursor._consume_columns": {
+    "parameters": {
+      "chunk": {
+        "type": "CANColumnChunk",
+        "description": "按块读取交来的一段列块。"
+      },
+      "projection": {
+        "type": "CANUpdateProjection",
+        "description": "本次读取的报文投影。"
+      }
+    }
+  },
+  "chronaxis.execution.record_source_cursor.RecordSourceCursor.attach_column_sink": {
+    "parameters": {
+      "sink": {
+        "type": "Callable[[CANColumnChunk, CANUpdateProjection], None]",
+        "description": "接收列块的函数，在读取回调中同步调用。"
+      }
+    }
+  },
+  "chronaxis.execution.record_source_cursor.RecordSourceCursor.attach_series_sink": {
+    "parameters": {
+      "sink": {
+        "type": "Callable[[SignalBatch], None]",
+        "description": "接收信号批的函数，每读到一批同步调用一次。"
+      }
+    }
+  },
   "chronaxis.execution.same_frame_integrals.direct_integral_inputs": {
     "parameters": {
       "plan": {
@@ -22385,6 +23411,22 @@
       "conflict_count": {
         "type": "int",
         "description": "本组实际冲突数量，已经检查为非负原生整数。"
+      }
+    }
+  },
+  "chronaxis.execution.state.LatestSignalState.install_latest": {
+    "parameters": {
+      "time_ns": {
+        "type": "int",
+        "description": "最后一个完整组的时间，纳秒。"
+      },
+      "samples": {
+        "type": "dict",
+        "description": "{别名: 样本}，只含至少更新过一次的别名；样本与逐组提交时保留的对象结构相同。"
+      },
+      "group_count": {
+        "type": "int",
+        "description": "这段时间内的完整组数，须为正。"
       }
     }
   },
@@ -22681,6 +23723,38 @@
       }
     }
   },
+  "chronaxis.execution.record_point_buffer.RecordPointBuffer._row_columns": {
+    "parameters": {
+      "scalar": {
+        "type": "ScalarValue",
+        "description": "缓冲区里的一个数值或BOOL标量。"
+      },
+      "deadline": {
+        "type": "int | None",
+        "description": "它的截止；没有时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.record_point_buffer.RecordPointBuffer.consume_columns": {
+    "parameters": {
+      "times": {
+        "type": "numpy.ndarray",
+        "description": "本批各点的时间，int64数组，严格递增且晚于已接收的末点。"
+      },
+      "value": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]",
+        "description": "数值的五个等长数组(valid, quality, values, has_deadline, deadlines)；截止已并入本批内其后的失效通知。"
+      },
+      "last": {
+        "type": "tuple",
+        "description": "本批最后一个点的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止)；它留在缓冲区作下一批的左端点，其截止不含之后的失效通知。"
+      },
+      "condition": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray] | None",
+        "description": "条件的同形五个数组，values为bool数组；没有条件时为None。"
+      }
+    }
+  },
   "chronaxis.sources.asc._seconds_from_ns": {
     "parameters": {
       "value": {
@@ -22695,6 +23769,113 @@
         "type": "str",
         "description": "已去首尾空白、以数字开头的ASC数据行；不完全满足快速解析条件时返回None，由原解析器处理并保留原错误。"
       }
+    }
+  },
+  "chronaxis.sources.file_merge_auto._systemtime_ns": {
+    "parameters": {
+      "fields": {
+        "type": "tuple[int, ...]",
+        "description": "BLF文件头SYSTEMTIME的8个整数：年、月、星期、日、时、分、秒、毫秒。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto.blf_header_span": {
+    "parameters": {
+      "path": {
+        "type": "str | Path",
+        "description": "BLF文件路径；只读开头72字节。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto._blf_shift": {
+    "parameters": {
+      "spec": {
+        "type": "BLFSpec",
+        "description": "该文件的读取声明，提供offset、start与时区。"
+      },
+      "start_ns": {
+        "type": "int",
+        "description": "文件头开始时刻，不带时区的当地时间纳秒。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto.asc_head": {
+    "parameters": {
+      "spec": {
+        "type": "ASCSpec",
+        "description": "该ASC文件的读取声明；按其编码与trigger_block_time读开头到第一条计时行。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto._seconds": {
+    "parameters": {
+      "value_ns": {
+        "type": "int",
+        "description": "要写成秒文字的整数纳秒。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto.align_asc_inputs": {
+    "parameters": {
+      "inputs": {
+        "type": "tuple[ASCSpec | BLFSpec, ...]",
+        "description": "同一来源的全部输入声明；只有全部为相对时间ASC且没有逐文件offset/start时才可能补偏移。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto.decide_file_merge": {
+    "parameters": {
+      "inputs": {
+        "type": "tuple[ASCSpec | BLFSpec, ...]",
+        "description": "同一来源的全部输入声明，按paths顺序。"
+      },
+      "file_merge": {
+        "type": "str",
+        "description": "声明值auto、concatenate或time_order；显式值保持不变。"
+      },
+      "time_order_allowed": {
+        "type": "bool",
+        "description": "当前计划能否按时间归并；False时BLF交叠报错、ASC改按顺序接续。"
+      },
+      "blocked_reason": {
+        "type": "str",
+        "description": "不能按时间归并的原因，写进报错或说明。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto.time_order_block": {
+    "parameters": {
+      "plan": {
+        "type": "AnalysisPlan",
+        "description": "分析计划，看来源个数。"
+      },
+      "config": {
+        "type": "LegacyCANSpec | CANTextSpec",
+        "description": "该来源声明，看decode_scope。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto.resolve_plan_file_merge": {
+    "parameters": {
+      "plan": {
+        "type": "AnalysisPlan",
+        "description": "正式读取前的分析计划；计划身份不变，只替换来源声明。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto.resolve_fast_file_merge": {
+    "parameters": {
+      "spec": {
+        "type": "dict",
+        "description": "fast编译声明；inputs为每文件dict，ASC带asc_options，BLF带blf_options。"
+      }
+    }
+  },
+  "chronaxis.sources.file_merge_auto.MergeDecision": {
+    "fields": {
+      "file_merge": "实际采用的衔接方式：concatenate或time_order。",
+      "inputs": "与原输入一一对应的读取声明；只有ASC相对时间对齐会改变其中的offset_ns与file_offset_ns。",
+      "notes": "自动选择与对齐的中文说明，写入运行清单；没有可说明的事项时为空元组。"
     }
   },
   "chronaxis.execution.file_integral_terms._conflict": {
@@ -23136,6 +24317,30 @@
       "step_ns": {
         "type": "int | None",
         "description": "调用方计算这些面积时用的间隔；必须与本积分器构造时的间隔相同，否则ValueError。"
+      }
+    }
+  },
+  "chronaxis.execution.record_integral.RecordIntegral._accept_columns": {
+    "parameters": {
+      "moments": {
+        "type": "numpy.ndarray",
+        "description": "本批各点的时间，int64纳秒，至少两点，已接上上一批留下的左端点。"
+      },
+      "value": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]",
+        "description": "数值的五个等长数组(valid, quality, values, has_deadline, deadlines)，与moments逐行对应。"
+      },
+      "condition": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray] | None",
+        "description": "条件的同形五个数组，values为bool数组；没有条件时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.record_integral.RecordIntegral._accept_columns.prepare": {
+    "parameters": {
+      "columns": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]",
+        "description": "一组五个数组(valid, quality, values, has_deadline, deadlines)，数值或条件都用这个形状。"
       }
     }
   },
@@ -24390,6 +25595,1638 @@
       "file_count": {
         "type": "int",
         "description": "来源的文件数，正整数；实际工作槽数取它与进程上限中较小者。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.CANColumnChunk.__init__": {
+    "parameters": {
+      "times": {
+        "type": "numpy.ndarray",
+        "description": "各行报文的时间，int64纳秒；没有时间的行放0占位。"
+      },
+      "missing": {
+        "type": "numpy.ndarray | None",
+        "description": "各行是否没有时间的bool数组；全部有时间时为None。"
+      },
+      "sequences": {
+        "type": "numpy.ndarray",
+        "description": "各行的序号，int64。"
+      },
+      "layouts": {
+        "type": "tuple[tuple, ...]",
+        "description": "各报文布局，每项为(帧身份六元组, 字段键元组)。"
+      },
+      "rows": {
+        "type": "tuple[numpy.ndarray, ...]",
+        "description": "各布局所占行号的升序数组，与layouts逐项对应。"
+      },
+      "columns": {
+        "type": "tuple[tuple, ...]",
+        "description": "各布局各字段的值列：columns[k][j]长度等于len(rows[k])，是float64数组、int64数组或list。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns._typed": {
+    "parameters": {
+      "values": {
+        "type": "list",
+        "description": "同一字段的解码值，元素是int、float、bool或None。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.ChunkBuilder.__init__": {
+    "parameters": {
+      "raw_sequence": {
+        "type": "bool",
+        "description": "True时序号取记录在原文件内的帧序号（工作进程用，归并后由主进程重编号）；False时取记录上已经编好的最终序号。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.ChunkBuilder.add": {
+    "parameters": {
+      "record": {
+        "type": "DecodedCANRecord",
+        "description": "读取器刚交出的一条解码记录；只取分析要用的内容，记录对象不保留。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns._column_kind": {
+    "parameters": {
+      "column": {
+        "type": "numpy.ndarray | list",
+        "description": "一个字段的值列。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns._encode_mixed": {
+    "parameters": {
+      "values": {
+        "type": "list",
+        "description": "不能收成数组的一列值，可含None、bool、大整数和非有限浮点。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns._decode_mixed": {
+    "parameters": {
+      "data": {
+        "type": "bytes",
+        "description": "_encode_mixed的输出。"
+      },
+      "count": {
+        "type": "int",
+        "description": "这一列里值的个数。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.encode_chunk": {
+    "parameters": {
+      "number": {
+        "type": "int",
+        "description": "本文件内的块号。"
+      },
+      "chunk": {
+        "type": "CANColumnChunk",
+        "description": "ChunkBuilder.finish交出的列块。"
+      },
+      "eof": {
+        "type": "bool",
+        "description": "是否已读到文件结尾。"
+      },
+      "facts": {
+        "type": "dict",
+        "description": "八项文件事实，与原CND1块相同。"
+      },
+      "source": {
+        "type": "str",
+        "description": "来源名称，收方据此核对来源身份。"
+      },
+      "path": {
+        "type": "str",
+        "description": "文件路径文字，收方据此核对是哪个文件。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns._open_packet": {
+    "parameters": {
+      "packet": {
+        "type": "bytes",
+        "description": "完整的CNC1字节包；核对包头并取出文件事实段。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.decode_chunk_prefix": {
+    "parameters": {
+      "packet": {
+        "type": "bytes",
+        "description": "完整的CNC1字节包；只读块号、结束标志和文件事实，不展开各列。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.decode_chunk": {
+    "parameters": {
+      "packet": {
+        "type": "bytes",
+        "description": "完整的CNC1字节包。"
+      },
+      "source": {
+        "type": "str",
+        "description": "收方期望的来源名称；与包内不符时报错。"
+      },
+      "path": {
+        "type": "str",
+        "description": "收方期望的文件路径文字；与包内不符时报错。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.decode_chunk.take": {
+    "parameters": {
+      "length": {
+        "type": "int",
+        "description": "要取的字节数。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns._slice_column": {
+    "parameters": {
+      "column": {
+        "type": "numpy.ndarray | list",
+        "description": "一个字段的值列。"
+      },
+      "low": {
+        "type": "int",
+        "description": "该布局内的起始位置（含）。"
+      },
+      "high": {
+        "type": "int",
+        "description": "该布局内的结束位置（不含）。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.slice_rows": {
+    "parameters": {
+      "chunk": {
+        "type": "CANColumnChunk",
+        "description": "要切的列块。"
+      },
+      "start": {
+        "type": "int",
+        "description": "起始行号（含）。"
+      },
+      "stop": {
+        "type": "int",
+        "description": "结束行号（不含）。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns._join_columns": {
+    "parameters": {
+      "pieces": {
+        "type": "list",
+        "description": "同一字段的几段值列，按要相接的先后排列。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.concat_chunks": {
+    "parameters": {
+      "chunks": {
+        "type": "Sequence[CANColumnChunk]",
+        "description": "非空的列块序列，按要相接的先后排列。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.take_rows": {
+    "parameters": {
+      "chunk": {
+        "type": "CANColumnChunk",
+        "description": "要重排的列块。"
+      },
+      "order": {
+        "type": "numpy.ndarray",
+        "description": "长度N的行号排列：order[i]是新第i行在原块中的行号。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.merge_time_order": {
+    "parameters": {
+      "streams": {
+        "type": "list[Iterator[CANColumnChunk]]",
+        "description": "各文件的列块迭代器，下标即文件位置；每个迭代器按文件内顺序交出列块。"
+      },
+      "hold": {
+        "type": "Callable[[int], None] | None",
+        "description": "可选回调：每次取块后收到“已取出、尚未交出的行所占字节数”，供调用方记入内存预算；它抛出的预算错误原样传播。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.merge_time_order.fetch": {
+    "parameters": {
+      "index": {
+        "type": "int",
+        "description": "文件位置。"
+      }
+    }
+  },
+  "chronaxis.execution.can_columns.CANColumnChunk": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._float_constant": {
+    "parameters": {
+      "node": {
+        "type": "ExprNode",
+        "description": "要判断的常量节点。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._float_operand": {
+    "parameters": {
+      "node": {
+        "type": "ExprNode",
+        "description": "浮点运算的一个子节点。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Leaf.__init__": {
+    "parameters": {
+      "node": {
+        "type": "ExprNode",
+        "description": "交给原求值核的子树根节点，不含where与宿主函数。"
+      },
+      "backend": {
+        "type": "str",
+        "description": "'reference'或'numpy'，决定用哪个后端的求值核。"
+      },
+      "definitions": {
+        "type": "dict[str, SignalDefinition]",
+        "description": "信号名到信号声明的映射。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Leaf._result": {
+    "parameters": {
+      "row": {
+        "type": "tuple",
+        "description": "一种输入组合：每个依赖占两项，依次是无效原因（有效时为-1）和取值的64位整数表示（无效时为0）。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Leaf.__call__": {
+    "parameters": {
+      "context": {
+        "type": "dict[str, tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]]",
+        "description": "信号名到(valid, quality, values)三个等长数组的映射，是各依赖在这些行上的取值。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数，即上下文里各数组的长度。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._compile_array_program": {
+    "parameters": {
+      "node": {
+        "type": "ExprNode",
+        "description": "已校验的表达式节点，不含where与宿主函数。"
+      },
+      "leaf": {
+        "type": "Callable[[ExprNode], _Leaf]",
+        "description": "把整列子集之外的子树做成原样求值叶子的函数。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._compile_array_program.child": {
+    "parameters": {
+      "arg": {
+        "type": "ExprNode",
+        "description": "要编译的子节点。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._compile_array_program.binary": {
+    "parameters": {
+      "context": {
+        "type": "dict[str, tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]]",
+        "description": "信号名到(valid, quality, values)三个等长数组的映射，是各依赖在这些行上的取值。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数，即上下文里各数组的长度。"
+      },
+      "left": {
+        "type": "Callable[[dict, int], tuple]",
+        "description": "左操作数的整列程序，定义时绑定。"
+      },
+      "right": {
+        "type": "Callable[[dict, int], tuple]",
+        "description": "右操作数的整列程序，定义时绑定。"
+      },
+      "op": {
+        "type": "str",
+        "description": "运算名：'add'、'sub'、'mul'或'div'，定义时绑定。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._compile_array_program.unary": {
+    "parameters": {
+      "context": {
+        "type": "dict[str, tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]]",
+        "description": "信号名到(valid, quality, values)三个等长数组的映射，是各依赖在这些行上的取值。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数，即上下文里各数组的长度。"
+      },
+      "operand": {
+        "type": "Callable[[dict, int], tuple]",
+        "description": "操作数的整列程序，定义时绑定。"
+      },
+      "function": {
+        "type": "numpy.ufunc",
+        "description": "numpy.negative或numpy.abs，定义时绑定。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._compile_array_program.affine": {
+    "parameters": {
+      "context": {
+        "type": "dict[str, tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]]",
+        "description": "信号名到(valid, quality, values)三个等长数组的映射，是各依赖在这些行上的取值。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数，即上下文里各数组的长度。"
+      },
+      "operand": {
+        "type": "Callable[[dict, int], tuple]",
+        "description": "被换算值的整列程序，定义时绑定。"
+      },
+      "factor": {
+        "type": "float",
+        "description": "单位换算的乘数，定义时绑定。"
+      },
+      "shift": {
+        "type": "float",
+        "description": "单位换算的加数，定义时绑定。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._compile_array_program.comparison": {
+    "parameters": {
+      "context": {
+        "type": "dict[str, tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]]",
+        "description": "信号名到(valid, quality, values)三个等长数组的映射，是各依赖在这些行上的取值。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数，即上下文里各数组的长度。"
+      },
+      "left": {
+        "type": "Callable[[dict, int], tuple]",
+        "description": "比较左侧的整列程序，定义时绑定。"
+      },
+      "right": {
+        "type": "Callable[[dict, int], tuple]",
+        "description": "比较右侧的整列程序，定义时绑定。"
+      },
+      "compare": {
+        "type": "Callable",
+        "description": "该比较运算对应的NumPy函数，定义时绑定。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._compile_array_program.negation": {
+    "parameters": {
+      "context": {
+        "type": "dict[str, tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]]",
+        "description": "信号名到(valid, quality, values)三个等长数组的映射，是各依赖在这些行上的取值。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数，即上下文里各数组的长度。"
+      },
+      "operand": {
+        "type": "Callable[[dict, int], tuple]",
+        "description": "被取反的BOOL子项的整列程序，定义时绑定。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._compile_array_program.logic": {
+    "parameters": {
+      "context": {
+        "type": "dict[str, tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]]",
+        "description": "信号名到(valid, quality, values)三个等长数组的映射，是各依赖在这些行上的取值。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数，即上下文里各数组的长度。"
+      },
+      "children": {
+        "type": "tuple[Callable, ...]",
+        "description": "各子项的整列程序，定义时绑定。"
+      },
+      "deciding": {
+        "type": "bool",
+        "description": "决断值：“或”为True，“与”为False；定义时绑定。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Moment.__init__": {
+    "parameters": {
+      "time_ns": {
+        "type": "int",
+        "description": "该信号最近一次更新的时间，纳秒。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Named.__init__": {
+    "parameters": {
+      "name": {
+        "type": "str",
+        "description": "信号名。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._GroupNames.__init__": {
+    "parameters": {
+      "time_ns": {
+        "type": "int",
+        "description": "时间组的时间，纳秒。"
+      },
+      "samples": {
+        "type": "tuple[_Named, ...]",
+        "description": "本组更新了的驱动信号，每个信号一项。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._ReplayState.__init__": {
+    "parameters": {
+      "owner": {
+        "type": "ColumnSession",
+        "description": "提供“当前组的最近更新表”的按列驱动对象。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._ReplayState.get": {
+    "parameters": {
+      "name": {
+        "type": "str",
+        "description": "状态中的信号名。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._ReplayExpression.__init__": {
+    "parameters": {
+      "owner": {
+        "type": "ColumnSession",
+        "description": "所属的按列驱动对象；两组之间的查询由它现场求值。"
+      },
+      "item": {
+        "type": "dict",
+        "description": "该表达式的条目，含run、names、logical、dtype。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._ReplayExpression.load": {
+    "parameters": {
+      "times": {
+        "type": "list[int]",
+        "description": "本批各组的时间。"
+      },
+      "points": {
+        "type": "list[ScalarValue]",
+        "description": "各组的当前点取值。"
+      },
+      "rights": {
+        "type": "list[ScalarValue]",
+        "description": "各组的右侧保持取值。"
+      },
+      "deadlines": {
+        "type": "list[int | None]",
+        "description": "各组右侧取值的截止；没有时为None。"
+      },
+      "updated": {
+        "type": "list[bool]",
+        "description": "各组“依赖是否真实更新”。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._ReplayExpression.evaluate_point_right": {
+    "parameters": {
+      "time_ns": {
+        "type": "int",
+        "description": "查询时刻，纳秒。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._ReplayExpression.actual_update_at": {
+    "parameters": {
+      "time_ns": {
+        "type": "int",
+        "description": "一个完整时间组的时间，纳秒。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Horizons.__init__": {
+    "parameters": {
+      "tracks": {
+        "type": "dict",
+        "description": "{流键: (本批之前的到达时刻, 各组结束时的到达时刻list)}。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Horizons.__contains__": {
+    "parameters": {
+      "key": {
+        "type": "Hashable",
+        "description": "流键。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Horizons.__getitem__": {
+    "parameters": {
+      "key": {
+        "type": "Hashable",
+        "description": "要查询的流键，须是本对象管的流。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._column_compilable": {
+    "parameters": {
+      "root": {
+        "type": "ExprNode",
+        "description": "已校验的表达式根节点。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._plain_bound": {
+    "parameters": {
+      "value": {
+        "type": "int | float",
+        "description": "声明中的界限或无效值；bool、文本等其他类型返回False。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Normalizer.__init__": {
+    "parameters": {
+      "definition": {
+        "type": "SignalDefinition",
+        "description": "不要求原码的信号声明。"
+      },
+      "backend": {
+        "type": "str",
+        "description": "'reference'或'numpy'。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Normalizer.columns": {
+    "parameters": {
+      "mode": {
+        "type": "str",
+        "description": "取值方式；'clock'表示纯时钟信号，不取值。"
+      },
+      "column": {
+        "type": "numpy.ndarray | list | None",
+        "description": "原值列：float64数组、int64数组或list；None表示本帧没有该字段。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Normalizer._numpy": {
+    "parameters": {
+      "column": {
+        "type": "numpy.ndarray | list",
+        "description": "原值列：float64数组、int64数组或list。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Normalizer._packed": {
+    "parameters": {
+      "column": {
+        "type": "numpy.ndarray | list | None",
+        "description": "原值列；None表示本帧没有该字段，全部按缺值处理。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Normalizer._slow": {
+    "parameters": {
+      "column": {
+        "type": "numpy.ndarray | list",
+        "description": "要逐值归一化的原值列。"
+      },
+      "count": {
+        "type": "int",
+        "description": "行数。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.column_session_reason": {
+    "parameters": {
+      "session": {
+        "type": "RecordSessionCalculations",
+        "description": "已建好算子（完成_prepare_operators）的会话级计算对象；只读取，不读输入。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.column_session_applies": {
+    "parameters": {
+      "session": {
+        "type": "RecordSessionCalculations",
+        "description": "已建好算子（完成_prepare_operators）的会话级计算对象。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession.__init__": {
+    "parameters": {
+      "session": {
+        "type": "RecordSessionCalculations",
+        "description": "column_session_applies返回True的会话级计算对象。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._register": {
+    "parameters": {
+      "expression": {
+        "type": "DriverExpression | None",
+        "description": "要登记的驱动表达式；None时不登记。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._compile": {
+    "parameters": {
+      "root": {
+        "type": "ExprNode",
+        "description": "表达式根节点。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession.receive": {
+    "parameters": {
+      "chunk": {
+        "type": "CANColumnChunk",
+        "description": "读取器交来的一段列块。"
+      },
+      "projection": {
+        "type": "CANUpdateProjection",
+        "description": "本次读取的报文投影，用来把报文字段对应到信号。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession.receive_series": {
+    "parameters": {
+      "batch": {
+        "type": "SignalBatch",
+        "description": "来源适配器已校验的一批信号列，各列已按信号声明归一化。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._series_release": {
+    "parameters": {
+      "watermark": {
+        "type": "int | None",
+        "description": "读取进度，纳秒；None表示读取已结束、全部放行。"
+      },
+      "keep_last": {
+        "type": "bool",
+        "description": "True时留下迄今最大时间的那一组，等更晚的样本出现或读取结束。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._piece_cost": {
+    "parameters": {
+      "piece": {
+        "type": "tuple",
+        "description": "一段已归一化的更新(times, sequences, updates)。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession.process": {
+    "parameters": {
+      "final": {
+        "type": "bool",
+        "description": "True表示读取已经结束，最后一个时间组一并处理；False时把它留到下一次。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._join": {
+    "parameters": {
+      "pieces": {
+        "type": "list[tuple]",
+        "description": "若干段更新(times, sequences, updates)，按到达顺序排列。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._slice": {
+    "parameters": {
+      "piece": {
+        "type": "tuple",
+        "description": "一段更新(times, sequences, updates)。"
+      },
+      "start": {
+        "type": "int",
+        "description": "起始行下标（含）。"
+      },
+      "stop": {
+        "type": "int",
+        "description": "结束行下标（不含）。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._run": {
+    "parameters": {
+      "times": {
+        "type": "numpy.ndarray",
+        "description": "保留行的时间，int64纳秒。"
+      },
+      "sequences": {
+        "type": "numpy.ndarray",
+        "description": "保留行的序号，int64。"
+      },
+      "updates": {
+        "type": "list",
+        "description": "_slice交出的各信号更新。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "读取结束后本来源的末端时间，只在最后一批给出；其余为None。"
+      },
+      "final": {
+        "type": "bool",
+        "description": "True表示这是最后一批。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._run.updated": {
+    "parameters": {
+      "names": {
+        "type": "tuple[str, ...]",
+        "description": "依赖的信号名。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._advance_ordered": {
+    "parameters": {
+      "latest": {
+        "type": "dict | None",
+        "description": "本批的最近更新表：信号名到“截至各组的最近一次更新”各数组的映射；没有新组时为None。"
+      },
+      "group_times": {
+        "type": "numpy.ndarray",
+        "description": "本批各时间组的时间，int64纳秒；没有新组时为空数组。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "读取结束后本来源的末端时间，只在最后一批给出；其余为None。"
+      },
+      "final": {
+        "type": "bool",
+        "description": "True表示这是最后一批，处理完各规则要收尾。"
+      },
+      "updated": {
+        "type": "Callable[[tuple[str, ...]], numpy.ndarray]",
+        "description": "给出依赖名元组，返回各组“是否有任一依赖真实更新”的bool数组。"
+      },
+      "results": {
+        "type": "dict | None",
+        "description": "本批各表达式程序的求值结果，键与构造时登记的程序表相同；没有新组时为None。"
+      },
+      "reached": {
+        "type": "dict",
+        "description": "{流键: 本批写入之前该流已到达的最后驱动时刻}，供“右端已有驱动点才结算”的判断使用。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._advance_ordered.horizons": {
+    "parameters": {
+      "slot": {
+        "type": "int",
+        "description": "组下标；-1表示本批开始之前。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._advance_ordered.ready_slot": {
+    "parameters": {
+      "item": {
+        "type": "tuple",
+        "description": "事件指标等待队列里的一项。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._advance_ordered.settle": {
+    "parameters": {
+      "limit": {
+        "type": "int",
+        "description": "组下标（不含）：只结算在这一组之前已经可以结算的等待事件。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._append_history": {
+    "parameters": {
+      "history": {
+        "type": "RecordValueHistory",
+        "description": "要写入的事件范围计算历史，一个表达式流一份。"
+      },
+      "value": {
+        "type": "dict",
+        "description": "数值表达式本批的求值结果，即_evaluate的返回值。"
+      },
+      "condition": {
+        "type": "dict | None",
+        "description": "条件表达式本批的求值结果；该流没有条件时为None。"
+      },
+      "flags": {
+        "type": "numpy.ndarray | None",
+        "description": "各组“是否有依赖真实更新”的bool数组；该流不记样本更新标志时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._append_history_points": {
+    "parameters": {
+      "history": {
+        "type": "RecordValueHistory",
+        "description": "要写入的事件范围计算历史，一个表达式流一份。"
+      },
+      "value": {
+        "type": "dict",
+        "description": "数值表达式本批的求值结果，即_evaluate的返回值。"
+      },
+      "condition": {
+        "type": "dict | None",
+        "description": "条件表达式本批的求值结果；该流没有条件时为None。"
+      },
+      "flags": {
+        "type": "numpy.ndarray | None",
+        "description": "各组“是否有依赖真实更新”的bool数组；该流不记样本更新标志时为None。"
+      },
+      "bounds": {
+        "type": "numpy.ndarray",
+        "description": "各段起点的组下标。"
+      },
+      "total": {
+        "type": "int",
+        "description": "本批的组数。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._rows_of": {
+    "parameters": {
+      "latest": {
+        "type": "dict",
+        "description": "_run建立的最近更新表。"
+      },
+      "rows": {
+        "type": "numpy.ndarray",
+        "description": "要取的组下标数组。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._snapshot": {
+    "parameters": {
+      "entry": {
+        "type": "dict",
+        "description": "规则条目。"
+      },
+      "sliced": {
+        "type": "dict",
+        "description": "各行对应的最近更新。"
+      },
+      "moments": {
+        "type": "numpy.ndarray",
+        "description": "各行的查询时刻，int64纳秒。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "来源末端时间；未知时为None。"
+      },
+      "actual": {
+        "type": "numpy.ndarray",
+        "description": "各行“条件的依赖是否在此刻真实更新”的bool数组。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._query": {
+    "parameters": {
+      "item": {
+        "type": "dict",
+        "description": "表达式条目，含run、names、logical。"
+      },
+      "sliced": {
+        "type": "dict",
+        "description": "各行对应的最近更新。"
+      },
+      "moments": {
+        "type": "numpy.ndarray",
+        "description": "各行的查询时刻，int64纳秒。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "来源末端时间；未知时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._gaps": {
+    "parameters": {
+      "entry": {
+        "type": "dict",
+        "description": "规则条目。"
+      },
+      "sliced": {
+        "type": "dict",
+        "description": "各行对应的最近更新。"
+      },
+      "has": {
+        "type": "numpy.ndarray",
+        "description": "各行上一个条件点有没有右侧截止，bool数组。"
+      },
+      "deadline": {
+        "type": "numpy.ndarray",
+        "description": "各行上一个条件点的右侧截止时刻。"
+      },
+      "limits": {
+        "type": "numpy.ndarray",
+        "description": "各行“下一个条件点的时刻”；只生成早于它的点。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "来源末端时间；未知时为None。"
+      },
+      "pieces": {
+        "type": "list",
+        "description": "收集条件点的list，本函数把生成的点追加进去。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._advance_replay": {
+    "parameters": {
+      "latest": {
+        "type": "dict | None",
+        "description": "本批的最近更新表：信号名到“截至各组的最近一次更新”各数组的映射；没有新组时为None。"
+      },
+      "group_times": {
+        "type": "numpy.ndarray",
+        "description": "本批各时间组的时间，int64纳秒；没有新组时为空数组。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "读取结束后本来源的末端时间，只在最后一批给出；其余为None。"
+      },
+      "final": {
+        "type": "bool",
+        "description": "True表示这是最后一批，处理完各规则要收尾。"
+      },
+      "updated": {
+        "type": "Callable[[tuple[str, ...]], numpy.ndarray]",
+        "description": "给出依赖名元组，返回各组“是否有任一依赖真实更新”的bool数组。"
+      },
+      "results": {
+        "type": "dict | None",
+        "description": "本批各表达式程序的求值结果，键与构造时登记的程序表相同；没有新组时为None。"
+      },
+      "reached": {
+        "type": "dict",
+        "description": "{流键: 本批写入之前该流已到达的最后驱动时刻}，供“右端已有驱动点才结算”的判断使用。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._asked": {
+    "parameters": {
+      "proxies": {
+        "type": "list[_ReplayExpression]",
+        "description": "一条规则的各个条件表达式代理。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._quiet_reach": {
+    "parameters": {
+      "owner": {
+        "type": "RecordRuleTimeline",
+        "description": "规则时间线。"
+      },
+      "limit": {
+        "type": "int",
+        "description": "_quiet_limits给出的上限，大于row。"
+      },
+      "times": {
+        "type": "list[int]",
+        "description": "本批各组的时间。"
+      },
+      "row": {
+        "type": "int",
+        "description": "当前组的下标；它的before_group已经调用。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._quiet_limits": {
+    "parameters": {
+      "parts": {
+        "type": "list[tuple]",
+        "description": "该规则每个条件表达式一项：(点值码, 右侧值码, 依赖是否真实更新, 是否恰在来源末端, 有没有右侧截止, 右侧截止)，各为长度等于组数的数组。"
+      },
+      "group_times": {
+        "type": "numpy.ndarray",
+        "description": "各组的时间，至少两组。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._truth_codes": {
+    "parameters": {
+      "triple": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]",
+        "description": "BOOL表达式若干行的(有效, 无效原因, 取值)三个数组。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._replay_query": {
+    "parameters": {
+      "item": {
+        "type": "dict",
+        "description": "表达式条目。"
+      },
+      "time_ns": {
+        "type": "int",
+        "description": "查询时刻，晚于当前组、不晚于下一组。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._scalars": {
+    "parameters": {
+      "item": {
+        "type": "dict",
+        "description": "表达式条目，提供输出类型。"
+      },
+      "triple": {
+        "type": "tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray]",
+        "description": "若干行的(有效, 无效原因, 取值)三个数组。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._advance_rule": {
+    "parameters": {
+      "entry": {
+        "type": "dict",
+        "description": "规则条目。"
+      },
+      "latest": {
+        "type": "dict | None",
+        "description": "本批的最近更新表；没有新组时为None。"
+      },
+      "group_times": {
+        "type": "numpy.ndarray",
+        "description": "本批各组的时间。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "来源末端时间，只在最后一批给出。"
+      },
+      "final": {
+        "type": "bool",
+        "description": "True表示这是最后一批。"
+      },
+      "actual": {
+        "type": "numpy.ndarray | None",
+        "description": "各组“条件的依赖是否真实更新”的bool数组；没有新组时为None。"
+      },
+      "collector": {
+        "type": "list | None",
+        "description": "None时事件立即交付；为list时只收集到其中，由调用方排好先后再交付。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._blank": {
+    "parameters": {
+      "names": {
+        "type": "tuple[str, ...]",
+        "description": "依赖的信号名；每个信号做一行“还没有观测”。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._confirmations": {
+    "parameters": {
+      "columns": {
+        "type": "dict",
+        "description": "按时间排好的条件点各列。"
+      },
+      "qualifying": {
+        "type": "int",
+        "description": "确认所需的时长，整数纳秒。"
+      },
+      "carried": {
+        "type": "bool",
+        "description": "上一批最后一个点之后是否仍在TRUE区间内。"
+      },
+      "pending": {
+        "type": "int | None",
+        "description": "上一批留下的未确认候选的确认截止；没有时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._same_time": {
+    "parameters": {
+      "definition": {
+        "type": "SignalDefinition",
+        "description": "信号声明，提供同刻政策。"
+      },
+      "groups": {
+        "type": "numpy.ndarray",
+        "description": "每次更新所属的时间组下标，非降序。"
+      },
+      "sequences": {
+        "type": "numpy.ndarray",
+        "description": "各次更新的序号。"
+      },
+      "valid": {
+        "type": "numpy.ndarray",
+        "description": "各次更新归一化后是否有效，bool数组。"
+      },
+      "quality": {
+        "type": "numpy.ndarray",
+        "description": "各次更新的无效原因位，uint16。"
+      },
+      "values": {
+        "type": "numpy.ndarray",
+        "description": "各次更新归一化后的取值。"
+      },
+      "group_times": {
+        "type": "numpy.ndarray",
+        "description": "各时间组的时间。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._expiry": {
+    "parameters": {
+      "sample_times": {
+        "type": "numpy.ndarray",
+        "description": "各样本的时间，int64纳秒。"
+      },
+      "valid_for": {
+        "type": "int",
+        "description": "有效期，正整数纳秒；是Python int，可以很大。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._context": {
+    "parameters": {
+      "names": {
+        "type": "tuple[str, ...]",
+        "description": "依赖的信号名。"
+      },
+      "latest": {
+        "type": "dict",
+        "description": "_run建立的最近更新表。"
+      },
+      "moments": {
+        "type": "numpy.ndarray",
+        "description": "各行的查询时刻，int64数组。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "来源末端时间；未知时为None。"
+      },
+      "right": {
+        "type": "numpy.ndarray",
+        "description": "bool数组：True处按“右侧保持”判断来源末端（时刻等于末端即失效），False处按“当前点”判断（晚于末端才失效）。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._evaluate": {
+    "parameters": {
+      "program": {
+        "type": "dict",
+        "description": "构造时登记的表达式条目。"
+      },
+      "latest": {
+        "type": "dict",
+        "description": "最近更新表。"
+      },
+      "group_times": {
+        "type": "numpy.ndarray",
+        "description": "各组的时间。"
+      },
+      "previous_times": {
+        "type": "numpy.ndarray",
+        "description": "各组的上一组时间。"
+      },
+      "has_previous": {
+        "type": "numpy.ndarray",
+        "description": "各组是否存在上一组，bool数组。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "来源末端时间；未知时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._objects": {
+    "parameters": {
+      "result": {
+        "type": "dict",
+        "description": "_evaluate的结果。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._row": {
+    "parameters": {
+      "result": {
+        "type": "dict",
+        "description": "_evaluate的结果；取值须是FLOAT64或BOOL的数值列。"
+      },
+      "index": {
+        "type": "int",
+        "description": "驱动点下标，可为负。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._logical_deadline": {
+    "parameters": {
+      "program": {
+        "type": "dict",
+        "description": "表达式条目，提供整列程序。"
+      },
+      "names": {
+        "type": "tuple[str, ...]",
+        "description": "依赖的信号名。"
+      },
+      "latest": {
+        "type": "dict",
+        "description": "最近更新表。"
+      },
+      "candidates": {
+        "type": "list",
+        "description": "各依赖的截止候选，每项为(有到期候选的bool数组, 到期时刻数组, 当前可用的bool数组)。"
+      },
+      "group_times": {
+        "type": "numpy.ndarray",
+        "description": "各组的时间。"
+      },
+      "end": {
+        "type": "int | None",
+        "description": "来源末端时间；未知时为None。"
+      },
+      "valid": {
+        "type": "numpy.ndarray",
+        "description": "各组当前输出是否有效，bool数组。"
+      },
+      "values": {
+        "type": "numpy.ndarray",
+        "description": "各组当前输出的取值，bool数组。"
+      },
+      "rows": {
+        "type": "numpy.ndarray",
+        "description": "驱动点所在的组下标。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._deliver": {
+    "parameters": {
+      "calculation": {
+        "type": "RecordPointBuffer",
+        "description": "接收驱动点的累计器。"
+      },
+      "value": {
+        "type": "dict",
+        "description": "数值表达式本批的求值结果，即_evaluate的返回值。"
+      },
+      "condition": {
+        "type": "dict | None",
+        "description": "条件表达式本批的求值结果；该计算项没有条件时为None。"
+      },
+      "flags": {
+        "type": "numpy.ndarray | None",
+        "description": "各组“是否有依赖真实更新”的bool数组，样本类统计用；不需要时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._span_fits": {
+    "parameters": {
+      "calculation": {
+        "type": "RecordPointBuffer",
+        "description": "累计器；取它缓冲区里最后一个点作左端点。"
+      },
+      "moments": {
+        "type": "numpy.ndarray",
+        "description": "本批驱动点的时间数组，非空。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._merged_columns": {
+    "parameters": {
+      "result": {
+        "type": "dict",
+        "description": "_evaluate的结果。"
+      },
+      "found": {
+        "type": "numpy.ndarray",
+        "description": "_segment_minimum给出的各段是否有失效通知，bool数组；第0段属于本批之前的点。"
+      },
+      "low": {
+        "type": "numpy.ndarray",
+        "description": "_segment_minimum给出的各段最早失效时刻。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._cuts": {
+    "parameters": {
+      "found": {
+        "type": "numpy.ndarray",
+        "description": "各段是否有失效通知，bool数组。"
+      },
+      "low": {
+        "type": "numpy.ndarray",
+        "description": "各段最早的失效时刻；该段没有通知时不使用。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._segment_minimum": {
+    "parameters": {
+      "result": {
+        "type": "dict",
+        "description": "_evaluate的结果。"
+      },
+      "bounds": {
+        "type": "numpy.ndarray",
+        "description": "各段起点的组下标；末段到total为止。"
+      },
+      "total": {
+        "type": "int",
+        "description": "组数。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._merged": {
+    "parameters": {
+      "deadline": {
+        "type": "int | None",
+        "description": "点自身的截止；没有时为None。"
+      },
+      "cut": {
+        "type": "int | None",
+        "description": "该点之后的失效通知时刻；没有时为None。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session.ColumnSession._expire": {
+    "parameters": {
+      "calculation": {
+        "type": "RecordPointBuffer",
+        "description": "接收失效通知的累计器。"
+      },
+      "cut": {
+        "type": "int | None",
+        "description": "失效时刻；None时不通知。"
+      },
+      "condition": {
+        "type": "bool",
+        "description": "True截断条件，False截断数值。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Moment": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._Named": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._GroupNames": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.column_session._ReplayExpression": {
+    "fields": {
+      "_has_where": {
+        "type": "bool",
+        "description": "固定为False：按列驱动不接受含where的条件，规则时间线据此不做where专用的处理。"
+      }
+    }
+  },
+  "chronaxis.core.expression._SyntaxCompiler._state_literal": {
+    "parameters": {
+      "operator": {
+        "type": "str",
+        "description": "编译器归一化的运算名，如eq、ne、lt；只有eq、ne按取值表改写，其余在信号有取值表且写了文字时报错。"
+      },
+      "left": {
+        "type": "ExprNode",
+        "description": "已经静态检查的左操作数；可能是计划信号，也可能是字面量。"
+      },
+      "right": {
+        "type": "ExprNode",
+        "description": "已经静态检查的右操作数；可能是计划信号，也可能是字面量。"
+      },
+      "node": {
+        "type": "ast.AST",
+        "description": "原表达式的语法位置，报错时指出行列。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels._loose": {
+    "parameters": {
+      "text": {
+        "type": "str",
+        "description": "要做近似比较的文字；只用于报错时提示取值表的准确写法，不用于匹配。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels.state_pairs": {
+    "parameters": {
+      "definition": {
+        "type": "SignalDefinition",
+        "description": "信号定义；枚举信号读choices，数值信号读state_labels。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels._same": {
+    "parameters": {
+      "a": {
+        "type": "int | float | bool | str",
+        "description": "取值表或配置中的一个码。"
+      },
+      "b": {
+        "type": "int | float | bool | str",
+        "description": "另一个码；bool只与bool相等，不当作0/1。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels._invalid": {
+    "parameters": {
+      "definition": {
+        "type": "SignalDefinition",
+        "description": "信号定义；读取invalid_ranges与invalid_values。"
+      },
+      "value": {
+        "type": "int | float | bool | str",
+        "description": "取值表中的码：枚举信号为原编码，数值信号为解码值。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels._choices_text": {
+    "parameters": {
+      "pairs": {
+        "type": "tuple[tuple[int | float | bool | str, str], ...]",
+        "description": "信号的取值表（码, 文字）；用于在报错中列出可选文字。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels.match_text": {
+    "parameters": {
+      "definition": {
+        "type": "SignalDefinition",
+        "description": "要比较的信号定义，须有取值表。"
+      },
+      "text": {
+        "type": "str",
+        "description": "条件或mode_value中写的状态文字；须与取值表逐字相同。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels.match_code": {
+    "parameters": {
+      "definition": {
+        "type": "SignalDefinition",
+        "description": "要比较的枚举信号定义。"
+      },
+      "value": {
+        "type": "int",
+        "description": "条件或mode_value中写的整数状态码（不含bool）。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._derived_targets": {
+    "parameters": {
+      "derived": {
+        "type": "Mapping",
+        "description": "配置的derived对象；只看expr恰为一个名称的别名。"
+      },
+      "names": {
+        "type": "set[str]",
+        "description": "已找到的信号或派生名称。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults.requested_state_text": {
+    "parameters": {
+      "config": {
+        "type": "Mapping",
+        "description": "尚未读取业务记录的分析声明，用来找出与状态文字比较的信号。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults._signal_items": {
+    "parameters": {
+      "signals": {
+        "type": "list",
+        "description": "配置的signals数组；报文分组中的子信号一并展开。"
+      }
+    }
+  },
+  "chronaxis.planning.dbc_defaults.DBCDefaults.state_labels": {
+    "parameters": {
+      "config": {
+        "type": "LegacyCANSpec | CANTextSpec",
+        "description": "当前原始报文来源规格，提供取值表所在的DBC路径。"
+      },
+      "field": {
+        "type": "CANReferenceTemplate",
+        "description": "信号定位；同ID有多份定义时取值表须一致。"
+      },
+      "path": {
+        "type": "str",
+        "description": "信号声明的字段路径；只用于读取，读不到时不报错。"
+      }
+    }
+  },
+  "chronaxis.presets._charge_parameters": {
+    "parameters": {
+      "spec": {
+        "type": "PresetSpec",
+        "description": "charge_session预设；读取其参数与已写的角色绑定。"
+      },
+      "path": {
+        "type": "str",
+        "description": "参数对象的诊断位置，各项报错写成其下的字段路径。"
+      }
+    }
+  },
+  "chronaxis.presets._mode_literals": {
+    "parameters": {
+      "mode": {
+        "type": "SignalDefinition",
+        "description": "担任mode角色的状态信号；按其类型、valid_range与取值表核对每个状态。"
+      },
+      "values": {
+        "type": "tuple[int | str, ...]",
+        "description": "mode_value中的状态，整数状态码或取值表文字。"
+      }
+    }
+  },
+  "chronaxis.presets._charge_session": {
+    "parameters": {
+      "spec": {
+        "type": "PresetSpec",
+        "description": "充电预设；名称作为生成规则、派生、计算与汇总名称的前缀。"
+      },
+      "roles": {
+        "type": "dict[str, SignalDefinition]",
+        "description": "已通过契约检查的角色到信号定义；mode只在写了mode_value时存在。"
+      },
+      "parameters": {
+        "type": "dict",
+        "description": "_charge_parameters检查后的参数。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels.as_number": {
+    "parameters": {
+      "text": {
+        "type": "str",
+        "description": "带引号写的状态文字；判断它去掉首尾空白后是否写成了数字。"
+      }
+    }
+  },
+  "chronaxis.core.state_labels.numeric_text_notice": {
+    "parameters": {
+      "definition": {
+        "type": "SignalDefinition",
+        "description": "要比较的信号定义，读取其取值表。"
+      },
+      "text": {
+        "type": "str",
+        "description": "带引号写的状态文字；只有像数字且对应的码不是这个数字时才给提醒。"
+      }
+    }
+  },
+  "chronaxis.planning.reports.state_text_messages": {
+    "parameters": {
+      "plan": {
+        "type": "AnalysisPlan",
+        "description": "已构建的分析计划；读取其配置副本、信号定义与预设绑定，不读取DBC或日志。"
       }
     }
   }

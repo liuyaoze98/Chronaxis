@@ -5,6 +5,9 @@
 from fractions import Fraction
 from struct import Struct
 from tempfile import TemporaryFile
+
+import numpy as np
+
 from ..results.errors import ResultClosedError
 from ..results.spool import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
 
@@ -48,6 +51,36 @@ class RecordTimeIndexes:
                 raise OSError('驱动索引短写')
             self._counts[driver]+=1
             self._last[driver]=group.time_ns
+
+    def observe_times(self,driver: str,times: np.ndarray):
+        """一次追加一个驱动的若干实际时刻，文件内容、条数和预算与逐组调用observe_group相同。
+
+        供按列驱动使用：一批时间组里该驱动有更新的各组时刻整列交来，不为每组建对象。
+
+        参数:
+            driver (str): 已声明的驱动名称。
+            times (numpy.ndarray): int64实际时间（纳秒），严格递增，且都晚于该驱动已写的末时刻；可以为空。
+        返回: None。
+        异常: ResultClosedError为索引已关闭；ValueError为时间回退或重复；OSError为短写；预算错误原样抛出。
+        """
+        if self._closed:
+            raise ResultClosedError('驱动索引已关闭')
+        count=len(times)
+        if not count:
+            return
+        # 与observe_group相同的顺序检查：每个时刻都要晚于前一个已写时刻。
+        if (self._last[driver] is not None and int(times[0])<=self._last[driver]) or (count>1 and bool((times[1:]<=times[:-1]).any())):
+            raise ValueError('驱动索引时间回退或重复')
+        if driver not in self._files:
+            self._files[driver]=TemporaryFile(mode='w+b',dir=self._path,prefix='driver-times-')
+        self._budget.reserve_spool(8*count)
+        handle=self._files[driver]
+        handle.seek(0,2)
+        # 与Struct('>q')逐条写出的字节相同：大端有符号64位整数。
+        if handle.write(times.astype('>i8').tobytes())!=8*count:
+            raise OSError('驱动索引短写')
+        self._counts[driver]+=count
+        self._last[driver]=int(times[-1])
 
     def count(self,driver):
         """读取已写条数。参数: 驱动。返回: int。异常: 未声明驱动。"""

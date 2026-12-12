@@ -45,7 +45,7 @@ def charge_spec(**parameters):
     异常: 非JSON参数或spec结构错误直接传播。
     """
     params = {'mode_value': 1, 'current_min': 5, 'minimum_duration': '1s', **parameters}
-    return PresetSpec('charging', 'charge_session', '1', {'mode': 'mode', 'current': 'current', 'voltage': 'voltage'}, params)
+    return PresetSpec('charging', 'charge_session', {'mode': 'mode', 'current': 'current', 'voltage': 'voltage'}, params)
 
 
 class PresetContractTests(unittest.TestCase):
@@ -58,16 +58,16 @@ class PresetContractTests(unittest.TestCase):
         返回: None。
         异常: 生成节点或角色检查差异由断言报告。
         """
-        fragment = build_preset(charge_spec(), definitions())
+        fragment = build_preset(charge_spec(compute_energy=False, compute_charge=False), definitions())
         self.assertIsInstance(fragment, PlanFragment)
         self.assertEqual((fragment.derived, fragment.calculations, fragment.windows), ((), (), ()))
-        self.assertEqual(fragment.rules[0].condition, 'mode == 1 and current > 5')
+        self.assertEqual(fragment.rules[0].condition, '(mode == 1) and current > 5')
         self.assertEqual((fragment.rules[0].minimum_duration_ns, fragment.rules[0].selection_origin), (1_000_000_000, 'onset'))
         self.assertEqual(fragment.to_dict()['rules'][0]['duration_comparison'], '>=')
-        # 请求Wh/Ah才生成相应功率与积分，部分政策缺省保留继承。
-        fragment = build_preset(charge_spec(compute_energy=True, compute_charge=True, minimum_coverage=.95), definitions())
+        # 默认（PRESET-ONE-01）：绑定了电压即算能量（kWh），默认算电量（Ah）；部分政策缺省保留继承。
+        fragment = build_preset(charge_spec(minimum_coverage=.95), definitions())
         self.assertEqual(fragment.derived[0].expr, 'voltage * current')
-        self.assertEqual(tuple(item.unit for item in fragment.calculations), ('Wh', 'Ah'))
+        self.assertEqual(tuple(item.unit for item in fragment.calculations), ('kWh', 'Ah'))
         self.assertEqual(tuple(item.partial_policy for item in fragment.calculations), (None, None))
         self.assertNotIn('partial_policy', fragment.to_dict()['calculations'][0])
 
@@ -79,7 +79,7 @@ class PresetContractTests(unittest.TestCase):
         异常: 错误接受、候选诊断缺失由断言报告。
         """
         mode, current, voltage, alarm = definitions()
-        spec = PresetSpec('charging', 'charge_session', '1', {'mode': 'mode'}, {'mode_value': 1, 'current_min': 5, 'minimum_duration': '1s'})
+        spec = PresetSpec('charging', 'charge_session', {'mode': 'mode'}, {'mode_value': 1, 'current_min': 5, 'minimum_duration': '1s'})
         with self.assertRaisesRegex(PlanValidationError, 'current.*缺少'):
             build_preset(spec, definitions())
         first = replace(current, semantic_id='battery.current', semantic_contract_version='1')
@@ -144,7 +144,7 @@ class PresetContractTests(unittest.TestCase):
         返回: None。
         异常: 参数、节点或无关契约检查差异由断言报告。
         """
-        spec = PresetSpec('fault', 'fault_context', '1', {'alarm': 'alarm'}, {'pre': '1s', 'post': '2s', 'emit_initial': True})
+        spec = PresetSpec('fault', 'fault_context', {'alarm': 'alarm'}, {'pre': '1s', 'post': '2s', 'emit_initial': True})
         fragment = build_preset(spec, (definitions()[-1],))
         self.assertEqual((fragment.rules[0].rule_type, fragment.rules[0].condition, fragment.rules[0].emit_initial), ('rising_edge', 'alarm', True))
         window = fragment.windows[0]
@@ -166,13 +166,15 @@ class PresetContractTests(unittest.TestCase):
                      replace(charge_spec(), role_bindings={'mode': 'missing', 'current': 'current'})):
             with self.assertRaises(PlanValidationError):
                 build_preset(spec, definitions())
+        # 预设没有版本（PRESET-ONE-01）：四种预设写version都报错。
+        for kind in ('charge_session', 'fault_context', 'command_response', 'threshold_excursion'):
+            with self.assertRaisesRegex(PlanValidationError, '预设没有版本'):
+                PresetSpec.from_dict({'name': 'preset', 'preset_type': kind, 'version': '1', 'parameters': {}})
         with self.assertRaises(PlanValidationError):
-            PresetSpec('charging', 'charge_session', '2', {}, {})
-        with self.assertRaises(PlanValidationError):
-            PresetSpec('charging', 'charge_session', '1', {'current': 'battery.current'}, {})
+            PresetSpec('charging', 'charge_session', {'current': 'battery.current'}, {})
         for params in ({'pre': '0s', 'post': '0s'}, {'pre': '-1ns', 'post': '1s'}, {'pre': '1s', 'post': '1s', 'emit_initial': 1}):
             with self.assertRaises(PlanValidationError):
-                build_preset(PresetSpec('fault', 'fault_context', '1', {'alarm': 'alarm'}, params), definitions())
+                build_preset(PresetSpec('fault', 'fault_context', {'alarm': 'alarm'}, params), definitions())
 
     def test_generated_ids_and_duplicate_signals(self):
         """生成ID与信号冲突或信号别名重复均拒绝，不隐藏加后缀。
@@ -194,7 +196,7 @@ class PresetContractTests(unittest.TestCase):
         返回: None。
         异常: 输入或序列化状态泄漏由断言报告。
         """
-        raw = {'name': 'fault', 'preset_type': 'fault_context', 'version': '1', 'role_bindings': {'alarm': 'alarm'}, 'parameters': {'pre': '1s', 'post': '2s'}}
+        raw = {'name': 'fault', 'preset_type': 'fault_context', 'role_bindings': {'alarm': 'alarm'}, 'parameters': {'pre': '1s', 'post': '2s'}}
         spec = PresetSpec.from_dict(raw)
         raw['parameters']['pre'] = '0s'
         raw['role_bindings']['alarm'] = 'missing'
@@ -226,10 +228,9 @@ class PresetIntegrationTests(unittest.TestCase):
                 'dataset': {'name': 'demo', 'entity': 'synthetic', 'session': 'session', 'domain': {'start': '0s', 'end': '4s'}},
                 'sources': [{'name': 'sensor', 'source_type': 'memory', 'time': {'time_type': 'relative', 'unit': 's', 'origin': 'synthetic'}, 'rows': rows}],
                 'signals': signals, 'execution': {'partial_policy': 'strict'},
-                'presets': [{'name': 'charging', 'preset_type': 'charge_session', 'version': '1',
-                             'role_bindings': {'mode': 'mode', 'current': 'current', 'voltage': 'voltage'},
+                'presets': [{'name': 'charging', 'preset_type': 'charge_session', 'role_bindings': {'mode': 'mode', 'current': 'current', 'voltage': 'voltage'},
                              'parameters': {'mode_value': 1, 'current_min': 5, 'minimum_duration': '1s', 'compute_energy': True, 'compute_charge': True}},
-                            {'name': 'fault', 'preset_type': 'fault_context', 'version': '1', 'role_bindings': {'alarm': 'alarm'},
+                            {'name': 'fault', 'preset_type': 'fault_context', 'role_bindings': {'alarm': 'alarm'},
                              'parameters': {'pre': '1s', 'post': '2s'}}]})
 
     def test_json_matches_direct_public_combination(self):

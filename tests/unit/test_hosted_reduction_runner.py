@@ -133,7 +133,8 @@ class HostedReductionRunnerTests(unittest.TestCase):
                     self.assertIsNone(rows['empty'].value)
                     self.assertIsNone(rows['strict'].value)
                     self.assertEqual((rows['known'].status,rows['known'].value),('partial',7.))
-                    self.assertEqual(result.run_manifest['row_schema_versions']['calculations'],[7,10,16])
+                    # 部分有效的行带有效覆盖率（FIX-RIGID-02/A1），使用版本17—19；宿主空值行仍为16。
+                    self.assertEqual(result.run_manifest['row_schema_versions']['calculations'],[16,17,18,19])
                     result.write(Path(folder)/'out')
                 self.assertEqual((log.count('open'),log.count('finish'),log.count('closed')),(3,2,3))
 

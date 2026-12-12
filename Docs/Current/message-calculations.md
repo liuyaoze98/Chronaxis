@@ -69,6 +69,8 @@ message_calculations:     # 每条目标报文计算一次并累计
 |value|数值|公式常量的有限数值，例如周期0.1，从协议周期、换算系数或业务规定取得。按float64使用，不填布尔值、字符串、NaN或Infinity。|
 |unit|字符串|常量的单位，依据物理含义填写，例如周期用`"s"`、纯比例因子用`"1"`；不是给常量附加一个任意注释。|
 
+参数也可以不写对象，直接写字符串`actual`，表示按实际帧间隔取时长；只用于[高性能积分器（fast）](fast-energy.md#fast-actual-interval)，普通分析写了会报错，按实际时间积分请改用`calculations`中`operation: integral`。
+
 <a id="split-by-sign"></a>
 
 `split_by_sign`须填写signal和bucket；value_policy可省略，默认raw_decoded-v1：

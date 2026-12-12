@@ -10,7 +10,7 @@
 
 ## 相关类型
 
-[CANTextDecodeRead](chronaxis.sources.text_can_decode.md#api-CANTextDecodeRead)、[ControlChannel](chronaxis._control_wire.md#api-ControlChannel)、[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)
+[CANTextDecodeRead](chronaxis.sources.text_can_decode.md#api-CANTextDecodeRead)、[ChunkBuilder](chronaxis.execution.can_columns.md#api-ChunkBuilder)、[ControlChannel](chronaxis._control_wire.md#api-ControlChannel)、[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)
 
 ## 对象导航
 
@@ -19,6 +19,7 @@
 |[`plain`](#api-plain)|转换有限冻结元数据为可传输结构。|
 |[`facts`](#api-facts)|摘取同次读取得到的有限事实，不把观测末点当水位。|
 |[`read_block`](#api-read_block)|在固定预付空间内读取一块，不为凑满64条继续读取宽记录。|
+|[`read_columns`](#api-read_columns)|读取一块并直接收成列，记录对象不保留（PERF-COL-01）。|
 |[`worker_main`](#api-worker_main)|等待文件/读取许可并发送有界结果。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -29,6 +30,7 @@ from dataclasses import replace
 from time import perf_counter
 from .._control_wire import ControlChannel
 from .can_block_codec import encode_block, encode_metadata
+from .can_columns import ChunkBuilder, encode_chunk
 from ..results.budget import ResourceBudget
 from ..sources.text_can_decode import CANTextDecodeRead
 ```
@@ -58,7 +60,7 @@ plain(value)
 
 无。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:26`](../../../src/chronaxis/execution/parallel_can_worker.py#L26)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:27`](../../../src/chronaxis/execution/parallel_can_worker.py#L27)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-facts"></a>
 ## `facts`
@@ -83,7 +85,7 @@ dict。
 
 无。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:36`](../../../src/chronaxis/execution/parallel_can_worker.py#L36)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:37`](../../../src/chronaxis/execution/parallel_can_worker.py#L37)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-read_block"></a>
 ## `read_block`
@@ -108,7 +110,32 @@ read_block(reader)
 
 单条记录超过原4MiB估算上限或读取失败；不丢弃、回读或重排记录。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:45`](../../../src/chronaxis/execution/parallel_can_worker.py#L45)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:46`](../../../src/chronaxis/execution/parallel_can_worker.py#L46)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-read_columns"></a>
+## `read_columns`
+
+读取一块并直接收成列，记录对象不保留（PERF-COL-01）。
+
+```python
+read_columns(reader)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`reader`|Iterator[DecodedCANRecord]|是|无|位置或关键字。逐条解码游标，按原顺序交付解码记录；本函数读一块并直接收成列，不丢弃、回读或重排记录。|
+
+### 返回说明
+
+(CANColumnChunk, eof)；只有实际读到EOF才置真。
+
+### 异常说明
+
+读取失败原样传播；不丢弃、回读或重排记录。行数上限与估算字节目标由ChunkBuilder.full掌握，一块编码后远低于512KiB传输上限。
+
+源码：[`src/chronaxis/execution/parallel_can_worker.py:74`](../../../src/chronaxis/execution/parallel_can_worker.py#L74)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-worker_main"></a>
 ## `worker_main`
@@ -134,7 +161,6 @@ None。
 
 父断连退出。
 
-生命周期由父拥有；正常文件结束关闭解析器，异常先发错误控制消息再关闭。
-任意时刻取消可由父终止工作进程；不等待满数据管道才能报告错误。
+生命周期由父拥有；正常文件结束关闭解析器，异常先发错误控制消息再关闭。任意时刻取消可由父终止工作进程；不等待满数据管道才能报告错误。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:73`](../../../src/chronaxis/execution/parallel_can_worker.py#L73)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:92`](../../../src/chronaxis/execution/parallel_can_worker.py#L92)（行号对应 Chronaxis 0.4.0 源码）。

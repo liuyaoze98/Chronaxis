@@ -15,4 +15,4 @@ Base class: [AnalysisError](AnalysisError.md#api-AnalysisError). No additional f
 
 ## Source locations
 
-- [`src/chronaxis/results/errors.py:16`](../../../../src/chronaxis/results/errors.py#L16) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/results/errors.py:16`](../../../../src/chronaxis/results/errors.py#L16) — line number in the Chronaxis 0.4.0 source.

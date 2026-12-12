@@ -25,8 +25,7 @@ explain_analysis_plan(plan: AnalysisPlan) -> ExplainReport
 
 ### 返回说明
 
-ExplainReport。包括同一校验限制、依赖节点、history_ns和budget只读映射。
-    已有数值内核与尚未接入节点分别标记，不能将整份计划当作全数组执行。
+说明报告（ExplainReport）：包括与validate_analysis_plan相同的检查限制、各计算依赖的信号和节点、各信号要保留的历史时长（history_ns）和内存预算（budget）。报告分别标出已有数组实现的节点和尚未接入数组实现的节点，不能把整份计划都当作按数组执行。
 
 ### 异常说明
 
@@ -34,12 +33,11 @@ TypeError: 输入不是AnalysisPlan。
 
 ### 处理流程说明
 
-展开派生、规则、窗口和指标依赖；事件或片段范围的条件也参与依赖收集。
-    原信号有效期与所需窗口pre取较大时长，只报告需求，不修改输入读取范围。
+展开派生、规则、窗口和指标依赖；事件或片段范围的条件也参与依赖收集。原信号有效期与所需窗口pre取较大时长，只报告需求，不修改输入读取范围。
 
 ### 副作用说明
 
-不运行分析、不读取数据，也不测量内存峰值。
+不运行分析，不读取数据，也不测量内存。
 
 返回类型：[ExplainReport](../reference/chronaxis.planning.reports.md#api-ExplainReport)。
 
@@ -52,4 +50,4 @@ plan = load_analysis_plan("examples/analysis.yaml")
 print(explain_analysis_plan(plan))
 ```
 
-源码：[`src/chronaxis/planning/reports.py:444`](../../../src/chronaxis/planning/reports.py#L444)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:543`](../../../src/chronaxis/planning/reports.py#L543)（行号对应 Chronaxis 0.4.0 源码）。

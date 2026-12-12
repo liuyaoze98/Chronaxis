@@ -49,7 +49,7 @@
       "id": "CONTINUOUS_FILES",
       "intent": "同一次充电多个连续文件并行读取与解码",
       "example": "../Current/examples/continuous-parallel.yaml",
-      "requires": "完整文件列表、DBC与信号绑定、时间坐标和明确归并方式；进程数为正整数。",
+      "requires": "完整文件列表、DBC与信号绑定和时间坐标；归并方式保持默认auto（运行开始按文件头选择，选择写入清单file_merge_notes），交叠超过1秒报错时先核对文件；进程数为正整数。",
       "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。会话结果表第一条记录的energy（J）为38，energy：状态为完整；配置上限4、文件数2，计划读取子进程上限2。",
       "fields": [
         "sources",
@@ -218,8 +218,8 @@
       "id": "CHARGE",
       "intent": "充电过程、电量与充电能量",
       "example": "../Current/examples/preset-charge-energy.yaml",
-      "requires": "模式编码、电流正向、端口位置、电压、阈值与持续时间。教学例使用ASC；使用BLF时替换为自己的日志、DBC及绑定。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。事件结果同一行开始时间（s）=1、结束时间（s）=3、demo_preset_energy（Wh）=2.2222222222222223、demo_preset_charge（Ah）=0.005555555555555556，两项状态完整。先核预设适用条件；恰好current_min不参与，恰好minimum_duration合格，预设固定从onset起算。",
+      "requires": "表示充电的状态（状态码或取值表文字，可多个；文字须与取值表完全相同）或电流门槛、附加条件，电流方向（充电为正或为负）、电池包端测点、电压、持续时间及比较方式、能量单位。教学例使用ASC；使用BLF时替换为自己的日志、DBC及绑定。",
+      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。事件结果同一行开始时间（s）=1、结束时间（s）=3、demo_preset_energy（kWh）=0.0022222222222222222、demo_preset_charge（Ah）=0.005555555555555556，两项状态完整；聚合结果的demo_preset_energy_total与demo_preset_charge_total与这一段相同，状态完整（未声明dataset.domain时按实际观测范围判定）。",
       "fields": [
         "presets",
         "signals",
@@ -234,8 +234,8 @@
         "build_preset"
       ],
       "verify": "python -m chronaxis validate ../Current/examples/preset-charge-energy.yaml --format json\npython -m chronaxis run ../Current/examples/preset-charge-energy.yaml --output result-charge",
-      "applicable": "模式等于指定整数编码，并且电流严格大于current_min；连续达到minimum_duration后从条件开始处统计；能量输出Wh、电量输出Ah。已确认电流正向为充电及电池包端测点。",
-      "not_applicable": "需要电流>=门槛、严格超过持续时长、直接输出kWh、不同状态组合，或无法确认预设要求的电流方向/测点时，不直接套用charge_session。",
+      "applicable": "用charge_session：按状态（状态码或取值表文字，可多个；文字须与取值表完全相同）、电流门槛及比较符、附加条件识别充电段；能量默认kWh（可选Wh、J），绑定电压即计算，电量Ah默认计算；电流可为充电为正或为负；可选持续比较符、统计起点与全部充电段总量。预设没有version字段。需确认电流方向和电池包端测点。",
+      "not_applicable": "只需对电压×电流按条件积分、没有充电方向或测点要求，或电流方向、测点无法确认时，不套用预设。",
       "alternative": "转到CONDITION_ENERGY任务及../Current/examples/conditional-energy.yaml，用普通condition_duration规则与事件范围integral；原样保留比较符、持续时间比较和输出单位。普通U×I积分不需额外方向/测点或95%覆盖率。"
     },
     {
@@ -260,7 +260,7 @@
       "id": "ALARM",
       "intent": "报警上下文、上升沿",
       "example": "../Current/examples/preset-fault-context.yaml",
-      "requires": "明确定义的布尔报警及前后时间。",
+      "requires": "明确定义的布尔报警及前后时间；报警由故障等级、故障码等数值决定时用预设的alarm_condition（如fault_level >= 2）。",
       "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。事件结果的demo_preset_alarm在1秒出现；窗口结果demo_preset_context范围0至3秒，父事件区间为1。",
       "fields": [
         "presets",
@@ -612,7 +612,7 @@
       "id": "FAST_CONTINUOUS_SESSION",
       "intent": "用多个进程计算同一次记录的ASC/BLF分卷，输出一套会话累计结果",
       "example": "../Current/examples/fast/session.yaml",
-      "requires": "确认同一来源、同帧贡献；按输入顺序需求选file_merge并设置进程数。",
+      "requires": "确认同一来源、同帧贡献；file_merge保持默认auto（交叠超过1秒时先核对文件），设置进程数。",
       "check": "从manifest_path清单的outputs定位CSV：计算项energy的结果=1200、单位=J、状态=完整。execution.calculation_counts给出目标/有效/入选数；execution.worker_pids记录本次实际工作进程，不用配置上限替代实测。",
       "fields": [
         "sources",

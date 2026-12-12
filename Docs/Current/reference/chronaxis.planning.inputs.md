@@ -20,6 +20,7 @@ CAN支持既有单BLF profile与新ASC/原始CSV静态规格，完整原定位�
 
 |对象|用途|
 |---|---|
+|[`decoded_dtype`](#api-decoded_dtype)|确定已解码来源（信号表CSV、内存行）省略dtype时使用的类型（FIX-DTYPE-01）。|
 |[`parse_sources`](#api-parse_sources)|按声明顺序解析内存、已解码CSV或原始CAN规格，不读取分析文件。|
 |[`parse_signals`](#api-parse_signals)|检查原字段到简单别名的转换与有效期声明。|
 
@@ -47,6 +48,40 @@ from .dbc_defaults import DBCDefaults
 
 </details>
 
+<a id="api-decoded_dtype"></a>
+## `decoded_dtype`
+
+确定已解码来源（信号表CSV、内存行）省略dtype时使用的类型（FIX-DTYPE-01）。
+
+```python
+decoded_dtype(raw: dict, config: SourceSpec | SignalCSVSpec, field: str, path: str) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`raw`|dict|是|无|位置或关键字。当前信号配置，只读取choices。|
+|`config`|[SourceSpec](chronaxis.core.models.md#api-SourceSpec) &#124; [SignalCSVSpec](chronaxis.sources.csv_spec.md#api-SignalCSVSpec)|是|无|位置或关键字。来源规格；SourceSpec为内存来源，其余按信号表CSV处理。|
+|`field`|str|是|无|位置或关键字。信号对应的原字段名。|
+|`path`|str|是|无|位置或关键字。当前信号的配置位置，用于报错。|
+
+### 返回说明
+
+str。SignalDType的取值文本，规则依次为：1. 填了choices：目标全部是文字为enum，全部是真假值为bool（与CAN信号相同）。2. 内存来源：按该字段各行的原生类型定。全部是真假值为bool；全部是整数为int64，有值超过int64上限且没有负数时为uint64；整数和小数都有、或只有小数为float64；没有任何非空值（含空来源、字段从未出现）为float64。3. 信号表CSV：float64。检查配置时不读文件，不按内容猜类型。
+
+### 异常说明
+
+PlanValidationError: 内存字段含文字，或真假值与数字混在同一字段，无法确定类型。
+
+### 边界说明
+
+只读取配置中已有的内存行，不读取CSV或日志，不加载DBC；不修改任何输入。内存行的None表示缺失，不参与定类型。超出64位的整数仍定为整数类型，逐点规范化时记为溢出。
+
+返回类型：str。
+
+源码：[`src/chronaxis/planning/inputs.py:40`](../../../src/chronaxis/planning/inputs.py#L40)（行号对应 Chronaxis 0.4.0 源码）。
+
 <a id="api-parse_sources"></a>
 ## `parse_sources`
 
@@ -65,13 +100,11 @@ parse_sources(value, base: Path) -> tuple[SourcePlan, ...]
 
 ### 返回说明
 
-tuple[SourcePlan, ...]。至少含一个来源；路径转为绝对定位并保留原顺序。
-    内存原行按声明顺序构造，CSV/CAN仅构造配置，文件、表头及DBC尚未核实。
+tuple[SourcePlan, ...]。至少含一个来源；路径转为绝对定位并保留原顺序。内存原行按声明顺序构造，CSV/CAN仅构造配置，文件、表头及DBC尚未核实。
 
 ### 异常说明
 
-PlanValidationError: 字段、格式、名称、时序、时间基准或来源能力错误，
-        保存对应配置位置；未接入来源使用capability_unavailable错误码。
+PlanValidationError: 字段、格式、名称、时序、时间基准或来源能力错误，保存对应配置位置；未接入来源使用capability_unavailable错误码。
 
 ### 副作用说明
 
@@ -79,7 +112,7 @@ PlanValidationError: 字段、格式、名称、时序、时间基准或来源�
 
 返回类型：tuple[[SourcePlan](chronaxis.planning.models.md#api-SourcePlan), ...]。
 
-源码：[`src/chronaxis/planning/inputs.py:40`](../../../src/chronaxis/planning/inputs.py#L40)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:90`](../../../src/chronaxis/planning/inputs.py#L90)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-parse_signals"></a>
 ## `parse_signals`
@@ -87,7 +120,7 @@ PlanValidationError: 字段、格式、名称、时序、时间基准或来源�
 检查原字段到简单别名的转换与有效期声明。
 
 ```python
-parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int=4, enum_codes=()) -> tuple[SignalPlan, ...]
+parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int=4, enum_codes=(), state_text=()) -> tuple[SignalPlan, ...]
 ```
 
 ### 参数
@@ -98,11 +131,11 @@ parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int=4, 
 |`sources`|tuple[[SourcePlan](chronaxis.planning.models.md#api-SourcePlan), ...]|是|无|位置或关键字。当前计划已经解析的来源。|
 |`config_version`|int|否|4|仅关键字。当前仅支持4；只在两个系数都缺省时自动推导。|
 |`enum_codes`|tuple|否|()|仅关键字。被 enum_code 明确引用的枚举别名；普通标签比较不需要原码。|
+|`state_text`|tuple|否|()|仅关键字。与状态文字比较的信号名（FIX-STATE-01）；只为这些数值CAN信号读取DBC取值表。|
 
 ### 返回说明
 
-tuple[SignalPlan, ...]。保持信号顺序，choices原编码类型保留，
-    valid_for转为正整数纳秒；缺省且等待DBC时保存None，转换和可选语义按核心模型检查。
+tuple[SignalPlan, ...]。保持信号顺序，choices原编码类型保留，valid_for转为正整数纳秒；缺省且等待DBC时保存None，转换和可选语义按核心模型检查。
 
 ### 异常说明
 
@@ -110,9 +143,8 @@ PlanValidationError: 结构、来源、字段、类型、单位、有效期或�
 
 ### 边界说明
 
-非空内存可检查字段；CSV/CAN日志不读。缺省CAN元数据只读取DBC。
-    本函数保存有效期声明，不保持信号值或执行过期判断。
+非空内存可检查字段；CSV/CAN日志不读。缺省CAN元数据只读取DBC。本函数保存有效期声明，不保持信号值或执行过期判断。
 
 返回类型：tuple[[SignalPlan](chronaxis.planning.models.md#api-SignalPlan), ...]。
 
-源码：[`src/chronaxis/planning/inputs.py:232`](../../../src/chronaxis/planning/inputs.py#L232)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:282`](../../../src/chronaxis/planning/inputs.py#L282)（行号对应 Chronaxis 0.4.0 源码）。

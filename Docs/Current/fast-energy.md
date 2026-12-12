@@ -10,7 +10,7 @@
 
 ## 安装与运行
 
-先按[安装说明](installation.md)安装 Chronaxis 0.3.0，推荐 `pip install "chronaxis==0.3.0"`。然后进入[手册的 examples 目录](installation.md#find-examples)下的 `fast` 子目录，保持其中 data 子目录结构。下面的命令假定已激活虚拟环境；未激活时把 `python` 换成虚拟环境中的 `python.exe` 完整路径，见[安装页](installation.md#run-without-activation)。
+先按[安装说明](installation.md)安装 Chronaxis 0.4.0，推荐 `pip install "chronaxis==0.4.0"`。然后进入[手册的 examples 目录](installation.md#find-examples)下的 `fast` 子目录，保持其中 data 子目录结构。下面的命令假定已激活虚拟环境；未激活时把 `python` 换成虚拟环境中的 `python.exe` 完整路径，见[安装页](installation.md#run-without-activation)。
 
 ```powershell
 python -m chronaxis fast --help
@@ -57,6 +57,27 @@ YAML 通过缩进表示父子关系。`frame_id` 指向报文 0x100，`Power` �
 
 run2.asc 中 0 秒出现两条 4000 W 的目标报文，每条贡献 400 J，输出的 energy 为 **800 J**。这两条报文即使同刻也都参与计算。BLF 示例包含同样的两次有效读数，结果也是 800 J。终端返回本轮 manifest_path，并直接给出 files（结果表和清单的绝对路径）和 results：`[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`。files 中的 CSV 有一行「计算项 energy，结果 800.0，单位 J，状态 完整」，与 results 是同一批数值。字段说明见[运行结束摘要](cli.md#运行结束摘要)。
 
+<a id="fast-actual-interval"></a>
+### 按实际帧间隔累计
+
+上例每条报文固定计0.1秒。报文间隔不均或有丢帧时，可以把时长参数写成`actual`：
+
+```yaml
+    parameters:                   # 每条报文使用的参数
+      frame_duration: actual      # 每条目标报文计到下一条目标报文的实际间隔，最多到信号有效期
+    expr: power * frame_duration  # 与固定时长写法相同
+```
+
+- 每条目标报文的时长是它到下一条同一计算项目标报文的实际间隔；最后一条计到输入的最后一条记录（写了`dataset.domain`时不超过其终点）。
+- 一条报文最多计到所用信号的有效期：信号写了`valid_for`或`period`时按它，否则为该报文DBC周期的3倍（与普通分析相同）。超过有效期的部分是间隙，不计入，结果标“部分有效”，说明列为“帧间隔超过有效期的部分未计入”，运行清单`warnings`写出间隙处数和总秒数。两者都没有时报错，不会不设上限。
+- 输入无效的帧（无效码、`valid_range`等）不计入，它到下一条目标报文之间的时间按数值未知处理，同样写入`warnings`。
+- 表达式须对该参数线性：参数只出现一次，且只经乘法、作分子的除法或取负与其余部分相连，例如`power * frame_duration`、`current * voltage * frame_duration / 3600`；`power * frame_duration * frame_duration`会被拒绝。
+- 一个计算项只能有一个写`actual`的参数；方向桶（`split_by_sign`）照常可用，未入选方向的报文同样结束上一条报文的时长。
+
+例：功率10 W，目标报文在0、0.1、0.2、0.3、1.0、1.1、1.2秒，DBC周期100 ms（有效期300 ms）。0.3秒那条只计到0.6秒，0.6—1.0秒是0.4秒间隙；有效时长0.8秒，得到8 J，状态部分有效。普通分析对同一数据做`operation: integral`同样得到8 J。固定0.1秒的写法得到7帧×1 J＝7 J，状态完整。
+
+本机一次连续记录的十个BLF分卷（约1839秒，电流电压报文周期10 ms）实测：每帧固定0.01秒得到−0.2077231530553665 kWh；写`actual`得到−0.2055759161801194 kWh，与普通分析`operation: integral`的−0.20557591618010582 kWh相同，只有一处帧间隔超过30毫秒有效期（超出部分0.768673秒未计入）。两种写法相差约1%，来自实际帧间隔与名义周期的差别。
+
 ## 同一次记录的多个分卷
 
 这一功能由 `sources[].paths`、`sources[].file_merge` 和 `execution.process_count` 控制。把同一次充电的所有分卷放在同一个来源中，每个计算项会得到一个跨所有分卷的累计结果；切换文件不会重新累计。ASC、BLF 可以混用，目录和通配符沿用[输入路径规则](inputs.md)。各文件须采用已核实的时间解释；程序不会移动时间或自动删除重复记录。
@@ -81,13 +102,14 @@ execution:                 # 设置本次fast会话的文件工作进程上限
 |字段或选项|控制什么及怎样填写|
 |---|---|
 |`sources[].paths`|同一来源的输入文件。填写一个路径、目录、通配符或路径列表；明确列表按声明顺序，目录/通配符按项目自然序规则展开。|
-|`sources[].file_merge: concatenate`|默认值；先完整处理第一个文件，再处理下一个文件，保持每个文件内的记录顺序。后续文件可以并行求值并暂存。|
+|`sources[].file_merge: auto`|默认值；运行开始时按文件头在下面两种中选择，规则与普通分析相同（见[连续文件](continuous-files.md)），选择写入运行清单的`warnings`。|
+|`sources[].file_merge: concatenate`|先完整处理第一个文件，再处理下一个文件，保持每个文件内的记录顺序。后续文件可以并行求值并暂存。|
 |`sources[].file_merge: time_order`|按映射后的时间归并。每文件匹配目标的候选数据报文须有序；检查先于分析范围过滤，不受方向桶或零贡献影响。相同时间按文件顺序、原始记录顺序处理。|
 |`execution.process_count`|正整数，默认1；API或CLI显式参数优先于配置。1在当前进程执行；大于1时工作进程上限不超过文件数，不包含主进程。拒绝0、负数、小数、字符串、布尔值和配置中的null。|
-|`execution.memory_budget_bytes`|正整数，默认268435456。按可用内存填写受管理空间的估算额度；包括工作缓冲及归并状态，不是整个进程树的物理内存上限。不足时报告资源错误。|
+|`execution.memory_budget_bytes`|正整数，默认1073741824（1GiB）。按可用内存填写受管理空间的估算额度；包括工作缓冲及归并状态，不是整个进程树的物理内存上限。不足时报告资源错误。|
 |`execution.spool_quota_bytes`|正整数或null，默认null。正整数限制累计预约的暂存字节数，删除文件不返还额度；null不设额外配额，仍可能磁盘写满。|
 
-fast只接受表中三个 `execution` 字段。普通分析的 `backend`、`batch_rows` 等策略不适用于fast，显式填写会报错。改变进程数不会改变文件组织方式；需要时间归并时仍应明确填写 `file_merge: time_order`。
+fast只接受表中三个 `execution` 字段。普通分析的 `backend`、`batch_rows` 等策略不适用于fast，显式填写会报错。改变进程数不会改变文件组织方式；BLF分卷交叠超过1秒、确属同一次记录时明确填写 `file_merge: time_order`。
 
 **方向桶。** 本页说的“方向桶”，是按一个方向信号的正负把报文分成两组，只累计其中一组，例如只累计电流为正的报文。它由计算项中的 `split_by_sign` 字段开启，写法见[逐报文计算的 split_by_sign](message-calculations.md#split-by-sign)。不填写 `split_by_sign` 时不按方向筛选，下文与方向有关的计数和状态都不会出现。
 
@@ -109,6 +131,7 @@ python -m chronaxis fast run session-time-order.yaml --output result-time-order
 - 完成清单的 `execution.calculation_counts` 按计算项列出目标报文数、范围内有效数和方向桶入选数；Python 中读取 `manifest["execution"]["calculation_counts"]`。
 - 默认 CSV 按「计算项、结果、单位、状态、说明」五列读取；只有显式选择 `outputs.tables: csv` 或 `jsonl` 交换格式时，列名才是 `name/value/unit/status/reason`。
 - 状态“完整”表示所选记录都处理完成，不证明物理采集从未漏帧。
+- 信号的[无效码](signals.md#signal-dbc-invalid)与`invalid_values`、`invalid_raw_codes`、`valid_range`在这里同样生效：任一输入无效的报文不累计，结果显示“部分有效”，说明列为“已排除无效帧”，帧数见完成清单的`warnings`；全部报文都无效时结果为空、状态“无法确定”。
 
 |某项计算在整个会话中的情况|结果含义|
 |---|---|

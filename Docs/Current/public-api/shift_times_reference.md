@@ -26,7 +26,7 @@ shift_times_reference(times: Sequence[int], offset_ns: int) -> tuple[int, ...]
 
 ### 返回说明
 
-tuple[int,...]: 新整数序列，空输入返回空tuple。
+每个时间加上偏移后的整数纳秒，按输入顺序组成元组；输入为空时返回空元组。
 
 ### 异常说明
 
@@ -34,8 +34,8 @@ TypeError/TimeOverflowError: 参数类型或任一坐标/结果超界。
 
 ### 副作用说明
 
-无；不导入或调用NumPy实现，不修改输入。
+无。不修改输入，也不调用NumPy实现。
 
 返回类型：tuple[int, ...]。
 
-源码：[`src/chronaxis/timebase/conversion.py:325`](../../../src/chronaxis/timebase/conversion.py#L325)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:325`](../../../src/chronaxis/timebase/conversion.py#L325)（行号对应 Chronaxis 0.4.0 源码）。

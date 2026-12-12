@@ -30,10 +30,8 @@ presets:                                   # 选择预先组合好的规则与�
       current: current                     # 为current角色选择上方已定义的分析信号名；仍须符合该角色要求
       voltage: voltage                     # 为voltage角色选择上方已定义的分析信号名；仍须符合该角色要求
     parameters:                            # 提供本预设的业务参数；各预设支持的字段不同，不能互相套用
-      mode_value: 1                        # 指定表示充电的模式代码；从设备状态编码表取得
+      mode_value: 1                        # 指定表示充电的状态；写整数状态码或取值表文字（须完全相同），多个时写列表
       current_min: 5                       # 设置充电判断的电流下限；按业务目标填写，单位A
-      compute_energy: true                 # 选择是否计算充电能量；true需要电压角色，false不生成能量项
-      compute_charge: true                 # 选择是否计算电荷量；true生成电流积分并输出Ah，false不生成
       minimum_duration: 1s                 # 设置充电条件连续成立多久才确认；按业务要求填写
     preset_type: charge_session            # 选择业务任务；charge_session充电、fault_context报警上下文、command_response配对、threshold_excursion阈值
 execution:                                 # 设置本次分析的并行处理方式

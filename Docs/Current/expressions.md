@@ -5,7 +5,7 @@
 
 表达式放在`derived.<名称>.expr`、`rules[].condition`等明确接受表达式的字段中。派生信号输出随时间变化的值，条件输出真、假或未知。它使用受限表达式语法，不执行任意Python代码。下文列出支持的运算符和函数。
 
-枚举信号用文本名称表示离散状态，例如`choices`把设备代码7转换为`"running"`，表达式就写`mode == "running"`。状态名称称为枚举标签，比较标签时使用字符串。需要比较原始整数编码时，使用 `enum_code(mode) == 7`；数值类型的状态信号可以直接写 `state == 7`。两种写法及编码要求见[整数状态与枚举编码](#enum-code)。
+枚举信号用文本名称表示离散状态，例如`choices`把设备代码7转换为`"running"`，表达式就写`mode == "running"`。状态名称称为枚举标签，比较标签时使用字符串。有取值表的状态信号写码或写文字都可以：`mode == 7`与`mode == "running"`结果相同，不必为此改类型；文字须与取值表完全相同，见[状态码与状态文字](signals.md#signal-state-text)。两个码共用同一文字时，用`enum_code(mode) == 7`区分，编码要求见[整数状态与枚举编码](#enum-code)。
 
 ## 完整最小例与扩展例
 
@@ -113,11 +113,11 @@ calculations:                                 # 本例的统计结果
 |`5`、`-2`、`0x1`、`0b1`|整数常量|运算结果需符合int64/uint64范围；比较阈值的大整数规则见下文|
 |`0.5`、`1e3`|浮点数常量|必须是有限数值；不接受表示无穷大的`1e309`|
 |`True`、`False`|布尔常量，表示真和假|表达式里的大小写按此填写，不写JSON布尔的`true`/`false`|
-|`"charge"`|枚举标签字符串|只能按已声明的枚举标签做相等/不等比较；不能当普通文本处理|
+|`"charge"`|状态文字字符串|只能与有取值表的信号做相等/不等比较，须与取值表完全相同；不能当普通文本处理|
 |`current`|signals或derived中声明的简单名称|区分大小写；不自动查找同名原文件列|
 |`(current > 5) and (voltage > 300)`|括号指定分组|可以嵌套；括号不会自动转换类型或单位|
 
-YAML中可写`condition: mode == "charge"`。表达式本身是字符串，内部的`"charge"`是枚举标签；外层YAML与内部表达式分别解释，见[配置语法](configuration-language.md)。
+YAML中可写`condition: mode == "charge"`。表达式本身是字符串，内部的`"charge"`是状态文字；外层YAML与内部表达式分别解释，见[配置语法](configuration-language.md)。
 
 别名只能用英文字母或下划线开头，后续可以有英文字母、数字和下划线，例如current_1。不能包含空格、中文或点号，不能使用 Python 关键字或所选配置版本保留的函数名，包括本页列出的所有内置函数。原文件的中文列名或带点号字段仍可放在field中，但须另外取一个合法name用于表达式。
 
@@ -151,7 +151,7 @@ YAML中可写`condition: mode == "charge"`。表达式本身是字符串，内�
 
 链式比较也支持：`0 <= x < 10`等同于`(0 <= x) and (x < 10)`。等号比较写`==`；单个`=`不是比较。
 
-bool之间和同一声明范围的枚举标签之间只支持`==`、`!=`，不支持`<`等大小比较。例如`mode == 'charge'`合法的前提是mode声明了标签charge；`mode == 'charging'`在标签未声明时会报错。
+bool之间、状态与状态文字之间只支持`==`、`!=`，不支持`<`等大小比较。例如`mode == 'charge'`合法的前提是mode的取值表有文字charge；写`'Charge'`、`'charge '`等与取值表不完全相同的文字时会报错，并指出取值表中的写法。
 
 ## 逻辑：and、or、not
 
@@ -219,7 +219,7 @@ bool之间和同一声明范围的枚举标签之间只支持`==`、`!=`，不�
 
 ### 整数状态位、枚举编码与类型转换（版本 4）
 
-这些写法可放进 `derived.<名称>.expr`、`rules[].condition` 或 `calculations[].expr`。如果状态已经声明为 `int64` 或 `uint64`，可直接写 `state == 0x1`，不必先建立枚举映射。声明为 `enum` 后，`mode == "charge"` 比较标签；`enum_code(mode) == 0x1` 则比较保留的原始整数编码，两者选择不同的比较依据。
+这些写法可放进 `derived.<名称>.expr`、`rules[].condition` 或 `calculations[].expr`。如果状态已经声明为 `int64` 或 `uint64`，可直接写 `state == 0x1`，不必先建立枚举映射。状态信号有取值表时也可以写文字，例如 `state == "charging"`，检查配置时换成对应的码。声明为 `enum` 后，`mode == "charge"` 比较标签，写 `mode == 0x1` 时换成该码的标签；该标签也用于其他码时须改写 `enum_code(mode) == 0x1`，它比较保留的原始整数编码。
 
 `mod`、`bit_test`、`bit_extract`、`to_int64`／`to_uint64`／`to_float64`和`enum_code`的参数与返回见上方函数表。`enum_code`读取枚举记录保留的整数编码，不从文字标签反推；两个编码共用同一标签时仍能区分，没有标签映射的有效编码也能返回。
 
@@ -323,18 +323,20 @@ isclose(voltage, 400, atol=0.1, rtol=0)
 | 输入单位 | 规范单位 |
 |---|---|
 |%, 1|1|
-|mV, V; mA, A; kW, W|V; A; W|
-|Wh, kWh, J; Ah, A*s|J; A*s|
-|ms, us, ns, s|s|
+|mV, kV, V; mA, kA, A; mW, kW, MW, W|V; A; W|
+|Wh, kWh, MWh, kJ, MJ, J; Ah, mAh, A*s|J; A*s|
+|ms, us, ns, min, h, s|s|
 |degC, K; delta_degC, delta_K|K; delta_K|
 |mOhm, kOhm, MOhm, Ohm|Ohm|
 |deg, rad; rpm, rad/s|rad; rad/s|
-|kPa, bar, Pa|Pa|
-|m, N, N*m, Hz|m, N, N*m, Hz|
+|kPa, MPa, bar, Pa|Pa|
+|km, cm, mm, m; km/h, m/s|m; m/s|
+|L, mL|m^3|
+|kN, N; Nm, N*m; Hz|N; N*m; Hz|
 
 ## 数据类型、数值精度与错误处理
 
-两个实际信号的算术要求dtype相同。例如float64电流与int64倍率信号不能直接相乘，可在输入声明中统一类型，版本 4 也可用 `to_float64` 等下列显式转换函数；没有 Python 的 `float()` 或 `int()` 函数。版本 4 的单位换算也可能将整数提升为 float64。数值常量另有明确处理，例如float64信号可以乘整数常量2。
+整数信号与小数信号可以直接运算和比较，结果按float64计算。例如float64电流与int64倍率信号可以直接相乘，不需要先转换类型；`minimum`、`maximum`、`clip`、`isclose`和`where`的两个分支也一样。参与计算的整数先检查能否被float64精确表示（绝对值不超过2^53的整数都可以），不能时这一点无效，不会舍入成相近的数。仍然不能直接混用的只有`int64`与`uint64`两个信号的算术（两者比较大小可以）：用 `to_int64`、`to_uint64` 或 `to_float64` 把其中一个转成相同类型。没有 Python 的 `float()` 或 `int()` 函数。版本 4 的单位换算也可能将整数提升为 float64。数值常量另有明确处理，例如float64信号可以乘整数常量2。
 
 int64和uint64信号之间可以直接比较大小，程序按整数比较，不先转成可能丢精度的小数。整数信号与float64信号比较前，则需要先统一类型。
 

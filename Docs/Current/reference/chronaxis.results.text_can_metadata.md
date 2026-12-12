@@ -57,7 +57,7 @@ class TextCANSourceMetadata
 |`decode_scope`|str|否|'requested'|`"requested"`解码本次需要的报文和字段；`"all"`保留全解码与完整诊断。该字段记录或指定的是解码范围。|
 |`time_scope`|str|否|'source'|`"none"`：本次未收集时间范围；`"selected"`：范围只基于选中的报文；`"source"`：范围基于整个来源。selected的首末时间不代表整个文件的首末时间。|
 
-源码：[`src/chronaxis/results/text_can_metadata.py:14`](../../../src/chronaxis/results/text_can_metadata.py#L14)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/text_can_metadata.py:14`](../../../src/chronaxis/results/text_can_metadata.py#L14)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TextCANSourceMetadata-__post_init__"></a>
 ### `TextCANSourceMetadata.__post_init__`
@@ -85,13 +85,6 @@ TextCANSourceMetadata.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `ValueError`：文本CAN清单策略错误。
-- `ValueError`：文本CAN清单需要实际DBC SHA256。
-- `ValueError`：文本CAN清单需要有限有序输入。
-- `ValueError`：文本CAN实际帧数与解码次数错误。
-- `TypeError`：文本CAN单位/帧型清单需要创建后不可修改的对象tuple。
-- `ValueError`：输入清单需要(path,parser,offset_ns)。
-- `ValueError`：空文本CAN不能声明观测时间。
-- `ValueError`：文本CAN观测时间倒退。
+- `ValueError`：文本CAN清单策略错误。- `ValueError`：文本CAN清单需要实际DBC SHA256。- `ValueError`：文本CAN清单需要有限有序输入。- `ValueError`：文本CAN实际帧数与解码次数错误。- `TypeError`：文本CAN单位/帧型清单需要创建后不可修改的对象tuple。- `ValueError`：输入清单需要(path,parser,offset_ns)。- `ValueError`：空文本CAN不能声明观测时间。- `ValueError`：文本CAN观测时间倒退。
 
-源码：[`src/chronaxis/results/text_can_metadata.py:35`](../../../src/chronaxis/results/text_can_metadata.py#L35)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/text_can_metadata.py:35`](../../../src/chronaxis/results/text_can_metadata.py#L35)（行号对应 Chronaxis 0.4.0 源码）。

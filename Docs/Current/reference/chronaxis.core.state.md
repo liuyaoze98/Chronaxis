@@ -74,7 +74,7 @@ ValueError为默认error下不同事实冲突；不静默按遍历顺序选值�
 
 返回类型：tuple[[SignalSample](chronaxis.core.models.md#api-SignalSample), int]。
 
-源码：[`src/chronaxis/core/state.py:28`](../../../src/chronaxis/core/state.py#L28)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:28`](../../../src/chronaxis/core/state.py#L28)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalSeries"></a>
 ## `SignalSeries`
@@ -102,7 +102,7 @@ class SignalSeries
 |`observation_end_ns`|int|不填写|构造时计算|分析坐标来源末端。|
 |`conflict_count`|int|不填写|构造时计算|last_by_sequence显式覆盖数量。|
 
-源码：[`src/chronaxis/core/state.py:53`](../../../src/chronaxis/core/state.py#L53)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:53`](../../../src/chronaxis/core/state.py#L53)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalSeries-__post_init__"></a>
 ### `SignalSeries.__post_init__`
@@ -126,21 +126,15 @@ None；只在构造时规范同时间组，不丢失无效状态。
 
 #### 异常说明
 
-TypeError为结构/dtype；ValueError为归属/原序号/顺序/冲突；
-    时间溢出异常由既有时间协议传播。
+TypeError为结构/dtype；ValueError为归属/原序号/顺序/冲突；时间溢出异常由既有时间协议传播。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：SignalSeries需要SignalBindings和tuple samples。
-- `TypeError`：samples必须包含SignalSample。
-- `ValueError`：样本别名/来源与当前序列不一致。
-- `ValueError`：样本原序号不存在或重复。
-- `ValueError`：样本不能定位对应原行时间/字段。
-- `ValueError`：序列时间必须非递减。
+- `TypeError`：SignalSeries需要SignalBindings和tuple samples。- `TypeError`：samples必须包含SignalSample。- `ValueError`：样本别名/来源与当前序列不一致。- `ValueError`：样本原序号不存在或重复。- `ValueError`：样本不能定位对应原行时间/字段。- `ValueError`：序列时间必须非递减。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/state.py:70`](../../../src/chronaxis/core/state.py#L70)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:70`](../../../src/chronaxis/core/state.py#L70)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-StateValue"></a>
 ## `StateValue`
@@ -167,7 +161,7 @@ class StateValue
 |`sample`|[SignalSample](chronaxis.core.models.md#api-SignalSample) &#124; None|是|无|最新实际观测；不回退旧有效值。|
 |`actual_update`|bool|是|无|该点是否真正发生更新。|
 
-源码：[`src/chronaxis/core/state.py:161`](../../../src/chronaxis/core/state.py#L161)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:161`](../../../src/chronaxis/core/state.py#L161)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-align_reference"></a>
 ## `align_reference`
@@ -190,14 +184,15 @@ align_reference(series: SignalSeries, times_ns: tuple[int, ...], *, point: bool=
 
 ### 返回说明
 
-tuple[StateValue, ...]: 每个查询点一个结果；无历史为MISSING，过期为STALE。
-    最新无效更新不会被更早有效值替代，空轴返回空tuple。
+tuple[StateValue, ...]: 每个查询点一个结果；无历史为MISSING，过期为STALE。最新无效更新不会被更早有效值替代，空轴返回空tuple。
 
 ### 异常说明
 
 TypeError: 序列、查询容器或模式标志类型错误，或者时间不是非布尔整数。
-    ValueError: 查询时间回退。
-    TimeOverflowError: 查询坐标超出int64范围。
+
+ValueError: 查询时间回退。
+
+TimeOverflowError: 查询坐标超出int64范围。
 
 ### 副作用说明
 
@@ -205,7 +200,7 @@ TypeError: 序列、查询容器或模式标志类型错误，或者时间不是
 
 返回类型：tuple[[StateValue](chronaxis.core.state.md#api-StateValue), ...]。
 
-源码：[`src/chronaxis/core/state.py:178`](../../../src/chronaxis/core/state.py#L178)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:178`](../../../src/chronaxis/core/state.py#L178)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_require_series_group"></a>
 ## `_require_series_group`
@@ -232,12 +227,11 @@ TypeError为结构；ValueError为不同绑定或同步缺项。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：共同轴需要非空tuple SignalSeries。
-- `ValueError`：共同轴序列必须来自同一绑定。
+- `TypeError`：共同轴需要非空tuple SignalSeries。- `ValueError`：共同轴序列必须来自同一绑定。
 
 返回类型：[SignalBindings](chronaxis.core.binding.md#api-SignalBindings)。
 
-源码：[`src/chronaxis/core/state.py:261`](../../../src/chronaxis/core/state.py#L261)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:261`](../../../src/chronaxis/core/state.py#L261)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-common_timeline"></a>
 ## `common_timeline`
@@ -273,7 +267,7 @@ TypeError/ValueError为结构或不同绑定；时间错误传播。
 
 返回类型：tuple[int, ...]。
 
-源码：[`src/chronaxis/core/state.py:284`](../../../src/chronaxis/core/state.py#L284)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:284`](../../../src/chronaxis/core/state.py#L284)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TimeGroup"></a>
 ## `TimeGroup`
@@ -294,7 +288,7 @@ class TimeGroup
 |`updates`|tuple[[SignalSample](chronaxis.core.models.md#api-SignalSample), ...]|是|无|各信号最多一项，冲突已处理。|
 |`conflict_count`|int|否|0|本组显式last_by_sequence处理数量。|
 
-源码：[`src/chronaxis/core/state.py:325`](../../../src/chronaxis/core/state.py#L325)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:325`](../../../src/chronaxis/core/state.py#L325)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AtomicUpdateBuffer"></a>
 ## `AtomicUpdateBuffer`
@@ -311,7 +305,7 @@ AtomicUpdateBuffer(bindings: SignalBindings)
 ```
 
 
-源码：[`src/chronaxis/core/state.py:336`](../../../src/chronaxis/core/state.py#L336)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:336`](../../../src/chronaxis/core/state.py#L336)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AtomicUpdateBuffer-__init__"></a>
 ### `AtomicUpdateBuffer.__init__`
@@ -340,7 +334,7 @@ TypeError为非绑定输入。
 
 - `TypeError`：buffer需要SignalBindings。
 
-源码：[`src/chronaxis/core/state.py:345`](../../../src/chronaxis/core/state.py#L345)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:345`](../../../src/chronaxis/core/state.py#L345)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AtomicUpdateBuffer-_commit"></a>
 ### `AtomicUpdateBuffer._commit`
@@ -368,7 +362,7 @@ ValueError为默认冲突；只修改当前pending。
 
 返回类型：[TimeGroup](chronaxis.core.state.md#api-TimeGroup)。
 
-源码：[`src/chronaxis/core/state.py:365`](../../../src/chronaxis/core/state.py#L365)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:365`](../../../src/chronaxis/core/state.py#L365)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AtomicUpdateBuffer-push"></a>
 ### `AtomicUpdateBuffer.push`
@@ -395,15 +389,11 @@ TypeError为结构；ValueError为已finish、归属/回退/冲突。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：buffer已finish，需新会话实例。
-- `TypeError`：samples batch必须为tuple。
-- `ValueError`：buffer样本绑定不匹配。
-- `ValueError`：buffer同组原序号重复。
-- `ValueError`：buffer时间回退。
+- `ValueError`：buffer已finish，需新会话实例。- `TypeError`：samples batch必须为tuple。- `ValueError`：buffer样本绑定不匹配。- `ValueError`：buffer同组原序号重复。- `ValueError`：buffer时间回退。
 
 返回类型：tuple[[TimeGroup](chronaxis.core.state.md#api-TimeGroup), ...]。
 
-源码：[`src/chronaxis/core/state.py:397`](../../../src/chronaxis/core/state.py#L397)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:397`](../../../src/chronaxis/core/state.py#L397)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AtomicUpdateBuffer-finish"></a>
 ### `AtomicUpdateBuffer.finish`
@@ -435,7 +425,7 @@ ValueError为重复finish或未处理冲突；batch尾不能调用本方法。
 
 返回类型：tuple[[TimeGroup](chronaxis.core.state.md#api-TimeGroup), ...]。
 
-源码：[`src/chronaxis/core/state.py:447`](../../../src/chronaxis/core/state.py#L447)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:447`](../../../src/chronaxis/core/state.py#L447)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-iter_time_groups"></a>
 ## `iter_time_groups`
@@ -463,14 +453,13 @@ TypeError/ValueError为结构/不同绑定/重复列/批次参数或冲突。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：归并序列别名重复。
-- `ValueError`：batch_rows必须为正原生整数。
+- `ValueError`：归并序列别名重复。- `ValueError`：batch_rows必须为正原生整数。
 
 ### 副作用说明
 
 只维护局部heap/一批/pending，不读取旧日志或改样本顺序。
 
-源码：[`src/chronaxis/core/state.py:466`](../../../src/chronaxis/core/state.py#L466)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state.py:466`](../../../src/chronaxis/core/state.py#L466)（行号对应 Chronaxis 0.4.0 源码）。
 
 ## 内部匿名回调
 

@@ -104,7 +104,7 @@ class ExprNode:
     labels: tuple[str, ...] = ()  # enum逻辑域。
     aliases: tuple[str, ...] = ()  # 原信号依赖，不包含派生占位。
     constant: bool = False  # 纯常量静态上下文标志。
-    allow_float_literal: bool = False  # 由本编译器证明的浮点字面量路径。
+    allow_float_literal: bool = False  # 编译器允许整数与float64混用时为True（字面量、换算结果或普通信号）；字段名沿用。
     conversion_promoted: bool = field(default=False, repr=False, compare=False)  # 编译时类型提升依据，不影响最终数值节点等价。
     unit_explicit: bool = field(default=False, repr=False, compare=False)  # 编译时目标尺度；运行身份由实际转换节点确定。
     typed_constant: bool = field(default=False, repr=False, compare=False)  # 带单位纯常量只适配dtype，不继承别的单位。
@@ -339,8 +339,9 @@ class _SyntaxCompiler:
         if literal.dtype is SignalDType.ENUM:
             # 仅裸字符串可进入指定枚举域。
             if other.dtype is not SignalDType.ENUM or literal.operator != 'const' or literal.value not in other.labels:
-                # 未声明标签不自动取第一项。
-                self._error(node, '枚举字面量不在声明域')
+                # 未声明标签不自动取第一项；列出可选文字，便于发现DBC编码或拼写问题（FIX-RIGID-01/A1）。
+                choices = '' if other.dtype is not SignalDType.ENUM else '，可选：' + '、'.join(repr(item) for item in other.labels[:30]) + ('等' if len(other.labels) > 30 else '')
+                self._error(node, '枚举字面量不在声明域' + choices)
             # 字符串不作一般单位转换，只保留同域比较。
             return replace(literal, labels=other.labels, unit=other.unit, unit_status=other.unit_status)
         # 数字常量与bool不能混用，bool不是隐式0/1。
@@ -410,6 +411,52 @@ class _SyntaxCompiler:
         # 已知未支持组合不能用标签覆盖当证明。
         self._error(node, f'未支持单位组合{left.unit} {operator} {right.unit}，需显式规范化/派生声明')
 
+    def _state_literal(self, operator, left, right, node):
+        """按取值表处理“信号 与 状态码/文字”的比较（FIX-STATE-01）。
+
+        参数: operator为比较或运算名；left、right为已编译节点；node用于定位错误。
+        返回: 需要替换时返回改写后的比较节点；不需要时返回None，由原规则继续检查。
+        异常: ValueError（经_error定位）为文字不在取值表、码不在取值表、对应码全部无效、
+            枚举码共用文字，或状态文字用于==、!=以外的比较。
+        规则：数值信号写文字时换成该文字对应的解码值，多个码时==取“或”、!=取“且”；
+            枚举信号写整数码时换成对应文字；枚举信号写文字时只做逐字核对（含近似提示）。
+        """
+        from .state_labels import NUMERIC, match_code, match_text, state_pairs
+        for target, literal in ((left, right), (right, left)):
+            # 只处理一侧是计划信号、另一侧是裸字面量的情况；派生与参数不在此列。
+            if (target.operator != 'name' or target.name not in self.signals or literal.operator != 'const'
+                    or not literal.constant):
+                continue
+            definition = self.signals[target.name]
+            value = literal.value
+            is_text = type(value) is str
+            is_code = type(value) is int
+            if operator not in ('eq', 'ne'):
+                # 文字没有大小顺序；只在信号有取值表、写的是文字时给出专门说明，其余交原规则。
+                if is_text and target.dtype in NUMERIC and state_pairs(definition):
+                    self._error(node, '状态文字只能用==或!=比较')
+                return None
+            try:
+                if is_text and target.dtype in NUMERIC:
+                    values = match_text(definition, value)
+                    # 换成解码值后按普通数值比较检查单位与类型；与写数字完全相同。
+                    parts = tuple(self._binary(operator, target, self.visit(ast.copy_location(ast.Constant(value=item), node)), node)
+                                  for item in values)
+                    if len(parts) == 1:
+                        return parts[0]
+                    return _node('or' if operator == 'eq' else 'and', SignalDType.BOOL, '1', parts)
+                if is_text and target.dtype is SignalDType.ENUM:
+                    # 逐字核对并给出近似提示；通过后交原规则按同域文字比较。
+                    match_text(definition, value)
+                    return None
+                if is_code and target.dtype is SignalDType.ENUM:
+                    label = match_code(definition, value)
+                    return self._binary(operator, target, self.visit(ast.copy_location(ast.Constant(value=label), node)), node)
+            except ValueError as error:
+                self._error(node, str(error))
+            return None
+        return None
+
     def _binary(self, operator, left, right, node, declared_unit=None):
         """静态编译数值/比较，整数常量比较保留精确边界。
 
@@ -417,6 +464,10 @@ class _SyntaxCompiler:
         返回: typed ExprNode；绝不运行用户代码。
         异常: ValueError为单位/类型/常量配置错误。
         """
+        # 状态文字与状态码（FIX-STATE-01）：信号与字面量比较时，先按取值表换成该信号能直接比较的值。
+        rewritten = self._state_literal(operator, left, right, node)
+        if rewritten is not None:
+            return rewritten
         # 先校验单位，比较也不能隐藏mA与A混用。
         left, right, unit = self._units('compare' if operator in CMP.values() else operator, left, right, node, declared_unit)
         # 纯整数常量没有signal dtype上下文，先对称选共同定宽。
@@ -441,18 +492,12 @@ class _SyntaxCompiler:
         left = self._context(left, right, node, arithmetic=operator not in CMP.values())
         # 使用已经校验左側dtype，再处理右側常量。
         right = self._context(right, left, node, arithmetic=operator not in CMP.values())
-        # 先保持原普通规则：只有float纯常量证明允许混合，不能放行任意信号。
-        float_literal = left.dtype is not right.dtype and ((left.constant and left.dtype is SignalDType.FLOAT64) or (right.constant and right.dtype is SignalDType.FLOAT64))
-        # 只有单位转换确已要求float时才补齐另一侧的精确提升；不放开普通混合信号。
-        if left.dtype is not right.dtype:
-            float_literal |= any(item.dtype is SignalDType.FLOAT64 and item.conversion_promoted for item in (left, right))
-            # quantity的数值仍为字面量，只是单位不可继承；保留原浮点字面量精度政策。
-            float_literal |= any(item.dtype is SignalDType.FLOAT64 and item.typed_constant for item in (left, right))
-        # 消息域的无信号依赖配置子树是显式FLOAT64值；仍由现数值核检查整数精度。
-        if self.message_domain and left.dtype is not right.dtype:
-            float_literal |= ((left.dtype is SignalDType.FLOAT64 and not left.aliases)
-                              or (right.dtype is SignalDType.FLOAT64 and not right.aliases))
-        # bool/enum及不同信号dtype在静态协议中拒绝。
+        # 整数与float64混用时按float64计算（FIX-DTYPE-01）：两侧类型不同且其中一侧是FLOAT64即放行，
+        # 浮点一侧是字面量、quantity、单位换算结果、消息域配置值还是普通信号都一样。数值核在每个点上
+        # 先检查整数一侧能否被float64精确表示，不能则该点无效（PRECISION_LOSS），不舍入。
+        # 省略dtype时CAN信号按DBC推成整数或小数，用户没有声明类型，不应因两者相乘而要求显式转换。
+        float_literal = left.dtype is not right.dtype and SignalDType.FLOAT64 in (left.dtype, right.dtype)
+        # bool/enum与数值混用、int64与uint64信号的算术仍在静态协议中拒绝（result_dtype不因本标志放行）。
         try:
             # 仅共享静态规则，没有共享数值执行。
             dtype = result_dtype(operator, left.dtype, right.dtype, float_literal)
@@ -579,7 +624,8 @@ class _SyntaxCompiler:
                     self._error(node, 'isclose实参字面量超出64位类型')
             # 裸常量首先完成比较单位上下文。
             a, b, _ = self._units('compare', a, b, node)
-            # 混合真实int/float信号须先显式归一化，即使isclose也不隐藏放行。
+            # 借等值比较的静态规则检查两侧类型：整数与float64可以混用（判据按float64计算，整数先查精确表示），
+            # bool/enum与数值混用仍报错。
             self._binary('eq', a, b, node)
             # 容差仍须裸literal；参数虽operator=const但constant=False，不能被偷偷重标单位。
             tolerances = {}

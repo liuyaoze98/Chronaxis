@@ -52,7 +52,7 @@ class SourceClosedError(RuntimeError)
 继承关系：RuntimeError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/protocol.py:21`](../../../src/chronaxis/sources/protocol.py#L21)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:21`](../../../src/chronaxis/sources/protocol.py#L21)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SourceReadError"></a>
 ## `SourceReadError`
@@ -66,7 +66,7 @@ class SourceReadError(RuntimeError)
 继承关系：RuntimeError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/protocol.py:26`](../../../src/chronaxis/sources/protocol.py#L26)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:26`](../../../src/chronaxis/sources/protocol.py#L26)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SourceAdapter"></a>
 ## `SourceAdapter`
@@ -84,7 +84,7 @@ class SourceAdapter(Protocol)
 继承关系：Protocol。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/protocol.py:32`](../../../src/chronaxis/sources/protocol.py#L32)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:32`](../../../src/chronaxis/sources/protocol.py#L32)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SourceAdapter-describe"></a>
 ### `SourceAdapter.describe`
@@ -108,12 +108,11 @@ SourceDescription。未知观测端点和不可用能力保留明确状态。
 
 #### 异常说明
 
-SourceClosedError: 来源已关闭。
-    描述模型校验或实现的元数据错误由具体适配器报告。
+SourceClosedError: 来源已关闭。描述模型校验或实现的元数据错误由具体适配器报告。
 
 返回类型：[SourceDescription](chronaxis.sources.models.md#api-SourceDescription)。
 
-源码：[`src/chronaxis/sources/protocol.py:40`](../../../src/chronaxis/sources/protocol.py#L40)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:40`](../../../src/chronaxis/sources/protocol.py#L40)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SourceAdapter-iter_batches"></a>
 ### `SourceAdapter.iter_batches`
@@ -144,7 +143,7 @@ SourceClosedError、SourceReadError或请求与协议校验错误，由具体实
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/protocol.py:54`](../../../src/chronaxis/sources/protocol.py#L54)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:54`](../../../src/chronaxis/sources/protocol.py#L54)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SourceAdapter-close"></a>
 ### `SourceAdapter.close`
@@ -172,7 +171,7 @@ None。重复关闭应安全。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/protocol.py:69`](../../../src/chronaxis/sources/protocol.py#L69)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:69`](../../../src/chronaxis/sources/protocol.py#L69)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchValidator"></a>
 ## `BatchValidator`
@@ -190,7 +189,7 @@ BatchValidator(description: SourceDescription, request: ReadRequest) -> None
 ```
 
 
-源码：[`src/chronaxis/sources/protocol.py:83`](../../../src/chronaxis/sources/protocol.py#L83)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:83`](../../../src/chronaxis/sources/protocol.py#L83)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchValidator-__init__"></a>
 ### `BatchValidator.__init__`
@@ -215,7 +214,8 @@ None。保存字段目录，并初始化时间、序号和结束状态；不读�
 #### 异常说明
 
 TypeError: 输入不是规定的模型类型。
-    ValueError: 请求别名在来源描述中不存在。
+
+ValueError: 请求别名在来源描述中不存在。
 
 本函数直接报告的具体错误：
 
@@ -223,7 +223,7 @@ TypeError: 输入不是规定的模型类型。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/protocol.py:93`](../../../src/chronaxis/sources/protocol.py#L93)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:93`](../../../src/chronaxis/sources/protocol.py#L93)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchValidator-accept"></a>
 ### `BatchValidator.accept`
@@ -246,8 +246,7 @@ None。更新最近时间、未完成组序号、进度承诺和来源结束标�
 
 #### 异常说明
 
-ValueError: 批次类型或归属错误、超过样本上限、列契约变化、时间回退、
-        重复观测、违反进度承诺或观测终点冲突；结束后任何批次也被拒绝。
+ValueError: 批次类型或归属错误、超过样本上限、列契约变化、时间回退、重复观测、违反进度承诺或观测终点冲突；结束后任何批次也被拒绝。
 
 #### 副作用说明
 
@@ -255,9 +254,8 @@ ValueError: 批次类型或归属错误、超过样本上限、列契约变化�
 
 #### 边界说明
 
-样本时间等于旧watermark_ns也被拒绝，因为该时间组已经承诺完整。
-    真实点可以等于观测终点；分析开始前的保持样本仍可早于请求起点。
+样本时间等于旧watermark_ns也被拒绝，因为该时间组已经承诺完整。真实点可以等于观测终点；分析开始前的保持样本仍可早于请求起点。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/protocol.py:126`](../../../src/chronaxis/sources/protocol.py#L126)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:126`](../../../src/chronaxis/sources/protocol.py#L126)（行号对应 Chronaxis 0.4.0 源码）。

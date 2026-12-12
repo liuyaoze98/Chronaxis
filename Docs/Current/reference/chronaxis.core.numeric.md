@@ -64,7 +64,7 @@ result_dtype(operator: str, left: SignalDType, right: SignalDType, allow_float_l
 |`operator`|str|是|无|位置或关键字。本入口支持`add`相加、`sub`相减、`mul`相乘、`div`相除，以及`eq`等于、`ne`不等于、`lt`小于、`le`小于或等于、`gt`大于、`ge`大于或等于。填写这些内部名称，不填写符号或任意函数名。|
 |`left`|[SignalDType](chronaxis.core.types.md#api-SignalDType)|是|无|位置或关键字。左操作数的声明类型，用于判断两个操作数能否参与该运算。|
 |`right`|[SignalDType](chronaxis.core.types.md#api-SignalDType)|是|无|位置或关键字。右操作数的声明类型，用于判断两个操作数能否参与该运算。|
-|`allow_float_literal`|bool|否|False|位置或关键字。编译器已证明混合类型中的浮点侧是字面量时才为True。|
+|`allow_float_literal`|bool|否|False|位置或关键字。编译器允许整数与float64混用时为True；浮点一侧可以是字面量、单位换算结果或普通信号，字段名沿用。|
 
 ### 返回说明
 
@@ -73,16 +73,16 @@ SignalDType。比较返回BOOL；除法或允许的浮点算术返回FLOAT64。
 ### 异常说明
 
 TypeError: 类型声明或字面量证明标志的类型不合法。
-    ValueError: 运算未注册、逻辑类型不支持该运算，或混合类型未显式归一化。
+
+ValueError: 运算未注册、逻辑类型不支持该运算，或混合类型未显式归一化。
 
 ### 边界说明
 
-本函数只检查静态类型，不计算信号值。INT64与UINT64可精确比较；
-    两种不同整数类型的信号不能直接混合算术。
+本函数只检查静态类型，不计算信号值。INT64与UINT64可精确比较；两种不同整数类型的信号不能直接混合算术。
 
 返回类型：[SignalDType](chronaxis.core.types.md#api-SignalDType)。
 
-源码：[`src/chronaxis/core/numeric.py:46`](../../../src/chronaxis/core/numeric.py#L46)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:46`](../../../src/chronaxis/core/numeric.py#L46)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_exact_float"></a>
 ## `_exact_float`
@@ -109,7 +109,7 @@ float值及NONE，或None及PRECISION_LOSS/NONFINITE。
 
 返回类型：tuple[float &#124; None, [QualityFlag](chronaxis.core.types.md#api-QualityFlag)]。
 
-源码：[`src/chronaxis/core/numeric.py:94`](../../../src/chronaxis/core/numeric.py#L94)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:94`](../../../src/chronaxis/core/numeric.py#L94)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-to_float_reference"></a>
 ## `to_float_reference`
@@ -140,7 +140,7 @@ TypeError/ValueError为结构或逻辑dtype。
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/numeric.py:120`](../../../src/chronaxis/core/numeric.py#L120)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:120`](../../../src/chronaxis/core/numeric.py#L120)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-binary_reference"></a>
 ## `binary_reference`
@@ -158,12 +158,11 @@ binary_reference(operator: str, left: ScalarValue, right: ScalarValue, *, allow_
 |`operator`|str|是|无|位置或关键字。本入口支持`add`相加、`sub`相减、`mul`相乘、`div`相除，以及`eq`等于、`ne`不等于、`lt`小于、`le`小于或等于、`gt`大于、`ge`大于或等于。填写这些内部名称，不填写符号或任意函数名。|
 |`left`|[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)|是|无|位置或关键字。左侧参与运算的ScalarValue，包含一个值、类型及有效性。|
 |`right`|[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)|是|无|位置或关键字。右侧参与运算的ScalarValue，包含一个值、类型及有效性。|
-|`allow_float_literal`|bool|否|False|仅关键字。由编译器证明浮点字面量可以参与混合类型运算。|
+|`allow_float_literal`|bool|否|False|仅关键字。编译器允许整数与float64混用时为True；整数一侧先检查能否被float64精确表示。|
 
 ### 返回说明
 
-ScalarValue。输入无效时传播两侧原因；整数超界、除零、非有限结果
-    或浮点转换丢精度时返回无效结果，不以零或舍入值替代。
+ScalarValue。输入无效时传播两侧原因；整数超界、除零、非有限结果或浮点转换丢精度时返回无效结果，不以零或舍入值替代。
 
 ### 异常说明
 
@@ -171,17 +170,15 @@ TypeError、ValueError: 输入模型、运算类型或枚举比较域不符合�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：二元运算需要ScalarValue。
-- `ValueError`：enum比较域不一致。
+- `TypeError`：二元运算需要ScalarValue。- `ValueError`：enum比较域不一致。
 
 ### 流程说明
 
-先检查静态类型，即使输入无效也不跳过配置错误。正常整数在Python
-    精确整数域中计算，再检查目标定宽范围；浮点路径先检查转换精度。
+先检查静态类型，即使输入无效也不跳过配置错误。正常整数在Python精确整数域中计算，再检查目标定宽范围；浮点路径先检查转换精度。
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/numeric.py:141`](../../../src/chronaxis/core/numeric.py#L141)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:141`](../../../src/chronaxis/core/numeric.py#L141)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-unary_reference"></a>
 ## `unary_reference`
@@ -213,7 +210,7 @@ TypeError/ValueError为输入或未支持逻辑/运算。
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/numeric.py:214`](../../../src/chronaxis/core/numeric.py#L214)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:214`](../../../src/chronaxis/core/numeric.py#L214)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-normalize_reference"></a>
 ## `normalize_reference`
@@ -234,13 +231,11 @@ normalize_reference(definition: SignalDefinition, value, quality: QualityFlag=Qu
 
 ### 返回说明
 
-ScalarValue。正常值使用目标类型；无效时保留原值及缺失、非有限、
-    超范围、解码失败、精度损失或溢出的原因。枚举同时保留固定标签域。
+ScalarValue。正常值使用目标类型；无效时保留原值及缺失、非有限、超范围、解码失败、精度损失或溢出的原因。枚举同时保留固定标签域。
 
 ### 异常说明
 
-TypeError: 声明、质量或原生标量结构不合法。
-    数值转换失败记入quality，配置错误仍由底层检查直接抛出。
+TypeError: 声明、质量或原生标量结构不合法。数值转换失败记入quality，配置错误仍由底层检查直接抛出。
 
 本函数直接报告的具体错误：
 
@@ -248,13 +243,11 @@ TypeError: 声明、质量或原生标量结构不合法。
 
 ### 流程说明
 
-先处理已有质量、缺失值和显式无效值；逻辑类型按choices映射，
-    数值类型应用额外的value * scale + offset，再检查定宽与valid_range。
-    输入已完成上游解码，本函数不加载DBC，也不重复上游的工程单位转换。
+先处理已有质量、缺失值和显式无效值；逻辑类型按choices映射，数值类型应用额外的value * scale + offset，再检查定宽与valid_range。输入已完成上游解码，本函数不加载DBC，也不重复上游的工程单位转换。
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/numeric.py:243`](../../../src/chronaxis/core/numeric.py#L243)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:243`](../../../src/chronaxis/core/numeric.py#L243)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-memory_series_reference"></a>
 ## `memory_series_reference`
@@ -283,9 +276,8 @@ SignalSeries。保存正常转换值或无效原值，以及质量、时间、�
 
 ### 边界说明
 
-只处理原行中实际出现的字段；其他字段更新不生成该信号的新观测。
-    创建新的样本集合，不修改原行、不排序，也不读取日志或加载DBC。
+只处理原行中实际出现的字段；其他字段更新不生成该信号的新观测。创建新的样本集合，不修改原行、不排序，也不读取日志或加载DBC。
 
 返回类型：[SignalSeries](chronaxis.core.state.md#api-SignalSeries)。
 
-源码：[`src/chronaxis/core/numeric.py:354`](../../../src/chronaxis/core/numeric.py#L354)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:357`](../../../src/chronaxis/core/numeric.py#L357)（行号对应 Chronaxis 0.4.0 源码）。

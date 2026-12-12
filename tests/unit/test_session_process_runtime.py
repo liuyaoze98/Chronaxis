@@ -326,13 +326,31 @@ class SessionProcessRuntimeTests(unittest.TestCase):
 
     def test_large_same_time_group_uses_shared_budget(self):
         """同刻组跨很多传输块仍受全任务预算限制，不按块分割或丢弃样本。参数: 无。返回: None。异常: 断言。
+
+        6000条同刻报文在原逐组循环里要为每个样本建对象，64MiB预算不够，须报预算错误。
+        按列驱动（PERF-COL-01阶段C起，带一条规则的计划也适用）把这一组放在数组里，同样的预算够用：
+        这时要得到完整结果（同刻取序号最大者为10W，持续1秒，积分10J，活动一段），说明没有分割或丢样本；
+        预算降到32MiB时两条路径都报预算错误，说明预算仍然管着它。
         """
         from dataclasses import replace
-        plan=self.plan([[('0',10)]*6000,[('1',20)]],'asc')
-        plan=replace(plan,execution=replace(plan.execution,memory_budget_bytes=64*1048576))
-        with self.assertRaisesRegex(AnalysisError,'内存|RAM|预算'):
-            self.run_plan(plan,2)
+        from unittest.mock import patch
+        from chronaxis.execution import column_session
+        base=self.plan([[('0',10)]*6000,[('1',20)]],'asc')
+        plan=replace(base,execution=replace(base.execution,memory_budget_bytes=64*1048576))
+        with patch.object(column_session,'COLUMN_SESSION',False):
+            with self.assertRaisesRegex(AnalysisError,'内存|RAM|预算'):
+                self.run_plan(plan,2)
         self.assertFalse(multiprocessing.active_children())
+        calculations,events=self.run_plan(plan,2)
+        self.assertEqual([row.value for row in calculations],[10.])
+        self.assertEqual([(event.start_ns,event.end_ns) for event in events],[(0,1_000_000_000)])
+        self.assertFalse(multiprocessing.active_children())
+        tight=replace(base,execution=replace(base.execution,memory_budget_bytes=32*1048576))
+        for columns in (True,False):
+            with self.subTest(columns=columns),patch.object(column_session,'COLUMN_SESSION',columns):
+                with self.assertRaisesRegex(AnalysisError,'内存|RAM|预算'):
+                    self.run_plan(tight,2)
+            self.assertFalse(multiprocessing.active_children())
 
 
 if __name__=='__main__':

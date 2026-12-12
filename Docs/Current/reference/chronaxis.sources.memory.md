@@ -68,7 +68,7 @@ MemorySourceAdapter(source: SourceSpec, session_id: str, signals: tuple[SignalDe
 ```
 
 
-源码：[`src/chronaxis/sources/memory.py:38`](../../../src/chronaxis/sources/memory.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:38`](../../../src/chronaxis/sources/memory.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MemorySourceAdapter-__init__"></a>
 ### `MemorySourceAdapter.__init__`
@@ -97,7 +97,8 @@ None。保存输入定义，并初始化关闭状态和活动请求集合。
 #### 异常说明
 
 TypeError: 来源或信号容器类型错误，或backend不受支持。
-    ValueError: 会话名称非法、信号归属或别名冲突，或非空来源缺少声明字段。
+
+ValueError: 会话名称非法、信号归属或别名冲突，或非空来源缺少声明字段。
 
 #### 副作用说明
 
@@ -105,7 +106,7 @@ TypeError: 来源或信号容器类型错误，或backend不受支持。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/memory.py:48`](../../../src/chronaxis/sources/memory.py#L48)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:48`](../../../src/chronaxis/sources/memory.py#L48)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MemorySourceAdapter-_ensure_open"></a>
 ### `MemorySourceAdapter._ensure_open`
@@ -133,7 +134,7 @@ SourceClosedError包含来源名称。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/memory.py:92`](../../../src/chronaxis/sources/memory.py#L92)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:92`](../../../src/chronaxis/sources/memory.py#L92)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MemorySourceAdapter-describe"></a>
 ### `MemorySourceAdapter.describe`
@@ -153,14 +154,15 @@ MemorySourceAdapter.describe() -> SourceDescription
 
 #### 返回说明
 
-SourceDescription。明确声明的观测端点加上来源偏移，未知端点保留None；
-    metadata_status为'declared'，字段元数据不被自动提升为核实结果。
+SourceDescription。明确声明的观测端点加上来源偏移，未知端点保留None；metadata_status为'declared'，字段元数据不被自动提升为核实结果。
 
 #### 异常说明
 
 SourceClosedError: 实例已经关闭。
-    TypeError或ValueError: 字段描述不符合公共模型要求。
-    OverflowError: 端点加偏移后超出整数纳秒范围。
+
+TypeError或ValueError: 字段描述不符合公共模型要求。
+
+OverflowError: 端点加偏移后超出整数纳秒范围。
 
 #### 副作用说明
 
@@ -168,7 +170,7 @@ SourceClosedError: 实例已经关闭。
 
 返回类型：[SourceDescription](chronaxis.sources.models.md#api-SourceDescription)。
 
-源码：[`src/chronaxis/sources/memory.py:104`](../../../src/chronaxis/sources/memory.py#L104)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:104`](../../../src/chronaxis/sources/memory.py#L104)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MemorySourceAdapter-iter_batches"></a>
 ### `MemorySourceAdapter.iter_batches`
@@ -187,14 +189,15 @@ MemorySourceAdapter.iter_batches(request: ReadRequest) -> Iterator[SignalBatch]
 
 #### 返回说明
 
-Iterator[SignalBatch]。每批所有列的样本总数不超过batch_rows；
-    最后一批标记整个来源结束，允许没有样本。
+Iterator[SignalBatch]。每批所有列的样本总数不超过batch_rows；最后一批标记整个来源结束，允许没有样本。
 
 #### 异常说明
 
 SourceClosedError: 实例已经关闭。
-    ValueError: 请求类型或会话不符，或请求了描述中没有的别名。
-    SourceReadError: 实际迭代时读取或批次校验失败，原异常保存在异常链中。
+
+ValueError: 请求类型或会话不符，或请求了描述中没有的别名。
+
+SourceReadError: 实际迭代时读取或批次校验失败，原异常保存在异常链中。
 
 #### 副作用说明
 
@@ -202,7 +205,7 @@ SourceClosedError: 实例已经关闭。
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/memory.py:133`](../../../src/chronaxis/sources/memory.py#L133)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:133`](../../../src/chronaxis/sources/memory.py#L133)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MemorySourceAdapter-iter_batches-iterate"></a>
 ### `MemorySourceAdapter.iter_batches.iterate`
@@ -230,7 +233,7 @@ MemorySourceAdapter.iter_batches.iterate() -> Iterator[SignalBatch]
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/memory.py:157`](../../../src/chronaxis/sources/memory.py#L157)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:157`](../../../src/chronaxis/sources/memory.py#L157)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MemorySourceAdapter-_iterate"></a>
 ### `MemorySourceAdapter._iterate`
@@ -258,14 +261,11 @@ SourceReadError: 转换、生命周期或协议校验失败，保留来源名和
 
 #### 处理流程说明
 
-按原行加偏移后收集请求字段，缓冲满时先发布已有样本。
-    字段未出现在原行中表示没有更新；显式None则是覆盖旧值的缺失更新。
-    更晚原行证明上一时间组完整，整个来源耗尽后确认最后一组。
-    退出时清空本次缓冲，不修改输入或已经返回的独立数组。
+按原行加偏移后收集请求字段，缓冲满时先发布已有样本。字段未出现在原行中表示没有更新；显式None则是覆盖旧值的缺失更新。更晚原行证明上一时间组完整，整个来源耗尽后确认最后一组。退出时清空本次缓冲，不修改输入或已经返回的独立数组。
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/memory.py:181`](../../../src/chronaxis/sources/memory.py#L181)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:181`](../../../src/chronaxis/sources/memory.py#L181)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MemorySourceAdapter-_make_batch"></a>
 ### `MemorySourceAdapter._make_batch`
@@ -299,7 +299,7 @@ TypeError、ValueError或OverflowError: 归一化或列模型校验失败。
 
 返回类型：[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)。
 
-源码：[`src/chronaxis/sources/memory.py:253`](../../../src/chronaxis/sources/memory.py#L253)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:253`](../../../src/chronaxis/sources/memory.py#L253)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MemorySourceAdapter-close"></a>
 ### `MemorySourceAdapter.close`
@@ -331,4 +331,4 @@ None。重复调用直接返回；后续描述和读取操作被拒绝。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/memory.py:276`](../../../src/chronaxis/sources/memory.py#L276)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/memory.py:276`](../../../src/chronaxis/sources/memory.py#L276)（行号对应 Chronaxis 0.4.0 源码）。

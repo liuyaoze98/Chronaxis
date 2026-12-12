@@ -430,7 +430,8 @@ def _float_normalizer(definition):
     """
     scale, sq = _exact_float(definition.scale)
     offset, oq = _exact_float(definition.offset)
-    exact = sq == Q.NONE and oq == Q.NONE and not definition.invalid_values
+    # 有明示无效值或DBC无效区间时交参考归一化逐值判定，快速分支不重复实现这些比较。
+    exact = sq == Q.NONE and oq == Q.NONE and not definition.invalid_values and not definition.invalid_ranges
     bounds = definition.valid_range
 
     def slow(raw):

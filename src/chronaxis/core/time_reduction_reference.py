@@ -172,6 +172,30 @@ class ReferenceTimeReduction:
                                series.binding_identity, series.source_refs, retain_unknown_ranges)
         return MeanTimeBlock(facts, tuple(mean_values), tuple(mean_weights)) if retain_mean_terms else facts
 
+    def push_totals(self, value_duration_ns, selected_duration_ns, terms, candidate=None):
+        """累计调用方按push的同一套规则整批算出的合计（PERF-COL-01阶段B，按列入口使用）。
+
+        参数: value_duration_ns、selected_duration_ns为本批的有效时长与已选时长（原生非负int纳秒）；
+            terms为本批有效正区间的个数；candidate为本批的极值候选，仅min_time/max_time可给，
+            且须是本批候选中按原顺序最先达到极值的那一个，本批没有候选时为None。
+        返回: None。
+        异常: ValueError为周期模式、均值次遍、矩统计（它们需要逐项数值，不能只给合计）或参数不合法。
+        不接收逐项数值：时长与区间数是整数相加，极值是“先到先得”的比较，与分块方式无关。
+        """
+        if self._step_ns is not None or self._moments is not None or self._denominator is not None:
+            raise ValueError('合计入口只用于实际间隔的时长、时间极值与均值首遍')
+        if (any(type(item) is not int for item in (value_duration_ns, selected_duration_ns, terms))
+                or not 0 <= selected_duration_ns <= value_duration_ns or terms < 0
+                or candidate is not None and self._spec.operation not in ('min_time', 'max_time')):
+            raise ValueError('时间统计合计不合法')
+        if candidate is not None:
+            # 与push相同：已有候选在前，相等时保留先到的那个。
+            self._candidate = candidate if self._candidate is None else (
+                min if self._spec.operation == 'min_time' else max)(self._candidate, candidate)
+        self._value_duration += value_duration_ns
+        self._selected_duration += selected_duration_ns
+        self._terms += terms
+
     def finish(self):
         """仅完整调用者确认后生成数值快照，最终转换一次。
 

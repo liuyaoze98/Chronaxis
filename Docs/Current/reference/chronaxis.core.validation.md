@@ -52,7 +52,7 @@ TypeError为非文本；ValueError为空或全空白。
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/validation.py:23`](../../../src/chronaxis/core/validation.py#L23)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/validation.py:23`](../../../src/chronaxis/core/validation.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_identifier"></a>
 ## `require_identifier`
@@ -80,7 +80,7 @@ TypeError为非文本；ValueError为语法、关键字或保留名冲突。
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/validation.py:42`](../../../src/chronaxis/core/validation.py#L42)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/validation.py:42`](../../../src/chronaxis/core/validation.py#L42)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_sequence"></a>
 ## `require_sequence`
@@ -107,12 +107,11 @@ TypeError为非整数或bool；ValueError为负序号。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：sequence必须为非布尔整数。
-- `ValueError`：sequence必须非负。
+- `TypeError`：sequence必须为非布尔整数。- `ValueError`：sequence必须非负。
 
 返回类型：int。
 
-源码：[`src/chronaxis/core/validation.py:59`](../../../src/chronaxis/core/validation.py#L59)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/validation.py:59`](../../../src/chronaxis/core/validation.py#L59)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_scalar"></a>
 ## `require_scalar`
@@ -131,8 +130,7 @@ require_scalar(value: int | float | bool | str | None) -> None
 
 ### 返回说明
 
-None: 只验证值属于允许的不可变标量类型。有效性、数值范围和声明类型
-    由后续模型及数值层检查，None和非有限浮点可以保留为诊断值。
+None: 只验证值属于允许的不可变标量类型。有效性、数值范围和声明类型由后续模型及数值层检查，None和非有限浮点可以保留为诊断值。
 
 ### 异常说明
 
@@ -144,4 +142,4 @@ TypeError: 输入不是允许的原生标量类型。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/validation.py:80`](../../../src/chronaxis/core/validation.py#L80)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/validation.py:80`](../../../src/chronaxis/core/validation.py#L80)（行号对应 Chronaxis 0.4.0 源码）。

@@ -234,6 +234,10 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
             if calculation.calculation_id in ids:
                 errors.append(f'{calculation.calculation_id}：计划ID重复')
             ids.add(calculation.calculation_id)
+            # 按实际帧间隔累计只在fast实现（FIX-RIGID-02/D1）；普通分析按实际时间积分有calculations的integral。
+            if calculation.interval_parameter is not None:
+                errors.append(f'{calculation.calculation_id}：参数{calculation.interval_parameter}写actual只用于fast（python -m chronaxis fast run）；'
+                              '普通分析按实际时间积分请改用calculations中operation: integral')
     # 新结果表/清单与原始BLF请求分别检查，不让typed错误靠原raw_config冒充合法。
     if plan.outputs.tables not in ('readable_csv', 'csv', 'jsonl') or plan.outputs.manifest != 'json':
         errors.append('未支持的结果表或manifest格式')
@@ -285,6 +289,97 @@ def _extension_backend_errors(plan):
     return tuple(errors)
 
 
+def dbc_invalid_messages(plan):
+    """列出DBC取值表无效码的自动判定结果，并提醒没有标出无效码的信号（FIX-INVALID-01/E1）。
+
+    参数: plan为AnalysisPlan。返回: 说明文字列表：每个已识别信号一条；取值表没有标出无效码、
+        用户也没有写invalid_values或valid_range的信号合并一条；读不到DBC取值表的信号与IEEE浮点信号各合并一条。
+        没有DBC信号时为空列表。
+    异常: 无；只读计划中已冻结的识别结果，不重新读取DBC或日志。
+    """
+    messages, unmarked, floats, unavailable = [], [], [], []
+    for item in plan.signals:
+        definition = item.definition
+        status = definition.dbc_invalid_status
+        if status == 'found':
+            messages.append(f'{definition.name}：按DBC取值表自动排除{definition.dbc_invalid_note}；'
+                            '不需要时在该信号写 dbc_invalid: ignore。')
+        elif status == 'none' and not definition.invalid_values and definition.valid_range is None:
+            unmarked.append(definition.name)
+        elif status == 'float':
+            floats.append(definition.name)
+        elif status == 'unavailable':
+            unavailable.append(f'{definition.name}（{definition.dbc_invalid_note}）')
+    if unmarked:
+        messages.append('这些信号的DBC取值表没有标出无效码，程序不做无效判定：' + ', '.join(unmarked)
+                        + '；如果数据规范另有无效码，写 invalid_raw_codes 或 valid_range。')
+    if unavailable:
+        messages.append('这些信号未能读取DBC取值表，没有做无效码判定：' + '、'.join(unavailable)
+                        + '；运行时同样需要这份DBC和信号定义。')
+    if floats:
+        messages.append('这些信号在DBC中是IEEE浮点数，不按取值表判定无效码：' + ', '.join(floats)
+                        + '；需要时在 invalid_values 写解码后的值或写 valid_range。')
+    return messages
+
+
+def state_text_messages(plan):
+    """提醒“带引号的数字文字”实际选中的状态码（FIX-STATE-01）。
+
+    参数: plan为AnalysisPlan。
+    返回: 提醒文字列表，每处一条，写明配置位置；没有这种写法时为空列表。
+    异常: 无；只读计划中已冻结的配置副本、信号定义与预设绑定，不读取DBC或日志。
+    流程: 在表达式字段中找“信号 与 带引号文字”的比较，以及充电预设mode_value中的文字；文字像数字、取值表里
+        有这段文字、但对应的码不是这个数字时（例如取值表0 "1"、1 "0"时写state == "1"），提醒按文字比较选中的是哪个码。
+        不改变比较结果，也不报错：码和文字交叉的取值表是合法写法。
+    """
+    import ast
+    from collections.abc import Mapping
+    from ..core.state_labels import numeric_text_notice
+    from .dbc_defaults import _STATE_TEXT_KEYS
+    signals = {item.definition.name: item.definition for item in plan.signals}
+    messages = []
+    pending = [(key, plan.raw_config.get(key, ())) for key in ('derived', 'rules', 'calculations', 'message_calculations', 'presets')]
+    while pending:
+        path, item = pending.pop(0)
+        if isinstance(item, (tuple, list)):
+            pending[0:0] = [(f'{path}[{index}]', child) for index, child in enumerate(item)]
+        elif isinstance(item, Mapping):
+            for key, value in item.items():
+                if key == 'metadata':
+                    continue
+                if isinstance(value, (tuple, list, Mapping)):
+                    pending.append((f'{path}.{key}', value))
+                elif isinstance(value, str) and key in _STATE_TEXT_KEYS and ('"' in value or "'" in value):
+                    try:
+                        tree = ast.parse(value, mode='eval')
+                    except (SyntaxError, ValueError):
+                        continue
+                    for node in ast.walk(tree):
+                        if not isinstance(node, ast.Compare):
+                            continue
+                        operands = (node.left, *node.comparators)
+                        for left, right in zip(operands, operands[1:]):
+                            for target, literal in ((left, right), (right, left)):
+                                if (isinstance(target, ast.Name) and target.id in signals
+                                        and isinstance(literal, ast.Constant) and type(literal.value) is str):
+                                    note = numeric_text_notice(signals[target.id], literal.value)
+                                    if note:
+                                        messages.append(f'{path}.{key}：{note}，写成{target.id} == {literal.value.strip()}。')
+    # 充电预设mode_value中的文字：mode角色的实际信号来自本次解析的预设绑定。
+    for index, (spec, bindings) in enumerate(zip(plan.presets, plan.preset_bindings)):
+        if spec.preset_type != 'charge_session':
+            continue
+        value = spec.parameters.get('mode_value')
+        values = list(value) if isinstance(value, (tuple, list)) else [value]
+        mode = next((item.definition for item in bindings if item.contract.role == 'mode'), None)
+        for text in values:
+            if mode is not None and type(text) is str:
+                note = numeric_text_notice(mode, text)
+                if note:
+                    messages.append(f'presets[{index}].parameters.mode_value：{note}，写成数字{text.strip()}。')
+    return messages
+
+
 def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
     """报告静态配置有效性及当前读取、执行和发布能力限制。
 
@@ -317,6 +412,10 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
     if pending_validity:
         warnings.append('这些信号的valid_for将在运行时取DBC周期的3倍：'
                         + ', '.join(pending_validity) + '；DBC缺少周期时须填写period或valid_for。')
+    # DBC取值表无效码的识别结果与未标出提醒，run输出同样给出（FIX-INVALID-01/E1）。
+    warnings.extend(dbc_invalid_messages(plan))
+    # 带引号的数字文字实际选中的状态码（FIX-STATE-01），run输出同样给出。
+    warnings.extend(state_text_messages(plan))
     requirements = None
     if not errors:
         try:

@@ -11,7 +11,7 @@ yield序号、原浮点秒及时间量化标志。field是ID/信号及可选帧�
 """
 
 # 冻结声明和显式路径不访问文件；原浮点秒只检查有限性，不恢复丢失精度。
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import Path
 from ..core.models import SourceRef, TimebaseSpec
@@ -68,9 +68,10 @@ class LegacyCANSpec:
 
     paths: tuple[Path, ...] = ()  # 显式连续BLF；空tuple沿用path单文件，首项必须等于path。
     decode_policy: str = 'legacy'  # 新版本默认strict；旧调用保原宽松解码。
-    file_merge: str = 'concatenate'  # concatenate按文件顺序；time_order按原时间稳定归并。
+    file_merge: str = 'concatenate'  # concatenate按文件顺序；time_order按原时间稳定归并；auto在运行开始时选其一（FIX-RIGID-01/B，配置省略时为auto）。
     # absolute时BLF文件头所用的时区分钟数；分析时间为记录时钟减该时区，relative为None。
     timezone_offset_minutes: int | None = None
+    file_merge_notes: tuple = field(default=(), compare=False)  # auto选择的说明，运行开始时写入，进入运行清单。
 
     @property
     def input_paths(self):
@@ -85,8 +86,10 @@ class LegacyCANSpec:
             后缀、通道、单位、profile或解码/检查范围不符；OverflowError为offset_ns超出int64。
         副作用: 无open/stat/resolve/DBC/依赖加载，不核实存在性或实际BLF内容。
         """
-        if type(self.file_merge) is not str or self.file_merge not in ('concatenate', 'time_order'):
-            raise ValueError('file_merge需要concatenate或time_order')
+        if type(self.file_merge) is not str or self.file_merge not in ('auto', 'concatenate', 'time_order'):
+            raise ValueError('file_merge需要auto、concatenate或time_order')
+        if type(self.file_merge_notes) is not tuple or any(type(item) is not str for item in self.file_merge_notes):
+            raise TypeError('file_merge_notes需要字符串tuple')
         require_identifier(self.name, 'can.name')
         # 后缀只限定本次支持范围；DBC保Path，不额外猜格式、改路径或检查内容。
         if not isinstance(self.path, Path) or not isinstance(self.dbc_path, Path):

@@ -66,7 +66,7 @@ If a rule referenced by a calculation's `scope.rule` has no `selection_origin`, 
 | `PlanValidationError` at e.g. `$.signals[0].source` | Missing field, wrong type, or unknown reference. | Check source/line/column/path; `source` names `sources[].name`, not a file. |
 | Duplicate key, unknown field, or old-version error | Structure does not match the current format. | Merge duplicate mappings and check spelling/case. Analysis configurations accept only integer `4`. Migrate older configurations to the current fields and unit rules; changing the version number alone is insufficient. See [Configuration](configuration.md). |
 | Rejected YAML anchor/alias/tag | Unsupported YAML feature. | Use ordinary mappings/lists and [imports](imports.md) for shared definitions. |
-| Rejected `unit: 1` | YAML parsed `1` as a number, but units require text. | Write dimensionless `unit: '1'`. An explicit preset version is also `version: '1'`, though it is normally omitted. |
+| Rejected `unit: 1` | YAML parsed `1` as a number, but units require text. | Write dimensionless `unit: '1'`. |
 | Invalid expression | Raw column name, arbitrary Python function, or forbidden attribute access. | Bind a signal `name` and use [Expression syntax](expressions.md). YAML `true` and expression `True` belong to different languages. |
 
 <a id="文件时间与解码"></a>
@@ -76,7 +76,7 @@ If a rule referenced by a calculation's `scope.rule` has no `selection_origin`, 
 | Symptom | What to check | Remedy |
 |---|---|---|
 | Validation succeeds but run cannot find a file/column | Static validation does not read business files. Relative paths start at the declaring file. | Use `config origins` and check actual `path`, `time_column`, and `field` spelling. |
-| Time goes backward across files | A later file restarts at zero, `paths` are ordered incorrectly, or whole-second file dates overlap at a boundary. | Put only continuous recordings in one source. The error gives the offset computed from the dates or explains whole-second overlap; write that offset, use `time_order`, or a [per-file start](inputs.md#file-start). Do not invent shifts to hide a regression. |
+| Time goes backward across files, or files overlap by more than 1 second | `paths` are ordered incorrectly, files do not belong to one recording, or `file_merge: concatenate` was written although volumes overlap at a boundary. | Put only continuous recordings in one source. The default `file_merge: auto` already handles volume overlaps of at most 1 second and ASC volumes that restart at zero; if an error remains, check the file order and origin first, and only for one recording write `time_order` or a [per-file start](inputs.md#file-start). Do not invent shifts to hide a regression. |
 | BLF absolute reading asks for `time.timezone` | A BLF header is local time without a timezone. | Write the timezone of the recording device, e.g. +08:00; write UTC to keep the results of 0.1.0 and earlier. For an invalid header write a [per-file start](inputs.md#file-start). |
 | Export says `capture_date` is not allowed | The source already carries a date (ASC date line, BLF header, or `start`). | Remove `capture_date`; use `output_offset` for a shift; see [Date and time of exported frames](can-exports.md#export-time). |
 | Exported BLF times are off by some hours | 0.1.0 and earlier wrote the header as UTC, or the header timezone was declared wrongly when reading. | The current version writes the header as the original local time; declare `time.timezone` as the timezone of the recording device. |

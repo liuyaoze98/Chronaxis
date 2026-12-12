@@ -15,7 +15,7 @@ import tempfile
 from .budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from .codec import decode_row, encode_row, estimate_row_bytes
 from .rows import ResultRow, row_table, row_sort_key
-from .summary import SUMMARY_MODELS
+from .summary import SUMMARY_MODELS, row_layout
 from .owned_directory import directory_identity
 from .errors import AnalysisError, BudgetExceededError, ResultClosedError, ResultFormatError
 
@@ -187,7 +187,7 @@ class ResultSpool:
             self._last_sequence = row.sequence
             self.counts[table] += 1
             self._summary_row_count += 1
-            self._summary_versions.setdefault(table, set()).add(SUMMARY_MODELS[type(row)][2])
+            self._summary_versions.setdefault(table, set()).add(row_layout(row)[2])
             # 同次已计算行顺带维护固定大小身份摘要，导出无需为省略重复身份再扫描明细。
             identity = (row.dataset_id, row.entity_id, row.session_id)
             if self.identity_summary is None:

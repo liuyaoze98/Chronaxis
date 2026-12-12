@@ -79,7 +79,6 @@
   "presets": [
     {
       "name": "hot",
-      "version": "1",
       "role_bindings": {
         "signal": "temperature"
       },

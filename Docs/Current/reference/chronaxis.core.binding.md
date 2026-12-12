@@ -72,7 +72,7 @@ TypeError为内部未声明结构；不读取文件或执行任意对象repr。
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/binding.py:26`](../../../src/chronaxis/core/binding.py#L26)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:26`](../../../src/chronaxis/core/binding.py#L26)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_source_identity"></a>
 ## `_source_identity`
@@ -99,7 +99,7 @@ TypeError为内部结构错误；无文件或旧reader副作用。
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/binding.py:63`](../../../src/chronaxis/core/binding.py#L63)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:63`](../../../src/chronaxis/core/binding.py#L63)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalDefinition"></a>
 ## `SignalDefinition`
@@ -139,9 +139,13 @@ class SignalDefinition
 |`input_dtype`|[SignalDType](chronaxis.core.types.md#api-SignalDType) &#124; None|否|dataclass_field(default=None, kw_only=True)|配置推导前类型；不新增用户字段。|
 |`code_dtype`|[SignalDType](chronaxis.core.types.md#api-SignalDType) &#124; None|否|dataclass_field(default=None, kw_only=True)|仅 v4 枚举的原始整数类型。|
 |`capture_code`|bool|否|dataclass_field(default=False, kw_only=True, compare=False, repr=False)|当前执行投影要求。|
+|`invalid_ranges`|tuple[tuple[int &#124; float, int &#124; float], ...]|否|dataclass_field(default=(), kw_only=True)|DBC取值表标出的无效原始码换算成的解码值闭区间，每项为(下界, 上界)；数值落在任一区间内即为无效更新，与invalid_values取并集。|
+|`dbc_invalid_status`|str &#124; None|否|dataclass_field(default=None, kw_only=True, compare=False, repr=False)|DBC取值表无效码的识别状态：None表示不是DBC信号；ignored表示写了dbc_invalid: ignore；float为IEEE浮点信号不判定；none为取值表没有无效文字；found为已识别；unavailable为读不到DBC或定位不到信号。只供诊断显示，不参与计划身份。|
+|`dbc_invalid_note`|str &#124; None|否|dataclass_field(default=None, kw_only=True, compare=False, repr=False)|识别到的无效原始码及其解码值的文字说明，例如“原始码16383（Invalid，解码值1038.3～1038.3 A）”；只供validate与run显示。|
+|`state_labels`|tuple[tuple[int &#124; float, str], ...]|否|dataclass_field(default=(), kw_only=True, compare=False, repr=False)|取值表。|
 |`unit_status`|str|不填写|构造时计算|`"verified"`表示单位及换算关系已通过程序的单位表检查；`"unverified"`表示使用未登记的单位文字，程序未验证其物理换算关系。|
 
-源码：[`src/chronaxis/core/binding.py:81`](../../../src/chronaxis/core/binding.py#L81)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:81`](../../../src/chronaxis/core/binding.py#L81)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalDefinition-__post_init__"></a>
 ### `SignalDefinition.__post_init__`
@@ -165,12 +169,11 @@ None；unit_status为verified/unverified，未修改输入值。
 
 #### 异常说明
 
-TypeError为字段结构；ValueError为缺项/策略/映射/转换冲突；
-    TimeOverflowError为有效期超界。数值样本失败由数值层生成质量原因。
+TypeError为字段结构；ValueError为缺项/策略/映射/转换冲突；TimeOverflowError为有效期超界。数值样本失败由数值层生成质量原因。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/binding.py:120`](../../../src/chronaxis/core/binding.py#L120)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:128`](../../../src/chronaxis/core/binding.py#L128)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalDefinition-identity"></a>
 ### `SignalDefinition.identity`
@@ -198,7 +201,7 @@ tuple；含实际定位、转换、有效期、质量及语义/版本元数据�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/core/binding.py:275`](../../../src/chronaxis/core/binding.py#L275)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:296`](../../../src/chronaxis/core/binding.py#L296)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalDefinition-unit_conversion_promoted"></a>
 ### `SignalDefinition.unit_conversion_promoted`
@@ -228,7 +231,7 @@ SignalDefinition.unit_conversion_promoted: bool
 
 返回类型：bool。
 
-源码：[`src/chronaxis/core/binding.py:297`](../../../src/chronaxis/core/binding.py#L297)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:318`](../../../src/chronaxis/core/binding.py#L318)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SynchronizationEvidence"></a>
 ## `SynchronizationEvidence`
@@ -251,7 +254,7 @@ class SynchronizationEvidence
 |`analysis_timebase`|[TimebaseSpec](chronaxis.core.models.md#api-TimebaseSpec)|是|无|offset映射后的公共分析基准。|
 |`evidence`|str|是|无|调用者声明的核实依据，不自动生成业务事实。|
 
-源码：[`src/chronaxis/core/binding.py:311`](../../../src/chronaxis/core/binding.py#L311)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:332`](../../../src/chronaxis/core/binding.py#L332)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SynchronizationEvidence-__post_init__"></a>
 ### `SynchronizationEvidence.__post_init__`
@@ -283,7 +286,7 @@ TypeError/ValueError为无效声明。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/binding.py:323`](../../../src/chronaxis/core/binding.py#L323)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:344`](../../../src/chronaxis/core/binding.py#L344)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalBindings"></a>
 ## `SignalBindings`
@@ -312,7 +315,7 @@ class SignalBindings
 |`lookups`|tuple[[LookupTablePlan](chronaxis.core.lookup.md#api-LookupTablePlan), ...]|否|dataclass_field(default=(), kw_only=True)|数值标定表声明。|
 |`identity`|str|不填写|构造时计算|实际校验所得完整绑定SHA。|
 
-源码：[`src/chronaxis/core/binding.py:341`](../../../src/chronaxis/core/binding.py#L341)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:362`](../../../src/chronaxis/core/binding.py#L362)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalBindings-__post_init__"></a>
 ### `SignalBindings.__post_init__`
@@ -340,15 +343,11 @@ TypeError为结构；ValueError为名称、来源字段或证据冲突。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：绑定需要SessionSpec及tuple声明。
-- `TypeError`：signals必须包含SignalDefinition。
-- `TypeError`：synchronization需要SynchronizationEvidence。
-- `ValueError`：同步证据来源不存在或重复。
-- `ValueError`：同步证据目标与会话分析时基不一致。
+- `TypeError`：绑定需要SessionSpec及tuple声明。- `TypeError`：signals必须包含SignalDefinition。- `TypeError`：synchronization需要SynchronizationEvidence。- `ValueError`：同步证据来源不存在或重复。- `ValueError`：同步证据目标与会话分析时基不一致。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/binding.py:359`](../../../src/chronaxis/core/binding.py#L359)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:380`](../../../src/chronaxis/core/binding.py#L380)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalBindings-resolve"></a>
 ### `SignalBindings.resolve`
@@ -375,7 +374,7 @@ ValueError为非法或未知别名；不访问Python对象属性。
 
 返回类型：[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)。
 
-源码：[`src/chronaxis/core/binding.py:449`](../../../src/chronaxis/core/binding.py#L449)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:470`](../../../src/chronaxis/core/binding.py#L470)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalBindings-source_ref"></a>
 ### `SignalBindings.source_ref`
@@ -402,7 +401,7 @@ ValueError为未定义或非法别名。
 
 返回类型：[SourceRef](chronaxis.core.models.md#api-SourceRef)。
 
-源码：[`src/chronaxis/core/binding.py:467`](../../../src/chronaxis/core/binding.py#L467)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:488`](../../../src/chronaxis/core/binding.py#L488)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalBindings-require_synchronized"></a>
 ### `SignalBindings.require_synchronized`
@@ -433,4 +432,4 @@ TypeError为容器；ValueError为未知别名或同步缺项。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/binding.py:479`](../../../src/chronaxis/core/binding.py#L479)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/binding.py:500`](../../../src/chronaxis/core/binding.py#L500)（行号对应 Chronaxis 0.4.0 源码）。

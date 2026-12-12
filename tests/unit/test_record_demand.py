@@ -93,11 +93,17 @@ class RecordDemandTests(unittest.TestCase):
         def no_text(owner,raw):
             self.assertIsNone(raw.raw_time);self.assertIsNone(raw.source_time_ns)
             text_rows.append(raw.sequence);return decode(owner,raw)
-        for kind,path in self.fixtures().items():
-            # ASC、原帧CSV及BLF均走共享解码入口；逐格式核三条实际帧。
-            text_rows.clear()
-            with patch.object(RecordSourceCursor,'_enqueue',inspect),patch.object(CANTextDecodeRead,'_decode',no_text):
-                with AnalysisRunner().run(self.plan(kind,path,'fixed'),self.root/uuid4().hex) as result:
-                    self.assertAlmostEqual(next(result.iter_calculations()).value,880,places=3)
-            self.assertEqual(len(text_rows),3,kind)
-        self.assertTrue(seen)
+        from chronaxis.execution import column_session
+        # 会话级计算有两条执行路径（PERF-COL-01阶段B）：逐组循环逐个样本对象检查；
+        # 按列驱动不生成样本对象（值留在数组里），所以检查点一次也不会经过。两条路径的解码输入要求相同。
+        for columns in (False,True):
+            seen.clear()
+            for kind,path in self.fixtures().items():
+                # ASC、原帧CSV及BLF均走共享解码入口；逐格式核三条实际帧。
+                text_rows.clear()
+                with (patch.object(column_session,'COLUMN_SESSION',columns),patch.object(RecordSourceCursor,'_enqueue',inspect),
+                      patch.object(CANTextDecodeRead,'_decode',no_text)):
+                    with AnalysisRunner().run(self.plan(kind,path,'fixed'),self.root/uuid4().hex) as result:
+                        self.assertAlmostEqual(next(result.iter_calculations()).value,880,places=3)
+                self.assertEqual(len(text_rows),3,kind)
+            self.assertEqual(bool(seen),not columns)

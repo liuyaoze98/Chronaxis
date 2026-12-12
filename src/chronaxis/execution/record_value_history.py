@@ -2,8 +2,11 @@
 
 同一表达式/条件/驱动可共享此文件。最后一点留在内存，便于非驱动失效更新
 它的截止；其余记录定长保存，可二分定位而无需全量核验或JSON重建。
+按列驱动（PERF-COL-01阶段C）用append_columns一次写入一批点、用column_blocks按块读出一段范围；
+文件里的记录格式与逐点入口相同，两种入口可以混用。
 """
 from struct import Struct
+import numpy as np
 from tempfile import TemporaryFile
 from ..core.numeric import ScalarValue
 from ..core.types import SignalDType as D,QualityFlag as Q
@@ -34,6 +37,14 @@ class RecordValueHistory:
                 _reserve_owned_ram(self,4096+sum(1024+64*len(label) for label in labels),'_fixed_cost')
             code={D.FLOAT64:'d',D.INT64:'q',D.UINT64:'Q',D.BOOL:'?',D.ENUM:'I'}[dtype]
             self._codec=Struct('>q'+code+'?Iq?'+('??Iq?' if conditioned else '')+('?' if sample_updates else ''))
+            # 与_codec逐字段相同的数组布局（大端、无填充），供按列读写；只有FLOAT64与BOOL值提供。
+            self._layout=None
+            if dtype in (D.FLOAT64,D.BOOL):
+                fields=[('t','>i8'),('v','>f8' if dtype is D.FLOAT64 else '?'),('ok','?'),('q','>u4'),('d','>i8'),('hd','?')]
+                if conditioned:fields+=[('c','?'),('cok','?'),('cq','>u4'),('cd','>i8'),('chd','?')]
+                if sample_updates:fields+=[('u','?')]
+                self._layout=np.dtype(fields)
+                if self._layout.itemsize!=self._codec.size:raise ValueError('必要计算历史的数组布局与记录格式不一致')
         except BaseException as error:
             _cleanup_owner(self,error,'record_value_history_cleanup_owner','必要计算历史构造')
             raise
@@ -65,27 +76,149 @@ class RecordValueHistory:
             time,value,deadline=row
             if self._last is not None and time<=self._last[0]:
                 raise ValueError('必要计算历史时间须递增')
-            if self._last is not None:
-                if self._file is None:
-                    self._file=TemporaryFile(mode='w+b',dir=self._path,prefix='calculation-values-')
-                t,v,d,c,cd=self._last[:5]
-                number=self._labels.index(v.value) if self._dtype is D.ENUM and v.valid else v.value if v.valid else 0
-                # 本执行私有暂存中的高位携带部分状态，永不混入 ScalarValue 的有效性质量。
-                fields=(t,number,v.valid,int(v.quality) | (int(v.partial)<<31),d or 0,d is not None)
-                if self._conditioned:
-                    fields+=(bool(c.value) if c.valid else False,c.valid,int(c.quality) | (int(c.partial)<<31),cd or 0,cd is not None)
-                if self._sample_updates:fields+=(self._last[5],)
-                payload=self._codec.pack(*fields)
-                self._budget.reserve_spool(len(payload))
-                self._file.seek(0,2)
-                if self._file.write(payload)!=len(payload):
-                    raise OSError('必要计算历史短写')
-                self._count+=1
+            self._store_last()
             self._last=(time,value,deadline,None if condition is None else condition[1],
                         None if condition is None else condition[2])+((actual_update,) if self._sample_updates else ())
         except BaseException:
             self._failed=True
             raise
+
+    def _store_last(self):
+        """把留在内存的最后一点写入文件；没有时不做事。参数: 无。返回: None。异常: 短写或预算错误。"""
+        if self._last is None:
+            return
+        if self._file is None:
+            self._file=TemporaryFile(mode='w+b',dir=self._path,prefix='calculation-values-')
+        t,v,d,c,cd=self._last[:5]
+        number=self._labels.index(v.value) if self._dtype is D.ENUM and v.valid else v.value if v.valid else 0
+        # 本执行私有暂存中的高位携带部分状态，永不混入 ScalarValue 的有效性质量。
+        fields=(t,number,v.valid,int(v.quality) | (int(v.partial)<<31),d or 0,d is not None)
+        if self._conditioned:
+            fields+=(bool(c.value) if c.valid else False,c.valid,int(c.quality) | (int(c.partial)<<31),cd or 0,cd is not None)
+        if self._sample_updates:fields+=(self._last[5],)
+        payload=self._codec.pack(*fields)
+        self._budget.reserve_spool(len(payload))
+        self._file.seek(0,2)
+        if self._file.write(payload)!=len(payload):
+            raise OSError('必要计算历史短写')
+        self._count+=1
+
+    def append_columns(self,times,value,last,*,condition=None,updates=None):
+        """按列追加一批点；文件内容和留在内存的末点与把这些点依次交给append、其间穿插expire_at相同。
+
+        参数: times为严格递增的int64数组，且晚于已有末点。
+            value为(valid, quality, values, has_deadline, deadlines)五个等长数组；quality在有效处为0；
+            截止已并入各点之后、下一点之前的失效通知。condition为None或条件的同形五个数组（values为bool）。
+            updates为None或各点“是否真实更新”的bool数组；condition、updates须与构造时的开关一致。
+            last为本批最后一点的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止[, 真实更新])，
+            留在内存，之后的expire_at照常作用于它。
+        返回: None。异常: ValueError为值类型不支持按列、开关不一致或时间不递增；短写、预算错误；失败后只能清理。
+        """
+        self._open()
+        try:
+            if (self._layout is None or (condition is not None)!=self._conditioned
+                    or (updates is not None)!=self._sample_updates):
+                raise ValueError('必要计算历史不支持按列入口，或条件、样本标志与构造不一致')
+            count=len(times)
+            if not count:
+                return
+            if (self._last is not None and int(times[0])<=self._last[0]
+                    or count>1 and not bool((times[1:]>times[:-1]).all()) or last[0]!=int(times[-1])):
+                raise ValueError('必要计算历史时间须递增')
+            # 先把原来留在内存的末点写入，再整批写入本批除末点以外的点。
+            self._store_last()
+            if count>1:
+                records=np.zeros(count-1,dtype=self._layout)
+                valid,quality,values,has_deadline,deadlines=(item[:-1] for item in value)
+                records['t']=times[:-1]
+                # 无效点的取值不使用，统一写0，与逐点入口相同。
+                records['v']=np.where(valid,values,0) if self._dtype is D.FLOAT64 else valid & values.astype(bool)
+                records['ok'],records['q']=valid,quality
+                records['d'],records['hd']=np.where(has_deadline,deadlines,0),has_deadline
+                if self._conditioned:
+                    valid,quality,values,has_deadline,deadlines=(item[:-1] for item in condition)
+                    records['c'],records['cok'],records['cq']=valid & values.astype(bool),valid,quality
+                    records['cd'],records['chd']=np.where(has_deadline,deadlines,0),has_deadline
+                if self._sample_updates:
+                    records['u']=updates[:-1]
+                payload=records.tobytes()
+                self._budget.reserve_spool(len(payload))
+                if self._file is None:
+                    self._file=TemporaryFile(mode='w+b',dir=self._path,prefix='calculation-values-')
+                self._file.seek(0,2)
+                if self._file.write(payload)!=len(payload):
+                    raise OSError('必要计算历史短写')
+                self._count+=count-1
+            self._last=last
+        except BaseException:
+            self._failed=True
+            raise
+
+    def column_blocks(self,start_ns,end_ns,limit=65536):
+        """按rows的同一范围规则，把范围两侧及其中的记录分块读成数组。
+
+        参数: start_ns、end_ns为实际起止；limit为每块最多的记录数（正int）。
+        返回: 迭代器，每项为(times, value, condition, last)：times为int64数组；value、condition为
+            (valid, quality, values, has_deadline, deadlines)五个数组，无条件时condition为None；
+            last为本块最后一条记录的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止)。
+            值类型不支持按列、或范围内有带部分标记的记录时返回None，调用方改用rows。
+        异常: 原读取错误；limit不合法时ValueError。不读样本更新标志：需要它的统计走逐点入口。
+        """
+        self._open()
+        if type(limit) is not int or limit<=0:
+            raise ValueError('分块上限需要正整数')
+        if self._layout is None or not self.count:
+            return None
+        first=self.lower(start_ns)
+        if first==self.count or first>0 and self.at(first)[0]>start_ns:
+            first-=1
+        last=min(self.count-1,self.lower(end_ns))
+        # 只有变换会产生部分标记；按列驱动不处理带变换的计划，这里遇到即退回逐点。
+        if last==self._count and (self._last[1].partial or self._last[3] is not None and self._last[3].partial):
+            return None
+        # 整数纳秒时长转float64须无损：范围跨度达到2的53次方纳秒（约104天）时退回逐点。
+        if self.at(last)[0]-self.at(first)[0]>=1<<53:
+            return None
+        return self._blocks(first,last,limit)
+
+    def _blocks(self,first,last,limit):
+        """column_blocks的实际读取。参数: 首末记录下标（含）与分块上限。返回: 生成器。异常: 短读或带部分标记的记录。"""
+        from .record_point_buffer import RecordPointBuffer
+        index=first
+        while index<=last:
+            stop=min(last+1,index+limit)
+            stored=min(stop,self._count)
+            parts=[]
+            if stored>index:
+                self._file.seek(index*self._codec.size)
+                payload=self._file.read((stored-index)*self._codec.size)
+                if len(payload)!=(stored-index)*self._codec.size:
+                    raise ValueError('必要计算历史短读')
+                records=np.frombuffer(payload,dtype=self._layout)
+                if (records['q']>>31).any() or self._conditioned and (records['cq']>>31).any():
+                    raise ValueError('按列读取遇到带部分标记的记录')
+                parts.append((records['t'].astype(np.int64),
+                    (records['ok'],records['q'].astype(np.uint16),records['v'].astype(np.float64 if self._dtype is D.FLOAT64 else bool),
+                     records['hd'],records['d'].astype(np.int64)),
+                    None if not self._conditioned else (records['cok'],records['cq'].astype(np.uint16),records['c'],
+                     records['chd'],records['cd'].astype(np.int64))))
+            if stop>stored:
+                # 留在内存的末点接在文件记录之后。
+                row=self._last
+                def single(scalar,deadline):
+                    """把一个标量和截止做成长度为1的五个数组。参数: ScalarValue与截止。返回: tuple。异常: 无。"""
+                    valid,quality,number,has_deadline,moment=RecordPointBuffer._row_columns(scalar,deadline)
+                    return (np.array([valid],dtype=bool),np.array([quality],dtype=np.uint16),
+                            np.array([number],dtype=np.float64 if scalar.dtype is D.FLOAT64 else bool),
+                            np.array([has_deadline],dtype=bool),np.array([moment],dtype=np.int64))
+                parts.append((np.array([row[0]],dtype=np.int64),single(row[1],row[2]),
+                              None if not self._conditioned else single(row[3],row[4])))
+            times=np.concatenate([part[0] for part in parts])
+            value=tuple(np.concatenate([part[1][slot] for part in parts]) for slot in range(5))
+            condition=(None if not self._conditioned else
+                       tuple(np.concatenate([part[2][slot] for part in parts]) for slot in range(5)))
+            yield times,value,condition,self.at(stop-1)[:5]
+            index=stop
 
     def expire_at(self,time_ns,*,condition=False):
         """非驱动失效只裁最后点，不添加假记录。参数: 实际截止/条件标识。返回: None。异常: 时间回退。"""

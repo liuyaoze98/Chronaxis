@@ -108,7 +108,8 @@ def parse_text_source(raw,base,path):
     policy=choice_at(options.get('decode_policy','strict'),
         ('strict','partial','legacy'),path+'.reader_options.decode_policy')
     input_check=choice_at(raw.get('input_check','auto'),('auto','full'),path+'.input_check')
-    merge=choice_at(raw.get('file_merge','concatenate'),('concatenate','time_order'),path+'.file_merge')
+    # ASC/BLF默认auto，运行开始时按文件头选择（FIX-RIGID-01/B）；原始CSV不适用，保持按文件顺序。
+    merge=choice_at(raw.get('file_merge','concatenate' if source_type=='raw_can_csv' else 'auto'),('auto','concatenate','time_order'),path+'.file_merge')
     if source_type=='raw_can_csv' and 'file_merge' in raw:
         raise PlanValidationError(path+'.file_merge','file_merge仅适用于ASC/BLF来源')
     spec=model_at(CANTextSpec,path,name,inputs,dbc_path,channel_number,timebase,policy,input_check,merge)

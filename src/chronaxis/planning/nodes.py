@@ -153,10 +153,12 @@ def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
                 retrigger = choice_at(raw.get('retrigger', 'edge'), ('edge', 'once'), path + '.retrigger')
                 result.append(model_at(RulePlan, path, rule_id, rule_type, signal, None, None, emit, None, spec, retrigger))
                 continue
-            # condition_duration与start_only有不同必须持续参数。
-            required = ('name', 'rule_type', 'condition') + (('minimum_duration', 'duration_comparison') if rule_type == 'condition_duration' else ('window_duration',) if rule_type == 'start_only' else ())
+            # start_only必须写固定窗口；condition_duration的时长门槛可省略（FIX-RIGID-03，用户批准方案B），
+            # 设了大于0的门槛时比较符在下方单独要求。
+            required = ('name', 'rule_type', 'condition') + (('window_duration',) if rule_type == 'start_only' else ())
             # condition_duration不接emit_initial，避免错误活动政策。
-            raw = object_at(raw, path, required, ('selection_origin',) if rule_type == 'condition_duration' else ('emit_initial',))
+            raw = object_at(raw, path, required, ('minimum_duration', 'duration_comparison', 'selection_origin')
+                            if rule_type == 'condition_duration' else ('emit_initial',))
             # ID和DSL都静态校验，不读取来源。
             rule_id = register_id(raw['name'], path + '.name', ids)
             # 条件必须为bool，并检查依赖来源是否声明共同时间基准；这不核实真实时钟误差。
@@ -169,12 +171,17 @@ def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
             if rule_type == 'falling_edge' and emit:
                 # 不偷换首次状态的下降沿含义。
                 raise PlanValidationError(path + '.emit_initial', 'falling不接受emit_initial=true')
-            # condition_duration允许0，固定窗口必须正数。
-            duration = duration_at(raw['minimum_duration'], path + '.minimum_duration') if rule_type == 'condition_duration' else None
+            # condition_duration允许0且可省略（按0秒），固定窗口必须正数。
+            duration = duration_at(raw.get('minimum_duration', '0s'), path + '.minimum_duration') if rule_type == 'condition_duration' else None
+            # 设了门槛时“恰好达到算不算”会改变结果，比较符仍须用户写明（UX-VALIDATION-01）；不设门槛时按>=。
+            if rule_type == 'condition_duration' and duration and 'duration_comparison' not in raw:
+                raise PlanValidationError(path + '.duration_comparison',
+                    '写了时长门槛minimum_duration时须填写duration_comparison：>=表示达到即可，>表示须严格超过', 'missing_field',
+                    hint='需求写“至少/达到”时填">="，写“超过”时填">"；不设门槛时可删去minimum_duration与本项')
             # 固定抑制不能以0长度循环重触发。
             fixed = duration_at(raw['window_duration'], path + '.window_duration', positive=True) if rule_type == 'start_only' else None
             # 保存声明，不在解析器内创建时序活动状态。
-            comparison = (choice_at(raw['duration_comparison'], ('>=', '>'), path + '.duration_comparison')
+            comparison = (choice_at(raw.get('duration_comparison', '>='), ('>=', '>'), path + '.duration_comparison')
                           if rule_type == 'condition_duration' else '>=')
             result.append(RulePlan(rule_id, rule_type, condition, duration, selection, emit, fixed,
                                    duration_comparison=comparison))
@@ -189,6 +196,7 @@ def require_selection_origin(rules: tuple[RulePlan, ...], calculations: tuple[Ca
 
     onset从条件首次成立算起，confirmed从持续确认算起，同一数据可能得到相差很大的积分和时长，
     因此不提供静默默认值。只检查真正受影响的组合：被calculations的scope.rule引用的condition_duration规则；
+    不设时长门槛（0秒）且比较为>=时确认时刻等于开始时刻，两种起点结果相同，可以省略（FIX-RIGID-03，用户批准方案B）；
     窗口、配对、导出和单纯列出事件的规则不受影响，仍可省略；预设生成的规则自带显式值。
 
     参数: rules为已解析RulePlan；calculations为已解析CalculationPlan；raw_rules为合入预设后的原规则节点。
@@ -201,6 +209,8 @@ def require_selection_origin(rules: tuple[RulePlan, ...], calculations: tuple[Ca
             consumers.setdefault(item.scope[len('event:'):], []).append(item.calculation_id)
     for rule in rules:
         if rule.rule_type != 'condition_duration' or rule.rule_id in explicit or rule.rule_id not in consumers:
+            continue
+        if rule.minimum_duration_ns == 0 and rule.duration_comparison == '>=':
             continue
         # 路径指向原配置位置；同名规则在原节点中唯一，重复名称已由规则解析拒绝。
         index, raw = next((i, row) for i, row in enumerate(raw_rules)

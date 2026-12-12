@@ -6,7 +6,7 @@ For ordinary analysis, name the inputs with `dataset.name`. `entity`, `session` 
 <a id="配置位置与示例"></a>
 ## Configuration location and example
 
-This root-level mapping sits alongside `sources` and `signals`. Start with [analysis.yaml](../examples/analysis.yaml) and replace its existing `dataset:` section; do not add a second `dataset`, or put a list marker before it.
+This root-level mapping sits alongside `sources` and `signals`. Start with [analysis.yaml](../examples/analysis.yaml), the complete file used in [Quick start](quickstart.md), and replace its existing `dataset:` section; do not add a second `dataset`, or put a list marker before it.
 
 ```yaml
 dataset:              # Name this analysis; other dataset fields are optional

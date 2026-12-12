@@ -151,8 +151,17 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
             parameters_raw = object_at(parameters_raw, path + '.parameters', (),
                                        tuple(parameters_raw) if type(parameters_raw) is dict else ())
             parameters = []
+            interval = None
             for name, item in parameters_raw.items():
                 parameter_path = path + '.parameters.' + name
+                # 写actual的时长参数（FIX-RIGID-02/D1）：编译时按1秒登记，fast运行时换成实际间隔。
+                if item == 'actual':
+                    if interval is not None:
+                        raise PlanValidationError(parameter_path, '一个计算项只能有一个写actual的时长参数')
+                    interval = name
+                    parameters.append(model_at(ExpressionParameter, parameter_path, name, 1, 's',
+                                               config_version=bindings.config_version))
+                    continue
                 item = object_at(item, parameter_path, ('value', 'unit'))
                 # 参数使用当前分析版本的单位规则，空信号消息域也不能退回旧版本。
                 parameters.append(model_at(ExpressionParameter, parameter_path, name, item['value'], item['unit'],
@@ -176,7 +185,7 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
                         '依赖的信号无效：' + disjunction.signal + '；先修正该信号的定义', 'blocked_dependency')
                 model_at(bindings.resolve, path + '.split_by_sign.signal', disjunction.signal)
             calculation = model_at(MessageCalculationPlan, path, calculation_id, source_name, profile, operation,
-                              selector, expression, unit, parameters, policy, disjunction)
+                              selector, expression, unit, parameters, policy, disjunction, interval)
             # 校验共享于validate/explain，typed替换不能绕过跨对象完整定位关系。
             model_at(require_message_calculation, path + '.expr', calculation, sources, bindings)
             result.append(calculation)

@@ -4,7 +4,7 @@
 
 Root-level `sources` is a list describing where records come from and how to interpret their original times. With one source, omit its name and `signals[].source`. BLF/ASC are detected by extension. After choosing log paths and DBC, configure [signal bindings](signals.md). [dataset](dataset.md) defines analysis identity and the requested range.
 
-For ASC/BLF sources, optional `file_merge` controls record ordering: `concatenate` (default) consumes files in declared order; `time_order` validates each file and stably merges a verified shared timeline. It rejects null and is unsupported for CSV/memory. Set `execution.process_count` independently. See [continuous-file multiprocessing](continuous-files.md).
+For ASC/BLF sources, optional `file_merge` controls record ordering: `auto` (default) decides from the file headers when the run starts; `concatenate` consumes files in declared order; `time_order` validates each file and stably merges a verified shared timeline. It rejects null and is unsupported for CSV/memory. Set `execution.process_count` independently. See [continuous-file multiprocessing](continuous-files.md).
 
 A reader opens the source and interprets its records. `source_type` selects the format: CSV physical-value text is parsed into values; CAN bytes are decoded through a DBC. Signals then name, optionally convert, and validate those values. “Original value” therefore depends on the stage: in a signal declaration it has already been parsed/decoded and is not necessarily the file's original text or bytes.
 
@@ -46,7 +46,7 @@ Paths below are relative to `sources[]`. Thus `sources[].paths` means the `paths
 |---|---|---|---|
 | `name` | Optional string | `source_1`, `source_2`, etc. | Unique plan name. A signal can omit its source only when there is a unique usable source; otherwise choose explicitly. |
 | `source_type` | Optional string | `asc_or_blf` | Detect ASC/BLF by extension, including mixed input. `can_asc` and `can_blf` restrict the format. CSV requires `signal_csv` or `raw_can_csv`; memory requires `memory`. |
-| `file_merge` | Optional string | `concatenate` | Order files within one ASC/BLF source. `concatenate` consumes files in `paths` order; `time_order` stably merges a shared timeline after checking required records within each file. Rejects null; CSV/memory do not support this field. Worker count is set independently by `execution.process_count`. See [continuous-file multiprocessing](continuous-files.md). |
+| `file_merge` | Optional string | `auto` | Order files within one ASC/BLF source. `auto` decides from the file headers when the run starts: files that do not overlap are joined in `paths` order, BLF overlaps of at most 1 second and ASC files with comparable times are merged by time, and larger BLF overlaps stop with an error. `concatenate` consumes files in `paths` order; `time_order` stably merges a shared timeline after checking required records within each file. Rejects null; CSV/memory do not support this field. Worker count is set independently by `execution.process_count`. See [continuous-file multiprocessing](continuous-files.md). |
 | `time` | Optional object; CSV still needs a time unit | Relative; CAN/memory unit s | Groups time type, unit, shared origin, and offset. Source origins are independent by default, not implicitly synchronized. |
 | `metadata` | Optional object | `{}` | Source notes, such as acquisition-device model. Keys follow your project conventions and do not execute as extra reader options. |
 | `path` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, or wildcard with the same selection rules as `paths`. Prefer consistent `paths`; not used for memory. |
@@ -163,7 +163,7 @@ Fields are in `sources[]` and apply to BLF, ASC, and raw-message CSV. `signal_cs
 
 Only the `can_blf` entry point accepts these options: explicit `source_type: can_blf`, or a default source containing only BLF with no per-file offsets. Mixed ASC/BLF, `can_asc`, and `raw_can_csv` do not accept them explicitly.
 
-When `source_type` is omitted or is `asc_or_blf`, the expanded file list and per-file offsets determine the reader route. This table uses `process_count: 1` and default `concatenate`:
+When `source_type` is omitted or is `asc_or_blf`, the expanded file list and per-file offsets determine the reader route. This table uses `process_count: 1` with files joined in order:
 
 | Expanded inputs | Omit `reader.decode_scope` | Set `requested` | Set `all` |
 |---|---|---|---|
@@ -299,7 +299,6 @@ Bind original `Current_mA` as `current` with this root `signals` excerpt:
 signals:               # Signals available to expressions
   - name: current      # Name used to identify and reference this object
     field: Current_mA  # Locate the original input field
-    dtype: float64     # Analysis value type
     unit: A            # Unit in which this value is interpreted or the result is displayed
     valid_for: 200ms   # Example; establish for actual acquisition
     conversion:        # Optional unit conversion after decoding
@@ -307,12 +306,12 @@ signals:               # Signals available to expressions
       scale: 0.001     # Explicit mA-to-A conversion
 ```
 
-This explicitly converts milliamperes to amperes. `valid_for` is illustrative and needs an acquisition-based choice in a real task. Expressions use `current` even though the column has another name.
+This explicitly converts milliamperes to amperes; `dtype` is omitted, and a signal-table CSV then uses `float64`. `valid_for` is illustrative and needs an acquisition-based choice in a real task. Expressions use `current` even though the column has another name.
 
 <a id="内存把记录直接写进配置"></a>
 ## Memory: put records directly in configuration
 
-This complete [minimal memory configuration](../examples/input-memory-minimal.yaml) defines only power and needs no external files. Its signal type, unit and validity are shown in the same example. Power is 2 W from 0 to 1 s and 4 W from 1 to 2 s, so the integral is `2×1+4×1=6 J`.
+This complete [minimal memory configuration](../examples/input-memory-minimal.yaml) defines only power and needs no external files. Its unit and validity are shown in the same example. The example omits `dtype`: for a memory source the type then follows the values written in the rows, so the integers 2 and 4 give `int64`, and a decimal such as 2.5 would give `float64` (see the `dtype` row in the [field reference](signals.md#完整字段参考)). Power is 2 W from 0 to 1 s and 4 W from 1 to 2 s, so the integral is `2×1+4×1=6 J`.
 
 ```yaml
 config_version: 4          # Current analysis configuration format
@@ -336,7 +335,6 @@ sources:                   # Explicit records; no external data files
 signals:                   # Type, unit and validity of the input field
   - name: power            # Name used by the expression
     field: power           # Original key in rows[].values
-    dtype: float64         # Numeric values used in the calculation
     unit: W                # Watts
     valid_for: 3s          # Each value remains valid across these one-second intervals
 calculations:              # Requested output

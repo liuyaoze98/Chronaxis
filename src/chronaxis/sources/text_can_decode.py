@@ -442,8 +442,9 @@ class CANTextDecodeRead:
                 current_time = (self._raw.last_exact_time if isinstance(self._raw, ASCRead)
                                 else None if raw.time_ns is None else Decimal(f'{raw.time_ns}e-9'))
                 if current_time is not None and self._last_selected_time is not None and current_time < self._last_selected_time:
+                    # 已有逐文件偏移（手写或运行开始自动补的，FIX-RIGID-01/B2）时不再建议按日期写offset，只说明整秒日期或顺序问题。
                     raise CANTextError(raw.path,raw.line_number,boundary_message(self._last_selected_time,current_time,
-                        relative=isinstance(self._raw,ASCRead) and self._raw.spec.time_reference=='relative',name=raw.path.name,
+                        relative=isinstance(self._raw,ASCRead) and self._raw.spec.time_reference=='relative' and not self._raw.spec.file_offset_ns,name=raw.path.name,
                         current_anchor=getattr(self._raw,'anchor_ns',None),first_anchor=self.anchor_ns,
                         current_fraction=getattr(self._raw,'anchor_has_fraction',False)))
                 self._last_selected_time = current_time

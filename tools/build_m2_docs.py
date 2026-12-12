@@ -152,6 +152,37 @@ def split_doc(doc):
     return result
 
 
+# “OSError: …”“AnalysisPlan: …”这类以英文名称加冒号开头的行，是返回/异常小节里的一个新条目；冒号后紧跟“/”的是网址，不算。
+ITEM_START = re.compile(r'[A-Za-z_][\w.]*(?:\s*[/、,，]\s*[A-Za-z_][\w.]*)*\s*[:：](?!/)')
+
+
+def tidy_section(text):
+    """把docstring小节的缩进续行并回所在条目，每个“名称: 说明”条目单独成段，用于当前版参考页的“…说明”小节。
+
+    参数: text为split_doc取出的小节正文；首行已去掉缩进，后续行保留docstring里的相对缩进。
+    返回: 没有行首缩进的Markdown正文，条目之间空一行。异常: 无。
+    源码docstring按惯例把续行多缩进一级；原样写进Markdown，续行在.md文件里显示为大段空格，下一条异常
+    （如“OSError: …”）也并进上一段（BUG-DR13-059）。这里只调整空白与分段，不改文字：续行接到上一行末尾，
+    两侧都是ASCII字符时补一个空格，中文之间不加；源码里的空行仍是段落分隔。
+    """
+    paragraphs = []
+    for raw in text.split('\n'):
+        line = raw.strip()
+        if not line:
+            # 空行结束当前段；连续空行只算一次。
+            if paragraphs and paragraphs[-1]:
+                paragraphs.append('')
+            continue
+        if not paragraphs or not paragraphs[-1] or ITEM_START.match(line):
+            # 小节开头、空行之后或新的“名称: 说明”条目，各自起一段。
+            paragraphs.append(line)
+        else:
+            previous = paragraphs[-1]
+            joiner = ' ' if previous[-1].isascii() and line[0].isascii() else ''
+            paragraphs[-1] = previous + joiner + line
+    return '\n\n'.join(part for part in paragraphs if part)
+
+
 def parameters(node):
     """枚举全部显式参数及传参方式，保留位置限定、关键字限定与可变参数。
 
@@ -461,7 +492,9 @@ def render_module(path, source, overrides):
                 if EDITION in ('M3', 'Current') and title == '参数' and items:
                     # 原参数缩写在冻结源码链接中可核对，用户页不重复展示容易误读的合并句。
                     continue
-                out += [f'\n{detail_level} {title}说明\n\n', plain(sections[title]) + '\n']
+                # 当前版整理续行与条目分段；M2/M3历史版保持当时生成的原样。
+                shown = tidy_section(sections[title]) if EDITION == 'Current' else sections[title]
+                out += [f'\n{detail_level} {title}说明\n\n', plain(shown) + '\n']
         if EDITION=='Current' and isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)) and node.returns:
             out += ['\n返回类型：'+cell(type_cell(ast.unparse(node.returns),module,aliases,TYPE_LOCATIONS,TYPE_IMPORTS))+'。\n']
         if override.get('example'):

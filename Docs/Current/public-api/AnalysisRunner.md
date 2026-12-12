@@ -23,7 +23,7 @@ AnalysisRunner(backend=None, *, extensions=None)
 ```
 
 
-源码：[`src/chronaxis/runner.py:23`](../../../src/chronaxis/runner.py#L23)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/runner.py:23`](../../../src/chronaxis/runner.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisRunner-__init__"></a>
 ### `AnalysisRunner.__init__`
@@ -43,7 +43,7 @@ AnalysisRunner.__init__(backend=None, *, extensions=None)
 
 #### 返回说明
 
-None；初始化实例状态。
+不返回值。创建运行器时只记下后端和扩展注册的选择，不读取任何配置或数据。
 
 #### 异常说明
 
@@ -51,11 +51,9 @@ TypeError：backend非文本且不是None，或extensions不是ExtensionRegistry
 
 本函数直接报告的具体错误：
 
-- `TypeError`：`AnalysisRunner backend需要auto、reference、numpy或None`。
-- `ValueError`：`AnalysisRunner仅支持auto、reference与numpy后端`。
-- `TypeError`：`extensions需要宿主建立的ExtensionRegistry`。
+- `TypeError`：`AnalysisRunner backend需要auto、reference、numpy或None`。- `ValueError`：`AnalysisRunner仅支持auto、reference与numpy后端`。- `TypeError`：`extensions需要宿主建立的ExtensionRegistry`。
 
-源码：[`src/chronaxis/runner.py:30`](../../../src/chronaxis/runner.py#L30)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/runner.py:30`](../../../src/chronaxis/runner.py#L30)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisRunner-backend"></a>
 ### `AnalysisRunner.backend`
@@ -77,13 +75,13 @@ AnalysisRunner.backend
 
 #### 返回说明
 
-None/auto/reference/numpy。
+创建运行器时指定的后端：`None`表示不覆盖，各计划按自己的execution.backend；否则是`auto`、`reference`或`numpy`之一。这只是覆盖选项，不代表某次运行实际用了哪个后端。
 
 #### 异常说明
 
 无。
 
-源码：[`src/chronaxis/runner.py:52`](../../../src/chronaxis/runner.py#L52)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/runner.py:52`](../../../src/chronaxis/runner.py#L52)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisRunner-validate"></a>
 ### `AnalysisRunner.validate`
@@ -103,7 +101,7 @@ AnalysisRunner.validate(plan, *, process_count=None)
 
 #### 返回说明
 
-同一共享ValidationReport，保留实际字段/范围未验警告。
+检查报告（ValidationReport），与按本运行器的后端和process_count调整后的计划调用validate_analysis_plan的结果相同。配置问题写在报告的errors里；warnings列出只能在运行时才能核实的事项，例如实际字段是否存在、观测范围和单位。
 
 #### 异常说明
 
@@ -113,7 +111,7 @@ ValueError：process_count显式覆盖不是正原生int（含bool），或Runne
 
 #### 副作用说明
 
-无来源I/O或目录创建。
+不读取输入文件，也不创建目录。
 
 #### 调用示例
 
@@ -135,7 +133,7 @@ print(type(explanation).__name__)
 
 ```
 
-源码：[`src/chronaxis/runner.py:80`](../../../src/chronaxis/runner.py#L80)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/runner.py:80`](../../../src/chronaxis/runner.py#L80)（行号对应 Chronaxis 0.4.0 源码）。
 
 
 本例只演示共享注册实例。需要定义并运行自己的算子时，见[完整宿主示例](../host-extensions.md)。
@@ -158,7 +156,7 @@ AnalysisRunner.explain(plan, *, process_count=None)
 
 #### 返回说明
 
-ExplainReport，plan_identity保原声明身份。
+说明报告（ExplainReport）：各计算依赖哪些信号和节点、各节点用哪种后端、需要保留多长的历史数据、内存预算等。报告里的plan_identity是原计划的身份，不随这里的后端或process_count覆盖改变。
 
 #### 异常说明
 
@@ -168,9 +166,9 @@ ValueError：process_count显式覆盖不是正原生int（含bool），或Runne
 
 #### 副作用说明
 
-不读取CSV/DBC，也不测量实耗。
+不读取CSV、DBC或日志，也不实际运行或测量耗时。
 
-源码：[`src/chronaxis/runner.py:91`](../../../src/chronaxis/runner.py#L91)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/runner.py:91`](../../../src/chronaxis/runner.py#L91)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisRunner-run"></a>
 ### `AnalysisRunner.run`
@@ -191,7 +189,7 @@ AnalysisRunner.run(plan, work_dir=None, *, process_count=None)
 
 #### 返回说明
 
-analysis_complete的AnalysisResult，由调用者close/上下文管理，write另行发布。
+分析完成的结果对象（AnalysisResult）。用iter_events、iter_calculations等方法读取结果，用write写出结果文件；用完调用close()或用with语句管理，以释放临时文件。run本身不写出结果文件。
 
 #### 异常说明
 
@@ -203,7 +201,7 @@ KeyboardInterrupt和SystemExit原样传播。清理持续失败时，从捕获�
 
 #### 副作用说明
 
-创建本次新暂存；扫描来源一次、后续仅回读新history，不自动删除或发布文件。
+在工作目录（work_dir；未指定时自动建一个专用目录）里写本次的临时文件。每个输入文件只读取一次，之后的步骤只回读本次写下的临时数据。不自动删除临时文件，也不写出结果文件；这两件事分别在调用close()和write()时进行。
 
 #### 调用示例
 
@@ -242,4 +240,4 @@ if __name__ == '__main__':
 
 ```
 
-源码：[`src/chronaxis/runner.py:103`](../../../src/chronaxis/runner.py#L103)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/runner.py:103`](../../../src/chronaxis/runner.py#L103)（行号对应 Chronaxis 0.4.0 源码）。

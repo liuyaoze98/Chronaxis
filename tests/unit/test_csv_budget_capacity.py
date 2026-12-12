@@ -10,7 +10,7 @@ from chronaxis import AnalysisPlan, AnalysisRunner
 from chronaxis.core import SignalDefinition, TimebaseSpec, TimeType
 from chronaxis.core.types import QualityFlag, SignalDType
 from chronaxis.execution.csv_reader import BudgetedSignalCSVSourceAdapter, _CSVResources
-from chronaxis.results.budget import ResourceBudget
+from chronaxis.results.budget import DEFAULT_MEMORY_BUDGET_BYTES, ResourceBudget
 from chronaxis.sources import ReadRequest, SourceReadError
 from chronaxis.sources.csv_spec import SignalCSVSpec
 
@@ -40,7 +40,8 @@ class CSVCapacityTests(unittest.TestCase):
                         calculations=[dict(name="energy", operation="integral", expr="power", unit="J")],
                     )
                     plan = AnalysisPlan.from_dict(config)
-                    self.assertEqual(plan.execution.memory_budget_bytes, 256 * 1024 ** 2)
+                    # 省略预算时采用共用默认值（BUG-PERF-005起为1GiB）。
+                    self.assertEqual(plan.execution.memory_budget_bytes, DEFAULT_MEMORY_BUDGET_BYTES)
                     self.assertEqual(plan.execution.batch_rows, 65536)
                     with AnalysisRunner().run(plan, work_dir=root / f"result-{count}") as result:
                         rows = tuple(result.iter_calculations())

@@ -23,6 +23,7 @@ concatenate可暂停可选预读；time_order必要暂存完成后稳定归并�
 |[`SessionAccumulator`](#api-SessionAccumulator)|只有主会话持有的标量累计器。计数、目标缺失和帧身份按计算项分别核验。|
 |[`SessionAccumulator.__init__`](#api-SessionAccumulator-__init__)|准备纯累计状态。|
 |[`SessionAccumulator.consume`](#api-SessionAccumulator-consume)|按输入顺序逐项相加。|
+|[`SessionAccumulator._settle`](#api-SessionAccumulator-_settle)|结算一个计算项挂起的上一帧。|
 |[`SessionAccumulator.finish_file`](#api-SessionAccumulator-finish_file)|合并已关闭文件的事实。|
 |[`SessionAccumulator.result`](#api-SessionAccumulator-result)|核完整消费后生成业务行。|
 |[`FilePool`](#api-FilePool)|管理有限工作槽及每文件连续块前缀；不在内存保存所有暂存块描述。|
@@ -55,7 +56,7 @@ from multiprocessing.connection import wait
 from pathlib import Path
 from tempfile import mkdtemp
 from time import perf_counter
-from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import DEFAULT_MEMORY_BUDGET_BYTES, ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..results.errors import BudgetExceededError
 from ..dbc_loading import load_dbc_file
 from .._control_wire import ControlChannel
@@ -90,7 +91,7 @@ effective_spec(spec, process_count=None)
 
 非正原生整数；不接受bool、字符串或浮点数。
 
-源码：[`src/chronaxis/fast/session.py:26`](../../../src/chronaxis/fast/session.py#L26)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:27`](../../../src/chronaxis/fast/session.py#L27)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_worker_process_limit"></a>
 ## `_worker_process_limit`
@@ -113,7 +114,7 @@ _worker_process_limit(process_count: int, file_count: int) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/fast/session.py:36`](../../../src/chronaxis/fast/session.py#L36)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:37`](../../../src/chronaxis/fast/session.py#L37)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-file_specs"></a>
 ## `file_specs`
@@ -138,7 +139,7 @@ file_specs(spec)
 
 无输入IO。
 
-源码：[`src/chronaxis/fast/session.py:46`](../../../src/chronaxis/fast/session.py#L46)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:47`](../../../src/chronaxis/fast/session.py#L47)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_checked_file_specs"></a>
 ## `_checked_file_specs`
@@ -164,7 +165,7 @@ _checked_file_specs(spec, programs_checked)
 
 非法公式或声明错误；不因顶层已编译就放行另一组覆盖值。
 
-源码：[`src/chronaxis/fast/session.py:54`](../../../src/chronaxis/fast/session.py#L54)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:55`](../../../src/chronaxis/fast/session.py#L55)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SessionAccumulator"></a>
 ## `SessionAccumulator`
@@ -176,7 +177,7 @@ SessionAccumulator(spec)
 ```
 
 
-源码：[`src/chronaxis/fast/session.py:77`](../../../src/chronaxis/fast/session.py#L77)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:78`](../../../src/chronaxis/fast/session.py#L78)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SessionAccumulator-__init__"></a>
 ### `SessionAccumulator.__init__`
@@ -201,7 +202,7 @@ SessionAccumulator.__init__(spec)
 
 名称或单位字段缺失。
 
-源码：[`src/chronaxis/fast/session.py:80`](../../../src/chronaxis/fast/session.py#L80)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:81`](../../../src/chronaxis/fast/session.py#L81)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SessionAccumulator-consume"></a>
 ### `SessionAccumulator.consume`
@@ -224,9 +225,35 @@ None。
 
 #### 异常说明
 
-累计溢出。
+累计溢出。按实际帧间隔累计的计算项先结算上一帧，再挂起本帧。
 
-源码：[`src/chronaxis/fast/session.py:92`](../../../src/chronaxis/fast/session.py#L92)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:102`](../../../src/chronaxis/fast/session.py#L102)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-SessionAccumulator-_settle"></a>
+### `SessionAccumulator._settle`
+
+结算一个计算项挂起的上一帧。
+
+```python
+SessionAccumulator._settle(index, until_ns)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`index`|int|是|无|位置或关键字。计算项序号。|
+|`until_ns`|int|是|无|位置或关键字。挂起帧时长的终点：下一条目标帧或观测结尾的分析纳秒。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+累计溢出。本帧有效时，贡献（按1秒求得）乘以实际秒数，超过有效期的部分计为间隙、不计入；本帧有无效输入时整段计为未知。与普通积分相同：一个读数保持到下一条更新，最多保持有效期。
+
+源码：[`src/chronaxis/fast/session.py:115`](../../../src/chronaxis/fast/session.py#L115)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SessionAccumulator-finish_file"></a>
 ### `SessionAccumulator.finish_file`
@@ -251,7 +278,7 @@ None。
 
 计数或身份非法。
 
-源码：[`src/chronaxis/fast/session.py:100`](../../../src/chronaxis/fast/session.py#L100)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:136`](../../../src/chronaxis/fast/session.py#L136)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SessionAccumulator-result"></a>
 ### `SessionAccumulator.result`
@@ -277,7 +304,7 @@ SessionAccumulator.result()
 
 贡献计数不符。
 
-源码：[`src/chronaxis/fast/session.py:120`](../../../src/chronaxis/fast/session.py#L120)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:159`](../../../src/chronaxis/fast/session.py#L159)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool"></a>
 ## `FilePool`
@@ -289,7 +316,7 @@ FilePool(specs, budget, directory, cancel, statistics, *, _programs_checked=Fals
 ```
 
 
-源码：[`src/chronaxis/fast/session.py:135`](../../../src/chronaxis/fast/session.py#L135)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:195`](../../../src/chronaxis/fast/session.py#L195)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-__init__"></a>
 ### `FilePool.__init__`
@@ -317,10 +344,9 @@ FilePool.__init__(specs, budget, directory, cancel, statistics, *, _programs_che
 
 #### 异常说明
 
-无；start安装进程资源的关闭责任。
-_programs_checked只来自父会话的实际准备结果，不读取配置中的标志。
+无；start安装进程资源的关闭责任。_programs_checked只来自父会话的实际准备结果，不读取配置中的标志。
 
-源码：[`src/chronaxis/fast/session.py:138`](../../../src/chronaxis/fast/session.py#L138)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:198`](../../../src/chronaxis/fast/session.py#L198)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-check_cancel"></a>
 ### `FilePool.check_cancel`
@@ -346,7 +372,7 @@ None。
 
 InterruptedError。
 
-源码：[`src/chronaxis/fast/session.py:161`](../../../src/chronaxis/fast/session.py#L161)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:221`](../../../src/chronaxis/fast/session.py#L221)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-start"></a>
 ### `FilePool.start`
@@ -369,10 +395,9 @@ None。
 
 #### 异常说明
 
-原预算/启动/归属错误；
-持续清理失败在原异常的fast_pool_cleanup_owner保留内部恢复入口。
+原预算/启动/归属错误；持续清理失败在原异常的fast_pool_cleanup_owner保留内部恢复入口。
 
-源码：[`src/chronaxis/fast/session.py:169`](../../../src/chronaxis/fast/session.py#L169)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:229`](../../../src/chronaxis/fast/session.py#L229)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-assign"></a>
 ### `FilePool.assign`
@@ -397,7 +422,7 @@ None。
 
 断管。
 
-源码：[`src/chronaxis/fast/session.py:225`](../../../src/chronaxis/fast/session.py#L225)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:285`](../../../src/chronaxis/fast/session.py#L285)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-grant"></a>
 ### `FilePool.grant`
@@ -422,7 +447,7 @@ None。
 
 必要暂存超额。
 
-源码：[`src/chronaxis/fast/session.py:235`](../../../src/chronaxis/fast/session.py#L235)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:295`](../../../src/chronaxis/fast/session.py#L295)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-pump"></a>
 ### `FilePool.pump`
@@ -447,7 +472,7 @@ None。
 
 协议、worker退出、取消或IO错误。
 
-源码：[`src/chronaxis/fast/session.py:256`](../../../src/chronaxis/fast/session.py#L256)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:316`](../../../src/chronaxis/fast/session.py#L316)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-message"></a>
 ### `FilePool.message`
@@ -473,7 +498,7 @@ None。
 
 错误或协议不符。
 
-源码：[`src/chronaxis/fast/session.py:299`](../../../src/chronaxis/fast/session.py#L299)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:359`](../../../src/chronaxis/fast/session.py#L359)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-packet_records"></a>
 ### `FilePool.packet_records`
@@ -500,7 +525,7 @@ FilePool.packet_records(index, number, packet)
 
 顺序或协议错误。
 
-源码：[`src/chronaxis/fast/session.py:338`](../../../src/chronaxis/fast/session.py#L338)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:398`](../../../src/chronaxis/fast/session.py#L398)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-read_spool"></a>
 ### `FilePool.read_spool`
@@ -524,10 +549,9 @@ bytes。
 
 #### 异常说明
 
-缺失、超长、IO。
-删除仅减少当前占用，不返还累计预约额度。
+缺失、超长、IO。删除仅减少当前占用，不返还累计预约额度。
 
-源码：[`src/chronaxis/fast/session.py:355`](../../../src/chronaxis/fast/session.py#L355)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:415`](../../../src/chronaxis/fast/session.py#L415)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-concatenate"></a>
 ### `FilePool.concatenate`
@@ -552,7 +576,7 @@ None。
 
 运行或累计错误。
 
-源码：[`src/chronaxis/fast/session.py:370`](../../../src/chronaxis/fast/session.py#L370)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:430`](../../../src/chronaxis/fast/session.py#L430)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-file_records"></a>
 ### `FilePool.file_records`
@@ -577,7 +601,7 @@ FilePool.file_records(index)
 
 缺块/完整性错。
 
-源码：[`src/chronaxis/fast/session.py:400`](../../../src/chronaxis/fast/session.py#L400)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:460`](../../../src/chronaxis/fast/session.py#L460)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-time_order"></a>
 ### `FilePool.time_order`
@@ -602,7 +626,7 @@ None。
 
 输入/资源/计算错误。
 
-源码：[`src/chronaxis/fast/session.py:410`](../../../src/chronaxis/fast/session.py#L410)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:470`](../../../src/chronaxis/fast/session.py#L470)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FilePool-close"></a>
 ### `FilePool.close`
@@ -625,10 +649,9 @@ None。
 
 #### 异常说明
 
-原取消或汇总关闭错误；
-不删除任何暂存目录，未关闭资源仍由本池持有。
+原取消或汇总关闭错误；不删除任何暂存目录，未关闭资源仍由本池持有。
 
-源码：[`src/chronaxis/fast/session.py:435`](../../../src/chronaxis/fast/session.py#L435)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:495`](../../../src/chronaxis/fast/session.py#L495)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SessionResources"></a>
 ## `_SessionResources`
@@ -640,7 +663,7 @@ _SessionResources(budget)
 ```
 
 
-源码：[`src/chronaxis/fast/session.py:523`](../../../src/chronaxis/fast/session.py#L523)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:583`](../../../src/chronaxis/fast/session.py#L583)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SessionResources-__init__"></a>
 ### `_SessionResources.__init__`
@@ -665,7 +688,7 @@ _SessionResources.__init__(budget)
 
 无资源创建。
 
-源码：[`src/chronaxis/fast/session.py:526`](../../../src/chronaxis/fast/session.py#L526)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:586`](../../../src/chronaxis/fast/session.py#L586)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SessionResources-open_reader"></a>
 ### `_SessionResources.open_reader`
@@ -690,10 +713,9 @@ FileContributions。
 
 #### 异常说明
 
-原构造错误。
-ASC/BLF构造失败均收编实际未关闭的来源owner，直到成功关闭才清槽。
+原构造错误。ASC/BLF构造失败均收编实际未关闭的来源owner，直到成功关闭才清槽。
 
-源码：[`src/chronaxis/fast/session.py:532`](../../../src/chronaxis/fast/session.py#L532)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:592`](../../../src/chronaxis/fast/session.py#L592)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SessionResources-close_reader"></a>
 ### `_SessionResources.close_reader`
@@ -719,7 +741,7 @@ None。
 
 原关闭错误。
 
-源码：[`src/chronaxis/fast/session.py:553`](../../../src/chronaxis/fast/session.py#L553)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:613`](../../../src/chronaxis/fast/session.py#L613)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SessionResources-create_directory"></a>
 ### `_SessionResources.create_directory`
@@ -744,7 +766,7 @@ Path。
 
 创建或身份登记错误，已有目录不删除。
 
-源码：[`src/chronaxis/fast/session.py:566`](../../../src/chronaxis/fast/session.py#L566)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:626`](../../../src/chronaxis/fast/session.py#L626)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SessionResources-close"></a>
 ### `_SessionResources.close`
@@ -770,7 +792,7 @@ None。
 
 原清理错误；未确认停止写入者时不删除目录。
 
-源码：[`src/chronaxis/fast/session.py:578`](../../../src/chronaxis/fast/session.py#L578)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:638`](../../../src/chronaxis/fast/session.py#L638)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-run_session"></a>
 ## `run_session`
@@ -798,7 +820,6 @@ run_session(spec, database=None, *, work_dir=None, cancel_event=None, statistics
 
 ### 异常说明
 
-配置/读取/公式/资源/协议/取消；不返回部分结果。
-_programs_checked由公共编译后的内部入口传入；直接调用默认仍检查文本和指令。
+配置/读取/公式/资源/协议/取消；不返回部分结果。_programs_checked由公共编译后的内部入口传入；直接调用默认仍检查文本和指令。
 
-源码：[`src/chronaxis/fast/session.py:606`](../../../src/chronaxis/fast/session.py#L606)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/fast/session.py:666`](../../../src/chronaxis/fast/session.py#L666)（行号对应 Chronaxis 0.4.0 源码）。

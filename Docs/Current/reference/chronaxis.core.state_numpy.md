@@ -64,12 +64,11 @@ TypeError为类型/dtype/masked数组；ValueError为形状/回退。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：时间轴必须为完整int64 ndarray。
-- `ValueError`：时间轴必须为一维非递减。
+- `TypeError`：时间轴必须为完整int64 ndarray。- `ValueError`：时间轴必须为一维非递减。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/state_numpy.py:30`](../../../src/chronaxis/core/state_numpy.py#L30)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state_numpy.py:30`](../../../src/chronaxis/core/state_numpy.py#L30)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_readonly"></a>
 ## `_readonly`
@@ -96,7 +95,7 @@ NumPy分配错误传播；不宣称整体执行器内存有界。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/core/state_numpy.py:47`](../../../src/chronaxis/core/state_numpy.py#L47)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state_numpy.py:47`](../../../src/chronaxis/core/state_numpy.py#L47)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalArray"></a>
 ## `SignalArray`
@@ -123,7 +122,7 @@ class SignalArray
 |`quality`|np.ndarray|是|无|(Ni,) uint16，最高质量位256。|
 |`labels`|tuple[str, ...]|否|()|enum代码对应标签，其他dtype为空。|
 
-源码：[`src/chronaxis/core/state_numpy.py:63`](../../../src/chronaxis/core/state_numpy.py#L63)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state_numpy.py:63`](../../../src/chronaxis/core/state_numpy.py#L63)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SignalArray-__post_init__"></a>
 ### `SignalArray.__post_init__`
@@ -151,21 +150,11 @@ TypeError/ValueError为dtype/形状/质量矛盾或不匹配历史。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：SignalArray需要SignalSeries。
-- `TypeError`：signal列必须为完整ndarray。
-- `ValueError`：signal列形状/样本数量不一致。
-- `TypeError`：signal列dtype不匹配声明。
-- `ValueError`：规范历史时间必须严格递增。
-- `ValueError`：signal有效性与质量矛盾或有未知位。
-- `TypeError`：labels必须为enum tuple域。
-- `ValueError`：enum标签与当前定义不符。
-- `ValueError`：数组时间与原规范观测不符。
-- `ValueError`：数组valid/quality与原观测不符。
-- `ValueError`：数组有效值与规范观测不符。
+- `TypeError`：SignalArray需要SignalSeries。- `TypeError`：signal列必须为完整ndarray。- `ValueError`：signal列形状/样本数量不一致。- `TypeError`：signal列dtype不匹配声明。- `ValueError`：规范历史时间必须严格递增。- `ValueError`：signal有效性与质量矛盾或有未知位。- `TypeError`：labels必须为enum tuple域。- `ValueError`：enum标签与当前定义不符。- `ValueError`：数组时间与原规范观测不符。- `ValueError`：数组valid/quality与原观测不符。- `ValueError`：数组有效值与规范观测不符。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/state_numpy.py:79`](../../../src/chronaxis/core/state_numpy.py#L79)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state_numpy.py:79`](../../../src/chronaxis/core/state_numpy.py#L79)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-build_signal_array"></a>
 ## `build_signal_array`
@@ -196,7 +185,7 @@ TypeError为序列；结构/分配异常传播。
 
 返回类型：[SignalArray](chronaxis.core.state_numpy.md#api-SignalArray)。
 
-源码：[`src/chronaxis/core/state_numpy.py:145`](../../../src/chronaxis/core/state_numpy.py#L145)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state_numpy.py:145`](../../../src/chronaxis/core/state_numpy.py#L145)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AlignedArray"></a>
 ## `AlignedArray`
@@ -224,7 +213,7 @@ class AlignedArray
 |`sample_indices`|np.ndarray|是|无|(N,) int64，-1为没有历史。|
 |`actual_update`|np.ndarray|是|无|(N,) bool，计时器不伪造更新。|
 
-源码：[`src/chronaxis/core/state_numpy.py:172`](../../../src/chronaxis/core/state_numpy.py#L172)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state_numpy.py:172`](../../../src/chronaxis/core/state_numpy.py#L172)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AlignedArray-__post_init__"></a>
 ### `AlignedArray.__post_init__`
@@ -252,15 +241,11 @@ TypeError/ValueError为内部结果结构或质量矛盾。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：aligned需要SignalArray history。
-- `ValueError`：aligned结果列形状不一致。
-- `TypeError`：aligned结果dtype不匹配。
-- `ValueError`：aligned原样本索引超界。
-- `ValueError`：aligned有效性与质量矛盾。
+- `TypeError`：aligned需要SignalArray history。- `ValueError`：aligned结果列形状不一致。- `TypeError`：aligned结果dtype不匹配。- `ValueError`：aligned原样本索引超界。- `ValueError`：aligned有效性与质量矛盾。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/state_numpy.py:189`](../../../src/chronaxis/core/state_numpy.py#L189)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state_numpy.py:189`](../../../src/chronaxis/core/state_numpy.py#L189)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-align_numpy"></a>
 ## `align_numpy`
@@ -283,13 +268,13 @@ align_numpy(history: SignalArray, times_ns: np.ndarray, *, point: bool=False, st
 
 ### 返回说明
 
-AlignedArray: 等长值列、有效掩码、质量原因、原索引及实际更新证据。
-    值类型保持原声明，最新无效更新仍覆盖旧值；无历史使用索引-1。
+AlignedArray: 等长值列、有效掩码、质量原因、原索引及实际更新证据。值类型保持原声明，最新无效更新仍覆盖旧值；无历史使用索引-1。
 
 ### 异常说明
 
 TypeError或ValueError: 历史、模式标志、时间列类型、形状或顺序错误。
-    MemoryError: 输出或临时数组分配失败。
+
+MemoryError: 输出或临时数组分配失败。
 
 本函数直接报告的具体错误：
 
@@ -297,8 +282,7 @@ TypeError或ValueError: 历史、模式标志、时间列类型、形状或顺�
 
 ### 处理流程说明
 
-用searchsorted查最新更新，先排除会话外索引，再按整数差计算有效期，
-    最后叠加来源缺失原因；点/右侧保持要求 age < valid_for_ns。
+用searchsorted查最新更新，先排除会话外索引，再按整数差计算有效期，最后叠加来源缺失原因；点/右侧保持要求 age < valid_for_ns。
 
 ### 副作用说明
 
@@ -306,4 +290,4 @@ TypeError或ValueError: 历史、模式标志、时间列类型、形状或顺�
 
 返回类型：[AlignedArray](chronaxis.core.state_numpy.md#api-AlignedArray)。
 
-源码：[`src/chronaxis/core/state_numpy.py:226`](../../../src/chronaxis/core/state_numpy.py#L226)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/state_numpy.py:226`](../../../src/chronaxis/core/state_numpy.py#L226)（行号对应 Chronaxis 0.4.0 源码）。

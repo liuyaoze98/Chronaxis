@@ -20,7 +20,7 @@ BatchRunner(process_count=1, *, fail_fast=False, backend=None)
 ```
 
 
-源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchRunner-__init__"></a>
 ### `BatchRunner.__init__`
@@ -41,7 +41,7 @@ BatchRunner.__init__(process_count=1, *, fail_fast=False, backend=None)
 
 #### 返回说明
 
-None。初始化调度选项；调用BatchRunner(...)才创建并取得实例。此时不启动工作进程或读取输入。
+不返回值。只记下同时运行的进程数、遇错是否停止和后端选择；创建时不启动工作进程，也不读取输入。
 
 #### 异常说明
 
@@ -49,10 +49,9 @@ None。初始化调度选项；调用BatchRunner(...)才创建并取得实例。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：process_count需要正原生int。
-- `TypeError`：fail_fast需要bool。
+- `ValueError`：process_count需要正原生int。- `TypeError`：fail_fast需要bool。
 
-源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchRunner-run"></a>
 ### `BatchRunner.run`
@@ -74,7 +73,7 @@ BatchRunner.run(jobs, output_dir, *, cancel_event=None, device_label='pending') 
 
 #### 返回说明
 
-BatchReport；jobs各项的manifest_path为实际完成清单。本方法不写批量报告，report_path为None；close可重试未完成清理。
+批量报告（BatchReport），任务顺序与传入的jobs相同；每个任务的manifest_path是它实际写出的运行清单。本方法不写批量报告文件，所以report_path为None。有任务清理没有完成时，可以调用报告的close()重试。
 
 #### 异常说明
 
@@ -82,15 +81,12 @@ BatchReport；jobs各项的manifest_path为实际完成清单。本方法不写�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：批量任务需要BatchJob tuple。
-- `ValueError`：批量job_id不能重复，大小写冲突也拒绝。
-- `TypeError`：cancel_event需要threading.Event。
-- `ValueError`：device_label需要非空文本。
+- `TypeError`：批量任务需要BatchJob tuple。- `ValueError`：批量job_id不能重复，大小写冲突也拒绝。- `TypeError`：cancel_event需要threading.Event。- `ValueError`：device_label需要非空文本。
 
 #### 副作用说明
 
-启动最多process_count个工作进程，每任务独立发布；取消只阻止未派发任务。
+最多同时启动process_count个工作进程，每个任务各自写出结果。设置cancel_event后，还没派发的任务不再启动，已在运行的任务照常完成。
 
 返回类型：[BatchReport](BatchReport.md#api-BatchReport)。
 
-源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.4.0 源码）。

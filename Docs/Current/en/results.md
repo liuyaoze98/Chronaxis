@@ -185,7 +185,7 @@ Do not assume every row has `status` and `reason`. Identify the row type first. 
 
 | Result | Fields and meaning | Model |
 |---|---|---|
-| Ordinary/per-message summary | `status=complete/partial/indeterminate`; `reason` explains why. | [SummaryCalculationRow](../reference/chronaxis.results.summary.md#api-SummaryCalculationRow) |
+| Ordinary/per-message summary | `status=complete/partial/indeterminate`; `reason` explains why. When `reason` is `partial_coverage` (only the valid part is counted) or `insufficient_coverage` (not enough valid data), `coverage` gives the share of the statistics range that is both valid and has a known condition, from 0 to 1. The readable table writes it in the explanation column, for example “仅统计有效部分（有效覆盖99.95%）”; csv/jsonl exchange tables add a `coverage` column only when such rows exist; `analysis_outcome.calculations.lowest_coverage` in the run manifest gives the lowest value. | [SummaryCalculationRow](../reference/chronaxis.results.summary.md#api-SummaryCalculationRow) |
 | Calculation with coverage threshold | Adds `coverage_status=sufficient/indeterminate`, a threshold decision rather than a numerical ratio. | [SummaryCoverageCalculationRow](../reference/chronaxis.results.summary.md#api-SummaryCoverageCalculationRow) |
 | Event | `point`: point event; `closed`: normal end; `interrupted`: interrupted by unknown; `truncated`: observation ended; `timeout`: timed out. `trigger` identifies the trigger. No `reason` column. | [SummaryEventRow](../reference/chronaxis.results.summary.md#api-SummaryEventRow) |
 | Window segment | `complete/partial/empty`; `empty` has no actual endpoints. No `reason` column. | [SummarySegmentRow](../reference/chronaxis.results.summary.md#api-SummarySegmentRow) |

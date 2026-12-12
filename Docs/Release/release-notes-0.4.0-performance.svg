@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 922" width="1000" height="922" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Segoe UI',Arial,sans-serif">
+<rect width="1000" height="922" fill="#ffffff"/>
+<text x="500" y="42" font-size="21" fill="#1f2328" font-weight="bold" text-anchor="middle">Chronaxis 0.4.0 性能改进：通用路径由“逐条处理”改为“整批处理”</text>
+<rect x="20" y="70" width="470" height="380" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="2"/>
+<rect x="510" y="70" width="470" height="380" rx="10" fill="#e6f4ea" stroke="#1e7e34" stroke-width="2"/>
+<text x="255" y="100" font-size="19" fill="#c0392b" font-weight="bold" text-anchor="middle">0.3.0：逐条处理</text>
+<rect x="40" y="118" width="430" height="32" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1"/>
+<text x="52" y="139" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">工作进程读取并解码目标报文</text>
+<path d="M255,152 l0,10 m-5,-5 l5,5 l5,-5" stroke="#c0392b" stroke-width="2" fill="none"/>
+<rect x="40" y="164" width="430" height="50" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1"/>
+<text x="52" y="185" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">每条报文编成完整记录（原始帧、字段值、文件路径），写入归</text>
+<text x="52" y="203" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">并暂存</text>
+<path d="M255,216 l0,10 m-5,-5 l5,5 l5,-5" stroke="#c0392b" stroke-width="2" fill="none"/>
+<rect x="40" y="228" width="430" height="32" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1"/>
+<text x="52" y="249" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">主进程读回暂存，逐条还原记录，按时间排进堆里归并</text>
+<path d="M255,262 l0,10 m-5,-5 l5,5 l5,-5" stroke="#c0392b" stroke-width="2" fill="none"/>
+<rect x="40" y="274" width="430" height="32" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1"/>
+<text x="52" y="295" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">每条报文：建更新对象、归一化、更新最新值与有效期</text>
+<path d="M255,308 l0,10 m-5,-5 l5,5 l5,-5" stroke="#c0392b" stroke-width="2" fill="none"/>
+<rect x="40" y="320" width="430" height="32" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="1"/>
+<text x="52" y="341" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">每条报文：求表达式与条件，交给规则检测器，累加积分</text>
+<text x="40" y="374" font-size="13" fill="#57606a" font-weight="normal" text-anchor="start">18.4万条目标报文各走一遍上面的对象链；0.3.0剖析：主进程约</text>
+<text x="40" y="392" font-size="13" fill="#57606a" font-weight="normal" text-anchor="start">75秒花在这里，没有单一热点</text>
+<text x="745" y="100" font-size="19" fill="#1e7e34" font-weight="bold" text-anchor="middle">0.4.0：整批处理（列块）</text>
+<rect x="530" y="118" width="430" height="32" rx="6" fill="#ffffff" stroke="#1e7e34" stroke-width="1"/>
+<text x="542" y="139" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">工作进程读取并解码目标报文（读取库与DBC解码调用不变）</text>
+<path d="M745,152 l0,10 m-5,-5 l5,5 l5,-5" stroke="#1e7e34" stroke-width="2" fill="none"/>
+<rect x="530" y="164" width="430" height="50" rx="6" fill="#ffffff" stroke="#1e7e34" stroke-width="1"/>
+<text x="542" y="185" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">时间、序号和各信号值各存一列，打包成列块（每块最多4096</text>
+<text x="542" y="203" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">行）</text>
+<path d="M745,216 l0,10 m-5,-5 l5,5 l5,-5" stroke="#1e7e34" stroke-width="2" fill="none"/>
+<rect x="530" y="228" width="430" height="50" rx="6" fill="#ffffff" stroke="#1e7e34" stroke-width="1"/>
+<text x="542" y="249" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">主进程直接在数组上按时间归并；先放内存，超出预算1/8才写</text>
+<text x="542" y="267" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">暂存</text>
+<path d="M745,280 l0,10 m-5,-5 l5,5 l5,-5" stroke="#1e7e34" stroke-width="2" fill="none"/>
+<rect x="530" y="292" width="430" height="32" rx="6" fill="#ffffff" stroke="#1e7e34" stroke-width="1"/>
+<text x="542" y="313" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">一个列块一次算完：归一化、最新值与有效期、表达式与条件</text>
+<path d="M745,326 l0,10 m-5,-5 l5,5 l5,-5" stroke="#1e7e34" stroke-width="2" fill="none"/>
+<rect x="530" y="338" width="430" height="50" rx="6" fill="#ffffff" stroke="#1e7e34" stroke-width="1"/>
+<text x="542" y="359" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">规则整批推进；积分、时长整批累计；防抖、序列只重放变化的</text>
+<text x="542" y="377" font-size="14" fill="#1f2328" font-weight="normal" text-anchor="start">时间组</text>
+<text x="530" y="410" font-size="13" fill="#57606a" font-weight="normal" text-anchor="start">数值算法不变（沿用已对照的数组内核）；不适用的计划自动退回逐</text>
+<text x="530" y="428" font-size="13" fill="#57606a" font-weight="normal" text-anchor="start">条处理</text>
+<text x="255" y="484" font-size="14" fill="#c0392b" font-weight="bold" text-anchor="middle">一条报文 × 184,000</text>
+<rect x="80" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="105" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="130" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="155" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="180" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="205" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="230" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="255" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="280" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="305" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="330" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="355" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="380" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<rect x="405" y="496" width="18" height="18" rx="3" fill="#ffffff" stroke="#c0392b"/>
+<text x="745" y="484" font-size="14" fill="#1e7e34" font-weight="bold" text-anchor="middle">列块 × 约50</text>
+<rect x="600" y="494" width="70" height="26" fill="#ffffff" stroke="#1e7e34"/>
+<text x="635" y="512" font-size="13" fill="#1e7e34" font-weight="normal" text-anchor="middle">时间</text>
+<rect x="675" y="494" width="70" height="26" fill="#ffffff" stroke="#1e7e34"/>
+<text x="710" y="512" font-size="13" fill="#1e7e34" font-weight="normal" text-anchor="middle">序号</text>
+<rect x="750" y="494" width="70" height="26" fill="#ffffff" stroke="#1e7e34"/>
+<text x="785" y="512" font-size="13" fill="#1e7e34" font-weight="normal" text-anchor="middle">电压</text>
+<rect x="825" y="494" width="70" height="26" fill="#ffffff" stroke="#1e7e34"/>
+<text x="860" y="512" font-size="13" fill="#1e7e34" font-weight="normal" text-anchor="middle">电流</text>
+<text x="20" y="562" font-size="15" fill="#1f2328" font-weight="bold" text-anchor="start">十个真实BLF实测（936万帧，目标报文18.4万条；按时间归并；每项一轮，秒，越短越好）</text>
+<text x="20" y="600" font-size="13" fill="#1f2328" font-weight="normal" text-anchor="start">规则＋事件内积分＋全程积分</text>
+<text x="20" y="617" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">1进程</text>
+<rect x="330" y="586" width="229.1" height="15" fill="#9aa4ae"/>
+<text x="565.1264795382722" y="598" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">100.0</text>
+<rect x="330" y="604" width="114.0" height="15" fill="#2e8b57"/>
+<text x="450.04075824837594" y="616" font-size="12" fill="#1e7e34" font-weight="bold" text-anchor="start">49.8  (50%)</text>
+<text x="20" y="646" font-size="13" fill="#1f2328" font-weight="normal" text-anchor="start">规则＋事件内积分＋全程积分</text>
+<text x="20" y="663" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">4进程</text>
+<rect x="330" y="632" width="187.1" height="15" fill="#9aa4ae"/>
+<text x="523.1217151718956" y="644" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">81.7</text>
+<rect x="330" y="650" width="49.9" height="15" fill="#2e8b57"/>
+<text x="385.9451085305607" y="662" font-size="12" fill="#1e7e34" font-weight="bold" text-anchor="start">21.8  (27%)</text>
+<text x="20" y="692" font-size="13" fill="#1f2328" font-weight="normal" text-anchor="start">4项带条件积分＋1项时长</text>
+<text x="20" y="709" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">4进程</text>
+<rect x="330" y="678" width="227.7" height="15" fill="#9aa4ae"/>
+<text x="563.6598647431559" y="690" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">99.3</text>
+<rect x="330" y="696" width="47.9" height="15" fill="#2e8b57"/>
+<text x="383.9468458722148" y="708" font-size="12" fill="#1e7e34" font-weight="bold" text-anchor="start">20.9  (21%)</text>
+<text x="20" y="738" font-size="13" fill="#1f2328" font-weight="normal" text-anchor="start">防抖规则＋3项计算</text>
+<text x="20" y="755" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">4进程</text>
+<rect x="330" y="724" width="226.8" height="15" fill="#9aa4ae"/>
+<text x="562.7546884242951" y="736" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">99.0</text>
+<rect x="330" y="742" width="48.1" height="15" fill="#2e8b57"/>
+<text x="384.14621382092594" y="754" font-size="12" fill="#1e7e34" font-weight="bold" text-anchor="start">21.0  (21%)</text>
+<text x="20" y="784" font-size="13" fill="#1f2328" font-weight="normal" text-anchor="start">两条规则＋窗口＋汇总</text>
+<text x="20" y="801" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">4进程</text>
+<rect x="330" y="770" width="430.0" height="15" fill="#9aa4ae"/>
+<text x="766.0" y="782" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">187.6</text>
+<rect x="330" y="788" width="50.7" height="15" fill="#2e8b57"/>
+<text x="386.7242476404662" y="800" font-size="12" fill="#1e7e34" font-weight="bold" text-anchor="start">22.1  (12%)</text>
+<text x="20" y="830" font-size="13" fill="#1f2328" font-weight="normal" text-anchor="start">高性能积分器 fast（参照）</text>
+<text x="20" y="847" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">4进程</text>
+<rect x="330" y="816" width="39.5" height="15" fill="#9aa4ae"/>
+<text x="375.48631177288786" y="828" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">17.2</text>
+<rect x="330" y="834" width="40.8" height="15" fill="#2e8b57"/>
+<text x="376.84063887275306" y="846" font-size="12" fill="#1e7e34" font-weight="bold" text-anchor="start">17.8  (103%)</text>
+<rect x="830" y="550" width="14" height="12" fill="#9aa4ae"/><text x="850" y="561" font-size="13" fill="#1f2328" font-weight="normal" text-anchor="start">0.3.0</text>
+<rect x="900" y="550" width="14" height="12" fill="#2e8b57"/><text x="920" y="561" font-size="13" fill="#1f2328" font-weight="normal" text-anchor="start">0.4.0</text>
+<text x="20" y="876" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">同一组输入上，各计划两版的数值结果相同，只有说明文字不同（0.4.0写出有效覆盖率）。测试环境：Intel i5-9400F（6核），Windows，</text>
+<text x="20" y="894" font-size="12" fill="#57606a" font-weight="normal" text-anchor="start">Python 3.12。</text>
+</svg>

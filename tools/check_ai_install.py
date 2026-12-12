@@ -483,8 +483,9 @@ print(len(rows))
                 with next(manifest_path.parent/item["name"] for item in manifest["outputs"] if item["name"].startswith("事件结果_")).open(encoding="utf-8-sig",newline="") as stream:
                     row=next(csv.DictReader(stream))
                     values={key.rsplit("（",1)[1][:-1]:float(value) for key,value in row.items()
-                            if key.endswith(("（Wh）","（Ah）"))}
-                assert abs(values["Wh"] - 8000/3600)<1e-12 and abs(values["Ah"]-20/3600)<1e-12,values
+                            if key.endswith(("（kWh）","（Ah）"))}
+                # 充电预设能量默认kWh（PRESET-ONE-01）：8000J=8000/3600000kWh，20As=20/3600Ah。
+                assert abs(values["kWh"] - 8000/3600000)<1e-15 and abs(values["Ah"]-20/3600)<1e-12,values
                 summary["charge"]=values
             if slug=="CALIBRATION":
                 table = next(manifest_path.parent / item["name"] for item in manifest["outputs"]

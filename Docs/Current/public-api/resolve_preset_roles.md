@@ -11,7 +11,7 @@
 <a id="api-resolve_preset_roles"></a>
 ## `resolve_preset_roles`
 
-显式优先解析本次实际角色，否则按版本化语义契约寻找唯一合格候选。
+显式优先解析本次实际角色，否则按语义契约（semantic_id与semantic_contract_version）寻找唯一合格候选。
 
 ```python
 resolve_preset_roles(spec: PresetSpec, signals: tuple[SignalDefinition, ...]) -> tuple[RoleBinding, ...]
@@ -26,15 +26,13 @@ resolve_preset_roles(spec: PresetSpec, signals: tuple[SignalDefinition, ...]) ->
 
 ### 返回说明
 
-RoleBinding tuple，保留原定义与explicit/semantic_unique路径。
+各角色实际绑定到的信号（RoleBinding）组成的元组。每项记下原信号定义和找到它的方式：explicit表示由role_bindings显式指定，semantic_unique表示按语义标识找到了唯一合格的信号。
 
 ### 异常说明
 
 PlanValidationError为类型、重复别名、未知角色、缺项、候选歧义或契约冲突。
 
-- PlanValidationError：需要PresetSpec与SignalDefinition tuple。
-- PlanValidationError：signal别名重复。
-- PlanValidationError：threshold_excursion必须显式指定signal角色。
+- PlanValidationError：需要PresetSpec与SignalDefinition tuple。- PlanValidationError：signal别名重复。- PlanValidationError：threshold_excursion必须显式指定signal角色。
 
 ### 边界说明
 
@@ -42,4 +40,4 @@ PlanValidationError为类型、重复别名、未知角色、缺项、候选歧�
 
 返回类型：tuple[[RoleBinding](../reference/chronaxis.planning.preset_models.md#api-RoleBinding), ...]。
 
-源码：[`src/chronaxis/presets.py:104`](../../../src/chronaxis/presets.py#L104)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/presets.py:199`](../../../src/chronaxis/presets.py#L199)（行号对应 Chronaxis 0.4.0 源码）。

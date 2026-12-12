@@ -30,4 +30,4 @@ OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Pat
 
 ## Source locations
 
-- [`src/chronaxis/results/manifest.py:356`](../../../../src/chronaxis/results/manifest.py#L356) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/results/manifest.py:365`](../../../../src/chronaxis/results/manifest.py#L365) — line number in the Chronaxis 0.4.0 source.

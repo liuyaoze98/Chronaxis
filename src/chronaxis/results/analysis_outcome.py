@@ -47,6 +47,7 @@ class AnalysisOutcome:
     partial: int = 0
     indeterminate: int = 0
     no_observation: int = 0
+    lowest_coverage: float | None = None  # 带有效覆盖率的结果中最低的一项（FIX-RIGID-02/A1），没有时为None。
 
     def __post_init__(self):
         """参数: 无。返回: None。异常: TypeError/ValueError，重复规则或错误计数。"""
@@ -59,9 +60,14 @@ class AnalysisOutcome:
                 raise ValueError('指标概况计数需要非负整数')
         if self.no_observation > self.complete + self.partial + self.indeterminate:
             raise ValueError('无观测指标数不能超过指标总数')
+        if self.lowest_coverage is not None and (type(self.lowest_coverage) is not float or not 0.0 <= self.lowest_coverage <= 1.0):
+            raise ValueError('最低有效覆盖率需要0—1的float')
 
     def to_dict(self):
         """参数: 无。返回: 清单/CLI同用的JSON对象。异常: 无。"""
-        return dict(rules=[item.to_dict() for item in self.rules], calculations=dict(
-            complete=self.complete, partial=self.partial, indeterminate=self.indeterminate,
-            no_observation=self.no_observation))
+        calculations = dict(complete=self.complete, partial=self.partial, indeterminate=self.indeterminate,
+                            no_observation=self.no_observation)
+        # 只有存在带覆盖率的结果时才写，其余清单内容与此前相同。
+        if self.lowest_coverage is not None:
+            calculations['lowest_coverage'] = self.lowest_coverage
+        return dict(rules=[item.to_dict() for item in self.rules], calculations=calculations)

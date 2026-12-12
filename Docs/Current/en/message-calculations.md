@@ -72,6 +72,8 @@ Each `parameters.<name>` requires both fields, without defaults:
 | value | Number | Finite float64-compatible constant, such as 0.1 for a period; not bool, string, NaN or Infinity. Obtain it from protocol or business requirements. |
 | unit | String | Actual unit, e.g. s for period or `1` for a dimensionless factor; not a descriptive comment. |
 
+Instead of an object, a parameter may be the string `actual`, which takes the duration from the actual frame interval. It is only for the [high-performance integrator (fast)](fast-energy.md#fast-actual-interval); ordinary analysis rejects it, and integrals over actual time use `operation: integral` in `calculations`.
+
 <a id="split-by-sign"></a>
 
 `split_by_sign` requires signal and bucket; value_policy defaults to raw_decoded-v1:

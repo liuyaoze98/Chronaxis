@@ -42,7 +42,7 @@ class DecodedTimeGroup
 |`time_ns`|int|是|无|完整组的共同纳秒坐标。|
 |`samples`|tuple[[HistorySample](chronaxis.execution.history_records.md#api-HistorySample) &#124; [RecordSample](chronaxis.execution.record_sample.md#api-RecordSample), ...]|是|无|同组全部原观测，不套用last_by_sequence策略。|
 
-源码：[`src/chronaxis/execution/groups.py:8`](../../../src/chronaxis/execution/groups.py#L8)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/groups.py:8`](../../../src/chronaxis/execution/groups.py#L8)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedTimeGroup-__post_init__"></a>
 ### `DecodedTimeGroup.__post_init__`
@@ -70,10 +70,8 @@ TypeError/ValueError/OverflowError为结构或身份错误。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：完整时间组需要非空HistorySample tuple。
-- `ValueError`：时间组不能混用时间或session。
-- `ValueError`：完整时间组重复原观测。
+- `TypeError`：完整时间组需要非空HistorySample tuple。- `ValueError`：时间组不能混用时间或session。- `ValueError`：完整时间组重复原观测。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/groups.py:14`](../../../src/chronaxis/execution/groups.py#L14)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/groups.py:14`](../../../src/chronaxis/execution/groups.py#L14)（行号对应 Chronaxis 0.4.0 源码）。

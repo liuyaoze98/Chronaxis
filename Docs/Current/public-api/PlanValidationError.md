@@ -25,7 +25,7 @@ PlanValidationError(path: str, message: str, code: str = 'invalid_config', *, hi
 继承关系：ValueError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/planning/checks.py:26`](../../../src/chronaxis/planning/checks.py#L26)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:26`](../../../src/chronaxis/planning/checks.py#L26)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-PlanValidationError-__init__"></a>
 ### `PlanValidationError.__init__`
@@ -51,13 +51,13 @@ PlanValidationError.__init__(path: str, message: str, code: str='invalid_config'
 
 #### 返回说明
 
-None；异常文本含路径和原因。
+不返回值。异常的文字说明包含出错的配置位置和原因。通常由程序在检查配置时创建，使用时只需捕获。
 
 #### 异常说明
 
 无；参数由校验器内部构造。
 
-源码：[`src/chronaxis/planning/checks.py:32`](../../../src/chronaxis/planning/checks.py#L32)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:32`](../../../src/chronaxis/planning/checks.py#L32)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-PlanValidationError-refresh_text"></a>
 ### `PlanValidationError.refresh_text`
@@ -77,13 +77,13 @@ PlanValidationError.refresh_text()
 
 #### 返回说明
 
-None。
+不返回值。按当前的定位信息重新生成异常的文字说明。
 
 #### 异常说明
 
 无；附加定位后调用。
 
-源码：[`src/chronaxis/planning/checks.py:58`](../../../src/chronaxis/planning/checks.py#L58)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:58`](../../../src/chronaxis/planning/checks.py#L58)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-PlanValidationError-to_dict"></a>
 ### `PlanValidationError.to_dict`
@@ -103,13 +103,13 @@ PlanValidationError.to_dict()
 
 #### 返回说明
 
-当前单项的原生dict；聚合异常的本方法只描述第一项。获取全部诊断时使用[item.to_dict() for item in error.diagnostics]。
+当前这一项错误的字典：错误代码、来源文件、配置位置、说明、行号、列号、所属对象名、出错值和修正提示。一个异常汇总了多项错误时，这里只描述第一项；要得到全部，用[item.to_dict() for item in error.diagnostics]。
 
 #### 异常说明
 
 无。
 
-源码：[`src/chronaxis/planning/checks.py:78`](../../../src/chronaxis/planning/checks.py#L78)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:78`](../../../src/chronaxis/planning/checks.py#L78)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-PlanValidationError-diagnostics"></a>
 ### `PlanValidationError.diagnostics`
@@ -131,13 +131,13 @@ PlanValidationError.diagnostics
 
 #### 返回说明
 
-tuple；单错也为一项。
+各项错误组成的元组；只有一项错误时，元组里就是这个异常本身。
 
 #### 异常说明
 
 无。
 
-源码：[`src/chronaxis/planning/checks.py:86`](../../../src/chronaxis/planning/checks.py#L86)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:86`](../../../src/chronaxis/planning/checks.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-PlanValidationError-from_diagnostics"></a>
 ### `PlanValidationError.from_diagnostics`
@@ -159,10 +159,10 @@ PlanValidationError.from_diagnostics(errors, blocked=())
 
 #### 返回说明
 
-异常。
+只有一项错误、也没有被阻断的检查时，直接返回这一项；否则返回一个汇总的PlanValidationError，它的diagnostics列出全部错误，blocked_checks列出因前面的错误而没有执行的检查。
 
 #### 异常说明
 
 空序列ValueError。
 
-源码：[`src/chronaxis/planning/checks.py:91`](../../../src/chronaxis/planning/checks.py#L91)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:91`](../../../src/chronaxis/planning/checks.py#L91)（行号对应 Chronaxis 0.4.0 源码）。

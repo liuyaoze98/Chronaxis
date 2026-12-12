@@ -22,6 +22,12 @@ from .can_reader import CANObservation
 from .frame_capture import TextFrameStore
 from .history import _metadata_bytes,_pending_bytes
 
+# 按块模式下交给按块消费者的每段最多行数，与工作进程发来的一个列块的行数上限（can_columns.MAX_ROWS）相同，
+# 所以默认设置下一段通常就是一整块。每段太小时，消费者每处理一批的固定开销在总耗时里占比高。
+# batch_rows比它小时以batch_rows为准（读取请求带信号名时再除以信号个数；按块模式的请求不带信号名）。
+# 逐条模式（_fill）每次填充的条数不随本值变化。
+COLUMN_PIECE_ROWS = 4096
+
 
 def _record_metadata_bytes(record):
     """按已检查记录的固定结构计算与通用估算器相同的费用。
@@ -46,7 +52,7 @@ def _record_metadata_bytes(record):
 class BudgetedTextCANSourceAdapter:
     """拥有静态描述和活read集合，借用导出DBC上下文；关闭不会释放借用上下文。"""
 
-    def __init__(self,budget,spec,session_id,signals,*,backend='numpy',work_dir=None,retain_raw_frames=False,database_context=None,message_consumer=None,cycle_fields=(), metadata_fields=(),message_keys=(),integrity=True,trace=True,selected_ids=None,time_frame_ids=None,process_count=1,emit_frame_ids=None,blf_time_scope='source',legacy_blf_decode=False,serial_blf_policy=None,post_decode_frame_ids=None):
+    def __init__(self,budget,spec,session_id,signals,*,backend='numpy',work_dir=None,retain_raw_frames=False,database_context=None,message_consumer=None,cycle_fields=(), metadata_fields=(),message_keys=(),integrity=True,trace=True,selected_ids=None,time_frame_ids=None,process_count=1,emit_frame_ids=None,blf_time_scope='source',legacy_blf_decode=False,serial_blf_policy=None,post_decode_frame_ids=None,column_consumer=None):
         """构造声明，不读取输入。参数: 预算/spec/会话/定义、后端、可选暂存目录及DBC上下文；message_keys为无值公式的完整触发定位；message_consumer同步接收必要消息，保留需自付预算；cycle_fields显式请求初始化DBC周期；metadata_fields仅确认驱动候选，两者不增加值解码。返回: adapter。异常: 配置/预算错。
 
         time_frame_ids将所需通道/ID的单调性检查与全来源范围统计分开，不改变原帧时间。
@@ -55,6 +61,9 @@ class BudgetedTextCANSourceAdapter:
         legacy_blf_decode仅由纯can_blf转接设置；serial_blf_policy仅串行使用，保原异常及all/requested范围。
         post_decode_frame_ids为串行all完成解码后交付的ID集合，None全部交付；不下推并行。
         这些是内部转接参数，不增加用户配置项。
+        column_consumer（PERF-COL-01）为按块消费者：给出后，读取不再逐条交付更新，而是把同一次解码的
+        结果按列块交给它，调用形式为column_consumer(列块, 本次读取的报文投影)。它与message_consumer一起
+        传入（后者仍决定解码哪些字段），且不能与原帧保存或完整性核对同时使用。
         """
         if type(spec) is not CANTextSpec or backend not in ('reference','numpy') or type(retain_raw_frames) is not bool:
             raise ValueError('文本CAN来源配置或后端非法')
@@ -66,6 +75,9 @@ class BudgetedTextCANSourceAdapter:
             raise TypeError('message_consumer需要同步可调用对象')
         if retain_raw_frames and work_dir is None:
             raise ValueError('显式原帧保存需要新工作目录')
+        if column_consumer is not None and (not callable(column_consumer) or message_consumer is None
+                                            or retain_raw_frames or integrity):
+            raise ValueError('按块消费者需要同步可调用对象和消息消费者，且不能与原帧保存或完整性核对同用')
         from ..legacy.dbc_cycles import require_cycle_fields
         require_cycle_fields(cycle_fields,spec.channel)
         require_cycle_fields(metadata_fields,spec.channel)
@@ -93,6 +105,7 @@ class BudgetedTextCANSourceAdapter:
         self._retain_raw_frames=retain_raw_frames
         self.database_context=database_context
         self._update_consumer=message_consumer
+        self._column_consumer=column_consumer
         self._update_projection=None
         self._held_cost=self._fixed_cost=0
         self._closed=False
@@ -176,7 +189,7 @@ class BudgetedTextCANSourceAdapter:
         while self._requests:
             next(iter(self._requests)).close()
         self._description=None
-        self._update_projection=self._update_consumer=None
+        self._update_projection=self._update_consumer=self._column_consumer=None
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost')
         self._closed=True
 
@@ -204,6 +217,9 @@ class TextCANObservationRead:
         self._worker_process_count=0
         self._records=[]
         self._column=0
+        # 按块模式的当前列块与已交付到的行号；逐条模式不使用。
+        self._chunk=None
+        self._chunk_position=0
         self._raw_eof=self._eof_sent=False
         self._closed=self._exhausted=self._failed=False
         try:
@@ -220,6 +236,9 @@ class TextCANObservationRead:
                                owner.spec.file_merge, owner._process_count) else ParallelCANDecodeRead)
                     parallel_options = dict(process_count=owner._process_count,work_dir=owner.work_dir,
                                             emit_frame_ids=owner._emit_frame_ids,blf_time_scope=owner._blf_time_scope)
+                    # 按块模式下让文件工作进程直接发送列块；进程内读取的解码器由本类把记录收成列块。
+                    if owner._column_consumer is not None and factory is ParallelCANDecodeRead:
+                        parallel_options['column_blocks']=True
                 self._decoder=factory(owner.spec,self._budget,
                     owner.signals if owner._update_consumer is not None else self._definitions,
                     **parallel_options,
@@ -357,6 +376,61 @@ class TextCANObservationRead:
                 deliver_message(self,self._binding_projection,self._owner._update_consumer,
                     record.raw.frame,record.sequence,dict(record.values),record.raw.time_ns,canonical_keys=True)
 
+    def _read_chunk(self,rows):
+        """取下一个列块：并行读取直接收块，进程内读取把至多rows条记录收成一块。
+
+        参数: rows为进程内读取时一块的行数上限，与交给按块消费者的每段行数上限相同。
+        返回: CANColumnChunk（至少一行）；来源结束返回None。异常: 原读取/预算错误。
+        进程内读取每次只读rows条，随后整块交付，所以已见首末时间不会超前于已经交付的行。
+        """
+        if hasattr(self._decoder,'next_columns'):
+            return self._decoder.next_columns()
+        from .can_columns import ChunkBuilder
+        builder=ChunkBuilder(raw_sequence=False)
+        for _ in range(rows):
+            try:
+                builder.add(next(self._decoder))
+            except StopIteration:
+                break
+        return builder.finish() if len(builder) else None
+
+    def _next_columns(self):
+        """按块模式的一步：把当前列块中接下来的一段交给按块消费者，并交付相应的进度批。
+
+        参数: 无。返回: SignalBatch；与逐条模式一样不带信号列，watermark为本段末行时间减1纳秒，
+            来源结束时交付带EOF标志的批。
+        异常: 原读取、预算、归组或合同错误。
+        每段最多COLUMN_PIECE_ROWS行，batch_rows比它小时以batch_rows为准；默认设置下一段通常就是一整块。
+        """
+        if self._binding_projection is None:
+            self.prepare_metadata()
+        rows=min(COLUMN_PIECE_ROWS,max(1,self._request.batch_rows//max(1,len(self._definitions))))
+        while self._chunk is None or self._chunk_position>=len(self._chunk):
+            self._chunk=None
+            _release_owned_ram(self,self._records_cost,'_records_cost')
+            chunk=self._read_chunk(rows)
+            if chunk is None:
+                self._raw_eof=self._eof_sent=True
+                return self._accept(SignalBatch(self._owner.spec.name,self._request.session_id,{},
+                    self._decoder.last_ns,True,self._decoder.last_ns))
+            # 当前块及其切出的一段同时存在，按两倍实际字节加固定余量预约。
+            _reserve_owned_ram(self,65536+2*chunk.nbytes,'_records_cost')
+            self._chunk,self._chunk_position=chunk,0
+        chunk=self._chunk
+        start=self._chunk_position
+        stop=min(len(chunk),start+rows)
+        if start==0 and stop==len(chunk):
+            piece=chunk
+        else:
+            from .can_columns import slice_rows
+            piece=slice_rows(chunk,start,stop)
+        self._chunk_position=stop
+        self._owner._column_consumer(piece,self._binding_projection)
+        # watermark含端点：与逐条模式相同，取本段末行时间的前1纳秒；末行没有时间时不推进。
+        progress=None if piece.missing is not None and bool(piece.missing[-1]) else int(piece.times[-1])
+        watermark=None if progress is None or progress==-(1<<63) else progress-1
+        return self._accept(SignalBatch(self._owner.spec.name,self._request.session_id,{},watermark,False,None))
+
     def __next__(self):
         """交付全局时间非递减的有界批，最终EOF后保完成事实。参数: 无。返回: SignalBatch。异常: EOF/原读/预算/合同错。
         """
@@ -371,6 +445,8 @@ class TextCANObservationRead:
             if self._eof_sent:
                 self._finish()
                 raise StopIteration
+            if self._owner._column_consumer is not None:
+                return self._next_columns()
             if not self._records or self._column>=max(1,len(self._definitions)):
                 self._fill()
             if not self._records and self._raw_eof:
@@ -434,6 +510,7 @@ class TextCANObservationRead:
             return
         self._current=None
         self._records.clear()
+        self._chunk=None
         self._validator=None
         if self._decoder is not None:
             self._decoder.close()

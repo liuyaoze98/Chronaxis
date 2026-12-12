@@ -16,7 +16,7 @@ Return to the [public API index](../api.md). Linked parameter types lead to thei
 Stores run identity, actual backend, time interpretation, and diagnostic summaries. Normally read it from an open AnalysisResult.metadata rather than constructing it yourself. Detailed source models are optional and have content only when a caller supplies actual reading details. The public AnalysisRunner currently leaves can_sources and text_can_sources empty; this neither means no CAN files were read nor proves a DBC was validated. See to_dict below for summary and detailed serialization.
 
 ```python
-RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = ()) -> None
+RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = (), file_merge_notes: tuple[str, ...] = ()) -> None
 ```
 
 ### Properties and data fields
@@ -55,6 +55,7 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`process_count`|int|No|1|Effective limit on file worker processes for this run, a positive integer that already includes command-line or Python overrides. It is a limit, not the number of workers that started.|
 |`worker_process_count`|int|No|0|Number of file worker processes that actually started and completed reading or calculation, between 0 and `process_count`; 0 means everything ran in the main process.|
 |`selection_origins`|tuple[tuple[str, str], ...]|No|()|Duration rules referenced by event-scoped calculations, each as a (rule name, onset or confirmed) tuple giving the actual start of statistics; empty when no such rule exists. In the manifest it is written as an object from rule name to origin.|
+|`file_merge_notes`|tuple[str, ...]|No|()|Sentences describing the joining chosen by file_merge: auto in this run and any per-file offsets added for relative-time ASC volumes; an empty tuple when there is nothing to report.|
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -74,7 +75,7 @@ None.
 
 #### Returns
 
-Conservative byte estimate.
+The expected number of bytes for converting the metadata to a dictionary, rounded up rather than down, used to reserve memory budget beforehand.
 
 #### Raises
 
@@ -100,7 +101,7 @@ None.
 
 #### Returns
 
-Independent JSON-compatible dict. Default detailed_diagnostics=False emits the run summary and applicable optional summaries. Nonempty signal_bindings/preset_bindings/can_sources do not cause those detailed keys to appear. True expands detailed models, still omitting empty optional details according to their rules. See [Run metadata](../results.md#metadata-output) for both modes and key examples.
+A dictionary that can be written as JSON directly. By default (detailed_diagnostics false) it contains only the run summary and the applicable optional summaries; even when signal bindings, preset bindings or CAN source details exist, those keys are omitted. With true, the detailed content is expanded, and empty optional details are still omitted. The keys for both cases are listed in [Run manifest](../results.md#metadata-output).
 
 #### Raises
 
@@ -110,6 +111,6 @@ Return type: dict。
 
 ## Source locations
 
-- [`src/chronaxis/results/manifest.py:29`](../../../../src/chronaxis/results/manifest.py#L29) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/manifest.py:220`](../../../../src/chronaxis/results/manifest.py#L220) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/manifest.py:232`](../../../../src/chronaxis/results/manifest.py#L232) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/results/manifest.py:29`](../../../../src/chronaxis/results/manifest.py#L29) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/manifest.py:223`](../../../../src/chronaxis/results/manifest.py#L223) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/manifest.py:235`](../../../../src/chronaxis/results/manifest.py#L235) — line number in the Chronaxis 0.4.0 source.

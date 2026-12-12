@@ -71,18 +71,7 @@ TypeError为指标/绑定模型错误；ValueError为来源能力、声明或定
 
 本函数直接报告的具体错误：
 
-- `TypeError`：逐消息指标需要MessageCalculationPlan及当前DeclarationBindings。
-- `ValueError`：逐消息指标必须引用当前唯一来源。
-- `ValueError`：逐消息计算仅支持已接入的单BLF/sclicer-functions-v1来源。
-- `ValueError`：逐消息指标profile必须等于来源legacy_profile。
-- `ValueError`：逐消息来源定位、原时基或offset与当前完整声明不符。
-- `ValueError`：逐消息选择器channel与来源声明不一致。
-- `ValueError`：逐消息表达式必须属于当前完整原声明、来源和参数。
-- `ValueError`：逐消息表达式依赖与静态树不一致。
-- `ValueError`：disjunction方向仅接受数值或bool声明，不接受enum。
-- `ValueError`：逐消息依赖须保当前来源的同一原SignalDefinition。
-- `ValueError`：逐消息依赖的完整帧定位与update_message不一致。
-- `ValueError`：逐消息表达式的所有依赖必须属于同一原message。
+- `TypeError`：逐消息指标需要MessageCalculationPlan及当前DeclarationBindings。- `ValueError`：逐消息指标必须引用当前唯一来源。- `ValueError`：逐消息计算仅支持已接入的单BLF/sclicer-functions-v1来源。- `ValueError`：逐消息指标profile必须等于来源legacy_profile。- `ValueError`：逐消息来源定位、原时基或offset与当前完整声明不符。- `ValueError`：逐消息选择器channel与来源声明不一致。- `ValueError`：逐消息表达式必须属于当前完整原声明、来源和参数。- `ValueError`：逐消息表达式依赖与静态树不一致。- `ValueError`：disjunction方向仅接受数值或bool声明，不接受enum。- `ValueError`：逐消息依赖须保当前来源的同一原SignalDefinition。- `ValueError`：逐消息依赖的完整帧定位与update_message不一致。- `ValueError`：逐消息表达式的所有依赖必须属于同一原message。
 
 ### 边界说明
 
@@ -90,7 +79,7 @@ TypeError为指标/绑定模型错误；ValueError为来源能力、声明或定
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/message_calculations.py:29`](../../../src/chronaxis/planning/message_calculations.py#L29)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/message_calculations.py:29`](../../../src/chronaxis/planning/message_calculations.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-parse_message_calculations"></a>
 ## `parse_message_calculations`
@@ -124,4 +113,4 @@ PlanValidationError保具体JSON路径；cache_policy报旧完整缓存能力尚
 
 返回类型：tuple[[MessageCalculationPlan](chronaxis.planning.models.md#api-MessageCalculationPlan), ...]。
 
-源码：[`src/chronaxis/planning/message_calculations.py:99`](../../../src/chronaxis/planning/message_calculations.py#L99)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/message_calculations.py:99`](../../../src/chronaxis/planning/message_calculations.py#L99)（行号对应 Chronaxis 0.4.0 源码）。

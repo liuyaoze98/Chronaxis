@@ -34,6 +34,7 @@
 |[`_object`](#api-_object)|核对有限对象字段。|
 |[`_program`](#api-_program)|核对已有数值指令形状。|
 |[`check_fast_spec`](#api-check_fast_spec)|核对有限fast文件声明。|
+|[`check_fast_spec._finite`](#api-check_fast_spec-_finite)|判断一个无效值是否为有限数值。|
 |[`_check_fast_rows`](#api-_check_fast_rows)|检查快速批量总量所用的固定五字段结果。|
 |[`check_message_fields`](#api-check_message_fields)|核对大消息的固定字段。|
 
@@ -71,7 +72,7 @@ native(value, depth=0)
 
 类型、深度或非有限数错误。
 
-源码：[`src/chronaxis/_control_models.py:24`](../../../src/chronaxis/_control_models.py#L24)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:24`](../../../src/chronaxis/_control_models.py#L24)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-keys"></a>
 ## `keys`
@@ -97,7 +98,7 @@ keys(data, names)
 
 缺项、多项或非字典时ValueError。
 
-源码：[`src/chronaxis/_control_models.py:48`](../../../src/chronaxis/_control_models.py#L48)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:48`](../../../src/chronaxis/_control_models.py#L48)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-extract"></a>
 ## `extract`
@@ -123,7 +124,7 @@ extract(value, names)
 
 缺少已声明属性时AttributeError。
 
-源码：[`src/chronaxis/_control_models.py:60`](../../../src/chronaxis/_control_models.py#L60)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:60`](../../../src/chronaxis/_control_models.py#L60)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_scalar"></a>
 ## `_scalar`
@@ -148,7 +149,7 @@ _scalar(value)
 
 未支持类型时ValueError。
 
-源码：[`src/chronaxis/_control_models.py:70`](../../../src/chronaxis/_control_models.py#L70)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:70`](../../../src/chronaxis/_control_models.py#L70)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_restore_scalar"></a>
 ## `_restore_scalar`
@@ -173,7 +174,7 @@ _restore_scalar(data)
 
 种类、数量或浮点文本非法时ValueError。
 
-源码：[`src/chronaxis/_control_models.py:84`](../../../src/chronaxis/_control_models.py#L84)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:84`](../../../src/chronaxis/_control_models.py#L84)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_signal"></a>
 ## `pack_signal`
@@ -198,7 +199,7 @@ JSON原生字段字典。
 
 模型类型或字段值非法。
 
-源码：[`src/chronaxis/_control_models.py:100`](../../../src/chronaxis/_control_models.py#L100)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:100`](../../../src/chronaxis/_control_models.py#L100)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-restore_signal"></a>
 ## `restore_signal`
@@ -223,7 +224,7 @@ SignalDefinition，其派生单位状态由构造重新核对。
 
 字段、dtype或模型约束错误。
 
-源码：[`src/chronaxis/_control_models.py:117`](../../../src/chronaxis/_control_models.py#L117)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:117`](../../../src/chronaxis/_control_models.py#L117)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_input"></a>
 ## `pack_input`
@@ -248,7 +249,7 @@ pack_input(item)
 
 未知输入类型时TypeError。
 
-源码：[`src/chronaxis/_control_models.py:135`](../../../src/chronaxis/_control_models.py#L135)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:137`](../../../src/chronaxis/_control_models.py#L137)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-restore_input"></a>
 ## `restore_input`
@@ -273,7 +274,7 @@ ASCSpec、BLFSpec或CANCSVSpec，不读取输入。
 
 种类、字段或原模型约束错误。
 
-源码：[`src/chronaxis/_control_models.py:162`](../../../src/chronaxis/_control_models.py#L162)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:164`](../../../src/chronaxis/_control_models.py#L164)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_source"></a>
 ## `pack_source`
@@ -298,7 +299,7 @@ pack_source(source)
 
 类型或嵌套模型错误。
 
-源码：[`src/chronaxis/_control_models.py:196`](../../../src/chronaxis/_control_models.py#L196)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:198`](../../../src/chronaxis/_control_models.py#L198)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-restore_source"></a>
 ## `restore_source`
@@ -323,7 +324,7 @@ CANTextSpec，不打开DBC或日志。
 
 字段、时间类型或输入数量错误。
 
-源码：[`src/chronaxis/_control_models.py:213`](../../../src/chronaxis/_control_models.py#L213)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:215`](../../../src/chronaxis/_control_models.py#L215)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_options"></a>
 ## `pack_options`
@@ -348,7 +349,7 @@ pack_options(options)
 
 回调、未知关键字或未支持值类型错误。
 
-源码：[`src/chronaxis/_control_models.py:233`](../../../src/chronaxis/_control_models.py#L233)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:235`](../../../src/chronaxis/_control_models.py#L235)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-restore_options"></a>
 ## `restore_options`
@@ -373,7 +374,7 @@ restore_options(options)
 
 未知选项或非法定位模型错误。
 
-源码：[`src/chronaxis/_control_models.py:253`](../../../src/chronaxis/_control_models.py#L253)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:255`](../../../src/chronaxis/_control_models.py#L255)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_frame_context"></a>
 ## `pack_frame_context`
@@ -398,7 +399,7 @@ None或固定三元素列表。
 
 非原生字段错误。
 
-源码：[`src/chronaxis/_control_models.py:273`](../../../src/chronaxis/_control_models.py#L273)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:275`](../../../src/chronaxis/_control_models.py#L275)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-restore_frame_context"></a>
 ## `restore_frame_context`
@@ -423,7 +424,7 @@ None或FrameRebuildRule元组与两个bool。
 
 字段、开关或规则校验错误。
 
-源码：[`src/chronaxis/_control_models.py:286`](../../../src/chronaxis/_control_models.py#L286)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:288`](../../../src/chronaxis/_control_models.py#L288)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_result"></a>
 ## `pack_result`
@@ -448,7 +449,7 @@ pack_result(result)
 
 未知类型或仍持恢复句柄时TypeError。
 
-源码：[`src/chronaxis/_control_models.py:306`](../../../src/chronaxis/_control_models.py#L306)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:308`](../../../src/chronaxis/_control_models.py#L308)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-restore_result"></a>
 ## `restore_result`
@@ -473,7 +474,7 @@ BatchJobResult，指定路径字段恢复为Path，恢复对象仍为空。
 
 字段或结果模型约束错误。
 
-源码：[`src/chronaxis/_control_models.py:322`](../../../src/chronaxis/_control_models.py#L322)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:324`](../../../src/chronaxis/_control_models.py#L324)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_message"></a>
 ## `pack_message`
@@ -499,7 +500,7 @@ JSON原生参数列表。
 
 未支持对象或固定模型错误。
 
-源码：[`src/chronaxis/_control_models.py:337`](../../../src/chronaxis/_control_models.py#L337)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:339`](../../../src/chronaxis/_control_models.py#L339)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-restore_message"></a>
 ## `restore_message`
@@ -526,7 +527,7 @@ restore_message(family, operation, arguments)
 
 数量、类型或模型校验错误。
 
-源码：[`src/chronaxis/_control_models.py:367`](../../../src/chronaxis/_control_models.py#L367)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:369`](../../../src/chronaxis/_control_models.py#L369)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_object"></a>
 ## `_object`
@@ -553,7 +554,7 @@ None，不改输入。
 
 缺项、未知字段或类型错误。
 
-源码：[`src/chronaxis/_control_models.py:421`](../../../src/chronaxis/_control_models.py#L421)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:423`](../../../src/chronaxis/_control_models.py#L423)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_program"></a>
 ## `_program`
@@ -579,7 +580,7 @@ None，不重新编译文本表达式。
 
 未知操作、dtype、参数或深度错误。
 
-源码：[`src/chronaxis/_control_models.py:432`](../../../src/chronaxis/_control_models.py#L432)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:434`](../../../src/chronaxis/_control_models.py#L434)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-check_fast_spec"></a>
 ## `check_fast_spec`
@@ -604,7 +605,32 @@ None，不加载数据库或运行公式。
 
 未知字段、缺项或固定指令错误。
 
-源码：[`src/chronaxis/_control_models.py:464`](../../../src/chronaxis/_control_models.py#L464)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:466`](../../../src/chronaxis/_control_models.py#L466)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-check_fast_spec-_finite"></a>
+### `check_fast_spec._finite`
+
+判断一个无效值是否为有限数值。
+
+```python
+check_fast_spec._finite(item)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`item`|object|是|无|位置或关键字。fast声明invalid_values中的一项；只有原生int或float且为有限数时为真。|
+
+#### 返回说明
+
+bool。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/_control_models.py:490`](../../../src/chronaxis/_control_models.py#L490)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_check_fast_rows"></a>
 ## `_check_fast_rows`
@@ -629,7 +655,7 @@ None；不改数值、名称和顺序，也不限制合法任务的计算项数�
 
 未知字段、类型或结果状态错误。
 
-源码：[`src/chronaxis/_control_models.py:503`](../../../src/chronaxis/_control_models.py#L503)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:525`](../../../src/chronaxis/_control_models.py#L525)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-check_message_fields"></a>
 ## `check_message_fields`
@@ -656,4 +682,4 @@ None，用户config仍交原AnalysisPlan验证。
 
 固定字段、计数、结果状态或指令错误。
 
-源码：[`src/chronaxis/_control_models.py:526`](../../../src/chronaxis/_control_models.py#L526)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/_control_models.py:548`](../../../src/chronaxis/_control_models.py#L548)（行号对应 Chronaxis 0.4.0 源码）。

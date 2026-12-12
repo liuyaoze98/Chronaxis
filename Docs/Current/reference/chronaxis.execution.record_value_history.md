@@ -4,6 +4,8 @@
 
 同一表达式/条件/驱动可共享此文件。最后一点留在内存，便于非驱动失效更新
 它的截止；其余记录定长保存，可二分定位而无需全量核验或JSON重建。
+按列驱动（PERF-COL-01阶段C）用append_columns一次写入一批点、用column_blocks按块读出一段范围；
+文件里的记录格式与逐点入口相同，两种入口可以混用。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
@@ -21,6 +23,11 @@
 |[`RecordValueHistory.last_time`](#api-RecordValueHistory-last_time)|最后真实驱动时刻。|
 |[`RecordValueHistory._open`](#api-RecordValueHistory-_open)|拒绝失败/关闭后使用。|
 |[`RecordValueHistory.append`](#api-RecordValueHistory-append)|写前一点并留下新点；输入是本执行器已验证的求值结果。|
+|[`RecordValueHistory._store_last`](#api-RecordValueHistory-_store_last)|把留在内存的最后一点写入文件；没有时不做事。|
+|[`RecordValueHistory.append_columns`](#api-RecordValueHistory-append_columns)|按列追加一批点；文件内容和留在内存的末点与把这些点依次交给append、其间穿插expire_at相同。|
+|[`RecordValueHistory.column_blocks`](#api-RecordValueHistory-column_blocks)|按rows的同一范围规则，把范围两侧及其中的记录分块读成数组。|
+|[`RecordValueHistory._blocks`](#api-RecordValueHistory-_blocks)|column_blocks的实际读取。|
+|[`RecordValueHistory._blocks.single`](#api-RecordValueHistory-_blocks-single)|把一个标量和截止做成长度为1的五个数组。|
 |[`RecordValueHistory.expire_at`](#api-RecordValueHistory-expire_at)|非驱动失效只裁最后点，不添加假记录。|
 |[`RecordValueHistory.at`](#api-RecordValueHistory-at)|读取一个实际记录，不全量扫描。|
 |[`RecordValueHistory.lower`](#api-RecordValueHistory-lower)|二分首个不早于time_ns的索引。|
@@ -51,7 +58,7 @@ RecordValueHistory(budget, path, dtype, conditioned=False, *, sample_updates=Fal
 ```
 
 
-源码：[`src/chronaxis/execution/record_value_history.py:14`](../../../src/chronaxis/execution/record_value_history.py#L14)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:17`](../../../src/chronaxis/execution/record_value_history.py#L17)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-__init__"></a>
 ### `RecordValueHistory.__init__`
@@ -81,7 +88,7 @@ owner。
 
 原构造错。
 
-源码：[`src/chronaxis/execution/record_value_history.py:17`](../../../src/chronaxis/execution/record_value_history.py#L17)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:20`](../../../src/chronaxis/execution/record_value_history.py#L20)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-count"></a>
 ### `RecordValueHistory.count`
@@ -109,7 +116,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/execution/record_value_history.py:42`](../../../src/chronaxis/execution/record_value_history.py#L42)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:53`](../../../src/chronaxis/execution/record_value_history.py#L53)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-last_time"></a>
 ### `RecordValueHistory.last_time`
@@ -137,7 +144,7 @@ int或None。
 
 无。
 
-源码：[`src/chronaxis/execution/record_value_history.py:47`](../../../src/chronaxis/execution/record_value_history.py#L47)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:58`](../../../src/chronaxis/execution/record_value_history.py#L58)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-_open"></a>
 ### `RecordValueHistory._open`
@@ -163,7 +170,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/record_value_history.py:51`](../../../src/chronaxis/execution/record_value_history.py#L51)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:62`](../../../src/chronaxis/execution/record_value_history.py#L62)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-append"></a>
 ### `RecordValueHistory.append`
@@ -190,7 +197,142 @@ None。
 
 顺序/短写/预算错误，失败后只能清理。
 
-源码：[`src/chronaxis/execution/record_value_history.py:56`](../../../src/chronaxis/execution/record_value_history.py#L56)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:67`](../../../src/chronaxis/execution/record_value_history.py#L67)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordValueHistory-_store_last"></a>
+### `RecordValueHistory._store_last`
+
+把留在内存的最后一点写入文件；没有时不做事。
+
+```python
+RecordValueHistory._store_last()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+短写或预算错误。
+
+源码：[`src/chronaxis/execution/record_value_history.py:86`](../../../src/chronaxis/execution/record_value_history.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordValueHistory-append_columns"></a>
+### `RecordValueHistory.append_columns`
+
+按列追加一批点；文件内容和留在内存的末点与把这些点依次交给append、其间穿插expire_at相同。
+
+```python
+RecordValueHistory.append_columns(times, value, last, *, condition=None, updates=None)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`times`|numpy.ndarray|是|无|位置或关键字。本批各点的时间，严格递增的int64数组，且晚于已有末点。|
+|`value`|tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]|是|无|位置或关键字。数值的五个等长数组(valid, quality, values, has_deadline, deadlines)；quality在有效处为0，截止已并入各点之后、下一点之前的失效通知。|
+|`last`|tuple|是|无|位置或关键字。本批最后一点的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止[, 真实更新])；留在内存，之后的expire_at照常作用于它。|
+|`condition`|tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray] &#124; None|否|None|仅关键字。条件的同形五个数组，values为bool；须与构造时的条件开关一致，没有条件时为None。|
+|`updates`|numpy.ndarray &#124; None|否|None|仅关键字。各点“是否真实更新”的bool数组；须与构造时的样本更新开关一致，不记时为None。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+ValueError为值类型不支持按列、开关不一致或时间不递增；短写、预算错误；失败后只能清理。
+
+源码：[`src/chronaxis/execution/record_value_history.py:106`](../../../src/chronaxis/execution/record_value_history.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordValueHistory-column_blocks"></a>
+### `RecordValueHistory.column_blocks`
+
+按rows的同一范围规则，把范围两侧及其中的记录分块读成数组。
+
+```python
+RecordValueHistory.column_blocks(start_ns, end_ns, limit=65536)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`start_ns`|int|是|无|位置或关键字。范围的实际起点，纳秒。|
+|`end_ns`|int|是|无|位置或关键字。范围的实际终点，纳秒。|
+|`limit`|int|否|65536|位置或关键字。limit为每块最多的记录数（正int）。|
+
+#### 返回说明
+
+迭代器，每项为(times, value, condition, last)：times为int64数组；value、condition为(valid, quality, values, has_deadline, deadlines)五个数组，无条件时condition为None；last为本块最后一条记录的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止)。值类型不支持按列、或范围内有带部分标记的记录时返回None，调用方改用rows。
+
+#### 异常说明
+
+原读取错误；limit不合法时ValueError。不读样本更新标志：需要它的统计走逐点入口。
+
+源码：[`src/chronaxis/execution/record_value_history.py:157`](../../../src/chronaxis/execution/record_value_history.py#L157)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordValueHistory-_blocks"></a>
+### `RecordValueHistory._blocks`
+
+column_blocks的实际读取。
+
+```python
+RecordValueHistory._blocks(first, last, limit)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`first`|int|是|无|位置或关键字。首条记录的下标（含）。|
+|`last`|int|是|无|位置或关键字。末条记录的下标（含）。|
+|`limit`|int|是|无|位置或关键字。每块最多的记录数。|
+
+#### 返回说明
+
+生成器。
+
+#### 异常说明
+
+短读或带部分标记的记录。
+
+源码：[`src/chronaxis/execution/record_value_history.py:184`](../../../src/chronaxis/execution/record_value_history.py#L184)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordValueHistory-_blocks-single"></a>
+### `RecordValueHistory._blocks.single`
+
+把一个标量和截止做成长度为1的五个数组。
+
+```python
+RecordValueHistory._blocks.single(scalar, deadline)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`scalar`|[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)|是|无|位置或关键字。留在内存的末点的一个标量：数值或条件各调用一次。|
+|`deadline`|int &#124; None|是|无|位置或关键字。这个标量的截止；没有时为None。|
+
+#### 返回说明
+
+tuple。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/execution/record_value_history.py:208`](../../../src/chronaxis/execution/record_value_history.py#L208)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-expire_at"></a>
 ### `RecordValueHistory.expire_at`
@@ -216,7 +358,7 @@ None。
 
 时间回退。
 
-源码：[`src/chronaxis/execution/record_value_history.py:90`](../../../src/chronaxis/execution/record_value_history.py#L90)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:223`](../../../src/chronaxis/execution/record_value_history.py#L223)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-at"></a>
 ### `RecordValueHistory.at`
@@ -241,7 +383,7 @@ RecordValueHistory.at(index)
 
 越界/短读。
 
-源码：[`src/chronaxis/execution/record_value_history.py:101`](../../../src/chronaxis/execution/record_value_history.py#L101)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:234`](../../../src/chronaxis/execution/record_value_history.py#L234)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-lower"></a>
 ### `RecordValueHistory.lower`
@@ -266,7 +408,7 @@ int。
 
 原读取错。
 
-源码：[`src/chronaxis/execution/record_value_history.py:124`](../../../src/chronaxis/execution/record_value_history.py#L124)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:257`](../../../src/chronaxis/execution/record_value_history.py#L257)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-rows"></a>
 ### `RecordValueHistory.rows`
@@ -292,7 +434,7 @@ RecordValueHistory.rows(start_ns, end_ns)
 
 原读取错。
 
-源码：[`src/chronaxis/execution/record_value_history.py:135`](../../../src/chronaxis/execution/record_value_history.py#L135)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:268`](../../../src/chronaxis/execution/record_value_history.py#L268)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-closed"></a>
 ### `RecordValueHistory.closed`
@@ -320,7 +462,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_value_history.py:148`](../../../src/chronaxis/execution/record_value_history.py#L148)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:281`](../../../src/chronaxis/execution/record_value_history.py#L281)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordValueHistory-close"></a>
 ### `RecordValueHistory.close`
@@ -346,4 +488,4 @@ None。
 
 原关闭错，可重试。
 
-源码：[`src/chronaxis/execution/record_value_history.py:152`](../../../src/chronaxis/execution/record_value_history.py#L152)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_value_history.py:285`](../../../src/chronaxis/execution/record_value_history.py#L285)（行号对应 Chronaxis 0.4.0 源码）。

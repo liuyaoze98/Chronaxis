@@ -30,6 +30,10 @@ from ..results.spool import _cleanup_owner
 # 泛型冻结元数据估算保留CSVSourceRef全部字段，不使用封闭结果codec缩掉定位。
 from .history import _metadata_bytes
 
+# 按列入口交给参考检测器时，每次还原的条件点个数及每个对象的保守字节数。
+_COLUMN_TICKS = 4096
+_COLUMN_TICK_BYTES = 1024
+
 
 class _BatchRegistry:
     """用已有批对象的双向指针登记活动结果，新增/移除不分配容器容量。
@@ -470,6 +474,58 @@ class BudgetedTemporalDetector:
                 self._discard_unreturned(result)
                 self._fail()
             # 正常申请记录与单线程快照共同覆盖reserve成功返回前的取消窗口。
+            if reserved or self._budget.ram_bytes == before + cost:
+                self._refund_failed_workspace(cost, error)
+            raise
+
+    def push_columns(self, columns, maximum_events) -> TemporalEventBatch:
+        """在预算内把一批按列的条件点交给检测器，随后排空当前最终事件（PERF-COL-01阶段C）。
+
+        参数: columns为TickColumns；maximum_events为调用方按列算出的本批事件数上界（非负int），
+            用来申请事件及其标识文本的临时空间，不必像逐点入口那样按“每个点一个事件”预留。
+        返回: 须close的TemporalEventBatch。
+        异常: TypeError为类型不符、检测器不是普通的参考或NumPy检测器、或按记录周期推进；预算拒绝发生在
+            检测前，可恢复；检测开始后的任何异常使owner failed并抵销本批申请，先前批保持可读和计账。
+        NumPy检测器直接接收各列。参考检测器仍逐点推进：各列先做与逐点入口相同的整批检查，再每次还原
+        _COLUMN_TICKS个ConditionTick交给它，用完即弃，所以同一时刻存在的条件点对象数有上限。
+        """
+        self._ensure_active()
+        from ..core.temporal_numpy import TickColumns
+        if (type(columns) is not TickColumns
+                or type(self._detector) not in (NumpyTemporalDetector, ReferenceTemporalDetector)
+                or self._detector.record_clock or type(maximum_events) is not int or maximum_events < 0):
+            raise TypeError('按列push需要TickColumns、事件数上界和按实际时间推进的普通检测器')
+        # 每个点各列合计不到32字节，按64字节计入临时掩码与索引；事件部分沿用逐点入口的单价。
+        cost = 32768 + 64 * len(columns) + maximum_events * (16384 + 32 * self._event_metadata_cost)
+        pointwise = type(self._detector) is ReferenceTemporalDetector
+        if pointwise:
+            # 参考检测器一次最多还原这么多条件点对象。
+            cost += min(len(columns), _COLUMN_TICKS) * _COLUMN_TICK_BYTES
+        before, reserved, started = self._budget.ram_bytes, False, False
+        result = None
+        try:
+            self._budget.reserve_ram(cost)
+            reserved = True
+            started = True
+            if pointwise:
+                # 先整批检查，错误输入不让检测器只消费其中一部分。
+                columns.require(self._detector.start_ns, self._detector.end_ns, self._detector.last_time,
+                                self._detector.ended)
+                for low in range(0, len(columns), _COLUMN_TICKS):
+                    self._detector.push(columns.to_ticks(low, low + _COLUMN_TICKS))
+            else:
+                self._detector.push_columns(columns)
+            events = self._detector.drain_events()
+            if len(events) > maximum_events:
+                raise AnalysisError('时序检测输出超过调用方给出的事件数上界')
+            result = self._register(cost, events)
+            self._results.add(result)
+            return result
+        except BaseException as error:
+            # 与逐点入口相同：检测开始后失败不可重试；申请尚未成功时保留原检测器。
+            if started:
+                self._discard_unreturned(result)
+                self._fail()
             if reserved or self._budget.ram_bytes == before + cost:
                 self._refund_failed_workspace(cost, error)
             raise

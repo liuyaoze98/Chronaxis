@@ -10,7 +10,7 @@ Download the [ASC plan](../examples/fast/analysis.yaml), [BLF plan](../examples/
 
 ## Install and run
 
-First install Chronaxis 0.3.0 as described in [Installation](installation.md); `pip install "chronaxis==0.3.0"` is recommended. Then change to the `fast` subdirectory of the manual's [examples directory](installation.md#find-examples), keeping its data subdirectory. The commands below assume an activated environment; otherwise replace `python` with the full path of the environment's `python.exe`, as described in [Installation](installation.md#run-without-activation).
+First install Chronaxis 0.4.0 as described in [Installation](installation.md); `pip install "chronaxis==0.4.0"` is recommended. Then change to the `fast` subdirectory of the manual's [examples directory](installation.md#find-examples), keeping its data subdirectory. The commands below assume an activated environment; otherwise replace `python` with the full path of the environment's `python.exe`, as described in [Installation](installation.md#run-without-activation).
 
 ```powershell
 python -m chronaxis fast --help
@@ -57,6 +57,27 @@ Indentation groups the fields in YAML. The DBC maps message 0x100 on channel 1 t
 
 The first ASC contains two messages at the same timestamp, each at 4000 W. Each contributes 400 J. The CSV energy row therefore contains **800.0 J**, with complete status (完整 in the default Chinese table). The BLF contains the same two power readings and also produces 800 J. The command prints this run's manifest_path together with `files` (absolute paths of the result table and manifest) and `results`: `[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`. The CSV in `files` holds the same values. Repeated runs have distinct output filenames. See [completion summaries](cli.md#运行结束摘要).
 
+<a id="fast-actual-interval"></a>
+### Accumulate by the actual frame interval
+
+The example above counts every message as 0.1 s. When message intervals are uneven or frames are lost, write the duration parameter as `actual`:
+
+```yaml
+    parameters:                   # parameters used for each message
+      frame_duration: actual      # each target message lasts until the next one, at most the signal validity period
+    expr: power * frame_duration  # same as with a fixed duration
+```
+
+- Each target message lasts until the next target message of the same calculation; the last one lasts until the last record of the input (not beyond the end of `dataset.domain` when declared).
+- A message lasts at most the validity period of the signals it uses: `valid_for` or `period` on the signal when written, otherwise three times the DBC cycle of the message (as in ordinary analysis). The excess is a gap: it is not counted, the result is marked partial with the explanation that intervals beyond the validity period were not counted, and `warnings` in the run manifest gives the number of gaps and their total seconds. Without either, the configuration is rejected rather than counting without a limit.
+- Frames with invalid inputs (invalid codes, `valid_range` and so on) are not counted, and the time until the next target message is treated as unknown and reported in `warnings`.
+- The expression must be linear in the parameter: it appears once and is connected to the rest only through multiplication, division as numerator, or negation, for example `power * frame_duration` or `current * voltage * frame_duration / 3600`; `power * frame_duration * frame_duration` is rejected.
+- One calculation may have only one `actual` parameter; direction groups (`split_by_sign`) still work, and a message outside the selected direction also ends the previous message's duration.
+
+Example: 10 W power with target messages at 0, 0.1, 0.2, 0.3, 1.0, 1.1 and 1.2 s and a 100 ms DBC cycle (300 ms validity). The message at 0.3 s counts only until 0.6 s, so 0.6–1.0 s is a 0.4 s gap; the valid time is 0.8 s, giving 8 J with partial status. Ordinary analysis with `operation: integral` on the same data also gives 8 J. With a fixed 0.1 s duration the seven messages give 7 J, complete.
+
+Measured on ten BLF volumes of one local recording (about 1839 s, current and voltage message cycle 10 ms): a fixed 0.01 s per frame gives −0.2077231530553665 kWh; `actual` gives −0.2055759161801194 kWh, the same as ordinary `operation: integral` (−0.20557591618010582 kWh), with one frame interval beyond the 30 ms validity period (0.768673 s not counted). The two ways differ by about 1% because actual frame intervals differ from the nominal cycle.
+
 ## Multiple volumes from one recording
 
 `sources[].paths` identifies all volumes of one session. `sources[].file_merge` controls their order, while `execution.process_count` controls workers that read, decode and evaluate current-message contributions. The session publishes one summary. File boundaries do not reset accumulation. ASC and BLF may be mixed; directories and globs follow the [input path rules](inputs.md). No timestamps are shifted and no records are automatically removed.
@@ -81,13 +102,14 @@ Start with default memory and staging settings; add the corresponding fields bel
 |Field or option|Purpose and accepted values|
 |---|---|
 |`sources[].paths`|One path, directory, glob or list belonging to one source. Explicit lists retain declaration order; directory/glob expansion uses project natural ordering.|
-|`file_merge: concatenate`|Default. Consume files in declaration order and records in their original order. Later files may compute ahead and stage contributions.|
+|`file_merge: auto`|Default. Chooses one of the two values below from the file headers when the run starts, by the same rules as ordinary analysis (see [continuous files](continuous-files.md)); the choice is written to `warnings` in the run manifest.|
+|`file_merge: concatenate`|Consume files in declaration order and records in their original order. Later files may compute ahead and stage contributions.|
 |`file_merge: time_order`|Merge by mapped timestamps, then file position and original record position. Target candidate data messages within each file must be ordered. This check precedes domain filtering and is independent of sign buckets or zero contributions.|
 |`execution.process_count`|Positive integer; default 1. API/CLI overrides configuration without editing it. 1 runs inline. Larger values cap workers at the file count and exclude the main process. Reject zero, negatives, fractions, strings, booleans and configuration null.|
-|`execution.memory_budget_bytes`|Positive integer; default 268435456. Limits estimated managed buffers/state, including merge buffers. It is not a hard whole-process-tree RSS limit. Insufficient space fails explicitly.|
+|`execution.memory_budget_bytes`|Positive integer; default 1073741824 (1 GiB). Limits estimated managed buffers/state, including merge buffers. It is not a hard whole-process-tree RSS limit. Insufficient space fails explicitly.|
 |`execution.spool_quota_bytes`|Positive integer or null; default null. Limits cumulative temporary-storage reservations. Deleting temporary files does not restore this allowance. Null removes this extra quota, not physical disk limits.|
 
-Only these three execution fields are supported by fast. Explicit ordinary-engine options such as `backend` or `batch_rows` are rejected. Changing worker count does not select a merge mode.
+Only these three execution fields are supported by fast. Explicit ordinary-engine options such as `backend` or `batch_rows` are rejected. Changing worker count does not select a merge mode; write `file_merge: time_order` when BLF volumes of one recording overlap by more than 1 second.
 
 **Sign buckets.** A sign (direction) bucket divides messages into two groups by the sign of a direction signal and accumulates only one group, for example only messages with positive current. Enable it with the calculation's `split_by_sign` field; see [split_by_sign in message calculations](message-calculations.md#split-by-sign). Without `split_by_sign`, there is no direction filtering, and the direction-related counts and statuses below do not occur.
 
@@ -107,6 +129,7 @@ Check execution in these places:
 - `worker_process_limit` in the `explain` output is the planned worker limit, not measured activity; it is 0 for inline execution.
 - The completion manifest lists every file in `inputs` and the workers actually started in `execution.worker_pids`.
 - `execution.calculation_counts` in the manifest gives per-calculation target, in-domain valid and sign-bucket selected counts (Python: `manifest["execution"]["calculation_counts"]`).
+- [Invalid codes](signals.md#signal-dbc-invalid), `invalid_values`, `invalid_raw_codes` and `valid_range` of the signals apply here as well: a message with any invalid input is not accumulated, the result shows `部分有效` (partial) with the reason `已排除无效帧` (invalid frames excluded), and the manifest's `warnings` give the number of frames; when every message is invalid the value is empty and the status is `无法确定` (indeterminate).
 - In the default CSV, read the five columns `计算项`, `结果`, `单位`, `状态`, and `说明` (calculation, value, unit, status, reason). Only with an explicitly selected exchange format `outputs.tables: csv` or `jsonl` are the columns `name/value/unit/status/reason`.
 - Status `完整` (complete) means the selected records were all processed; it does not prove the physical recording has no missing messages.
 

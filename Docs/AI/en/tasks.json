@@ -49,7 +49,7 @@
       "id": "CONTINUOUS_FILES",
       "intent": "Read and decode several files from one continuous charge in parallel",
       "example": "../../Current/examples/continuous-parallel.yaml",
-      "requires": "Complete file list, DBC and signal bindings, established time coordinates and an explicit merge choice; positive worker limit.",
+      "requires": "Complete file list, DBC and signal bindings, and established time coordinates; keep the default file_merge: auto (chosen from the file headers when the run starts and recorded in file_merge_notes in the manifest), and check the files first if an overlap of more than 1 second is reported; positive worker limit.",
       "check": "After run succeeds, open the path in the CLI JSON manifest field and use outputs to locate the named readable tables. The first session row has energy（J）=38 and energy：状态=完整 (complete). The configured limit is 4, there are two files, and the planned reader limit is 2.",
       "fields": [
         "sources",
@@ -218,8 +218,8 @@
       "id": "CHARGE",
       "intent": "Charging activities, electric charge, and charging energy",
       "example": "../../Current/examples/preset-charge-energy.yaml",
-      "requires": "Mode codes, positive current direction, terminal measurement point, voltage, thresholds, and duration. The teaching example uses ASC; for BLF replace the logs, DBC, and bindings with your own.",
-      "check": "After run succeeds, open the path in the CLI JSON manifest field and use outputs to locate the named readable tables. The event row starts at 1 s and ends at 3 s, with demo_preset_energy（Wh）=2.2222222222222223 and demo_preset_charge（Ah）=0.005555555555555556, both complete. Check applicability first: current equals current_min is excluded, duration equals minimum_duration qualifies, and the preset always starts integration at onset.",
+      "requires": "States that mean charging (state codes or value-table text, several allowed; text must match the value table exactly) or a current threshold, an extra condition, the current direction (charging positive or negative), the pack-terminal measurement location, voltage, duration and comparison, and the energy unit. The teaching example uses ASC; for BLF substitute your own log, DBC and bindings.",
+      "check": "After a successful run, open the manifest given by the manifest field of the terminal JSON and locate these readable tables through outputs. In the event table, one row has start 1 s, end 3 s, demo_preset_energy (kWh) = 0.0022222222222222222 and demo_preset_charge (Ah) = 0.005555555555555556, both complete. In the aggregation table, demo_preset_energy_total and demo_preset_charge_total equal this period and are complete (without dataset.domain the observed range is used).",
       "fields": [
         "presets",
         "signals",
@@ -234,8 +234,8 @@
         "build_preset"
       ],
       "verify": "python -m chronaxis validate ../../Current/examples/preset-charge-energy.yaml --format json\npython -m chronaxis run ../../Current/examples/preset-charge-energy.yaml --output result-charge",
-      "applicable": "Mode equals the specified integer code and current is strictly greater than current_min. After reaching minimum_duration, calculate from condition onset. Outputs are Wh for energy and Ah for electric charge. Positive current means charging, and the measurement point is the battery-pack terminal.",
-      "not_applicable": "Do not directly apply charge_session when the task needs current >= threshold, a strict duration threshold, direct kWh output, another state combination, or unconfirmed preset direction/measurement-point requirements.",
+      "applicable": "Use charge_session: charging periods by states (state codes or value-table text, several allowed; text must match the value table exactly), a current threshold with its comparison and an extra condition; energy in kWh by default (Wh or J optional), computed when voltage is bound, and charge in Ah by default; the current may be charging-positive or charging-negative; the duration comparison, integration start and totals over all periods are optional. Presets have no version field. The current direction and pack-terminal location must be confirmed.",
+      "not_applicable": "Do not use the preset when you only need a conditional voltage × current integral without direction or location requirements, or when the current direction or location cannot be confirmed.",
       "alternative": "Use CONDITION_ENERGY and ../../Current/examples/conditional-energy.yaml with an ordinary condition_duration rule and event-scope integral. Preserve the comparisons, duration comparison, and output unit. Ordinary U*I integration needs no extra direction/measurement-point metadata or 95% coverage threshold."
     },
     {
@@ -260,7 +260,7 @@
       "id": "ALARM",
       "intent": "Alarm context and rising edges",
       "example": "../../Current/examples/preset-fault-context.yaml",
-      "requires": "An explicitly defined Boolean alarm and before/after durations.",
+      "requires": "An explicitly defined Boolean alarm and before/after durations; when the alarm depends on a fault level or code, use the preset's alarm_condition (for example fault_level >= 2).",
       "check": "After run succeeds, open the path in the CLI JSON manifest field and use outputs to locate the named readable tables. The event table has demo_preset_alarm at 1 s; the demo_preset_context window covers 0 to 3 s and refers to parent interval 1.",
       "fields": [
         "presets",
@@ -612,7 +612,7 @@
       "id": "FAST_CONTINUOUS_SESSION",
       "intent": "Compute one recording across ASC/BLF volumes with multiple workers and one session summary",
       "example": "../../Current/examples/fast/session.yaml",
-      "requires": "Confirm one source and current-message contributions; choose file_merge deliberately and set the worker count.",
+      "requires": "Confirm one source and current-message contributions; keep the default file_merge: auto (check the files first if an overlap of more than 1 second is reported) and set the worker count.",
       "check": "Use manifest_path and its outputs to locate the CSV: energy has 结果=1200, 单位=J and 状态=完整. execution.calculation_counts contains target/valid/selected counts; execution.worker_pids records actual workers, independently of the configured limit.",
       "fields": [
         "sources",

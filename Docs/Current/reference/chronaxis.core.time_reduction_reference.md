@@ -18,6 +18,7 @@
 |[`ReferenceTimeReduction.selected_duration_ns`](#api-ReferenceTimeReduction-selected_duration_ns)|读取累计已选时长。|
 |[`ReferenceTimeReduction.value_valid_duration_ns`](#api-ReferenceTimeReduction-value_valid_duration_ns)|读取累计有效时长。|
 |[`ReferenceTimeReduction.push`](#api-ReferenceTimeReduction-push)|处理当前数据块并返回覆盖统计；处理后只保留累计状态，不保存此前整列输入。|
+|[`ReferenceTimeReduction.push_totals`](#api-ReferenceTimeReduction-push_totals)|累计调用方按push的同一套规则整批算出的合计（PERF-COL-01阶段B，按列入口使用）。|
 |[`ReferenceTimeReduction.finish`](#api-ReferenceTimeReduction-finish)|仅完整调用者确认后生成数值快照，最终转换一次。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -53,7 +54,7 @@ ReferenceTimeReduction(spec, input_unit, dtype, *, selected_duration_ns=None, pa
 ```
 
 
-源码：[`src/chronaxis/core/time_reduction_reference.py:30`](../../../src/chronaxis/core/time_reduction_reference.py#L30)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_reference.py:30`](../../../src/chronaxis/core/time_reduction_reference.py#L30)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ReferenceTimeReduction-__init__"></a>
 ### `ReferenceTimeReduction.__init__`
@@ -84,7 +85,7 @@ ReferenceTimeReduction.__init__(spec, input_unit, dtype, *, selected_duration_ns
 
 配置或分配错误原样传播。
 
-源码：[`src/chronaxis/core/time_reduction_reference.py:38`](../../../src/chronaxis/core/time_reduction_reference.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_reference.py:38`](../../../src/chronaxis/core/time_reduction_reference.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ReferenceTimeReduction-selected_weight_seconds"></a>
 ### `ReferenceTimeReduction.selected_weight_seconds`
@@ -112,7 +113,7 @@ float或不适用None。
 
 数值故障。
 
-源码：[`src/chronaxis/core/time_reduction_reference.py:62`](../../../src/chronaxis/core/time_reduction_reference.py#L62)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_reference.py:62`](../../../src/chronaxis/core/time_reduction_reference.py#L62)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ReferenceTimeReduction-selected_duration_ns"></a>
 ### `ReferenceTimeReduction.selected_duration_ns`
@@ -140,7 +141,7 @@ ReferenceTimeReduction.selected_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/time_reduction_reference.py:72`](../../../src/chronaxis/core/time_reduction_reference.py#L72)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_reference.py:72`](../../../src/chronaxis/core/time_reduction_reference.py#L72)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ReferenceTimeReduction-value_valid_duration_ns"></a>
 ### `ReferenceTimeReduction.value_valid_duration_ns`
@@ -168,7 +169,7 @@ ReferenceTimeReduction.value_valid_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/time_reduction_reference.py:77`](../../../src/chronaxis/core/time_reduction_reference.py#L77)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_reference.py:77`](../../../src/chronaxis/core/time_reduction_reference.py#L77)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ReferenceTimeReduction-push"></a>
 ### `ReferenceTimeReduction.push`
@@ -190,8 +191,7 @@ ReferenceTimeReduction.push(series, *, valid_until_ns=None, retain_unknown_range
 
 #### 返回说明
 
-TimeCalculationFacts；mean权重故障另记数值失败，不改变有效覆盖。
-    step_ns模式只接受驱动真实点，不把合成TTL/窗口点当新周期。
+TimeCalculationFacts；mean权重故障另记数值失败，不改变有效覆盖。step_ns模式只接受驱动真实点，不把合成TTL/窗口点当新周期。
 
 #### 异常说明
 
@@ -201,7 +201,35 @@ TimeCalculationFacts；mean权重故障另记数值失败，不改变有效覆�
 
 - `ValueError`：时间归约不能跨绑定身份累计。
 
-源码：[`src/chronaxis/core/time_reduction_reference.py:81`](../../../src/chronaxis/core/time_reduction_reference.py#L81)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_reference.py:81`](../../../src/chronaxis/core/time_reduction_reference.py#L81)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-ReferenceTimeReduction-push_totals"></a>
+### `ReferenceTimeReduction.push_totals`
+
+累计调用方按push的同一套规则整批算出的合计（PERF-COL-01阶段B，按列入口使用）。
+
+```python
+ReferenceTimeReduction.push_totals(value_duration_ns, selected_duration_ns, terms, candidate=None)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`value_duration_ns`|int|是|无|位置或关键字。本批数值有效的时长合计，原生非负int，单位纳秒。|
+|`selected_duration_ns`|int|是|无|位置或关键字。本批计入统计的已选时长合计，原生非负int，单位纳秒；不能大于value_duration_ns。|
+|`terms`|int|是|无|位置或关键字。本批有效正区间的个数，非负。|
+|`candidate`|int &#124; float &#124; None|否|None|位置或关键字。本批的极值候选；只有min_time、max_time可给，须是本批候选中按原顺序最先达到极值的那一个，本批没有候选时为None。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+ValueError为周期模式、均值次遍、矩统计（它们需要逐项数值，不能只给合计）或参数不合法。不接收逐项数值：时长与区间数是整数相加，极值是“先到先得”的比较，与分块方式无关。
+
+源码：[`src/chronaxis/core/time_reduction_reference.py:175`](../../../src/chronaxis/core/time_reduction_reference.py#L175)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ReferenceTimeReduction-finish"></a>
 ### `ReferenceTimeReduction.finish`
@@ -225,7 +253,6 @@ TimeReductionResult，覆盖分类由外层负责。
 
 #### 异常说明
 
-RuntimeError为mean第一遍；ValueError为第二遍有效时长与分母不符；
-    配置/分配错误传播，数值范围错误按calculation_failed返回。
+RuntimeError为mean第一遍；ValueError为第二遍有效时长与分母不符；配置/分配错误传播，数值范围错误按calculation_failed返回。
 
-源码：[`src/chronaxis/core/time_reduction_reference.py:175`](../../../src/chronaxis/core/time_reduction_reference.py#L175)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_reference.py:199`](../../../src/chronaxis/core/time_reduction_reference.py#L199)（行号对应 Chronaxis 0.4.0 源码）。

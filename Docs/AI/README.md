@@ -11,8 +11,8 @@
 **做法：按顺序和用户确认。** 用户在请求里已经明确给出的内容（文件路径、DBC、信号名、条件、公式、单位、是否要结果）算作已确认，不再重复问；每一步只问还没给出、又会改变结果的内容，并把同一步的问题一次问完。
 
 1. **确认输入文件。** 问清日志文件或目录、DBC文件的路径，以及多个日志是否同一次连续记录。只使用用户指定的文件，不要在用户电脑上搜索日志或DBC。用户请你代找时，把找到的候选列给用户选，不要自己按文件内容挑选。
-2. **按DBC确认信号。** 在用户确认的DBC里按请求查候选信号：`$guide = Split-Path (python -m chronaxis guide)`，再运行 `python "$guide/lookup.py" dbc 文件.dbc --match 关键词`（可写多个`--match`，例如`Cur`、`Vol`、`SOC`、`Sta`、`充电`）。它只读DBC，列出报文ID、信号名、单位、换算、取值表（原始码、解码值和文字）、注释和周期。把候选信号整理成表请用户确认。DBC里没有、又会改变结果的事实，例如电流哪个方向是充电、状态码各表示什么、有两个SOC时用哪一个，列成问题请用户回答。
-3. **确认计算口径。** 用一张表写出条件、表达式（含正负号）、结果单位、积分起点（`selection_origin`）、边界是否包含端点、遇到无效码或信号过期时怎么处理，请用户确认。取值表里标为Invalid、Reserved等的码要排除时，优先按换算后的有效范围写信号的`valid_range`（例如电流有效到600A时写`[-600, 600]`）；也可以把`dbc`查询给出的解码值`value`原样写进`invalid_values`。不要写原始码（如16383）：程序按解码后的值比较，原始码不会命中。
+2. **按DBC确认信号。** 在用户确认的DBC里按请求查候选信号：`$guide = Split-Path (python -m chronaxis guide)`，再运行 `python "$guide/lookup.py" dbc 文件.dbc --match 关键词`（可写多个`--match`，例如`Cur`、`Vol`、`SOC`、`Sta`、`充电`）。它只读DBC，列出报文ID、信号名、单位、换算、取值表（原始码、解码值和文字）、注释和周期。把候选信号整理成表请用户确认。DBC里没有、又会改变结果的事实，例如电流哪个方向是充电、状态码各表示什么、有两个SOC时用哪一个，列成问题请用户回答。条件或预设里的状态可以写码，也可以写取值表文字（例如`state == "充电中"`、`mode_value: 充电中`），不必改dtype；写文字时从查询结果原样复制，必须与取值表完全相同，大小写、空格、全角/半角和标点都算，否则检查配置会报错并给出准确写法。带引号的`"2"`按取值表文字比较，不带引号的`2`按状态码比较；取值表里码和文字不一致时两者选中的码不同，检查配置会提醒，按用户确认的含义选写法。
+3. **确认计算口径。** 用一张表写出条件、表达式（含正负号）、结果单位、积分起点（`selection_origin`）、边界是否包含端点、遇到无效码或信号过期时怎么处理，请用户确认。无效码：程序默认按DBC取值表自动排除标为Invalid、Reserved、Not Available等的码（以`~`结尾的文字覆盖一段），不用写配置；`dbc`查询结果的`auto_invalid`列出每个信号会被排除的码。把它和“取值表没有标出无效码”的信号一起放进确认表，请用户对照数据规范确认：一致时不写；规范另有个别无效码时把原始码写进`invalid_raw_codes`（例如`[16383]`），规定了一段范围时写`valid_range`（例如`[-600, 600]`）；取值表标错时在该信号写`dbc_invalid: ignore`再按规范补写。不要把原始码或四舍五入的数写进`invalid_values`：那里按解码后的值精确比较，检查配置时会报错。
 4. **写配置并检查。** 找任务：`python "$guide/lookup.py" task <关键词>`（如“持续”“逐报文”“批量”“导出”），没有匹配时会列出全部任务ID和用途；取任务卡：`python "$guide/lookup.py" card <任务ID>`，一次给出要先确认的事实、适用与不适用范围、完整示例配置和相关字段速查（每个字段一行：位置、类型、是否必填、默认值、可选值和说明）。照示例改写，只改本任务需要的字段，其余保持示例或默认（见下面“哪些字段可以改”）；某个字段的其他写法用 `python "$guide/lookup.py" outline <主题> --branch <写法>` 查。用 `python -m chronaxis validate 配置.yaml --format json` 检查，只改诊断指出的地方（`hint`常含可照抄的写法）；需要看依赖和预算时用 `explain`。这两条命令不读日志内容。把配置和检查结果交给用户。**用户只要配置时，到这里结束，不运行。**
 5. **经同意后运行。** 用户要求得到结果，或看过配置后同意运行，才运行 `python -m chronaxis run 配置.yaml --output 结果目录`（fast用`fast run`），并且只运行一次。报错时把诊断和准备做的修改告诉用户，同意后再改、再跑。按下面的“读结果”报告。
 
@@ -31,7 +31,7 @@
 |由用户决定|日志与DBC、文件范围、信号、条件、阈值、比较符、持续时长、积分起点、表达式（含正负号）、结果单位、无效码处理|按上面第1—3步确认后填写；缺少就问。|
 |按用户要求才改|`time_type`、`time.timezone`|用户要求结果用日期时刻（例如北京时间）时，改为`absolute`并按用户说明写时区；否则保持默认`relative`。|
 |保持默认，不要写|文件项`start`与`offset`、`file_merge`、`memory_budget_bytes`、`spool_quota_bytes`、`backend`|默认就能正确接续同一次记录的分卷；不要为“保险”“提速”或绕过报错自行添加或改大。|
-|报错或用户说明后，经同意再改|`file_merge: time_order`、ASC分卷的`offset`、日期写错的文件的`start`、预算类字段|只有validate或run的诊断给出这类建议，或用户说明文件日期有误时，把依据和拟改内容告诉用户，同意后修改。|
+|报错或用户说明后，经同意再改|`file_merge`、分卷的`offset`、日期写错的文件的`start`、预算类字段|只有validate或run的诊断给出这类建议，或用户说明文件日期有误时，把依据和拟改内容告诉用户，同意后修改。|
 |不影响结果|`execution.process_count`|任务卡示例里的值可以保留；不要按数据量或机器自行改动，用户要求提速时再说明。|
 
 **必须遵守。**
@@ -44,8 +44,8 @@
 
 - 默认`relative`即可处理同一次记录的多个分卷，一般不需要写`offset`或`start`：
   - BLF：读取时沿用文件头的日期时刻，多个分卷按文件头自动接上。不要给BLF分卷加`offset`，否则时间会被再平移一次，跨文件的事件会被拆成每个文件一段。
-  - ASC：每个分卷从自己的`date`行起算0秒，后面的分卷会报“时间回退”，报错按日期给出建议的`offset`；把它写进对应文件项，例如`paths: [a.asc, {path: b.asc, offset: 150s}]`，或改用`absolute`。
-- 文件头或日期行只精确到秒或毫秒时，分卷交界可能比上一份结尾早一点，报“时间回退”。按报错建议改用`file_merge: time_order`；不要用`start`或`offset`去补这点差，它们会移动整份文件所有报文的时间。
+  - ASC：各分卷从自己的`date`行重新计时时，程序在运行开始按“本卷日期−首卷日期”自动补逐文件偏移；行时间接着测量开始计时时不补。不要手写`offset`，写了任何逐文件`offset`或`start`就完全按所写的执行，不再自动补。
+- 默认`file_merge: auto`：BLF分卷交界交叠不超过1秒（文件头只到整秒时常见）自动按时间归并；时间可比较的ASC分卷按时间归并。运行清单的`file_merge_notes`写出实际选择，向用户报告结果时一并说明。交叠超过1秒会报错，先请用户核对文件顺序和是否属于同一次记录，确认后才写`file_merge: time_order`。不要用`start`或`offset`去补交界的差，它们会移动整份文件所有报文的时间。
 - `time_type: absolute`时，ASC日期行和BLF文件头都是不带时区的当地时间，必须写`time.timezone`（如`'+08:00'`）。结果表中的时刻是自1970年起的UTC秒数，按用户要求换算回当地时间再报告。
 - 文件没有日期、或用户确认日期写错时（例如记录仪把下午写成上午），才在文件项写`start`。原帧导出自动写回原记录的日期和时间；来源带日期时不要填`capture_date`。
 
@@ -147,15 +147,15 @@ python run_analysis.py ../Current/examples/conditional-energy.yaml result-energy
 
 ## 安装Chronaxis及默认运行依赖
 
-普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.3.0：
+普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.4.0：
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.3.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.4.0"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-已有同版 wheel 时，把安装命令中的 `"chronaxis==0.3.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
+已有同版 wheel 时，把安装命令中的 `"chronaxis==0.4.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
 
 在后续命令中用同一个 `.venv\Scripts\python.exe`；无需激活环境。Python支持3.12和3.13。默认CAN依赖为 `python-can==4.6.1`、`cantools>=39.4.3,<46`、`natsort==8.4.0`，以所安装wheel的元数据为准。NumPy在Python3.12要求 `>=1.26.3,<2.6`，在Python3.13要求 `>=2.1,<2.6`；jsonschema要求 `>=4.25.1,<4.27`。源码 `requirements/` 保存四个Windows精确环境快照；允许范围不代表所有中间版本及交叉组合都经过测试。按用户指定的发布版本或wheel安装，离线安装须事先备齐依赖；不要为解决安装错误更改信号、阈值或DBC。
 

@@ -2,16 +2,24 @@
 
 积分和时间统计沿用同一同刻/递增/条件门槛，具体owner负责预付缓冲费用并实现_flush。
 该内部基类不能独立构造使用；没有独立预算或第二份输入缓冲。
+按列入口consume_columns（PERF-COL-01阶段B）一次接收一批驱动点的数组：通用的检查和“接上留下的左端点”
+在这里做，各区间怎样累计由具体owner的_accept_columns实现；owner用accepts_columns声明自己是否支持。
 """
+
+import numpy as np
 
 from ..core.numeric import ScalarValue
 from ..core.types import SignalDType as D
+from ..results.budget import _reserve_owned_ram, _release_owned_ram
 from ..results.errors import ResultClosedError
 from ..timebase.conversion import require_int64_ns
 
 
 class RecordPointBuffer:
     """复用一份有限点缓冲，子类初始化字段并拥有数值状态及关闭过程。"""
+
+    # 子类支持按列入口时用同名属性覆盖；默认不支持，调用方须走consume。
+    accepts_columns = False
 
     def _require_open(self):
         """失败/清理/关闭后拒绝读取与推进。参数: 无。返回: None。异常: ResultClosedError。"""
@@ -99,6 +107,87 @@ class RecordPointBuffer:
         except BaseException:
             self._failed = True
             raise
+
+    @staticmethod
+    def _row_columns(scalar, deadline):
+        """把缓冲区里的一个标量和它的截止拆成按列入口使用的五项。
+
+        参数: scalar为ScalarValue（数值或BOOL）；deadline为int或None。
+        返回: (是否有效, 无效原因位, 取值, 是否有截止, 截止)；无效时取值为0。异常: 无。
+        """
+        return (scalar.valid, int(scalar.quality), scalar.value if scalar.valid else 0,
+                deadline is not None, 0 if deadline is None else deadline)
+
+    def consume_columns(self, times, value, last, *, condition=None):
+        """按列接收一批驱动点；累计结果与把同样的点依次交给consume相同（PERF-COL-01阶段B）。
+
+        参数: times为int64数组，严格递增且晚于已接收的末点。
+            value为(valid, quality, values, has_deadline, deadlines)五个等长数组：是否有效、无效原因位、
+            取值（数值为float64，BOOL为bool）、是否有截止、截止纳秒；截止已并入本批内其后的失效通知。
+            last为本批最后一个点的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止)，
+            其截止不含之后的失效通知；它留在缓冲区作为下一批的左端点，之后的expire_at照常作用于它。
+            各点的ScalarValue不带部分（partial）标记：该标记只由变换产生，带变换的计划不使用本入口。
+            condition为None，或条件的同形五个数组（values为bool数组）；须与构造时是否带条件一致。
+        返回: None。
+        异常: ResultClosedError为已关闭或已结束；ValueError为本owner不支持按列入口、条件与构造不一致、
+            时间不递增或跨度过大；预算与累计的原错误；任何错误后与consume相同地标记失败。
+        做法：把缓冲区里留下的左端点接在本批之前，交给owner的_accept_columns对相邻两点之间的每个区间
+        按参考核的同一套规则累计；然后只把本批最后一个点留在缓冲区。各项时长是整数相加、数值项按原顺序
+        进入同一个累计状态，所以与逐点分批结算的结果相同。
+        """
+        self._require_open()
+        if self._finished:
+            raise ResultClosedError('记录流统计已结束，不能继续追加')
+        primary = None
+        try:
+            if not self.accepts_columns or (condition is not None) != self._conditioned:
+                raise ValueError('本统计不支持按列入口，或条件与构造不一致')
+            if len(self._rows) > 1:
+                # 逐点入口留下了多个待结算点：先按原方式结算，只剩共享的左端点。
+                self._flush()
+            times = np.asarray(times, dtype=np.int64)
+            count = len(times)
+            if not count:
+                return
+            if (self._last_time is not None and int(times[0]) <= self._last_time
+                    or count > 1 and not bool((times[1:] > times[:-1]).all())):
+                raise ValueError('驱动点必须严格递增；同刻更新应先按既有政策归组')
+            if last[0] != int(times[-1]):
+                raise ValueError('按列入口的末点须是本批最后一个驱动点')
+            if self._rows and (self._rows[-1][1].partial
+                               or self._rows[-1][3] is not None and self._rows[-1][3].partial):
+                # 部分值只由变换产生，按列驱动不处理带变换的计划；遇到时明确拒绝，不悄悄漏掉“部分”标记。
+                raise ValueError('按列入口不接在带部分标记的驱动点之后')
+            _reserve_owned_ram(self, 65536 + (count + 1) * 256, '_workspace_cost')
+            columns = [times, list(value), None if condition is None else list(condition)]
+            if self._rows:
+                # 接上缓冲区里的左端点；它的截止已包含此前的失效通知。
+                previous = self._rows[-1]
+                columns[0] = np.concatenate(([previous[0]], columns[0]))
+                for slot, scalar, deadline in ((1, previous[1], previous[2]), (2, previous[3], previous[4])):
+                    if columns[slot] is not None:
+                        columns[slot] = [np.concatenate(([head], body)) for head, body in
+                                         zip(self._row_columns(scalar, deadline), columns[slot])]
+            moments = columns[0]
+            if len(moments) >= 2:
+                if int(moments[-1]) - int(moments[0]) >= 1 << 53:
+                    raise ValueError('按列入口要求一批的时间跨度小于2的53次方纳秒')
+                self._accept_columns(moments, columns[1], columns[2])
+            self._rows[:] = [last]
+            self._last_time = last[0]
+        except BaseException as exc:
+            primary = exc
+            self._failed = True
+            raise
+        finally:
+            columns = moments = times = value = condition = last = None
+            try:
+                _release_owned_ram(self, self._workspace_cost, '_workspace_cost')
+            except BaseException as cleanup:
+                self._failed = True
+                if primary is None:
+                    raise
+                primary.add_note('记录流统计按列入口临时费用释放失败：' + type(cleanup).__name__)
 
     def expire_at(self, time_ns, *, condition=False):
         """依赖中途失效时截断最后待结算驱动点，不新增驱动点或补计周期。

@@ -374,8 +374,9 @@ class ParallelIntegralPool:
             item=self.spec.inputs[index]
             first=next((self.file_facts[i]['anchor_ns'] for i in sorted(self.file_facts)
                         if self.file_facts[i]['anchor_ns'] is not None),facts['anchor_ns'])
+            # 已有逐文件偏移（手写或运行开始自动补的，FIX-RIGID-01/B2）时不再建议按日期写offset，只说明整秒日期或顺序问题。
             raise SourceReadError(boundary_message(self._previous_order,facts['first_order_time'],
-                relative=type(item) is ASCSpec and item.time_reference=='relative',name=item.path.name,
+                relative=type(item) is ASCSpec and item.time_reference=='relative' and not item.file_offset_ns,name=item.path.name,
                 current_anchor=facts['anchor_ns'],first_anchor=first,current_fraction=facts['anchor_fraction']))
         previous=self.file_facts.get(index)
         if previous is not None and (facts['count']<previous['count'] or facts['decode_calls']<previous['decode_calls']):

@@ -109,7 +109,7 @@ class AnalysisSchemaTests(unittest.TestCase):
                  (('presets', 0, 'parameters', 'compute_energy'), 1),
                  (('presets', 0, 'parameters', 'mode_value'), True),
                  (('presets', 0, 'parameters', 'minimum_coverage'), 2),
-                 (('presets', 0, 'version'), '2'),
+                 (('presets', 0, 'version'), '1'),
                  (('presets', 0, 'role_bindings', 'current'), 'battery.current'),
                  (('presets', 1, 'parameters', 'pre'), '-1ns'),
                  (('presets', 1, 'role_bindings', 'voltage'), 'voltage')]

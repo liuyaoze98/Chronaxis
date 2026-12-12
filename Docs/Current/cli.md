@@ -14,7 +14,7 @@ python -m chronaxis run continuous-parallel.yaml --output result-continuous
 
 `validate`检查配置，`explain`解释执行设置，`run`才读取日志并计算。示例有两个输入文件，解释结果的 `source_execution[].file_count` 和 `read_process_limit` 均为2；配置中的4只是上限。运行后从完成摘要的 `manifest` 找本次清单和实际结果文件，积分为38J，详见[结果示例](example-results.md#continuous-parallel-yaml)。
 
-普通 `explain` 的 `read_process_limit` 是按配置和来源推导的读取子进程上限，不是运行时已启动的数量。例如配置上限4、单个ASC、默认`concatenate`时，在当前进程读取，`read_process_limit`为0；两个文件同样配置时为2。普通`time_order`在上限为1时，纯BLF在当前进程归并，`read_process_limit`为0；含ASC的来源，或只做会话积分、由`auto`交给文件工作进程完成积分的计划，仍为1。fast的`worker_process_limit`也按其调度规则推导，在当前进程执行时为0。所有这些都是计划值，实际启动的PID只能在运行时核实。
+普通 `explain` 的 `read_process_limit` 是按配置和来源推导的读取子进程上限，不是运行时已启动的数量。例如配置上限4、单个ASC时，在当前进程读取，`read_process_limit`为0；两个文件按顺序接续时为2。`file_merge`为默认`auto`时，`explain`按顺序接续推导，运行时实际选中按时间归并的，以运行为准。普通`time_order`在上限为1时，纯BLF在当前进程归并，`read_process_limit`为0；含ASC的来源，或只做会话积分、由`auto`交给文件工作进程完成积分的计划，仍为1。fast的`worker_process_limit`也按其调度规则推导，在当前进程执行时为0。所有这些都是计划值，实际启动的PID只能在运行时核实。
 
 临时改变进程数可在命令后加 `--process-count 2`，不会改写配置文件。单个CSV、内存或多来源计划使用1；独立任务使用批量根级进程数，详见[执行配置](execution.md)。
 

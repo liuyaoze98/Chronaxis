@@ -137,7 +137,7 @@ ASC里有三个容易混淆的“绝对/相对时间”：
 
 #### 连续分卷
 
-每个分卷都从自己的`date`行起算。`time_type: absolute`时各分卷按日期自动接续。relative时每个文件仍从自己的日期起算为0，后一个文件需要逐文件offset；交界回退的报错会按两份文件的日期算出需要的offset，例如“可在paths中写{path: CS_3.asc, offset: 196s}”。日期只写到整秒的分卷，交界处可能比上一份结尾早不到1秒；报错会说明这一原因，可改用`file_merge: time_order`按时间归并，或用[逐文件start](inputs.md#file-start)写出准确开始时刻。规范的分卷注释`// 60.0000 previous log file: part1.asc`会被识别为注释，不参与时间计算。
+每个分卷都从自己的`date`行起算。`time_type: absolute`时各分卷按日期自动接续。relative时，若没有写任何逐文件`offset`或`start`，运行开始会读每个文件开头到第一条计时行，看各卷是从自己的日期重新计时，还是接着测量开始计时：首条记录更贴近本卷日期时按“本卷日期−首卷日期”自动补逐文件偏移（例如CS_3.asc比首卷晚392秒，就补392秒，与手写`{path: CS_3.asc, offset: 392s}`相同）；更贴近首卷日期时不补，避免平移两次。补了偏移时，运行清单的`file_merge_notes`列出每卷补了多少秒。写了逐文件`offset`或`start`时完全按所写的执行。日期只写到整秒的分卷，交界处可能比上一份结尾早不到1秒；默认`file_merge: auto`对时间可比较的ASC分卷按时间归并，不会因此报错；确知没有交叠、想省去归并暂存时可写`file_merge: concatenate`，也可用[逐文件start](inputs.md#file-start)写出准确开始时刻。规范的分卷注释`// 60.0000 previous log file: part1.asc`会被识别为注释，不参与时间计算。
 
 #### 能直接读取的写法
 

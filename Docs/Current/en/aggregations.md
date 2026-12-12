@@ -53,7 +53,7 @@ All sources allow dataset_id, entity_id, session_id, and their matching calculat
 
 - With sufficient observation and no events, count for that event source is zero. A mean with no numeric values is empty, not zero.
 - An event may exist while its mean's filter selects no samples. That empty mean cannot contribute zero. A complete zero integral or duration is a valid value and can participate.
-- If the condition signal was interrupted, discovering three events does not prove that no events were missed during the gap. discovery_complete states whether observation is sufficient to identify all candidates; it is separate from each numeric result's completeness.
+- If the condition signal was interrupted, discovering three events does not prove that no events were missed during the gap. discovery_complete states whether observation is sufficient to identify all candidates; it is separate from each numeric result's completeness. With `dataset.domain`, the rule observation must cover the whole domain; without it, the first and last observed times of the input are the range, and discovery is confirmed when the condition stayed known throughout.
 - Partial values are excluded by default. Enabling include_partial does not make missing, invalid, or insufficient-coverage values usable.
 
 The output satisfies `candidate_count = included_count + definition_excluded_count + quality_excluded_count`. For five requests with four successful delays of 100, 200, 300, and 400 ms and one confirmed timeout, P95 is 385 ms: five candidates, four included, one excluded by definition. If observation ends before the last deadline, that request has insufficient observation instead of a confirmed timeout. [Output columns and statuses](results.md#v4-aggregations)

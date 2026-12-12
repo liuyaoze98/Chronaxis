@@ -8,18 +8,18 @@ Unless stated otherwise, examples use the default `actual` interval. With `fixed
 <a id="规则类型选择"></a>
 ## Choose a rule type
 
-Every rule requires [`name`](#rule-id) and [`rule_type`](#rule-rule_type). Required fields have no default; omission is an error. Optional fields use the listed defaults. Unlisted fields are rejected. Each rule's detailed table below explains its fields.
+Every rule requires [`name`](#rule-id) and [`rule_type`](#rule-rule_type). Required fields have no default; omission is an error. Optional fields use the listed defaults. Unlisted fields are rejected. Each rule's detailed table below explains its fields; click a field name in this table to jump to its entry.
 
 | `rule_type` | Required fields | Optional fields and defaults | Use it for |
 |---|---|---|---|
-| [`condition_duration`](#rule-duration) | `condition`, `minimum_duration`, `duration_comparison`; also [`selection_origin`](#duration-selection-origin) when a calculation references the rule | None | Record an activity after a condition remains true for a required duration. |
-| [`rising_edge`](#rule-rising_edge) | `condition` | `emit_initial: false` | Record the instant a button changes from released to pressed. |
-| [`falling_edge`](#rule-falling_edge) | `condition` | `emit_initial: false`; true is forbidden | Record the instant a button changes from pressed to released. |
-| [`start_only`](#rule-start-only) | `condition`, `window_duration` | `emit_initial: false` | Trigger a fixed capture interval and suppress further triggers during it. |
-| [`debounce`](#rule-debounce) | `condition` | `enter_delay: 0s`, `exit_delay: 0s` | Ignore short true/false fluctuations and change activity state only after a wait. |
-| [`hysteresis`](#rule-hysteresis) | `enter_condition`, `exit_condition` | `enter_delay: 0s`, `exit_delay: 0s` | Start an alarm at 80, clear it at 75, and retain the previous state between them. |
-| [`start_end`](#rule-start-end) | `start_condition`, `end_condition` | `timeout: null`, `emit_initial: true` | Start on a start signal, finish on an end signal, optionally limit the wait. |
-| [`window_delta`](#rule-window-delta) | `signal`, `window`, `direction`, `threshold` | `monotonic: false`, `coverage_policy: full`, `emit_initial: false`, `retrigger: edge` | Record a point when voltage rises by at least 5 V over the last 4 s. |
+| [`condition_duration`](#rule-duration) | [`condition`](#duration-condition); with a [`minimum_duration`](#duration-duration) greater than 0 also `duration_comparison`, and [`selection_origin`](#duration-selection-origin) when a calculation references the rule | [`minimum_duration="0s"`](#duration-duration); without a threshold `duration_comparison=">="` and `selection_origin="onset"` | Record an activity after a condition remains true for a required duration. |
+| [`rising_edge`](#rule-rising_edge) | [`condition`](#rising_edge-condition) | [`emit_initial: false`](#rising_edge-emit-initial) | Record the instant a button changes from released to pressed. |
+| [`falling_edge`](#rule-falling_edge) | [`condition`](#falling_edge-condition) | [`emit_initial: false`](#falling_edge-emit-initial); true is forbidden | Record the instant a button changes from pressed to released. |
+| [`start_only`](#rule-start-only) | [`condition`](#start-only-condition), [`window_duration`](#start-only-window-duration) | [`emit_initial: false`](#start-only-emit-initial) | Trigger a fixed capture interval and suppress further triggers during it. |
+| [`debounce`](#rule-debounce) | [`condition`](#debounce-condition) | [`enter_delay: 0s`](#debounce-enter-delay), [`exit_delay: 0s`](#debounce-exit-delay) | Ignore short true/false fluctuations and change activity state only after a wait. |
+| [`hysteresis`](#rule-hysteresis) | [`enter_condition`](#hysteresis-enter-condition), [`exit_condition`](#hysteresis-exit-condition) | [`enter_delay: 0s`](#hysteresis-enter-delay), [`exit_delay: 0s`](#hysteresis-exit-delay) | Start an alarm at 80, clear it at 75, and retain the previous state between them. |
+| [`start_end`](#rule-start-end) | [`start_condition`](#start-end-start-condition), [`end_condition`](#start-end-end-condition) | [`timeout: null`](#start-end-timeout), [`emit_initial: true`](#start-end-emit-initial) | Start on a start signal, finish on an end signal, optionally limit the wait. |
+| [`window_delta`](#rule-window-delta) | [`signal`](#window-delta-signal), [`window`](#window-delta-window), [`direction`](#window-delta-direction), [`threshold`](#window-delta-threshold) | [`monotonic: false`](#window-delta-monotonic), [`coverage_policy: full`](#window-delta-coverage-policy), [`emit_initial: false`](#window-delta-emit-initial), [`retrigger: edge`](#window-delta-retrigger) | Record a point when voltage rises by at least 5 V over the last 4 s. |
 
 <a id="每种规则的完整案例"></a>
 ## Complete examples for every rule
@@ -127,13 +127,15 @@ rules:                             # Event detection rules.
 | Field | Type | Required / default | Meaning and allowed values |
 |---|---|---|---|
 | <a id="duration-condition"></a>`condition` | String | Required | Boolean expression using defined signals. Here temperature >= 80 is true; below 80 is false. |
-| <a id="duration-duration"></a>`minimum_duration` | Duration string | Required | Nonnegative minimum continuous duration. `2s` rejects a 1.9 s activity; `0s` with `>=` removes the wait; `>` still requires a positive duration. |
-| `duration_comparison` | String | Required; no default | `>=` includes the threshold; `>` requires strictly longer. Exactly 60 s satisfies only `>=`; 60.000000001 s satisfies both. For “over 60 s”, use `>` rather than changing the threshold to 60.1 s. |
-| <a id="duration-selection-origin"></a>`selection_origin` | String | Required when a calculation's `scope.rule` references the rule; optional otherwise | `onset` includes the confirmation wait in event calculations; `confirmed` starts calculation at confirmation. |
+| <a id="duration-duration"></a>`minimum_duration` | Duration string | Optional; `0s` | Nonnegative minimum continuous duration. `2s` rejects a 1.9 s activity; `0s` with `>=` removes the wait; `>` still requires a positive duration. |
+| `duration_comparison` | String | Required when `minimum_duration` is greater than 0; may be omitted without a threshold, defaulting to `>=` | `>=` includes the threshold; `>` requires strictly longer. Exactly 60 s satisfies only `>=`; 60.000000001 s satisfies both. For “over 60 s”, use `>` rather than changing the threshold to 60.1 s. |
+| <a id="duration-selection-origin"></a>`selection_origin` | String | Required when `minimum_duration` is greater than 0 (or the comparison is `>`) and a calculation's `scope.rule` references the rule; may be omitted without a threshold, defaulting to `onset`; optional when no calculation references the rule | `onset` includes the confirmation wait in event calculations; `confirmed` starts calculation at confirmation. |
 
 <a id="selection_origin事件计算的起点"></a>
 <a id="selection_origin-事件计算的起点"></a>
-Omitting `duration_comparison` produces a missing-field error when loading the configuration. Choose `">="` to include the threshold or `">"` to require strictly longer; the program does not choose this business rule for you.
+With a `minimum_duration` greater than 0, omitting `duration_comparison` produces a missing-field error when loading the configuration. Choose `">="` to include the threshold or `">"` to require strictly longer; the program does not choose this business rule for you.
+
+Without a threshold (`minimum_duration` omitted or `"0s"`), all three fields may be omitted: an activity starts as soon as the condition holds, the confirmation time equals the start, and `onset` and `confirmed` give the same result, so `">="` and `"onset"` are used. For example, to find discharging periods by “current is positive” and integrate their energy, the rule needs only `name`, `rule_type` and `condition`. `config resolve --defaults` writes out the values used; the run manifest and the “统计开始（s）” column of the result table still record the statistics start.
 
 ### Strictly longer than a duration
 

@@ -11,7 +11,8 @@
       "complete": 0,
       "partial": 1,
       "indeterminate": 0,
-      "no_observation": 0
+      "no_observation": 0,
+      "lowest_coverage": 0.6666666666666666
     }
   },
   "presentation": {
@@ -25,12 +26,14 @@
       "session_id": "partial_energy_report"
     }
   },
-  "result_messages": [],
+  "result_messages": [
+    "计算结果：1项部分有效，最低有效覆盖66.66%；状态规则不变，覆盖率指有效且条件已知的时长占统计范围的比例"
+  ],
   "files": [
     {
       "path": "会话结果.csv",
-      "bytes": 94,
-      "sha256": "29845db2cd01c08ec6f14c1fc63c1ea90af5c4ac4e52e2963fe78a297a8c3bdf",
+      "bytes": 118,
+      "sha256": "d88b0a455d3f2d9a5733c21a3f37e7433215ee54a0fdd531b93e725792d6029d",
       "rows": 1
     }
   ]

@@ -4,7 +4,7 @@
 
 | 段 | 是否必填 | 用途 |
 |---|---|---|
-| config_version | 是 | 声明这份分析文件按哪一版字段结构解释；填写整数4。不是日志日期或预设版本 |
+| config_version | 是 | 声明这份分析文件按哪一版字段结构解释；填写整数4。不是日志日期或软件版本 |
 | dataset | 是 | [数据集与分析范围](dataset.md)：name命名本任务，entity/session默认沿用name；domain可省略，按实际观测范围分析 |
 | sources | 展开后必须有至少一项，可由imports提供 | 按顺序列出输入；默认识别ASC/BLF，CSV和内存须明确source_type；读取参数集中在reader |
 | signals | 展开后必须有数组，可由imports提供 | 给原始列或报文字段一个表达式使用的名称；CAN类型与单位默认由DBC推导，CSV/内存才需明确声明；valid_for可省略，默认规则见[信号](signals.md) |

@@ -59,7 +59,7 @@ _float_coefficient(value: int | float) -> tuple[float | None, QualityFlag]
 
 返回类型：tuple[float &#124; None, [QualityFlag](chronaxis.core.types.md#api-QualityFlag)]。
 
-源码：[`src/chronaxis/core/affine_numpy.py:22`](../../../src/chronaxis/core/affine_numpy.py#L22)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/affine_numpy.py:22`](../../../src/chronaxis/core/affine_numpy.py#L22)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-affine_numpy"></a>
 ## `affine_numpy`
@@ -81,8 +81,7 @@ affine_numpy(value: NumericArray, scale: int | float, offset: int | float, dtype
 
 ### 返回说明
 
-同长独立只读NumericArray；无效位置仅存零占位，原因保持或增加
-    OVERFLOW、NONFINITE、PRECISION_LOSS。输入和有效/质量列不被修改。
+同长独立只读NumericArray；无效位置仅存零占位，原因保持或增加OVERFLOW、NONFINITE、PRECISION_LOSS。输入和有效/质量列不被修改。
 
 ### 异常说明
 
@@ -90,9 +89,8 @@ TypeError/ValueError为声明结构错误；MemoryError等分配异常传播。
 
 ### 边界说明
 
-温度偏移抵消为零有效；只有零偏移、非零因子的非零值变成零时，
-    才按纯倍率下溢报告精度损失。全部数值操作按数组执行。
+温度偏移抵消为零有效；只有零偏移、非零因子的非零值变成零时，才按纯倍率下溢报告精度损失。全部数值操作按数组执行。
 
 返回类型：[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)。
 
-源码：[`src/chronaxis/core/affine_numpy.py:41`](../../../src/chronaxis/core/affine_numpy.py#L41)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/affine_numpy.py:41`](../../../src/chronaxis/core/affine_numpy.py#L41)（行号对应 Chronaxis 0.4.0 源码）。

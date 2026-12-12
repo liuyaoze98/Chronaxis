@@ -232,14 +232,20 @@ retain_work|控制关闭后是否保留本次临时数据；true保留，false�
 register('presets[].', '''
 id|给本次预设实例取唯一名称；展开的规则/计算名称使用此前缀
 preset_type|选择业务任务；charge_session充电、fault_context报警上下文、command_response配对、threshold_excursion阈值
-version|选择预设定义版本；当前填写字符串"1"，与分析配置结构版本相互独立
 role_bindings|明确指定哪条已有信号担任每个角色；角色名由预设定义
 parameters|提供本预设的业务参数；各预设支持的字段不同，不能互相套用
-parameters.mode_value|指定表示充电的模式代码；从设备状态编码表取得
+parameters.mode_value|指定表示充电的状态；写整数状态码或取值表文字（须完全相同），多个时写列表
+parameters.mode_value[]|列出表示充电的一个状态；满足列表中任一项即可
 parameters.current_min|设置充电判断的电流下限；按业务目标填写，单位A
 parameters.minimum_duration|设置充电条件连续成立多久才确认；按业务要求填写
-parameters.compute_energy|选择是否计算充电能量；true需要电压角色，false不生成能量项
-parameters.compute_charge|选择是否计算电荷量；true生成电流积分并输出Ah，false不生成
+parameters.compute_energy|选择是否计算充电能量；省略时绑定了电压即计算，false不生成能量项
+parameters.compute_charge|选择是否计算电荷量；省略时计算并输出Ah，false不生成
+parameters.extra_condition|写与状态、电流同时满足的附加条件；只能引用已定义信号
+parameters.current_comparison|选择电流与门槛的比较；>为严格大于，>=包含门槛本身
+parameters.duration_comparison|选择持续时长的比较；>=达到即确认，>必须超过
+parameters.selection_origin|选择每段的统计起点；onset从条件成立时刻，confirmed从确认时刻
+parameters.energy_unit|选择能量输出单位；kWh、Wh或J
+parameters.session_total|选择是否另给全部充电段之和；true在汇总表输出总量
 parameters.pre|设置故障点之前保留的时长；按需要观察的故障前过程填写
 parameters.post|设置故障点之后保留的时长；与pre至少一项大于0
 parameters.emit_initial|控制初始观测为真是否记作新事件；true记录，false等待后续上升沿

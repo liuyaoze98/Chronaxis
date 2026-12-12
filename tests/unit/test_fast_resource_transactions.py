@@ -95,6 +95,8 @@ class FastResourceTransactionsTests(unittest.TestCase):
         raw['dataset'] = dict(name='resource_transactions')
         raw['sources'][0]['paths'] = paths
         raw['sources'][0]['dbc_by_channel']['1'] = str(EXAMPLES/'data/power.dbc')
+        # 本组测试检查按顺序接续路径的资源事务；带日期的ASC分卷在默认file_merge: auto下会按时间归并（FIX-RIGID-01/B）。
+        raw['sources'][0]['file_merge'] = 'concatenate'
         raw['execution'] = dict(process_count=1)
         path = self.folder/'analysis.json'
         path.write_text(json.dumps(raw), encoding='utf-8')

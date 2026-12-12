@@ -6,7 +6,7 @@ For separate vehicles or unrelated trials, create an analysis configuration for 
 
 Use a separate batch file with `chronaxis batch run` or `load_batch_plan` / `run_batch`. Its root `process_count: 4` permits up to four independent jobs at once. With two jobs, at most two analysis workers start. Omission still means `1`; the program does not automatically use every CPU.
 
-List different configurations in `jobs`, or apply one `template` to multiple independent `inputs`; these forms are mutually exclusive. Each child uses `execution.process_count: 1` and default `file_merge: concatenate`. The outer batch supplies parallelism; a child does not start another file-worker pool.
+List different configurations in `jobs`, or apply one `template` to multiple independent `inputs`; these forms are mutually exclusive. Each child uses `execution.process_count: 1` and joins files in order (inside a batch job the default `file_merge: auto` cannot merge by time: overlapping BLF volumes stop with an error and ASC files are joined in order). The outer batch supplies parallelism; a child does not start another file-worker pool.
 
 Put volumes from the same charge in one source's `paths` and use [continuous-file multiprocessing](continuous-files.md). An alarm active at the end of volume one continues into volume two in a continuous analysis; independent batch jobs do not share that state. `execution.batch_rows` separately sets samples per batch, not jobs or worker processes.
 
@@ -137,6 +137,6 @@ If cleanup continues failing, that worker stops accepting jobs and the report ma
 
 Exit codes: 0 for all successful, 1 for job or file-operation failure (such as a non-directory or unwritable output path), 2 for invalid batch configuration/arguments, and 130 for cancellation. Failure takes precedence over cancellation and returns 1.
 
-Each job has its own analysis memory/disk limits. Two jobs allowing 256 MiB each do not impose a 256 MiB total-process limit; Python and decoders add overhead. First verify one job, then choose `process_count` using actual resources and measurements.
+Each job has its own analysis memory/disk limits. Two jobs allowing 1 GiB each do not impose a 1 GiB total-process limit; Python and decoders add overhead. First verify one job, then choose `process_count` using actual resources and measurements.
 
 Batch files do not support `imports`; child analyses may each import definitions with paths based on their declaration files. `config origins BATCH` lists child or template paths, not each child's full origins. See [shared definitions](imports.md).

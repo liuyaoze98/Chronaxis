@@ -50,5 +50,5 @@ No explicit parameters. Returns a JSON-compatible dict. No documented exceptions
 
 ## Source locations
 
-- [`src/chronaxis/batch/models.py:136`](../../../../src/chronaxis/batch/models.py#L136) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/batch/models.py:165`](../../../../src/chronaxis/batch/models.py#L165) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/batch/models.py:136`](../../../../src/chronaxis/batch/models.py#L136) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/batch/models.py:165`](../../../../src/chronaxis/batch/models.py#L165) — line number in the Chronaxis 0.4.0 source.

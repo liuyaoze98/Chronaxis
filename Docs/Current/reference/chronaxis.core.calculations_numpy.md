@@ -75,11 +75,9 @@ _sum_finite_numpy(values)
 
 ### 流程说明
 
-原面积、真实样本或已规范化权重项依次推进同一个数组误差核。
-    容量取本次项数M：每项最多增加一个partial，因此不会引入固定4096阈值。
-    完整内存入口仍为O(M)，不宣称有限批预算；不调用参考核或math.fsum。
+原面积、真实样本或已规范化权重项依次推进同一个数组误差核。容量取本次项数M：每项最多增加一个partial，因此不会引入固定4096阈值。完整内存入口仍为O(M)，不宣称有限批预算；不调用参考核或math.fsum。
 
-源码：[`src/chronaxis/core/calculations_numpy.py:42`](../../../src/chronaxis/core/calculations_numpy.py#L42)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/calculations_numpy.py:42`](../../../src/chronaxis/core/calculations_numpy.py#L42)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-select_numpy"></a>
 ## `select_numpy`
@@ -107,10 +105,9 @@ SelectionRow迭代器，TRUE与UNKNOWN保留，FALSE排除。
 
 ### 流程说明
 
-建立(N,)时间、actual、known和TRUE列，批量选取输出索引。
-    输出循环只恢复带有明确类型的行，不承担筛选计算。索引占O(N)内存，输出不攒列表。
+建立(N,)时间、actual、known和TRUE列，批量选取输出索引。输出循环只恢复带有明确类型的行，不承担筛选计算。索引占O(N)内存，输出不攒列表。
 
-源码：[`src/chronaxis/core/calculations_numpy.py:70`](../../../src/chronaxis/core/calculations_numpy.py#L70)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/calculations_numpy.py:70`](../../../src/chronaxis/core/calculations_numpy.py#L70)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-compute_numpy"></a>
 ## `compute_numpy`
@@ -132,18 +129,14 @@ compute_numpy(series, spec, *, step_ns=None, budget=None)
 
 ### 返回说明
 
-CalculationResult，保存数值、覆盖、未知范围、来源与质量原因；select另用行流入口。
-    积分区间使用(N-1,)数组，真实样本选择使用(N,)掩码；正常零与None分开。
+CalculationResult，保存数值、覆盖、未知范围、来源与质量原因；select另用行流入口。积分区间使用(N-1,)数组，真实样本选择使用(N,)掩码；正常零与None分开。
 
 ### 异常说明
 
-类型、模型或单位配置错误直接传播；内存分配异常不转换成质量问题。
-    非有限计算、下溢和精度失败写入质量原因。
+类型、模型或单位配置错误直接传播；内存分配异常不转换成质量问题。非有限计算、下溢和精度失败写入质量原因。
 
 ### 流程说明
 
-先打包列并检查精度，再裁剪整数时间区间、按有效值与TRUE掩码计算。
-    各覆盖时长独立归约，最后恢复未知区间并应用一次输出单位转换。
-    不逐样本调用参考计算，不广播错位输入，也不修改原列。
+先打包列并检查精度，再裁剪整数时间区间、按有效值与TRUE掩码计算。各覆盖时长独立归约，最后恢复未知区间并应用一次输出单位转换。不逐样本调用参考计算，不广播错位输入，也不修改原列。
 
-源码：[`src/chronaxis/core/calculations_numpy.py:115`](../../../src/chronaxis/core/calculations_numpy.py#L115)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/calculations_numpy.py:115`](../../../src/chronaxis/core/calculations_numpy.py#L115)（行号对应 Chronaxis 0.4.0 源码）。

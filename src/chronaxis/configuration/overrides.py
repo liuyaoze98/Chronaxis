@@ -7,7 +7,7 @@ from .models import ConfigurationOrigin
 
 ALLOWED={
     'sources':{'path','paths','dbc_by_channel','time','reader'},
-    'signals':{'dtype','unit','valid_for','period','conversion','choices','valid_range','invalid_values','sample_policy','same_time_policy'},
+    'signals':{'dtype','unit','valid_for','period','conversion','choices','valid_range','invalid_values','invalid_raw_codes','dbc_invalid','sample_policy','same_time_policy'},
     'derived':{'expr','unit'},
 }
 

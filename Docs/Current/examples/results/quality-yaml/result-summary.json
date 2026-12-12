@@ -11,7 +11,8 @@
       "complete": 0,
       "partial": 1,
       "indeterminate": 0,
-      "no_observation": 0
+      "no_observation": 0,
+      "lowest_coverage": 0.5
     }
   },
   "presentation": {
@@ -25,12 +26,14 @@
       "session_id": "power_quality"
     }
   },
-  "result_messages": [],
+  "result_messages": [
+    "计算结果：1项部分有效，最低有效覆盖50.00%；状态规则不变，覆盖率指有效且条件已知的时长占统计范围的比例"
+  ],
   "files": [
     {
       "path": "会话结果.csv",
-      "bytes": 133,
-      "sha256": "612c633d2430e3b0478495454bd3bcbb7e8077111b6a2ffc1710bc059fd52a60",
+      "bytes": 157,
+      "sha256": "bb2ad25a600474ead4c658ae0a31bcc181872bdd6f746cb88e318f0dd501ddd9",
       "rows": 1
     }
   ]

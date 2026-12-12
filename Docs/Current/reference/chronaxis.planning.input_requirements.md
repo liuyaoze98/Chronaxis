@@ -60,7 +60,7 @@ class SourceInputRequirements
 |`active`|bool|否|True|只为实际消费者打开来源。|
 |`clock_aliases`|tuple[str, ...]|否|()|只用于推进周期的定位，不因此读取该信号数值。|
 
-源码：[`src/chronaxis/planning/input_requirements.py:20`](../../../src/chronaxis/planning/input_requirements.py#L20)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:20`](../../../src/chronaxis/planning/input_requirements.py#L20)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-InputRequirements"></a>
 ## `InputRequirements`
@@ -90,7 +90,7 @@ class InputRequirements
 |`constant_observation`|bool|否|False|无信号常量规则/统计需要会话观测范围。|
 |`transform_names`|tuple[str, ...]|否|()|按依赖顺序列出本次真正被请求的变换名。读取器投影仍使用物理信号。|
 
-源码：[`src/chronaxis/planning/input_requirements.py:43`](../../../src/chronaxis/planning/input_requirements.py#L43)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:43`](../../../src/chronaxis/planning/input_requirements.py#L43)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-InputRequirements-for_source"></a>
 ### `InputRequirements.for_source`
@@ -121,7 +121,7 @@ TypeError 为非原生文本；ValueError 为未知来源。
 
 返回类型：[SourceInputRequirements](chronaxis.planning.input_requirements.md#api-SourceInputRequirements)。
 
-源码：[`src/chronaxis/planning/input_requirements.py:63`](../../../src/chronaxis/planning/input_requirements.py#L63)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:63`](../../../src/chronaxis/planning/input_requirements.py#L63)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-supports_unbounded_message_summary"></a>
 ## `supports_unbounded_message_summary`
@@ -148,7 +148,7 @@ bool；True允许用户省略dataset.domain，仍需另选实际检查和时间�
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/input_requirements.py:78`](../../../src/chronaxis/planning/input_requirements.py#L78)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:78`](../../../src/chronaxis/planning/input_requirements.py#L78)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-collect_input_requirements"></a>
 ## `collect_input_requirements`
@@ -167,22 +167,19 @@ collect_input_requirements(plan) -> InputRequirements
 
 ### 返回说明
 
-InputRequirements。别名、来源和去重字段保留声明顺序，纯参数逐消息
-    指标即使没有信号依赖，也保留 update_message.frame_id。
+InputRequirements。别名、来源和去重字段保留声明顺序，纯参数逐消息指标即使没有信号依赖，也保留 update_message.frame_id。
 
 ### 异常说明
 
-TypeError 为非计划对象或依赖容器错误；ValueError 为未声明依赖、
-    缺少规则/窗口/来源引用或错误 CAN 字段。模型属性错误原样传播。
+TypeError 为非计划对象或依赖容器错误；ValueError 为未声明依赖、缺少规则/窗口/来源引用或错误 CAN 字段。模型属性错误原样传播。
 
 ### 边界说明
 
-仅收集依赖，不替代完整配置校验；不用的声明仍由计划构建器校验。
-    所有声明规则和窗口本身都是输出根，不只收集被指标引用的节点。
+仅收集依赖，不替代完整配置校验；不用的声明仍由计划构建器校验。所有声明规则和窗口本身都是输出根，不只收集被指标引用的节点。
 
 返回类型：[InputRequirements](chronaxis.planning.input_requirements.md#api-InputRequirements)。
 
-源码：[`src/chronaxis/planning/input_requirements.py:92`](../../../src/chronaxis/planning/input_requirements.py#L92)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:92`](../../../src/chronaxis/planning/input_requirements.py#L92)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-collect_input_requirements-add"></a>
 ### `collect_input_requirements.add`
@@ -210,10 +207,9 @@ collect_input_requirements.add(expression, destination)
 
 本函数直接报告的具体错误：
 
-- `TypeError`：表达式依赖必须为原生str tuple。
-- `ValueError`：表达式依赖包含未声明信号。
+- `TypeError`：表达式依赖必须为原生str tuple。- `ValueError`：表达式依赖包含未声明信号。
 
-源码：[`src/chronaxis/planning/input_requirements.py:121`](../../../src/chronaxis/planning/input_requirements.py#L121)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:121`](../../../src/chronaxis/planning/input_requirements.py#L121)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-collect_input_requirements-add_rule"></a>
 ### `collect_input_requirements.add_rule`
@@ -238,4 +234,4 @@ collect_input_requirements.add_rule(rule_id)
 
 ValueError 为未知规则；条件依赖错误沿 add 原样传播。
 
-源码：[`src/chronaxis/planning/input_requirements.py:134`](../../../src/chronaxis/planning/input_requirements.py#L134)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:134`](../../../src/chronaxis/planning/input_requirements.py#L134)（行号对应 Chronaxis 0.4.0 源码）。

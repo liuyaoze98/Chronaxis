@@ -48,7 +48,7 @@ NumpyIntegralSum(partial_limit: int=4096)
 ```
 
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:23`](../../../src/chronaxis/core/integral_sum_numpy.py#L23)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:23`](../../../src/chronaxis/core/integral_sum_numpy.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-__init__"></a>
 ### `NumpyIntegralSum.__init__`
@@ -73,7 +73,7 @@ NumpyIntegralSum.__init__(partial_limit: int=4096)
 
 TypeError/ValueError 为限额不合法；内存分配错误直接传播。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:30`](../../../src/chronaxis/core/integral_sum_numpy.py#L30)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:30`](../../../src/chronaxis/core/integral_sum_numpy.py#L30)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-valid_term_count"></a>
 ### `NumpyIntegralSum.valid_term_count`
@@ -103,7 +103,7 @@ NumpyIntegralSum.valid_term_count: int
 
 返回类型：int。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:44`](../../../src/chronaxis/core/integral_sum_numpy.py#L44)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:44`](../../../src/chronaxis/core/integral_sum_numpy.py#L44)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-calculation_failed"></a>
 ### `NumpyIntegralSum.calculation_failed`
@@ -133,7 +133,7 @@ bool；finish 的单位换算故障不修改本属性。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:53`](../../../src/chronaxis/core/integral_sum_numpy.py#L53)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:53`](../../../src/chronaxis/core/integral_sum_numpy.py#L53)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-partial_count"></a>
 ### `NumpyIntegralSum.partial_count`
@@ -163,7 +163,7 @@ NumpyIntegralSum.partial_count: int
 
 返回类型：int。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:62`](../../../src/chronaxis/core/integral_sum_numpy.py#L62)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:62`](../../../src/chronaxis/core/integral_sum_numpy.py#L62)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-push"></a>
 ### `NumpyIntegralSum.push`
@@ -186,12 +186,11 @@ None；安装成功的单项更新状态和有效计数，输入数组保持原�
 
 #### 异常说明
 
-TypeError 为输入类型错误；IntegralStateLimitError 为候选容量超限；
-分配或取消错误传播。超限项不安装，其前面已成功消费的项保留。
+TypeError 为输入类型错误；IntegralStateLimitError 为候选容量超限；分配或取消错误传播。超限项不安装，其前面已成功消费的项保留。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:70`](../../../src/chronaxis/core/integral_sum_numpy.py#L70)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:70`](../../../src/chronaxis/core/integral_sum_numpy.py#L70)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-push_values"></a>
 ### `NumpyIntegralSum.push_values`
@@ -215,12 +214,11 @@ None；原序推进、容量、中间溢出及finish行为与积分入口相同�
 
 #### 异常说明
 
-TypeError/ValueError 为结构或写保护错误；容量、分配和取消传播。
-内存: 检查掩码与索引均为当前有限(N,)临时列，调用方必须先预约预算。
+TypeError/ValueError 为结构或写保护错误；容量、分配和取消传播。内存: 检查掩码与索引均为当前有限(N,)临时列，调用方必须先预约预算。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:88`](../../../src/chronaxis/core/integral_sum_numpy.py#L88)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:88`](../../../src/chronaxis/core/integral_sum_numpy.py#L88)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-_push_scalar"></a>
 ### `NumpyIntegralSum._push_scalar`
@@ -244,12 +242,11 @@ None。
 
 #### 异常说明
 
-容量、分配或取消错误传播，失败项之前的状态保留。
-内存: 借用已有输入/索引；仅保留 O(K) 原生误差项及候选数组，不建 O(N) 浮点列表。
+容量、分配或取消错误传播，失败项之前的状态保留。内存: 借用已有输入/索引；仅保留 O(K) 原生误差项及候选数组，不建 O(N) 浮点列表。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:118`](../../../src/chronaxis/core/integral_sum_numpy.py#L118)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:118`](../../../src/chronaxis/core/integral_sum_numpy.py#L118)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-_advance"></a>
 ### `NumpyIntegralSum._advance`
@@ -280,7 +277,7 @@ IntegralStateLimitError 为候选超限；分配和取消错误传播。
 
 返回类型：np.ndarray &#124; None。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:167`](../../../src/chronaxis/core/integral_sum_numpy.py#L167)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:167`](../../../src/chronaxis/core/integral_sum_numpy.py#L167)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-finish"></a>
 ### `NumpyIntegralSum.finish`
@@ -300,8 +297,7 @@ NumpyIntegralSum.finish(unit: str, factor: float=1.0) -> IntegralSumResult
 
 #### 返回说明
 
-IntegralSumResult；没有有效项为 None，有效全零为 +0.0；累计或
-换算非有限为 NONFINITE，非零换算下溢为 PRECISION_LOSS，均标计算失败。
+IntegralSumResult；没有有效项为 None，有效全零为 +0.0；累计或换算非有限为 NONFINITE，非零换算下溢为 PRECISION_LOSS，均标计算失败。
 
 #### 异常说明
 
@@ -309,7 +305,7 @@ TypeError/ValueError 为参数错误；分配或取消错误传播。
 
 返回类型：[IntegralSumResult](chronaxis.core.integral_sum.md#api-IntegralSumResult)。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:203`](../../../src/chronaxis/core/integral_sum_numpy.py#L203)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:203`](../../../src/chronaxis/core/integral_sum_numpy.py#L203)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumpyIntegralSum-_rounded"></a>
 ### `NumpyIntegralSum._rounded`
@@ -337,4 +333,4 @@ NumpyIntegralSum._rounded() -> np.float64
 
 返回类型：np.float64。
 
-源码：[`src/chronaxis/core/integral_sum_numpy.py:232`](../../../src/chronaxis/core/integral_sum_numpy.py#L232)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/integral_sum_numpy.py:232`](../../../src/chronaxis/core/integral_sum_numpy.py#L232)（行号对应 Chronaxis 0.4.0 源码）。

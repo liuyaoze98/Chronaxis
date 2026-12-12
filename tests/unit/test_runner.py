@@ -371,6 +371,8 @@ class RunnerTests(unittest.TestCase):
                     self.assertEqual(len(actual),len(expected))
                     for packed,row in zip(actual,expected):
                         fields=summary_fields(row)
+                        # 交换表在出现部分有效行时多一列coverage，完整行该列为空（FIX-RIGID-02/A1）。
+                        packed={key:value for key,value in packed.items() if key!='coverage' or key in fields}
                         self.assertEqual(set(packed),set(fields))
                         for key,value in fields.items():
                             if key=='parent_event_ids':

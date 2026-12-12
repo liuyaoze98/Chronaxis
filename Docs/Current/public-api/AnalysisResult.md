@@ -33,7 +33,7 @@ AnalysisResult(spool: chronaxis.results.spool.ResultSpool, metadata: chronaxis.r
 ```
 
 
-源码：[`src/chronaxis/results/result.py:202`](../../../src/chronaxis/results/result.py#L202)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:202`](../../../src/chronaxis/results/result.py#L202)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-__init__"></a>
 ### `AnalysisResult.__init__`
@@ -56,13 +56,13 @@ AnalysisResult.__init__(spool: ResultSpool, metadata: RunMetadata, table_format:
 
 #### 返回说明
 
-None；初始化实例状态。
+不返回值。结果对象由AnalysisRunner.run创建并返回，使用时一般不需要自己构造。
 
 #### 异常说明
 
 传入模型/表格式错误时拒绝构造；预算、暂存或内部清单写入失败可抛AnalysisError并保留cause。构造失败且仍有资源待关时，异常analysis_result_cleanup_owner提供close重试入口。一般调用者应取得AnalysisRunner.run返回的对象，避免自行接管spool。
 
-源码：[`src/chronaxis/results/result.py:212`](../../../src/chronaxis/results/result.py#L212)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:212`](../../../src/chronaxis/results/result.py#L212)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-run_manifest"></a>
 ### `AnalysisResult.run_manifest`
@@ -84,7 +84,7 @@ AnalysisResult.run_manifest: dict
 
 #### 返回说明
 
-独立小型dict。
+当前运行状态的字典副本：分析状态、运行信息、各结果表的行数和资源占用等；不含write写出的文件列表。每次调用得到新的副本，修改它不影响结果对象；结果关闭后仍可调用。
 
 #### 异常说明
 
@@ -92,7 +92,7 @@ AnalysisResult.run_manifest: dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/result.py:334`](../../../src/chronaxis/results/result.py#L334)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:334`](../../../src/chronaxis/results/result.py#L334)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-iter_events"></a>
 ### `AnalysisResult.iter_events`
@@ -112,7 +112,7 @@ AnalysisResult.iter_events() -> Iterator[SummaryEventRow]
 
 #### 返回说明
 
-可关闭迭代器，逐行产生SummaryEventRow；使用try/finally关闭游标；外层AnalysisResult可用with管理，游标本身不支持with。
+逐行给出事件（SummaryEventRow）的迭代器，不会一次把全部行读进内存。没读完就停止时，调用迭代器的close()释放它，可以写在try/finally里；迭代器本身不能用于with语句，with管理的是外层的AnalysisResult。
 
 #### 异常说明
 
@@ -120,7 +120,7 @@ ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取
 
 返回类型：Iterator[[SummaryEventRow](../reference/chronaxis.results.summary.md#api-SummaryEventRow)]。
 
-源码：[`src/chronaxis/results/result.py:359`](../../../src/chronaxis/results/result.py#L359)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:359`](../../../src/chronaxis/results/result.py#L359)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-iter_sequences"></a>
 ### `AnalysisResult.iter_sequences`
@@ -140,7 +140,7 @@ AnalysisResult.iter_sequences() -> Iterator[SummarySequenceRow]
 
 #### 返回说明
 
-可关闭迭代器，逐行产生SummarySequenceRow；使用try/finally关闭游标；外层AnalysisResult可用with管理，游标本身不支持with。
+逐行给出请求与响应配对结果（SummarySequenceRow）的迭代器；没有配置sequences时为空。没读完就停止时，调用迭代器的close()释放它，可以写在try/finally里；迭代器本身不能用于with语句，with管理的是外层的AnalysisResult。
 
 #### 异常说明
 
@@ -148,7 +148,7 @@ ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取
 
 返回类型：Iterator[[SummarySequenceRow](../reference/chronaxis.results.summary.md#api-SummarySequenceRow)]。
 
-源码：[`src/chronaxis/results/result.py:367`](../../../src/chronaxis/results/result.py#L367)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:367`](../../../src/chronaxis/results/result.py#L367)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-iter_segments"></a>
 ### `AnalysisResult.iter_segments`
@@ -168,7 +168,7 @@ AnalysisResult.iter_segments() -> Iterator[SummarySegmentRow]
 
 #### 返回说明
 
-可关闭迭代器，逐行产生SummarySegmentRow；使用try/finally关闭游标；外层AnalysisResult可用with管理，游标本身不支持with。
+逐行给出窗口片段（SummarySegmentRow）的迭代器，每行带它所属的全部事件编号。没读完就停止时，调用迭代器的close()释放它，可以写在try/finally里；迭代器本身不能用于with语句，with管理的是外层的AnalysisResult。
 
 #### 异常说明
 
@@ -176,7 +176,7 @@ ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取
 
 返回类型：Iterator[[SummarySegmentRow](../reference/chronaxis.results.summary.md#api-SummarySegmentRow)]。
 
-源码：[`src/chronaxis/results/result.py:375`](../../../src/chronaxis/results/result.py#L375)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:375`](../../../src/chronaxis/results/result.py#L375)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-iter_calculations"></a>
 ### `AnalysisResult.iter_calculations`
@@ -196,7 +196,7 @@ AnalysisResult.iter_calculations() -> Iterator[SummaryCalculationRow]
 
 #### 返回说明
 
-可关闭迭代器，逐行产生SummaryCalculationRow；相关时间计算设置minimum_coverage大于0时产生带coverage_status的SummaryCoverageCalculationRow。用try/finally关闭游标，不能对游标使用with。
+逐行给出计算结果（SummaryCalculationRow）的迭代器。某项时间计算设置了大于0的minimum_coverage时，这一项的行是多了coverage_status的SummaryCoverageCalculationRow。没读完就停止时，调用迭代器的close()释放它；迭代器本身不能用于with语句。
 
 #### 异常说明
 
@@ -204,7 +204,7 @@ ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取
 
 返回类型：Iterator[[SummaryCalculationRow](../reference/chronaxis.results.summary.md#api-SummaryCalculationRow)]。
 
-源码：[`src/chronaxis/results/result.py:383`](../../../src/chronaxis/results/result.py#L383)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:383`](../../../src/chronaxis/results/result.py#L383)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-iter_contributions"></a>
 ### `AnalysisResult.iter_contributions`
@@ -224,7 +224,7 @@ AnalysisResult.iter_contributions() -> Iterator[SummaryContributionRow]
 
 #### 返回说明
 
-独立有预算游标；逐行返回SummaryContributionRow。
+逐行给出逐报文计算贡献（SummaryContributionRow）的迭代器，被跳过的报文也有一行并写明原因。只有outputs.contributions设为full且配置了message_calculations时才生成这些行；否则调用时报ContributionsUnavailableError。
 
 #### 异常说明
 
@@ -232,7 +232,7 @@ ContributionsUnavailableError：outputs.contributions没有请求full，需要�
 
 返回类型：Iterator[[SummaryContributionRow](../reference/chronaxis.results.summary.md#api-SummaryContributionRow)]。
 
-源码：[`src/chronaxis/results/result.py:392`](../../../src/chronaxis/results/result.py#L392)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:392`](../../../src/chronaxis/results/result.py#L392)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-iter_aggregations"></a>
 ### `AnalysisResult.iter_aggregations`
@@ -252,15 +252,15 @@ AnalysisResult.iter_aggregations() -> Iterator['SummaryAggregationRow']
 
 #### 返回说明
 
-可关闭的独立迭代器，逐行给出 SummaryAggregationRow。未配置聚合时为空。读取中止可关闭迭代器或所属结果。
+逐行给出结果汇总（SummaryAggregationRow）的迭代器，每组一行；没有配置aggregations时为空。没读完就停止时，关闭迭代器或所属的结果对象。
 
 #### 异常说明
 
 ResultClosedError 表示所属结果已关闭或正在清理。预算不足、暂存读取失败及行格式损坏可分别引发 BudgetExceededError、OSError 和 ResultFormatError。
 
-返回类型：Iterator['[SummaryAggregationRow](../reference/chronaxis.results.aggregation_row.md#api-SummaryAggregationRow)']。
+返回类型：Iterator[[SummaryAggregationRow](../reference/chronaxis.results.aggregation_row.md#api-SummaryAggregationRow)]。
 
-源码：[`src/chronaxis/results/result.py:404`](../../../src/chronaxis/results/result.py#L404)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:404`](../../../src/chronaxis/results/result.py#L404)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-iter_selections"></a>
 ### `AnalysisResult.iter_selections`
@@ -280,7 +280,7 @@ AnalysisResult.iter_selections() -> Iterator[SummarySelectionRow]
 
 #### 返回说明
 
-有预算游标，未请求为空。
+逐行给出select计算选中的样本（SummarySelectionRow）的迭代器；没有配置select计算时为空。
 
 #### 异常说明
 
@@ -288,7 +288,7 @@ ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取
 
 返回类型：Iterator[[SummarySelectionRow](../reference/chronaxis.results.summary.md#api-SummarySelectionRow)]。
 
-源码：[`src/chronaxis/results/result.py:408`](../../../src/chronaxis/results/result.py#L408)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:408`](../../../src/chronaxis/results/result.py#L408)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-iter_input_trace"></a>
 ### `AnalysisResult.iter_input_trace`
@@ -308,7 +308,7 @@ AnalysisResult.iter_input_trace() -> Iterator[SummaryInputRow]
 
 #### 返回说明
 
-逐行产生SummaryInputRow的可关闭游标。
+逐行给出输入追溯记录（SummaryInputRow）的迭代器，每行是本次分析用到的一条输入记录。只有设置了diagnostics.trace时才生成；否则调用时报AnalysisError。没读完就停止时，调用迭代器的close()释放它。
 
 #### 异常说明
 
@@ -316,7 +316,7 @@ ResultClosedError：结果已关闭。AnalysisError：本次未生成输入追�
 
 返回类型：Iterator[[SummaryInputRow](../reference/chronaxis.results.summary.md#api-SummaryInputRow)]。
 
-源码：[`src/chronaxis/results/result.py:413`](../../../src/chronaxis/results/result.py#L413)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:413`](../../../src/chronaxis/results/result.py#L413)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-contributions_available"></a>
 ### `AnalysisResult.contributions_available`
@@ -338,7 +338,7 @@ AnalysisResult.contributions_available: bool
 
 #### 返回说明
 
-bool；默认未配置逐消息指标仍允许原空游标。
+True表示可以用iter_contributions读取逐报文贡献，即本次配置了message_calculations且outputs.contributions为full。False表示本次没有生成这些明细，iter_contributions会报错。结果关闭后仍可读取这个属性。
 
 #### 异常说明
 
@@ -346,7 +346,7 @@ bool；默认未配置逐消息指标仍允许原空游标。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/results/result.py:423`](../../../src/chronaxis/results/result.py#L423)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:423`](../../../src/chronaxis/results/result.py#L423)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-write"></a>
 ### `AnalysisResult.write`
@@ -365,7 +365,7 @@ AnalysisResult.write(output_dir: str | Path) -> OutputManifest
 
 #### 返回说明
 
-安装成功后的OutputManifest。
+写出完成后的输出清单（OutputManifest），包括运行编号、输出目录、运行清单文件路径、本次写出的结果文件和各表行数。
 
 #### 异常说明
 
@@ -373,11 +373,11 @@ ResultClosedError：结果已关闭或正在关闭。AnalysisError：输出不�
 
 #### 副作用说明
 
-发布带时间后缀的结果文件，完成清单最后发布。失败只清理本次文件；retain_work控制临时现场保留。断电或强制结束遗留的无清单文件不表示完成。
+在output_dir里写出本次的结果表和运行清单，文件名带同一个时间后缀，运行清单最后写出；目录里已有的文件不会被覆盖。写出失败时只删除本次写了一半的文件；设置了diagnostics.retain_work时保留临时文件供排查。写出过程中断电或进程被强制结束时，目录里可能留下没有对应运行清单的结果文件，它们不代表写出完成。
 
 返回类型：[OutputManifest](OutputManifest.md#api-OutputManifest)。
 
-源码：[`src/chronaxis/results/result.py:546`](../../../src/chronaxis/results/result.py#L546)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:549`](../../../src/chronaxis/results/result.py#L549)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-close"></a>
 ### `AnalysisResult.close`
@@ -397,7 +397,7 @@ AnalysisResult.close() -> None
 
 #### 返回说明
 
-None。可重复调用；失败后仍可重试未完成的清理。
+不返回值。可以重复调用；清理没有完成时（例如文件仍被占用），稍后再调用close会继续清理。
 
 #### 异常说明
 
@@ -405,7 +405,7 @@ None。可重复调用；失败后仍可重试未完成的清理。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/result.py:706`](../../../src/chronaxis/results/result.py#L706)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:709`](../../../src/chronaxis/results/result.py#L709)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-__enter__"></a>
 ### `AnalysisResult.__enter__`
@@ -425,15 +425,15 @@ AnalysisResult.__enter__() -> 'AnalysisResult'
 
 #### 返回说明
 
-返回当前对象本身。后续迭代或with语句使用的仍是同一个对象。
+结果对象本身；with语句里as后面的变量就是这个对象。
 
 #### 异常说明
 
 ResultClosedError为已关闭。
 
-返回类型：'[AnalysisResult](AnalysisResult.md#api-AnalysisResult)'。
+返回类型：[AnalysisResult](AnalysisResult.md#api-AnalysisResult)。
 
-源码：[`src/chronaxis/results/result.py:757`](../../../src/chronaxis/results/result.py#L757)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:760`](../../../src/chronaxis/results/result.py#L760)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-AnalysisResult-__exit__"></a>
 ### `AnalysisResult.__exit__`
@@ -454,10 +454,10 @@ AnalysisResult.__exit__(exc_type, exc_value, traceback)
 
 #### 返回说明
 
-False，异常会继续传给调用者。
+False：with块里发生的异常照常抛给调用者，不会被吞掉。退出with时会关闭结果对象。
 
 #### 异常说明
 
 正常离开with时close失败会传播关闭错误；with内已有业务异常时保留该异常，并将清理问题附到__notes__。清理仍未完成时，原异常上的analysis_result_cleanup_owner保留本结果供close重试；不能假定每个异常都有该属性。
 
-源码：[`src/chronaxis/results/result.py:765`](../../../src/chronaxis/results/result.py#L765)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/result.py:768`](../../../src/chronaxis/results/result.py#L768)（行号对应 Chronaxis 0.4.0 源码）。

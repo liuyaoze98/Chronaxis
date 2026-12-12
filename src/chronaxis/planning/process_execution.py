@@ -18,8 +18,9 @@ def process_execution_errors(plan):
     merged = False
     for source in plan.sources:
         merge = getattr(source.config, 'file_merge', 'concatenate')
-        if merge not in ('concatenate', 'time_order'):
-            errors.append(source.name + '的file_merge需要concatenate或time_order')
+        # auto在运行开始时才按文件头选定；选中time_order时由运行前的选择步骤核对同样的条件。
+        if merge not in ('auto', 'concatenate', 'time_order'):
+            errors.append(source.name + '的file_merge需要auto、concatenate或time_order')
         merged |= merge == 'time_order'
     if (count > 1 or merged) and (len(plan.sources) != 1 or plan.sources[0].source_type not in ('can_blf', 'can_asc', 'asc_or_blf')):
         errors.append('文件并行读取或时间归并当前需要一个ASC/BLF来源；其他来源或多个来源请使用process_count: 1及默认文件接续')

@@ -26,23 +26,22 @@ convert_time(value: int | float | str | Decimal, unit: str) -> TimeConversion
 
 ### 返回说明
 
-TimeConversion: 整数纳秒、输入表示与单位，以及是否发生纳秒舍入和
-    是否受已有浮点精度限制的诊断。
+换算结果（TimeConversion）：整数纳秒值、原输入与单位，以及两项提示——是否为凑成整纳秒做了舍入，输入的浮点数本身是否已经不够精确。
 
 ### 异常说明
 
 TypeError或ValueError: 输入类型、文本语法、有效数字长度或单位不合法。
-    TimeOverflowError: 舍入后的结果超出int64范围。
+
+TimeOverflowError: 舍入后的结果超出int64范围。
 
 ### 处理流程说明
 
-分离符号、系数和指数，在整数域缩放或求商余数，再舍入到整纳秒。
-    极大正指数提前拒绝；极大负指数直接判定舍为0，避免无界分配。
+分离符号、系数和指数，在整数域缩放或求商余数，再舍入到整纳秒。极大正指数提前拒绝；极大负指数直接判定舍为0，避免无界分配。
 
 ### 副作用说明
 
-无，不修改输入、Decimal上下文或时间基准。
+无。不修改输入，也不改变Decimal的全局设置或任何时间基准。
 
 返回类型：[TimeConversion](TimeConversion.md#api-TimeConversion)。
 
-源码：[`src/chronaxis/timebase/conversion.py:149`](../../../src/chronaxis/timebase/conversion.py#L149)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:149`](../../../src/chronaxis/timebase/conversion.py#L149)（行号对应 Chronaxis 0.4.0 源码）。

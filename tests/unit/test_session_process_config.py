@@ -35,7 +35,8 @@ class SessionProcessConfigTests(unittest.TestCase):
         raw=config()
         plan=AnalysisPlan.from_dict(raw)
         self.assertEqual(plan.execution.process_count,1)
-        self.assertEqual(plan.sources[0].config.file_merge,'concatenate')
+        # FIX-RIGID-01/B：默认auto，运行开始时按文件头决定。
+        self.assertEqual(plan.sources[0].config.file_merge,'auto')
         raw['execution']=dict(process_count=8)
         raw['sources'][0]['file_merge']='time_order'
         plan=AnalysisPlan.from_dict(raw)
@@ -68,9 +69,9 @@ class SessionProcessConfigTests(unittest.TestCase):
         facts=runner.explain(plan,process_count=4).source_execution[0]
         self.assertEqual(facts['file_count'],2)
         self.assertEqual(facts['read_process_limit'],2)
-        self.assertEqual(facts['file_merge'],'concatenate')
+        self.assertEqual(facts['file_merge'],'auto')
         self.assertEqual(plan.execution.process_count,2)
-        self.assertEqual(plan.sources[0].config.file_merge,'concatenate')
+        self.assertEqual(plan.sources[0].config.file_merge,'auto')
         self.assertEqual(raw,saved)
         # 1进程覆盖恢复原串行支持范围，不被配置中的2进程残留限制。
         self.assertTrue(runner.validate(plan,process_count=1).execution_ready)

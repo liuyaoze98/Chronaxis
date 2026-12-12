@@ -13,6 +13,7 @@
 |---|---|
 |[`seconds`](#api-seconds)|精确转换纳秒，不产生第二套时间值。|
 |[`quality_text`](#api-quality_text)|翻译已设置质量位，0不声称数据绝对正确。|
+|[`percent_text`](#api-percent_text)|把0—1比例写成百分数文字。|
 |[`explanation`](#api-explanation)|合并一项结果的必要原因和质量，不把普通ok当作诊断。|
 |[`outcome_messages`](#api-outcome_messages)|解释同次分析的轻量概况，不额外寻找未知区间。|
 
@@ -39,7 +40,7 @@ seconds(value)
 
 TypeError为非整数输入；不接受bool或浮点纳秒。
 
-源码：[`src/chronaxis/results/readable_format.py:38`](../../../src/chronaxis/results/readable_format.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/readable_format.py:38`](../../../src/chronaxis/results/readable_format.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-quality_text"></a>
 ## `quality_text`
@@ -64,7 +65,32 @@ quality_text(value)
 
 类型错误传播；未知位明确保留提示，不能静默丢失。
 
-源码：[`src/chronaxis/results/readable_format.py:54`](../../../src/chronaxis/results/readable_format.py#L54)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/readable_format.py:54`](../../../src/chronaxis/results/readable_format.py#L54)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-percent_text"></a>
+## `percent_text`
+
+把0—1比例写成百分数文字。
+
+```python
+percent_text(ratio)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`ratio`|float|是|无|位置或关键字。0—1的比例；写成百分数并向下截到两位小数。|
+
+### 返回说明
+
+如“99.93%”，向下截到两位小数。
+
+### 异常说明
+
+无。
+
+源码：[`src/chronaxis/results/readable_format.py:67`](../../../src/chronaxis/results/readable_format.py#L67)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-explanation"></a>
 ## `explanation`
@@ -89,7 +115,7 @@ explanation(row)
 
 缺失字段错误传播。
 
-源码：[`src/chronaxis/results/readable_format.py:67`](../../../src/chronaxis/results/readable_format.py#L67)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/readable_format.py:73`](../../../src/chronaxis/results/readable_format.py#L73)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-outcome_messages"></a>
 ## `outcome_messages`
@@ -114,4 +140,4 @@ outcome_messages(outcome)
 
 无；有未知与已有完整事件可以同时出现。
 
-源码：[`src/chronaxis/results/readable_format.py:79`](../../../src/chronaxis/results/readable_format.py#L79)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/readable_format.py:88`](../../../src/chronaxis/results/readable_format.py#L88)（行号对应 Chronaxis 0.4.0 源码）。

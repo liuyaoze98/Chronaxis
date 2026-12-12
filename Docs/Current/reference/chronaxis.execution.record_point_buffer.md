@@ -4,6 +4,8 @@
 
 积分和时间统计沿用同一同一时刻/递增/条件门槛，具体owner负责预付缓冲费用并实现_flush。
 该内部基类不能独立构造使用；没有独立预算或第二份输入缓冲。
+按列入口consume_columns（PERF-COL-01阶段B）一次接收一批驱动点的数组：通用的检查和“接上留下的左端点”
+在这里做，各区间怎样累计由具体owner的_accept_columns实现；owner用accepts_columns声明自己是否支持。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
@@ -19,6 +21,8 @@
 |[`RecordPointBuffer._require_open`](#api-RecordPointBuffer-_require_open)|失败/清理/关闭后拒绝读取与推进。|
 |[`RecordPointBuffer.consume`](#api-RecordPointBuffer-consume)|接收已按所选驱动求值的有限点，不先截掉窗口两侧记录。|
 |[`RecordPointBuffer._append_validated`](#api-RecordPointBuffer-_append_validated)|内部可信入口：追加一个无条件驱动点，等价于consume(((time, value, deadline),))。|
+|[`RecordPointBuffer._row_columns`](#api-RecordPointBuffer-_row_columns)|把缓冲区里的一个标量和它的截止拆成按列入口使用的五项。|
+|[`RecordPointBuffer.consume_columns`](#api-RecordPointBuffer-consume_columns)|按列接收一批驱动点；累计结果与把同样的点依次交给consume相同（PERF-COL-01阶段B）。|
 |[`RecordPointBuffer.expire_at`](#api-RecordPointBuffer-expire_at)|依赖中途失效时截断最后待结算驱动点，不新增驱动点或补计周期。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -26,6 +30,7 @@
 ```python
 from ..core.numeric import ScalarValue
 from ..core.types import SignalDType as D
+from ..results.budget import _reserve_owned_ram, _release_owned_ram
 from ..results.errors import ResultClosedError
 from ..timebase.conversion import require_int64_ns
 ```
@@ -41,8 +46,13 @@ from ..timebase.conversion import require_int64_ns
 class RecordPointBuffer
 ```
 
+### 属性与数据字段
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:13`](../../../src/chronaxis/execution/record_point_buffer.py#L13)（行号对应 Chronaxis 0.3.0 源码）。
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`accepts_columns`|类属性|类成员，不作为构造参数填写|False|子类支持按列入口时用同名属性覆盖；默认不支持，调用方须走consume。|
+
+源码：[`src/chronaxis/execution/record_point_buffer.py:18`](../../../src/chronaxis/execution/record_point_buffer.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordPointBuffer-_require_open"></a>
 ### `RecordPointBuffer._require_open`
@@ -68,7 +78,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:16`](../../../src/chronaxis/execution/record_point_buffer.py#L16)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:24`](../../../src/chronaxis/execution/record_point_buffer.py#L24)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordPointBuffer-consume"></a>
 ### `RecordPointBuffer.consume`
@@ -100,7 +110,7 @@ None。
 
 上游处理同一时刻、条件及TTL；无效值必须传入，不能跳过后连接有效值。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:21`](../../../src/chronaxis/execution/record_point_buffer.py#L21)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:29`](../../../src/chronaxis/execution/record_point_buffer.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordPointBuffer-_append_validated"></a>
 ### `RecordPointBuffer._append_validated`
@@ -127,7 +137,63 @@ None。
 
 时间非递增、预算/取消；任何错误后与consume相同地标记失败。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:79`](../../../src/chronaxis/execution/record_point_buffer.py#L79)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:87`](../../../src/chronaxis/execution/record_point_buffer.py#L87)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordPointBuffer-_row_columns"></a>
+### `RecordPointBuffer._row_columns`
+
+把缓冲区里的一个标量和它的截止拆成按列入口使用的五项。
+
+```python
+RecordPointBuffer._row_columns(scalar, deadline)
+```
+
+装饰器：`staticmethod`。
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`scalar`|[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)|是|无|位置或关键字。缓冲区里的一个数值或BOOL标量。|
+|`deadline`|int &#124; None|是|无|位置或关键字。它的截止；没有时为None。|
+
+#### 返回说明
+
+(是否有效, 无效原因位, 取值, 是否有截止, 截止)；无效时取值为0。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/execution/record_point_buffer.py:112`](../../../src/chronaxis/execution/record_point_buffer.py#L112)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordPointBuffer-consume_columns"></a>
+### `RecordPointBuffer.consume_columns`
+
+按列接收一批驱动点；累计结果与把同样的点依次交给consume相同（PERF-COL-01阶段B）。
+
+```python
+RecordPointBuffer.consume_columns(times, value, last, *, condition=None)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`times`|numpy.ndarray|是|无|位置或关键字。本批各点的时间，int64数组，严格递增且晚于已接收的末点。|
+|`value`|tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]|是|无|位置或关键字。数值的五个等长数组(valid, quality, values, has_deadline, deadlines)；截止已并入本批内其后的失效通知。|
+|`last`|tuple|是|无|位置或关键字。本批最后一个点的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止)；它留在缓冲区作下一批的左端点，其截止不含之后的失效通知。|
+|`condition`|tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray] &#124; None|否|None|仅关键字。条件的同形五个数组，values为bool数组；没有条件时为None。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+ResultClosedError为已关闭或已结束；ValueError为本owner不支持按列入口、条件与构造不一致、时间不递增或跨度过大；预算与累计的原错误；任何错误后与consume相同地标记失败。做法：把缓冲区里留下的左端点接在本批之前，交给owner的_accept_columns对相邻两点之间的每个区间按参考核的同一套规则累计；然后只把本批最后一个点留在缓冲区。各项时长是整数相加、数值项按原顺序进入同一个累计状态，所以与逐点分批结算的结果相同。
+
+源码：[`src/chronaxis/execution/record_point_buffer.py:121`](../../../src/chronaxis/execution/record_point_buffer.py#L121)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordPointBuffer-expire_at"></a>
 ### `RecordPointBuffer.expire_at`
@@ -153,4 +219,4 @@ None。
 
 非法/回退时间或对象关闭失败；调用方必须在下一驱动点进入前通知。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:103`](../../../src/chronaxis/execution/record_point_buffer.py#L103)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:192`](../../../src/chronaxis/execution/record_point_buffer.py#L192)（行号对应 Chronaxis 0.4.0 源码）。

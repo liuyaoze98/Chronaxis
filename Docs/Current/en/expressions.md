@@ -3,7 +3,7 @@
 
 Expressions combine previously defined signals, for example `voltage * current` for power or `current > 5` for a condition. Define the input signals first; with DBC inputs, the program can infer their types and units. Write formulas in fields such as `derived.<name>.expr`, `calculations[].expr`, and `rules[].condition`.
 
-The language resembles a restricted subset of Python. A numeric expression produces values; a condition produces true, false, or unknown. An enum mapping such as `7: running` lets you write `mode == "running"`; use a string to compare the label. To compare the retained integer code, use `enum_code(mode) == 7`; a numeric state signal can use `state == 7` directly. See [integer states and enum codes](#enum-code) for the code requirements.
+The language resembles a restricted subset of Python. A numeric expression produces values; a condition produces true, false, or unknown. An enum mapping such as `7: running` lets you write `mode == "running"`; use a string to compare the label. A state signal with a value table accepts either the code or the text: `mode == 7` and `mode == "running"` give the same result without changing the type, and the text must match the value table exactly; see [state codes and state text](signals.md#signal-state-text). When two codes share one text, use `enum_code(mode) == 7` to tell them apart; see [integer states and enum codes](#enum-code) for the code requirements.
 
 <a id="完整最小例与扩展例"></a>
 ## Complete minimal and extended examples
@@ -108,7 +108,7 @@ Derived signals have no independent `dtype` or `valid_for`: their types and vali
 | `5`, `-2`, `0x1`, `0b1` | Integer literals. Values used in arithmetic must fit the applicable int64 or uint64 range. |
 | `0.5`, `1e3` | Finite floating-point literals; `1e309` is invalid. |
 | `True`, `False` | Boolean literals, with this capitalization. |
-| `"charge"`, `'charge'` | Declared enum labels, used in equality or inequality comparisons. They are not general string operands. |
+| `"charge"`, `'charge'` | State text, compared for equality or inequality with a signal that has a value table; it must match the value table exactly. It is not a general string operand. |
 | `voltage`, `current` | Case-sensitive names of defined signals. |
 | `(voltage * current)` | Grouping; parentheses do not convert the type. |
 
@@ -147,7 +147,7 @@ With the same `x = 6.0` and `y = 2.0`:
 | `>` | `x > y` | True | Greater than |
 | `>=` | `x >= 6` | True | Greater than or equal |
 
-Numeric values support all six comparisons. Boolean and enum operands support only `==` and `!=`; enum comparisons must use the same enum domain. Chained comparisons such as `0 <= x < 10` combine the comparisons with `and`. A single `=` is invalid, as is an undeclared enum label.
+Numeric values support all six comparisons. Boolean and state operands support only `==` and `!=`; state text must match the value table exactly, and text such as `'Charge'` or `'charge '` that differs from the table is rejected with the table's spelling. Chained comparisons such as `0 <= x < 10` combine the comparisons with `and`. A single `=` is invalid, as is an undeclared enum label.
 
 <a id="布尔组合与未知状态"></a>
 <a id="逻辑-and-or-not"></a>
@@ -211,7 +211,7 @@ For example, `where(enabled, power, missing_name)` fails validation even if enab
 
 ### Integer flags, enum codes and casts (version 4)
 
-Use these expressions in `derived.<name>.expr`, `rules[].condition` or `calculations[].expr`. For a state declared as `int64` or `uint64`, `state == 0x1` works directly without an enum mapping. With an `enum`, `mode == "charge"` compares labels; `enum_code(mode) == 0x1` compares the retained integer code instead.
+Use these expressions in `derived.<name>.expr`, `rules[].condition` or `calculations[].expr`. For a state declared as `int64` or `uint64`, `state == 0x1` works directly without an enum mapping. A state signal with a value table also accepts text, for example `state == "charging"`, which is replaced by the matching code when the configuration is checked. With an `enum`, `mode == "charge"` compares labels, and `mode == 0x1` is replaced by that code's label; when the label is also used by another code, write `enum_code(mode) == 0x1`, which compares the retained integer code.
 
 | Function and arguments | Meaning and requirements |
 |---|---|
@@ -307,18 +307,20 @@ Compound names prefer registered W and J, such as W/s for a power rate, 1/W for 
 | Input | Canonical unit |
 |---|---|
 |%, 1|1|
-|mV, V; mA, A; kW, W|V; A; W|
-|Wh, kWh, J; Ah, A*s|J; A*s|
-|ms, us, ns, s|s|
+|mV, kV, V; mA, kA, A; mW, kW, MW, W|V; A; W|
+|Wh, kWh, MWh, kJ, MJ, J; Ah, mAh, A*s|J; A*s|
+|ms, us, ns, min, h, s|s|
 |degC, K; delta_degC, delta_K|K; delta_K|
 |mOhm, kOhm, MOhm, Ohm|Ohm|
 |deg, rad; rpm, rad/s|rad; rad/s|
-|kPa, bar, Pa|Pa|
-|m, N, N*m, Hz|m, N, N*m, Hz|
+|kPa, MPa, bar, Pa|Pa|
+|km, cm, mm, m; km/h, m/s|m; m/s|
+|L, mL|m^3|
+|kN, N; Nm, N*m; Hz|N; N*m; Hz|
 
 ## Types and integer precision
 
-Arithmetic between signals requires compatible types. A `float64` signal and an `int64` signal cannot simply be multiplied; make their input types consistent, or in version 4 use explicit conversions such as `to_float64`, described below. Version 4 unit conversion may also promote integers to float64. Python functions `float()` and `int()` are not supported. A numeric literal, such as integer `2` multiplied by a `float64` signal, is handled as a literal and is allowed.
+Integer and fractional signals can be combined and compared directly; the result is computed as float64. A `float64` current and an `int64` ratio can simply be multiplied, with no conversion first; `minimum`, `maximum`, `clip`, `isclose` and the two branches of `where` behave the same way. Each integer taking part is first checked for exact representation in float64 (every integer with absolute value up to 2^53 qualifies); when it cannot be represented, that point is invalid rather than rounded to a nearby number. The only numeric mix still rejected is arithmetic between an `int64` signal and a `uint64` signal (comparing them is allowed): convert one of them with `to_int64`, `to_uint64` or `to_float64`. Version 4 unit conversion may also promote integers to float64. Python functions `float()` and `int()` are not supported. A numeric literal, such as integer `2` multiplied by a `float64` signal, is handled as a literal and is allowed.
 
 Comparisons between `int64` and `uint64` signals use exact integer comparisons. Comparing a `float64` signal with an integer signal requires consistent input types. A comparison literal can lie outside the signal's range: for example, `9223372036854775808` is greater than every int64 value. An integer literal used in arithmetic must fit the required numeric range.
 

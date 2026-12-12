@@ -39,10 +39,13 @@ def run_prepared(spec: dict, output: str | Path, *, engine: str, database: objec
                     writer = csv.writer(out)
                     writer.writerow(['计算项','结果','单位','状态','说明'])
                     reasons = {'no_target_frames':'没有目标报文','no_target_in_domain':'分析范围内没有目标报文',
-                               'empty_file':'文件无观测数据','no_selected_direction':'有效目标帧均未进入该方向桶'}
+                               'empty_file':'文件无观测数据','no_selected_direction':'有效目标帧均未进入该方向桶',
+                               'invalid_frames_excluded':'已排除无效帧，帧数见运行清单warnings',
+                               'data_gaps':'帧间隔超过有效期的部分未计入，详见运行清单warnings'}
+                    statuses = {'complete': '完整', 'partial': '部分有效'}
                     for row in rows:
                         writer.writerow([row['name'],row['value'],row['unit'],
-                                         '完整' if row['status']=='complete' else '无法确定',
+                                         statuses.get(row['status'], '无法确定'),
                                          reasons.get(row.get('reason'),'')])
                 elif table_format == 'csv':
                     writer = csv.DictWriter(out,fieldnames=['name','value','unit','status','reason'])

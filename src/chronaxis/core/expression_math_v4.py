@@ -55,16 +55,15 @@ def _common_dtype(compiler, args, call):
 
     参数: compiler为v4编译器，args已统一单位，call用于错误定位。
     返回: 逐一适配后的节点tuple；所有节点dtype相同。
-    异常: ValueError为原信号类型冲突、定宽字面量越界或不允许的提升。
+    异常: ValueError为int64与uint64输入冲突、定宽字面量越界或不允许的提升。
     """
-    # 原信号之间若已经不兼容，不能借第三个浮点字面量隐式重写其dtype。
-    fixed_types = {arg.dtype for arg in args if not (arg.constant or arg.typed_constant
-                   or (arg.conversion_promoted and arg.dtype is D.FLOAT64)
-                   or (compiler.message_domain and not arg.aliases and arg.dtype is D.FLOAT64))}
-    if len(fixed_types) > 1:
-        compiler._error(call, '数值函数输入的信号dtype不兼容')
+    # 有float64参与时全部按float64计算（FIX-DTYPE-01）：整数输入逐个精确提升，字面量、换算结果或普通信号都一样。
+    # 没有float64时，非字面量输入须是同一种整数类型；int64与uint64没有共同的精确类型，仍报错。
+    fixed_types = {arg.dtype for arg in args if not (arg.constant or arg.typed_constant)}
     if any(arg.dtype is D.FLOAT64 for arg in args):
         dtype = D.FLOAT64
+    elif len(fixed_types) > 1:
+        compiler._error(call, '数值函数输入的信号dtype不兼容')
     elif fixed_types:
         dtype = next(iter(fixed_types))
     else:

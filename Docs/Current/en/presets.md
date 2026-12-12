@@ -13,8 +13,7 @@ Each preset is an object in the root `presets` list. The table below is relative
 |---|---|---|---|---|
 | `name` | String | Yes | None | Name this preset instance, for example `cmd`. Generated names use it as a prefix, such as `cmd_request`. It must be unique, and its generated names must not collide with existing rules, windows, or calculations. See [naming conventions](configuration.md). |
 | `preset_type` | String | Yes | None | `charge_session`: identify charging periods. `fault_context`: select context around fault onset. `command_response`: match requests and responses. `threshold_excursion`: identify threshold-alarm periods. |
-| `version` | String | No | `"1"` | Preset definition version. Use the string `"1"`, not number `1`. |
-| `parameters` | Object | Yes | None | Business parameters for this preset type, obtained from the analysis requirement or device protocol. Parameters from different types cannot be mixed. |
+| `parameters` | Object | Yes | None | Business parameters for this preset type, obtained from the analysis requirement or device protocol. Parameters from different types cannot be mixed. Presets have no version field; every capability is chosen through optional parameters here. |
 | `role_bindings` | Object | No, except for threshold presets | `{}` | Map each role to an original bound signal's `signals[].name`, for example `request: start_button`. Role requirements still apply. |
 
 Explicit role mappings are recommended. Except for threshold presets, an omitted role is resolved using declarations such as `semantic_id`. Exactly one signal must match. No match or multiple matches is an error; similar signal names are not a selection rule.
@@ -28,7 +27,7 @@ These independent configurations use the included 0–4 s synthetic CAN input an
 
 | Feature | Minimal example | Extended example | Expected result |
 |---|---|---|---|
-| Charging periods | [preset-charge-minimal.yaml](../examples/preset-charge-minimal.yaml): mode 1 from 1–3 s, current 10 A | [preset-charge-energy.yaml](../examples/preset-charge-energy.yaml): adds 400 V, energy, and charge integrals | Activity [1,3); extended energy 8000/3600 Wh and charge 20/3600 Ah. |
+| Charging periods | [preset-charge-minimal.yaml](../examples/preset-charge-minimal.yaml): mode 1 from 1–3 s, current 10 A; no voltage is bound, so only the charge is calculated by default | [preset-charge-energy.yaml](../examples/preset-charge-energy.yaml): adds 400 V, so energy (kWh) is also calculated by default, plus the totals over all charging periods | Activity [1,3); minimal charge 20/3600 Ah; extended also energy 8000/3600000 kWh, with totals equal to this period. |
 | Fault context | [preset-fault-minimal.yaml](../examples/preset-fault-minimal.yaml): alarm rises at 1 s; select 1 s after | [preset-fault-context.yaml](../examples/preset-fault-context.yaml): select 1 s before and 2 s after; allow an initial alarm | Minimal [1,2), extended [0,3). Initial false means enabling `emit_initial` adds no event here. |
 | Request/response | [preset-command-minimal.yaml](../examples/preset-command-minimal.yaml): request at 1 s, response at 2 s, explicit roles | [preset-command-automatic.yaml](../examples/preset-command-automatic.yaml): semantic declarations replace explicit bindings | Both produce one pair with a 1 s delay. |
 | Threshold alarm | [preset-threshold-minimal.yaml](../examples/preset-threshold-minimal.yaml): temperatures 70, 85, 77, 75, 70 at one-second intervals | [preset-threshold-delay.yaml](../examples/preset-threshold-delay.yaml): 500 ms entry and exit waits | Minimal [1,3); extended [1.5,3.5). Both activities last 2 s. |
@@ -86,19 +85,22 @@ signals:                                 # Signals available to presets.
 <a id="先判断充电预设是否符合目标"></a>
 ## Check whether the charging preset matches your objective
 
-Version 1 of `charge_session` has a fixed combination: mode equals a specified integer, current is **strictly greater than** a threshold, and the condition lasts **at least** the specified duration. Once qualified, calculations include the entire interval from condition onset to end. Energy is in Wh; charge is in Ah. Use it when those semantics match your task.
+`charge_session` combines three kinds of condition with "and" into one sustained condition: the state equals one of the given values, the charging current is compared with a threshold, and an extra condition holds. Each kind is optional, but at least one is required. After the conditions hold for `minimum_duration`, a charging period is confirmed; energy (kWh by default) and charge (Ah) are integrated for each period, and the totals over all periods are available. The table shows how common requirements are written. A name containing "charging" is not enough to choose this entry point; first check that these rules match your objective.
 
-| Requirement | Appropriate entry point |
+| Requirement | How to write it |
 |---|---|
-| Specified mode, current > 5 A, duration >= 3 s, output Wh | Charging preset, with verified current direction and measurement location. |
-| Current >= 10 A, including exactly 10 A | [Sustained-condition rule](rules.md) plus [event integral](calculations.md). The preset's `> 10` excludes equality. |
-| Duration strictly > 60 s | Ordinary rule with `minimum_duration: 60s` and `duration_comparison: ">"`; do not approximate with 60.1 s. |
-| Output kWh directly, or combine several custom state conditions | Ordinary rule retaining the complete condition, plus an integral with `unit: kWh`. |
+| Specified state, current > 5 A, duration >= 3 s | `mode_value: 1`, `current_min: 5`, `minimum_duration: 3s`; also declare the verified current direction and measurement location. |
+| Current >= 10 A, including exactly 10 A | Add `current_comparison: ">="`. The default `>` excludes exactly 10 A. |
+| Duration strictly > 60 s | `minimum_duration: 60s` and `duration_comparison: ">"`. Do not approximate with 60.1 s. |
+| Several states mean charging, or states given as text | `mode_value: [2, 3]`; the DBC value-table text also works, for example `mode_value: 充电中`. The text must match the value table exactly; see [state codes and state text](signals.md#signal-state-text). |
+| Another condition must also hold, such as an AC connection | `extra_condition: connection == 1`, written like a rule condition. |
+| Current is negative while charging (positive while discharging) | Give the current signal `sign_convention: negative_is_charge`; the preset negates it internally and the results remain positive charged quantities. |
+| Energy in Wh or J | `energy_unit: Wh` or `energy_unit: J`; kWh when omitted. |
 | Integrate an explicit voltage × current formula with no direction/location requirement | Ordinary integral; it needs no extra semantic declarations merely to fit a preset. |
 
-In the [energy example](../examples/preset-charge-energy.yaml), mode is 1, current 10 A, and voltage 400 V during 1–3 s. Preset threshold 5 A and ordinary condition `mode == 1 and current > 5` both select [1,3): 400 × 10 × 2 = 8000 J = 2.222222… Wh. With threshold 10 A, the preset finds no qualifying interval, while ordinary `current >= 10` still selects it and can output 0.002222222… kWh. Those numbers have different units.
+In the [energy example](../examples/preset-charge-energy.yaml), mode is 1, current 10 A, and voltage 400 V during 1–3 s. Threshold 5 A selects [1,3), and the energy is 400 × 10 × 2 = 8000 J = 0.002222… kWh. With threshold 10 A, the default `>` finds no qualifying interval; with `current_comparison: ">="` the period is selected again.
 
-Ordinary rules referenced by a calculation must state `selection_origin`: `onset` includes the qualifying wait, and `confirmed` starts at confirmation instead. Rules generated by this preset are fixed to `onset`; you do not set it. Choose a coverage requirement from the actual task; charging analysis does not automatically imply a 95% threshold.
+Each period starts at `onset` by default, that is, when the conditions first hold, including the part before the duration is reached; `selection_origin: confirmed` starts at confirmation instead. Choose a coverage requirement from the actual task; charging analysis does not automatically imply a 95% threshold.
 
 <a id="充电时段charge_sessionparameters"></a>
 <a id="充电时段-charge_session-parameters"></a>
@@ -109,28 +111,25 @@ Ordinary rules referenced by a calculation must state `selection_origin`: `onset
 
 [Complete example](#preset-charge-example).
 
-`charge_session` is a `preset_type` value, not an additional parent key. These fields belong inside `presets[].parameters`.
+`charge_session` is a `preset_type` value, not an additional parent key. These fields belong inside `presets[].parameters`. All may be omitted, but at least one charging condition is required (state, current threshold or extra condition).
 
-| Field | Type | Required | Default | Meaning |
+| Field | Type | Required | Default | Values and purpose |
 |---|---|---|---|---|
-| `mode_value` | Integer | Yes | None | Device mode code considered charging. It must fit the bound mode signal's integer type and valid range. Obtain it from the device's state-code definitions. |
-| `current_min` | Number | Yes | None | Threshold in A; negative values are allowed. Current must be strictly greater, so exactly 5 A does not satisfy a threshold of 5. |
-| `minimum_duration` | Duration string | Yes | None | Nonnegative continuous duration for matching mode and current. `3s` confirms after three seconds, but the selected activity begins at the original onset. |
-| `compute_energy` | Boolean | No | `false` | True generates voltage × current power and an energy integral in Wh, requiring the voltage role. False generates neither. |
-| `compute_charge` | Boolean | No | `false` | True generates the current integral in Ah. Independent of `compute_energy`; either or both can be enabled. |
+| `mode_value` | Integer, text or list | No | State not checked | States that mean charging: one value or a list, any one of which matches, for example `1` or `[2, 3]`. Write integer state codes or text from the DBC value table, for example `充电中`; `2` is a state code and the quoted `"2"` is text, which differ when the table's codes and texts disagree; see [quotes](signals.md#signal-state-text). Text must match the value table **exactly**, including letter case, spaces, full-width or half-width characters and punctuation; otherwise checking the configuration fails and shows the value-table spelling. If given, bind `mode` in `role_bindings`; if `mode` is bound, give this field. |
+| `current_min` | Number | No | Current not checked | Charging current threshold in A, compared with the current taken as positive while charging (a charging-negative signal is negated first). |
+| `current_comparison` | String | No | `">"` | How the current is compared: `">"` strictly greater, `">="` including the threshold itself. Requires `current_min`. |
+| `extra_condition` | Expression string | No | None | An extra condition that must also hold, for example `connection == 1` for an AC connection. Written like `rules.condition`; it may only reference defined signals or derived names. |
+| `minimum_duration` | Duration string | No | `"0s"` | How long the conditions must hold before a charging period is confirmed, for example `"3s"`. |
+| `duration_comparison` | String | No | `">="` | How the duration is compared with `minimum_duration`: `">="` confirmed on reaching it, `">"` must exceed it. |
+| `selection_origin` | String | No | `"onset"` | Where each period starts for the calculations: `"onset"` from the moment the conditions first hold, `"confirmed"` from the moment the duration is confirmed. |
+| `energy_unit` | String | No | `"kWh"` | Energy output unit: `"kWh"`, `"Wh"` or `"J"`. The charge is always in Ah. |
+| `compute_energy` | Boolean | No | `true` when the voltage role is bound | Whether to calculate charging energy (voltage × charging current integrated over time). |
+| `compute_charge` | Boolean | No | `true` | Whether to calculate the charge (charging current integrated over time, in Ah). When both are false, only the charging periods are found. |
+| `session_total` | Boolean | No | `false` | Whether to also give the sum of energy and charge over all charging periods, in the aggregation table; the totals include partial periods. Without `dataset.domain` the first and last observed times of the input are the statistics range: the total is complete when every period in that range is complete and the charging condition was always known, and "population incomplete" when a period is partial or the condition was ever unknown. The value is the sum of all periods found. |
 | `minimum_coverage` | Number | No | `0` | Inclusive range 0–1. For example, 0.9 requires 90% coverage. Any required coverage below the threshold marks `coverage_status` as `indeterminate`; this does not itself discard a computed value. See [coverage](calculations.md). |
 | `partial_policy` | String | No | Inherits `execution.partial_policy` | `report` keeps computable portions and marks incomplete data; `strict` returns null if required time is missing. Applies to the generated energy/charge calculations. See [examples](execution.md). |
 
-For instance name `charge`:
-
-| `compute_energy` | `compute_charge` | Generated nodes |
-|---|---|---|
-| false | false | `charge_activity` only. |
-| true | false | Also `charge_power` and `charge_energy` in Wh. |
-| false | true | Also `charge_charge` in Ah. |
-| true | true | Activity, power, energy, and charge. |
-
-A different instance name changes the generated prefix.
+For a preset named `"charge"`, the preset generates the rule `charge_activity`; with the charging-negative convention also `charge_charge_current` (the negated charging current); for energy `charge_power` and `charge_energy`; for the charge `charge_charge`; and with `session_total: true` the aggregations `charge_energy_total` and `charge_charge_total`. A different instance name changes the generated prefix.
 
 <a id="故障前后数据fault_contextparameters"></a>
 <a id="故障前后数据-fault_context-parameters"></a>
@@ -146,8 +145,12 @@ These fields belong inside `presets[].parameters`, with `preset_type: fault_cont
 | `pre` | Nonnegative duration string | No | `0s` | Context before fault onset. A fault at 10 s with `2s` begins selection at 8 s. |
 | `post` | Nonnegative duration string | No | `0s` | Context after fault onset. At least one of pre/post must be positive. `3s` in the example selects up to, but not including, 13 s. |
 | `emit_initial` | Boolean | No | `false` | False does not treat an initially active alarm as a new fault. True emits an initial fault point and its context window. |
+| `alarm_condition` | Expression string | When given, do not bind the alarm role | None (use the alarm role) | Alarm condition, written like a [rule condition](rules.md); it may reference only defined signals or derived names. Each change from false to true counts as one fault. |
 
 The preset generates `<name>_alarm` as a rising-edge rule and `<name>_context` as a window. Windows from neighboring faults remain separate and are not automatically merged.
+
+<a id="preset-fault-condition"></a>
+**Detect faults with a condition.** The alarm role takes only a Boolean signal, so a DBC fault bit needs `dtype: bool` and `choices`. To use fault levels or fault codes, write `alarm_condition` in parameters instead of the alarm role (write only one of the two). For `fault_level >= 2`, a rise from 1 to 2 or from 0 straight to 3 counts once; changes between 2 and 3 do not count again; after falling below 2, the next rise to 2 or more counts again.
 
 <a id="请求与响应command_responseparameters"></a>
 <a id="请求与响应-command_response-parameters"></a>
@@ -164,8 +167,13 @@ These fields belong inside `presets[].parameters`, with `preset_type: command_re
 | `max_delay` | Duration string | Yes | None | Latest allowed response, not less than `min_delay`. A response exactly at the deadline succeeds. |
 | `emit_initial` | Boolean | No | `false` | True permits an initial point independently for initially true request and response signals; false permits neither. |
 | `max_pending` | Positive integer | No | `65536` | Maximum simultaneous pending requests. Exceeding it raises an error rather than dropping the oldest request. Choose it from expected concurrency and resource budgets. |
+| `request_condition` | Expression string | When given, do not bind the request role | None (use the request role) | Request condition, written like a rule condition. Each change from false to true counts as one request, for example `gear_request == 3`. |
+| `response_condition` | Expression string | When given, do not bind the response role | None (use the response role) | Response condition, for example `gear_actual == 3`. One side may use a condition while the other keeps a Boolean signal. |
 
 Generated nodes are `<name>_request`, `<name>_response`, and `<name>_pair`. See [sequences](sequences.md) for queuing, missing data, and timeout behavior.
+
+<a id="preset-command-condition"></a>
+**Detect requests and responses with conditions.** The request and response roles take only Boolean signals; for numbers such as the requested and actual gears, write request_condition and response_condition instead of the roles. Example: the requested gear becomes 3 at 1 s and the actual gear at 3 s; with `max_delay: 5s` the pair succeeds with a 2 s delay.
 
 <a id="超阈值时段threshold_excursionparameters"></a>
 <a id="超阈值时段-threshold_excursion-parameters"></a>
@@ -179,12 +187,16 @@ These fields belong inside `presets[].parameters`, with `preset_type: threshold_
 | Field | Type | Required | Default | Meaning |
 |---|---|---|---|---|
 | `unit` | String | No | Bound signal's unit | Threshold unit; it must exactly match the signal unit. Usually omit it for a signal already declared in `degC`. |
-| `enter_threshold` | Number | Yes | None | Enter when the value is at least this threshold. Must be greater than `exit_threshold`, for example 80. |
-| `exit_threshold` | Number | Yes | None | Clear when the value is at most this threshold, for example 75. Between 75 and 80, retain known state. |
+| `enter_threshold` | Number | Yes | None | For alarms above, enter when the value is at least this threshold; it must be greater than `exit_threshold`, for example 80. With `direction: below`, enter when the value is at most this threshold; it must be less than `exit_threshold`. |
+| `exit_threshold` | Number | Yes | None | For alarms above, clear when the value is at most this threshold, for example 75; between 75 and 80, retain known state. For alarms below, clear when the value is at least this threshold. |
 | `enter_delay` | Nonnegative duration string | No | `0s` | Continuous entry-condition wait; zero confirms immediately. |
 | `exit_delay` | Nonnegative duration string | No | `0s` | Continuous exit-condition wait; zero clears immediately. |
+| `direction` | String | No | `above` | `above`: alarm on high values. `below`: enter when the value is at most `enter_threshold` and clear when it is at least `exit_threshold`; `enter_threshold` must be less than `exit_threshold`. |
 
 Numeric thresholds must be finite: NaN and Infinity are invalid. Durations support `ns`, `us`, `ms`, and `s`, such as `200ms`. See [configuration conventions](configuration.md).
+
+<a id="preset-threshold-below"></a>
+**Alarms below a threshold.** For undervoltage, low state of charge or low temperature, write `direction: below`. Example: with voltages of 400, 300, 290, 310, 330, 360, 280 and 400 V at one-second steps, `direction: below`, enter 300 and exit 350 give two periods, [1,5) s and [6,7) s: the voltage reaches 300 at 1 s and 360 at 5 s, then 280 at 6 s and 400 at 7 s.
 
 <a id="preset-role-requirements"></a>
 <a id="各角色的要求"></a>
@@ -194,19 +206,19 @@ Each mapping value is a string containing an existing signal name, such as `curr
 
 | Preset | Role | When required | Signal requirements | `semantic_id` for automatic lookup |
 |---|---|---|---|---|
-| `charge_session` | `mode` | Always | `int64` or `uint64`; unit `"1"` | `battery.mode` |
-| `charge_session` | `current` | Always | `float64`; A; `sign_convention: positive_is_charge`; `measurement_location: pack_terminal` | `battery.current` |
-| `charge_session` | `voltage` | When `compute_energy` is true; an explicitly supplied binding is checked even otherwise | `float64`; V; `measurement_location: pack_terminal` | `battery.voltage` |
-| `fault_context` | `alarm` | Always | `bool`; unit `"1"` | `fault.alarm` |
-| `command_response` | `request` | Always | `bool`; unit `"1"` | `command.request` |
-| `command_response` | `response` | Always | `bool`; unit `"1"` | `command.response` |
+| `charge_session` | `mode` | When `mode_value` is given | `int64`, `uint64` or `enum`; unit not checked | `battery.mode` |
+| `charge_session` | `current` | Always | `float64`; A; `sign_convention` `positive_is_charge` or `negative_is_charge`; `measurement_location: pack_terminal` | `battery.current` |
+| `charge_session` | `voltage` | When energy is calculated (by default whenever voltage is bound); an explicitly supplied binding is checked even otherwise | `float64`; V; `measurement_location: pack_terminal` | `battery.voltage` |
+| `fault_context` | `alarm` | Unless `alarm_condition` is given | `bool`; unit `"1"` | `fault.alarm` |
+| `command_response` | `request` | Unless `request_condition` is given | `bool`; unit `"1"` | `command.request` |
+| `command_response` | `response` | Unless `response_condition` is given | `bool`; unit `"1"` | `command.response` |
 | `threshold_excursion` | `signal` | Explicit mapping required | `int64`, `uint64`, or `float64`; unit equals `parameters.unit` | No automatic lookup |
 
-Automatic lookup also requires `semantic_contract_version: "1"`. Explicit bindings need neither semantic field but still undergo type, unit, and other role checks.
+Automatic lookup also requires `semantic_contract_version` to be the string `"1"`. Explicit bindings need neither semantic field but still undergo type, unit, and other role checks.
 
 Every role signal requires a positive resolvable validity duration and `backward_hold`. Explicit `valid_for` takes precedence; otherwise it is three times that signal's `period` or its DBC message period. Each role resolves its own period, not the driver's. If held values are needed and no period is available, supply validity explicitly. The latest valid value is held until `valid_for` expires. Missing, nonfinite, and out-of-range values remain subject to quality checks; presets cannot bypass them.
 
-`positive_is_charge` means positive current is charging; `pack_terminal` means measured at the battery pack terminals. If charging current is negative in the device, explicitly preprocess it into a charging-positive input before binding and declaring this convention. The public signal conversion currently rejects A → A with `scale: -1`; changing only the label does not negate values. See [conversion limits](signals.md#signal-conversion). Declarations do not replace checking actual wiring, calibration, and units.
+`positive_is_charge` means positive current is charging and `negative_is_charge` means negative current is charging (the charging preset negates it before comparing with the threshold and integrating); `pack_terminal` means measured at the battery pack terminals. Declarations do not replace checking actual wiring, calibration, and units; `sign_convention` only states the direction and does not change the signal values. See [conversion limits](signals.md#signal-conversion).
 
 <a id="业务声明何时填写如何取得"></a>
 <a id="业务声明-何时填写-如何取得"></a>
@@ -219,7 +231,7 @@ Every role signal requires a positive resolvable validity duration and `backward
 | Omitted role, resolved automatically | Role-specific string from the table, such as `command.request` | String `"1"` from this release's role definition | Exactly one signal must satisfy all requirements; zero or multiple candidates raise `PlanValidationError`. |
 | `threshold_excursion` | Not used for role lookup | Not used for role lookup | Explicit `signal` role required. |
 
-For automatic request/response lookup, add `semantic_id: command.request` and `semantic_contract_version: "1"` to the request signal, and `command.response` / `"1"` to the response. These select version 1 of those role contracts. The file still uses `config_version: 4`, while an omitted preset `version` defaults to `"1"`; the three version fields describe different objects.
+For automatic request/response lookup, add `semantic_id: command.request` and `semantic_contract_version: "1"` to the request signal, and `command.response` / `"1"` to the response. They select signals under this page's request/response role rules; `"1"` numbers that role agreement. The file still uses `config_version: 4`; presets themselves have no version field.
 
 Optional semantic text on original `signals` may be omitted or null. If `semantic_contract_version` is provided, `semantic_id` must also be provided. Optional semantic text on `derived` must be omitted or nonempty, not null. Derived semantic declarations describe results but do not make them candidates for preset roles in this release. Explicit role bindings also select only original `signals`. See [derived fields](expressions.md).
 
@@ -265,7 +277,7 @@ presets:                              # Predefined analysis nodes.
     preset_type: threshold_excursion  # Hysteresis alarm preset.
 ```
 
-This preset always means value >= upper threshold to enter and <= lower threshold to exit. Entry must be strictly above exit. For a low-value alarm, write custom `hysteresis` conditions. This example uses degC for both input and analysis. You can convert a signal using registered unit relationships, such as degC to K. Preset thresholds must then use the converted signal unit and values, not the original Celsius numbers.
+This example is the default alarm above: value >= 80 to enter and <= 75 to exit, with entry strictly above exit. For a low-value alarm write `direction: below`; see [alarms below a threshold](#preset-threshold-below). This example uses degC for both input and analysis. You can convert a signal using registered unit relationships, such as degC to K. Preset thresholds must then use the converted signal unit and values, not the original Celsius numbers.
 
 It generates `hot_activity` and `hot_duration`. Read per-activity durations through `iter_calculations()`. The total is in `result.metadata.threshold_durations`, or `run.threshold_durations` in the published `run_manifest_<timestamp>.json`. The public summary uses `value` and `unit`, with unit always `s`; it does not duplicate the duration in nanoseconds.
 
@@ -300,7 +312,7 @@ The summary covers actual observation. If analysis requests through 12 s but the
 
 [Parameter reference](#preset-charge-parameters).
 
-The charging preset below requires mode 1, current strictly above 5 A, and a continuous duration of at least 3 s, and calculates voltage × current energy. Replace the electrical base's root `presets` section:
+The fragment below requires mode 1, current strictly above 5 A and a continuous duration of at least 3 s; with voltage bound, energy (kWh) and charge (Ah) are calculated for each period by default. Replace the electrical base's root `presets` section:
 
 ```yaml
 presets:                         # Predefined analysis nodes.
@@ -310,12 +322,15 @@ presets:                         # Predefined analysis nodes.
       current: current           # Current in A, charging-positive at pack terminals.
       voltage: voltage           # Voltage in V at pack terminals.
     parameters:                  # Charging requirements.
-      mode_value: 1              # Device's charging-mode code.
+      mode_value: 1              # State meaning charging: code or exact value-table text.
       current_min: 5             # Strict lower current threshold in A.
       minimum_duration: 3s       # Minimum continuous qualifying duration.
-      compute_energy: true       # Generate power and Wh energy calculation.
     preset_type: charge_session  # Charging-period preset.
 ```
+
+The complete runnable [preset-charge-energy.yaml](../examples/preset-charge-energy.yaml) also writes `session_total: true`. The event table has one charging period [1, 3); `demo_preset_energy` is 0.0022222222222222222 kWh (400 V × 10 A × 2 s = 8000 J) and `demo_preset_charge` is 0.005555555555555556 Ah (10 A × 2 s), both complete. In the aggregation table `demo_preset_energy_total` and `demo_preset_charge_total` equal this period; this example declares no `dataset.domain`, so the observed range is used and the totals are complete.
+
+**State text must match the value table exactly.** A DBC value table maps state codes to text, for example code 2 to “充电中” in a charging-state signal. `mode_value: 2` and `mode_value: 充电中` give the same result. Text such as “充电中 ” (an extra space), “Charging” instead of “charging”, or a full-width instead of a half-width character fails the configuration check, which lists the available text and shows the exact spelling from the value table. The program does not match approximately.
 
 <a id="preset-fault-example"></a>
 ### Fault-context window example

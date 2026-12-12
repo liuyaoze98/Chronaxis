@@ -152,11 +152,12 @@ class ExpressionUnitsV4Tests(unittest.TestCase):
         """新入口拒绝不兼容量种和自由语法，旧入口仍拒绝新增函数。
 
         参数: 无。
-        返回: None；版本冲突、函数签名、单位未知与原混合dtype均拒绝。
+        返回: None；版本冲突、函数签名与单位未知均拒绝。整数与float64信号混用不在此列（FIX-DTYPE-01），
+            见test_integer_and_float_signals_mix。
         异常: 违法表达式通过时断言失败。
         """
         data = bindings(('v','V',2),('a','A',3),('f','V',2.))
-        for text in ('v+a', 'v+f', 'to_unit(v,"A")', 'to_unit(v,"unknown")',
+        for text in ('v+a', 'to_unit(v,"A")', 'to_unit(v,"unknown")',
                      'quantity(v,"V")', 'quantity(1+2,"V")', 'quantity(True,"V")',
                      'to_unit(v,unit="mV")', 'to_unit(v,a)', 'v.real', 'v**2'):
             with self.subTest(text=text), self.assertRaises(ValueError):
@@ -169,6 +170,56 @@ class ExpressionUnitsV4Tests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compile_expression('quantity', reserved)
 
+    def test_integer_and_float_signals_mix(self):
+        """整数信号与float64信号直接运算和比较：按float64计算，整数先检查能否精确表示（FIX-DTYPE-01）。
+
+        参数: 无。数据：count=3（int64，单位1）、ratio=0.5（float64，单位1）、v=2（int64，V）、f=2.5（float64，V）。
+        返回: None。手算：3*0.5=1.5；2V+2.5V=4.5V；3/0.5=6；3>0.5为真；isclose(2V,2.5V,atol=0.5)为真；
+            minimum(2V,2.5V)=2V；where(真,2V,2.5V)=2V；结果类型都是float64（比较为bool）。
+        异常: 任何一种写法仍被拒绝、两后端不一致或结果不符时断言失败。
+        """
+        data = bindings(('count','1',3),('ratio','1',.5),('v','V',2),('f','V',2.5))
+        for text, expected, unit in (('count*ratio', 1.5, '1'), ('ratio*count', 1.5, '1'), ('v+f', 4.5, 'V'),
+                                     ('f-v', .5, 'V'), ('count/ratio', 6., '1'),
+                                     ('minimum(v,f)', 2., 'V'), ('maximum(f,v)', 2.5, 'V'),
+                                     ('where(count>ratio,v,f)', 2., 'V'), ('where(count<ratio,v,f)', 2.5, 'V')):
+            with self.subTest(text=text):
+                compiled = self.evaluate(text, data, expected, unit)
+                self.assertIs(compiled.root.dtype, D.FLOAT64)
+        for text, expected in (('count>ratio', True), ('ratio>=count', False), ('v==f', False),
+                               ('isclose(v,f,atol=0.5,rtol=0)', True), ('isclose(v,f,atol=0.4,rtol=0)', False)):
+            with self.subTest(text=text):
+                compiled = compile_expression(text, data)
+                scalar = evaluate_memory_reference(compiled, (0,))[0]
+                array = evaluate_memory_numpy(compiled, np.array([0], dtype=np.int64))
+                self.assertIs(compiled.root.dtype, D.BOOL)
+                self.assertEqual((scalar.value.valid, scalar.value.value), (True, expected))
+                self.assertEqual((array.value.valid.tolist(), array.value.values.tolist()), ([True], [expected]))
+
+    def test_mixed_integer_precision_and_remaining_rejections(self):
+        """大整数不能被float64精确表示时该点无效；int64与uint64的算术、bool与数值混用仍在编译时报错。
+
+        参数: 无。数据：big=2**53+1（int64）、ratio=0.5（float64）、unsigned为uint64、flag为bool。
+        返回: None。big*ratio与big>ratio都因精度损失无效，不舍入成2**53参与计算。
+        异常: 大整数被悄悄舍入，或应拒绝的写法通过编译时断言失败。
+        """
+        data = bindings(('big','1',2**53+1),('ratio','1',.5))
+        self.evaluate('big*ratio', data, None, '1', quality=Q.PRECISION_LOSS)
+        compiled = compile_expression('big>ratio', data)
+        self.assertEqual(evaluate_memory_reference(compiled, (0,))[0].value.quality, Q.PRECISION_LOSS)
+        self.assertEqual(int(evaluate_memory_numpy(compiled, np.array([0], dtype=np.int64)).value.quality[0]),
+                         int(Q.PRECISION_LOSS))
+        definitions = (SignalDefinition('signed', 'sensor', 'signed', D.INT64, '1', 2, config_version=4),
+                       SignalDefinition('unsigned', 'sensor', 'unsigned', D.UINT64, '1', 2, config_version=4),
+                       SignalDefinition('ratio', 'sensor', 'ratio', D.FLOAT64, '1', 2, config_version=4),
+                       SignalDefinition('flag', 'sensor', 'flag', D.BOOL, '1', 2, config_version=4))
+        mixed = _bindings(rows=({'signed': 1, 'unsigned': 2, 'ratio': .5, 'flag': True},), definitions=definitions)
+        for text in ('signed+unsigned', 'minimum(signed,unsigned)', 'where(flag,signed,unsigned)',
+                     'flag+ratio', 'flag>ratio'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                compile_expression(text, mixed)
+        # 有float64参与时，int64与uint64各自精确提升后可以一起比较大小。
+        self.assertIs(compile_expression('minimum(signed,unsigned,ratio)', mixed).root.dtype, D.FLOAT64)
 
 
 # 单独执行仅运行合成单位用例，不加载真实业务文件。

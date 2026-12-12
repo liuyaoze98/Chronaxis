@@ -45,7 +45,7 @@ CANTextError(path, line_number, reason)
 继承关系：ValueError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/raw_can.py:15`](../../../src/chronaxis/sources/raw_can.py#L15)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:15`](../../../src/chronaxis/sources/raw_can.py#L15)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANTextError-__init__"></a>
 ### `CANTextError.__init__`
@@ -72,7 +72,7 @@ CANTextError.__init__(path, line_number, reason)
 
 无；不包含整行私人载荷或隐式记录日志。
 
-源码：[`src/chronaxis/sources/raw_can.py:18`](../../../src/chronaxis/sources/raw_can.py#L18)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:18`](../../../src/chronaxis/sources/raw_can.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RawCANRecord"></a>
 ## `RawCANRecord`
@@ -99,7 +99,7 @@ class RawCANRecord
 |`source_time_ns`|int &#124; None|否|None|只在保留原帧时提供，手工旧构造省略时与time_ns相同。|
 |`clock_anchor_ns`|int &#124; None|否|None|有日期时该记录所属的日期参照（ASC的date/触发块日期、BLF文件头或逐文件start）；None表示没有日期。|
 
-源码：[`src/chronaxis/sources/raw_can.py:30`](../../../src/chronaxis/sources/raw_can.py#L30)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:30`](../../../src/chronaxis/sources/raw_can.py#L30)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RawCANRecord-__post_init__"></a>
 ### `RawCANRecord.__post_init__`
@@ -127,12 +127,9 @@ RawCANRecord.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `TypeError`：文本CAN记录需要原帧快照和Path。
-- `ValueError`：文本CAN位置需要正物理行和非负序号。
-- `ValueError`：文本CAN记录需要时间原文、版本和量化标志。
-- `ValueError`：DLC编码需0到15或None。
+- `TypeError`：文本CAN记录需要原帧快照和Path。- `ValueError`：文本CAN位置需要正物理行和非负序号。- `ValueError`：文本CAN记录需要时间原文、版本和量化标志。- `ValueError`：DLC编码需0到15或None。
 
-源码：[`src/chronaxis/sources/raw_can.py:48`](../../../src/chronaxis/sources/raw_can.py#L48)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:48`](../../../src/chronaxis/sources/raw_can.py#L48)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_raw_record_from_validated_fields"></a>
 ## `_raw_record_from_validated_fields`
@@ -165,7 +162,6 @@ _raw_record_from_validated_fields(frame, time_ns, path, line_number, sequence, r
 
 ### 异常说明
 
-仅分配错误。
-日期参照缺省时不写实例字段，沿用类默认None，不为不导出的普通读取增加逐条开销。
+仅分配错误。日期参照缺省时不写实例字段，沿用类默认None，不为不导出的普通读取增加逐条开销。
 
-源码：[`src/chronaxis/sources/raw_can.py:74`](../../../src/chronaxis/sources/raw_can.py#L74)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/raw_can.py:74`](../../../src/chronaxis/sources/raw_can.py#L74)（行号对应 Chronaxis 0.4.0 源码）。

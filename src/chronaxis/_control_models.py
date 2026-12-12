@@ -6,7 +6,7 @@ from pathlib import Path
 _SIGNAL = ('name source field dtype unit valid_for_ns input_unit scale offset choices valid_range '
            'invalid_values sample_policy same_time_policy semantic_id semantic_contract_version '
            'mapping_version sign_convention measurement_location input_sign_convention direction_factor '
-           'config_version input_dtype code_dtype capture_code').split()
+           'config_version input_dtype code_dtype capture_code invalid_ranges').split()
 _ASC = ('path parser_version encoding time_reference timezone_offset_minutes offset_ns file_offset_ns start_ns '
         'trigger_block_time').split()
 # BLF单文件声明：时区只在absolute时出现；逐文件偏移和start用于记录时钟与无日期文件的导出。
@@ -18,7 +18,7 @@ _RULE = 'channel frame_id continuous is_extended is_fd protected same_time_polic
 _RESULT = ('job_id status plan_path plan_identity dataset_id entity_id session_id input_identity run_id '
            'output_dir manifest_path error_type error_message error_chain elapsed_seconds memory_budget_bytes worker_pid').split()
 _OPTIONS = set(('classify_unselected cycle_fields metadata_fields integrity trace retain_source_time selected_ids '
-                'time_frame_ids emit_frame_ids blf_time_scope legacy_blf_decode').split())
+                'time_frame_ids emit_frame_ids blf_time_scope legacy_blf_decode column_blocks').split())
 
 
 def native(value, depth=0):
@@ -129,6 +129,8 @@ def restore_signal(value):
     value['choices'] = tuple(tuple(item) for item in value['choices'])
     value['valid_range'] = tuple(value['valid_range']) if value['valid_range'] is not None else None
     value['invalid_values'] = tuple(_restore_scalar(item) for item in value['invalid_values'])
+    # 无效区间以JSON列表传输，恢复为(下界, 上界)二元tuple。
+    value['invalid_ranges'] = tuple(tuple(item) for item in value['invalid_ranges'])
     return SignalDefinition(**value)
 
 
@@ -415,7 +417,7 @@ def restore_message(family, operation, arguments):
 
 _FAST_KEYS = set(('path dbc channel offset_ns asc_options blf_options domain_ns table_format file_merge process_count '
                  'memory_budget_bytes spool_quota_bytes metrics inputs _dbc_digest _profile').split())
-_METRIC_KEYS = set(('name frame_id is_extended is_fd expr unit signals parameters direction output_scale program').split())
+_METRIC_KEYS = set(('name frame_id is_extended is_fd expr unit signals parameters direction output_scale program interval').split())
 
 
 def _object(value, required, allowed):
@@ -480,14 +482,34 @@ def check_fast_spec(value):
         if type(item['signals']) is not dict:
             raise ValueError('fast信号需要对象')
         for signal in item['signals'].values():
-            _object(signal,('signal','dtype'),('signal','dtype','input_dtype','scale','offset'))
+            _object(signal,('signal','dtype'),('signal','dtype','input_dtype','scale','offset',
+                                                 'invalid_values','invalid_ranges','valid_range'))
             if type(signal['signal']) is not str or signal['dtype'] not in ('int64','uint64','float64'):
                 raise ValueError('fast信号字段非法')
+            # 无效判定声明（FIX-INVALID-01/E2）：数值列表、二元闭区间列表与二元范围，端点须为有限数。
+            def _finite(item):
+                """判断一个无效值是否为有限数值。参数: item为声明中的一项。返回: bool。异常: 无。"""
+                return type(item) in (int, float) and isfinite(item)
+            if 'invalid_values' in signal and (type(signal['invalid_values']) is not list
+                    or not all(_finite(item) for item in signal['invalid_values'])):
+                raise ValueError('fast无效值需有限数值列表')
+            for pair in signal.get('invalid_ranges', []) + ([signal['valid_range']] if 'valid_range' in signal else []):
+                if type(pair) is not list or len(pair) != 2 or not all(_finite(item) for item in pair) or pair[0] > pair[1]:
+                    raise ValueError('fast无效区间或有效范围需有限(下界, 上界)')
+            if 'invalid_ranges' in signal and type(signal['invalid_ranges']) is not list:
+                raise ValueError('fast无效区间需列表')
         if 'parameters' in item and (type(item['parameters']) is not dict
                 or any(type(v) not in (int,float) for v in item['parameters'].values())):
             raise ValueError('fast参数需数值映射')
         if item.get('direction') is not None:
             keys(item['direction'],('signal','bucket'))
+        if 'interval' in item:
+            # 按实际帧间隔累计：参数名须是已登记参数，有效期上限为正整数纳秒（FIX-RIGID-02/D1）。
+            keys(item['interval'],('parameter','max_hold_ns'))
+            hold=item['interval']['max_hold_ns']
+            if (item['interval']['parameter'] not in item.get('parameters',{})
+                    or type(hold) is not int or hold<=0):
+                raise ValueError('fast实际间隔声明非法')
         if 'program' in item:_program(item['program'])
     if 'inputs' in value:
         if type(value['inputs']) is not list:raise ValueError('fast输入需列表')
@@ -518,8 +540,8 @@ def _check_fast_rows(rows):
         value=row['value']
         if value is not None and (type(value) not in (int,float) or not isfinite(value)):
             raise ValueError('fast累计数值需要有限数或None')
-        if row['status'] not in ('complete','indeterminate') or row['reason'] not in (
-                None,'no_target_frames','no_selected_direction'):
+        if row['status'] not in ('complete','partial','indeterminate') or row['reason'] not in (
+                None,'no_target_frames','no_selected_direction','invalid_frames_excluded','data_gaps'):
             raise ValueError('fast累计状态或原因非法')
 
 
@@ -537,7 +559,10 @@ def check_message_fields(family, operation, arguments):
         check_fast_spec(arguments[1])
     elif family=='fast' and operation=='eof':
         facts,clocks=arguments[2],arguments[3]
-        keys(facts,('raw','targets','valid','selected','kinds','compatible'))
+        # end_ns只在按实际帧间隔累计时出现：本文件最后一条记录的分析时刻（FIX-RIGID-02/D1）。
+        keys(facts,('raw','targets','valid','selected','kinds','compatible')+(('end_ns',) if 'end_ns' in facts else ()))
+        if 'end_ns' in facts and facts['end_ns'] is not None and type(facts['end_ns']) is not int:
+            raise ValueError('fast文件末记录时刻非法')
         if type(facts['raw']) is not int or facts['raw']<0:
             raise ValueError('fast原帧计数非法')
         counts=[]

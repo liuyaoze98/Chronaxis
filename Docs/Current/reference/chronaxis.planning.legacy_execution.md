@@ -57,4 +57,4 @@ PlanValidationError定位时间域、陈旧绑定或来源策略错误；其他�
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/legacy_execution.py:8`](../../../src/chronaxis/planning/legacy_execution.py#L8)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/legacy_execution.py:8`](../../../src/chronaxis/planning/legacy_execution.py#L8)（行号对应 Chronaxis 0.4.0 源码）。

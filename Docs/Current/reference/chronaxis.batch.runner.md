@@ -65,7 +65,7 @@ _new_root(value) -> Path
 
 返回类型：[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)。
 
-源码：[`src/chronaxis/batch/runner.py:24`](../../../src/chronaxis/batch/runner.py#L24)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:24`](../../../src/chronaxis/batch/runner.py#L24)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_facts"></a>
 ## `_facts`
@@ -93,7 +93,7 @@ _facts(job, plan=None) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/batch/runner.py:30`](../../../src/chronaxis/batch/runner.py#L30)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:30`](../../../src/chronaxis/batch/runner.py#L30)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_cancelled"></a>
 ## `_cancelled`
@@ -121,7 +121,7 @@ _cancelled(job, reason) -> BatchJobResult
 
 返回类型：[BatchJobResult](chronaxis.batch.models.md#api-BatchJobResult)。
 
-源码：[`src/chronaxis/batch/runner.py:41`](../../../src/chronaxis/batch/runner.py#L41)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:41`](../../../src/chronaxis/batch/runner.py#L41)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_report"></a>
 ## `_report`
@@ -155,7 +155,7 @@ _report(root, jobs, results, process_count, fail_fast, cancelled, label, reason)
 
 返回类型：[BatchReport](chronaxis.batch.models.md#api-BatchReport)。
 
-源码：[`src/chronaxis/batch/runner.py:46`](../../../src/chronaxis/batch/runner.py#L46)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:46`](../../../src/chronaxis/batch/runner.py#L46)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_run_job"></a>
 ## `_run_job`
@@ -186,7 +186,7 @@ _run_job(job, directory, backend, stop, cancel) -> BatchJobResult
 
 返回类型：[BatchJobResult](chronaxis.batch.models.md#api-BatchJobResult)。
 
-源码：[`src/chronaxis/batch/runner.py:55`](../../../src/chronaxis/batch/runner.py#L55)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:55`](../../../src/chronaxis/batch/runner.py#L55)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_pause"></a>
 ## `_pause`
@@ -212,7 +212,7 @@ None。
 
 主进程取消。
 
-源码：[`src/chronaxis/batch/runner.py:103`](../../../src/chronaxis/batch/runner.py#L103)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:103`](../../../src/chronaxis/batch/runner.py#L103)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchRunner"></a>
 ## `BatchRunner`
@@ -224,7 +224,7 @@ BatchRunner(process_count=1, *, fail_fast=False, backend=None)
 ```
 
 
-源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchRunner-__init__"></a>
 ### `BatchRunner.__init__`
@@ -245,7 +245,7 @@ BatchRunner.__init__(process_count=1, *, fail_fast=False, backend=None)
 
 #### 返回说明
 
-None。初始化调度选项；调用BatchRunner(...)才创建并取得实例。此时不启动工作进程或读取输入。
+不返回值。只记下同时运行的进程数、遇错是否停止和后端选择；创建时不启动工作进程，也不读取输入。
 
 #### 异常说明
 
@@ -253,10 +253,9 @@ None。初始化调度选项；调用BatchRunner(...)才创建并取得实例。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：process_count需要正原生int。
-- `TypeError`：fail_fast需要bool。
+- `ValueError`：process_count需要正原生int。- `TypeError`：fail_fast需要bool。
 
-源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchRunner-run"></a>
 ### `BatchRunner.run`
@@ -278,7 +277,7 @@ BatchRunner.run(jobs, output_dir, *, cancel_event=None, device_label='pending') 
 
 #### 返回说明
 
-BatchReport；jobs各项的manifest_path为实际完成清单。本方法不写批量报告，report_path为None；close可重试未完成清理。
+批量报告（BatchReport），任务顺序与传入的jobs相同；每个任务的manifest_path是它实际写出的运行清单。本方法不写批量报告文件，所以report_path为None。有任务清理没有完成时，可以调用报告的close()重试。
 
 #### 异常说明
 
@@ -286,18 +285,15 @@ BatchReport；jobs各项的manifest_path为实际完成清单。本方法不写�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：批量任务需要BatchJob tuple。
-- `ValueError`：批量job_id不能重复，大小写冲突也拒绝。
-- `TypeError`：cancel_event需要threading.Event。
-- `ValueError`：device_label需要非空文本。
+- `TypeError`：批量任务需要BatchJob tuple。- `ValueError`：批量job_id不能重复，大小写冲突也拒绝。- `TypeError`：cancel_event需要threading.Event。- `ValueError`：device_label需要非空文本。
 
 #### 副作用说明
 
-启动最多process_count个工作进程，每任务独立发布；取消只阻止未派发任务。
+最多同时启动process_count个工作进程，每个任务各自写出结果。设置cancel_event后，还没派发的任务不再启动，已在运行的任务照常完成。
 
 返回类型：[BatchReport](chronaxis.batch.models.md#api-BatchReport)。
 
-源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchRunner-_run"></a>
 ### `BatchRunner._run`
@@ -322,4 +318,4 @@ BatchRunner._run(jobs, output_dir, *, cancel_event, device_label, fast_specs=Non
 |`fast_rows`|dict &#124; None|否|None|仅关键字。请求总量或命令行摘要需要各文件数值时，收集各任务未舍入行，按任务名存放；None时工作进程不回传结果行。|
 |`fast_total`|bool &#124; None|否|None|仅关键字。本批是否求总量；True时工作进程核对模板DBC未变。None沿用原规则，即请求结果行就视为求总量；命令行摘要只取结果行时传False。|
 
-源码：[`src/chronaxis/batch/runner.py:134`](../../../src/chronaxis/batch/runner.py#L134)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:134`](../../../src/chronaxis/batch/runner.py#L134)（行号对应 Chronaxis 0.4.0 源码）。

@@ -12,6 +12,7 @@ from time import perf_counter
 
 from .._control_wire import ControlChannel
 from .can_block_codec import encode_block, encode_metadata
+from .can_columns import ChunkBuilder, encode_chunk
 from ..results.budget import ResourceBudget
 from ..sources.text_can_decode import CANTextDecodeRead
 
@@ -70,6 +71,24 @@ def read_block(reader):
     return records,False
 
 
+def read_columns(reader):
+    """读取一块并直接收成列，记录对象不保留（PERF-COL-01）。
+
+    参数: reader为逐条解码游标。返回: (CANColumnChunk, eof)；只有实际读到EOF才置真。
+    异常: 读取失败原样传播；不丢弃、回读或重排记录。
+    行数上限与估算字节目标由ChunkBuilder.full掌握，一块编码后远低于512KiB传输上限。
+    """
+    builder=ChunkBuilder(raw_sequence=True)
+    eof=False
+    while not builder.full:
+        try:
+            builder.add(next(reader))
+        except StopIteration:
+            eof=True
+            break
+    return builder.finish(),eof
+
+
 def worker_main(control, data):
     """等待文件/读取许可并发送有界结果。参数: 独立控制和数据连接。返回: None。异常: 父断连退出。
 
@@ -80,6 +99,8 @@ def worker_main(control, data):
         raise TypeError('CAN工作进程需要固定字节控制端点')
     reader = context = None
     block_number = 0
+    columns = False
+    identity = None
     # 控制台取消由父负责结束完整进程树，不能让子在写块中途单独捕获Ctrl+C。
     signal.signal(signal.SIGINT,signal.SIG_IGN)
     try:
@@ -91,6 +112,10 @@ def worker_main(control, data):
                 break
             if command[0]=='file':
                 _,spec,signals,options,limit,frame_context=command
+                # 列块模式由父进程随文件任务指定；该键只决定本进程怎样打包，不传给读取器。
+                options=dict(options)
+                columns=bool(options.pop('column_blocks',False))
+                identity=(spec.name,str(spec.inputs[0].path))
                 budget=ResourceBudget(limit)
                 # 固定块工作空间涵盖构造、序列化及发送副本；父已预约同一额度。
                 budget.reserve_ram(BLOCK_RAM)
@@ -111,10 +136,18 @@ def worker_main(control, data):
             if command[0]!='next' or reader is None:
                 raise ValueError('CAN工作进程收到非法读取许可')
             started=perf_counter()
-            records,eof=read_block(reader)
-            decoded=perf_counter()-started
-            started=perf_counter()
-            packet=encode_block(block_number,records,eof,facts(reader))
+            if columns:
+                # 列块：同一读取器、同一次解码，只是把记录中分析要用的内容收成数组再发送。
+                chunk,eof=read_columns(reader)
+                decoded=perf_counter()-started
+                started=perf_counter()
+                packet=encode_chunk(block_number,chunk,eof,facts(reader),source=identity[0],path=identity[1])
+                chunk=None
+            else:
+                records,eof=read_block(reader)
+                decoded=perf_counter()-started
+                started=perf_counter()
+                packet=encode_block(block_number,records,eof,facts(reader))
             serialized=perf_counter()-started
             if len(packet)>WIRE_LIMIT:
                 raise ValueError('CAN数据块超过字节上限；不能扩大队列或丢弃记录')

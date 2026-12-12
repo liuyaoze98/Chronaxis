@@ -189,6 +189,8 @@ def add_task_topics(files, sources):
             "inputs.md": root + "schemas/analysis.schema.json#/properties/sources",
             "continuous-files.md": "continuous-files.md",
             "fast-energy.md": "fast-energy.md",
+            # FIX-RIGID-02：逐消息页指向fast按实际帧间隔累计；该小节在fast专题收录的第一节内。
+            "fast-energy.md#fast-actual-interval": "fast-energy.md#fast-actual-interval",
             "expressions.md": "expressions.md",
             "inputs.md#can-field": root + "schemas/analysis.schema.json#/properties/signals",
             "dataset.md": root + "schemas/analysis.schema.json#/properties/dataset/properties/domain",
@@ -214,6 +216,8 @@ def add_task_topics(files, sources):
             "cli.md#运行结束摘要": "../workflow.md",
             "cli.md#查看输入概览": "../workflow.md",
             "signals.md#signal-conversion": root + "schemas/analysis.schema.json#/properties/signals",
+            # FIX-INVALID-01：fast页指向DBC取值表无效码说明；AI资料中按信号字段规范阅读（英文另有同语言字段卡）。
+            "signals.md#signal-dbc-invalid": root + "schemas/analysis.schema.json#/properties/signals",
         }
         if en:
             # 人读解释采用同语言字段卡；原始Schema及其机器定位保持不变。
@@ -226,6 +230,7 @@ def add_task_topics(files, sources):
                 "can-exports.md#export-time": "../semantics.md",
                 "inputs.md#can-field": "can-bindings.md",
                 "signals.md#signal-conversion": "can-bindings.md",
+                "signals.md#signal-dbc-invalid": "can-bindings.md",
                 "dataset.md": "../fields/analysis/dataset-all-1.json",
                 "intervals.md": "../fields/analysis/intervals-all-1.json",
             })

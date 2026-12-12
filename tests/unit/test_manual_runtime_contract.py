@@ -67,7 +67,7 @@ class ManualRuntimeContractTests(unittest.TestCase):
     def test_preset_period_and_metadata_detail(self):
         """参数: 无。返回: None。异常: 默认有效期或摘要/详细返回不符时失败。"""
         raw=self.config('10');signal=raw['signals'][0];signal.pop('valid_for');signal['period']='1s'
-        raw['presets']=[dict(name='high',preset_type='threshold_excursion',version='1',role_bindings={'signal':'power'},parameters=dict(unit='W',enter_threshold=8,exit_threshold=5))]
+        raw['presets']=[dict(name='high',preset_type='threshold_excursion',role_bindings={'signal':'power'},parameters=dict(unit='W',enter_threshold=8,exit_threshold=5))]
         result=self.run_result(raw)
         # 当前运行入口生成摘要；另用同一计划定义构造非空模型，独立核对序列化分支。
         metadata=replace(result.metadata,signal_bindings=AnalysisPlan.from_dict(current_fixture(raw)).bindings.signals)

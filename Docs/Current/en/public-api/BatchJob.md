@@ -18,4 +18,4 @@ BatchJob(job_id: str, plan: chronaxis.planning.plan.AnalysisPlan | pathlib.Path)
 
 ## Source locations
 
-- [`src/chronaxis/batch/models.py:44`](../../../../src/chronaxis/batch/models.py#L44) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/batch/models.py:44`](../../../../src/chronaxis/batch/models.py#L44) — line number in the Chronaxis 0.4.0 source.

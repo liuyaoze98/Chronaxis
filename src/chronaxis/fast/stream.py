@@ -45,6 +45,12 @@ class FileContributions:
             self.profile = spec.get('_profile', False)
             self.timings = dict(read_seconds=0.0, decode_seconds=0.0, formula_seconds=0.0)
             self.ordered = spec.get('file_merge', 'concatenate') == 'time_order'
+            # 按实际帧间隔累计时（FIX-RIGID-02/D1）每条目标帧都要时刻，并记下本文件最后一条记录的时刻；
+            # 其他情况保持原样，按顺序接续且没有分析范围时不计算时刻。
+            self.intervals = any('interval' in item for item in spec['metrics'])
+            self.timed = self.ordered or self.domain is not None or self.intervals
+            self._last_record = None
+            self.end_ns = None
             self.channel = spec['channel'] - 1
             self.path = Path(spec['path'])
             self.text = self.path.suffix.lower() == '.asc'
@@ -109,6 +115,8 @@ class FileContributions:
             for record in self.iterator:
                 index = self.raw_count
                 self.raw_count += 1
+                if self.intervals:
+                    self._last_record = record
                 if not (index & 4095) and self.cancel is not None and self.cancel.is_set():
                     raise InterruptedError('读取贡献时取消')
                 frame = record.frame if self.text else record
@@ -121,7 +129,7 @@ class FileContributions:
                 if group is None:
                     continue
                 timestamp = 0
-                if self.ordered or self.domain is not None:
+                if self.timed:
                     # BLF分析平移由读取器按文件头、时区与start确定，与普通路径一致。
                     timestamp = record.time_ns if self.text else checked_add_ns(
                         convert_time(frame.timestamp, 's').time_ns, self.reader.time_shift_ns)
@@ -156,11 +164,18 @@ class FileContributions:
                         raise ValueError(name + '匹配多种实际帧型')
                     value, keep = metric.contribution(values)
                     self.valid[number] += 1
-                    self.selected[number] += int(keep)
+                    # keep为None表示本帧输入无效、已排除；只有True计入入选数。
+                    self.selected[number] += int(keep is True)
                     entries.append((number, value, keep))
                 if self.profile:
                     self.timings['formula_seconds'] += perf_counter() - started
                 return timestamp, index, tuple(entries)
+            if self._last_record is not None:
+                # 只换算最后一条记录的时刻，作为本文件观测结尾；不为每条非目标记录计算时刻。
+                last = self._last_record
+                self.end_ns = last.time_ns if self.text else checked_add_ns(
+                    convert_time(last.timestamp, 's').time_ns, self.reader.time_shift_ns)
+                self._last_record = None
             self.close()
             self.finished = True
             raise StopIteration
@@ -171,8 +186,11 @@ class FileContributions:
         """取得关闭后的文件事实。参数: 无。返回: 有限dict。异常: 未成功EOF时拒绝。"""
         if not self.finished or not self.closed:
             raise RuntimeError('尚未成功关闭文件')
-        return dict(raw=self.raw_count, targets=self.targets, valid=self.valid,
-                    selected=self.selected, kinds=self.kinds, compatible=sorted(self.compatible))
+        facts = dict(raw=self.raw_count, targets=self.targets, valid=self.valid,
+                     selected=self.selected, kinds=self.kinds, compatible=sorted(self.compatible))
+        if self.intervals:
+            facts['end_ns'] = self.end_ns
+        return facts
 
 
     def close(self):

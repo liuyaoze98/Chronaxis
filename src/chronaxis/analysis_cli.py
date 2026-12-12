@@ -165,6 +165,19 @@ def run_analysis(arguments) -> int:
                 row_counts=dict(manifest.row_counts), device_label=result.metadata.device_label)
             if result.metadata.analysis_outcome is not None:
                 summary['analysis_outcome']=result.metadata.analysis_outcome.to_dict()
+            # 与validate相同的DBC无效码判定说明，让只看运行输出的用户也知道排除了哪些码（FIX-INVALID-01/E1）。
+            from .planning.reports import dbc_invalid_messages
+            invalid_notes = dbc_invalid_messages(plan)
+            if invalid_notes:
+                summary['dbc_invalid_messages'] = invalid_notes
+            # 带引号的数字文字按取值表文字比较，选中的码不是这个数字时提醒（FIX-STATE-01）。
+            from .planning.reports import state_text_messages
+            text_notes = state_text_messages(plan)
+            if text_notes:
+                summary['state_text_messages'] = text_notes
+            # file_merge: auto实际选择与ASC分卷对齐的说明（FIX-RIGID-01/B）。
+            if result.metadata.file_merge_notes:
+                summary['file_merge_notes'] = list(result.metadata.file_merge_notes)
             if result.table_format == 'readable_csv':
                 from .results.readable_format import outcome_messages
                 summary['result_files'] = [path.name for path in manifest.output_files]

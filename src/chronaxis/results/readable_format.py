@@ -64,6 +64,12 @@ def quality_text(value):
     return '；'.join(parts)
 
 
+def percent_text(ratio):
+    """把0—1比例写成百分数文字。参数: ratio为float。返回: 如“99.93%”，向下截到两位小数。异常: 无。"""
+    from math import floor
+    return f'{floor(float(ratio) * 10000) / 100:.2f}%'
+
+
 def explanation(row):
     """合并一项结果的必要原因和质量，不把普通ok当作诊断。
 
@@ -71,6 +77,9 @@ def explanation(row):
     """
     reason = row.get('reason', '')
     parts = [REASONS.get(reason, reason), quality_text(row['quality'])]
+    # 部分有效结果写出有效覆盖率（FIX-RIGID-02/A1）；向下截到0.01%，不把99.996%写成100%。
+    if row.get('coverage') not in (None, ''):
+        parts[0] += '（有效覆盖' + percent_text(row['coverage']) + '）'
     if row.get('coverage_status') == 'indeterminate':
         parts.append('未达到要求的覆盖率')
     return '；'.join(dict.fromkeys(part for part in parts if part))
@@ -92,4 +101,8 @@ def outcome_messages(outcome):
         if item.unobserved_signals:
             text += '；未观测到：' + '、'.join(item.unobserved_signals)
         messages.append(text)
+    # 部分有效结果的最低有效覆盖率（FIX-RIGID-02/A1）。
+    if outcome.lowest_coverage is not None:
+        messages.append(f'计算结果：{outcome.partial}项部分有效，最低有效覆盖{percent_text(outcome.lowest_coverage)}；状态规则不变，'
+                        '覆盖率指有效且条件已知的时长占统计范围的比例')
     return messages

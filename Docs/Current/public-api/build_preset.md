@@ -11,7 +11,7 @@
 <a id="api-build_preset"></a>
 ## `build_preset`
 
-校验v1预设并展开公共声明，不执行I/O或数值分析。
+校验预设并展开公共声明，不执行I/O或数值分析。
 
 ```python
 build_preset(spec: PresetSpec, signals: tuple[SignalDefinition, ...]) -> PlanFragment
@@ -26,7 +26,7 @@ build_preset(spec: PresetSpec, signals: tuple[SignalDefinition, ...]) -> PlanFra
 
 ### 返回说明
 
-PlanFragment，生成请求的功率/Wh/Ah、报警、阈值迟滞/逐段时长或响应配对。
+预设展开后的配置片段（PlanFragment）：按请求生成的功率、能量、安时计算，报警规则，阈值迟滞与逐段时长，或请求响应配对。用它的to_dict()得到对应的配置字典。
 
 ### 异常说明
 
@@ -36,9 +36,8 @@ PlanValidationError为参数/角色契约、模式编码范围及生成ID与信�
 
 ### 流程说明
 
-检查角色→生成简单别名DSL→构造类型化节点→拒绝当前可见ID冲突。
-    用户其他节点/多个预设的冲突由AnalysisPlan合入时继续检查。
+检查角色→生成简单别名DSL→构造类型化节点→拒绝当前可见ID冲突。用户其他节点/多个预设的冲突由AnalysisPlan合入时继续检查。
 
 返回类型：[PlanFragment](PlanFragment.md#api-PlanFragment)。
 
-源码：[`src/chronaxis/presets.py:158`](../../../src/chronaxis/presets.py#L158)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/presets.py:330`](../../../src/chronaxis/presets.py#L330)（行号对应 Chronaxis 0.4.0 源码）。

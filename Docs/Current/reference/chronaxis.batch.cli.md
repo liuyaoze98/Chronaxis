@@ -59,4 +59,4 @@ run_batch_cli(arguments) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/batch/cli.py:21`](../../../src/chronaxis/batch/cli.py#L21)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/cli.py:21`](../../../src/chronaxis/batch/cli.py#L21)（行号对应 Chronaxis 0.4.0 源码）。

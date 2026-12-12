@@ -62,6 +62,16 @@ class SequenceDetector:
         # 不为查看数量复制全部事件。
         return len(self._pending)
 
+    @property
+    def next_deadline_ns(self):
+        """最早一个等待中的请求的截止时刻。
+
+        参数: 无。
+        返回: int纳秒；没有等待中的请求，或按记录周期计时（截止不是时间坐标）时为None。
+        异常: 无主动异常。请求按时间入队、等待上限相同，所以队首就是最早的截止。
+        """
+        return None if self.rule.record_clock or not self._pending else self._pending[0][2]
+
     def _note(self, quality):
         """累计本段未知原因，供各请求按自己的起点查询。
 

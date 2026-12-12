@@ -74,7 +74,7 @@ class HistorySample
 |`original_present`|bool|是|无|True表示原始诊断值列存在；False表示没有该列。这样能区分未提供诊断列与列中真实保存了None。|
 |`original_value`|int &#124; float &#124; bool &#124; str &#124; None|是|无|归一化之前的原值；配合original_present区分真实None与没有保留原值。|
 
-源码：[`src/chronaxis/execution/history_records.py:27`](../../../src/chronaxis/execution/history_records.py#L27)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/history_records.py:27`](../../../src/chronaxis/execution/history_records.py#L27)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-HistorySample-__post_init__"></a>
 ### `HistorySample.__post_init__`
@@ -102,16 +102,11 @@ TypeError/ValueError/OverflowError为记录矛盾或非法标量。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：历史batch_index需要非负int64。
-- `TypeError`：历史需要ScalarValue和字符串单位。
-- `TypeError`：历史物理值必须符合固定数组类型且有限。
-- `TypeError`：original_present需要bool。
-- `ValueError`：缺原诊断列时不能附带诊断值。
-- `ValueError`：历史物理值与正常逻辑值矛盾。
+- `ValueError`：历史batch_index需要非负int64。- `TypeError`：历史需要ScalarValue和字符串单位。- `TypeError`：历史物理值必须符合固定数组类型且有限。- `TypeError`：original_present需要bool。- `ValueError`：缺原诊断列时不能附带诊断值。- `ValueError`：历史物理值与正常逻辑值矛盾。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/history_records.py:46`](../../../src/chronaxis/execution/history_records.py#L46)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/history_records.py:46`](../../../src/chronaxis/execution/history_records.py#L46)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-HistoryProgress"></a>
 ## `HistoryProgress`
@@ -134,7 +129,7 @@ class HistoryProgress
 |`source_eof`|bool|是|无|来源读取是否到达真实EOF的布尔值。|
 |`observed_end_ns`|int &#124; None|是|无|实际观测终点纳秒；未知时保留None，不能填请求终点。|
 
-源码：[`src/chronaxis/execution/history_records.py:80`](../../../src/chronaxis/execution/history_records.py#L80)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/history_records.py:80`](../../../src/chronaxis/execution/history_records.py#L80)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-HistoryProgress-__post_init__"></a>
 ### `HistoryProgress.__post_init__`
@@ -162,12 +157,11 @@ TypeError/ValueError/OverflowError为记录结构或时间错误。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：source_eof需要bool。
-- `ValueError`：历史计数需要非负int64。
+- `TypeError`：source_eof需要bool。- `ValueError`：历史计数需要非负int64。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/history_records.py:91`](../../../src/chronaxis/execution/history_records.py#L91)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/history_records.py:91`](../../../src/chronaxis/execution/history_records.py#L91)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-record_values"></a>
 ## `record_values`
@@ -198,7 +192,7 @@ TypeError为未支持记录。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/history_records.py:113`](../../../src/chronaxis/execution/history_records.py#L113)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/history_records.py:113`](../../../src/chronaxis/execution/history_records.py#L113)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-estimate_record_bytes"></a>
 ## `estimate_record_bytes`
@@ -225,7 +219,7 @@ bytes估算，非全进程RSS。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/history_records.py:155`](../../../src/chronaxis/execution/history_records.py#L155)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/history_records.py:155`](../../../src/chronaxis/execution/history_records.py#L155)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-encode_record"></a>
 ## `encode_record`
@@ -257,7 +251,7 @@ ResultFormatError为超长/不支持结构。
 
 返回类型：bytes。
 
-源码：[`src/chronaxis/execution/history_records.py:188`](../../../src/chronaxis/execution/history_records.py#L188)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/history_records.py:188`](../../../src/chronaxis/execution/history_records.py#L188)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-decode_record"></a>
 ## `decode_record`
@@ -285,15 +279,8 @@ ResultFormatError并保留原格式/模型异常链。
 
 本函数直接报告的具体错误：
 
-- `ResultFormatError`：历史行过长或未完整写入。
-- `ResultFormatError`：历史版本或字段错误。
-- `ResultFormatError`：历史kind或值容器错误。
-- `ResultFormatError`：历史记录结构/模型非法。
-- `ResultFormatError`：历史v2需要完整CSV固定定位。
-- `ResultFormatError`：历史v3需要完整CAN固定定位。
-- `ResultFormatError`：历史v4需要完整文本CAN定位。
-- `ResultFormatError`：CAN历史定位必须使用对应v3/v4固定格式。
+- `ResultFormatError`：历史行过长或未完整写入。- `ResultFormatError`：历史版本或字段错误。- `ResultFormatError`：历史kind或值容器错误。- `ResultFormatError`：历史记录结构/模型非法。- `ResultFormatError`：历史v2需要完整CSV固定定位。- `ResultFormatError`：历史v3需要完整CAN固定定位。- `ResultFormatError`：历史v4需要完整文本CAN定位。- `ResultFormatError`：CAN历史定位必须使用对应v3/v4固定格式。
 
 返回类型：HistoryRecord。
 
-源码：[`src/chronaxis/execution/history_records.py:206`](../../../src/chronaxis/execution/history_records.py#L206)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/history_records.py:206`](../../../src/chronaxis/execution/history_records.py#L206)（行号对应 Chronaxis 0.4.0 源码）。

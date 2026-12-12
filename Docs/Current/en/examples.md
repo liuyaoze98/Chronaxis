@@ -15,7 +15,7 @@ The examples' `execution.process_count: 4` takes effect only when one source has
 | Input relationship | Where to set the count | Complete example and result |
 |---|---|---|
 | Continuous ASC/BLF parts from one recording | Analysis-root `execution.process_count`; state continues across files | [Two parts](../examples/continuous-parallel.yaml): 38 J; [sustained condition across parts](../examples/conditional-energy.yaml): 0.06777777777777777 kWh over 61–122 s |
-| Files from one recording with overlapping time ranges | Same count, plus explicit `sources[].file_merge: time_order` | [Time merge](../examples/continuous-time-order.yaml): 38 J; required records within each file must be ordered |
+| Files from one recording with overlapping time ranges | Same count; overlaps of at most 1 second are merged by time by the default `file_merge: auto`, larger ones need an explicit `sources[].file_merge: time_order` after confirmation | [Time merge](../examples/continuous-time-order.yaml): 38 J; required records within each file must be ordered |
 | Same-frame per-message accumulation | Analysis-root `execution.process_count` | [Continuous high-performance integrator](../examples/fast/session.yaml): 1200 J; use `chronaxis fast run` |
 | Independent experiments | Batch-root `process_count`; each child analysis uses one | [Independent batch](../examples/batch-extended.yaml): separate task results; use `chronaxis batch run` |
 | CSV, memory, or a joint analysis of multiple sources | Use one within the analysis; independent tasks may run through an outer batch | [CAN and CSV joint task](../examples/can-joint-analysis.yaml): 26 J |

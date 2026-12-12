@@ -6,9 +6,14 @@
 调用方允许事件稍后交付时，单条件规则把已确定的条件点最多攒64个再一次推给
 检测器；条件进入或离开TRUE、遇到终点或检测器有待确认截止时立即推送，
 因此每组读到的确认截止与逐点推送相同，事件内容与次序不变。
+按列驱动（PERF-COL-01阶段C）时，条件点由调用方整列算好后经push_columns交来：本对象只更新条件概况、
+把列交给检测器并交付事件；条件点的内容与次序由调用方保证与逐组处理相同。
+按列驱动逐点重放（阶段D）时，调用方照原次序调用before_group、after_group；条件点与上一个完全相同的
+时间组它可以不调用（见quiet_capable、quiet_deadline），本对象不知道也不需要知道哪些组被略过。
 """
 
 from dataclasses import replace
+import numpy as np
 from ..core.temporal import ConditionTick, TemporalRule
 from ..core.types import Truth as T, QualityFlag as Q
 from ..results.errors import ResultClosedError
@@ -108,6 +113,148 @@ class RecordRuleTimeline:
                     raise
         except BaseException as error:
             _cleanup_owner(self,error,'record_rule_cleanup_owner','在线规则构造')
+            raise
+
+    @property
+    def column_capable(self):
+        """本规则能否由按列驱动推进。
+
+        参数: 无。返回: bool。须同时满足：用的是普通检测器（持续条件、上升沿、下降沿、带抑制窗口的起始
+            规则，参考与NumPy后端均可）；按实际更新推进、单条件、没有防抖、报警、window_delta、开始结束和
+            逐点消费者；条件表达式不含where；没有声明分析范围（以实际观测首末为范围）。
+        异常: 无。事件能否晚于逐点交付由会话按其他消费者判断，不在这里。
+        """
+        request=self._request
+        return (self._plan.execution.backend in ('reference','numpy') and self._step is None and self._driver is None
+                and self._step_consumer is None and request.stability is None and request.window_delta is None
+                and request.start_end is None and len(request.expressions)==1 and self._alarm is None
+                and self._delta is None and self._full_domain and not self._expressions[0]._has_where)
+
+    @property
+    def quiet_capable(self):
+        """按列驱动逐点重放时，条件点与上一个完全相同的时间组能否不交给本规则。
+
+        参数: 无。返回: bool。须同时满足：参考或NumPy后端；按实际时间推进（不按固定间隔或DBC周期，
+            也没有选定驱动信号）；不是window_delta。异常: 无。
+        依据：一个时间组的条件点若各项都与上一个相同、当前点与右侧取值也相同，而且它的时刻还没到检测器
+        正在等的截止，那么把它交给检测器只会改“上一个点的时间”——持续条件、边沿、起始规则、防抖与迟滞、
+        开始结束这几种检测器都是在条件变化或到达截止时才改变状态、产生事件；报警时长按“上一个状态乘以
+        经过的时间”累计，中间少一个相同状态的点，总和不变；交给序列的也只是一个没有事件、条件不变的点。
+        按固定间隔或DBC周期推进的规则每个驱动点都要记一步，window_delta每个点都要进窗口，所以不在此列。
+        """
+        return (self._plan.execution.backend in ('reference','numpy') and self._step is None and self._driver is None
+                and self._delta is None)
+
+    def quiet_deadline(self):
+        """按列驱动逐点重放在略过时间组之前询问：上一个条件点是否已经交给检测器，以及本规则接下来要等的时刻。
+
+        参数: 无。返回: (能否略过, 检测器等待的截止int或None, 本规则的范围终点int)。
+            第一项为False表示规则尚未开始、已经结束或失效，或还有条件点没有交给检测器，此时后两项为None。
+        异常: 检测器已关闭或失败时的原错误。
+        调用方据此保证：略过的时间组都早于截止（截止时刻要补一个条件点，由下一次before_group照常处理），
+        并且不越过范围终点（越过终点的第一组要由before_group照常收尾）。
+        """
+        if (self._closed or self._closing or self._failed or self._finished or self._start is None
+                or self._pending is not None):
+            return False,None,None
+        return True,self._detector.next_deadline_ns,self._end
+
+    def column_carry(self):
+        """借出按列生成条件点所需的检测器跨批事实。
+
+        参数: 无。返回: (检测规则, 上一个条件点之后是否仍在TRUE区间内, 尚未确认的候选的确认截止或None,
+            上一个条件点的连续状态码：0为TRUE、1为FALSE、2为UNKNOWN)。异常: 检测器已关闭或失败。
+        两种检测器都用candidate_start表示“当前在TRUE区间内”；上一个连续状态NumPy检测器存状态码，
+        参考检测器存Truth。
+        """
+        core=self._detector._detector
+        previous=core.last_state if hasattr(core,'last_state') else (T.TRUE,T.FALSE,T.UNKNOWN).index(core.last_truth)
+        return self._detector.rule,core.candidate_start is not None,self._detector.next_deadline_ns,int(previous)
+
+    def seal_columns(self,end_ns):
+        """按列驱动在交付最后一批条件点之前，把检测上界收为实际观测终点，与finish开头相同。
+
+        参数: end_ns为必要来源的联合末端。返回: None。异常: 终点不在尚未交付的范围内时的原错误。
+        """
+        self._open()
+        try:
+            self._detector.set_observed_end(end_ns)
+            self._end=end_ns
+        except BaseException as error:
+            self._failed=True
+            error.record_rule_cleanup_owner=self
+            raise
+
+    def push_columns(self,columns,maximum_events,collector=None):
+        """接收一批按列算好的条件点：更新条件概况，交给检测器，并按原顺序交付事件。
+
+        参数: columns为TickColumns，内容与次序须与逐组处理生成的条件点相同；maximum_events为本批事件数上界；
+            collector为None时事件立即交给本规则的事件消费者，为list时只按原顺序追加到其中，由调用方
+            稍后调用deliver交付（多条规则、或事件指标要等稀疏的驱动点时，调用方要先排好各事件的先后）。
+        返回: None。异常: 检测器或事件消费者原错；失败后只能关闭。
+        """
+        self._open()
+        primary=None
+        try:
+            if not len(columns):
+                return
+            # 条件概况：终点只看点状态（EOF人为补出的UNKNOWN不算数据缺口），其余点看右侧状态和点状态。
+            inner=~columns.terminal
+            for code,name in ((0,'_seen_true'),(1,'_seen_false'),(2,'_seen_unknown')):
+                if bool(((columns.states==code) & inner).any()) or bool((columns.points==code).any()):
+                    setattr(self,name,True)
+            if self._track_count:
+                bits=int(np.bitwise_or.reduce(columns.diagnostic)) & int(Q.ESTIMATED)
+                bits|=int(np.bitwise_or.reduce(columns.point_quality[columns.points==2],initial=0))
+                bits|=int(np.bitwise_or.reduce(columns.quality[inner & (columns.states==2)],initial=0))
+                self._count_quality|=Q(bits)
+            self._batch=self._detector.push_columns(columns,maximum_events)
+            events=self._batch.events
+            self._event_count+=len(events)
+            if collector is not None:
+                collector.extend(events)
+            else:
+                for event in events:
+                    self._consumer(event)
+        except BaseException as error:
+            primary=error
+            self._failed=True
+            error.record_rule_cleanup_owner=self
+            raise
+        finally:
+            event=events=None
+            if self._batch is not None:
+                try:
+                    self._batch.close()
+                    self._batch=None
+                except BaseException as cleanup:
+                    self._failed=True
+                    if primary is None:
+                        raise
+                    primary.add_note('规则输出批清理失败：'+type(cleanup).__name__)
+
+    def deliver(self,event):
+        """交付一个先前由push_columns收集起来的事件。参数: 本规则检测出的事件。返回: None。异常: 消费者原错。"""
+        try:
+            self._consumer(event)
+        except BaseException as error:
+            self._failed=True
+            error.record_rule_cleanup_owner=self
+            raise
+
+    def finish_columns(self):
+        """按列驱动在终点条件点已经交付之后封闭检测器，与finish末尾相同。
+
+        参数: 无。返回: None。异常: 检测器未见终点等原错；失败后只能关闭。
+        """
+        self._open()
+        try:
+            self._batch=self._detector.finish()
+            self._batch.close();self._batch=None
+            self._finished=True
+        except BaseException as error:
+            self._failed=True
+            error.record_rule_cleanup_owner=self
             raise
 
     def extend_observation(self, end_ns):
@@ -438,15 +585,17 @@ class RecordRuleTimeline:
     def count_evidence(self, domain):
         """判定规则实际观测是否覆盖整个目标会话，保留发现是否完整的证据。
 
-        参数: domain为最终会话域。返回: 已观测、至少部分可判定、完整、质量位。
+        参数: domain为最终会话域；None表示没有声明dataset.domain。返回: 已观测、至少部分可判定、完整、质量位。
         异常: 规则尚未结束或已关闭时沿outcome检查传播。
+        没有声明分析范围时，以实际观测的首末时刻作为请求范围（FIX-RIGID-02/B1，用户批准）：观测到即覆盖请求；
+        期间出现未知、有未观测信号或估计质量时仍不完整。原来此时恒判为不完整，汇总总量因此一律“总体不完整”。
         """
         outcome = self.outcome()
         observed = self._start is not None and outcome.status != 'no_observation'
         known = self._seen_true or self._seen_false
         # 已确认的末点可以产生点事件；显式请求域超出来源实际首末时仍有缺口。
-        covers_request = (observed and domain is not None
-                          and self._start <= domain.start_ns and self._end >= domain.end_ns)
+        covers_request = observed and (domain is None
+                                       or self._start <= domain.start_ns and self._end >= domain.end_ns)
         complete = covers_request and not self._seen_unknown and not outcome.unobserved_signals and not self._count_quality & Q.ESTIMATED
         quality = self._count_quality
         if not covers_request or outcome.unobserved_signals:

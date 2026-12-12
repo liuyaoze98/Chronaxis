@@ -47,8 +47,10 @@ def can_config():
                       legacy_profile=PROFILE_ID, decode_scope='all',
                       dbc_by_channel={'1': 'work/can-planning-missing.dbc'},
                       time=dict(time_type='relative', unit='s', origin='can_static_origin'), reader_options={'decode_policy':'legacy'})],
+        # dbc_invalid=ignore：FIX-INVALID-01起默认按DBC取值表判定无效码会读取DBC；本夹具验证“声明完整且关闭判定时
+        # 静态规划不碰文件、不导入运行依赖”，所以显式关闭。默认判定下读不到DBC记为unavailable，另有测试覆盖。
         signals=[dict(name='power', source='bus', field=field, dtype='float64', input_unit='W', unit='W',
-                      valid_for='2s', same_time_policy='last_by_sequence')],
+                      valid_for='2s', same_time_policy='last_by_sequence', dbc_invalid='ignore')],
         derived={'twice': dict(expr='power * 2', unit='W')},
         rules=[dict(name='active', rule_type='condition_duration', duration_comparison='>=', condition='power > 1', minimum_duration='0s')],
         windows=[dict(name='context', rule='active', anchor='activity', pre='0s', post='0s', merge='none')],
@@ -354,6 +356,8 @@ class CANPlanningTests(unittest.TestCase):
             else:
                 source.update(path='work/can-planning-missing.csv', time_column='ns')
             config['sources'] = [source]
+            # dbc_invalid只适用于DBC解码的CAN信号；换成memory/CSV来源时去掉，只检查field规则。
+            config['signals'][0].pop('dbc_invalid')
             # CAN对象不能在单一memory/CSV计划中绕过原字符串字段schema及解析器。
             with self.subTest(kind=kind):
                 self.assert_invalid(config, path_prefix='$.signals[0].field')

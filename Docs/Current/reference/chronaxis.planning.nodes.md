@@ -74,7 +74,7 @@ StaticExpression。保留类型、单位和依赖，尚未读取数据或执行�
 
 PlanValidationError: 受控语法、名称、依赖、类型、单位或同步声明不合法。
 
-源码：[`src/chronaxis/planning/nodes.py:28`](../../../src/chronaxis/planning/nodes.py#L28)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:28`](../../../src/chronaxis/planning/nodes.py#L28)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-register_id"></a>
 ## `register_id`
@@ -107,7 +107,7 @@ PlanValidationError: ID非法或已经存在，不自动改名或覆盖。
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/nodes.py:56`](../../../src/chronaxis/planning/nodes.py#L56)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:56`](../../../src/chronaxis/planning/nodes.py#L56)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-parse_rules"></a>
 ## `parse_rules`
@@ -137,7 +137,7 @@ PlanValidationError: 字段、ID、kind、条件类型、初始触发或持续�
 
 返回类型：tuple[[RulePlan](chronaxis.planning.models.md#api-RulePlan), ...]。
 
-源码：[`src/chronaxis/planning/nodes.py:82`](../../../src/chronaxis/planning/nodes.py#L82)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:82`](../../../src/chronaxis/planning/nodes.py#L82)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_selection_origin"></a>
 ## `require_selection_origin`
@@ -146,6 +146,7 @@ PlanValidationError: 字段、ID、kind、条件类型、初始触发或持续�
 
 onset从条件首次成立算起，confirmed从持续确认算起，同一数据可能得到相差很大的积分和时长，
 因此不提供静默默认值。只检查真正受影响的组合：被calculations的scope.rule引用的condition_duration规则；
+不设时长门槛（0秒）且比较为>=时确认时刻等于开始时刻，两种起点结果相同，可以省略（FIX-RIGID-03，用户批准方案B）；
 窗口、配对、导出和单纯列出事件的规则不受影响，仍可省略；预设生成的规则自带显式值。
 
 ```python
@@ -170,7 +171,7 @@ PlanValidationError逐条收集，非汇总模式抛第一条。
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/nodes.py:187`](../../../src/chronaxis/planning/nodes.py#L187)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:194`](../../../src/chronaxis/planning/nodes.py#L194)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-parse_windows"></a>
 ## `parse_windows`
@@ -191,8 +192,7 @@ parse_windows(value, rules, ids) -> tuple[WindowPlan, ...]
 
 ### 返回说明
 
-tuple[WindowPlan, ...]。持续规则只能使用activity锚点，其余使用point。
-    exit_delay要求activity且post为0，start_only的post须等于固定窗口时长。
+tuple[WindowPlan, ...]。持续规则只能使用activity锚点，其余使用point。exit_delay要求activity且post为0，start_only的post须等于固定窗口时长。
 
 ### 异常说明
 
@@ -204,7 +204,7 @@ PlanValidationError: 引用、ID、锚点、扩展时间或合并参数冲突。
 
 返回类型：tuple[[WindowPlan](chronaxis.planning.models.md#api-WindowPlan), ...]。
 
-源码：[`src/chronaxis/planning/nodes.py:216`](../../../src/chronaxis/planning/nodes.py#L216)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:226`](../../../src/chronaxis/planning/nodes.py#L226)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-parse_calculations"></a>
 ## `parse_calculations`
@@ -229,8 +229,7 @@ parse_calculations(value, bindings, derived, rules, windows, execution, ids) -> 
 
 ### 返回说明
 
-tuple[CalculationPlan, ...]。保存全会话、原事件或片段范围，明确样本统计、
-    时间统计和选择行等口径；只检查声明，不生成数值或结果行。
+tuple[CalculationPlan, ...]。保存全会话、原事件或片段范围，明确样本统计、时间统计和选择行等口径；只检查声明，不生成数值或结果行。
 
 ### 异常说明
 
@@ -238,9 +237,8 @@ PlanValidationError: 算子、ID、引用、信号类型、条件、单位或覆
 
 ### 处理流程说明
 
-范围条件、数值信号和选择条件的原始依赖一起检查同步声明。
-    select保留原单位；积分仅接受左侧保持'zoh'；其他算子拒绝method字段。
+范围条件、数值信号和选择条件的原始依赖一起检查同步声明。select保留原单位；积分仅接受左侧保持'zoh'；其他算子拒绝method字段。
 
 返回类型：tuple[[CalculationPlan](chronaxis.planning.models.md#api-CalculationPlan), ...]。
 
-源码：[`src/chronaxis/planning/nodes.py:293`](../../../src/chronaxis/planning/nodes.py#L293)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:303`](../../../src/chronaxis/planning/nodes.py#L303)（行号对应 Chronaxis 0.4.0 源码）。

@@ -408,7 +408,7 @@ def binary_numpy(operator: str, left: NumericArray, right: NumericArray, *, allo
 
     参数:
         operator: 已注册的二元运算名称；left、right为同长度NumericArray。
-        allow_float_literal: 编译器证明浮点字面量可用于混合类型时才为True。
+        allow_float_literal: 编译器允许整数与float64混用时为True；整数一侧先检查能否被float64精确表示。
     返回:
         独立只读NumericArray，形状保持(N,)。质量按位合并，计算失败追加原因。
         比较返回BOOL，算术遵守静态结果类型；无效占位不表示正常零或False。

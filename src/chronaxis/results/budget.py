@@ -10,6 +10,12 @@ AnalysisRunner及执行组件共用账本登记数组nbytes、状态和历史存
 # 明确超限异常，首版不降采样、丢结果或偷改窗口。
 from .errors import BudgetExceededError
 
+# 配置省略execution.memory_budget_bytes时的新分析层内存预算，1GiB（BUG-PERF-005）。
+# 原默认256MiB在4个读取进程、十几项计算的十文件计划上，固定预约本身就接近上限；
+# 实测这类计划的估算峰值约270到335MiB，1GiB约留三倍余量。它是估算额度，不是整进程RSS上限。
+DEFAULT_MEMORY_BUDGET_BYTES = 1073741824
+_MIB = 1048576  # 报错里把字节换算成MiB，便于用户对照配置。
+
 
 def _reserve_owned_ram(owner, amount: int, slot: str) -> None:
     """预约一笔RAM并按实际账本登记owner及指定槽位，覆盖成功后取消。
@@ -67,10 +73,12 @@ def _cleanup_owner(owner, exc: BaseException, attribute: str, label: str) -> Non
 class ResourceBudget:
     """保存限额与单线程共享计数；每次申请失败都保持原计数不变。"""
 
-    def __init__(self, memory_budget_bytes: int = 268435456, spool_quota_bytes: int | None = None):
+    # 默认值直接写数字，API参考才能显示1GiB；它与DEFAULT_MEMORY_BUDGET_BYTES相同，由test_budget_default核对。
+    def __init__(self, memory_budget_bytes: int = 1073741824, spool_quota_bytes: int | None = None):
         """校验并初始化资源计数，不分配数组或创建文件。
 
-        参数: memory_budget_bytes为RAM估算bytes；spool_quota_bytes为可选累计限额。
+        参数: memory_budget_bytes为RAM估算bytes，省略时1073741824（1GiB），与配置省略时的默认值相同；
+            spool_quota_bytes为可选累计限额。
         返回: 新账本。异常: ValueError为bool、非正数或非原生int。
         """
         # 配置从计划传入也重新校验，不能把None磁盘配额解释为无限物理磁盘。
@@ -92,7 +100,11 @@ class ResourceBudget:
         # 使用Python整数避免账本定宽溢出。
         self._amount(amount)
         if self.ram_bytes + amount > self.memory_budget_bytes:
-            raise BudgetExceededError(f'新分析层RAM估算超限: {self.ram_bytes}+{amount}>{self.memory_budget_bytes}')
+            # 前半句保留原始字节数供排查；后半句告诉用户改哪个配置项，不自动放宽或丢数据。
+            raise BudgetExceededError(
+                f'新分析层RAM估算超限: {self.ram_bytes}+{amount}>{self.memory_budget_bytes}；'
+                f'当前内存预算{self.memory_budget_bytes / _MIB:.0f}MiB不够这个计划，'
+                f'请在配置的execution.memory_budget_bytes写更大的字节数')
         self.ram_bytes += amount
         self.peak_ram_bytes = max(self.peak_ram_bytes, self.ram_bytes)
 

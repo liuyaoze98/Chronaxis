@@ -148,7 +148,8 @@ def explanation_text(plan,report,*,backend_override=None):
         execution=next((item for item in report.source_execution if item['source']==source.name),None)
         if execution is not None:
             merge=('按文件顺序接续' if execution['file_merge']=='concatenate' else
-                   '按记录时间归并，需要磁盘暂存' if execution['temporary_merge_files'] else '按记录时间归并，在当前进程内存归并')
+                   '运行开始时按文件头选择：不交叠按文件顺序接续，交叠不超过1秒按记录时间归并' if execution['file_merge']=='auto' else
+                   '按记录时间归并，可能写磁盘暂存' if execution['temporary_merge_files'] else '按记录时间归并，在当前进程内存归并')
             lines.append(f"    {execution['file_count']}个文件；{merge}；读取子进程上限{execution['read_process_limit']}；保持一个连续会话（未实测输入时间）")
     lines.append('输入信号：')
     signal_paths={}

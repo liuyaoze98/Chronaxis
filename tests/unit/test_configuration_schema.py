@@ -51,7 +51,11 @@ class ConfigurationSchemaTests(unittest.TestCase):
                     self.assertFalse(node['$ref'].startswith(('urn:','http:','https:')),node['$ref'])
         # 754项含进程数及三个文件来源的归并声明；FIX-TIME-01增加ASC/混合来源文件项的start（8处）、
         # reader.trigger_block_time（2处）与纯BLF的absolute时区（1处）。每个引用节点仍单独检查说明。
-        self.assertEqual(count,754)
+        # FIX-INVALID-01在单个信号与信号组子信号各增加invalid_raw_codes与dbc_invalid（共4处），758项；
+        # PRESET-CHARGE-02新增充电预设版本2分支：名称、版本、角色绑定及其三个角色、参数对象及其13个参数、预设类型，共21项，779项。
+        # FIX-RIGID-01：故障上下文、请求响应、超阈值三种预设各新增版本2分支（复制版本1全部项并加新参数），file_merge增加auto，共814项。
+        # PRESET-ONE-01：预设没有版本，每种只保留一个分支（去掉version与版本1分支）；充电预设mode_value可写单值或列表，共764项。
+        self.assertEqual(count,764)
 
     def test_current_analysis_examples_and_all_three_local_references_validate(self):
         """有效分析、批量和共享定义都能离线标准校验；被引用的当前结构确实生效。参数: 无。返回: None。异常: 断言/引用错误。"""

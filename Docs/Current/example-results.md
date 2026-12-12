@@ -50,7 +50,7 @@
 |[message-energy.yaml](examples/message-energy.yaml)|每条消息累计|[查看表和解释](#message-energy-yaml)|
 |[message-minimal.yaml](examples/message-minimal.yaml)|每条消息累计|[查看表和解释](#message-minimal-yaml)|
 |[power-statistics.yaml](examples/power-statistics.yaml)|功率波动与加载均值的P95|[查看表和解释](#power-statistics-yaml)|
-|[preset-charge-energy.yaml](examples/preset-charge-energy.yaml)|充电活动与累计量|[查看表和解释](#preset-charge-energy-yaml)|
+|[preset-charge-energy.yaml](examples/preset-charge-energy.yaml)|充电活动、kWh能量与总量|[查看表和解释](#preset-charge-energy-yaml)|
 |[preset-charge-minimal.yaml](examples/preset-charge-minimal.yaml)|充电活动检测|[查看表和解释](#preset-charge-minimal-yaml)|
 |[preset-command-automatic.yaml](examples/preset-command-automatic.yaml)|请求响应配对|[查看表和解释](#preset-command-automatic-yaml)|
 |[preset-command-minimal.yaml](examples/preset-command-minimal.yaml)|请求响应配对|[查看表和解释](#preset-command-minimal-yaml)|
@@ -525,7 +525,7 @@ chronaxis run execution-report.yaml --output result-execution-report-yaml
 
 | energy（J） | energy：状态 | energy：说明 |
 | --- | --- | --- |
-| 32000.0 | 部分有效 | 仅统计有效部分 |
+| 32000.0 | 部分有效 | 仅统计有效部分（有效覆盖66.66%） |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -547,7 +547,7 @@ chronaxis run execution-strict.yaml --output result-execution-strict-yaml
 
 | energy（J） | energy：状态 | energy：说明 |
 | --- | --- | --- |
-| — | 无法确定 | 有效数据不足 |
+| — | 无法确定 | 有效数据不足（有效覆盖66.66%） |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1124,21 +1124,28 @@ chronaxis run power-statistics.yaml --output result-power-statistics-yaml
 <a id="preset-charge-energy-yaml"></a>
 ## preset-charge-energy.yaml
 
-用途：充电活动与累计量。配置：[下载](examples/preset-charge-energy.yaml)；功能说明：[阅读指南](presets.md)。
+用途：充电活动、kWh能量与总量。配置：[下载](examples/preset-charge-energy.yaml)；功能说明：[阅读指南](presets.md)。
 
 ```powershell
 chronaxis run preset-charge-energy.yaml --output result-preset-charge-energy-yaml
 ```
 
-为什么得到这些结果：充电活动[1,3)持续2秒；400V×10A×2s=8000J=8000/3600Wh，10A×2s=20As=20/3600Ah。
+为什么得到这些结果：充电活动[1,3)持续2秒；400V×10A×2s=8000J=8000/3600000kWh（默认kWh），10A×2s=20As=20/3600Ah。只有一段，汇总表的总量与该段相同；未声明dataset.domain时按实际观测范围判定，条件始终已知，总量状态为完整。
 
 [本次状态与表清单](examples/results/preset-charge-energy-yaml/result-summary.json)：`completed`。
 
 **事件结果：[下载完整 事件结果.csv](examples/results/preset-charge-energy-yaml/事件结果.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | demo_preset_energy（Wh） | demo_preset_energy：状态 | demo_preset_energy：说明 | 统计开始（s） |
+| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | demo_preset_energy（kWh） | demo_preset_energy：状态 | demo_preset_energy：说明 | 统计开始（s） |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 2.2222222222222223 | 完整 | — | 1 |
+| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 0.0022222222222222222 | 完整 | — | 1 |
+
+**聚合结果：[下载完整 聚合结果.csv](examples/results/preset-charge-energy-yaml/聚合结果.csv)（2行）**
+
+| 聚合项 | 分组 | 结果 | 单位 | 状态 | 原因 | 候选数 | 参与数 | 定义排除数 | 质量排除数 | 参与的部分值 | 匹配 | 确认超时 | 观测不足 | 未决 | 已完整发现总体 | 质量说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| demo_preset_charge_total | {} | 0.005555555555555556 | Ah | 完整 | 正常 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
+| demo_preset_energy_total | {} | 0.0022222222222222222 | kWh | 完整 | 正常 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1152,15 +1159,15 @@ chronaxis run preset-charge-energy.yaml --output result-preset-charge-energy-yam
 chronaxis run preset-charge-minimal.yaml --output result-preset-charge-minimal-yaml
 ```
 
-为什么得到这些结果：电流与模式满足配置条件，产生[1,3)秒活动。本例未请求能量或电荷量计算。
+为什么得到这些结果：电流与模式满足配置条件，产生[1,3)秒活动。没有绑定电压，不算能量；默认计算电量：10A×2s=20As=20/3600Ah。
 
 [本次状态与表清单](examples/results/preset-charge-minimal-yaml/result-summary.json)：`completed`。
 
 **事件结果：[下载完整 事件结果.csv](examples/results/preset-charge-minimal-yaml/事件结果.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 1 | 3 | 正常结束 | — |
+| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | 统计开始（s） |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 1 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1380,7 +1387,7 @@ chronaxis run quality.yaml --output result-quality-yaml
 
 | energy（J） | energy：状态 | energy：说明 |
 | --- | --- | --- |
-| 20.0 | 部分有效 | 仅统计有效部分；数据过期；数值超出允许范围 |
+| 20.0 | 部分有效 | 仅统计有效部分（有效覆盖50.00%）；数据过期；数值超出允许范围 |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 

@@ -114,6 +114,24 @@ class RecordSequences:
         if selected:
             self._entry(group.time_ns)[1].update(selected)
 
+    def wake(self,time_ns):
+        """若有等待中的请求最迟在此刻到期，为此刻安排一次处理（按列驱动逐点重放略过时间组时用）。
+
+        参数: time_ns为一个真实时间组的时间；调用方须已确认逐组处理在这一组会收到所需规则的条件点
+            （即有一条所需规则在这一组被略过）。返回: None。异常: 关闭或预算错误。
+        逐组处理时每个时间组都有规则的条件点交来，等待中的请求因此在“不早于截止的第一个时间组”结算。
+        规则的条件点被略过后这一组没有输入，这里补一个空的处理点：序列沿用上一个响应条件，
+        结算的时刻、内容和先后都与逐组处理相同。没有请求到期时什么也不做。
+        """
+        self._open()
+        for _,detector,_,_,finished in self._active.values():
+            if finished or not detector.start_ns<=time_ns<=detector.end_ns:
+                continue
+            deadline=detector.next_deadline_ns
+            if deadline is not None and deadline<=time_ns:
+                self._entry(time_ns)
+                return
+
     def _consume(self,time_ns,entry,active):
         """一次提交同刻A/B，候选到结果交付完毕才退费。参数: 时间/组/检测状态。返回: None。异常: 原计算错。"""
         spec,detector,last,seen,finished=active

@@ -62,7 +62,7 @@ By contrast, `[power]` in an actual YAML value is an inline list containing one 
 - YAML `true` and `false` are Boolean values. Words such as `yes` and `no` are strings.
 - `0` is a number; `0s` is a duration string. `null` is an explicit empty value.
 - Omitted fields, `null`, an empty list `[]`, and the number `0` are different. Use the omission/default rules for the particular field.
-- Quote strings that contain a colon followed by a space, begin with a special YAML character, or look like a number but must remain text. For example, write a channel key as `'1'` and a preset version as `'1'`.
+- Quote strings that contain a colon followed by a space, begin with a special YAML character, or look like a number but must remain text. For example, write a channel key as `'1'` and a dimensionless unit as `'1'`.
 - Dates and durations remain text for Chronaxis to interpret.
 
 A condition such as `enabled == True` is an expression string. Its `True` belongs to the expression language; it is separate from YAML's `true`. Expressions support the documented [operators and functions](expressions.md), not arbitrary Python code.

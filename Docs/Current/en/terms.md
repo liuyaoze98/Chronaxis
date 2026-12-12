@@ -63,7 +63,7 @@ Coverage has several meanings: whether logs cover the requested time, whether si
 | Backend | An implementation of the same calculation rules; not a web server. | `numpy` uses point or array calculations as appropriate; `reference` supplies an independent implementation for comparison. |
 | Batch | A portion of a large input processed at a time. | Process 1000 records, then the next 1000. A batch boundary does not end an activity. |
 | Buffer | Data temporarily retained in memory to reduce frequent reads or writes. | Accumulate result rows before writing them together. |
-| Budget | A permitted resource amount measured in bytes or rows, not money. | `memory_budget_bytes=268435456` manages the new analysis components within 256 MiB. |
+| Budget | A permitted resource amount measured in bytes or rows, not money. | `memory_budget_bytes=1073741824` manages the new analysis components within 1 GiB. |
 | Spool | Intermediate data or results written to a working directory for later calculation, sorting, or export. | Results may already be on disk before final CSV publication. |
 | Publish (`write`) | Write a complete result as timestamped files in a local directory, not upload it to the internet. | Publish selected result tables and `run_manifest_<timestamp>.json`; interchange CSV can include `events.csv` and `calculations.csv`. |
 | Manifest | JSON recording inputs, configuration, calculation settings, and output files. | Check whether two results use the same inputs and settings. |

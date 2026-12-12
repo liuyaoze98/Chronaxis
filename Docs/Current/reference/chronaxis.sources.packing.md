@@ -62,13 +62,13 @@ _pack_numeric_columns(definition: SignalDefinition, originals: tuple, backend: s
 
 ### 返回说明
 
-tuple: values、valid、quality三个可写独立数组及labels枚举域；
-    数组形状为(N,)，后续输出模型负责复制冻结，无效占位不能当正常值。
+tuple: values、valid、quality三个可写独立数组及labels枚举域；数组形状为(N,)，后续输出模型负责复制冻结，无效占位不能当正常值。
 
 ### 异常说明
 
 TypeError或ValueError: 原值不合法；调用者已校验声明、tuple与后端。
-    OverflowError或MemoryError: 数值转换或批次数组分配失败。
+
+OverflowError或MemoryError: 数值转换或批次数组分配失败。
 
 ### 副作用说明
 
@@ -76,7 +76,7 @@ TypeError或ValueError: 原值不合法；调用者已校验声明、tuple与后
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/packing.py:36`](../../../src/chronaxis/sources/packing.py#L36)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/packing.py:36`](../../../src/chronaxis/sources/packing.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_message_values"></a>
 ## `pack_message_values`
@@ -97,13 +97,13 @@ pack_message_values(definition: SignalDefinition, originals: tuple, backend: str
 
 ### 返回说明
 
-NumericArray: 形状(N,)的只读values、valid、quality以及固定枚举标签；
-    空批次合法，不包含时间、来源、序号或虚假SignalSeries。
+NumericArray: 形状(N,)的只读values、valid、quality以及固定枚举标签；空批次合法，不包含时间、来源、序号或虚假SignalSeries。
 
 ### 异常说明
 
 TypeError或ValueError: 声明、后端、tuple或原值不合法。
-    OverflowError或MemoryError: 转换或数组分配失败，原输入不变。
+
+OverflowError或MemoryError: 转换或数组分配失败，原输入不变。
 
 ### 副作用说明
 
@@ -111,7 +111,7 @@ TypeError或ValueError: 声明、后端、tuple或原值不合法。
 
 返回类型：[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)。
 
-源码：[`src/chronaxis/sources/packing.py:108`](../../../src/chronaxis/sources/packing.py#L108)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/packing.py:108`](../../../src/chronaxis/sources/packing.py#L108)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-pack_decoded"></a>
 ## `pack_decoded`
@@ -135,13 +135,13 @@ pack_decoded(definition: SignalDefinition, records: tuple[tuple[int, int, int | 
 
 ### 返回说明
 
-SignalSeries: (N,)数值、有效性、质量、时间、序号及逐样本来源；
-    原值仅在请求时保留，空批保留声明的类型与枚举域。
+SignalSeries: (N,)数值、有效性、质量、时间、序号及逐样本来源；原值仅在请求时保留，空批保留声明的类型与枚举域。
 
 ### 异常说明
 
 TypeError或ValueError: 输入结构、后端、原值、列布局或身份不合法。
-    OverflowError或MemoryError: 转换、时间装箱或批次数组分配失败。
+
+OverflowError或MemoryError: 转换、时间装箱或批次数组分配失败。
 
 ### 副作用说明
 
@@ -149,4 +149,4 @@ TypeError或ValueError: 输入结构、后端、原值、列布局或身份不�
 
 返回类型：[SignalSeries](chronaxis.sources.models.md#api-SignalSeries)。
 
-源码：[`src/chronaxis/sources/packing.py:133`](../../../src/chronaxis/sources/packing.py#L133)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/packing.py:133`](../../../src/chronaxis/sources/packing.py#L133)（行号对应 Chronaxis 0.4.0 源码）。

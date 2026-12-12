@@ -118,7 +118,8 @@ class RecordRunnerTests(unittest.TestCase):
                 result.table_format = 'csv'  # 验收显式交换格式。
                 published=result.write(output)
                 manifest=json.loads((published_file(published,'run_manifest.json')).read_text(encoding='utf-8'))
-                self.assertEqual(manifest['row_schema_versions']['calculations'],[7,10])
+                # 部分有效的行带有效覆盖率（FIX-RIGID-02/A1），版本由7/10变为17/18。
+                self.assertEqual(manifest['row_schema_versions']['calculations'],[17,18])
 
     def test_raw_clock_only_skips_value_normalization(self):
         """原始三格式中的电流只用作时钟，不生成它的数值归一化结果。"""
@@ -187,23 +188,31 @@ class RecordRunnerTests(unittest.TestCase):
         self.assertEqual(next(row.value for row in result.iter_calculations() if row.calculation_id == 'energy'), 800.)
 
     def test_failed_read_and_cleanup_retry(self):
-        """读取失败不返回前缀；目录删除故障可从最高会话重试。"""
+        """读取失败不返回前缀；目录删除故障可从最高会话重试。
+
+        会话级计算有两条执行路径（逐组循环、按列驱动，PERF-COL-01阶段B），各在自己的求值入口注入
+        同一种中途故障，分别检查；注入点没有被执行到时不会报错，测试会失败。
+        """
+        from chronaxis.execution import column_session
         paths = self.fixtures()
         plan = self.plan('can_asc', paths['can_asc'])
-        root = (self.root/uuid4().hex).resolve()
-        with patch('chronaxis.execution.record_session_calculations.DriverExpression.evaluate', side_effect=OSError('calculation interrupted')):
-            with self.assertRaises(AnalysisError):
-                AnalysisRunner().run(plan, root)
-        self.assertFalse(root.exists())
-        with patch('chronaxis.execution.record_session_calculations.DriverExpression.evaluate', side_effect=OSError('calculation interrupted')):
-            with patch('chronaxis.results.owned_directory.remove_owned_directory', side_effect=OSError('busy')):
-                with self.assertRaises(AnalysisError) as caught:
-                    AnalysisRunner().run(plan, root)
-        owner = caught.exception.runner_cleanup_owner
-        self.assertFalse(owner._closed)
-        owner.close()
-        self.assertFalse(root.exists())
-        self.assertEqual(owner._budget.ram_bytes, 0)
+        for columns, target in ((False, 'chronaxis.execution.record_session_calculations.DriverExpression.evaluate'),
+                                (True, 'chronaxis.execution.column_session.ColumnSession._run')):
+            with self.subTest(columns=columns), patch.object(column_session, 'COLUMN_SESSION', columns):
+                root = (self.root/uuid4().hex).resolve()
+                with patch(target, side_effect=OSError('calculation interrupted')):
+                    with self.assertRaises(AnalysisError):
+                        AnalysisRunner().run(plan, root)
+                self.assertFalse(root.exists())
+                with patch(target, side_effect=OSError('calculation interrupted')):
+                    with patch('chronaxis.results.owned_directory.remove_owned_directory', side_effect=OSError('busy')):
+                        with self.assertRaises(AnalysisError) as caught:
+                            AnalysisRunner().run(plan, root)
+                owner = caught.exception.runner_cleanup_owner
+                self.assertFalse(owner._closed)
+                owner.close()
+                self.assertFalse(root.exists())
+                self.assertEqual(owner._budget.ram_bytes, 0)
 
     def test_publish_outside_work_and_explicit_retention(self):
         """发布文件不随close删除；临时根内部拒绝发布；显式留存保持现场。"""

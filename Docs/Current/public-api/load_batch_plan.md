@@ -25,7 +25,7 @@ load_batch_plan(path: str | Path) -> BatchPlan
 
 ### 返回说明
 
-BatchPlan: 已检查批量结构的不可变计划；template已展开，jobs仍保存路径，均未读取业务输入。
+检查通过的批量计划（BatchPlan），之后不能修改。template写法已展开成各个任务；jobs写法只记下子配置路径，子配置在任务启动时才加载。不读取日志数据。
 
 ### 异常说明
 
@@ -33,7 +33,7 @@ PlanValidationError表示路径、语法、批量字段或模板展开失败，�
 
 ### 副作用说明
 
-读取批量文件，template模式还读取模板与必要DBC、枚举输入集合；不创建输出目录。
+读取批量配置文件；template写法还会读取模板，需要时读取DBC或列出输入目录。不创建结果目录。
 
 返回类型：[BatchPlan](BatchPlan.md#api-BatchPlan)。
 
@@ -45,4 +45,4 @@ from chronaxis import load_batch_plan
 plan = load_batch_plan("batch.yaml")
 ```
 
-源码：[`src/chronaxis/batch/config.py:14`](../../../src/chronaxis/batch/config.py#L14)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/config.py:14`](../../../src/chronaxis/batch/config.py#L14)（行号对应 Chronaxis 0.4.0 源码）。

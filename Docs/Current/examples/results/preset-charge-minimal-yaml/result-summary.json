@@ -16,7 +16,7 @@
       }
     ],
     "calculations": {
-      "complete": 0,
+      "complete": 1,
       "partial": 0,
       "indeterminate": 0,
       "no_observation": 0
@@ -39,8 +39,8 @@
   "files": [
     {
       "path": "事件结果.csv",
-      "bytes": 142,
-      "sha256": "a6e02c2a90ea32064b31e011a8548369fe2478da14237e3164cce977961f86af",
+      "bytes": 254,
+      "sha256": "22fbfd74b9ad20f926f90925d0dda68936856c13cf7578f3814ea88f4c284c93",
       "rows": 1
     }
   ]

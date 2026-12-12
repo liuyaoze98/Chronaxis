@@ -65,9 +65,13 @@ class ConfigurationDBCDefaultsTests(unittest.TestCase):
                 self.assertEqual(next(result.iter_calculations()).value,3.)
 
     def test_explicit_complete_declarations_do_not_read_dbc(self):
-        """显式字段与手工标签保持原值；静态完整声明不新增文件依赖。"""
-        self.raw['signals'][0].update(dtype='float64',unit='V',conversion={'input_unit':'V'})
-        self.raw['signals'][1].update(dtype='enum',unit='1',conversion={'input_unit':'1'},choices=[[0,'idle'],[1,'running']])
+        """显式字段与手工标签保持原值；静态完整声明且关闭无效码判定时不新增文件依赖。
+
+        FIX-INVALID-01起默认按DBC取值表判定无效码，会读取DBC；这里写dbc_invalid=ignore验证关闭后不读取。
+        默认判定时若读取失败，信号记为unavailable而不报错（见test_auto_judgement_without_dbc_is_reported）。
+        """
+        self.raw['signals'][0].update(dtype='float64',unit='V',conversion={'input_unit':'V'},dbc_invalid='ignore')
+        self.raw['signals'][1].update(dtype='enum',unit='1',conversion={'input_unit':'1'},choices=[[0,'idle'],[1,'running']],dbc_invalid='ignore')
         self.raw['rules'][0]['condition']='state == "running"'
         with patch('cantools.database.load',side_effect=AssertionError('unexpected DBC load')):
             plan=AnalysisPlan.from_dict(self.raw)
@@ -102,8 +106,22 @@ class ConfigurationDBCDefaultsTests(unittest.TestCase):
         self.raw['signals'][0]['field']['is_extended']=False
         self.assertEqual(AnalysisPlan.from_dict(self.raw).signals[0].definition.unit,'V')
 
+    def test_auto_judgement_without_dbc_is_reported(self):
+        """默认判定读不到DBC时不改变原错误出处：声明完整的计划照常编译，信号记为unavailable并在validate说明。"""
+        from chronaxis import validate_analysis_plan
+        self.raw['signals'][0].update(dtype='float64',unit='V',conversion={'input_unit':'V'})
+        self.raw['signals'][1].update(dtype='int64',unit='1',conversion={'input_unit':'1'})
+        with patch('cantools.database.load',side_effect=OSError('DBC暂不可读')):
+            plan=AnalysisPlan.from_dict(self.raw)
+        self.assertEqual([s.definition.dbc_invalid_status for s in plan.signals],['unavailable','unavailable'])
+        self.assertTrue(any(text.startswith('这些信号未能读取DBC取值表，没有做无效码判定：voltage（DBC暂不可读）')
+                            for text in validate_analysis_plan(plan).warnings))
+
     def test_resolve_reuses_inference_and_expands_only_when_requested(self):
-        """两种resolve各只加载一次DBC；默认展开可冻结类型、单位和枚举。"""
+        """两种resolve的每次编译只加载一次DBC；默认展开可冻结类型、单位和枚举。
+
+        解析先编译原配置、再编译补全后的配置核对一致；FIX-INVALID-01起两次编译都读取取值表判定无效码，共2次。
+        """
         import json,cantools
         from chronaxis.configuration.resolution import resolved_configuration
         self.raw['signals'][1]['dtype']='enum'
@@ -112,7 +130,7 @@ class ConfigurationDBCDefaultsTests(unittest.TestCase):
         for defaults in (False,True):
             with patch('cantools.database.load',wraps=cantools.database.load) as load:
                 resolved=resolved_configuration(path,defaults=defaults)
-            self.assertEqual(load.call_count,1)
+            self.assertEqual(load.call_count,2)
             self.assertEqual('dtype' in resolved['signals'][0],defaults)
             self.assertEqual('choices' in resolved['signals'][1],defaults)
             self.assertEqual(AnalysisPlan.from_dict(resolved).signals,AnalysisPlan.from_dict(self.raw).signals)

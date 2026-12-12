@@ -10,8 +10,8 @@
 
 ## 继承字段
 
-- `SummaryHostedCalculationRow`同时继承[SummaryCalculationRow](chronaxis.results.summary.md#api-SummaryCalculationRow)字段：`sequence`, `dataset_id`, `entity_id`, `session_id`, `calculation_id`, `operation`, `scope`, `parent_id`, `value`, `unit`, `status`, `reason`, `quality`。构造时须一并提供基类的必填字段；类型、默认值及约束按基类表。
-- `SummaryCoverageCalculationRow`同时继承[SummaryCalculationRow](chronaxis.results.summary.md#api-SummaryCalculationRow)字段：`sequence`, `dataset_id`, `entity_id`, `session_id`, `calculation_id`, `operation`, `scope`, `parent_id`, `value`, `unit`, `status`, `reason`, `quality`。构造时须一并提供基类的必填字段；类型、默认值及约束按基类表。
+- `SummaryHostedCalculationRow`同时继承[SummaryCalculationRow](chronaxis.results.summary.md#api-SummaryCalculationRow)字段：`sequence`, `dataset_id`, `entity_id`, `session_id`, `calculation_id`, `operation`, `scope`, `parent_id`, `value`, `unit`, `status`, `reason`, `quality`, `coverage`。构造时须一并提供基类的必填字段；类型、默认值及约束按基类表。
+- `SummaryCoverageCalculationRow`同时继承[SummaryCalculationRow](chronaxis.results.summary.md#api-SummaryCalculationRow)字段：`sequence`, `dataset_id`, `entity_id`, `session_id`, `calculation_id`, `operation`, `scope`, `parent_id`, `value`, `unit`, `status`, `reason`, `quality`, `coverage`。构造时须一并提供基类的必填字段；类型、默认值及约束按基类表。
 
 ## 相关类型
 
@@ -40,6 +40,7 @@
 |[`SummaryInputRow.__post_init__`](#api-SummaryInputRow-__post_init__)|核定位与有限JSON标量，拒绝任意嵌套模型。|
 |[`SummarySelectionRow`](#api-SummarySelectionRow)|一条真实更新的选择结果；保业务值及三值选择，不重复输入证明。|
 |[`SummarySelectionRow.__post_init__`](#api-SummarySelectionRow-__post_init__)|核选择行身份和值类型。|
+|[`row_layout`](#api-row_layout)|取得一行实际使用的表名、字段与版本。|
 |[`summary_fields`](#api-summary_fields)|转换必要平坦字段，CSV和JSONL共用，不附另一份row_json。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -47,7 +48,7 @@
 ```python
 from ..core.moments import MOMENTS
 from ..core.quantiles import SAMPLE_QUANTILES
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from ..core.types import QualityFlag as Q
 from ..core.counts_v4 import COUNT_OPERATIONS, OBJECT_COUNTS
@@ -84,8 +85,9 @@ class SummaryCalculationRow
 |`status`|str|是|无|complete表示结果完整，partial表示只包含可核实部分，indeterminate表示无法确定数值。|
 |`reason`|str|是|无|说明数值完整、部分可用或不能确定的具体原因；与status一起读取，不能只看数值。|
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|该值或结果的质量位组合；缺失、过期等原因不能通过清零掩盖。|
+|`coverage`|float &#124; None|否|None|有效覆盖率，0—1：条件已知且数值有效的时长占统计范围的比例。只在原因为partial_coverage（仅统计有效部分）或insufficient_coverage（有效数据不足）时给出，其余为None；只说明差多少，不改变状态。只能按名称传入。|
 
-源码：[`src/chronaxis/results/summary.py:21`](../../../src/chronaxis/results/summary.py#L21)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:21`](../../../src/chronaxis/results/summary.py#L21)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryCalculationRow-__post_init__"></a>
 ### `SummaryCalculationRow.__post_init__`
@@ -111,7 +113,7 @@ None。
 
 TypeError/ValueError为字段或组合错误。
 
-源码：[`src/chronaxis/results/summary.py:41`](../../../src/chronaxis/results/summary.py#L41)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:43`](../../../src/chronaxis/results/summary.py#L43)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryHostedCalculationRow"></a>
 ## `SummaryHostedCalculationRow`
@@ -131,7 +133,7 @@ class SummaryHostedCalculationRow(SummaryCalculationRow)
 |`extension_version`|str|是|无|产生这条宿主归约结果的实现版本，可在后续读取时追溯算法。|
 |`coverage_status`|str &#124; None|否|None|启用覆盖判断时记录sufficient或indeterminate；没有覆盖门槛结果时可为空。|
 
-源码：[`src/chronaxis/results/summary.py:84`](../../../src/chronaxis/results/summary.py#L84)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:90`](../../../src/chronaxis/results/summary.py#L90)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryHostedCalculationRow-__post_init__"></a>
 ### `SummaryHostedCalculationRow.__post_init__`
@@ -157,7 +159,7 @@ None。
 
 身份或覆盖状态错误。
 
-源码：[`src/chronaxis/results/summary.py:90`](../../../src/chronaxis/results/summary.py#L90)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:96`](../../../src/chronaxis/results/summary.py#L96)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryCoverageCalculationRow"></a>
 ## `SummaryCoverageCalculationRow`
@@ -176,7 +178,7 @@ class SummaryCoverageCalculationRow(SummaryCalculationRow)
 |---|---|---|---|---|
 |`coverage_status`|str|是|无|sufficient表示达到显式覆盖门槛；indeterminate表示未满足。默认不要求覆盖门槛时不输出此扩展字段。|
 
-源码：[`src/chronaxis/results/summary.py:100`](../../../src/chronaxis/results/summary.py#L100)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:106`](../../../src/chronaxis/results/summary.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryCoverageCalculationRow-__post_init__"></a>
 ### `SummaryCoverageCalculationRow.__post_init__`
@@ -202,7 +204,7 @@ None。
 
 非法判定。
 
-源码：[`src/chronaxis/results/summary.py:105`](../../../src/chronaxis/results/summary.py#L105)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:111`](../../../src/chronaxis/results/summary.py#L111)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_require_row_identity"></a>
 ## `_require_row_identity`
@@ -227,7 +229,7 @@ None。
 
 类型或字段错误。
 
-源码：[`src/chronaxis/results/summary.py:112`](../../../src/chronaxis/results/summary.py#L112)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:118`](../../../src/chronaxis/results/summary.py#L118)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryEventRow"></a>
 ## `SummaryEventRow`
@@ -255,7 +257,7 @@ class SummaryEventRow
 |`trigger`|str|是|无|记录底层事件的触发标签：initial为允许的初始点事件；rising_edge/falling_edge为上升/下降沿点事件；start_only为启动点；condition_duration为持续活动（起止、迟滞或去抖也可能通过此标签输出）。标签不是配置rule_type的完整副本；具体算法由rule_id关联rules[].name后查看。|
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|该值或结果的质量位组合；缺失、过期等原因不能通过清零掩盖。|
 
-源码：[`src/chronaxis/results/summary.py:123`](../../../src/chronaxis/results/summary.py#L123)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:129`](../../../src/chronaxis/results/summary.py#L129)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryEventRow-__post_init__"></a>
 ### `SummaryEventRow.__post_init__`
@@ -281,7 +283,7 @@ None。
 
 合同错误。
 
-源码：[`src/chronaxis/results/summary.py:139`](../../../src/chronaxis/results/summary.py#L139)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:145`](../../../src/chronaxis/results/summary.py#L145)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummarySequenceRow"></a>
 ## `SummarySequenceRow`
@@ -309,7 +311,7 @@ class SummarySequenceRow
 |`status`|str|是|无|matched为成功配对，no_response为充分观测后仍无响应，indeterminate为观测或条件不足而不能断言超时。|
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|该值或结果的质量位组合；缺失、过期等原因不能通过清零掩盖。|
 
-源码：[`src/chronaxis/results/summary.py:160`](../../../src/chronaxis/results/summary.py#L160)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:166`](../../../src/chronaxis/results/summary.py#L166)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummarySequenceRow-__post_init__"></a>
 ### `SummarySequenceRow.__post_init__`
@@ -335,7 +337,7 @@ None。
 
 合同错误。
 
-源码：[`src/chronaxis/results/summary.py:176`](../../../src/chronaxis/results/summary.py#L176)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:182`](../../../src/chronaxis/results/summary.py#L182)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummarySegmentRow"></a>
 ## `SummarySegmentRow`
@@ -362,7 +364,7 @@ class SummarySegmentRow
 |`parent_event_ids`|tuple[str, ...]|是|无|产生该片段的全部事件id；窗口合并后仍保留全部父事件关联。|
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|该值或结果的质量位组合；缺失、过期等原因不能通过清零掩盖。|
 
-源码：[`src/chronaxis/results/summary.py:198`](../../../src/chronaxis/results/summary.py#L198)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:204`](../../../src/chronaxis/results/summary.py#L204)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummarySegmentRow-__post_init__"></a>
 ### `SummarySegmentRow.__post_init__`
@@ -388,7 +390,7 @@ None。
 
 字段/组合错误。
 
-源码：[`src/chronaxis/results/summary.py:212`](../../../src/chronaxis/results/summary.py#L212)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:218`](../../../src/chronaxis/results/summary.py#L218)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryContributionRow"></a>
 ## `SummaryContributionRow`
@@ -415,7 +417,7 @@ class SummaryContributionRow
 |`reason`|str|是|无|contributed为有效贡献；missing_input缺输入，condition_false条件未选中，evaluation_error求值失败，nonfinite_input输入非有限。|
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|该值或结果的质量位组合；缺失、过期等原因不能通过清零掩盖。|
 
-源码：[`src/chronaxis/results/summary.py:244`](../../../src/chronaxis/results/summary.py#L244)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:250`](../../../src/chronaxis/results/summary.py#L250)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryContributionRow-__post_init__"></a>
 ### `SummaryContributionRow.__post_init__`
@@ -441,7 +443,7 @@ None。
 
 类型或字段错误。
 
-源码：[`src/chronaxis/results/summary.py:259`](../../../src/chronaxis/results/summary.py#L259)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:265`](../../../src/chronaxis/results/summary.py#L265)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryInputRow"></a>
 ## `SummaryInputRow`
@@ -468,7 +470,7 @@ class SummaryInputRow
 |`values_json`|str|是|无|保存实际追溯输入的JSON对象文本，例如{"Power":10.0}。CSV读取后json.loads(row.values_json)取得字典；键是来源字段名，不保证等于分析别名。非有限值按追溯协议标记，不作为有效数值。|
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|该值或结果的质量位组合；缺失、过期等原因不能通过清零掩盖。|
 
-源码：[`src/chronaxis/results/summary.py:278`](../../../src/chronaxis/results/summary.py#L278)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:284`](../../../src/chronaxis/results/summary.py#L284)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummaryInputRow-__post_init__"></a>
 ### `SummaryInputRow.__post_init__`
@@ -494,7 +496,7 @@ None。
 
 字段/格式错误。
 
-源码：[`src/chronaxis/results/summary.py:292`](../../../src/chronaxis/results/summary.py#L292)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:298`](../../../src/chronaxis/results/summary.py#L298)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummarySelectionRow"></a>
 ## `SummarySelectionRow`
@@ -524,7 +526,7 @@ class SummarySelectionRow
 |`selection`|str|是|无|选择条件的结果：true或unknown；明确false不输出选择行，unknown仍保质量原因。|
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|该值或结果的质量位组合；缺失、过期等原因不能通过清零掩盖。|
 
-源码：[`src/chronaxis/results/summary.py:317`](../../../src/chronaxis/results/summary.py#L317)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:323`](../../../src/chronaxis/results/summary.py#L323)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-SummarySelectionRow-__post_init__"></a>
 ### `SummarySelectionRow.__post_init__`
@@ -550,7 +552,32 @@ None。
 
 类型/结构错误。
 
-源码：[`src/chronaxis/results/summary.py:334`](../../../src/chronaxis/results/summary.py#L334)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:340`](../../../src/chronaxis/results/summary.py#L340)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-row_layout"></a>
+## `row_layout`
+
+取得一行实际使用的表名、字段与版本。
+
+```python
+row_layout(row)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`row`|[SummaryCalculationRow](chronaxis.results.summary.md#api-SummaryCalculationRow) &#124; [SummaryEventRow](chronaxis.results.summary.md#api-SummaryEventRow) &#124; [SummarySequenceRow](chronaxis.results.summary.md#api-SummarySequenceRow) &#124; [SummarySegmentRow](chronaxis.results.summary.md#api-SummarySegmentRow) &#124; [SummaryContributionRow](chronaxis.results.summary.md#api-SummaryContributionRow) &#124; [SummaryInputRow](chronaxis.results.summary.md#api-SummaryInputRow) &#124; [SummarySelectionRow](chronaxis.results.summary.md#api-SummarySelectionRow) &#124; [SummaryAggregationRow](chronaxis.results.aggregation_row.md#api-SummaryAggregationRow)|是|无|位置或关键字。已登记的结果行；带有效覆盖率的计算行在原字段后追加coverage并使用另一版本号。|
+
+### 返回说明
+
+(表名, 字段tuple, 版本)。
+
+### 异常说明
+
+KeyError为未登记类型。带覆盖率的计算行在原字段后追加coverage并使用COVERAGE_VERSIONS的版本。
+
+源码：[`src/chronaxis/results/summary.py:377`](../../../src/chronaxis/results/summary.py#L377)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-summary_fields"></a>
 ## `summary_fields`
@@ -575,4 +602,4 @@ summary_fields(row)
 
 TypeError为错误根类型。
 
-源码：[`src/chronaxis/results/summary.py:366`](../../../src/chronaxis/results/summary.py#L366)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/summary.py:386`](../../../src/chronaxis/results/summary.py#L386)（行号对应 Chronaxis 0.4.0 源码）。

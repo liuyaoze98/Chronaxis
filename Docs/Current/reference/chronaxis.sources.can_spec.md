@@ -37,7 +37,7 @@ yield序号、原浮点秒及时间量化标志。field是ID/信号及可选帧�
 <details><summary>导入与重导出来源（展开）</summary>
 
 ```python
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import Path
 from ..core.models import SourceRef, TimebaseSpec
@@ -72,7 +72,7 @@ None，不重编号或转换类型。
 
 TypeError为非原生int，ValueError为负数；无I/O。
 
-源码：[`src/chronaxis/sources/can_spec.py:23`](../../../src/chronaxis/sources/can_spec.py#L23)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:23`](../../../src/chronaxis/sources/can_spec.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-can_field_from_key"></a>
 ## `can_field_from_key`
@@ -95,10 +95,9 @@ LegacyCANField，保信号名大小写、点号及可选帧类型，不读取DBC
 
 ### 异常说明
 
-TypeError/ValueError/UnicodeError为类型、JSON、重复键、字段、数值或非规范键；
-    不接受仅语义相同但空白、键序或转义不同的文本，不eval或反序列化任意对象。
+TypeError/ValueError/UnicodeError为类型、JSON、重复键、字段、数值或非规范键；不接受仅语义相同但空白、键序或转义不同的文本，不eval或反序列化任意对象。
 
-源码：[`src/chronaxis/sources/can_spec.py:35`](../../../src/chronaxis/sources/can_spec.py#L35)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:35`](../../../src/chronaxis/sources/can_spec.py#L35)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANSpec"></a>
 ## `LegacyCANSpec`
@@ -125,10 +124,11 @@ class LegacyCANSpec
 |`input_check`|str|否|'auto'|`"auto"`按本计划实际要计算的内容检查输入；`"full"`检查全部原帧及时间，即使某帧不参与指标也检查它。|
 |`paths`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), ...]|否|()|显式连续BLF；空tuple沿用path单文件，首项必须等于path。|
 |`decode_policy`|str|否|'legacy'|新版本默认strict；旧调用保原宽松解码。|
-|`file_merge`|str|否|'concatenate'|控制本来源文件记录的组合顺序。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。默认concatenate，与进程数独立。|
+|`file_merge`|str|否|'concatenate'|控制本来源文件记录的组合顺序。auto在运行开始时按文件头选择：BLF各文件不交叠按顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可比较时按时间归并。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。配置省略时为auto；直接构造本对象时默认concatenate。与进程数独立。|
 |`timezone_offset_minutes`|int &#124; None|否|None|absolute时BLF文件头所用的时区分钟数；分析时间为记录时钟减该时区，relative为None。|
+|`file_merge_notes`|tuple|否|()|auto选择的说明，由运行开始的选择步骤写入，供运行清单显示；不参与对象比较。|
 
-源码：[`src/chronaxis/sources/can_spec.py:55`](../../../src/chronaxis/sources/can_spec.py#L55)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:55`](../../../src/chronaxis/sources/can_spec.py#L55)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANSpec-input_paths"></a>
 ### `LegacyCANSpec.input_paths`
@@ -156,7 +156,7 @@ tuple。
 
 无；不扫描目录。
 
-源码：[`src/chronaxis/sources/can_spec.py:76`](../../../src/chronaxis/sources/can_spec.py#L76)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:77`](../../../src/chronaxis/sources/can_spec.py#L77)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANSpec-__post_init__"></a>
 ### `LegacyCANSpec.__post_init__`
@@ -180,14 +180,13 @@ LegacyCANSpec.__post_init__()
 
 #### 异常说明
 
-TypeError为路径/通道/时基/单位/profile/偏移/解码范围类型错误；ValueError为名称、
-    后缀、通道、单位、profile或解码/检查范围不符；OverflowError为offset_ns超出int64。
+TypeError为路径/通道/时基/单位/profile/偏移/解码范围类型错误；ValueError为名称、后缀、通道、单位、profile或解码/检查范围不符；OverflowError为offset_ns超出int64。
 
 #### 副作用说明
 
 无open/stat/resolve/DBC/依赖加载，不核实存在性或实际BLF内容。
 
-源码：[`src/chronaxis/sources/can_spec.py:80`](../../../src/chronaxis/sources/can_spec.py#L80)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:81`](../../../src/chronaxis/sources/can_spec.py#L81)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANSourceRef"></a>
 ## `CANSourceRef`
@@ -219,7 +218,7 @@ class CANSourceRef(SourceRef)
 |`timestamp`|float|是|无|有限原浮点秒，可保负数和-0.0；精度已损失时不能恢复。|
 |`time_quantized`|bool|是|无|显式时间转换是否按纳秒量化，不等于浮点精度完好。|
 
-源码：[`src/chronaxis/sources/can_spec.py:129`](../../../src/chronaxis/sources/can_spec.py#L129)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:132`](../../../src/chronaxis/sources/can_spec.py#L132)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANSourceRef-__post_init__"></a>
 ### `CANSourceRef.__post_init__`
@@ -243,10 +242,9 @@ None，全部原声明保持冻结。
 
 #### 异常说明
 
-TypeError/ValueError/UnicodeError为身份、profile、JSON定位、序号、原时间
-    或量化标志非法，或field与附加定位冲突；没有失效补零或隐式别名。
+TypeError/ValueError/UnicodeError为身份、profile、JSON定位、序号、原时间或量化标志非法，或field与附加定位冲突；没有失效补零或隐式别名。
 
-源码：[`src/chronaxis/sources/can_spec.py:148`](../../../src/chronaxis/sources/can_spec.py#L148)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:151`](../../../src/chronaxis/sources/can_spec.py#L151)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANSourceRef-evaluation_index"></a>
 ### `CANSourceRef.evaluation_index`
@@ -274,4 +272,4 @@ CANSourceRef.evaluation_index
 
 无；不产生额外求值或计数。
 
-源码：[`src/chronaxis/sources/can_spec.py:183`](../../../src/chronaxis/sources/can_spec.py#L183)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:186`](../../../src/chronaxis/sources/can_spec.py#L186)（行号对应 Chronaxis 0.4.0 源码）。

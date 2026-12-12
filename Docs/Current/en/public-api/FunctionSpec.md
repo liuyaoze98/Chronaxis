@@ -44,4 +44,4 @@ Inherited method: backend is required and must be reference or numpy. Returns th
 
 [Worked host example](../host-extensions.md)
 
-Source: [`src/chronaxis/extensions.py:73`](../../../../src/chronaxis/extensions.py#L73) (line number in the Chronaxis 0.3.0 source).
+Source: [`src/chronaxis/extensions.py:73`](../../../../src/chronaxis/extensions.py#L73) (line number in the Chronaxis 0.4.0 source).

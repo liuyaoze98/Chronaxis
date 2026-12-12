@@ -162,21 +162,33 @@ class _Accumulator:
     def __init__(self, spec):
         """读取结果名称和单位；新累计器没有观测值，不把空输入记为零。"""
         self.name, self.unit = spec['name'], spec['unit']
-        self.matched = self.selected = 0
+        self.matched = self.selected = self.excluded = 0
         self.total = 0.0
 
     def add(self, contribution, keep):
-        """提交一条已核验贡献；溢出时保留此前累计及计数，原异常传播。"""
-        if keep:
+        """提交一条已核验贡献；溢出时保留此前累计及计数，原异常传播。
+
+        参数: contribution为本帧贡献；keep为True入选、False未入方向桶、None本帧有无效输入（不累计，计入排除帧数）。
+        """
+        if keep is None:
+            self.excluded += 1
+        elif keep:
             self.total = _float(self.total + contribution)
             self.selected += 1
         self.matched += 1
 
     def result(self):
-        """返回当前业务行；区分没有目标、空方向桶和贡献相消。"""
+        """返回当前业务行；区分没有目标、空方向桶、贡献相消与排除了无效帧。
+
+        有目标帧但部分被排除时为partial并保留已累计值；全部被排除时没有可用贡献，值为None、状态indeterminate，
+        不把“全是无效数据”报成正常的0。
+        """
         reason = None if self.selected else 'no_selected_direction' if self.matched else 'no_target_frames'
-        return dict(name=self.name, unit=self.unit, value=self.total if self.matched else None,
-                    status='complete' if self.matched else 'indeterminate', reason=reason)
+        value, status = (self.total, 'complete') if self.matched else (None, 'indeterminate')
+        if self.excluded:
+            reason = 'invalid_frames_excluded'
+            value, status = (None, 'indeterminate') if self.excluded == self.matched else (self.total, 'partial')
+        return dict(name=self.name, unit=self.unit, value=value, status=status, reason=reason)
 
 
 class _Metric(_Accumulator):
@@ -187,11 +199,24 @@ class _Metric(_Accumulator):
         self.evaluate = formula
         self.factor = _float(spec.get('output_scale', 1))
         self.direction = None
+        # 无效判定：[(DBC信号名, 明示无效值, 无效区间, valid_range, scale, offset)]，没有声明的信号不检查。
+        self.checks = []
+        for item in spec.get('signals', {}).values():
+            values = tuple(item.get('invalid_values', ()))
+            ranges = tuple(tuple(pair) for pair in item.get('invalid_ranges', ()))
+            bounds = item.get('valid_range')
+            if values or ranges or bounds is not None:
+                self.checks.append((item['signal'], values, ranges, bounds, item.get('scale', 1), item.get('offset', 0)))
         if spec.get('direction') is not None:
             direction = spec['direction']
             if direction['bucket'] not in ('positive','negative'):
                 raise ValueError('方向桶需要 positive 或 negative')
             self.direction = (direction['signal'], direction['bucket'] == 'positive')
+
+    def _invalid(self, decoded):
+        """本帧是否有任一已声明检查的输入无效。参数: decoded为DBC物理数值字典。返回: bool。异常: 缺少信号时KeyError。"""
+        return any(_is_invalid(decoded[name], values, ranges, bounds, scale, offset)
+                   for name, values, ranges, bounds, scale, offset in self.checks)
 
     def consume(self, decoded):
         """消费一条已匹配记录。除零、溢出或缺值直接使本文件失败。"""
@@ -204,6 +229,9 @@ class _Metric(_Accumulator):
         参数: decoded为DBC物理数值字典。返回: (float64贡献, bool入选)。
         异常: 类型、单位换算、公式或方向值错误；未入桶也必须先求值。
         """
+        # 任一输入无效时不求值、不入桶：无效码代入公式没有意义，也不能因它触发除零等错误使整个文件失败。
+        if self.checks and self._invalid(decoded):
+            return 0.0, None
         contribution = _float(self.evaluate(decoded))
         if self.factor != 1:
             contribution = _affine(contribution, self.factor, 0, 'float64')
@@ -214,6 +242,24 @@ class _Metric(_Accumulator):
             _number_type(value)
             keep = value > 0 if positive else value < 0
         return contribution, keep
+
+def _is_invalid(value, values, ranges, bounds, scale, offset):
+    """判断一个解码值是否无效（FIX-INVALID-01/E2），规则与普通分析相同。
+
+    参数: value为DBC解码值；values为明示无效值（按类型与值精确比较）；ranges为DBC无效区间（额外换算前、闭区间）；
+        bounds为valid_range（额外换算后、闭区间）或None；scale/offset为额外换算。返回: bool。异常: 无。
+    """
+    if type(value) not in (int, float):
+        return False
+    if any(type(item) is type(value) and item == value for item in values):
+        return True
+    if any(low <= value <= high for low, high in ranges):
+        return True
+    if bounds is not None:
+        converted = value * scale + offset
+        return not bounds[0] <= converted <= bounds[1]
+    return False
+
 
 def prepare_metric(spec):
     """创建一个计算项的求值/累计状态。参数为简单声明字典；拒绝冲突别名和未知指令。"""

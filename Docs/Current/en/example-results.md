@@ -57,7 +57,7 @@ The result tables below retain the software's actual Chinese headers and values.
 |[message-energy.yaml](../examples/message-energy.yaml)|Per-message accumulation|[Tables and explanation](#message-energy-yaml)|
 |[message-minimal.yaml](../examples/message-minimal.yaml)|Per-message accumulation|[Tables and explanation](#message-minimal-yaml)|
 |[power-statistics.yaml](../examples/power-statistics.yaml)|Power variation and the P95 of loaded-period means|[Tables and explanation](#power-statistics-yaml)|
-|[preset-charge-energy.yaml](../examples/preset-charge-energy.yaml)|Charging activity and accumulated quantities|[Tables and explanation](#preset-charge-energy-yaml)|
+|[preset-charge-energy.yaml](../examples/preset-charge-energy.yaml)|Charging activity, kWh energy and totals|[Tables and explanation](#preset-charge-energy-yaml)|
 |[preset-charge-minimal.yaml](../examples/preset-charge-minimal.yaml)|Charging activity detection|[Tables and explanation](#preset-charge-minimal-yaml)|
 |[preset-command-automatic.yaml](../examples/preset-command-automatic.yaml)|Request/response pairing|[Tables and explanation](#preset-command-automatic-yaml)|
 |[preset-command-minimal.yaml](../examples/preset-command-minimal.yaml)|Request/response pairing|[Tables and explanation](#preset-command-minimal-yaml)|
@@ -535,7 +535,7 @@ Why these results: The request is [0,12), but only 8 s are observed: 4000 W × 8
 
 | energy（J） | energy：状态 | energy：说明 |
 | --- | --- | --- |
-| 32000.0 | 部分有效 | 仅统计有效部分 |
+| 32000.0 | 部分有效 | 仅统计有效部分（有效覆盖66.66%） |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -557,7 +557,7 @@ Why these results: The request is [0,12), but only 8 s are observed. Although th
 
 | energy（J） | energy：状态 | energy：说明 |
 | --- | --- | --- |
-| — | 无法确定 | 有效数据不足 |
+| — | 无法确定 | 有效数据不足（有效覆盖66.66%） |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1134,21 +1134,28 @@ No request/response table was produced. Only requested, actually generated resul
 <a id="preset-charge-energy-yaml"></a>
 ## preset-charge-energy.yaml
 
-Purpose: Charging activity and accumulated quantities. Configuration: [Download](../examples/preset-charge-energy.yaml); guide: [Read the chapter](presets.md).
+Purpose: Charging activity, kWh energy and totals. Configuration: [Download](../examples/preset-charge-energy.yaml); guide: [Read the chapter](presets.md).
 
 ```powershell
 chronaxis run preset-charge-energy.yaml --output result-preset-charge-energy-yaml
 ```
 
-Why these results: Charging [1,3) lasts 2 s: 400 V × 10 A × 2 s = 8000 J = 8000/3600 Wh; 10 A × 2 s = 20 A·s = 20/3600 Ah.
+Why these results: Charging [1,3) lasts 2 s: 400 V × 10 A × 2 s = 8000 J = 8000/3600000 kWh (kWh by default); 10 A × 2 s = 20 A·s = 20/3600 Ah. There is one period, so the totals in the aggregation table equal it; without `dataset.domain` the observed range is used, the condition was always known, and the totals are complete.
 
 [Run status and table list](../examples/results/preset-charge-energy-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-charge-energy-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full 事件结果.csv](../examples/results/preset-charge-energy-yaml/事件结果.csv) (1 row)**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | demo_preset_energy（Wh） | demo_preset_energy：状态 | demo_preset_energy：说明 | 统计开始（s） |
+| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | demo_preset_energy（kWh） | demo_preset_energy：状态 | demo_preset_energy：说明 | 统计开始（s） |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 2.2222222222222223 | 完整 | — | 1 |
+| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 0.0022222222222222222 | 完整 | — | 1 |
+
+**Aggregation results: [Download full 聚合结果.csv](../examples/results/preset-charge-energy-yaml/聚合结果.csv) (2 rows)**
+
+| 聚合项 | 分组 | 结果 | 单位 | 状态 | 原因 | 候选数 | 参与数 | 定义排除数 | 质量排除数 | 参与的部分值 | 匹配 | 确认超时 | 观测不足 | 未决 | 已完整发现总体 | 质量说明 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| demo_preset_charge_total | {} | 0.005555555555555556 | Ah | 完整 | 正常 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
+| demo_preset_energy_total | {} | 0.0022222222222222222 | kWh | 完整 | 正常 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1162,15 +1169,15 @@ Purpose: Charging activity detection. Configuration: [Download](../examples/pres
 chronaxis run preset-charge-minimal.yaml --output result-preset-charge-minimal-yaml
 ```
 
-Why these results: Current and mode meet the configured condition, producing activity [1,3) s. No energy or charge calculation is requested.
+Why these results: Current and mode meet the configured condition, producing activity [1,3) s. No voltage is bound, so no energy is calculated; the charge is calculated by default: 10 A × 2 s = 20 A·s = 20/3600 Ah.
 
 [Run status and table list](../examples/results/preset-charge-minimal-yaml/result-summary.json): `completed`.
 
 **Event results: [Download full 事件结果.csv](../examples/results/preset-charge-minimal-yaml/事件结果.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 1 | 3 | 正常结束 | — |
+| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | 统计开始（s） |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 1 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1390,7 +1397,7 @@ Why these results: Power is 10 W at 0 s, an explicit invalid code at 1 s, and 10
 
 | energy（J） | energy：状态 | energy：说明 |
 | --- | --- | --- |
-| 20.0 | 部分有效 | 仅统计有效部分；数据过期；数值超出允许范围 |
+| 20.0 | 部分有效 | 仅统计有效部分（有效覆盖50.00%）；数据过期；数值超出允许范围 |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -2198,7 +2205,7 @@ python tools/build_example_results.py --work work/manual-results-new --publish
 python tools/build_example_results.py --check
 ```
 
-Generation first runs independent mathematical assertions for 74 YAML configurations, then two JSON configurations and explicit expectations in the existing rule, time, window, and related scripts. Explanations are maintained separately, not reverse-engineered from observed output. `--check` compares parsed configuration values and input/result digests: comments and indentation do not affect the configuration digest, while inputs/results are checked byte-for-byte. This establishes file consistency, not a new execution.
+Generation first runs independent mathematical assertions for 76 YAML configurations, then two JSON configurations and explicit expectations in the existing rule, time, window, and related scripts. Explanations are maintained separately, not reverse-engineered from observed output. `--check` compares parsed configuration values and input/result digests: comments and indentation do not affect the configuration digest, while inputs/results are checked byte-for-byte. This establishes file consistency, not a new execution.
 
 The download inventory records one digest per file. For YAML/JSON configurations, parse the configuration with the safe YAML loader, serialize the resulting object as UTF-8 JSON with sorted keys, no extra whitespace, unescaped Unicode and no non-finite numbers, then calculate SHA-256. Comments, indentation and line endings do not change this semantic digest. For other inputs and result files, calculate SHA-256 directly from the delivered file bytes, preserving line endings. The exact rules are also declared in `examples/results/index.json` under `input_digest_policy`.
 

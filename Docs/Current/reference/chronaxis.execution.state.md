@@ -34,6 +34,7 @@
 |[`LatestSignalState.get`](#api-LatestSignalState-get)|返回当前原样规范观测；无更新是None，无效更新不会回退旧值。|
 |[`LatestSignalState._before_group`](#api-LatestSignalState-_before_group)|查组前标量。|
 |[`LatestSignalState.apply`](#api-LatestSignalState-apply)|整个组检查/选择成功后一次替换最新状态，任何失败保持旧状态。|
+|[`LatestSignalState.install_latest`](#api-LatestSignalState-install_latest)|一次装入按列驱动算出的各信号最新样本，相当于连续提交了group_count个完整组之后的状态。|
 |[`LatestSignalState._change_budget`](#api-LatestSignalState-_change_budget)|为一次直接预算操作登记实际增减，操作完成后取消也不会遗失归属。|
 |[`LatestSignalState._restore_transaction`](#api-LatestSignalState-_restore_transaction)|恢复未提交事务的实际费用差额，清理失败不替换最先发生的错误。|
 |[`LatestSignalState.close`](#api-LatestSignalState-close)|丢弃自有声明与最新记录，抵销账本，不删除历史或修改返回对象。|
@@ -76,7 +77,7 @@ class CommittedUpdates
 |`updates`|tuple[[HistorySample](chronaxis.execution.history_records.md#api-HistorySample), ...]|是|无|当前时刻完整原子提交的别名到更新映射，不能拆开同时刻更新。|
 |`conflict_count`|int|是|无|同一时刻冲突的显式累计/本次计数，按当前模型范围解释，不隐藏丢弃。|
 
-源码：[`src/chronaxis/execution/state.py:28`](../../../src/chronaxis/execution/state.py#L28)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:28`](../../../src/chronaxis/execution/state.py#L28)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CommittedUpdates-__post_init__"></a>
 ### `CommittedUpdates.__post_init__`
@@ -106,7 +107,7 @@ TypeError/ValueError为非法结果。
 
 - `ValueError`：提交结果需唯一别名与非负原生冲突数。
 
-源码：[`src/chronaxis/execution/state.py:35`](../../../src/chronaxis/execution/state.py#L35)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:35`](../../../src/chronaxis/execution/state.py#L35)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_committed_from_validated_fields"></a>
 ## `_committed_from_validated_fields`
@@ -131,10 +132,9 @@ CommittedUpdates。
 
 ### 异常说明
 
-分配错误传播，不安装部分状态。
-只由LatestSignalState.apply在全部检查后使用；公开构造仍完整验证。
+分配错误传播，不安装部分状态。只由LatestSignalState.apply在全部检查后使用；公开构造仍完整验证。
 
-源码：[`src/chronaxis/execution/state.py:45`](../../../src/chronaxis/execution/state.py#L45)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:45`](../../../src/chronaxis/execution/state.py#L45)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_same_fact"></a>
 ## `_same_fact`
@@ -162,7 +162,7 @@ bool事实一致。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/state.py:59`](../../../src/chronaxis/execution/state.py#L59)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:59`](../../../src/chronaxis/execution/state.py#L59)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_StateSnapshot"></a>
 ## `_StateSnapshot`
@@ -185,7 +185,7 @@ class _StateSnapshot
 |`costs`|MappingProxyType|是|无|每别名最新记录的已核费用；与latest在同一快照内替换。|
 |`prior`|dict &#124; None|否|None|仅v4最近一组被替换的(时间,规范标量)，无原记录定位。|
 
-源码：[`src/chronaxis/execution/state.py:72`](../../../src/chronaxis/execution/state.py#L72)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:72`](../../../src/chronaxis/execution/state.py#L72)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState"></a>
 ## `LatestSignalState`
@@ -197,7 +197,7 @@ LatestSignalState(budget: ResourceBudget, definitions: tuple[SignalDefinition, .
 ```
 
 
-源码：[`src/chronaxis/execution/state.py:84`](../../../src/chronaxis/execution/state.py#L84)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:84`](../../../src/chronaxis/execution/state.py#L84)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-__init__"></a>
 ### `LatestSignalState.__init__`
@@ -223,10 +223,9 @@ LatestSignalState.__init__(budget: ResourceBudget, definitions: tuple[SignalDefi
 
 #### 异常说明
 
-配置/预算/取消；保留原异常并清理成功申请，包括申请返回取消。
-    持续清理失败时，原异常的state_cleanup_owner提供本次状态的恢复close入口。
+配置/预算/取消；保留原异常并清理成功申请，包括申请返回取消。持续清理失败时，原异常的state_cleanup_owner提供本次状态的恢复close入口。
 
-源码：[`src/chronaxis/execution/state.py:87`](../../../src/chronaxis/execution/state.py#L87)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:87`](../../../src/chronaxis/execution/state.py#L87)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-budget"></a>
 ### `LatestSignalState.budget`
@@ -256,7 +255,7 @@ ResourceBudget。
 
 返回类型：[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)。
 
-源码：[`src/chronaxis/execution/state.py:159`](../../../src/chronaxis/execution/state.py#L159)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:159`](../../../src/chronaxis/execution/state.py#L159)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-session_id"></a>
 ### `LatestSignalState.session_id`
@@ -286,7 +285,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/execution/state.py:164`](../../../src/chronaxis/execution/state.py#L164)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:164`](../../../src/chronaxis/execution/state.py#L164)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-closed"></a>
 ### `LatestSignalState.closed`
@@ -316,7 +315,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/state.py:169`](../../../src/chronaxis/execution/state.py#L169)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:169`](../../../src/chronaxis/execution/state.py#L169)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-definitions"></a>
 ### `LatestSignalState.definitions`
@@ -346,7 +345,7 @@ ResultClosedError为关闭。
 
 返回类型：MappingProxyType。
 
-源码：[`src/chronaxis/execution/state.py:174`](../../../src/chronaxis/execution/state.py#L174)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:174`](../../../src/chronaxis/execution/state.py#L174)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-latest"></a>
 ### `LatestSignalState.latest`
@@ -378,7 +377,7 @@ ResultClosedError为关闭。
 
 返回类型：MappingProxyType。
 
-源码：[`src/chronaxis/execution/state.py:180`](../../../src/chronaxis/execution/state.py#L180)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:180`](../../../src/chronaxis/execution/state.py#L180)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-fixed_cost"></a>
 ### `LatestSignalState.fixed_cost`
@@ -408,7 +407,7 @@ int bytes，关闭后0。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/state.py:189`](../../../src/chronaxis/execution/state.py#L189)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:189`](../../../src/chronaxis/execution/state.py#L189)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-retained_cost"></a>
 ### `LatestSignalState.retained_cost`
@@ -438,7 +437,7 @@ int bytes，关闭后0。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/state.py:194`](../../../src/chronaxis/execution/state.py#L194)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:194`](../../../src/chronaxis/execution/state.py#L194)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-_transaction_delta"></a>
 ### `LatestSignalState._transaction_delta`
@@ -468,7 +467,7 @@ LatestSignalState._transaction_delta: int
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/state.py:199`](../../../src/chronaxis/execution/state.py#L199)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:199`](../../../src/chronaxis/execution/state.py#L199)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-last_time_ns"></a>
 ### `LatestSignalState.last_time_ns`
@@ -498,7 +497,7 @@ int ns或None。
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/execution/state.py:204`](../../../src/chronaxis/execution/state.py#L204)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:204`](../../../src/chronaxis/execution/state.py#L204)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-conflict_count"></a>
 ### `LatestSignalState.conflict_count`
@@ -528,7 +527,7 @@ int，关闭后0。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/state.py:209`](../../../src/chronaxis/execution/state.py#L209)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:209`](../../../src/chronaxis/execution/state.py#L209)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-revision"></a>
 ### `LatestSignalState.revision`
@@ -558,7 +557,7 @@ ResultClosedError为状态关闭；不能通过此属性修改快照。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/state.py:214`](../../../src/chronaxis/execution/state.py#L214)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:214`](../../../src/chronaxis/execution/state.py#L214)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-_ensure_open"></a>
 ### `LatestSignalState._ensure_open`
@@ -590,7 +589,7 @@ ResultClosedError。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/state.py:224`](../../../src/chronaxis/execution/state.py#L224)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:224`](../../../src/chronaxis/execution/state.py#L224)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-get"></a>
 ### `LatestSignalState.get`
@@ -617,7 +616,7 @@ KeyError为未知别名；ResultClosedError为关闭。不检查TTL或观测范�
 
 返回类型：[HistorySample](chronaxis.execution.history_records.md#api-HistorySample) &#124; None。
 
-源码：[`src/chronaxis/execution/state.py:229`](../../../src/chronaxis/execution/state.py#L229)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:229`](../../../src/chronaxis/execution/state.py#L229)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-_before_group"></a>
 ### `LatestSignalState._before_group`
@@ -642,7 +641,7 @@ LatestSignalState._before_group(name)
 
 未声明别名。
 
-源码：[`src/chronaxis/execution/state.py:238`](../../../src/chronaxis/execution/state.py#L238)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:238`](../../../src/chronaxis/execution/state.py#L238)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-apply"></a>
 ### `LatestSignalState.apply`
@@ -669,17 +668,41 @@ CommittedUpdates，选定更新按别名排序、每别名一次，冲突数遵�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：状态只能提交完整DecodedTimeGroup。
-- `ValueError`：状态完整组必须严格递增，不能重复提交或回退。
-- `ValueError`：状态内部预估不足，拒绝提交。
-- `ValueError`：完整组包含未声明别名。
-- `ValueError`：完整组当前绑定/dtype/单位不匹配。
-- `ValueError`：完整组ENUM标签域与当前声明不匹配。
-- `ValueError`：完整组同别名原sequence重复。
+- `TypeError`：状态只能提交完整DecodedTimeGroup。- `ValueError`：状态完整组必须严格递增，不能重复提交或回退。- `ValueError`：状态内部预估不足，拒绝提交。- `ValueError`：完整组包含未声明别名。- `ValueError`：完整组当前绑定/dtype/单位不匹配。- `ValueError`：完整组ENUM标签域与当前声明不匹配。- `ValueError`：完整组同别名原sequence重复。
 
 返回类型：[CommittedUpdates](chronaxis.execution.state.md#api-CommittedUpdates)。
 
-源码：[`src/chronaxis/execution/state.py:246`](../../../src/chronaxis/execution/state.py#L246)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:246`](../../../src/chronaxis/execution/state.py#L246)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-LatestSignalState-install_latest"></a>
+### `LatestSignalState.install_latest`
+
+一次装入按列驱动算出的各信号最新样本，相当于连续提交了group_count个完整组之后的状态。
+
+供会话级按列驱动在读取结束时调用（PERF-COL-01阶段B）：逐组的同一时刻政策和绑定检查已由按列驱动
+按相同规则完成，这里只安装结果，使结束处理仍能从本状态查询各信号的最后一次更新。
+
+```python
+LatestSignalState.install_latest(time_ns, samples, group_count)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`time_ns`|int|是|无|位置或关键字。最后一个完整组的时间，纳秒。|
+|`samples`|dict|是|无|位置或关键字。{别名: 样本}，只含至少更新过一次的别名；样本与逐组提交时保留的对象结构相同。|
+|`group_count`|int|是|无|位置或关键字。这段时间内的完整组数，须为正。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+ResultClosedError为状态已关闭或有未恢复的事务；ValueError为未声明别名、组数不为正或时间回退；预算错误原样传播，失败时保持原状态。不记录“上一组被替换的值”：它只供where表达式使用，按列驱动不接受含where的计划。
+
+源码：[`src/chronaxis/execution/state.py:355`](../../../src/chronaxis/execution/state.py#L355)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-_change_budget"></a>
 ### `LatestSignalState._change_budget`
@@ -704,7 +727,7 @@ None。
 
 原预算或取消传播；只观察本次直接调用，不按共享余额计算其他费用。
 
-源码：[`src/chronaxis/execution/state.py:355`](../../../src/chronaxis/execution/state.py#L355)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:391`](../../../src/chronaxis/execution/state.py#L391)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-_restore_transaction"></a>
 ### `LatestSignalState._restore_transaction`
@@ -727,10 +750,9 @@ None。
 
 #### 异常说明
 
-不主动替换主异常；
-两次恢复仍失败时附state_cleanup_owner，禁止再次apply，由同一对象close处理。
+不主动替换主异常；两次恢复仍失败时附state_cleanup_owner，禁止再次apply，由同一对象close处理。
 
-源码：[`src/chronaxis/execution/state.py:373`](../../../src/chronaxis/execution/state.py#L373)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:409`](../../../src/chronaxis/execution/state.py#L409)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LatestSignalState-close"></a>
 ### `LatestSignalState.close`
@@ -758,7 +780,7 @@ LatestSignalState.close() -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/state.py:393`](../../../src/chronaxis/execution/state.py#L393)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:429`](../../../src/chronaxis/execution/state.py#L429)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_sequence"></a>
 ## `_sequence`
@@ -785,4 +807,4 @@ int sequence。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/state.py:415`](../../../src/chronaxis/execution/state.py#L415)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/state.py:451`](../../../src/chronaxis/execution/state.py#L451)（行号对应 Chronaxis 0.4.0 源码）。

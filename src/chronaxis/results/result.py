@@ -447,10 +447,13 @@ class AnalysisResult:
                     digest_output=_DigestOutput(output);output=digest_output
                 columns = SUMMARY_COLUMNS[table]
                 versions=self.spool._summary_versions.get(table,())
-                if 16 in versions:
+                # 17—19为带有效覆盖率的同类行（FIX-RIGID-02/A1），18、19另含覆盖门槛判定，19另含宿主版本。
+                if versions and {16, 19} & set(versions):
                     columns=columns+('extension_version',)
-                if 10 in versions or 16 in versions:
+                if versions and {10, 16, 18, 19} & set(versions):
                     columns=columns+('coverage_status',)
+                if versions and {17, 18, 19} & set(versions):
+                    columns=columns+('coverage',)
                 writer = csv.DictWriter(output, fieldnames=columns) if mode == 'x' else None
                 if writer is not None:
                     writer.writeheader()
@@ -472,7 +475,7 @@ class AnalysisResult:
                         coverage[state_key] = coverage.get(state_key, 0) + 1
                         quality_record = {key: fields[key] for key in ('sequence', 'dataset_id', 'entity_id', 'session_id', 'quality', state_field)}
                         quality_record['table'] = table
-                        for key in ('selection', 'value_coverage', 'condition_coverage', 'requested_coverage', 'coverage_status'):
+                        for key in ('selection', 'value_coverage', 'condition_coverage', 'requested_coverage', 'coverage_status', 'coverage'):
                             if key in fields:
                                 quality_record[key] = fields[key]
                         quality_handle.write(_json(quality_record) + '\n')

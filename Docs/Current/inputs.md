@@ -41,7 +41,7 @@ chronaxis run analysis.yaml --output can-result
 |---|---|---|---|---|
 |name|字符串|否|source_1、source_2等|给来源取计划内唯一名称。只有一个可用来源时，signals.source也可省略；多个候选时必须明确选择。|
 |source_type|字符串|否|asc_or_blf|默认按扩展名识别ASC/BLF，可混合读取。仅要ASC可填can_asc，仅要BLF可填can_blf；CSV必须明确signal_csv或raw_can_csv，内存必须填memory。|
-|file_merge|字符串|否|concatenate|控制同一ASC/BLF来源中文件的记录顺序。concatenate：按paths顺序接续；time_order：要求文件内部所需记录有序，按共同时间稳定归并。不能填null；CSV和memory不支持此字段。进程数单独由execution.process_count控制，见[完整说明](continuous-files.md)。|
+|file_merge|字符串|否|auto|控制同一ASC/BLF来源中文件的记录顺序。auto：运行开始时按文件头决定，不交叠按paths顺序接续，BLF交叠不超过1秒或ASC时间可比较时按时间归并，BLF交叠超过1秒报错；concatenate：按paths顺序接续；time_order：要求文件内部所需记录有序，按共同时间稳定归并。不能填null；CSV和memory不支持此字段。进程数单独由execution.process_count控制，见[完整说明](continuous-files.md)。|
 |time|对象|否；CSV仍需声明时间单位|relative；CAN/内存单位s|组织时间类型、单位、共享起点和偏移。缺省来源起点相互独立，不自动宣称多个来源同步。|
 |metadata|对象|否|`{}`|记录本来源的说明信息。项目可自行填写键和值，例如采集仪型号；空对象或省略不增加说明。这里的键不会作为额外读取选项执行。|
 |path|路径文本或路径列表|文件来源须与paths二选一|无|可填文件、目录或通配符；与paths使用相同选择规则。通常统一使用paths；memory不填写。|
@@ -157,7 +157,7 @@ signals:                       # 分别绑定两个来源的信号
 
 以下字段只由can_blf入口接受：显式source_type: can_blf，或默认来源全部为BLF且未设置逐文件偏移时使用该入口。默认混合ASC/BLF、can_asc及raw_can_csv不能显式填写这些字段。
 
-省略`source_type`或填写`asc_or_blf`时，按展开后的文件及逐文件时间偏移选择读取路径。以下表格采用`process_count: 1`和默认`concatenate`：
+省略`source_type`或填写`asc_or_blf`时，按展开后的文件及逐文件时间偏移选择读取路径。以下表格采用`process_count: 1`、按文件顺序接续：
 
 |展开后的输入|省略`reader.decode_scope`|填写`requested`|填写`all`|
 |---|---|---|---|
@@ -296,7 +296,6 @@ sources:                           # 列出输入来源；每项规定数据位�
 signals:               # 把输入字段定义为有名称、类型、单位和有效期的分析信号
   - name: current      # 给分析信号取名称；后续表达式和计算通过此名称引用它
     field: Current_mA  # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
-    dtype: float64     # 选择分析值类型；float64小数、int64有符号整数、uint64非负整数、bool真假、enum状态名称
     unit: A            # 声明分析值的单位；按物理含义填写，无量纲用字符串"1"；按已知单位关系推导换算
     valid_for: 200ms   # 设置一次有效更新最多沿用多久；依据采样周期和允许数据陈旧程度填写
     conversion:        # 设置读取后额外的单位换算；不重复DBC已执行的缩放和偏移
@@ -304,11 +303,11 @@ signals:               # 把输入字段定义为有名称、类型、单位和�
       scale: 0.001     # 设置额外数值乘数；按输入与目标单位的合法换算倍率填写，避免重复DBC换算
 ```
 
-上例0.001明确把毫安换为安培。`valid_for=200ms`仅是示意，真实项目应按采集方式确认。字段名与别名可以不同，表达式统一写`current`。
+上例0.001明确把毫安换为安培；没有写`dtype`，信号表CSV省略时按`float64`。`valid_for=200ms`仅是示意，真实项目应按采集方式确认。字段名与别名可以不同，表达式统一写`current`。
 
 ## 内存：把记录直接写进配置
 
-下面是可独立运行的[内存最小配置](examples/input-memory-minimal.yaml)。它只定义功率，不需要外部文件；字段的类型、单位和有效期均在同一个例子中给出。0至1秒为2W，1至2秒为4W，因此积分为`2×1+4×1=6J`。
+下面是可独立运行的[内存最小配置](examples/input-memory-minimal.yaml)。它只定义功率，不需要外部文件；字段的单位和有效期在同一个例子中给出。例子没有写`dtype`：内存来源省略时按各行值的写法确定类型，这里的2、4是整数，按`int64`；写成2.5这样的小数就按`float64`（规则见[信号页细则](signals.md#dtype-choices-rules)）。0至1秒为2W，1至2秒为4W，因此积分为`2×1+4×1=6J`。
 
 ```yaml
 # 合成教学配置；请连同配套输入使用，数值仅用于复现本例。
@@ -333,7 +332,6 @@ sources:                   # 列出输入来源；每项规定数据位置、格
 signals:                   # 把输入字段定义为有名称、类型、单位和有效期的分析信号
   - name: power            # 给分析信号取名称；后续表达式和计算通过此名称引用它
     field: power           # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
-    dtype: float64         # 选择分析值类型；float64小数、int64有符号整数、uint64非负整数、bool真假、enum状态名称
     unit: W                # 声明分析值的单位；按物理含义填写，无量纲用字符串"1"；按已登记的兼容单位换算数值
     valid_for: 3s          # 设置一次有效更新最多沿用多久；依据采样周期和允许数据陈旧程度填写
 calculations:              # 列出希望获得的统计或积分结果，每项独立选择范围和算法

@@ -76,11 +76,9 @@ TypeError为无类型占位输入；ValueError为select标量执行或dtype不�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：指标执行需CalculationSeries和CalculationDefinition。
-- `ValueError`：select需选择行流入口。
-- `ValueError`：指标算子与输入dtype不匹配。
+- `TypeError`：指标执行需CalculationSeries和CalculationDefinition。- `ValueError`：select需选择行流入口。- `ValueError`：指标算子与输入dtype不匹配。
 
-源码：[`src/chronaxis/core/calculations_reference.py:38`](../../../src/chronaxis/core/calculations_reference.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/calculations_reference.py:38`](../../../src/chronaxis/core/calculations_reference.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-select_reference"></a>
 ## `select_reference`
@@ -108,10 +106,9 @@ SelectionRow迭代器；UNKNOWN保留诊断，FALSE排除，窗口右端不输�
 
 ### 流程说明
 
-遍历完整时间轴，只处理请求与观测交集内的真实目标依赖更新。
-    合成边界与条件独自更新不产生行；无效值保持原质量，不填正常零。
+遍历完整时间轴，只处理请求与观测交集内的真实目标依赖更新。合成边界与条件独自更新不产生行；无效值保持原质量，不填正常零。
 
-源码：[`src/chronaxis/core/calculations_reference.py:62`](../../../src/chronaxis/core/calculations_reference.py#L62)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/calculations_reference.py:62`](../../../src/chronaxis/core/calculations_reference.py#L62)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-compute_reference"></a>
 ## `compute_reference`
@@ -133,19 +130,14 @@ compute_reference(series, spec, *, step_ns=None, budget=None)
 
 ### 返回说明
 
-CalculationResult。未换单位的整数极值可保持精确整数；积分和样本平均
-    返回浮点值；时间平均先规范化时长权重，duration输出秒。无法核实时
-    为None，并保留覆盖、来源与质量原因；select使用独立行流入口。
+CalculationResult。未换单位的整数极值可保持精确整数；积分和样本平均返回浮点值；时间平均先规范化时长权重，duration输出秒。无法核实时为None，并保留覆盖、来源与质量原因；select使用独立行流入口。
 
 ### 异常说明
 
-输入模型或单位配置错误直接传播TypeError或ValueError。
-    非有限结果、下溢或转换丢精度作为质量原因返回，不吞配置错误。
+输入模型或单位配置错误直接传播TypeError或ValueError。非有限结果、下溢或转换丢精度作为质量原因返回，不吞配置错误。
 
 ### 流程说明
 
-裁剪窗口后逐区间计算保持面积与三值选择交集，再按真实更新归约样本，
-    最后应用一次输出单位转换并分类结果。正常零与无效数据位置暂存的值分别处理。
-    临时值和诊断列表只用于本次计算，不修改调用者的CalculationSeries。
+裁剪窗口后逐区间计算保持面积与三值选择交集，再按真实更新归约样本，最后应用一次输出单位转换并分类结果。正常零与无效数据位置暂存的值分别处理。临时值和诊断列表只用于本次计算，不修改调用者的CalculationSeries。
 
-源码：[`src/chronaxis/core/calculations_reference.py:98`](../../../src/chronaxis/core/calculations_reference.py#L98)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/calculations_reference.py:98`](../../../src/chronaxis/core/calculations_reference.py#L98)（行号对应 Chronaxis 0.4.0 源码）。

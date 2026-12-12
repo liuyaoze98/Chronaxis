@@ -35,7 +35,7 @@ BatchReport(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJo
 |`report_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|否|None|已发布的实际批量报告路径；BatchRunner.run尚未写报告时为None，run_batch写完报告后提供。|
 |`_publication`|object|否|None|持有本批名称，关闭释放。|
 
-源码：[`src/chronaxis/batch/models.py:179`](../../../src/chronaxis/batch/models.py#L179)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/models.py:179`](../../../src/chronaxis/batch/models.py#L179)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchReport-status"></a>
 ### `BatchReport.status`
@@ -57,7 +57,7 @@ BatchReport.status: str
 
 #### 返回说明
 
-failed/cancelled/completed。
+整批的状态：有任务失败或调度本身出错时为failed；否则有任务被取消时为cancelled；全部完成时为completed。
 
 #### 异常说明
 
@@ -65,7 +65,7 @@ failed/cancelled/completed。
 
 返回类型：str。
 
-源码：[`src/chronaxis/batch/models.py:194`](../../../src/chronaxis/batch/models.py#L194)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/models.py:194`](../../../src/chronaxis/batch/models.py#L194)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchReport-to_dict"></a>
 ### `BatchReport.to_dict`
@@ -85,7 +85,7 @@ BatchReport.to_dict() -> dict
 
 #### 返回说明
 
-JSON对象。
+可以直接写成JSON的字典：整批状态、结果目录、进程设置、取消情况、各状态的任务数，以及每个任务的to_dict结果。不含各任务的计算数值，数值在各任务自己的结果文件里。
 
 #### 异常说明
 
@@ -93,7 +93,7 @@ JSON对象。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/batch/models.py:200`](../../../src/chronaxis/batch/models.py#L200)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/models.py:200`](../../../src/chronaxis/batch/models.py#L200)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-BatchReport-close"></a>
 ### `BatchReport.close`
@@ -113,7 +113,7 @@ BatchReport.close() -> None
 
 #### 返回说明
 
-返回None，不返回额外的计算值。
+不返回值。重新尝试此前没有完成的清理；可以重复调用。
 
 #### 异常说明
 
@@ -121,4 +121,4 @@ BatchReport.close() -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/batch/models.py:211`](../../../src/chronaxis/batch/models.py#L211)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/models.py:211`](../../../src/chronaxis/batch/models.py#L211)（行号对应 Chronaxis 0.4.0 源码）。

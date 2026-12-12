@@ -61,7 +61,7 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | PlanValidationError，路径如`$.signals[0].source` | 字段缺失、类型不符或引用名称不存在 | 按source/行列/字段路径检查；source应等于sources[].name，不填文件路径。 |
 | 重复键、未知字段或旧版本错误 | 配置结构不符合当前规则 | 合并重复映射，核对大小写与拼写；分析配置只接受整数4；旧配置须按当前字段和单位规则迁移，不能只改版本数字。见[配置版本](configuration.md)。 |
 | YAML锚点/别名/标签被拒绝 | 当前语法不支持这些功能 | 使用普通映射/列表；共享定义采用[imports](imports.md)。 |
-| `unit: 1`被拒绝 | YAML将1解析为数字，单位要求字符串 | 无量纲写`unit: '1'`；只有确需显式指定预设版本时才写`version: '1'`，通常省略。 |
+| `unit: 1`被拒绝 | YAML将1解析为数字，单位要求字符串 | 无量纲写`unit: '1'`。 |
 | 表达式不合法 | 使用原始列名、Python任意函数或不允许的属性路径 | 先在signals绑定name，再按[表达式](expressions.md)语法填写；YAML true与表达式True属于不同层。 |
 
 ## 文件、时间与解码
@@ -69,7 +69,7 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 现象 | 检查步骤 | 修正动作 |
 |---|---|---|
 | 配置校验通过但run提示文件/列不存在 | 静态检查没有读取业务文件；相对路径以声明文件目录为起点 | 用config origins查看声明位置；核对path、time_column、field的实际拼写。 |
-| 连续文件时间回退 | 后一个文件从0重新计时，paths顺序错误，或分卷日期只写到整秒造成交界重叠 | 只有连续试验才放在同一来源。报错会给出按日期算出的offset，或说明整秒日期重叠；按提示写offset、改用time_order或[逐文件start](inputs.md#file-start)，不能任意增加时间掩盖回退。 |
+| 连续文件时间回退或交叠超过1秒 | paths顺序错误，文件不属于同一次记录，或显式写了`file_merge: concatenate`而分卷交界交叠 | 只有连续试验才放在同一来源。默认`file_merge: auto`已自动处理交叠不超过1秒的分卷和ASC各卷从0重新计时；仍报错时先核对文件顺序和来源，确属同一次记录再写`time_order`或[逐文件start](inputs.md#file-start)，不能任意增加时间掩盖回退。 |
 | BLF按absolute读取时要求time.timezone | BLF文件头是不带时区的当地时间 | 写记录设备所在的时区，例如+08:00；要保持0.1.0及以前的结果写UTC。文件头无效时写[逐文件start](inputs.md#file-start)。 |
 | 导出报“不能再填capture_date” | 来源已带日期（ASC日期行、BLF文件头或start） | 删去capture_date；需要整体平移写output_offset，见[导出的日期和时间](can-exports.md#export-time)。 |
 | 导出的BLF时间差了几个小时 | 原来用0.1.0及以前版本把文件头写成了UTC，或读取时把文件头时区声明错了 | 当前版本按原记录的当地时间写文件头；读取时把time.timezone写成记录设备所在的时区。 |

@@ -52,8 +52,8 @@ AnalysisPlan(config_version: int, dataset: chronaxis.planning.models.DatasetPlan
 |`identity`|str|Yes|No default|SHA-256 identity of configuration and source-location declarations, not file contents.|
 |`message_calculations`|tuple[[MessageCalculationPlan](../../reference/chronaxis.planning.models.md#api-MessageCalculationPlan), ...]|No|()|Parsed per-message calculation tuple; () means none. Executed separately from ordinary calculations.|
 |`sequences`|tuple[[SequencePlan](../../reference/chronaxis.planning.sequences.md#api-SequencePlan), ...]|No|()|Parsed request/response pairing tuple; () means no pairing.|
-|`intervals`|'[IntervalPlan](../../reference/chronaxis.planning.intervals.md#api-IntervalPlan) &#124; None'|No|None|Finite interval declaration for the current record stream.|
-|`diagnostics`|'[DiagnosticPlan](../../reference/chronaxis.planning.intervals.md#api-DiagnosticPlan) &#124; None'|No|None|Separate requests for tracing, integrity checks, and retained work files.|
+|`intervals`|[IntervalPlan](../../reference/chronaxis.planning.intervals.md#api-IntervalPlan) &#124; None|No|None|Finite interval declaration for the current record stream.|
+|`diagnostics`|[DiagnosticPlan](../../reference/chronaxis.planning.intervals.md#api-DiagnosticPlan) &#124; None|No|None|Separate requests for tracing, integrity checks, and retained work files.|
 |`aggregations`|tuple[[AggregationPlan](../../reference/chronaxis.planning.aggregations.md#api-AggregationPlan), ...]|No|()|Validated v4 group reductions in declaration order. Each selects one named result population, operation and grouping policy. An empty tuple requests no group reductions.|
 |`transforms`|tuple[[TemporalTransformPlan](../../reference/chronaxis.planning.transforms.md#api-TemporalTransformPlan), ...]|No|()|Declarations in dependency order. Each carries the output unit, timing, coverage policy, and input names for a temporal transform.|
 
@@ -93,7 +93,7 @@ Decorators: `classmethod`, `public_errors`.
 
 #### Returns
 
-AnalysisPlan containing statically checked sources, signals, and calculation nodes. raw_config and metadata are independent read-only snapshots. Plan construction does not read analysis data.
+The checked analysis plan (AnalysisPlan) with parsed sources, signals and calculations. The plan keeps its own read-only copies of the original configuration (raw_config) and metadata, so later changes to the dictionary you passed do not affect it. Creating the plan does not read log or CSV data.
 
 #### Raises
 
@@ -103,7 +103,7 @@ PlanValidationError for invalid fields/versions, name conflicts, expression/refe
 
 Checks the current public configuration, expands nodes, and parses sources/signals. Directory declarations enumerate filenames; missing CAN metadata is filled from the DBC. References, types, and units are then checked before constructing an independent plan. No business records are read and no analysis is run.
 
-Return type: '[AnalysisPlan](AnalysisPlan.md#api-AnalysisPlan)'。
+Return type: [AnalysisPlan](AnalysisPlan.md#api-AnalysisPlan)。
 
 <a id="api-AnalysisPlan-lookups"></a>
 ### `AnalysisPlan.lookups`
@@ -129,7 +129,7 @@ Register trusted callbacks in Python and pass the same immutable registry when l
 
 ## Source locations
 
-- [`src/chronaxis/planning/plan.py:63`](../../../../src/chronaxis/planning/plan.py#L63) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/planning/plan.py:109`](../../../../src/chronaxis/planning/plan.py#L109) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/planning/plan.py:114`](../../../../src/chronaxis/planning/plan.py#L114) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/planning/plan.py:121`](../../../../src/chronaxis/planning/plan.py#L121) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/planning/plan.py:65`](../../../../src/chronaxis/planning/plan.py#L65) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/planning/plan.py:111`](../../../../src/chronaxis/planning/plan.py#L111) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/planning/plan.py:116`](../../../../src/chronaxis/planning/plan.py#L116) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/planning/plan.py:123`](../../../../src/chronaxis/planning/plan.py#L123) — line number in the Chronaxis 0.4.0 source.

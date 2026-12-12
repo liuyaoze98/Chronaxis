@@ -6,9 +6,14 @@
 调用方负责绑定/表达式/有效期判定，并在输入确实结束后调用finish；本组件不
 读取文件或证明来源EOF。实际间隔使用必要更新间的真实差，固定/DBC使用
 所选驱动记录对；有效期都按实际截止裁剪，没有完整记录对时不虚构尾段。
+实际间隔、FLOAT64输入、参考求和时另有按列入口（基类consume_columns，PERF-COL-01阶段B）：
+一批驱动点以数组交来，各区间的面积整列算出后按原顺序进入同一个求和，结果与逐点入口相同。
 """
 
 from dataclasses import dataclass
+from types import SimpleNamespace
+
+import numpy as np
 
 from ..core.integral_sum import require_partial_limit
 from ..core.integral_sum_reference import ReferenceIntegralSum
@@ -18,11 +23,11 @@ from ..core.integral_terms_numpy import compute_integral_terms_numpy
 from ..core.conditional_integral_terms_reference import compute_conditional_integral_terms_reference
 from ..core.conditional_integral_terms_numpy import compute_conditional_integral_terms_numpy
 from ..core.calculations import CalculationDefinition, CalculationSeries, calculation_unit, classify_calculation_value
-from ..core.calculations import classify_coverage
+from ..core.calculations import classify_coverage, coverage_ratio
 from ..core.models import Interval
 from ..core.numeric import ScalarValue
 from ..core.record_intervals import require_record_step
-from ..core.types import SignalDType as D, QualityFlag as Q
+from ..core.types import SignalDType as D, QualityFlag as Q, _QUALITY_BY_MASK
 from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..results.errors import ResultClosedError
 from .record_point_buffer import RecordPointBuffer
@@ -39,6 +44,7 @@ class RecordIntegralResult:
     reason: str  # 正常、观测不足或数值失败等必要原因。
     quality: Q  # 输入和数值计算质量，不包含逐条副本。
     coverage_status: str | None = None
+    coverage: float | None = None  # 部分有效时的有效覆盖率0—1（FIX-RIGID-02/A1），其余为None。
 
 
 def record_integral_cost(spec, input_unit, *, batch_intervals=64, partial_limit=4096):
@@ -211,6 +217,102 @@ class RecordIntegral(RecordPointBuffer):
             self._failed = True
             raise
 
+    @property
+    def accepts_columns(self):
+        """本积分器能否使用按列入口consume_columns。
+
+        参数: 无。返回: bool。只有实际间隔、FLOAT64输入两者同时满足时为True：
+            实际间隔下每个区间的秒数是“整数纳秒除以十的九次方”，整列计算与逐点计算逐位相同；
+            固定间隔的秒数换算涉及大整数乘除，整列计算不保证逐位相同，仍走逐点入口。
+            参考求和与NumPy求和都按原顺序逐项推进同一种误差状态，面积怎样分批交入不影响结果。
+        异常: 无。
+        """
+        return self._step_ns is None and self._dtype is D.FLOAT64
+
+    def _accept_columns(self, moments, value, condition):
+        """计算一批相邻点之间各区间的面积与覆盖事实并累计，规则与两个参考面积核相同。
+
+        参数: moments为int64时间数组（至少两点）；value、condition为consume_columns所述的五个数组
+            （已接上左端点），condition可为None。
+        返回: None。异常: 求和的原错误。
+        形状：输入长度N，区间N-1个；时间、时长为整数纳秒，面积为输入单位乘秒。
+        做法：对相邻两点之间的每个区间，先按窗口裁剪，再按截止裁剪，有效（且条件为真）才乘以秒数；
+        面积溢出或非零下溢使该区间无效。面积按原顺序进入同一个精确求和，各项时长是整数相加，
+        所以与逐点分批结算的结果相同。
+        """
+        window = self._spec.window
+        start, end = max(int(moments[0]), window.start_ns), min(int(moments[-1]), window.end_ns)
+        span = end - start if start <= end else 0
+        left, right = np.maximum(start, moments[:-1]), np.minimum(end, moments[1:])
+        positive = left < right
+        stale = int(Q.STALE)
+
+        def prepare(columns):
+            """按“到期点本身已失效”修正有效性，并把截止裁剪到各区间内。
+
+            参数: columns为五个数组。返回: (区间左端是否有效, 左端原因位, 左端取值, 裁剪后的截止)。异常: 无。
+            """
+            valid, quality, values, has_deadline, deadlines = (item[:-1] for item in columns)
+            # 时间已到截止的点不再有效，原因加上过期。
+            dead = has_deadline & (moments[:-1] >= deadlines)
+            quality = np.where(dead, quality | stale, quality)
+            stop = np.where(has_deadline, np.maximum(left, np.minimum(right, deadlines)), right)
+            return valid & ~dead, quality, values, stop
+        value_valid, value_quality, numbers, value_end = prepare(value)
+        bits = int(np.bitwise_or.reduce(value_quality[positive])) if positive.any() else 0
+        shortened = value_end < right
+        if condition is None:
+            selected_end, chosen = value_end, positive & value_valid & (left < value_end)
+        else:
+            condition_valid, condition_quality, truth, condition_end = prepare(condition)
+            # 接上的左端点无效时取值以0占位，这里统一成bool，后面的取反才是逻辑取反。
+            truth = truth.astype(bool)
+            if positive.any():
+                bits |= int(np.bitwise_or.reduce(condition_quality[positive]))
+            shortened = shortened | (condition_end < right)
+            selected_end = np.minimum(value_end, condition_end)
+            chosen = positive & value_valid & condition_valid & truth & (selected_end > left)
+        if (positive & shortened).any():
+            bits |= stale
+        with np.errstate(all='ignore'):
+            # 跨度已限定在2的53次方纳秒内，整数时长转float64无损，除法结果与Python整数相除相同。
+            seconds = (selected_end - left) / 1_000_000_000
+            terms = numbers * seconds
+            overflow = chosen & ~np.isfinite(terms)
+            vanished = chosen & ~overflow & (terms == 0) & (numbers != 0)
+        if overflow.any():
+            bits |= int(Q.NONFINITE)
+        if vanished.any():
+            bits |= int(Q.PRECISION_LOSS)
+        keep = chosen & ~overflow & ~vanished
+        facts = None
+        if condition is None:
+            # 无条件：有效时长只计成功算出面积的区间。
+            valid_ns = int((value_end - left)[keep].sum())
+        else:
+            # 面积失败的区间，其数值按无效处理；条件覆盖照常统计。
+            usable = positive & value_valid & ~overflow & ~vanished
+            known = positive & condition_valid
+            true = known & truth
+            valid_ns = int((value_end - left)[usable].sum())
+            facts = SimpleNamespace(
+                condition_known_duration_ns=int((condition_end - left)[known].sum()),
+                false_duration_ns=int((condition_end - left)[known & ~truth].sum()),
+                selected_duration_ns=int((selected_end - left)[true & usable].sum()),
+                selected_value_unknown_duration_ns=int((condition_end - selected_end)[true & usable].sum())
+                + int((condition_end - left)[true & ~usable].sum()))
+        # 无效区间在求和中本来就被跳过，只把有效面积按原顺序交给同一个精确求和。
+        if isinstance(self._sum, ReferenceIntegralSum):
+            areas = tuple(terms[keep].tolist())
+            marks = (True,) * len(areas)
+        else:
+            # NumPy求和只接受只读的float64与bool一维数组。
+            areas = terms[keep]
+            marks = np.ones(len(areas), dtype=bool)
+            areas.setflags(write=False)
+            marks.setflags(write=False)
+        self._accept_terms(areas, marks, span, valid_ns, _QUALITY_BY_MASK[bits], facts)
+
     def finish(self):
         """输入调用方确认结束后结算最后完整记录对，返回精简内部结果。
 
@@ -229,7 +331,8 @@ class RecordIntegral(RecordPointBuffer):
                 all_false=self._conditioned and self._covered_ns > 0 and self._false_ns == self._covered_ns)
             coverage=None if self._coverage_value_ns is None else classify_coverage(
                 self._spec,self._covered_ns,self._coverage_value_ns,self._known_ns)
-            self._result = RecordIntegralResult(value, self._unit, status, reason, self._quality | number.quality,coverage)
+            self._result = RecordIntegralResult(value, self._unit, status, reason, self._quality | number.quality,coverage,
+                coverage_ratio(self._spec, reason, self._known_ns, self._selected_unknown_ns))
             if self._transform_partial:
                 from .transform_partial import partial_result
                 self._result=partial_result(self._result,self._spec.partial_policy)

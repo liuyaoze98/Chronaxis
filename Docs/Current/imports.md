@@ -84,7 +84,7 @@ overrides:                          # 明确覆盖导入的公共定义；仅在
 |对象|允许覆盖的字段|
 |---|---|
 |sources|path、paths、dbc_by_channel、time、reader|
-|signals|dtype、unit、valid_for、period、conversion、choices、valid_range、invalid_values、sample_policy、same_time_policy|
+|signals|dtype、unit、valid_for、period、conversion、choices、valid_range、invalid_values、invalid_raw_codes、dbc_invalid、sample_policy、same_time_policy|
 |derived|expr、unit|
 
 每个字段整体替换。例如覆盖time时，应提供本次需要的完整time对象；遗漏的子字段采用通常默认值，不保留公共文件里的旧子字段。path与paths只保留本次选择的一个。覆盖中的数据和DBC相对路径以主文件为起点。

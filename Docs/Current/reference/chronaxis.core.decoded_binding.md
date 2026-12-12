@@ -65,7 +65,7 @@ TypeError为非原生str；ValueError为长度或字符不符。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/decoded_binding.py:22`](../../../src/chronaxis/core/decoded_binding.py#L22)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:22`](../../../src/chronaxis/core/decoded_binding.py#L22)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedSourceEvidence"></a>
 ## `DecodedSourceEvidence`
@@ -97,7 +97,7 @@ class DecodedSourceEvidence
 |`observation_end_ns`|int &#124; None|是|无|最终EOF中的已知会话坐标终点；未知不补周期。|
 |`source_eof`|bool|是|无|必须为True，表示整个配置来源已完成。|
 
-源码：[`src/chronaxis/core/decoded_binding.py:38`](../../../src/chronaxis/core/decoded_binding.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:38`](../../../src/chronaxis/core/decoded_binding.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedSourceEvidence-__post_init__"></a>
 ### `DecodedSourceEvidence.__post_init__`
@@ -125,12 +125,7 @@ TypeError/ValueError为结构或事实矛盾；时间溢出发生异常时直接
 
 本函数直接报告的具体错误：
 
-- `ValueError`：decoded.sample_count需要非负原生int。
-- `ValueError`：decoded.progress_count需要至少为1的原生int。
-- `TypeError`：decoded.projected_aliases需要tuple。
-- `ValueError`：decoded.projected_aliases不能重复。
-- `ValueError`：decoded来源观测终点早于起点。
-- `ValueError`：decoded证据需要真正whole-source EOF=True。
+- `ValueError`：decoded.sample_count需要非负原生int。- `ValueError`：decoded.progress_count需要至少为1的原生int。- `TypeError`：decoded.projected_aliases需要tuple。- `ValueError`：decoded.projected_aliases不能重复。- `ValueError`：decoded来源观测终点早于起点。- `ValueError`：decoded证据需要真正whole-source EOF=True。
 
 #### 副作用说明
 
@@ -138,7 +133,7 @@ TypeError/ValueError为结构或事实矛盾；时间溢出发生异常时直接
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/decoded_binding.py:59`](../../../src/chronaxis/core/decoded_binding.py#L59)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:59`](../../../src/chronaxis/core/decoded_binding.py#L59)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings"></a>
 ## `DecodedBindings`
@@ -163,7 +158,7 @@ class DecodedBindings
 |`sources`|tuple[[DecodedSourceEvidence](chronaxis.core.decoded_binding.md#api-DecodedSourceEvidence), ...]|是|无|已核对来源事实，保留工厂的固定顺序。|
 |`identity`|str|不填写|构造时计算|声明加实际证据的独立SHA-256运行身份。|
 
-源码：[`src/chronaxis/core/decoded_binding.py:101`](../../../src/chronaxis/core/decoded_binding.py#L101)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:101`](../../../src/chronaxis/core/decoded_binding.py#L101)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings-__post_init__"></a>
 ### `DecodedBindings.__post_init__`
@@ -191,14 +186,11 @@ TypeError/ValueError为模型、重复/缺少来源、会话或投影冲突。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：解码绑定需要DeclarationBindings和DecodedSourceEvidence tuple。
-- `ValueError`：解码证据来源必须唯一且与声明完全对应。
-- `ValueError`：解码证据会话与当前声明不一致。
-- `ValueError`：解码投影包含其他来源或未声明别名。
+- `TypeError`：解码绑定需要DeclarationBindings和DecodedSourceEvidence tuple。- `ValueError`：解码证据来源必须唯一且与声明完全对应。- `ValueError`：解码证据会话与当前声明不一致。- `ValueError`：解码投影包含其他来源或未声明别名。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/decoded_binding.py:115`](../../../src/chronaxis/core/decoded_binding.py#L115)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:115`](../../../src/chronaxis/core/decoded_binding.py#L115)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings-extensions"></a>
 ### `DecodedBindings.extensions`
@@ -226,7 +218,7 @@ DecodedBindings.extensions
 
 无。
 
-源码：[`src/chronaxis/core/decoded_binding.py:149`](../../../src/chronaxis/core/decoded_binding.py#L149)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:149`](../../../src/chronaxis/core/decoded_binding.py#L149)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings-lookups"></a>
 ### `DecodedBindings.lookups`
@@ -254,7 +246,7 @@ DecodedBindings.lookups
 
 无。
 
-源码：[`src/chronaxis/core/decoded_binding.py:154`](../../../src/chronaxis/core/decoded_binding.py#L154)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:154`](../../../src/chronaxis/core/decoded_binding.py#L154)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings-signals"></a>
 ### `DecodedBindings.signals`
@@ -284,7 +276,7 @@ SignalDefinition tuple。
 
 返回类型：tuple[[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition), ...]。
 
-源码：[`src/chronaxis/core/decoded_binding.py:159`](../../../src/chronaxis/core/decoded_binding.py#L159)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:159`](../../../src/chronaxis/core/decoded_binding.py#L159)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings-projected_signals"></a>
 ### `DecodedBindings.projected_signals`
@@ -310,12 +302,11 @@ DecodedBindings.projected_signals: tuple[SignalDefinition, ...]
 
 #### 异常说明
 
-分配或取消错误原样传播。调用执行层须先为有限索引和tuple预付费用。
-不读取历史、不改变绑定身份，也不把不同来源的投影误判为同步依据。
+分配或取消错误原样传播。调用执行层须先为有限索引和tuple预付费用。不读取历史、不改变绑定身份，也不把不同来源的投影误判为同步依据。
 
 返回类型：tuple[[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition), ...]。
 
-源码：[`src/chronaxis/core/decoded_binding.py:167`](../../../src/chronaxis/core/decoded_binding.py#L167)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:167`](../../../src/chronaxis/core/decoded_binding.py#L167)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings-derived_names"></a>
 ### `DecodedBindings.derived_names`
@@ -345,7 +336,7 @@ str tuple。
 
 返回类型：tuple[str, ...]。
 
-源码：[`src/chronaxis/core/decoded_binding.py:183`](../../../src/chronaxis/core/decoded_binding.py#L183)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:183`](../../../src/chronaxis/core/decoded_binding.py#L183)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings-resolve"></a>
 ### `DecodedBindings.resolve`
@@ -372,7 +363,7 @@ ValueError为非法或未声明名称；查找本身不证明该别名已投影�
 
 返回类型：[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)。
 
-源码：[`src/chronaxis/core/decoded_binding.py:190`](../../../src/chronaxis/core/decoded_binding.py#L190)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:190`](../../../src/chronaxis/core/decoded_binding.py#L190)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DecodedBindings-require_synchronized"></a>
 ### `DecodedBindings.require_synchronized`
@@ -403,4 +394,4 @@ TypeError为错误容器；ValueError为未知/未投影依赖或同步缺项。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/decoded_binding.py:198`](../../../src/chronaxis/core/decoded_binding.py#L198)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/decoded_binding.py:198`](../../../src/chronaxis/core/decoded_binding.py#L198)（行号对应 Chronaxis 0.4.0 源码）。

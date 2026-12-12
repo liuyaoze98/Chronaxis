@@ -10,7 +10,7 @@ The supplied ASC logs and DBC are synthetic examples. They do not establish the 
 
 Use [conditional-energy.yaml](../examples/conditional-energy.yaml), [part-1.asc](../examples/data/can/conditional-energy/part-1.asc), [part-2.asc](../examples/data/can/conditional-energy/part-2.asc), and [signals.dbc](../examples/data/can/conditional-energy/signals.dbc). The first log covers 0–89 seconds and the second continues at 90–123 seconds. The teaching DBC defines state, current, and voltage in message `0x100`, with a 1000 ms period.
 
-This example covers Chronaxis 0.3.0. First install it as described in [Installation](installation.md); `pip install "chronaxis==0.3.0"` is recommended. Installation includes the CAN dependencies declared for this version; do not independently install a different `cantools` version. Then change to the manual's [examples directory](installation.md#find-examples) and run:
+This example covers Chronaxis 0.4.0. First install it as described in [Installation](installation.md); `pip install "chronaxis==0.4.0"` is recommended. Installation includes the CAN dependencies declared for this version; do not independently install a different `cantools` version. Then change to the manual's [examples directory](installation.md#find-examples) and run:
 
 ```powershell
 chronaxis validate conditional-energy.yaml --format json
@@ -74,7 +74,7 @@ The file format, sole source, and unambiguous channel are inferred. Public chann
 
 `execution.process_count` parallelizes only file reading and decoding; it does not split events or integrals at file boundaries. See [execution settings](execution.md) for the value and [continuous-file multiprocessing](continuous-files.md) for merging overlapping files by time.
 
-This example writes `selection_origin: onset`, so integration starts at the condition's onset. A rule referenced by a calculation's `scope.rule` must state this field; omitting it fails validation. To integrate from the confirmation time instead, change it to `selection_origin: confirmed` at the same level as `minimum_duration`. The default interval mode is actual elapsed time and the default output is a readable table, so those fields are omitted. `duration_comparison` is required: choose `">"` for strictly longer or `">="` to include the threshold. Omitting it produces a missing-field error. Integer state comparisons such as `state == 0x2` (decimal 2) need no Boolean or enumeration mapping. Check the actual state definition for your own data.
+This example writes `selection_origin: onset`, so integration starts at the condition's onset. This rule has a 60-second threshold and is referenced by a calculation's `scope.rule`, so it must state this field; omitting it fails validation (a rule without a threshold may omit it, see [condition-duration rules](rules.md#duration-selection-origin)). To integrate from the confirmation time instead, change it to `selection_origin: confirmed` at the same level as `minimum_duration`. The default interval mode is actual elapsed time and the default output is a readable table, so those fields are omitted. `duration_comparison` is required: choose `">"` for strictly longer or `">="` to include the threshold. Omitting it produces a missing-field error. Integer state comparisons such as `state == 0x2` (decimal 2) need no Boolean or enumeration mapping. Check the actual state definition for your own data.
 
 <a id="输入发生了什么为什么只有一条能量结果"></a>
 ## 3. What happens in the input

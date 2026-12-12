@@ -25,9 +25,11 @@ from ..sources.can_spec import CANSourceRef
 from ..sources.text_can_ref import CANTextSourceRef
 from .rows import ResultRow, row_table
 from .errors import ResultFormatError
-from .summary import SummaryCalculationRow, SUMMARY_FIELDS, summary_fields, SUMMARY_MODELS
+from .summary import SummaryCalculationRow, SUMMARY_FIELDS, summary_fields, SUMMARY_MODELS, COVERAGE_VERSIONS, row_layout
 # 行类型各有固定编号；只接受当前登记的格式，不提供旧版本解码。
 _SUMMARY_VERSIONS = {version:(model,names) for model,(_,names,version) in SUMMARY_MODELS.items()}
+# 带有效覆盖率的计算行（FIX-RIGID-02/A1）：原字段后追加coverage。
+_SUMMARY_VERSIONS.update({version:(model,SUMMARY_MODELS[model][1]+('coverage',)) for model,version in COVERAGE_VERSIONS.items()})
 _MODELS = {cls.__name__: cls for cls in (Interval, SourceRef, CSVSourceRef, CANSourceRef, CANTextSourceRef, ScalarValue, CalculationDefinition,
            CalculationResult, SelectionRow, Event, TemporalRule, Segment, WindowSpec,
            SequenceRule, SequenceResult)}
@@ -206,7 +208,7 @@ def encode_row(row: ResultRow, max_bytes: int) -> bytes:
         row_table(row)
         if type(max_bytes) is not int or max_bytes <= 0:
             raise ValueError('max_bytes需正原生int')
-        packed = {'row_schema_version': SUMMARY_MODELS[type(row)][2], 'row': summary_fields(row)}
+        packed = {'row_schema_version': row_layout(row)[2], 'row': summary_fields(row)}
         payload = (json.dumps(packed, ensure_ascii=False, allow_nan=False, sort_keys=True,
                               separators=(',', ':')) + '\n').encode('utf-8')
         if len(payload) > max_bytes:

@@ -52,7 +52,7 @@ from ..legacy.records import LegacyCANField
 保存一次运行的身份、实际计算后端、时间解释及诊断摘要。通常从仍打开的AnalysisResult.metadata读取，不需要自行构造。来源明细字段是可选模型：只有调用方提供真实读取明细时才有内容。当前AnalysisRunner没有填充can_sources和text_can_sources，两者保持空元组；这不表示没有读取CAN文件，也不表示DBC已经校验。to_dict的摘要与详细模式见下方方法说明。
 
 ```python
-RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = ()) -> None
+RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = (), file_merge_notes: tuple[str, ...] = ()) -> None
 ```
 
 ### 属性与数据字段
@@ -75,7 +75,7 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`software_version`|str|否|调用 software_version() 生成|软件发行版本文本；省略时在每次构造RunMetadata时读取当前这份源码或安装包的版本，已构造对象不改写。与设计版本、配置版本分开；显式传入的历史版本保持原值。|
 |`device_label`|str|否|'pending'|实际内容来源设备标签，使用用户提供的非空文本；不根据文件所在路径猜测。|
 |`signal_bindings`|tuple[[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition), ...]|否|()|本次实际完整定义，不含样本或输入行。|
-|`preset_bindings`|tuple[[PresetBindingMetadata](chronaxis.results.binding_metadata.md#api-PresetBindingMetadata), ...]|否|()|原预设版本及最终角色。|
+|`preset_bindings`|tuple[[PresetBindingMetadata](chronaxis.results.binding_metadata.md#api-PresetBindingMetadata), ...]|否|()|原预设种类及最终角色。|
 |`can_sources`|tuple[[CANSourceMetadata](chronaxis.results.can_metadata.md#api-CANSourceMetadata), ...]|否|()|保存CANSourceMetadata对象元组，每项描述sclicer-functions-v1单BLF读取的来源名、原文件与DBC路径、通道、帧数、首末时间和单位检查等。由构造RunMetadata的调用方显式传入，当前公开AnalysisRunner不填充，默认()表示未提供此类明细，不表示没有CAN输入。确有元素时可用metadata.can_sources[0].source和.frame_count读取；先检查元组非空。|
 |`session_ids`|tuple[str, ...]|否|()|无时间请求仍明确会话身份，绝不伪造边界。|
 |`text_can_sources`|tuple[[TextCANSourceMetadata](chronaxis.results.text_can_metadata.md#api-TextCANSourceMetadata), ...]|否|()|保存TextCANSourceMetadata对象元组，每项描述can-text-v1读取的来源、inputs中的(path, parser, offset_ns)、DBC摘要、记录数和观测时间。由调用方显式提供，当前公开AnalysisRunner不填充；默认()表示未提供此类明细。确有元素时可用metadata.text_can_sources[0].inputs和.record_count读取；不能把空元组理解为输入为空。|
@@ -91,8 +91,9 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`process_count`|int|否|1|本次生效的文件工作进程上限，正整数；已计入命令行或Python调用对该值的覆盖，不等于实际启动数。|
 |`worker_process_count`|int|否|0|实际启动并完成读取或计算的文件工作进程数，取值在0与process_count之间；0表示全部在主进程内完成。|
 |`selection_origins`|tuple[tuple[str, str], ...]|否|()|被事件计算引用的持续条件规则及实际统计起点，每项为(规则名, onset或confirmed)元组；没有这类规则时为空元组。写入清单时成为规则名到起点的对象。|
+|`file_merge_notes`|tuple[str, ...]|否|()|本次运行file_merge: auto实际选择的衔接方式，以及ASC相对时间分卷自动补偏移的说明，每项一句文字；没有可说明的事项时为空元组。|
 
-源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RunMetadata-__post_init__"></a>
 ### `RunMetadata.__post_init__`
@@ -120,36 +121,11 @@ TypeError/ValueError为结构或事实格式错误。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：结果清单需实际reference/numpy及配置版本1。
-- `ValueError`：started_at必须带时区。
-- `TypeError`：session_boundaries需tuple。
-- `TypeError`：依赖版本需(name,version)tuple。
-- `TypeError`：贡献输出清单需要ContributionOutputMetadata或None。
-- `TypeError`：运行绑定清单需SignalDefinition及PresetBindingMetadata tuple。
-- `ValueError`：运行绑定清单不能重复别名。
-- `ValueError`：运行绑定清单不能重复预设ID。
-- `ValueError`：预设最终角色必须引用本清单实际信号别名。
-- `TypeError`：阈值汇总需ThresholdDurationMetadata tuple。
-- `ValueError`：阈值汇总必须对应本次预设及生成规则，不能重复。
-- `TypeError`：独立会话身份需要无重复tuple。
-- `TypeError`：文本CAN清单需要TextCANSourceMetadata tuple。
-- `ValueError`：文本CAN清单来源重复。
-- `TypeError`：CAN运行清单需要CANSourceMetadata tuple。
-- `ValueError`：CAN运行清单来源重复。
-- `TypeError`：会话边界需(session_id,start,end)。
-- `TypeError`：清单会话边界需原生int纳秒。
-- `TypeError`：清单映射/限制需要非空文本tuple。
-- `ValueError`：文本CAN清单会话错误。
-- `ValueError`：文本CAN单位清单必须覆盖实际绑定。
-- `ValueError`：CAN运行清单会话不属于本次session_boundaries。
-- `ValueError`：CAN单位清单必须恰好覆盖同来源本次实际绑定别名。
-- `ValueError`：CAN单位核对别名/来源/input_unit与本次原声明不同。
-- `ValueError`：CAN帧型提示必须对应本次原信号完整定位。
-- `ValueError`：requested固定解码集合须覆盖本次实际绑定字段及同来源通道。
+- `ValueError`：结果清单需实际reference/numpy及配置版本1。- `ValueError`：started_at必须带时区。- `TypeError`：session_boundaries需tuple。- `TypeError`：依赖版本需(name,version)tuple。- `TypeError`：贡献输出清单需要ContributionOutputMetadata或None。- `TypeError`：运行绑定清单需SignalDefinition及PresetBindingMetadata tuple。- `ValueError`：运行绑定清单不能重复别名。- `ValueError`：运行绑定清单不能重复预设ID。- `ValueError`：预设最终角色必须引用本清单实际信号别名。- `TypeError`：阈值汇总需ThresholdDurationMetadata tuple。- `ValueError`：阈值汇总必须对应本次预设及生成规则，不能重复。- `TypeError`：独立会话身份需要无重复tuple。- `TypeError`：文本CAN清单需要TextCANSourceMetadata tuple。- `ValueError`：文本CAN清单来源重复。- `TypeError`：CAN运行清单需要CANSourceMetadata tuple。- `ValueError`：CAN运行清单来源重复。- `TypeError`：会话边界需(session_id,start,end)。- `TypeError`：清单会话边界需原生int纳秒。- `TypeError`：清单映射/限制需要非空文本tuple。- `ValueError`：文本CAN清单会话错误。- `ValueError`：文本CAN单位清单必须覆盖实际绑定。- `ValueError`：CAN运行清单会话不属于本次session_boundaries。- `ValueError`：CAN单位清单必须恰好覆盖同来源本次实际绑定别名。- `ValueError`：CAN单位核对别名/来源/input_unit与本次原声明不同。- `ValueError`：CAN帧型提示必须对应本次原信号完整定位。- `ValueError`：requested固定解码集合须覆盖本次实际绑定字段及同来源通道。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:77`](../../../src/chronaxis/results/manifest.py#L77)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:78`](../../../src/chronaxis/results/manifest.py#L78)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -169,7 +145,7 @@ RunMetadata.estimated_bytes() -> int
 
 #### 返回说明
 
-保守bytes估算。
+转换成字典时预计占用的字节数，宁大勿小，用于事先申请内存预算。
 
 #### 异常说明
 
@@ -177,7 +153,7 @@ RunMetadata.estimated_bytes() -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:220`](../../../src/chronaxis/results/manifest.py#L220)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:223`](../../../src/chronaxis/results/manifest.py#L223)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RunMetadata-to_dict"></a>
 ### `RunMetadata.to_dict`
@@ -197,7 +173,7 @@ RunMetadata.to_dict() -> dict
 
 #### 返回说明
 
-独立JSON兼容dict。默认detailed_diagnostics=False只输出运行摘要及适用的可选摘要；即使模型的signal_bindings/preset_bindings/can_sources非空，也不输出这些详细键。True时展开详细模型，空的可选明细仍按规则省略。两种模式及键示例见[运行清单](../results.md#metadata-output)。
+可以直接写成JSON的字典。默认（detailed_diagnostics为false）只含运行摘要和适用的可选摘要；即使有信号绑定、预设绑定或CAN来源的详情，也不输出这些键。设为true时展开详细内容，空的可选明细仍然省略。两种情况的键见[运行清单](../results.md#metadata-output)。
 
 #### 异常说明
 
@@ -205,7 +181,7 @@ RunMetadata.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:232`](../../../src/chronaxis/results/manifest.py#L232)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:235`](../../../src/chronaxis/results/manifest.py#L235)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_metadata_size"></a>
 ## `_metadata_size`
@@ -232,7 +208,7 @@ _metadata_size(value) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:329`](../../../src/chronaxis/results/manifest.py#L329)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:338`](../../../src/chronaxis/results/manifest.py#L338)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-OutputManifest"></a>
 ## `OutputManifest`
@@ -254,7 +230,7 @@ OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Pat
 |`row_counts`|tuple[tuple[str, int], ...]|是|无|各固定结果表的实际行数记录。|
 |`status`|str|否|'completed'|本次发布结果状态，成功为completed。|
 
-源码：[`src/chronaxis/results/manifest.py:356`](../../../src/chronaxis/results/manifest.py#L356)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:365`](../../../src/chronaxis/results/manifest.py#L365)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-OutputManifest-__post_init__"></a>
 ### `OutputManifest.__post_init__`
@@ -282,13 +258,11 @@ TypeError/ValueError为字段错误。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：OutputManifest需completed和Path。
-- `TypeError`：输出路径需tuple Path。
-- `ValueError`：输出行数需固定表及非负原生int。
+- `ValueError`：OutputManifest需completed和Path。- `TypeError`：输出路径需tuple Path。- `ValueError`：输出行数需固定表及非负原生int。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:366`](../../../src/chronaxis/results/manifest.py#L366)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:375`](../../../src/chronaxis/results/manifest.py#L375)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ExportManifest"></a>
 ## `ExportManifest`
@@ -307,7 +281,7 @@ ExportManifest(output_dir: pathlib.Path, manifest_path: pathlib.Path, output_fil
 |`manifest_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|本次带时间后缀的完成清单Path，直接使用实际返回路径。|
 |`output_files`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), ...]|是|无|本次导出的数据文件Path元组，不含由manifest_path单独提供的完成清单。|
 
-源码：[`src/chronaxis/results/manifest.py:383`](../../../src/chronaxis/results/manifest.py#L383)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:392`](../../../src/chronaxis/results/manifest.py#L392)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ExportManifest-__post_init__"></a>
 ### `ExportManifest.__post_init__`
@@ -333,4 +307,4 @@ None。
 
 类型或路径错，不访问文件。
 
-源码：[`src/chronaxis/results/manifest.py:390`](../../../src/chronaxis/results/manifest.py#L390)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:399`](../../../src/chronaxis/results/manifest.py#L399)（行号对应 Chronaxis 0.4.0 源码）。

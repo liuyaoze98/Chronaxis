@@ -26,9 +26,11 @@ def encode(file_index, number, records):
     for timestamp, sequence, entries in records:
         payload.extend(FRAME.pack(timestamp, sequence, len(entries)))
         for metric, value, keep in entries:
-            if type(value) is not float or not math.isfinite(value) or type(keep) is not bool:
-                raise ValueError('贡献须为有限float64和布尔入选标志')
-            payload.extend(ENTRY.pack(metric, value, keep))
+            # 入选标志：1入选、0未入方向桶、2本帧输入无效已排除（FIX-INVALID-01/E2）。
+            if type(value) is not float or not math.isfinite(value) or keep not in (True, False, None) or (
+                    keep is not None and type(keep) is not bool):
+                raise ValueError('贡献须为有限float64和入选标志（True/False/None）')
+            payload.extend(ENTRY.pack(metric, value, 2 if keep is None else int(keep)))
         if len(payload) + CRC.size > LIMIT:
             raise ValueError('贡献块超出字节上限')
     payload.extend(CRC.pack(zlib.crc32(payload)))
@@ -62,10 +64,10 @@ def decode(payload, file_index, number, metric_count):
         for _ in range(size):
             metric, value, keep = ENTRY.unpack_from(payload, offset)
             offset += ENTRY.size
-            if metric >= metric_count or metric in seen or keep not in (0, 1) or not math.isfinite(value):
+            if metric >= metric_count or metric in seen or keep not in (0, 1, 2) or not math.isfinite(value):
                 raise ValueError('贡献计算项/数值非法')
             seen.add(metric)
-            entries.append((metric, value, bool(keep)))
+            entries.append((metric, value, None if keep == 2 else bool(keep)))
         yield timestamp, sequence, tuple(entries)
     if offset != end:
         raise ValueError('贡献块有未消费尾部')

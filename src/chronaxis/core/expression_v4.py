@@ -237,14 +237,13 @@ class UnitCompiler(_SyntaxCompiler):
             anchor = ExprNode('const', target, '1', 'verified', value=0, constant=True)
             left, right = (self._context(b, anchor, node, arithmetic=True) for b in (left, right))
         else:
-            # 常量适配不放宽一般整数/浮点信号或不同有符号性的类型约束。
+            # 常量适配不放宽不同有符号性的类型约束；整数与浮点的混用在下面统一提升。
             left = self._context(left, right, node, arithmetic=True)
             right = self._context(right, left, node, arithmetic=True)
         if left.dtype is not right.dtype:
-            # 浮点字面量、消息参数或单位换算可要求提升另一侧；精度在活动行检查。
-            allow_float = any(b.dtype is D.FLOAT64 and (b.constant or b.typed_constant or b.conversion_promoted
-                              or self.message_domain and not b.aliases) for b in (left, right))
-            if not allow_float:
+            # 一支是float64时把整数一支提升为float64（FIX-DTYPE-01），字面量、换算结果或普通信号都一样；
+            # 精度只在被选中的行检查。int64与uint64两支没有共同的精确类型，仍报错。
+            if D.FLOAT64 not in (left.dtype, right.dtype):
                 self._error(node, 'where数值分支dtype不兼容')
             left, right = (b if b.dtype is D.FLOAT64 else self._known_node(_node('to_float', D.FLOAT64, b.unit, (b,)))
                            for b in (left, right))

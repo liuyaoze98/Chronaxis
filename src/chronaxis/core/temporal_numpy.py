@@ -7,16 +7,118 @@ Python循环负责输入装箱及按活动或匹配点生成Event，不逐点调
 默认累计全部事件；主动drain_events仅转交当前输出，finish随后返回剩余未取走事件。
 本模块依赖NumPy和核心模型，与参考检测共享协议检查及事件身份，检测算法
 独立；不读取来源、不修改输入、不持有全局规则状态。
+调用方已经按列算出条件点时，可用TickColumns经push_columns直接交来（PERF-COL-01阶段C）；
+push先把ConditionTick装成同样的列，两个入口之后走同一段检测代码，结果相同。
 """
 
 # 真正列运算，不调用reference状态推进。
 import numpy as np
 # 冻结证据与稳定事件身份属于共享模型。
-from .temporal import ConditionTimeline, make_event
+from .temporal import ConditionTick, ConditionTimeline, make_event
 # 仅这两个函数检查范围/输入协议，无参考数值或状态逻辑。
 from .temporal_reference import require_batch, require_detector
 # 标准typed三值/原因，物理列编码在本模块明确。
-from .types import QualityFlag as Q, Truth
+from .types import QualityFlag as Q, Truth, _QUALITY_BY_MASK
+
+
+_TRUTH_CODES = {Truth.TRUE: 0, Truth.FALSE: 1, Truth.UNKNOWN: 2}
+_TRUTHS = (Truth.TRUE, Truth.FALSE, Truth.UNKNOWN)
+
+
+class TickColumns:
+    """一批条件点的按列表示：各数组等长，第i行对应一个ConditionTick的同名字段。
+
+    状态码0、1、2分别表示TRUE、FALSE、UNKNOWN；原因位是QualityFlag的整数值。对象只持有数组引用，
+    不复制、不修改；内容是否自洽由require在交给检测器之前检查。
+    """
+
+    __slots__ = ('times', 'states', 'quality', 'points', 'point_quality', 'diagnostic', 'actual',
+                 'observation_end', 'terminal', 'actual_unknown', 'combined')
+
+    def __init__(self, times, states, quality, points, point_quality, diagnostic, actual, observation_end,
+                 terminal, actual_unknown):
+        """记下十个等长数组并算出合并诊断。
+
+        参数: times为int64纳秒；states、points为int8状态码（右侧连续状态、当前点状态）；quality、
+            point_quality、diagnostic为uint16原因位（连续未知原因、点未知原因、全部依赖与边界原因）；
+            actual、observation_end、terminal、actual_unknown为bool（确有依赖更新、依赖来源观测结束、
+            会话终点、真实更新导致点未知）。
+        返回: None。异常: 无；结构检查在require中进行。
+        """
+        self.times, self.states, self.quality, self.points = times, states, quality, points
+        self.point_quality, self.diagnostic, self.actual = point_quality, diagnostic, actual
+        self.observation_end, self.terminal, self.actual_unknown = observation_end, terminal, actual_unknown
+        # 活动期间的诊断合并三种原因，与逐点入口对每个点的合并相同。
+        self.combined = diagnostic | quality | point_quality
+
+    @classmethod
+    def from_ticks(cls, ticks):
+        """把已校验的ConditionTick逐项装成列。参数: ticks为非空tuple。返回: TickColumns。异常: 分配错误。"""
+        return cls(np.array([tick.time_ns for tick in ticks], dtype=np.int64),
+                   np.array([_TRUTH_CODES[tick.state] for tick in ticks], dtype=np.int8),
+                   np.array([int(tick.quality) for tick in ticks], dtype=np.uint16),
+                   np.array([_TRUTH_CODES[tick.point_state] for tick in ticks], dtype=np.int8),
+                   np.array([int(tick.point_quality) for tick in ticks], dtype=np.uint16),
+                   np.array([int(tick.diagnostic_quality) for tick in ticks], dtype=np.uint16),
+                   np.array([tick.actual_update for tick in ticks], dtype=bool),
+                   np.array([tick.observation_end for tick in ticks], dtype=bool),
+                   np.array([tick.terminal for tick in ticks], dtype=bool),
+                   np.array([tick.actual_unknown for tick in ticks], dtype=bool))
+
+    def __len__(self):
+        """条件点个数。参数: 无。返回: int。异常: 无。"""
+        return len(self.times)
+
+    def to_ticks(self, start=0, stop=None):
+        """把[start, stop)行还原成ConditionTick，供逐点推进的参考检测器使用。
+
+        参数: start、stop为行下标范围，stop为None表示到末尾。
+        返回: tuple[ConditionTick, ...]；每个对象照常经过ConditionTick自身的构造检查。
+        异常: 列内容不合ConditionTick约定时的TypeError或ValueError；原因位超出已知组合时IndexError。
+        """
+        part = slice(start, stop)
+        rows = zip(*(getattr(self, name)[part].tolist() for name in (
+            'times', 'states', 'quality', 'points', 'point_quality', 'diagnostic', 'actual', 'observation_end',
+            'terminal', 'actual_unknown')))
+        return tuple(ConditionTick(
+            time, _TRUTHS[state], _QUALITY_BY_MASK[quality], actual_update=actual, observation_end=closing,
+            terminal=terminal, point_state=_TRUTHS[point], point_quality=_QUALITY_BY_MASK[point_quality],
+            actual_unknown=unknown, diagnostic_quality=_QUALITY_BY_MASK[diagnostic])
+            for time, state, quality, point, point_quality, diagnostic, actual, closing, terminal, unknown in rows)
+
+    def require(self, start_ns, end_ns, previous_time_ns, ended):
+        """检查各列的类型、长度和ConditionTick、require_batch对逐点输入的同一套约定。
+
+        参数: start_ns、end_ns为检测域；previous_time_ns为已消费的上一时刻或None；ended为是否已见终点。
+        返回: None。异常: TypeError为列的类型或形状不符；ValueError为状态与原因矛盾、时间重复回退、
+            超出检测域、终点标志与域终点不符或终点之后继续输入。
+        """
+        count = len(self.times)
+        kinds = (('times', np.int64), ('states', np.int8), ('quality', np.uint16), ('points', np.int8),
+                 ('point_quality', np.uint16), ('diagnostic', np.uint16), ('actual', np.bool_),
+                 ('observation_end', np.bool_), ('terminal', np.bool_), ('actual_unknown', np.bool_))
+        for name, kind in kinds:
+            column = getattr(self, name)
+            if type(column) is not np.ndarray or column.dtype != kind or column.shape != (count,):
+                raise TypeError('条件点列需要等长的一维数组：' + name)
+        if not count:
+            return
+        if ended:
+            raise ValueError('真实terminal之后不能push')
+        for codes, reasons in ((self.states, self.quality), (self.points, self.point_quality)):
+            # TRUE、FALSE不带原因，UNKNOWN必须带原因。
+            if ((codes < 0) | (codes > 2)).any() or ((codes == 2) != (reasons != 0)).any():
+                raise ValueError('条件truth与quality矛盾')
+        if (self.actual_unknown & (~self.actual | (self.points != 2))).any():
+            raise ValueError('actual_unknown需实际更新且点UNKNOWN')
+        times = self.times
+        if previous_time_ns is None and int(times[0]) != start_ns:
+            raise ValueError('首组必须为domain start')
+        if (previous_time_ns is not None and int(times[0]) <= previous_time_ns
+                or (times[1:] <= times[:-1]).any() or int(times[0]) < start_ns or int(times[-1]) > end_ns):
+            raise ValueError('条件组重复/回退/超domain')
+        if (self.terminal != (times == end_ns)).any() or self.terminal[:-1].any():
+            raise ValueError('terminal与真实domain end不符')
 
 
 class NumpyTemporalDetector:
@@ -72,14 +174,13 @@ class NumpyTemporalDetector:
         # 完整domain以外不产生确认。
         return deadline if deadline <= self.end_ns else None
 
-    def _duration(self, ticks, times, states, diagnostic, advances=None):
+    def _duration(self, columns, advances=None):
         """按布尔掩码寻找TRUE区间并计算门槛，只在活动边界构造事件。
 
         参数:
-            ticks (tuple[ConditionTick, ...]): 已校验的完整时间组。
-            times (ndarray[int64], shape=(N,)): 当前批的纳秒坐标。
-            states (ndarray[int8], shape=(N,)): 内部状态码，0为TRUE、1为FALSE、2为UNKNOWN。
-            diagnostic (ndarray[uint16], shape=(N,)): 各组完整质量原因组合。
+            columns (TickColumns): 已校验的完整时间组，N行；用到times（int64纳秒）、states
+                （状态码，0为TRUE、1为FALSE、2为UNKNOWN）、combined（uint16，各组完整原因组合），
+                以及活动结束那一行的更新、终点与原因各列。
         返回:
             None: 更新本实例未结束区间、确认时间和最终事件，保留跨批状态。
         异常:
@@ -89,8 +190,9 @@ class NumpyTemporalDetector:
             会话终点不创建新区间；达到门槛的已结束区间输出事件，未结束区间只
             保存状态。输入会话跨度已证明可表示，数组时长及域内确认时间安全。
         """
+        times, states, diagnostic, count = columns.times, columns.states, columns.combined, len(columns)
         # 终点即使真实TRUE也不建立任何新持续区间。
-        true = (states == 0) & ~np.array([tick.terminal for tick in ticks], dtype=bool)
+        true = (states == 0) & ~columns.terminal
         # 上一批开放run作为本批前一连续状态。
         carried = self.candidate_start is not None
         # 当前各行前态用于真正批量转入/转出掩码。
@@ -104,7 +206,7 @@ class NumpyTemporalDetector:
         # 明确当前批末是否还有真实持续区间，普通批末不close。
         open_last = bool(true[-1])
         # 未结束区间到本批最新时间的跨度只用于确认，不作为最终结束边界。
-        finish_positions = np.concatenate((ends, np.array([len(ticks)-1], dtype=np.int64))) if open_last else ends
+        finish_positions = np.concatenate((ends, np.array([count-1], dtype=np.int64))) if open_last else ends
         # 起点物理列独立复制，前缀改为真实上批onset。
         onsets = times[positions].copy()
         # 跨批真实onset不能被batch0时间覆盖。
@@ -169,37 +271,37 @@ class NumpyTemporalDetector:
                 # UNKNOWN缺口不能帮它累计后续TRUE。
                 continue
             # 当前真实结束组来自run的转出索引。
-            tick = ticks[int(finish_positions[index])]
+            row = int(finish_positions[index])
             # 独立结束分类：实际knownFalse优先closed。
-            if tick.actual_update and tick.point_state is Truth.FALSE:
+            if columns.actual[row] and columns.points[row] == 1:
                 # 不因EOF并列降为truncated。
                 status, quality = 'closed', Q.NONE
             # 真实无效/真实更新导致未知优先interrupted。
-            elif tick.actual_unknown:
+            elif columns.actual_unknown[row]:
                 # actual_unknown是明确因果证据，不是任意更新布尔值。
-                status, quality = 'interrupted', tick.point_quality
+                status, quality = 'interrupted', Q(int(columns.point_quality[row]))
             # 观测边界且无实际结束才truncated，保留TTL诊断。
-            elif tick.terminal or tick.observation_end:
+            elif columns.terminal[row] or columns.observation_end[row]:
                 # source EOF只结束受影响run，其他规则轴仍继续。
-                status, quality = 'truncated', tick.quality | tick.point_quality
+                status, quality = 'truncated', Q(int(columns.quality[row] | columns.point_quality[row]))
             # 显式FALSE连续证据也可闭合。
-            elif tick.state is Truth.FALSE:
+            elif states[row] == 1:
                 # knownFALSE不能当未知中断。
                 status, quality = 'closed', Q.NONE
             else:
                 # TTL早于EOF或未知缺口为interrupted。
-                status, quality = 'interrupted', tick.quality
+                status, quality = 'interrupted', Q(int(columns.quality[row]))
             # 输出正半开已确认活动，identity与batch无关。
             self.events.append(make_event(self.rule, int(onsets[index]), int(confirmations[index]), int(finishes[index]),
                                           status, quality, trace, self.refs))
 
-    def _edges(self, ticks, times, states, advances=None):
+    def _edges(self, columns, advances=None):
         """比较前一连续状态与当前真实点状态，输出已知上升沿或下降沿。
 
         参数:
-            ticks (tuple[ConditionTick, ...]): 完整时间组，含实际更新证据。
-            times (ndarray[int64], shape=(N,)): 纳秒坐标。
-            states (ndarray[int8], shape=(N,)): 当前连续状态码，0为TRUE、1为FALSE、2为UNKNOWN。
+            columns (TickColumns): 完整时间组，N行；用到times（int64纳秒）、states与points
+                （连续状态码与点状态码，0为TRUE、1为FALSE、2为UNKNOWN）、actual（实际更新证据）
+                和匹配行的diagnostic。
         返回:
             None: 只遍历匹配索引构造点事件；start_only候选执行依赖前次接受触发的
             抑制状态循环，实际边沿定位已数组化，不逐样本推进参考状态机。
@@ -210,12 +312,13 @@ class NumpyTemporalDetector:
             纯计时器及观测结束不产生边沿；UNKNOWN不能当作FALSE。emit_initial
             仅允许首次已知TRUE的实际更新产生初始化点。
         """
+        times, states, count = columns.times, columns.states, len(columns)
         # 旧连续态跨批保留，未知代码2不当False代码1。
         previous = np.concatenate((np.array([self.last_state], dtype=np.int8), states[:-1]))
         # point可能含真实terminal更新，不强行用连续EOF UNKNOWN。
-        point = np.array([0 if tick.point_state is Truth.TRUE else 1 if tick.point_state is Truth.FALSE else 2 for tick in ticks], dtype=np.int8)
+        point = columns.points
         # 没有实际更新的deadline/EOF不能凭空产生point。
-        actual = np.array([tick.actual_update for tick in ticks], dtype=bool)
+        actual = columns.actual
         # 首次known之前的mask用真实整列前缀或，不Python数组truthiness。
         known_before = np.concatenate((np.array([self.seen_known], dtype=bool), np.logical_or.accumulate(point != 2)[:-1]))
         # 前一批已有known时后续各行均非首次known。
@@ -223,7 +326,7 @@ class NumpyTemporalDetector:
         # rising_edge/FALSE→TRUE或falling_edge/TRUE→FALSE，UNKNOWN都不匹配。
         selected = actual & ((previous == 1) & (point == 0) if self.rule.rule_type in ('rising_edge', 'start_only') else (previous == 0) & (point == 1))
         # 显式初始化仅首次known TRUE，不会在未知恢复重触发。
-        initial = actual & ~known_before & (point == 0) if self.rule.rule_type in ('rising_edge', 'start_only') and self.rule.emit_initial else np.zeros(len(ticks), dtype=bool)
+        initial = actual & ~known_before & (point == 0) if self.rule.rule_type in ('rising_edge', 'start_only') and self.rule.emit_initial else np.zeros(count, dtype=bool)
         # 事件循环只遍历匹配indices，不逐点检测。
         cumulative = np.cumsum(np.asarray(advances, dtype=object)) if self.record_clock else None
         consumed = 0
@@ -240,7 +343,7 @@ class NumpyTemporalDetector:
                 elif self.blocked_until_ns is not None and time < self.blocked_until_ns:
                     continue
             # 当前完整point诊断与活动continuous诊断分开。
-            self.events.append(make_event(self.rule, time, time, None, 'point', Q.NONE, ticks[int(index)].diagnostic_quality,
+            self.events.append(make_event(self.rule, time, time, None, 'point', Q.NONE, Q(int(columns.diagnostic[index])),
                                           self.refs, trigger='initial' if initial[index] else self.rule.rule_type))
             # 只接受触发更新截止，UNKNOWN或被抑制边沿不影响固定结束时间。
             if self.rule.rule_type == 'start_only':
@@ -270,27 +373,47 @@ class NumpyTemporalDetector:
         if not ticks:
             # 不分配无用列或制造事件。
             return ()
+        # 完整条件组逐项装入数组（状态码0/1/2，不把UNKNOWN编码为False），随后用列运算和掩码执行检测。
+        return self._advance(TickColumns.from_ticks(ticks), advances)
+
+    def push_columns(self, columns):
+        """接收调用方已按列算好的条件点，检测结果与把同样的点装成ConditionTick交给push相同。
+
+        参数: columns为TickColumns；空批不改任何跨批状态。只用于按实际时间推进的检测（非record_clock）。
+        返回: 本批新最终Event tuple；开放run保留实例状态。
+        异常: TypeError为列的类型不符或检测器按记录周期推进；ValueError为finish后、时间回退、边界或
+            状态与原因矛盾；事件模型错误传播。
+        """
+        if self.finished:
+            raise ValueError('检测器已finish')
+        if type(columns) is not TickColumns or self.record_clock:
+            raise TypeError('按列入口需要TickColumns，且只用于按实际时间推进的检测')
+        columns.require(self.start_ns, self.end_ns, self.last_time, self.ended)
+        if not len(columns):
+            return ()
+        return self._advance(columns, None)
+
+    def _advance(self, columns, advances):
+        """对一批已校验的条件点列执行检测并更新跨批状态；push与push_columns共用。
+
+        参数: columns为非空TickColumns；advances为记录周期增量或None。
+        返回: 本批新最终Event tuple。异常: 事件模型或分配错误。
+        """
         # 本次新增事实起始序号，不用batch序号作事件ID。
         previous_count = len(self.events)
-        # 完整条件组逐项装入数组，随后用列运算和掩码执行检测。
-        times = np.array([tick.time_ns for tick in ticks], dtype=np.int64)
-        # 物理状态码明确0/1/2，不把UNKNOWN编码为False。
-        states = np.array([0 if tick.state is Truth.TRUE else 1 if tick.state is Truth.FALSE else 2 for tick in ticks], dtype=np.int8)
-        # 完整诊断OR包含端点并列原因。
-        diagnostic = np.array([int(tick.diagnostic_quality | tick.quality | tick.point_quality) for tick in ticks], dtype=np.uint16)
         # 不同kind只执行对应真实算法，不空宣称其他规则。
         if self.rule.rule_type == 'condition_duration':
             # 批量run与安全整数deadline独立于reference。
-            self._duration(ticks, times, states, diagnostic, advances)
+            self._duration(columns, advances)
         else:
             # 实际point掩码检测与source EOF分离。
-            self._edges(ticks, times, states, advances)
+            self._edges(columns, advances)
         # 本批最后真实continuous前态跨到下一批。
-        self.last_time, self.last_state = int(times[-1]), int(states[-1])
+        self.last_time, self.last_state = int(columns.times[-1]), int(columns.states[-1])
         # 全批有任何known point即完成初始化判据。
-        self.seen_known |= any(tick.point_state is not Truth.UNKNOWN for tick in ticks)
+        self.seen_known |= bool((columns.points != 2).any())
         # 只真正terminal结束流，普通batch尾不结束。
-        self.ended |= ticks[-1].terminal
+        self.ended |= bool(columns.terminal[-1])
         # 不返回尚未结束内部active候选。
         return tuple(self.events[previous_count:])
 

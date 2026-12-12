@@ -41,7 +41,7 @@
       "title": "充电活动：明确角色、单位与方向（ASC与DBC）",
       "config_type": "analysis",
       "entrypoint": "plan.yaml",
-      "expected": "活动[0s,2s)，400V×10A×2s=8000J，输出8000/3600Wh；10A×2s=20As，输出20/3600Ah。",
+      "expected": "活动[0s,2s)，400V×10A×2s=8000J，输出8000/3600000kWh；10A×2s=20As，输出20/3600Ah。",
       "files": [
         {
           "source": "shared/charge-session.asc",

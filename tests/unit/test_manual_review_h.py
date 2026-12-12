@@ -39,7 +39,11 @@ class ManualReviewHTests(unittest.TestCase):
         add_task_topics(cls.files, sources)
 
     def test_fast_topic_retains_complete_plan_before_replacement(self):
-        """替换片段之前必须已有与下载版相同的完整配置，资源表先于拒绝说明。"""
+        """替换片段之前必须已有与下载版相同的完整配置，资源表先于拒绝说明。
+
+        参数: 无。返回: None。异常: 第一段YAML不是完整下载版配置、它不在“多个分卷”一节之前、
+        该节的第一段YAML不是只含sources与execution的替换片段，或资源字段说明不在拒绝一节之前时失败。
+        """
         expected = yaml_values(self.files['examples/fast/analysis.yaml'])
         for language in ('', 'en/'):
             with self.subTest(language=language):
@@ -47,7 +51,11 @@ class ManualReviewHTests(unittest.TestCase):
                 blocks = re.findall(r'```yaml\n(.*?)```', text, re.S)
                 self.assertGreaterEqual(len(blocks), 2)
                 self.assertEqual(yaml_values(blocks[0]), expected)
-                replacement = yaml_values(blocks[1])
+                # 替换片段按所在小节找，不按序号：两节之间的“按实际帧间隔累计”小节另有一段只含
+                # parameters、expr的片段（FIX-RIGID-02，10f4fd60e），它不是替换片段（BUG-TEST-004）。
+                volumes = text.index('## Multiple volumes from one recording' if language else '## 同一次记录的多个分卷')
+                self.assertLess(text.index(blocks[0]), volumes)
+                replacement = yaml_values(re.search(r'```yaml\n(.*?)```', text[volumes:], re.S).group(1))
                 self.assertEqual(set(replacement), {'sources', 'execution'})
                 merged = dict(expected, **replacement)
                 self.assertEqual(merged['signals'], expected['signals'])

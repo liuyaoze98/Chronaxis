@@ -48,7 +48,7 @@ _seconds_text(value: Decimal) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_boundaries.py:13`](../../../src/chronaxis/sources/file_boundaries.py#L13)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/file_boundaries.py:13`](../../../src/chronaxis/sources/file_boundaries.py#L13)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-boundary_message"></a>
 ## `boundary_message`
@@ -81,4 +81,4 @@ boundary_message(previous: Decimal, current: Decimal, *, relative: bool, name: s
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_boundaries.py:20`](../../../src/chronaxis/sources/file_boundaries.py#L20)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/sources/file_boundaries.py:20`](../../../src/chronaxis/sources/file_boundaries.py#L20)（行号对应 Chronaxis 0.4.0 源码）。

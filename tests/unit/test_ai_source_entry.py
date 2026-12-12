@@ -229,6 +229,9 @@ class AISourceEntryTests(unittest.TestCase):
                 database = cantools.database.load_string(path.read_bytes().decode(encoding), database_format="dbc")
                 decoded = database.decode_message(428, (16383).to_bytes(2, "little") + bytes(6), decode_choices=False)
                 self.assertEqual(row["choices"], [dict(raw=16383, value=decoded["PackCur"], label="Invalid")])
+                # auto_invalid与分析运行的默认判定一致：Invalid码自动排除，解码区间就是该码的解码值（FIX-INVALID-01）。
+                self.assertEqual(row["auto_invalid"], [dict(raw=[16383, 16383], label="Invalid",
+                                                            value=[decoded["PackCur"], decoded["PackCur"]])])
                 state, = tools["dbc_signals"](str(path), ["充电中"])
                 self.assertEqual(state["signal"], "ChrgSta")
                 self.assertEqual([item["label"] for item in state["choices"]], ["不充电", "充电中", "Invalid"])

@@ -56,7 +56,7 @@ class RunMetadata:
     software_version: str = field(default_factory=software_version)  # 构造本次元数据时读取版本；显式历史值保持。
     device_label: str = 'pending'
     signal_bindings: tuple[SignalDefinition, ...] = ()  # 本次实际完整定义，不含样本或输入行。
-    preset_bindings: tuple[PresetBindingMetadata, ...] = ()  # 原预设版本及最终角色。
+    preset_bindings: tuple[PresetBindingMetadata, ...] = ()  # 原预设种类及最终角色。
     can_sources: tuple[CANSourceMetadata, ...] = ()  # 同次实际CAN read事实，不含样本或伪造DBC哈希。
     session_ids: tuple[str, ...] = ()  # 无时间请求仍明确会话身份，绝不伪造边界。
     text_can_sources: tuple[TextCANSourceMetadata,...] = ()  # 新文本入口同次DBC/解析/观测事实。
@@ -73,6 +73,7 @@ class RunMetadata:
     process_count: int = 1  # 本次生效的文件工作进程上限，已计入命令行或Python调用的覆盖。
     worker_process_count: int = 0  # 实际启动并完成读取或计算的文件工作进程数；0表示全部在主进程内完成。
     selection_origins: tuple[tuple[str, str], ...] = ()  # 被事件计算引用的持续条件规则及实际统计起点onset/confirmed。
+    file_merge_notes: tuple[str, ...] = ()  # file_merge: auto实际选择与ASC分卷对齐的说明（FIX-RIGID-01/B），有内容时始终输出。
 
     def __post_init__(self) -> None:
         """验证清单文本与明确会话范围，不访问外部输入。
@@ -113,6 +114,8 @@ class RunMetadata:
             raise TypeError('输入诊断需InputDiagnostic tuple')
         if self.input_diagnostics and not (self.trace_requested or self.integrity_diagnostics):
             raise ValueError('未请求不能附输入诊断')
+        if type(self.file_merge_notes) is not tuple or any(type(item) is not str or not item for item in self.file_merge_notes):
+            raise TypeError('文件衔接说明需要非空字符串tuple')
         if (type(self.frame_format_notices) is not tuple or any(type(pair) is not tuple or len(pair) != 2
                 or type(pair[1]) is not CANFrameFormatNotice for pair in self.frame_format_notices)):
             raise TypeError('帧型提示需要来源与CANFrameFormatNotice的tuple')
@@ -226,7 +229,7 @@ class RunMetadata:
         # 空默认新字段不增加旧金额；非空定义/角色/CAN事实在asdict复制前递归覆盖。
         # 两个进程数是固定大小的小整数，由固定余量覆盖，不增加已有清单的预约。
         return 8192 + 16 * sum(_metadata_size(getattr(self, field.name)) + 256 for field in fields(self)
-            if field.name not in ('process_count', 'worker_process_count') and (field.name not in ('signal_bindings', 'preset_bindings', 'can_sources', 'session_ids','text_can_sources','threshold_durations','detailed_diagnostics','retain_work','input_diagnostics','trace_requested','integrity_diagnostics','frame_format_notices','analysis_outcome','aggregation_definitions','selection_origins')
+            if field.name not in ('process_count', 'worker_process_count') and (field.name not in ('signal_bindings', 'preset_bindings', 'can_sources', 'session_ids','text_can_sources','threshold_durations','detailed_diagnostics','retain_work','input_diagnostics','trace_requested','integrity_diagnostics','frame_format_notices','analysis_outcome','aggregation_definitions','selection_origins','file_merge_notes')
             or getattr(self, field.name)))
 
     def to_dict(self) -> dict:
@@ -262,6 +265,8 @@ class RunMetadata:
                 result['aggregation_definitions']=[asdict(a) for a in self.aggregation_definitions]
             if self.selection_origins:
                 result['selection_origins']=dict(self.selection_origins)
+            if self.file_merge_notes:
+                result['file_merge_notes']=list(self.file_merge_notes)
             return result
         result = asdict(self)
         if self.selection_origins:
@@ -270,6 +275,10 @@ class RunMetadata:
             result.pop('selection_origins')
         if not self.aggregation_definitions:
             result.pop('aggregation_definitions')
+        if self.file_merge_notes:
+            result['file_merge_notes'] = list(self.file_merge_notes)
+        else:
+            result.pop('file_merge_notes')
         if self.analysis_outcome is None:
             result.pop('analysis_outcome')
         else:

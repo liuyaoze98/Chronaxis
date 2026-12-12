@@ -2,7 +2,8 @@
   "status": "completed",
   "table_format": "readable_csv",
   "row_counts": {
-    "events": 1
+    "events": 1,
+    "aggregations": 2
   },
   "device_label": "school",
   "analysis_outcome": {
@@ -39,9 +40,15 @@
   "files": [
     {
       "path": "事件结果.csv",
-      "bytes": 364,
-      "sha256": "30de6b579de2cc18c9071dead49622aed85ddf48df5833f9f6e235ee38001b92",
+      "bytes": 368,
+      "sha256": "2e2c365e863cb3c8196aec9cf88467bcedb4104c02d0e486e1f5e21ebbde7dfd",
       "rows": 1
+    },
+    {
+      "path": "聚合结果.csv",
+      "bytes": 377,
+      "sha256": "0aa8ad1ec66ca3d6736b66f9859dc237c5c5f7f152eecb04200551293b2e7079",
+      "rows": 2
     }
   ]
 }

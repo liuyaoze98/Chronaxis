@@ -4,6 +4,8 @@
 
 同表达式、条件和驱动共享一份紧凑历史；每次查询复用已验证的记录积分/统计核。
 窗口尚未确定前只接事件，默认会话统计不创建这个所有者。
+按列驱动（PERF-COL-01阶段C）时历史由调用方按列写入；事件范围回读时，声明支持按列入口的统计器
+按块接收数组，其余统计器仍逐点接收，结果相同。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
@@ -20,6 +22,9 @@
 |[`RecordScopeCalculations._new`](#api-RecordScopeCalculations-_new)|接住未返回的实际子owner。|
 |[`RecordScopeCalculations._open`](#api-RecordScopeCalculations-_open)|拒绝已失败/关闭的执行。|
 |[`RecordScopeCalculations.observe_group`](#api-RecordScopeCalculations-observe_group)|完整组已原子提交，更新各必要表达式一次。|
+|[`RecordScopeCalculations.set_horizons`](#api-RecordScopeCalculations-set_horizons)|按列驱动重放逐组处理的写出次序时，设定各流此刻“已经到达”的最后驱动时刻。|
+|[`RecordScopeCalculations._reach`](#api-RecordScopeCalculations-_reach)|一个流当前已到达的最后驱动时刻。|
+|[`RecordScopeCalculations.flush_ready`](#api-RecordScopeCalculations-flush_ready)|按列驱动在一批历史写入之后调用：结算右端已有实际驱动点的等待事件，与observe_group末尾相同。|
 |[`RecordScopeCalculations.observe_event`](#api-RecordScopeCalculations-observe_event)|仅保等待计算需要的父ID和真实端点，不复制事件全文。|
 |[`RecordScopeCalculations.observe_segment`](#api-RecordScopeCalculations-observe_segment)|EOF后按实际片段范围计算，缺失扩展不伪装完整。|
 |[`RecordScopeCalculations._calculate`](#api-RecordScopeCalculations-_calculate)|同范围、同表达式的相邻指标共读一次；预算余量不足时缩为单项。|
@@ -63,7 +68,7 @@ RecordScopeCalculations(plan, state, budget, path, steps, requests, ends, consum
 ```
 
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:24`](../../../src/chronaxis/execution/record_scope_calculations.py#L24)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:26`](../../../src/chronaxis/execution/record_scope_calculations.py#L26)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-__init__"></a>
 ### `RecordScopeCalculations.__init__`
@@ -96,7 +101,7 @@ owner。
 
 原构造错。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:27`](../../../src/chronaxis/execution/record_scope_calculations.py#L27)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:29`](../../../src/chronaxis/execution/record_scope_calculations.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-_new"></a>
 ### `RecordScopeCalculations._new`
@@ -124,7 +129,7 @@ owner。
 
 原错。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:71`](../../../src/chronaxis/execution/record_scope_calculations.py#L71)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:74`](../../../src/chronaxis/execution/record_scope_calculations.py#L74)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-_open"></a>
 ### `RecordScopeCalculations._open`
@@ -150,7 +155,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:79`](../../../src/chronaxis/execution/record_scope_calculations.py#L79)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:82`](../../../src/chronaxis/execution/record_scope_calculations.py#L82)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-observe_group"></a>
 ### `RecordScopeCalculations.observe_group`
@@ -176,7 +181,83 @@ None。
 
 求值/写入/预算原错。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:84`](../../../src/chronaxis/execution/record_scope_calculations.py#L84)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:87`](../../../src/chronaxis/execution/record_scope_calculations.py#L87)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordScopeCalculations-set_horizons"></a>
+### `RecordScopeCalculations.set_horizons`
+
+按列驱动重放逐组处理的写出次序时，设定各流此刻“已经到达”的最后驱动时刻。
+
+```python
+RecordScopeCalculations.set_horizons(horizons)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`horizons`|dict &#124; None|是|无|位置或关键字。{流键: 时间或None}，是各流此刻“已经到达”的最后驱动时刻，不在其中的流仍看历史实际内容；None表示恢复以历史实际内容为准。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+设定（非None）时若已关闭或失败，ResultClosedError；恢复（None）不检查、不报错。按列驱动把一整批驱动点先写进历史，再按原次序交付事件。“右端已有驱动点才结算”这个条件，要按逐组处理到该事件交付那一刻历史里有哪些点来判断，而不是按整批写完之后的内容；计算本身只读到不早于事件结束的第一个驱动点，历史里多出来的后续点不影响结果。恢复发生在按列驱动一批的收尾里，那时可能正有事件指标自己的错误在向外传（它已把本对象标成失败）；恢复若再报“已关闭或失败”，就会盖住真正的原因，所以恢复只改回默认、不做检查。
+
+源码：[`src/chronaxis/execution/record_scope_calculations.py:106`](../../../src/chronaxis/execution/record_scope_calculations.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordScopeCalculations-_reach"></a>
+### `RecordScopeCalculations._reach`
+
+一个流当前已到达的最后驱动时刻。
+
+```python
+RecordScopeCalculations._reach(key)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`key`|Hashable|是|无|位置或关键字。流键。|
+
+#### 返回说明
+
+int或None（还没有驱动点）。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/execution/record_scope_calculations.py:121`](../../../src/chronaxis/execution/record_scope_calculations.py#L121)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordScopeCalculations-flush_ready"></a>
+### `RecordScopeCalculations.flush_ready`
+
+按列驱动在一批历史写入之后调用：结算右端已有实际驱动点的等待事件，与observe_group末尾相同。
+
+```python
+RecordScopeCalculations.flush_ready()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+原查询错误；失败后只能关闭。
+
+源码：[`src/chronaxis/execution/record_scope_calculations.py:127`](../../../src/chronaxis/execution/record_scope_calculations.py#L127)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-observe_event"></a>
 ### `RecordScopeCalculations.observe_event`
@@ -201,7 +282,7 @@ None。
 
 预算/计算原错。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:103`](../../../src/chronaxis/execution/record_scope_calculations.py#L103)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:135`](../../../src/chronaxis/execution/record_scope_calculations.py#L135)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-observe_segment"></a>
 ### `RecordScopeCalculations.observe_segment`
@@ -226,7 +307,7 @@ None。
 
 原查询错；空片段只返回无观测值。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:119`](../../../src/chronaxis/execution/record_scope_calculations.py#L119)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:151`](../../../src/chronaxis/execution/record_scope_calculations.py#L151)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-_calculate"></a>
 ### `RecordScopeCalculations._calculate`
@@ -255,10 +336,9 @@ None。
 
 #### 异常说明
 
-原查询、预算或输出错误。
-不缓存整个范围；每次借一行同时交给有限计算器，仍按声明顺序发布。
+原查询、预算或输出错误。不缓存整个范围；每次借一行同时交给有限计算器，仍按声明顺序发布。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:134`](../../../src/chronaxis/execution/record_scope_calculations.py#L134)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:166`](../../../src/chronaxis/execution/record_scope_calculations.py#L166)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-_calculate_chunk"></a>
 ### `RecordScopeCalculations._calculate_chunk`
@@ -290,7 +370,7 @@ None。
 
 原错误保留owner。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:150`](../../../src/chronaxis/execution/record_scope_calculations.py#L150)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:182`](../../../src/chronaxis/execution/record_scope_calculations.py#L182)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-_estimated_selection"></a>
 ### `RecordScopeCalculations._estimated_selection`
@@ -317,7 +397,7 @@ None。
 
 发布错误。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:198`](../../../src/chronaxis/execution/record_scope_calculations.py#L198)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:247`](../../../src/chronaxis/execution/record_scope_calculations.py#L247)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-_finish_observation_tail"></a>
 ### `RecordScopeCalculations._finish_observation_tail`
@@ -342,10 +422,9 @@ None。
 
 #### 异常说明
 
-表达式、预算或累计错误沿查询清理路径传播。
-只处理整个历史的最后一点；旧范围已有右邻点时绝不借用当前状态重新求值。
+表达式、预算或累计错误沿查询清理路径传播。只处理整个历史的最后一点；旧范围已有右邻点时绝不借用当前状态重新求值。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:204`](../../../src/chronaxis/execution/record_scope_calculations.py#L204)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:253`](../../../src/chronaxis/execution/record_scope_calculations.py#L253)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-_flush"></a>
 ### `RecordScopeCalculations._flush`
@@ -370,7 +449,7 @@ None。
 
 原查询错，未退费用由close清理。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:242`](../../../src/chronaxis/execution/record_scope_calculations.py#L242)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:291`](../../../src/chronaxis/execution/record_scope_calculations.py#L291)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-finish"></a>
 ### `RecordScopeCalculations.finish`
@@ -395,7 +474,7 @@ None。
 
 原求值/计算错。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:269`](../../../src/chronaxis/execution/record_scope_calculations.py#L269)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:318`](../../../src/chronaxis/execution/record_scope_calculations.py#L318)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-closed"></a>
 ### `RecordScopeCalculations.closed`
@@ -423,7 +502,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:285`](../../../src/chronaxis/execution/record_scope_calculations.py#L285)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:334`](../../../src/chronaxis/execution/record_scope_calculations.py#L334)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordScopeCalculations-close"></a>
 ### `RecordScopeCalculations.close`
@@ -449,13 +528,13 @@ None。
 
 原关闭错。
 
-源码：[`src/chronaxis/execution/record_scope_calculations.py:289`](../../../src/chronaxis/execution/record_scope_calculations.py#L289)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/execution/record_scope_calculations.py:338`](../../../src/chronaxis/execution/record_scope_calculations.py#L338)（行号对应 Chronaxis 0.4.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-141"></a>
-### 第141行匿名函数
+<a id="lambda-173"></a>
+### 第173行匿名函数
 
 ```python
 lambda request: self._request_stream[request.calculation_id]
@@ -463,4 +542,4 @@ lambda request: self._request_stream[request.calculation_id]
 
 |参数|含义|返回/异常|
 |---|---|---|
-|`request`|已声明的计算请求。|用calculation_id查询已登记的输入流，按同流分组；键缺失传播KeyError。|
+|`request`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|

@@ -28,6 +28,14 @@ npm install --prefix Docs/Current/_build/tooling marked@17.0.5 highlight.js@11.1
 python -X utf8 -B tools/run_ci_tests.py --group core --report work/ci/core.json
 ```
 
+上面的命令在一个进程里依次运行该组的全部测试模块。加上`--jobs 5`后，每个测试模块各起一个进程，同时最多运行5个；测试内容不变，报告里的项数、失败、出错和跳过与依次运行相同，另外记下每个模块的耗时：
+
+```powershell
+python -X utf8 -B tools/run_ci_tests.py --group core --jobs 5 --report work/ci/core.json
+```
+
+总耗时受最慢的几个测试模块限制；在一台6核机器上的一次实测中，`--jobs 5`的耗时约为依次运行的三分之一。进程数建议比处理器核数少1，因为有些测试自己还会另起进程。某个模块只在并行时没通过时，用`--module 模块名`（例如`--module test_cli_run`）单独再运行它一次，可以分清是测试本身的问题还是并行造成的。云端工作流没有使用`--jobs`，仍依次运行。
+
 分组测试之外，docs和install还须完成工作流列明的HTML、AI ZIP、sdist/wheel和独立安装检查。发布前核对同一候选源码的四组结果及安装产物；失败先修复，未执行或因环境跳过的部分如实记录。本地通过不能写成云端CI已经通过，工作流也不会凭已有测试报告自动授予发布权限。
 
 ## 从公开源码重建

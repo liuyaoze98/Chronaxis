@@ -81,7 +81,7 @@ _readonly(array: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:52`](../../../src/chronaxis/core/numeric_numpy.py#L52)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:52`](../../../src/chronaxis/core/numeric_numpy.py#L52)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumericArray"></a>
 ## `NumericArray`
@@ -108,9 +108,9 @@ class NumericArray
 |`valid`|np.ndarray|是|无|bool有效位置，禁止maskless运算。|
 |`quality`|np.ndarray|是|无|uint16足够容纳九种质量位。|
 |`labels`|tuple[str, ...]|否|()|enum顺序域，其他dtype为空。|
-|`code`|'[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray) &#124; None'|否|None|仅请求 enum_code 时附带独立整数列。|
+|`code`|[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray) &#124; None|否|None|仅请求 enum_code 时附带独立整数列。|
 
-源码：[`src/chronaxis/core/numeric_numpy.py:68`](../../../src/chronaxis/core/numeric_numpy.py#L68)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:68`](../../../src/chronaxis/core/numeric_numpy.py#L68)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumericArray-take"></a>
 ### `NumericArray.take`
@@ -137,10 +137,9 @@ NumericArray.take(indices)
 
 #### 边界说明
 
-已检查数组的任意行子集仍满足全部逐值不变量，因此只核结构，
-    测试模式下仍完整检查。
+已检查数组的任意行子集仍满足全部逐值不变量，因此只核结构，测试模式下仍完整检查。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:86`](../../../src/chronaxis/core/numeric_numpy.py#L86)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:86`](../../../src/chronaxis/core/numeric_numpy.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-NumericArray-__post_init__"></a>
 ### `NumericArray.__post_init__`
@@ -168,18 +167,11 @@ TypeError为布局；ValueError为shape/质量/非法正常值。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：NumericArray需要带有明确类型的 dtype与tuple labels。
-- `ValueError`：数值/valid/quality长度不同。
-- `ValueError`：质量与valid矛盾或未知质量位。
-- `ValueError`：正常float必须有限。
-- `TypeError`：NumericArray需要1维精确dtype ndarray。
-- `ValueError`：enum需要非空唯一域。
-- `ValueError`：正常enum code超出域。
-- `ValueError`：非enum不能携带labels。
+- `TypeError`：NumericArray需要带有明确类型的 dtype与tuple labels。- `ValueError`：数值/valid/quality长度不同。- `ValueError`：质量与valid矛盾或未知质量位。- `ValueError`：正常float必须有限。- `TypeError`：NumericArray需要1维精确dtype ndarray。- `ValueError`：enum需要非空唯一域。- `ValueError`：正常enum code超出域。- `ValueError`：非enum不能携带labels。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:98`](../../../src/chronaxis/core/numeric_numpy.py#L98)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:98`](../../../src/chronaxis/core/numeric_numpy.py#L98)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_array_from_checked_parts"></a>
 ## `_array_from_checked_parts`
@@ -203,7 +195,7 @@ _array_from_checked_parts(dtype: SignalDType, values: np.ndarray, valid: np.ndar
 |`valid`|np.ndarray|是|无|位置或关键字。可正常使用的位置，等于quality == 0。|
 |`quality`|np.ndarray|是|无|位置或关键字。每个位置的质量原因位，0表示正常。|
 |`labels`|tuple[str, ...]|否|()|位置或关键字。枚举的固定标签顺序；非枚举为空元组。|
-|`code`|'[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray) &#124; None'|否|None|位置或关键字。枚举按需附带的等长整数原码列；不需要时为None。|
+|`code`|[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray) &#124; None|否|None|位置或关键字。枚举按需附带的等长整数原码列；不需要时为None。|
 
 ### 返回说明
 
@@ -211,17 +203,15 @@ _array_from_checked_parts(dtype: SignalDType, values: np.ndarray, valid: np.ndar
 
 ### 异常说明
 
-TypeError、ValueError为结构错误，文字与公开构造相同；分配错误传播。
-    环境变量CHRONAXIS_INTERNAL_CHECKS=1时改走公开构造，违反逐值不变量同样报错。
+TypeError、ValueError为结构错误，文字与公开构造相同；分配错误传播。环境变量CHRONAXIS_INTERNAL_CHECKS=1时改走公开构造，违反逐值不变量同样报错。
 
 ### 边界说明
 
-结构检查次数固定、与行数无关；跳过的是质量位范围、valid与quality一致、
-    浮点有限、枚举标签文本和枚举编码范围这五项逐值扫描。
+结构检查次数固定、与行数无关；跳过的是质量位范围、valid与quality一致、浮点有限、枚举标签文本和枚举编码范围这五项逐值扫描。
 
 返回类型：[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:154`](../../../src/chronaxis/core/numeric_numpy.py#L154)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:154`](../../../src/chronaxis/core/numeric_numpy.py#L154)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_output"></a>
 ## `_output`
@@ -247,12 +237,11 @@ _output(dtype, values, quality, labels=()) -> NumericArray
 
 ### 异常说明
 
-结构错误报TypeError/ValueError，分配错误传播；逐值不变量只在
-    CHRONAXIS_INTERNAL_CHECKS=1的测试模式检查，不改变数值政策。
+结构错误报TypeError/ValueError，分配错误传播；逐值不变量只在CHRONAXIS_INTERNAL_CHECKS=1的测试模式检查，不改变数值政策。
 
 返回类型：[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:209`](../../../src/chronaxis/core/numeric_numpy.py#L209)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:209`](../../../src/chronaxis/core/numeric_numpy.py#L209)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_magnitude"></a>
 ## `_magnitude`
@@ -283,7 +272,7 @@ _magnitude(values: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:222`](../../../src/chronaxis/core/numeric_numpy.py#L222)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:222`](../../../src/chronaxis/core/numeric_numpy.py#L222)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_from_magnitude"></a>
 ## `_from_magnitude`
@@ -315,7 +304,7 @@ _from_magnitude(magnitude: np.ndarray, negative: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:246`](../../../src/chronaxis/core/numeric_numpy.py#L246)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:246`](../../../src/chronaxis/core/numeric_numpy.py#L246)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-to_float_numpy"></a>
 ## `to_float_numpy`
@@ -346,7 +335,7 @@ TypeError为结构/逻辑类型；分配错误传播。
 
 返回类型：[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:269`](../../../src/chronaxis/core/numeric_numpy.py#L269)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:269`](../../../src/chronaxis/core/numeric_numpy.py#L269)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_integer_compare"></a>
 ## `_integer_compare`
@@ -376,7 +365,7 @@ bool结果列，invalid占位False。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:309`](../../../src/chronaxis/core/numeric_numpy.py#L309)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:309`](../../../src/chronaxis/core/numeric_numpy.py#L309)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_integer_arithmetic"></a>
 ## `_integer_arithmetic`
@@ -398,8 +387,7 @@ _integer_arithmetic(operator, left, right, selected)
 
 ### 返回说明
 
-同类型结果数组和bool溢出掩码，均为形状(N,)。
-    未选中或溢出位置保持零占位，调用者必须同时传递有效性与质量。
+同类型结果数组和bool溢出掩码，均为形状(N,)。未选中或溢出位置保持零占位，调用者必须同时传递有效性与质量。
 
 ### 异常说明
 
@@ -407,10 +395,9 @@ _integer_arithmetic(operator, left, right, selected)
 
 ### 流程说明
 
-加减按符号检查安全门槛；乘法在uint64幅度域检查limit // b。
-    检查后才调用逐元素函数，避免先发生整数回绕再判断溢出。
+加减按符号检查安全门槛；乘法在uint64幅度域检查limit // b。检查后才调用逐元素函数，避免先发生整数回绕再判断溢出。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:342`](../../../src/chronaxis/core/numeric_numpy.py#L342)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:342`](../../../src/chronaxis/core/numeric_numpy.py#L342)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-binary_numpy"></a>
 ## `binary_numpy`
@@ -428,26 +415,23 @@ binary_numpy(operator: str, left: NumericArray, right: NumericArray, *, allow_fl
 |`operator`|str|是|无|位置或关键字。本入口支持`add`相加、`sub`相减、`mul`相乘、`div`相除，以及`eq`等于、`ne`不等于、`lt`小于、`le`小于或等于、`gt`大于、`ge`大于或等于。填写这些内部名称，不填写符号或任意函数名。|
 |`left`|[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)|是|无|位置或关键字。左侧参与运算的一维数组；它的长度须与另一侧相同，各位置一一对应。传NumericArray，包含数值、有效标记和质量原因。|
 |`right`|[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)|是|无|位置或关键字。右侧参与运算的一维数组；它的长度须与另一侧相同，各位置一一对应。传NumericArray，包含数值、有效标记和质量原因。|
-|`allow_float_literal`|bool|否|False|仅关键字。编译器证明浮点字面量可用于混合类型时才为True。|
+|`allow_float_literal`|bool|否|False|仅关键字。编译器允许整数与float64混用时为True；整数一侧先检查能否被float64精确表示。|
 
 ### 返回说明
 
-独立只读NumericArray，形状保持(N,)。质量按位合并，计算失败追加原因。
-    比较返回BOOL，算术遵守静态结果类型；无效占位不表示正常零或False。
+独立只读NumericArray，形状保持(N,)。质量按位合并，计算失败追加原因。比较返回BOOL，算术遵守静态结果类型；无效占位不表示正常零或False。
 
 ### 异常说明
 
-TypeError、ValueError: 模型、类型、长度、注册运算或枚举域不合法。
-    内存分配异常直接传播；除零、溢出或丢精度作为质量原因返回。
+TypeError、ValueError: 模型、类型、长度、注册运算或枚举域不合法。内存分配异常直接传播；除零、溢出或丢精度作为质量原因返回。
 
 ### 流程说明
 
-先检查类型与等长布局，再合并有效掩码；整数路径保留精确比较和定宽
-    检查，浮点路径先做精度转换。各路径独立于标量参考实现，不修改输入。
+先检查类型与等长布局，再合并有效掩码；整数路径保留精确比较和定宽检查，浮点路径先做精度转换。各路径独立于标量参考实现，不修改输入。
 
 返回类型：[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:406`](../../../src/chronaxis/core/numeric_numpy.py#L406)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:406`](../../../src/chronaxis/core/numeric_numpy.py#L406)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-unary_numpy"></a>
 ## `unary_numpy`
@@ -479,4 +463,4 @@ TypeError/ValueError为结构/未知运算，分配错误传播。
 
 返回类型：[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)。
 
-源码：[`src/chronaxis/core/numeric_numpy.py:495`](../../../src/chronaxis/core/numeric_numpy.py#L495)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/numeric_numpy.py:495`](../../../src/chronaxis/core/numeric_numpy.py#L495)（行号对应 Chronaxis 0.4.0 源码）。

@@ -82,7 +82,11 @@ def _analysis_defaults(raw,plan):
     by_rule={item.rule_id:item for item in plan.rules}
     for rule in raw.get('rules',[]):
         typed=by_rule[rule['name']];kind=typed.rule_type
-        if kind=='condition_duration':rule.setdefault('selection_origin',typed.selection_origin)
+        if kind=='condition_duration':
+            # 不设门槛时省略的三项在展开结果中写出实际采用的值（FIX-RIGID-03）。
+            rule.setdefault('minimum_duration',_duration(typed.minimum_duration_ns))
+            rule.setdefault('duration_comparison',typed.duration_comparison)
+            rule.setdefault('selection_origin',typed.selection_origin)
         elif kind in ('debounce','hysteresis'):
             rule.setdefault('enter_delay',_duration(typed.stability.enter_ns))
             rule.setdefault('exit_delay',_duration(typed.stability.exit_ns))

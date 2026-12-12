@@ -13,7 +13,7 @@ Import this object from `chronaxis`. This page covers directly public members an
 Freeze a preset ID, type/version, role aliases, and parameters as an independent JSON snapshot. The ID is a simple identifier. Role values reference simple aliases in the current plan, not domain attribute paths. Parameters do not retain caller-owned mutable objects. build_preset validates the actual type-specific parameters.
 
 ```python
-PresetSpec(id: str, preset_type: str, version: str, role_bindings: collections.abc.Mapping, parameters: collections.abc.Mapping) -> None
+PresetSpec(id: str, preset_type: str, role_bindings: collections.abc.Mapping, parameters: collections.abc.Mapping) -> None
 ```
 
 | Name | Type | Required | Default | Purpose, choices, and effect |
@@ -57,5 +57,5 @@ print(spec.id, spec.preset_type)
 
 ## Source locations
 
-- [`src/chronaxis/planning/preset_models.py:52`](../../../../src/chronaxis/planning/preset_models.py#L52) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/planning/preset_models.py:90`](../../../../src/chronaxis/planning/preset_models.py#L90) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/planning/preset_models.py:57`](../../../../src/chronaxis/planning/preset_models.py#L57) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/planning/preset_models.py:93`](../../../../src/chronaxis/planning/preset_models.py#L93) — line number in the Chronaxis 0.4.0 source.

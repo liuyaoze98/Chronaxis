@@ -41,7 +41,7 @@ execution:                        # Runtime and resource settings
   process_count: 1                # Reading/decoding worker limit for this analysis, excluding the main process
   backend: auto                   # Select from the whole plan; omit for the default, or fix reference/numpy
   batch_rows: 65536               # Maximum calculation rows processed in a batch
-  memory_budget_bytes: 268435456  # Shared analysis memory budget in bytes
+  memory_budget_bytes: 1073741824 # Shared analysis memory budget in bytes
   result_buffer_rows: 4096        # Rows buffered before writing intermediate results
   spool_quota_bytes: null         # Maximum temporary disk usage in bytes
   partial_policy: report          # Whether incomplete observations may yield a partial value
@@ -58,7 +58,7 @@ The paths below are relative to `execution`, for example `execution.backend`. Th
 | process_count | integer | No | 1 | Positive file-worker limit for this analysis, excluding the main process and capped by file count. Choose for available CPU and memory; null and Boolean values are invalid. See [supported reading, decoding and integration configurations](continuous-files.md). |
 | backend | string | No | `auto` | `auto` selects an implementation from the whole plan; `numpy` and `reference` fix the implementation. See the choices below. |
 | batch_rows | integer | No | 65536 | Maximum signal samples delivered in one batch; choose according to available memory and batch overhead. |
-| memory_budget_bytes | integer | No | 268435456 | Positive shared managed-memory limit, in bytes, for analysis state and file-worker buffers. |
+| memory_budget_bytes | integer | No | 1073741824 | Positive shared managed-memory limit, in bytes, for analysis state and file-worker buffers. |
 | result_buffer_rows | integer | No | 4096 | Maximum result rows accumulated in memory before writing them to temporary storage. |
 | spool_quota_bytes | integer or null | No | `null` | Positive managed temporary-disk quota in bytes; `null` adds no quota. Physical disk capacity still applies. |
 | partial_policy | string | No | `report` | `report` returns the known portion and marks it; `strict` returns an empty value when required data is incomplete. |
@@ -73,7 +73,7 @@ A backend is a calculation implementation, not a server or separate service.
 | Value | Behavior | When to use it |
 |---|---|---|
 | `auto` (default) | Selects reference or numpy from the plan before reading logs, without trial runs. | Omit backend for ordinary use. |
-| `numpy` | Evaluates built-in streaming expressions directly at each update; suitable batch calculations still use NumPy arrays, and extensions use their registered numpy implementation. | Fix NumPy for a comparison. |
+| `numpy` | Suitable batch calculations use NumPy arrays; expressions are also evaluated a batch at a time when the plan qualifies and at each update otherwise; extensions use their registered numpy implementation. | Fix NumPy for a comparison. |
 | `reference` | Uses an independent numeric implementation. | Recalculate the same input and configuration to investigate a result. |
 
 `auto` selects the numerical implementation from the whole plan. It selects `reference` when the plan has at least one calculation, every calculation belongs to the verified streaming categories below, and the plan has no host extensions, temporal transforms, sequences, result aggregations, or per-message calculations. Rules, windows, and a calculation's `condition` do not by themselves prevent this selection. Plans containing calculations outside this set continue to use `numpy`. Explicit `reference` or `numpy` choices take priority. Selection happens before reading input, without trial runs or switching implementations after a failure.
@@ -110,9 +110,9 @@ Smaller batches generally reduce the amount delivered at once but increase hando
 <a id="memory_budget_bytes-受管理内存额度"></a>
 ## memory_budget_bytes: managed memory
 
-The default is 268435456 bytes, or 256 MiB; 1 MiB is 1024 × 1024 bytes. The engine reserves this allowance for the buffers and state it manages. If insufficient, it raises an error rather than dropping data. This is **not a hard limit on the entire Python process**: decoding libraries, Python itself, and untracked overhead also use memory.
+The default is 1073741824 bytes, or 1 GiB; 1 GiB is 1024 MiB and 1 MiB is 1024 × 1024 bytes. The engine reserves this allowance for the buffers and state it manages. If insufficient, it raises an error rather than dropping data. This is **not a hard limit on the entire Python process**: decoding libraries, Python itself, and untracked overhead also use memory.
 
-For `BudgetExceededError`, first identify the resource named in the error. Reducing `batch_rows` or `result_buffer_rows` can help with buffers, but may not solve a task whose required state itself needs more space. Increase the budget only when the machine has enough available memory. `on_budget_exceeded` accepts only `error`, not `skip`.
+For `BudgetExceededError`, first identify the resource named in the error. When the memory budget is too small, the message states the current budget in MiB and asks for a larger byte count in `execution.memory_budget_bytes`. Reducing `batch_rows` or `result_buffer_rows` can help with buffers, but may not solve a task whose required state itself needs more space. Increase the budget only when the machine has enough available memory. `on_budget_exceeded` accepts only `error`, not `skip`.
 
 Sample minimum, maximum, and mean reductions automatically use smaller blocks according to the remaining shared budget, which also covers reading queues and other calculations. This does not drop samples or change results, validity, or condition intervals, and needs no extra configuration. If even the smallest workspace cannot fit, the error identifies the calculation, sample-statistics workspace, and available bytes. Remove unneeded statistics or reduce reading batches before increasing the allowance. Budget accounting is a conservative estimate, not the process-memory figure in Task Manager.
 
@@ -244,8 +244,8 @@ A derived signal defined as `twice_power = power * 2` has the same expression el
 
 An eligible task with exactly one ASC/BLF source and at least two files also hands part of the work to file workers; no extra switch is needed:
 
-- `file_merge: concatenate` with `process_count` greater than `1`: workers read, decode, evaluate expressions and calculate integral areas within each file; the main process handles file boundaries and accumulates areas in their original order.
-- `file_merge: time_order` (also with `process_count: 1`): workers read, decode and group each file's target messages that share a timestamp; after every file has been read, the main process merges the groups in time and file order, then evaluates and accumulates them with the same rules as the existing path.
+- Files joined in order (`file_merge: concatenate`, or `auto` choosing it) with `process_count` greater than `1`: workers read, decode, evaluate expressions and calculate integral areas within each file; the main process handles file boundaries and accumulates areas in their original order.
+- Files merged by time (`file_merge: time_order`, or `auto` choosing it; also with `process_count: 1`): workers read, decode and group each file's target messages that share a timestamp; after every file has been read, the main process merges the groups in time and file order, then evaluates and accumulates them with the same rules as the existing path.
 
 Both require `auto`, without lookup declarations, non-integral calculations or exports, and give the same results as the existing path. Raw CAN CSV, single-file runs, and `concatenate` runs with a process limit of `1` keep their existing paths.
 

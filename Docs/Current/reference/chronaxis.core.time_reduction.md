@@ -68,7 +68,7 @@ class TimeCalculationFacts
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|是|无|参与计算的数据来源及其位置，例如来源名、字段名和原记录位置。保留具体SourceRef子类，便于从结果追溯输入。|
 |`ranges_retained`|bool|否|True|精简执行可不构造未知位置，不能用于完整覆盖证据。|
 
-源码：[`src/chronaxis/core/time_reduction.py:24`](../../../src/chronaxis/core/time_reduction.py#L24)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction.py:24`](../../../src/chronaxis/core/time_reduction.py#L24)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TimeCalculationFacts-__post_init__"></a>
 ### `TimeCalculationFacts.__post_init__`
@@ -96,16 +96,9 @@ TypeError/ValueError为结构或矛盾时长。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：时间事实实际范围需要Interval或None。
-- `ValueError`：时间事实范围超出原请求。
-- `ValueError`：时间事实有效时长、选择或样本计数矛盾。
-- `ValueError`：无条件数值的选择时长必须等于有效时长。
-- `TypeError`：时间事实未知范围需要tuple。
-- `ValueError`：时间事实未完整划分有效和未知时长。
-- `TypeError`：时间事实需要带有明确类型的质量和完整来源tuple。
-- `ValueError`：时间事实未知范围无序、重叠或越界。
+- `TypeError`：时间事实实际范围需要Interval或None。- `ValueError`：时间事实范围超出原请求。- `ValueError`：时间事实有效时长、选择或样本计数矛盾。- `ValueError`：无条件数值的选择时长必须等于有效时长。- `TypeError`：时间事实未知范围需要tuple。- `ValueError`：时间事实未完整划分有效和未知时长。- `TypeError`：时间事实需要带有明确类型的质量和完整来源tuple。- `ValueError`：时间事实未知范围无序、重叠或越界。
 
-源码：[`src/chronaxis/core/time_reduction.py:45`](../../../src/chronaxis/core/time_reduction.py#L45)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction.py:45`](../../../src/chronaxis/core/time_reduction.py#L45)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TimeReductionResult"></a>
 ## `TimeReductionResult`
@@ -129,7 +122,7 @@ class TimeReductionResult
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|仅本次数值归约故障，输入原因在facts。|
 |`valid_term_count`|int|是|无|原值经算子门槛后有效的正区间数。|
 
-源码：[`src/chronaxis/core/time_reduction.py:87`](../../../src/chronaxis/core/time_reduction.py#L87)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction.py:87`](../../../src/chronaxis/core/time_reduction.py#L87)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TimeReductionResult-__post_init__"></a>
 ### `TimeReductionResult.__post_init__`
@@ -157,12 +150,9 @@ TypeError/ValueError为字段或状态矛盾。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：时间归约值需要有限int/float或None。
-- `TypeError`：时间归约状态、质量和项数类型错误。
-- `ValueError`：时间计算故障需要有效项、None和质量原因。
-- `ValueError`：时间成功数值、项数或质量矛盾。
+- `ValueError`：时间归约值需要有限int/float或None。- `TypeError`：时间归约状态、质量和项数类型错误。- `ValueError`：时间计算故障需要有效项、None和质量原因。- `ValueError`：时间成功数值、项数或质量矛盾。
 
-源码：[`src/chronaxis/core/time_reduction.py:100`](../../../src/chronaxis/core/time_reduction.py#L100)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction.py:100`](../../../src/chronaxis/core/time_reduction.py#L100)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-MeanTimeBlock"></a>
 ## `MeanTimeBlock`
@@ -184,7 +174,7 @@ class MeanTimeBlock
 |`values`|object|是|无|已通过均值精度门槛的有限数值列。|
 |`weights`|object|是|无|与values同长的正权重，周期模式为折算秒数。|
 
-源码：[`src/chronaxis/core/time_reduction.py:122`](../../../src/chronaxis/core/time_reduction.py#L122)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction.py:122`](../../../src/chronaxis/core/time_reduction.py#L122)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_time_config"></a>
 ## `require_time_config`
@@ -217,11 +207,9 @@ TypeError/ValueError为不支持能力或非法配置。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：有限时间归约仅支持明确无条件时间算子。
-- `ValueError`：时间算子与dtype不匹配。
-- `ValueError`：仅时间均值第二遍接受正原生int64整窗有效时长。
+- `TypeError`：有限时间归约仅支持明确无条件时间算子。- `ValueError`：时间算子与dtype不匹配。- `ValueError`：仅时间均值第二遍接受正原生int64整窗有效时长。
 
-源码：[`src/chronaxis/core/time_reduction.py:134`](../../../src/chronaxis/core/time_reduction.py#L134)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction.py:134`](../../../src/chronaxis/core/time_reduction.py#L134)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_time_series"></a>
 ## `require_time_series`
@@ -251,11 +239,9 @@ TypeError/ValueError/OverflowError。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：时间归约需要CalculationSeries。
-- `ValueError`：时间归约只接受同单位同dtype的无条件输入。
-- `OverflowError`：时间统计正交集时长超过int64。
+- `TypeError`：时间归约需要CalculationSeries。- `ValueError`：时间归约只接受同单位同dtype的无条件输入。- `OverflowError`：时间统计正交集时长超过int64。
 
-源码：[`src/chronaxis/core/time_reduction.py:165`](../../../src/chronaxis/core/time_reduction.py#L165)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction.py:165`](../../../src/chronaxis/core/time_reduction.py#L165)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-require_time_options"></a>
 ## `require_time_options`
@@ -283,4 +269,4 @@ None。
 
 类型、长度或将合成边界当周期记录时拒绝。
 
-源码：[`src/chronaxis/core/time_reduction.py:182`](../../../src/chronaxis/core/time_reduction.py#L182)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/time_reduction.py:182`](../../../src/chronaxis/core/time_reduction.py#L182)（行号对应 Chronaxis 0.4.0 源码）。

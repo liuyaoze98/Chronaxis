@@ -141,7 +141,6 @@
   "presets": [
     {
       "name": "command",
-      "version": "1",
       "role_bindings": {
         "request": "request",
         "response": "response"

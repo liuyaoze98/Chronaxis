@@ -26,7 +26,7 @@ def preset_config():
     """
     config = config_fixture()
     config['rules'], config['sequences'] = [], []
-    config['presets'] = [dict(name='command', preset_type='command_response', version='1',
+    config['presets'] = [dict(name='command', preset_type='command_response', 
         role_bindings=dict(request='request', response='response'),
         parameters=dict(min_delay='0ns', max_delay='2ns'))]
     return config

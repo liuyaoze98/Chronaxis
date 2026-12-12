@@ -143,16 +143,16 @@ Use `config_version: 4`. Compatible registered units are converted automatically
 | Quantity | Units supported in version 4 |
 |---|---|
 | Dimensionless and ratio | `"1"`, `%`; 1% = 0.01 |
-| Voltage, current, power | V, mV; A, mA; W, kW |
-| Energy and charge | J, Wh, kWh; Ah, A*s (also A·s) |
-| Time | s, ms, us, ns; µs and μs are aliases for us |
+| Voltage, current, power | V, mV, kV; A, mA, kA; W, mW, kW, MW |
+| Energy and charge | J, kJ, MJ, Wh, kWh, MWh; Ah, mAh, A*s (also A·s) |
+| Time | s, ms, us, ns, min, h; µs and μs are aliases for us |
 | Temperature and differences | K, degC (°C, ℃); delta_K, delta_degC (ΔK, Δ°C, Δ℃) |
 | Resistance | Ohm, mOhm, kOhm, MOhm; the Greek letter Ω (U+03A9) and the ohm sign Ω (U+2126), which look the same, are aliases for Ohm; prefixed symbol forms are mΩ, kΩ and MΩ |
-| Length, speed, acceleration | m, m/s, m/s^2 |
+| Length, volume, speed, acceleration | m, km, cm, mm; L, mL; m/s, km/h, m/s^2 |
 | Frequency, angular speed, angle | Hz, rpm, rad/s; rad, deg (°) |
-| Force, torque, pressure | N, N*m (N·m); Pa, kPa, bar |
+| Force, torque, pressure | N, kN; N*m (N·m, also Nm); Pa, kPa, MPa, bar |
 
-Version 4 also accepts multiplication, division, integer powers and parentheses over registered units, such as `V*s` and `A^2`. It does not guess arbitrary prefixes or unknown units. Quantity kinds must also match: N*m does not automatically become J, and Hz does not become rad/s. The rpm to rad/s conversion is explicitly registered.
+Version 4 also accepts multiplication, division, integer powers and parentheses over registered units, such as `V*s`, `A^2` and `km/h`. For example, when a speed signal is in km/h, `operation: integral` with `unit: km` gives the distance travelled: 36 km/h for 10 seconds is 0.1 km. It does not guess arbitrary prefixes or unknown units. Quantity kinds must also match: N*m does not automatically become J, and Hz does not become rad/s. The rpm to rad/s conversion is explicitly registered.
 
 An integral accumulates using the selected interval, then converts to the requested `unit`: 1000 W for 2 seconds defaults to 2000 J, or about 0.555556 Wh with `unit: Wh`. Integrating V produces V*s, not energy. Convert Celsius explicitly to K in the expression before integrating; a temperature offset cannot be added once to an integral.
 
@@ -175,6 +175,8 @@ The following ratios explain the check; they are not exposed as three fields in 
 - `requested_coverage`: observed duration / requested duration = 8/12, about 0.667.
 - `value_coverage`: proportion of observed time with valid values = 1.0 here.
 - `condition_coverage`: proportion of observed time where the condition is known True or False. With no condition filter, it covers the observed range.
+
+Without a requirement, a partial result still reports an effective coverage (`coverage` in the result row, “有效覆盖” in the readable explanation column): valid time with a known condition divided by the requested time, 8 ÷ 12 in this example, written as “仅统计有效部分（有效覆盖66.66%）” and truncated to 0.01%. It only shows how much is missing and does not change the status: any unknown period keeps the result partial.
 
 Valid values throughout the observed eight seconds do not establish coverage of all twelve requested seconds. The 90% requirement fails here. With `partial_policy: report`, the computable 32000 J remains available; with `strict`, no value is returned. Read `coverage_status`, `status` and `reason` together.
 

@@ -25,7 +25,8 @@ class AuditUnitDisplayTests(unittest.TestCase):
                 self.assertEqual(canonical.symbol, expected)
                 self.assertEqual(canonical_unit(resolve_unit(expected)), canonical)
                 self.assertEqual(conversion(original, canonical), (canonical.scale, Fraction(0)))
-        self.assertEqual(REGISTRY_VERSION, 'chronaxis-units-v4.2')
+        # v4.3补登记车用常用单位（FIX-RIGID-02/C1）。
+        self.assertEqual(REGISTRY_VERSION, 'chronaxis-units-v4.3')
 
     def test_mixed_signed_exponents_round_trip_without_changing_kind(self):
         """343组正负指数及32边界回读。参数: 无。返回: None。异常: 解析/量种断言失败。"""

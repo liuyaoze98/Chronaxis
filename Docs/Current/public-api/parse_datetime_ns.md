@@ -26,18 +26,20 @@ parse_datetime_ns(text: str, source_timezone: tzinfo | None=None) -> TimeConvers
 
 ### 返回说明
 
-TimeConversion: UTC epoch纳秒、量化与实际采用时区，非机器默认。
+换算结果（TimeConversion）：UTC纪元起的整数纳秒、是否发生舍入，以及实际采用的时区——文本里带偏移时用文本的偏移，否则用source_timezone。不会使用本机的时区设置。
 
 ### 异常说明
 
 TypeError/ValueError: 文本/时区非法、naive缺时区、本地时刻模糊或不存在。
-    TimeOverflowError: int64时间超界。
-    OverflowError: 转到UTC时超出datetime历法边界。
+
+TimeOverflowError: int64时间超界。
+
+OverflowError: 转到UTC时超出datetime历法边界。
 
 ### 副作用说明
 
-无；不调用系统本地时区，不加载IANA名称或访问文件。
+无。不读取系统时区，不加载时区数据库，也不访问文件。
 
 返回类型：[TimeConversion](TimeConversion.md#api-TimeConversion)。
 
-源码：[`src/chronaxis/timebase/conversion.py:242`](../../../src/chronaxis/timebase/conversion.py#L242)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:242`](../../../src/chronaxis/timebase/conversion.py#L242)（行号对应 Chronaxis 0.4.0 源码）。

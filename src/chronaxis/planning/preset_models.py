@@ -1,9 +1,11 @@
-"""保存预设v1的公开不可变声明、角色契约及可序列化计划片段。
+"""保存预设的公开不可变声明、角色契约及可序列化计划片段。
+
+预设没有版本（PRESET-ONE-01）：每种预设只有一套参数，新增能力都是可选参数。
 
 输入JSON参数及类型化信号引用，输出冻结spec、角色追溯和公共节点声明。
 先校验spec结构并深复制参数，再由外部构建器检查工程契约；本模块不运行I/O或分析。
 声明模型独立于构建器/AnalysisPlan，两个入口共用真实类型，避免循环导入及不可解析注解。
-候选语义名仅是领域预设v1本地协议；不建立核心目录，不伪造时钟/来源/工程结论。
+候选语义名仅是领域预设本地协议；不建立核心目录，不伪造时钟/来源/工程结论。
 序列化产生独立JSON副本，节点仍须由正常公共编译器检查依赖与单位。
 """
 
@@ -38,19 +40,22 @@ class RoleContract:
 
 
 # 每个角色仅声明预设实际需要的内容；无通用汽车/电池本体。
+# 充电预设：mode只在写了mode_value时需要，可为整数或枚举且不要求单位；电流方向允许正、负两种约定
+# （CHARGE_SIGNS，展开时按约定取反），测点要求不变。
 CHARGE_ROLES = (
-    RoleContract('mode', (D.INT64, D.UINT64), '1', 'battery.mode'),
-    RoleContract('current', (D.FLOAT64,), 'A', 'battery.current', 'positive_is_charge', 'pack_terminal'),
+    RoleContract('mode', (D.INT64, D.UINT64, D.ENUM), '1', 'battery.mode'),
+    RoleContract('current', (D.FLOAT64,), 'A', 'battery.current', None, 'pack_terminal'),
     RoleContract('voltage', (D.FLOAT64,), 'V', 'battery.voltage', measurement_location='pack_terminal'),
 )
 FAULT_ROLES = (RoleContract('alarm', (D.BOOL,), '1', 'fault.alarm'),)
+CHARGE_SIGNS = ('positive_is_charge', 'negative_is_charge')
 COMMAND_ROLES = (RoleContract('request', (D.BOOL,), '1', 'command.request'),
                  RoleContract('response', (D.BOOL,), '1', 'command.response'))
 
 
 @dataclass(frozen=True)
 class PresetSpec:
-    """冻结预设ID、preset_type/version、角色别名及工程参数的独立JSON快照。
+    """冻结预设ID、preset_type、角色别名及工程参数的独立JSON快照；预设没有版本字段。
 
     id只用简单标识；role_bindings值只引用当前计划简单别名，不能写领域属性路径。
     parameters不保留调用者可变对象，实际preset_type参数在build_preset中统一校验。
@@ -58,7 +63,6 @@ class PresetSpec:
 
     id: str  # 生成节点的明确前缀，不自动加后缀解冲突。
     preset_type: str  # charge_session、fault_context、command_response或threshold_excursion。
-    version: str  # 当前仅'1'。
     role_bindings: Mapping  # 只读角色→简单别名。
     parameters: Mapping  # 深冻结JSON工程声明。
 
@@ -67,12 +71,11 @@ class PresetSpec:
 
         参数: 无；读取构造字段。
         返回: None，字段保存独立只读副本。
-        异常: PlanValidationError为名称、版本、JSON结构或角色别名错误。
+        异常: PlanValidationError为名称、JSON结构或角色别名错误。
         """
-        # 公共入口与JSON路径使用同一严格名称/版本检查。
+        # 公共入口与JSON路径使用同一严格名称检查。
         text_at(self.id, '$.preset.name', identifier=True)
         choice_at(self.preset_type, ('charge_session', 'fault_context', 'command_response', 'threshold_excursion'), '$.preset.preset_type')
-        choice_at(self.version, ('1',), '$.preset.version')
         # Mapping只用于冻结后再构建；不接受数组或任意对象作声明。
         if not isinstance(self.role_bindings, Mapping) or not isinstance(self.parameters, Mapping):
             raise PlanValidationError('$.preset', 'role_bindings/parameters必须为对象')
@@ -90,13 +93,17 @@ class PresetSpec:
     def from_dict(cls, value):
         """从当前配置的预设对象构造公开不可变声明。
 
-        参数: value为原生JSON对象，必填name/preset_type/parameters，可选version/role_bindings。
+        参数: value为原生JSON对象，必填name/preset_type/parameters，可选role_bindings。
         返回: PresetSpec，role_bindings缺省为空。
-        异常: PlanValidationError为未知键、缺项或构造协议错误。
+        异常: PlanValidationError为写了version、未知键、缺项或构造协议错误。
         """
+        # 预设没有版本（PRESET-ONE-01）；写了version时单独说明，而不是只报“未知键”。
+        if isinstance(value, Mapping) and 'version' in value:
+            raise PlanValidationError('$.preset.version', '预设没有版本，删除version',
+                hint='每种预设只有一套参数，新增能力都是可选参数，直接写在parameters中')
         # 自由元数据不能借预设参数绕过契约。
-        raw = object_at(value, '$.preset', ('name', 'preset_type', 'parameters'), ('version', 'role_bindings'))
-        return cls(raw['name'], raw['preset_type'], raw.get('version', '1'), raw.get('role_bindings', {}), raw['parameters'])
+        raw = object_at(value, '$.preset', ('name', 'preset_type', 'parameters'), ('role_bindings',))
+        return cls(raw['name'], raw['preset_type'], raw.get('role_bindings', {}), raw['parameters'])
 
 
 @dataclass(frozen=True)
@@ -130,6 +137,7 @@ class PresetRule:
     exit_condition: str | None = None  # 迟滞退出条件。
     enter_delay_ns: int = 0  # 进入确认等待，纳秒。
     exit_delay_ns: int = 0  # 退出确认等待，纳秒。
+    duration_comparison: str = '>='  # condition_duration的时长比较；充电预设可选'>'。
 
 
 @dataclass(frozen=True)
@@ -151,6 +159,14 @@ class PresetCalculation:
 
 
 @dataclass(frozen=True)
+class PresetAggregation:
+    """预设生成的结果汇总：对一个逐段计算的全部行求和（PRESET-CHARGE-02）。"""
+
+    id: str  # 生成的汇总名称。
+    calculation: str  # 被汇总的计算名称，须为同一片段生成的计算。
+
+
+@dataclass(frozen=True)
 class PlanFragment:
     """保存预设生成的公共节点，不含来源、执行器或真实样本。
 
@@ -163,6 +179,7 @@ class PlanFragment:
     windows: tuple[WindowSpec, ...] = ()
     calculations: tuple[PresetCalculation, ...] = ()
     sequences: tuple[SequencePlan, ...] = ()  # 可选点事件配对声明；空值不输出sequences键。
+    aggregations: tuple[PresetAggregation, ...] = ()  # 可选结果汇总（充电预设session_total的总量）；空值不输出键。
 
     def to_dict(self):
         """将类型化片段序列化为当前配置节点副本；没有配对时省略空sequences键。
@@ -183,7 +200,7 @@ class PlanFragment:
                 continue
             row['condition'] = item.condition
             if item.rule_type == 'condition_duration':
-                row.update(minimum_duration=f'{item.minimum_duration_ns}ns', duration_comparison='>=',
+                row.update(minimum_duration=f'{item.minimum_duration_ns}ns', duration_comparison=item.duration_comparison,
                            selection_origin=item.selection_origin)
             else:
                 row['emit_initial'] = item.emit_initial
@@ -208,5 +225,9 @@ class PlanFragment:
             result['sequences'] = [dict(name=item.sequence_id, start=item.start_rule, response=item.response_rule,
                 min_delay=f'{item.min_delay_ns}ns', max_delay=f'{item.max_delay_ns}ns', max_pending=item.max_pending)
                 for item in self.sequences]
+        # 总量按普通aggregations声明输出：对逐段计算求和，纳入部分有效的段（否则含无效帧的充电段会被漏掉）。
+        if self.aggregations:
+            result['aggregations'] = [dict(name=item.id, source={'calculation': item.calculation}, operation='sum',
+                                           include_partial=True) for item in self.aggregations]
         from .config_groups import public_configuration
         return public_configuration(result)

@@ -61,7 +61,7 @@ _item_base_size(frame, sequence)
 
 标志按true/false计长，未知is_rx按null计长；原浮点repr保负零和指数，data每字节为两位hex。
 
-源码：[`src/chronaxis/legacy/batch_validation.py:18`](../../../src/chronaxis/legacy/batch_validation.py#L18)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_validation.py:18`](../../../src/chronaxis/legacy/batch_validation.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_validate_native_frame"></a>
 ## `_validate_native_frame`
@@ -90,20 +90,13 @@ _validate_native_frame(msg, values, sequence)
 
 本函数直接报告的具体错误：
 
-- `ValueError`：原报文data超过64字节，不能先复制再拒绝。
-- `ValueError`：原报文timestamp需要有限float秒。
-- `ValueError`：原报文data需要不超过64字节的bytes。
-- `TypeError`：原报文channel需要int/str/None。
-- `ValueError`：原报文channel文本过长。
-- `TypeError`：解码记录需要LegacyRawFrame与数值Mapping。
-- `ValueError`：wire包超过65536字节。
+- `ValueError`：原报文data超过64字节，不能先复制再拒绝。- `ValueError`：原报文timestamp需要有限float秒。- `ValueError`：原报文data需要不超过64字节的bytes。- `TypeError`：原报文channel需要int/str/None。- `ValueError`：原报文channel文本过长。- `TypeError`：解码记录需要LegacyRawFrame与数值Mapping。- `ValueError`：wire包超过65536字节。
 
 ### 流程说明
 
-按原构造实参顺序读取字段和转换data，随后保持原模型的校验先后。
-常见完整值字典可用安全上界证明合法；无法证明时仍走原精确检查函数。
+按原构造实参顺序读取字段和转换data，随后保持原模型的校验先后。常见完整值字典可用安全上界证明合法；无法证明时仍走原精确检查函数。
 
-源码：[`src/chronaxis/legacy/batch_validation.py:39`](../../../src/chronaxis/legacy/batch_validation.py#L39)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_validation.py:39`](../../../src/chronaxis/legacy/batch_validation.py#L39)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-validate_discarded"></a>
 ## `validate_discarded`
@@ -137,7 +130,6 @@ None；既不复制values，也不持有通过检查的数据。
 
 ### 处理流程说明
 
-原字段校验→安全上界正证明，或原ITEM精确计长与完整values检查。没有待保存副本，
-    所以不执行公共LegacyDecodedFrame为防止复制时Mapping变化而进行的第二遍检查。
+原字段校验→安全上界正证明，或原ITEM精确计长与完整values检查。没有待保存副本，所以不执行公共LegacyDecodedFrame为防止复制时Mapping变化而进行的第二遍检查。
 
-源码：[`src/chronaxis/legacy/batch_validation.py:110`](../../../src/chronaxis/legacy/batch_validation.py#L110)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_validation.py:110`](../../../src/chronaxis/legacy/batch_validation.py#L110)（行号对应 Chronaxis 0.4.0 源码）。

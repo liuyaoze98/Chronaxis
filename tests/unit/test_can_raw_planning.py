@@ -56,6 +56,8 @@ def table_config(kind):
         raise ValueError('仅测试memory/signal_csv')
     config['sources'] = [source]
     config['signals'][0]['field'] = 'raw.power'
+    # dbc_invalid只适用于DBC解码的CAN信号（FIX-INVALID-01）；换成memory/CSV来源时去掉。
+    config['signals'][0].pop('dbc_invalid', None)
     return config
 
 
@@ -75,6 +77,10 @@ class CANRawPlanningTests(unittest.TestCase):
         schema = json.loads((ROOT / 'Docs/Schema/analysis.schema.json').read_text(encoding='utf-8'))
         Draft202012Validator.check_schema(schema)
         cls.validator = Draft202012Validator(schema)
+        # BUG-TEST-001：计划构建使用带缓存的结构校验器，首次加载要读包内文件；在静态哨兵阻断读文件之前先加载一次，
+        # 使本模块单独或最先运行时也不因缓存未预热而失败。
+        from chronaxis.planning.diagnostic_collection import schema_validator
+        schema_validator('analysis.schema.json')
 
     def guard_static(self):
         """阻断源/DBC/writer I/O与进程，让合法和非法静态路径均不得产生副作用。

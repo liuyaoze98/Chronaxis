@@ -283,6 +283,7 @@ class RunSession:
             device_label=plan.metadata.get('device_label', 'pending'), retain_work=plan.diagnostics.retain_work,
             threshold_durations=self._record_calculations.threshold_summaries(),input_diagnostics=diagnostic_inputs,
             frame_format_notices=frame_notices,analysis_outcome=analysis_outcome,aggregation_definitions=plan.aggregations,
+            file_merge_notes=tuple(note for source in plan.sources for note in getattr(source.config, 'file_merge_notes', ())),
             limitations=tuple(f'{source}.{notice.alias}: DBC声明CAN FD，按显式经典CAN定位读取；原帧未转换'
                               for source, notice in frame_notices),
             trace_requested=plan.diagnostics.trace,integrity_diagnostics=plan.diagnostics.integrity,

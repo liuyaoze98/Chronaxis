@@ -28,15 +28,17 @@
 - validate的范围：validate不扫描业务记录；通过不保证实际坏行、时间顺序或资源问题不会在run出现。
 - 跨运行比较：按业务对象、实际时间和父关联比较结果，并保留重复项数量，不能按写入sequence充当稳定业务ID。
 - 单位显示：可用W/s、1/W和1/J；mA尺度、温度角色和N*m量种保持，不能只改单位标签代替换算。
+- 已登记的车用单位（单位表v4.3）：km、cm、mm、min、h、mAh、kJ、MJ、MWh、mW、MW、kV、kA、MPa、kN、Nm（力矩，不能当J）、L、mL；km/h等组合按乘除解析。车速km/h的积分写unit: km即得里程，不要自己乘1/3600。
+- fast时长参数写actual：每条目标报文计到下一条目标报文的实际间隔，最多到信号有效期（valid_for/period，否则DBC周期×3），超出部分不计入并标部分有效；表达式须对该参数线性；普通分析不接受，按实际时间积分用calculations的integral。
 
 ## 同一会话的连续分卷
 
 同一次充电的多个ASC/BLF放在同一sources来源，不要拆成多个batch jobs再相加。参见[完整可运行指南](../Current/continuous-files.md)。
 
 - 进程数：execution.process_count为正整数，设置文件工作进程上限，默认1，基础示例保留4。命令行`run`、`validate`、`explain`用`--process-count`覆盖；Python中写在方法上，只能按名称传入：`AnalysisRunner().run(plan, process_count=4)`，`validate`和`explain`同理。`AnalysisRunner(...)`构造函数只接受`backend`和`extensions`，不能把process_count写进去。主进程保留跨文件分析状态，适用的积分可以按[计算实现的选择](#backend-choice)中的条件并行计算。
-- 文件接续：file_merge: concatenate按文件顺序接续；time_order在各文件内部所需时间有序且时钟可比较时稳定归并，不平移、不去重。
+- 文件接续：file_merge默认auto，运行开始时选择：纯BLF按文件头起止时刻，不交叠按文件顺序接续，交叠不超过1秒按时间归并，超过1秒报错；纯ASC时间可比较时按时间归并，有文件没有日期时按顺序接续；BLF与ASC混合按顺序接续；选择写入运行清单file_merge_notes。concatenate按文件顺序接续；time_order在各文件内部所需时间有序且时钟可比较时稳定归并，不平移、不去重。
 - 当前范围：仅一个ASC/BLF来源、requested解码；批量worker内不嵌套文件池。
-- 默认行为：默认1加concatenate时ASC/BLF在当前进程读取解码；time_order上限为1时，纯BLF在当前进程内存归并，不用工作进程和暂存；含ASC的来源，或只做会话积分、由auto交给工作进程完成积分的计划，仍使用一个文件工作进程和本次受配额暂存；上限大于1时都用工作进程和暂存。资源共用，不保证进程越多越快。
+- 默认行为：上限1且按文件顺序接续时ASC/BLF在当前进程读取解码；auto选中按时间归并时与显式time_order相同；time_order上限为1时，纯BLF在当前进程内存归并，不用工作进程和暂存；含ASC的来源，或只做会话积分、由auto交给工作进程完成积分的计划，仍使用一个文件工作进程；上限大于1时都用工作进程。用工作进程按时间归并时，记录先放内存，超出内存预算八分之一的部分才写本次受配额暂存；带原始报文导出、逐消息计算、输入追溯或完整性诊断的计划，以及交给工作进程完成积分的计划，全部写暂存。资源共用，不保证进程越多越快。
 
 ## 统计：功率波动与结果总体
 
@@ -61,7 +63,7 @@
 
 样本均值（`sample_mean`）、方差、标准差、均方根（RMS）、分位数和中位数等计算继续选择`numpy`。
 
-批量auto按子任务分别选择。`explain`同时报告requested_backend、selected_backend和backend_reason，运行清单backend只记录实际数值实现。内建流式表达式直接处理当前时刻的规范数值，适合批量处理的计算仍使用数组；不要把该选项解释为每个步骤都向量化。`reference`保留独立数值实现，用同一输入核对结果。宿主扩展继续调用所选后端的接口。后端不改变时间、有效期、缺失数据或输出范围。
+批量auto按子任务分别选择。`explain`同时报告requested_backend、selected_backend和backend_reason，运行清单backend只记录实际数值实现。两种实现在计划适用时都整批处理一批报文，其余情况逐个时刻处理；不要把该选项解释为每个步骤都向量化。`reference`保留独立数值实现，用同一输入核对结果。宿主扩展继续调用所选后端的接口。后端不改变时间、有效期、缺失数据或输出范围。
 
 程序分别选择数值后端和积分路径。`auto`选中`reference`后，直接积分仍须满足更小的范围：在上面的计划限制下，全部计算都是会话范围的简单数值积分；参与信号来自同一来源的同一CAN报文；全部积分使用同一种计算间隔：都是实际帧间隔（`actual`），都是同一个固定间隔（`fixed`），或都是DBC周期（`dbc`）。用固定间隔或DBC周期时，计时驱动须是积分表达式引用的信号（未填写`driver`时程序自动选出的驱动就是这样），DBC周期取本次加载的DBC中该报文的周期；采用零阶保持（`zoh`），也没有规则、窗口或计算条件`condition`。
 
@@ -92,7 +94,7 @@ origins回答字段来自哪个声明；resolve展示展开后的配置和当前
 
 ## 持续门槛与积分起点
 
-`condition_duration`必须填写`duration_comparison`，没有默认比较方式。配合`minimum_duration: 60s`，用户要求“达到/至少60秒”时填`">="`，要求“超过60秒”时填`">"`，不改成60.1秒。未说明是否包含恰好60秒且会影响结果时，先向用户确认；不能擅自选择。规则被计算的`scope: {rule: 名称}`引用时，必须明确写`selection_origin`，省略会在校验时被拒绝：`onset`让整个合格区间参与积分（包含达到门槛前已成立的部分），`confirmed`从持续确认之后开始。用户说“合格区间内”“整个活动”填`onset`，明确要求从持续确认之后计算才填`confirmed`；没有说明且会影响结果时先向用户确认。结果表末列“统计开始（s）”和清单`selection_origins`写明实际起点。恰好60秒的活动：`>=`有事件，`>`无事件。时间精度为1ns；实际模式最早在门槛后1ns确认，固定/DBC模式等下一条使累计严格超过门槛的驱动报文。
+`condition_duration`不设时长门槛（只要条件成立就算一段活动）时，`minimum_duration`、`duration_comparison`、`selection_origin`都可以省略，按`0s`、`>=`、`onset`处理（此时两种起点结果相同），不要为“保险”补写。写了大于0的门槛时必须填写`duration_comparison`，没有默认比较方式。配合`minimum_duration: 60s`，用户要求“达到/至少60秒”时填`">="`，要求“超过60秒”时填`">"`，不改成60.1秒。未说明是否包含恰好60秒且会影响结果时，先向用户确认；不能擅自选择。设了门槛且规则被计算的`scope: {rule: 名称}`引用时，必须明确写`selection_origin`，省略会在校验时被拒绝：`onset`让整个合格区间参与积分（包含达到门槛前已成立的部分），`confirmed`从持续确认之后开始。用户说“合格区间内”“整个活动”填`onset`，明确要求从持续确认之后计算才填`confirmed`；没有说明且会影响结果时先向用户确认。结果表末列“统计开始（s）”和清单`selection_origins`写明实际起点。恰好60秒的活动：`>=`有事件，`>`无事件。时间精度为1ns；实际模式最早在门槛后1ns确认，固定/DBC模式等下一条使累计严格超过门槛的驱动报文。
 
 ## 资源不足时保留原任务
 
@@ -112,7 +114,7 @@ ASC默认仅对本任务所需通道/ID检查时间先后；来源范围仍在�
 
 ASC默认可读取严格匹配的`Length = … BitCount = … ID = …`统计尾，无需仅为此添加`reader.version`。已知`chip status`状态事件会先推进relative时钟再跳过，不生成信号；经典错误帧支持裸记录、8位二进制ECC和完整有序的Flags/CodeExt/Code/ID/DLC/Position/Length诊断尾，仍按错误帧处理。标准Vector读取支持完整CAN FD错误诊断布局（Arb./Data.阶段、部分载荷和七项计时尾），诊断载荷不参与信号解码。未知事件、未知诊断布局和损坏字段报错，不建议用户自行删除这些行绕过检查。ASC与原始CAN CSV的经典数据帧DLC可为9～15（按CAN标准表示8字节，须正好8个数据字节，保留原编码，与BLF读取同一帧一致），导出ASC按原编码写出；经典远程帧可缺省DLC，表示未知；ASC导出保留省略，BLF导出拒绝补造长度。原始CAN CSV仍要求远程帧显式提供DLC。
 
-默认`relative`下，BLF沿用文件头的日期时刻，同一次记录的分卷自动接上，不要再加`offset`；ASC每个分卷从自己的日期行起算0秒，分卷要按报错建议写`offset`或改用`absolute`。日期只到秒或毫秒造成的交界回退按报错改用`file_merge: time_order`，不要用`start`或`offset`修补。ASC与BLF的日期都是不带时区的当地时间：ASC的`date`/`Begin Triggerblock`行、BLF文件头。`time_type: absolute`时必须写`time.timezone`（BLF也必填；保持0.1.0结果写UTC），不要按电脑地区猜测。日期写错或缺失时用文件项`start`，不要改写输入文件。多触发块按规范以块开始时刻核对，一般不需要`reader.trigger_block_time`。原帧导出写回原记录的日期时间；来源带日期时不要填`capture_date`，`sources[].time.offset`不进入导出，整体平移用`output_offset`。字段规则见[来源字段](../Schema/analysis.schema.json#/properties/sources)与[导出字段](../Schema/analysis.schema.json#/properties/outputs)。
+默认`relative`下，BLF沿用文件头的日期时刻，同一次记录的分卷自动接上，不要再加`offset`；ASC相对时间多文件、没有写逐文件`offset`/`start`时，各卷从自己的日期行重新计时就自动按“本卷日期−首卷日期”补逐文件偏移，接着测量开始计时就不补，不要手写`offset`。日期只到秒或毫秒造成的交界交叠不超过1秒时，默认`file_merge: auto`自动按时间归并；不要用`start`或`offset`修补。ASC与BLF的日期都是不带时区的当地时间：ASC的`date`/`Begin Triggerblock`行、BLF文件头。`time_type: absolute`时必须写`time.timezone`（BLF也必填；保持0.1.0结果写UTC），不要按电脑地区猜测。日期写错或缺失时用文件项`start`，不要改写输入文件。多触发块按规范以块开始时刻核对，一般不需要`reader.trigger_block_time`。原帧导出写回原记录的日期时间；来源带日期时不要填`capture_date`，`sources[].time.offset`不进入导出，整体平移用`output_offset`。字段规则见[来源字段](../Schema/analysis.schema.json#/properties/sources)与[导出字段](../Schema/analysis.schema.json#/properties/outputs)。
 
 已解码`signal_csv`默认使用`utf-8-sig`，可直接读取普通UTF-8和Excel带文件头BOM的UTF-8；显式编码仍优先。不要删除文件中间的`U+FEFF`。表头尾部匿名列仅在对应单元格为空时可忽略，不能丢弃非空或仅含空格的匿名数据；中间空列名、重名和有名列缺失仍须修正输入说明。
 
@@ -120,7 +122,7 @@ ASC默认可读取严格匹配的`Length = … BitCount = … ID = …`统计尾
 
 普通配置省略outputs.tables时，输出readable_csv：中文文件名/列名、精确秒、一个事件或窗口的指标在同一行。读取CLI返回的manifest或API返回的manifest_path，再从清单outputs确定本次实际文件，不能硬编码events.csv/calculations.csv。显式outputs.tables: csv或jsonl继续使用原程序交换格式和整数纳秒；只生成选中的一套表。
 
-可读表保留计算名称和单位；空单元格不是0，各指标独立显示完整、部分有效或无法确定及原因。事件区间状态与指标状态分别看。全局has_unknown不否定已有区间内完整的计算；无事件说明见清单result_messages，不生成虚假能量0。时间保留原分析坐标，不能擅自补日期或从零平移；不重复保存ns和秒。Python iter_events/iter_calculations等仍返回原类型化行。
+可读表保留计算名称和单位；空单元格不是0，各指标独立显示完整、部分有效或无法确定及原因。部分有效的说明写出有效覆盖率（如“仅统计有效部分（有效覆盖99.95%）”），报告结果时一并告诉用户；覆盖率高也仍是部分有效，不要改写成完整。没有声明dataset.domain时，汇总总量按实际观测范围判定完整性。事件区间状态与指标状态分别看。全局has_unknown不否定已有区间内完整的计算；无事件说明见清单result_messages，不生成虚假能量0。时间保留原分析坐标，不能擅自补日期或从零平移；不重复保存ns和秒。Python iter_events/iter_calculations等仍返回原类型化行。
 
 ## 独立批量的进程数
 
@@ -141,7 +143,7 @@ ASC默认可读取严格匹配的`Length = … BitCount = … ID = …`统计尾
 
 ## 版本4表达式怎么选
 
-带单位常量写 `quantity(500,'mV')`，等于 0.5 V。按条件二选一用 `where`，未选分支缺值不作废当前结果。查标定曲线用 `lookup(voltage,'curve')`；先确认输入、输出单位和点对。编码 7 和 9 可有相同状态名，只有确实要区分两者时用 `enum_code(mode)`。查表例中 3、7、3 V 对应 10、30、10 W，样本平均约 16.67 W。分析配置仅接受整数版本4。
+带单位常量写 `quantity(500,'mV')`，等于 0.5 V。按条件二选一用 `where`，未选分支缺值不作废当前结果。查标定曲线用 `lookup(voltage,'curve')`；先确认输入、输出单位和点对。编码 7 和 9 可有相同状态名，只有确实要区分两者时用 `enum_code(mode)`；它只用于声明为enum的信号，省略dtype、也没有手写choices的CAN状态信号是数值，直接写 `mode == 9`。整数信号与小数信号可以直接运算和比较（按float64计算），不需要先写 `to_float64`；信号表与内存来源的`dtype`可以省略（信号表按float64，内存按值的类型），`unit`仍要写。查表例中 3、7、3 V 对应 10、30、10 W，样本平均约 16.67 W。分析配置仅接受整数版本4。
 
 版本4的信号`unit`是目标单位。原始报文的输入单位可从DBC取得；已解码表需要用`conversion.input_unit`说明不同的输入单位。例如输入为mA、目标为A，省略`conversion.scale`和`conversion.offset`即可自动换算。若显式填写一个系数，另一个采用原有恒等默认值，并校验整套换算；不会再自动乘一次DBC系数。仅改结果单位文字、而不执行对应换算，不是有效转换。任务`UNITS`演示输入单位与目标单位之间的换算；无需重复填写可推导的倍率。
 

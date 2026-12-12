@@ -28,7 +28,7 @@ python -m chronaxis config resolve analysis-imports.yaml --defaults --output wor
 python -m chronaxis run work/independent.yaml --output work/imports-result
 ```
 
-The executable [imports example](../examples/imports_example.py) creates its own temporary copy, checks **38 J / 76 J** with both backends, exports a standalone configuration, removes its copied shared definitions, and runs the standalone configuration again:
+The executable [imports example](../examples/imports_example.py) creates its own temporary copy, checks **38 J / 76 J** with both backends, exports a standalone configuration, removes its copied shared definitions, and runs the standalone configuration again. The two backends are explained in [Execution settings](execution.md):
 
 ```powershell
 python imports_example.py
@@ -92,7 +92,7 @@ The nested keys identify existing definitions by name; this is a mapping, not a 
 | Definition | Fields that can be overridden |
 |---|---|
 | `sources` | `path`, `paths`, `dbc_by_channel`, `time`, `reader` |
-| `signals` | `dtype`, `unit`, `valid_for`, `period`, `conversion`, `choices`, `valid_range`, `invalid_values`, `sample_policy`, `same_time_policy` |
+| `signals` | `dtype`, `unit`, `valid_for`, `period`, `conversion`, `choices`, `valid_range`, `invalid_values`, `invalid_raw_codes`, `dbc_invalid`, `sample_policy`, `same_time_policy` |
 | `derived` | `expr`, `unit` |
 
 An override replaces the whole selected field. For example, a new `time` object replaces the old object: omitted child fields use their usual defaults rather than inheriting old values. Replacing `path` or `paths` leaves only the selected path form. Paths introduced by an override are relative to the main configuration.
@@ -136,4 +136,4 @@ A batch root has no `imports` field, although each child analysis can use import
 
 Use file-based `load_analysis_plan` for imports. `AnalysisPlan.from_dict` expects an already expanded dictionary and rejects unresolved imports. The resulting plan does not retain another full copy of the raw configuration and its locations.
 
-For editor support, use the shared-definitions and analysis schemas in [Schema and editor setup](schema-editor.md). Cross-file duplicates and references still require actual configuration validation.
+For editor support, associate shared definition files with [definitions.schema.json](../../Schema/definitions.schema.json) and the main configuration with [analysis.schema.json](../../Schema/analysis.schema.json); see [Schema and editor setup](schema-editor.md). Cross-file duplicates and references still require actual configuration validation.

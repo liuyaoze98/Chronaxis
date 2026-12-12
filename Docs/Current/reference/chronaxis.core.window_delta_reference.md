@@ -54,4 +54,4 @@ WindowDeltaResult；阈值比较包含等于，UNKNOWN不伪装False。
 
 输入结构错误；定宽数值溢出以质量结果返回。
 
-源码：[`src/chronaxis/core/window_delta_reference.py:13`](../../../src/chronaxis/core/window_delta_reference.py#L13)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/window_delta_reference.py:13`](../../../src/chronaxis/core/window_delta_reference.py#L13)（行号对应 Chronaxis 0.4.0 源码）。

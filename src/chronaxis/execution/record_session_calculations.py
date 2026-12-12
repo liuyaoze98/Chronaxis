@@ -96,6 +96,7 @@ class RecordSessionCalculations:
         self._constant_calculations=frozenset()
         self._spool = None
         self._aggregations = self._append_result = None
+        self._columns = None  # 会话级按列驱动（PERF-COL-01阶段B）；不适用的计划保持None，走原逐组循环。
         self._next_sequence = 0
         # 指标状态随原写出计数；不为了概况回读结果仓。
         self._outcome_counts = dict(complete=0, partial=0, indeterminate=0, no_observation=0)
@@ -231,7 +232,13 @@ class RecordSessionCalculations:
                 return
             definitions, source_cursors, state = self._prepare_input_state(choices)
             self._prepare_operators(session_values, choices, definitions, source_cursors, state)
-            self._merge_sources()
+            from .column_session import column_session_applies, ColumnSession
+            if column_session_applies(self):
+                # 计算项都能按列驱动：读取器交来的列块整批算完再交给累计器，结果与逐组循环相同。
+                self._columns = ColumnSession(self)
+                self._merge_columns()
+            else:
+                self._merge_sources()
             if self._direct_owner is not None:
                 self._direct_owner.finish(self._source_ends.get(self._direct_binding.source))
             self._complete_results(session_values, spool)
@@ -695,10 +702,14 @@ class RecordSessionCalculations:
         if plan.extensions is not None and request.operation in plan.extensions.reductions:
             model=SummaryHostedCalculationRow
             extra['extension_version']=plan.extensions.reductions[request.operation].version
+        # 部分有效时写出有效覆盖率（FIX-RIGID-02/A1）；结果之后被改成其他原因（如部分输入）时不再沿用。
+        coverage=getattr(result,'coverage',None) if result.reason in ('partial_coverage','insufficient_coverage') else None
+        if coverage is not None:
+            extra['coverage']=coverage
         self._append_result(model(self._next_sequence,plan.dataset.dataset_id,plan.dataset.entity,
             plan.dataset.session_id,request.calculation_id,request.operation,request.scope.split(':',1)[0],event_id,
             result.value,result.unit,result.status,result.reason,result.quality,**extra))
-        self._count_outcome(result.status,result.reason)
+        self._count_outcome(result.status,result.reason,coverage)
         self._next_sequence+=1
 
     def _emit_segment(self,segment):
@@ -717,11 +728,15 @@ class RecordSessionCalculations:
         if self._scope_calculations is not None:
             self._scope_calculations.observe_segment(segment)
 
-    def _count_outcome(self,status,reason):
-        """随已写出的指标计数。参数: 行状态/原因。返回: None。异常: 未支持的内部状态。"""
+    def _count_outcome(self,status,reason,coverage=None):
+        """随已写出的指标计数。参数: 行状态/原因；coverage为该行有效覆盖率或None。返回: None。异常: 未支持的内部状态。
+        同时记下全部带覆盖率结果中的最低值，供运行清单与说明写出（FIX-RIGID-02/A1）。"""
         self._outcome_counts[status] += 1
         if reason in ('no_observation','no_evaluations'):
             self._outcome_counts['no_observation'] += 1
+        if coverage is not None:
+            lowest=self._outcome_counts.get('lowest_coverage')
+            self._outcome_counts['lowest_coverage']=coverage if lowest is None else min(lowest,coverage)
 
     def analysis_outcome(self):
         """取得同次规则和指标概况。参数: 无。返回: AnalysisOutcome。异常: 规则未完成。"""
@@ -866,6 +881,36 @@ class RecordSessionCalculations:
         if self._exports is not None and self._exports._signal is not None:
             self._exports._signal.update_observation(self._plan)
 
+    def _merge_columns(self):
+        """按列驱动时的读取循环：每读一批，先更新已观测范围，再把这一批整批算完。
+
+        参数: 无。返回: None，输入真正结束才返回。异常: 原读取、计算或预算错误。
+        与_merge_sources的对应关系：已观测范围和来源末端在处理一批之前更新，时机与逐组循环
+        “先前瞻、再处理”相同；最后一个时间组在读取结束、来源末端登记之后处理。
+        """
+        cursor = self._cursors[0]
+        if cursor.column_blocks:
+            cursor.attach_column_sink(self._columns.receive)
+        else:
+            cursor.attach_series_sink(self._columns.receive_series)
+        while True:
+            more = cursor.read_step()
+            self._advance_observed_domain()
+            if cursor._finished and cursor.observed_end is not None:
+                self._source_ends[cursor.source_name] = cursor.observed_end
+            if self._sequences is not None:
+                # 与逐组循环相同：每次前瞻之后按已观测范围开始或收窄各序列的检测范围。
+                self._sequences.bounds(self._cursors,self._source_ends)
+            if not self._rules_begun:
+                # 与逐组循环相同：第一次前瞻之后，来源已有观测起点的规则才开始；空来源的规则不开始。
+                for owner in self._rules:
+                    if cursor.source_name in owner.sources and cursor.observed_start is not None:
+                        owner.begin(cursor.observed_start)
+                self._rules_begun = True
+            self._columns.process(not more)
+            if not more:
+                return
+
     def _merge_sources(self):
         """每来源只取已付费前瞻，收齐同刻更新再求值。
 
@@ -954,6 +999,7 @@ class RecordSessionCalculations:
         self._segment_counts.clear()
         _release_owned_ram(self, self._message_cost, '_message_cost')
         self._close_slot('_pending')
+        self._close_slot('_columns')
         for stage in self._transform_stages:
             stage.close()
         self._transform_stages.clear()

@@ -14,7 +14,8 @@ from pathlib import Path
 from tempfile import mkdtemp
 from time import perf_counter
 
-from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import (DEFAULT_MEMORY_BUDGET_BYTES, ResourceBudget, _reserve_owned_ram,
+                              _release_owned_ram, _cleanup_owner)
 from ..results.errors import BudgetExceededError
 from ..dbc_loading import load_dbc_file
 from .._control_wire import ControlChannel
@@ -88,14 +89,49 @@ class SessionAccumulator:
         self.compatible = set()
         self.profile = spec.get('_profile', False)
         self.accumulate_seconds = 0.0
+        # 按实际帧间隔累计的计算项（FIX-RIGID-02/D1）：贡献按1秒求得，等下一条目标帧到来才知道本帧时长，
+        # 所以先挂起本帧，再乘实际秒数（最多到有效期）。间隙与无效帧区间分别累计，供状态与提示使用。
+        self.intervals = [item.get('interval') for item in spec['metrics']]
+        self.pending = [None] * len(self.metrics)
+        self.gap_ns = [0] * len(self.metrics)
+        self.gap_count = [0] * len(self.metrics)
+        self.unknown_ns = [0] * len(self.metrics)
+        self.end_ns = None
+        self.domain = spec.get('domain_ns')
 
     def consume(self, record):
-        """按输入顺序逐项相加。参数: 一帧贡献。返回: None。异常: 累计溢出。"""
+        """按输入顺序逐项相加。参数: 一帧贡献(时刻, 原序号, ((计算项, 贡献, keep), ...))。返回: None。异常: 累计溢出。
+        按实际帧间隔累计的计算项先结算上一帧，再挂起本帧。"""
         started = perf_counter() if self.profile else 0
         for index, value, keep in record[2]:
-            self.metrics[index].add(value, keep)
+            if self.intervals[index] is None:
+                self.metrics[index].add(value, keep)
+            else:
+                self._settle(index, record[0])
+                self.pending[index] = (record[0], value, keep)
         if self.profile:
             self.accumulate_seconds += perf_counter() - started
+
+    def _settle(self, index, until_ns):
+        """结算一个计算项挂起的上一帧。参数: index为计算项序号；until_ns为该帧时长的终点（下一条目标帧或观测结尾）。
+        返回: None。异常: 累计溢出。
+        本帧有效时，贡献（按1秒求得）乘以实际秒数，超过有效期的部分计为间隙、不计入；本帧有无效输入时整段计为未知。
+        与普通积分相同：一个读数保持到下一条更新，最多保持有效期。"""
+        pending = self.pending[index]
+        if pending is None:
+            return
+        self.pending[index] = None
+        start, value, keep = pending
+        span = max(0, until_ns - start)
+        if keep is None:
+            self.unknown_ns[index] += span
+            self.metrics[index].add(value, None)
+            return
+        held = min(span, self.intervals[index]['max_hold_ns'])
+        if span > held:
+            self.gap_ns[index] += span - held
+            self.gap_count[index] += 1
+        self.metrics[index].add(value * (held / 1e9) if keep else value, keep)
 
     def finish_file(self, facts):
         """合并已关闭文件的事实。参数: 文件summary。返回: None。异常: 计数或身份非法。"""
@@ -116,20 +152,44 @@ class SessionAccumulator:
             if self.kinds[i].bit_count() > 1:
                 raise ValueError(self.metrics[i].name + '跨文件匹配多种实际帧型，请明确选择')
         self.compatible.update(facts['compatible'])
+        # 观测结尾取各文件最后一条记录中最晚的时刻，用来结算最后一帧（FIX-RIGID-02/D1）。
+        if facts.get('end_ns') is not None:
+            self.end_ns = facts['end_ns'] if self.end_ns is None else max(self.end_ns, facts['end_ns'])
 
     def result(self):
         """核完整消费后生成业务行。参数: 无。返回: (行list, 提示list)。异常: 贡献计数不符。"""
         rows = []
+        notes = []
+        for i, interval in enumerate(self.intervals):
+            if interval is None or self.pending[i] is None:
+                continue
+            # 最后一帧保持到观测结尾（有分析范围时不超过范围终点），同样最多到有效期。
+            end = self.end_ns if self.end_ns is not None else self.pending[i][0]
+            if self.domain is not None:
+                end = min(end, self.domain[1])
+            self._settle(i, end)
         for i, metric in enumerate(self.metrics):
             if (metric.matched, metric.selected) != (self.valid[i], self.selected[i]):
                 raise ValueError(metric.name + '贡献未完整且唯一消费')
             row = metric.result()
-            if row['value'] is None:
+            # 只有确实没有目标帧时才改写原因；全部帧因无效被排除时保留invalid_frames_excluded。
+            if row['value'] is None and not metric.matched:
                 row['reason'] = ('empty_file' if not self.raw else
                                  'no_target_in_domain' if self.targets[i] else 'no_target_frames')
+            # 有帧间隔超过有效期时，累计的是有效部分，标部分有效（无效帧原因优先保留）。
+            if self.gap_ns[i] and row['status'] == 'complete':
+                row['status'], row['reason'] = 'partial', 'data_gaps'
+            if self.gap_ns[i]:
+                hold = self.intervals[i]['max_hold_ns']
+                notes.append(f'{metric.name}：{self.gap_count[i]}处帧间隔超过有效期{hold / 1e9:g}秒，超出部分共{self.gap_ns[i] / 1e9:.6g}秒未计入')
+            if self.unknown_ns[i]:
+                notes.append(f'{metric.name}：无效帧之后到下一条目标帧之间共{self.unknown_ns[i] / 1e9:.6g}秒数值未知，未计入')
             rows.append(row)
         warnings = [f'{identifier:#x} 按经典 CAN 实录解码 DBC 的 FD 声明' for identifier in sorted(self.compatible)]
-        return rows, warnings
+        # 排除的无效帧数写进运行清单警告，结果行只给原因代码（FIX-INVALID-01/E2）。
+        warnings += [f'{metric.name}：排除了{metric.excluded}帧无效数据（DBC取值表无效码或声明的无效值、有效范围）'
+                     for metric in self.metrics if metric.excluded]
+        return rows, warnings + notes
 
 
 class FilePool:
@@ -611,11 +671,14 @@ def run_session(spec, database=None, *, work_dir=None, cancel_event=None, statis
     """
     import cantools
     spec = effective_spec(spec)
+    # file_merge: auto与ASC相对时间分卷对齐在读取前决定，只读文件头（FIX-RIGID-01/B）；说明随提示写入运行清单。
+    from ..sources.file_merge_auto import resolve_fast_file_merge
+    spec, merge_notes = resolve_fast_file_merge(spec)
     # 原生低层入口仍完整检查文本；同一会话后续文件只绑定已经核过的指令。
     # 公共编译器调用链显式传入准备状态，不信任 spec 中的同名字段。
     specs = _checked_file_specs(spec, _programs_checked)
     count = _worker_process_limit(spec['process_count'], len(specs))
-    budget = ResourceBudget(spec.get('memory_budget_bytes', 268435456), spec.get('spool_quota_bytes'))
+    budget = ResourceBudget(spec.get('memory_budget_bytes', DEFAULT_MEMORY_BUDGET_BYTES), spec.get('spool_quota_bytes'))
     stats = statistics if statistics is not None else {}
     stats.update(worker_pids=[], files=[], received_bytes=0, spool_written_bytes=0,
                  spool_live_bytes=0, spool_peak_bytes=0, prefetch_pauses=0,
@@ -681,7 +744,8 @@ def run_session(spec, database=None, *, work_dir=None, cancel_event=None, statis
         stats['calculation_counts'] = [dict(name=metric.name, targets=accumulator.targets[i],
             valid=accumulator.valid[i], selected=accumulator.selected[i]) for i, metric in enumerate(accumulator.metrics)]
         resources.close()
-        return result
+        rows, warnings = result
+        return rows, list(merge_notes) + list(warnings)
     except BaseException as error:
         primary = error
         _cleanup_owner(resources, error, 'fast_session_cleanup_owner', 'fast会话')

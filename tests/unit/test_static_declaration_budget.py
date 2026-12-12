@@ -5,6 +5,7 @@
 """
 
 from dataclasses import dataclass, replace
+from itertools import product
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -27,8 +28,9 @@ from chronaxis.results.errors import ResultClosedError, ResultFormatError
 class StaticDeclarationBudgetTests(unittest.TestCase):
     """固定每项一个依赖，增加声明和计算数，防止共享绑定重复乘入每项费用。"""
 
-    def plan(self, root, signals=8, calculations=8, backend='reference'):
-        """创建三行恒值CSV与当前配置。参数: 目录/规模/后端。返回: 已加载计划。异常: I/O或配置错误。"""
+    def plan(self, root, signals=8, calculations=8, backend='reference', budget=None):
+        """创建三行恒值CSV与当前配置。参数: 目录/规模/后端；budget为显式内存预算，None表示用默认值。
+        返回: 已加载计划。异常: I/O或配置错误。"""
         names = ['v' + str(index) for index in range(signals)]
         path = root / 'input.csv'
         path.write_text('time,' + ','.join(names) + '\n' + ''.join(
@@ -41,30 +43,36 @@ class StaticDeclarationBudgetTests(unittest.TestCase):
                      for name in names],
             calculations=[dict(name='energy' + str(index), operation='integral', expr=names[index % signals])
                           for index in range(calculations)], execution=dict(backend=backend))
+        if budget is not None:
+            config['execution']['memory_budget_bytes'] = budget
         target = root / 'plan.json'
         target.write_text(json.dumps(config), encoding='utf-8')
         return load_analysis_plan(target)
 
     def test_default_budget_matrix_preserves_each_integral_and_releases(self):
-        """8/8至32/32在默认256MiB下完成，读完结果关闭后所有费用归零。"""
-        for backend in ('reference', 'numpy'):
-            for signals, calculations in ((8, 8), (16, 16), (32, 8), (8, 32), (32, 32)):
-                with self.subTest(backend=backend, signals=signals, calculations=calculations):
-                    with TemporaryDirectory(prefix='chronaxis-static-budget-') as folder:
-                        plan = self.plan(Path(folder), signals, calculations, backend)
-                        result = AnalysisRunner().run(plan)
-                        budget = result.spool.budget
-                        try:
-                            rows = {row.calculation_id: row for row in result.iter_calculations()}
-                            self.assertEqual(len(rows), calculations)
-                            for index in range(calculations):
-                                row = rows['energy' + str(index)]
-                                self.assertEqual((row.value, row.unit, row.status),
-                                                 (2.0 * (index % signals + 1), 'J', 'complete'))
-                            self.assertLessEqual(budget.peak_ram_bytes, 256 * 1024 ** 2)
-                        finally:
-                            result.close()
-                        self.assertEqual(budget.ram_bytes, 0)
+        """8/8至32/32在默认预算（1GiB）和原默认256MiB下都完成，读完结果关闭后所有费用归零。
+
+        峰值等于预算附近是正常的：CSV逐行读取时先按剩余额度预约一行的上限，读完立即退回实际行长。
+        """
+        # 预算None表示省略配置项、用默认值；256MiB是BUG-PERF-005之前的默认值，继续确认这些计划在其中能完成。
+        for budget_bytes, backend, (signals, calculations) in product(
+                (None, 256 * 1024 ** 2), ('reference', 'numpy'), ((8, 8), (16, 16), (32, 8), (8, 32), (32, 32))):
+            with self.subTest(budget=budget_bytes, backend=backend, signals=signals, calculations=calculations):
+                with TemporaryDirectory(prefix='chronaxis-static-budget-') as folder:
+                    plan = self.plan(Path(folder), signals, calculations, backend, budget_bytes)
+                    result = AnalysisRunner().run(plan)
+                    budget = result.spool.budget
+                    try:
+                        rows = {row.calculation_id: row for row in result.iter_calculations()}
+                        self.assertEqual(len(rows), calculations)
+                        for index in range(calculations):
+                            row = rows['energy' + str(index)]
+                            self.assertEqual((row.value, row.unit, row.status),
+                                             (2.0 * (index % signals + 1), 'J', 'complete'))
+                        self.assertLessEqual(budget.peak_ram_bytes, plan.execution.memory_budget_bytes)
+                    finally:
+                        result.close()
+                    self.assertEqual(budget.ram_bytes, 0)
 
     def test_plan_declarations_grow_linearly_in_fixed_dependency_fixture(self):
         """只对每项一个依赖的夹具检查翻倍，复杂表达式不受此倍数约束。"""

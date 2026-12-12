@@ -26,13 +26,14 @@ checked_add_ns(time_ns: int, offset_ns: int) -> int
 
 ### 返回说明
 
-int: 精确的新坐标；成功相加不表示不同来源已经同步。
+相加后的整数纳秒时间。相加成功只说明结果仍在int64范围内，不说明两个来源的时间已经对齐。
 
 ### 异常说明
 
 TypeError: 任一输入不是非布尔整数。
-    TimeOverflowError: 任一输入或相加结果超出int64范围。
+
+TimeOverflowError: 任一输入或相加结果超出int64范围。
 
 返回类型：int。
 
-源码：[`src/chronaxis/timebase/conversion.py:307`](../../../src/chronaxis/timebase/conversion.py#L307)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:307`](../../../src/chronaxis/timebase/conversion.py#L307)（行号对应 Chronaxis 0.4.0 源码）。

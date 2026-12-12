@@ -15,7 +15,6 @@ signals:                                          # 把输入字段定义为有�
 presets:                                          # 选择预先组合好的规则与计算，并提供角色信号和业务参数
   - name: demo_preset                             # 给本次预设实例取唯一名称；展开的规则/计算名称使用此前缀
     preset_type: threshold_excursion              # 选择业务任务；charge_session充电、fault_context报警上下文、command_response配对、threshold_excursion阈值
-    version: '1'                                  # 选择预设定义版本；当前填写字符串"1"，与分析配置结构版本相互独立
     role_bindings:                                # 明确指定哪条已有信号担任每个角色；角色名由预设定义
       signal: temperature                         # 为signal角色选择上方已定义的分析信号名；仍须符合该角色要求
     parameters:                                   # 提供本预设的业务参数；各预设支持的字段不同，不能互相套用

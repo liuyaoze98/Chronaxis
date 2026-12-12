@@ -136,10 +136,16 @@ class MathExpressionTests(unittest.TestCase):
         for text in ('minimum(a)', 'maximum(a,b,b=2)', 'clip(a,2,1)',
                      'clip(a,maximum(1,2),1)', 'clip(a,quantity(1001,"mV"),quantity(1,"V"))',
                      'minimum(a,b,3.2)', 'minimum(3.2,b,a)', 'clip(b,0,a)',
-                     'minimum(a,i,1.)', 'clip(True,0,2)', 'minimum(t,a)', 'square(t)',
+                     'clip(True,0,2)', 'minimum(t,a)', 'square(t)',
                      'sqrt(t)', 'sqrt(a)', 'square(18446744073709551616)', 'sqrt(abs(18446744073709551616))'):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 compile_expression(text,data)
+        # 整数信号与浮点信号、浮点字面量一起取极值按float64计算（FIX-DTYPE-01）：a=1V、i=2V、裸数1按V解释。
+        mixed = compile_expression('minimum(a,i,1.)',data)
+        self.assertIs(mixed.root.dtype,D.FLOAT64)
+        self.assertEqual(evaluate_memory_reference(mixed,(0,))[0].value.value,1.)
+        self.assertEqual(compile_expression('maximum(i,a)',data).root.dtype,D.FLOAT64)
+        self.assertEqual(evaluate_memory_reference(compile_expression('maximum(i,a)',data),(0,))[0].value.value,2.)
         # 当前函数名不可作为信号别名；旧配置版本在入口明确拒绝。
         with self.assertRaisesRegex(ValueError,'clip'):
             compile_expression('1',bindings(('clip','A',3.)))

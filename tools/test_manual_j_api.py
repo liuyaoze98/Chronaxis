@@ -22,8 +22,10 @@ from public_api_english import check_runner_contract, sections, synchronize_page
 from public_api_notes import PARAMETER_TYPES, render_note
 
 ROOT = Path(__file__).resolve().parents[1]
-# d80218d9的runner执行AST，去除docstring后按下方稳定格式摘要；源码包无需Git历史。
-RUNNER_EXECUTION_SHA256 = '02bcf156adf290f8f6f2945bd61b5d8299ff646e59531a073963c59a2ce6272b'
+# runner执行AST去除docstring后按下方稳定格式摘要；源码包无需Git历史。
+# 原基线是d80218d9（DOC-REVIEW-10，摘要02bcf156…）。此后只有FIX-RIGID-01/B（acb2b2b91）经确认改了执行代码：
+# 正式读取前按文件头决定file_merge: auto，失败时报AnalysisError。基线随之更新为acb2b2b91的摘要（BUG-TEST-004）。
+RUNNER_EXECUTION_SHA256 = '3c005a8bf6f21c52b7aab7ce9ed496baee67663fbe0916ff5556d370cbcde664'
 
 
 def execution_ast_digest(text):
@@ -131,9 +133,12 @@ class ManualAPIReview(unittest.TestCase):
         source = (ROOT/'Docs/Current/public-api/AnalysisRunner.md').read_text(encoding='utf8')
         member = dict(sections(source)[1])['api-AnalysisRunner-backend']
         check_runner_contract('api-AnalysisRunner-backend', member, targets['api-AnalysisRunner-backend'])
+        # 构造一份漏了auto的英文返回说明；FIX-APIDOC-01把取值改写成句子（"one of auto, reference or numpy"），
+        # 先确认替换真的删掉了auto，避免英文措辞再变时替换落空、测试悄悄失去作用。
+        stale = targets['api-AnalysisRunner-backend'].replace('auto, reference or numpy', 'reference or numpy')
+        self.assertNotEqual(stale, targets['api-AnalysisRunner-backend'])
         with self.assertRaisesRegex(ValueError, 'return choices are stale'):
-            check_runner_contract('api-AnalysisRunner-backend', member,
-                                  targets['api-AnalysisRunner-backend'].replace('None/auto/reference/numpy', 'None/reference/numpy'))
+            check_runner_contract('api-AnalysisRunner-backend', member, stale)
         # 更新后重新同步须幂等，不能在重复构建时复活旧错误或丢弃人工解释。
         first = synchronize_page(source, page, 'review')
         self.assertEqual(first, synchronize_page(source, first, 'review'))

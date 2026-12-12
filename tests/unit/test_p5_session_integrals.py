@@ -711,11 +711,15 @@ class P5SessionIntegralTests(unittest.TestCase):
         self.assertEqual(owners[0]._held_cost, 0)
         self.assertEqual(owners[0]._budget.ram_bytes, 0)
 
-    def test_six_integrals_eight_workers_default_budget_rejects_before_pool(self):
-        """十文件六积分默认256MiB/批上限下，八进程P5必需费用超限，不创建池且原路线仍算4500J。"""
+    def test_six_integrals_eight_workers_256mib_budget_rejects_before_pool(self):
+        """十文件六积分在256MiB预算、默认批上限下，八进程P5必需费用超限，不创建池且原路线仍算4500J。
+
+        256MiB原是默认预算；BUG-PERF-005把默认调到1GiB后，这里显式写256MiB，继续检查预算不够时的退回路线。
+        """
         from chronaxis.execution.parallel_integral_pool import ParallelIntegralPool
         paths = [self.source_file('asc', ((index / 8, 256, b'\xc8\x0a'),)) for index in range(10)]
         raw = self.config(paths, processes=8)
+        raw['execution']['memory_budget_bytes'] = 256 * 1048576
         raw['calculations'] = [dict(name=f'energy_{index}', operation='integral',
                                     expr='voltage * current', unit='J', scope='session')
                                for index in range(6)]

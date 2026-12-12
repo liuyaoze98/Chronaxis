@@ -2859,11 +2859,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
+    "auto",
     "concatenate",
     "time_order"
   ],
-  "default": "concatenate",
-  "description": "Controls how files in one source are combined. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
+  "default": "auto",
+  "description": "Controls how files in one source are combined. auto (default) decides when the run starts: for BLF it reads the start and stop times in each file header and follows paths order when files do not overlap, merges by time when they overlap by at most 1 second, and stops with an error for larger overlaps; for ASC it merges by time when the file times are comparable; the run notes record the choice. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
 }
 ```
 
@@ -3489,11 +3490,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
+    "auto",
     "concatenate",
     "time_order"
   ],
-  "default": "concatenate",
-  "description": "Controls how files in one source are combined. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
+  "default": "auto",
+  "description": "Controls how files in one source are combined. auto (default) decides when the run starts: for BLF it reads the start and stop times in each file header and follows paths order when files do not overlap, merges by time when they overlap by at most 1 second, and stops with an error for larger overlaps; for ASC it merges by time when the file times are comparable; the run notes record the choice. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
 }
 ```
 
@@ -7185,11 +7187,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
+    "auto",
     "concatenate",
     "time_order"
   ],
-  "default": "concatenate",
-  "description": "Controls how files in one source are combined. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
+  "default": "auto",
+  "description": "Controls how files in one source are combined. auto (default) decides when the run starts: for BLF it reads the start and stop times in each file header and follows paths order when files do not overlap, merges by time when they overlap by at most 1 second, and stops with an error for larger overlaps; for ASC it merges by time when the file times are comparable; the run notes record the choice. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
 }
 ```
 
@@ -7240,7 +7243,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "string",
-  "description": "Decoded signal column names do not provide DBC type or unit metadata, so configuration must declare them."
+  "description": "Decoded signal column names carry no DBC metadata: unit must be declared in the configuration; dtype may be omitted, in which case a signal table uses float64 and memory rows use the native type of their values."
 }
 ```
 
@@ -7277,7 +7280,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "required": [
-    "dtype",
     "unit"
   ]
 }
@@ -7298,7 +7300,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "string",
-  "description": "Decoded signal column names do not provide DBC type or unit metadata, so configuration must declare them."
+  "description": "Decoded signal column names carry no DBC metadata: unit must be declared in the configuration; dtype may be omitted, in which case a signal table uses float64 and memory rows use the native type of their values."
 }
 ```
 
@@ -7552,7 +7554,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "bool",
     "enum"
   ],
-  "description": "Analysis signal type: int64, uint64, float64, bool, or enum. For CAN, omission infers a numeric type from DBC-decoded values; a DBC choice table alone does not select enum. Explicit manual choices with text or Boolean labels can establish enum or bool. Decoded inputs still require dtype."
+  "description": "Analysis signal type: int64, uint64, float64, bool, or enum. For CAN, omission infers a numeric type from DBC-decoded values; a DBC choice table alone does not select enum. Explicit manual choices with text or Boolean labels can establish enum or bool. When omitted for decoded inputs: a signal table uses float64; memory rows use the native type of their values (Boolean values give bool, integers give int64, any decimal gives float64), and text values require dtype: enum with choices."
 }
 ```
 
@@ -7698,6 +7700,37 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "boolean",
     "null"
   ]
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.dbc_invalid`
+
+```json
+{
+  "enum": [
+    "auto",
+    "ignore"
+  ],
+  "description": "Whether invalid codes are recognised automatically from the DBC value table; only for CAN signals decoded with a DBC. Options: \"auto\": raw codes whose value-table text means invalid (Invalid, Reserved, Not Available, SNA, Unused, 无效, 保留; text ending in ~ extends up to the next listed code) are treated as invalid, and nothing is judged when the table has no such text; \"ignore\": no judgement, these codes take part in calculations as ordinary values.",
+  "default": "auto"
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.invalid_raw_codes`
+
+```json
+{
+  "type": "array",
+  "description": "Raw codes that mean invalid in the DBC value table (integers, such as 16383); only for CAN signals decoded with a DBC. Plan compilation converts them with the signal's DBC scaling into exactly the values decoding produces and adds them to invalid_values.",
+  "default": []
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.invalid_raw_codes.items`
+
+```json
+{
+  "type": "integer"
 }
 ```
 
@@ -8077,7 +8110,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "string",
-  "description": "Decoded signal column names do not provide DBC type or unit metadata, so configuration must declare them."
+  "description": "Decoded signal column names carry no DBC metadata: unit must be declared in the configuration; dtype may be omitted, in which case a signal table uses float64 and memory rows use the native type of their values."
 }
 ```
 
@@ -8114,7 +8147,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "required": [
-    "dtype",
     "unit"
   ]
 }
@@ -8135,7 +8167,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "string",
-  "description": "Decoded signal column names do not provide DBC type or unit metadata, so configuration must declare them."
+  "description": "Decoded signal column names carry no DBC metadata: unit must be declared in the configuration; dtype may be omitted, in which case a signal table uses float64 and memory rows use the native type of their values."
 }
 ```
 
@@ -8207,7 +8239,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "bool",
     "enum"
   ],
-  "description": "Analysis signal type: int64, uint64, float64, bool, or enum. For CAN, omission infers a numeric type from DBC-decoded values; a DBC choice table alone does not select enum. Explicit manual choices with text or Boolean labels can establish enum or bool. Decoded inputs still require dtype."
+  "description": "Analysis signal type: int64, uint64, float64, bool, or enum. For CAN, omission infers a numeric type from DBC-decoded values; a DBC choice table alone does not select enum. Explicit manual choices with text or Boolean labels can establish enum or bool. When omitted for decoded inputs: a signal table uses float64; memory rows use the native type of their values (Boolean values give bool, integers give int64, any decimal gives float64), and text values require dtype: enum with choices."
 }
 ```
 
@@ -8353,6 +8385,37 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "boolean",
     "null"
   ]
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.dbc_invalid`
+
+```json
+{
+  "enum": [
+    "auto",
+    "ignore"
+  ],
+  "description": "Whether invalid codes are recognised automatically from the DBC value table; only for CAN signals decoded with a DBC. Options: \"auto\": raw codes whose value-table text means invalid (Invalid, Reserved, Not Available, SNA, Unused, 无效, 保留; text ending in ~ extends up to the next listed code) are treated as invalid, and nothing is judged when the table has no such text; \"ignore\": no judgement, these codes take part in calculations as ordinary values.",
+  "default": "auto"
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.invalid_raw_codes`
+
+```json
+{
+  "type": "array",
+  "description": "Raw codes that mean invalid in the DBC value table (integers, such as 16383); only for CAN signals decoded with a DBC. Plan compilation converts them with the signal's DBC scaling into exactly the values decoding produces and adds them to invalid_values.",
+  "default": []
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.invalid_raw_codes.items`
+
+```json
+{
+  "type": "integer"
 }
 ```
 
@@ -8661,9 +8724,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "required": [
     "name",
     "rule_type",
-    "condition",
-    "minimum_duration",
-    "duration_comparison"
+    "condition"
   ],
   "additionalProperties": false
 }
@@ -8745,7 +8806,8 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "onset",
     "confirmed"
   ],
-  "description": "Start of statistics for a duration-qualified event. Options: \"onset\", when the condition first becomes true; \"confirmed\", when the duration requirement is confirmed. Required when a calculation's scope.rule references the rule, because the two choices give different results; may be omitted when the rule is not referenced."
+  "description": "Statistics start for a condition-duration event: the first time the condition holds or the time the duration is confirmed. Values: \"onset\" counts from the first time the condition holds; \"confirmed\" counts from confirmation. Required when minimum_duration is greater than 0 (or the comparison is >) and the rule is referenced by scope.rule in calculations, because the two values give different results; without a threshold and with >= the confirmation time equals the start, so it may be omitted and defaults to onset.",
+  "default": "onset"
 }
 ```
 
@@ -8764,11 +8826,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
-  "description": "Minimum continuous duration required to confirm a condition, including a unit. This is not sample validity or a maximum waiting time.",
+  "description": "Minimum continuous time before the activity is confirmed, with a unit; not a sample validity period or waiting limit. May be omitted; the default is 0s (confirmed as soon as the condition holds).",
   "examples": [
     "0s",
     "500ms"
-  ]
+  ],
+  "default": "0s"
 }
 ```
 
@@ -8781,7 +8844,8 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     ">=",
     ">"
   ],
-  "description": "Required comparison between the continuous duration and minimum_duration: >= includes the threshold; > requires strictly longer. Exactly 60 seconds satisfies only >=. The activity start is unchanged, and the selection_origin choice is not affected."
+  "description": "How the duration is compared with minimum_duration: >= reaches, > strictly exceeds. Exactly 60 seconds meets only >=; it changes neither the activity start nor the selection_origin choice. Required when minimum_duration is greater than 0; may be omitted without a threshold, defaulting to >=.",
+  "default": ">="
 }
 ```
 
@@ -11590,15 +11654,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
-### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.version`
-
-```json
-{
-  "const": "1",
-  "description": "Preset contract version. Optional, defaulting to the string \"1\". It controls a different object from the analysis file's integer config_version=4."
-}
-```
-
 ### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.role_bindings`
 
 ```json
@@ -11785,11 +11840,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "object",
-  "required": [
-    "mode_value",
-    "current_min",
-    "minimum_duration"
-  ],
+  "required": [],
   "description": "Business parameters required by a preset, or numeric parameters with units for message expressions. No undeclared vehicle-specific defaults are used.",
   "additionalProperties": false
 }
@@ -11799,10 +11850,52 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 
 ```json
 {
-  "type": "integer",
-  "minimum": -9223372036854775808,
-  "maximum": 18446744073709551615,
-  "description": "Explicit integer code for the target operating mode, consistent with the role signal's choices and type."
+  "description": "States that mean charging: one value or a list (any one is enough). Write an integer state code or text from the value table; text must match the value table exactly, including letter case, spaces, full-width or half-width characters and punctuation. If you write it, bind mode in role_bindings; when omitted, the state is not checked."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.mode_value.oneOf[0]`
+
+```json
+{
+  "type": [
+    "integer",
+    "string"
+  ],
+  "description": "One state: an integer state code, or text from the value table (it must match the value table exactly)."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.mode_value.oneOf[1]`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Several states; any one of them is enough."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.mode_value.oneOf[1].items`
+
+```json
+{
+  "type": [
+    "integer",
+    "string"
+  ],
+  "description": "One state: an integer state code, or text from the value table (it must match the value table exactly)."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.extra_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "An extra condition joined with the state codes and current threshold by \"and\", for example connection == 1; it may only reference defined signals or derived names and is written like rules.condition."
 }
 ```
 
@@ -11811,7 +11904,71 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "number",
-  "description": "Explicit current threshold in A. No vehicle- or device-specific default is guessed."
+  "description": "Charging current threshold in A, compared with the current taken as positive while charging; if omitted, the current is not checked."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.current_comparison`
+
+```json
+{
+  "enum": [
+    ">",
+    ">="
+  ],
+  "default": ">",
+  "description": "How the current is compared with the threshold; requires current_min. Options: \">\": strictly greater (default); \">=\": greater or equal."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.minimum_duration`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "default": "0s",
+  "description": "Minimum time the condition must hold, with a unit; default 0s (no minimum)."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.duration_comparison`
+
+```json
+{
+  "enum": [
+    ">=",
+    ">"
+  ],
+  "default": ">=",
+  "description": "How the duration is compared with minimum_duration. Options: \">=\": confirmed on reaching it (default); \">\": must exceed it."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.selection_origin`
+
+```json
+{
+  "enum": [
+    "onset",
+    "confirmed"
+  ],
+  "default": "onset",
+  "description": "Where each charging period starts for the calculations. Options: \"onset\": from the moment the condition first holds (default); \"confirmed\": from the moment the duration is confirmed."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.energy_unit`
+
+```json
+{
+  "enum": [
+    "kWh",
+    "Wh",
+    "J"
+  ],
+  "default": "kWh",
+  "description": "Output unit of the charging energy; default kWh. Options: \"kWh\": kilowatt-hours; \"Wh\": watt-hours; \"J\": joules."
 }
 ```
 
@@ -11820,8 +11977,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "boolean",
-  "default": false,
-  "description": "Whether to generate a charging-energy calculation. Defaults to false; enabling it requires the appropriate roles and units to satisfy the contract."
+  "description": "Whether to compute charging energy (voltage × charging current integrated over time); when omitted, energy is computed if the voltage role is bound. When both calculations are false, only charging activity is detected."
 }
 ```
 
@@ -11830,8 +11986,18 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "boolean",
+  "default": true,
+  "description": "Whether to calculate the charge (Ah); default true."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.session_total`
+
+```json
+{
+  "type": "boolean",
   "default": false,
-  "description": "Whether to generate an electric-charge calculation. Defaults to false; calculation uses the explicit current direction and valid coverage."
+  "description": "Whether to also give the sum of energy and charge over all charging periods; default false. The totals include partial periods and appear in the aggregation table."
 }
 ```
 
@@ -11856,16 +12022,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "strict"
   ],
   "description": "Handling of insufficient valid coverage. A calculation inherits execution when omitted; presets check their own parameter contracts. Options: \"report\", report available partial results and coverage information; \"strict\", apply strict completeness requirements to partial results."
-}
-```
-
-### `analysis.schema.json: $.properties.presets.items.oneOf[0].properties.parameters.properties.minimum_duration`
-
-```json
-{
-  "type": "string",
-  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
-  "description": "Minimum continuous duration required to confirm a condition, including a unit. This is not sample validity or a maximum waiting time."
 }
 ```
 
@@ -11949,15 +12105,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
-### `analysis.schema.json: $.properties.presets.items.oneOf[1].properties.version`
-
-```json
-{
-  "const": "1",
-  "description": "Preset contract version. Optional, defaulting to the string \"1\". It controls a different object from the analysis file's integer config_version=4."
-}
-```
-
 ### `analysis.schema.json: $.properties.presets.items.oneOf[1].properties.role_bindings`
 
 ```json
@@ -11974,7 +12121,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
-  "description": "Boolean signal bound to the alarm role in the fault-context preset."
+  "description": "Name of the Boolean signal bound to the alarm role of the fault-context preset; alarm_condition can be written instead. Write only one of the two."
 }
 ```
 
@@ -12066,6 +12213,17 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.presets.items.oneOf[1].properties.parameters.properties.alarm_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "Alarm condition expression; each time it changes from false to true counts as one alarm, for example fault_level >= 2. Same syntax as rules.condition; it may reference only defined signals or derived names. When given, do not bind the alarm role."
+}
+```
+
 ### `analysis.schema.json: $.properties.presets.items.oneOf[1].properties.preset_type`
 
 ```json
@@ -12146,15 +12304,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
-### `analysis.schema.json: $.properties.presets.items.oneOf[2].properties.version`
-
-```json
-{
-  "const": "1",
-  "description": "Preset contract version. Optional, defaulting to the string \"1\". It controls a different object from the analysis file's integer config_version=4."
-}
-```
-
 ### `analysis.schema.json: $.properties.presets.items.oneOf[2].properties.role_bindings`
 
 ```json
@@ -12171,7 +12320,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
-  "description": "Signal name bound to the request role in the request/response preset."
+  "description": "Name of the signal bound to the request role of the command-response preset; request_condition can be written instead. Write only one of the two."
 }
 ```
 
@@ -12228,7 +12377,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
-  "description": "Declared signal bound to the response role. This is a preset signal binding, not a rule reference in sequences."
+  "description": "Declared signal name bound to the response role; this is a preset signal binding, not a rule reference in sequences. response_condition can be written instead. Write only one of the two."
 }
 ```
 
@@ -12333,6 +12482,28 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.presets.items.oneOf[2].properties.parameters.properties.request_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "Request condition expression; each time it changes from false to true counts as one request, for example gear_request == 3. Same syntax as rules.condition. When given, do not bind the request role."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[2].properties.parameters.properties.response_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "Response condition expression; each time it changes from false to true counts as one response, for example gear_request == 3. Same syntax as rules.condition. When given, do not bind the response role."
+}
+```
+
 ### `analysis.schema.json: $.properties.presets.items.oneOf[2].properties.preset_type`
 
 ```json
@@ -12411,15 +12582,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "yield"
   ],
   "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
-}
-```
-
-### `analysis.schema.json: $.properties.presets.items.oneOf[3].properties.version`
-
-```json
-{
-  "const": "1",
-  "description": "Preset contract version. Optional, defaulting to the string \"1\". It controls a different object from the analysis file's integer config_version=4."
 }
 ```
 
@@ -12552,6 +12714,19 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "string",
   "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
   "description": "How long the exit condition must remain true before exit, or the exit delay used when merging segments. Its meaning depends on the rule/window; a unit is required."
+}
+```
+
+### `analysis.schema.json: $.properties.presets.items.oneOf[3].properties.parameters.properties.direction`
+
+```json
+{
+  "enum": [
+    "above",
+    "below"
+  ],
+  "default": "above",
+  "description": "Alarm direction. above (default) alarms on high values: enter at or above enter_threshold and leave at or below exit_threshold, with enter_threshold greater than exit_threshold. below alarms on low values (undervoltage, low temperature and so on): enter at or below enter_threshold and leave at or above exit_threshold, with enter_threshold less than exit_threshold."
 }
 ```
 
@@ -12997,7 +13172,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
-### `analysis.schema.json: $.properties.message_calculations.items.properties.parameters.additionalProperties`
+### `analysis.schema.json: $.properties.message_calculations.items.properties.parameters.additionalProperties.oneOf[0]`
 
 ```json
 {
@@ -13006,11 +13181,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "value",
     "unit"
   ],
+  "description": "A fixed numeric parameter: value and unit.",
   "additionalProperties": false
 }
 ```
 
-### `analysis.schema.json: $.properties.message_calculations.items.properties.parameters.additionalProperties.properties.value`
+### `analysis.schema.json: $.properties.message_calculations.items.properties.parameters.additionalProperties.oneOf[0].properties.value`
 
 ```json
 {
@@ -13019,13 +13195,22 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
-### `analysis.schema.json: $.properties.message_calculations.items.properties.parameters.additionalProperties.properties.unit`
+### `analysis.schema.json: $.properties.message_calculations.items.properties.parameters.additionalProperties.oneOf[0].properties.unit`
 
 ```json
 {
   "type": "string",
   "pattern": "\\S",
   "description": "Unit of numeric values. Units are checked during expressions and conversion and are not inferred from field or file names."
+}
+```
+
+### `analysis.schema.json: $.properties.message_calculations.items.properties.parameters.additionalProperties.oneOf[1]`
+
+```json
+{
+  "const": "actual",
+  "description": "The string actual means the actual frame interval: each target message takes the actual seconds until the next target message, at most the validity period of the signals it uses; the excess is not counted and the result is marked partial. fast only; the expression must be linear in this parameter (for example power * frame_duration), and its unit is s. For time integrals by actual time in ordinary analysis, use operation integral in calculations."
 }
 ```
 
@@ -13072,8 +13257,8 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "integer",
   "minimum": 1,
-  "description": "Memory budget for the new analysis layer. Positive bytes, default 268435456. It is not an RSS limit for the entire Python process or legacy reader.",
-  "default": 268435456
+  "description": "Memory budget for the new analysis layer. Positive bytes, default 1073741824 (1 GiB). It is not an RSS limit for the entire Python process or legacy reader.",
+  "default": 1073741824
 }
 ```
 

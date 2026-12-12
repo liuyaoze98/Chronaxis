@@ -45,7 +45,7 @@ from ..sources.can_spec import CANSourceRef
 from ..sources.text_can_ref import CANTextSourceRef
 from .rows import ResultRow, row_table
 from .errors import ResultFormatError
-from .summary import SummaryCalculationRow, SUMMARY_FIELDS, summary_fields, SUMMARY_MODELS
+from .summary import SummaryCalculationRow, SUMMARY_FIELDS, summary_fields, SUMMARY_MODELS, COVERAGE_VERSIONS, row_layout
 ```
 
 </details>
@@ -78,7 +78,7 @@ ResultFormatError表示类型或深度不受支持。
 
 - `ResultFormatError`：结果行嵌套超过32层。
 
-源码：[`src/chronaxis/results/codec.py:35`](../../../src/chronaxis/results/codec.py#L35)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/codec.py:37`](../../../src/chronaxis/results/codec.py#L37)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_unpack"></a>
 ## `_unpack`
@@ -106,14 +106,9 @@ ResultFormatError/TypeError/ValueError为结构或模型校验错误。
 
 本函数直接报告的具体错误：
 
-- `ResultFormatError`：未知或多余结果类型标签。
-- `ResultFormatError`：结果行嵌套超过32层。
-- `ResultFormatError`：非有限结果必须使用诊断标签。
-- `ResultFormatError`：结果结构需要明确类型标签。
-- `ResultFormatError`：枚举底层值类型错误。
-- `ResultFormatError`：结果模型字段缺失或出现未知字段。
+- `ResultFormatError`：未知或多余结果类型标签。- `ResultFormatError`：结果行嵌套超过32层。- `ResultFormatError`：非有限结果必须使用诊断标签。- `ResultFormatError`：结果结构需要明确类型标签。- `ResultFormatError`：枚举底层值类型错误。- `ResultFormatError`：结果模型字段缺失或出现未知字段。
 
-源码：[`src/chronaxis/results/codec.py:75`](../../../src/chronaxis/results/codec.py#L75)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/codec.py:77`](../../../src/chronaxis/results/codec.py#L77)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_unique_object"></a>
 ## `_unique_object`
@@ -138,7 +133,7 @@ dict。
 
 ResultFormatError为重复字段。
 
-源码：[`src/chronaxis/results/codec.py:124`](../../../src/chronaxis/results/codec.py#L124)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/codec.py:126`](../../../src/chronaxis/results/codec.py#L126)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_reject_constant"></a>
 ## `_reject_constant`
@@ -163,7 +158,7 @@ _reject_constant(value)
 
 ResultFormatError始终抛出。
 
-源码：[`src/chronaxis/results/codec.py:151`](../../../src/chronaxis/results/codec.py#L151)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/codec.py:153`](../../../src/chronaxis/results/codec.py#L153)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-estimate_row_bytes"></a>
 ## `estimate_row_bytes`
@@ -190,7 +185,7 @@ ResultFormatError为未登记类型或过深结构；不测量全进程RSS。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/codec.py:160`](../../../src/chronaxis/results/codec.py#L160)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/codec.py:162`](../../../src/chronaxis/results/codec.py#L162)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_estimate"></a>
 ## `_estimate`
@@ -218,12 +213,11 @@ ResultFormatError为类型/深度不支持。
 
 本函数直接报告的具体错误：
 
-- `ResultFormatError`：不能估算未登记结果对象。
-- `ResultFormatError`：结果行嵌套超过32层。
+- `ResultFormatError`：不能估算未登记结果对象。- `ResultFormatError`：结果行嵌套超过32层。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/codec.py:173`](../../../src/chronaxis/results/codec.py#L173)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/codec.py:175`](../../../src/chronaxis/results/codec.py#L175)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-encode_row"></a>
 ## `encode_row`
@@ -251,12 +245,11 @@ ResultFormatError/ValueError为类型、大小或格式错误。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：max_bytes需正原生int。
-- `ResultFormatError`：结果行超过max_bytes。
+- `ValueError`：max_bytes需正原生int。- `ResultFormatError`：结果行超过max_bytes。
 
 返回类型：bytes。
 
-源码：[`src/chronaxis/results/codec.py:197`](../../../src/chronaxis/results/codec.py#L197)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/codec.py:199`](../../../src/chronaxis/results/codec.py#L199)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-decode_row"></a>
 ## `decode_row`
@@ -284,15 +277,8 @@ ResultFormatError为解析/版本/模型错误，ValueError为限额配置错误
 
 本函数直接报告的具体错误：
 
-- `ValueError`：max_bytes需正原生int。
-- `ResultFormatError`：结果行类型或字节限额错误。
-- `ResultFormatError`：结果行外层字段错误。
-- `ResultFormatError`：不支持的结果行版本。
-- `ResultFormatError`：v2/v3仅接受独立legacy结果根。
-- `ResultFormatError`：结果行版本与实际分桶事实不符。
-- `ResultFormatError`：v4仅接受直接legacy汇总根。
-- `ResultFormatError`：v5仅接受直接legacy汇总根。
+- `ValueError`：max_bytes需正原生int。- `ResultFormatError`：结果行类型或字节限额错误。- `ResultFormatError`：结果行外层字段错误。- `ResultFormatError`：不支持的结果行版本。- `ResultFormatError`：v2/v3仅接受独立legacy结果根。- `ResultFormatError`：结果行版本与实际分桶事实不符。- `ResultFormatError`：v4仅接受直接legacy汇总根。- `ResultFormatError`：v5仅接受直接legacy汇总根。
 
 返回类型：ResultRow。
 
-源码：[`src/chronaxis/results/codec.py:220`](../../../src/chronaxis/results/codec.py#L220)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/results/codec.py:222`](../../../src/chronaxis/results/codec.py#L222)（行号对应 Chronaxis 0.4.0 源码）。

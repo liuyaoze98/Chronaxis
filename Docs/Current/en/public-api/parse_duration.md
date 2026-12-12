@@ -21,4 +21,4 @@ Raises `TypeError` for non-text input; `ValueError` for missing units, invalid s
 
 ## Source locations
 
-- [`src/chronaxis/timebase/conversion.py:210`](../../../../src/chronaxis/timebase/conversion.py#L210) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/timebase/conversion.py:210`](../../../../src/chronaxis/timebase/conversion.py#L210) — line number in the Chronaxis 0.4.0 source.

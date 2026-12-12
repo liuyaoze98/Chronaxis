@@ -53,7 +53,7 @@ AnalysisResult.__init__(spool: ResultSpool, metadata: RunMetadata, table_format:
 
 #### Returns
 
-None; initializes the instance.
+Nothing. AnalysisRunner.run creates and returns the result object; you normally do not construct it yourself.
 
 #### Raises
 
@@ -79,7 +79,7 @@ None.
 
 #### Returns
 
-Small independent dict.
+A dictionary copy of the current run state: analysis status, run information, row counts of the result tables and resource use; it does not list the files written by write. Each call returns a new copy, and changing it does not affect the result object. It can still be called after the result is closed.
 
 #### Raises
 
@@ -105,7 +105,7 @@ None.
 
 #### Returns
 
-Closable iterator yielding SummaryEventRow. Close it in try/finally. The enclosing AnalysisResult supports with; the cursor itself does not.
+An iterator that yields events (SummaryEventRow) one row at a time without loading all rows into memory. If you stop before the end, call the iterator's close() to release it, for example in try/finally. The iterator itself cannot be used in a with statement; with manages the enclosing AnalysisResult.
 
 #### Raises
 
@@ -131,7 +131,7 @@ None.
 
 #### Returns
 
-Closable iterator yielding SummarySequenceRow. Close it in try/finally. The enclosing AnalysisResult supports with; the cursor itself does not.
+An iterator that yields request/response pairing results (SummarySequenceRow) one row at a time; it is empty when no sequences are configured. If you stop before the end, call the iterator's close() to release it, for example in try/finally. The iterator itself cannot be used in a with statement; with manages the enclosing AnalysisResult.
 
 #### Raises
 
@@ -157,7 +157,7 @@ None.
 
 #### Returns
 
-Closable iterator yielding SummarySegmentRow. Close it in try/finally. The enclosing AnalysisResult supports with; the cursor itself does not.
+An iterator that yields window segments (SummarySegmentRow) one row at a time; each row lists all events it belongs to. If you stop before the end, call the iterator's close() to release it, for example in try/finally. The iterator itself cannot be used in a with statement; with manages the enclosing AnalysisResult.
 
 #### Raises
 
@@ -183,7 +183,7 @@ None.
 
 #### Returns
 
-Closable iterator yielding SummaryCalculationRow. Applicable time calculations with minimum_coverage > 0 yield SummaryCoverageCalculationRow with coverage_status. Close the cursor in try/finally; the cursor does not support with.
+An iterator that yields calculation results (SummaryCalculationRow) one row at a time. For a time calculation with minimum_coverage greater than 0, its rows are SummaryCoverageCalculationRow, which adds coverage_status. If you stop before the end, call the iterator's close(); the iterator itself cannot be used in a with statement.
 
 #### Raises
 
@@ -206,7 +206,7 @@ No explicit arguments.
 
 #### Returns
 
-A closable iterator over one `SummaryAggregationRow` per produced group. An analysis without aggregations yields no rows. `aggregation_id`, `source_kind` and `source_id` identify the request. Pair `group_keys` with `group_values` to identify the group. Read `value` and `unit` together with `status`, `reason`, `quality`, `discovery_complete` and the candidate, inclusion and exclusion counts. If iteration ends early, close the cursor or its owning result. [Python example](../api-usage.md) · [Population and field definitions](../results.md#v4-aggregations)
+An iterator that yields result aggregations (SummaryAggregationRow), one row per group; it is empty when no aggregations are configured. If you stop before the end, close the iterator or the result object it belongs to.
 
 #### Raises
 
@@ -230,7 +230,7 @@ None.
 
 #### Returns
 
-Independent budgeted cursor yielding SummaryContributionRow.
+An iterator that yields per-message calculation contributions (SummaryContributionRow); skipped messages also get a row with the reason. These rows exist only when outputs.contributions is full and message_calculations are configured; otherwise the call raises ContributionsUnavailableError.
 
 #### Raises
 
@@ -256,7 +256,7 @@ None.
 
 #### Returns
 
-Budgeted cursor, empty when selection was not requested.
+An iterator that yields the samples chosen by select calculations (SummarySelectionRow); it is empty when no select calculation is configured.
 
 #### Raises
 
@@ -282,7 +282,7 @@ None.
 
 #### Returns
 
-Closable cursor yielding SummaryInputRow.
+An iterator that yields input trace records (SummaryInputRow); each row is one input record used by this analysis. They exist only when diagnostics.trace is set; otherwise the call raises AnalysisError. If you stop before the end, call the iterator's close() to release it.
 
 #### Raises
 
@@ -310,7 +310,7 @@ None.
 
 #### Returns
 
-bool. With no per-message metrics configured, the original empty-cursor behavior remains available by default.
+True means iter_contributions can read per-message contributions, that is, this run has message_calculations and outputs.contributions is full. False means these details were not produced and iter_contributions raises an error. The property can still be read after the result is closed.
 
 #### Raises
 
@@ -335,7 +335,7 @@ AnalysisResult.write(output_dir: str | Path) -> OutputManifest
 
 #### Returns
 
-OutputManifest after successful publication.
+The output manifest (OutputManifest) after writing completes: run ID, output directory, path of the run manifest file, the result files written and the row count of each table.
 
 #### Raises
 
@@ -343,7 +343,7 @@ ResultClosedError if closed or closing. AnalysisError for an unusable output dir
 
 #### Side effects
 
-Publishes timestamped files without overwriting previous files. On failure, retain_work determines whether temporary publication files are retained. Inspect the exception and run_manifest for diagnostics.
+Writes this run's result tables and run manifest into output_dir. All file names share one time suffix, and the run manifest is written last. Existing files in the directory are never overwritten. If writing fails, only this call's partly written files are removed; with diagnostics.retain_work the temporary files are kept for troubleshooting. If power is lost or the process is killed while writing, result files without a matching run manifest may remain; they do not mean that writing finished.
 
 Return type: [OutputManifest](OutputManifest.md#api-OutputManifest)。
 
@@ -365,7 +365,7 @@ None.
 
 #### Returns
 
-None. Repeated calls are allowed; retry any cleanup left incomplete after a failure.
+Nothing. It can be called repeatedly; if cleanup did not finish (for example, a file was still in use), calling close again later continues the cleanup.
 
 #### Raises
 
@@ -391,13 +391,13 @@ None.
 
 #### Returns
 
-Returns this same object; subsequent iteration and the with block use that object.
+The result object itself; the variable after as in a with statement is this object.
 
 #### Raises
 
 ResultClosedError if already closed.
 
-Return type: '[AnalysisResult](AnalysisResult.md#api-AnalysisResult)'。
+Return type: [AnalysisResult](AnalysisResult.md#api-AnalysisResult)。
 
 <a id="api-AnalysisResult-__exit__"></a>
 ### `AnalysisResult.__exit__`
@@ -418,7 +418,7 @@ AnalysisResult.__exit__(exc_type, exc_value, traceback)
 
 #### Returns
 
-False; exceptions continue to propagate to the caller.
+False: an exception raised inside the with block still reaches the caller and is not swallowed. Leaving the with block closes the result object.
 
 #### Raises
 
@@ -426,19 +426,19 @@ On a normal with exit, close failures propagate. If the block already raised an 
 
 ## Source locations
 
-- [`src/chronaxis/results/result.py:202`](../../../../src/chronaxis/results/result.py#L202) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:212`](../../../../src/chronaxis/results/result.py#L212) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:334`](../../../../src/chronaxis/results/result.py#L334) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:359`](../../../../src/chronaxis/results/result.py#L359) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:367`](../../../../src/chronaxis/results/result.py#L367) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:375`](../../../../src/chronaxis/results/result.py#L375) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:383`](../../../../src/chronaxis/results/result.py#L383) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:392`](../../../../src/chronaxis/results/result.py#L392) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:404`](../../../../src/chronaxis/results/result.py#L404) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:408`](../../../../src/chronaxis/results/result.py#L408) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:413`](../../../../src/chronaxis/results/result.py#L413) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:423`](../../../../src/chronaxis/results/result.py#L423) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:546`](../../../../src/chronaxis/results/result.py#L546) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:706`](../../../../src/chronaxis/results/result.py#L706) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:757`](../../../../src/chronaxis/results/result.py#L757) — line number in the Chronaxis 0.3.0 source.
-- [`src/chronaxis/results/result.py:765`](../../../../src/chronaxis/results/result.py#L765) — line number in the Chronaxis 0.3.0 source.
+- [`src/chronaxis/results/result.py:202`](../../../../src/chronaxis/results/result.py#L202) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:212`](../../../../src/chronaxis/results/result.py#L212) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:334`](../../../../src/chronaxis/results/result.py#L334) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:359`](../../../../src/chronaxis/results/result.py#L359) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:367`](../../../../src/chronaxis/results/result.py#L367) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:375`](../../../../src/chronaxis/results/result.py#L375) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:383`](../../../../src/chronaxis/results/result.py#L383) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:392`](../../../../src/chronaxis/results/result.py#L392) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:404`](../../../../src/chronaxis/results/result.py#L404) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:408`](../../../../src/chronaxis/results/result.py#L408) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:413`](../../../../src/chronaxis/results/result.py#L413) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:423`](../../../../src/chronaxis/results/result.py#L423) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:549`](../../../../src/chronaxis/results/result.py#L549) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:709`](../../../../src/chronaxis/results/result.py#L709) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:760`](../../../../src/chronaxis/results/result.py#L760) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:768`](../../../../src/chronaxis/results/result.py#L768) — line number in the Chronaxis 0.4.0 source.

@@ -292,8 +292,8 @@ class UnitRegistryTests(unittest.TestCase):
         返回: None；未列单位返回None，大小写不擅自纠正。
         异常: 未批准目录项被识别或大小写被猜测时断言失败。
         """
-        # km/h语法合法但原子未登记，与损坏语法的拒绝行为不同。
-        for text in ('mAh', 'kg', 'psi', 'degF', 'km/h', 'custom_unit', 'v', 'MV', 'ohm'):
+        # km/mi语法合法但原子未登记，与损坏语法的拒绝行为不同；v4.3起mAh、km/h已登记（FIX-RIGID-02/C1）。
+        for text in ('kg', 'psi', 'degF', 'km/mi', 'mi/h', 'custom_unit', 'v', 'MV', 'ohm'):
             with self.subTest(text=text):
                 self.assertIsNone(resolve_unit(text))
 

@@ -27,6 +27,7 @@
 |[`_SyntaxCompiler._name`](#api-_SyntaxCompiler-_name)|解析真实别名、消息参数或本计划派生，并拒绝环/未知名称。|
 |[`_SyntaxCompiler._context`](#api-_SyntaxCompiler-_context)|把纯数字/enum常量按另一侧明确类型及单位校验。|
 |[`_SyntaxCompiler._units`](#api-_SyntaxCompiler-_units)|按首版表推断单位，裸常量加减/比较采用对方单位。|
+|[`_SyntaxCompiler._state_literal`](#api-_SyntaxCompiler-_state_literal)|按取值表处理“信号 与 状态码/文字”的比较（FIX-STATE-01）。|
 |[`_SyntaxCompiler._binary`](#api-_SyntaxCompiler-_binary)|静态编译数值/比较，整数常量比较保留精确边界。|
 |[`_SyntaxCompiler.visit`](#api-_SyntaxCompiler-visit)|逐AST节点执行首版白名单，不递归放行未知语法。|
 |[`compile_expression`](#api-compile_expression)|检查表达式及全部派生声明，关联当前真实输入绑定。|
@@ -76,7 +77,7 @@ class DerivedDefinition
 |`expr`|str|是|无|白名单DSL文本，不是任意Python。|
 |`unit`|str &#124; None|否|None|缺省使用表达式已支持的单位关系。|
 
-源码：[`src/chronaxis/core/expression.py:57`](../../../src/chronaxis/core/expression.py#L57)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:57`](../../../src/chronaxis/core/expression.py#L57)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DerivedDefinition-__post_init__"></a>
 ### `DerivedDefinition.__post_init__`
@@ -104,7 +105,7 @@ TypeError/ValueError为标识符/空文本问题。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/expression.py:70`](../../../src/chronaxis/core/expression.py#L70)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:70`](../../../src/chronaxis/core/expression.py#L70)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-ExprNode"></a>
 ## `ExprNode`
@@ -135,13 +136,13 @@ class ExprNode
 |`labels`|tuple[str, ...]|否|()|enum逻辑域。|
 |`aliases`|tuple[str, ...]|否|()|本节点实际依赖的原信号别名元组；派生信号会展开到它依赖的原信号。没有信号依赖时为空元组。|
 |`constant`|bool|否|False|纯常量静态上下文标志。|
-|`allow_float_literal`|bool|否|False|编译器已检查是否可以让浮点字面量参与当前运算。True表示可以，False表示不能走这条转换路径；普通用户不通过修改此字段放宽类型检查。|
+|`allow_float_literal`|bool|否|False|编译器是否允许本节点的整数与float64两侧混用。True表示两侧类型不同且一侧是float64（字面量、单位换算结果或普通信号均可），数值核按float64计算并先检查整数能否精确表示；False表示两侧类型相同或不允许混用。字段名沿用；普通用户不通过修改此字段放宽类型检查。|
 |`conversion_promoted`|bool|否|False|编译时类型提升依据，不影响最终数值节点等价。|
 |`unit_explicit`|bool|否|False|编译时目标尺度；运行身份由实际转换节点确定。|
 |`typed_constant`|bool|否|False|带单位纯常量只适配dtype，不继承别的单位。|
 |`host_function`|FunctionSpec &#124; None|否|None|宿主逐点调用编译出的函数契约，保存输出规范、回调及实现身份。普通表达式节点省略。|
 
-源码：[`src/chronaxis/core/expression.py:87`](../../../src/chronaxis/core/expression.py#L87)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:87`](../../../src/chronaxis/core/expression.py#L87)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CompiledExpression"></a>
 ## `CompiledExpression`
@@ -168,7 +169,7 @@ class CompiledExpression
 |`normalized_ast`|str|是|无|不含位置的AST规范结构。|
 |`identity`|str|是|无|完整执行身份SHA。|
 
-源码：[`src/chronaxis/core/expression.py:115`](../../../src/chronaxis/core/expression.py#L115)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:115`](../../../src/chronaxis/core/expression.py#L115)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-StaticExpression"></a>
 ## `StaticExpression`
@@ -190,7 +191,7 @@ class StaticExpression
 |`normalized_ast`|str|是|无|规范语法，仅供静态身份。|
 |`identity`|str|是|无|独立静态版本前缀的SHA。|
 
-源码：[`src/chronaxis/core/expression.py:133`](../../../src/chronaxis/core/expression.py#L133)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:133`](../../../src/chronaxis/core/expression.py#L133)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-contains_host_call"></a>
 ## `contains_host_call`
@@ -215,7 +216,7 @@ bool。
 
 内部不合法树传播属性错误。
 
-源码：[`src/chronaxis/core/expression.py:148`](../../../src/chronaxis/core/expression.py#L148)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:148`](../../../src/chronaxis/core/expression.py#L148)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_node"></a>
 ## `_node`
@@ -246,7 +247,7 @@ _node(operator, dtype, unit, args=(), **kwargs) -> ExprNode
 
 返回类型：[ExprNode](chronaxis.core.expression.md#api-ExprNode)。
 
-源码：[`src/chronaxis/core/expression.py:164`](../../../src/chronaxis/core/expression.py#L164)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:164`](../../../src/chronaxis/core/expression.py#L164)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler"></a>
 ## `_SyntaxCompiler`
@@ -264,7 +265,7 @@ _SyntaxCompiler(bindings, derived)
 ```
 
 
-源码：[`src/chronaxis/core/expression.py:182`](../../../src/chronaxis/core/expression.py#L182)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:182`](../../../src/chronaxis/core/expression.py#L182)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-__init__"></a>
 ### `_SyntaxCompiler.__init__`
@@ -292,10 +293,9 @@ TypeError/ValueError为类型/缺项/重复/名称空间不一致。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：解析需要带有明确类型的真实/声明绑定及tuple DerivedDefinition。
-- `ValueError`：derived声明与bindings名称不一致或重复。
+- `TypeError`：解析需要带有明确类型的真实/声明绑定及tuple DerivedDefinition。- `ValueError`：derived声明与bindings名称不一致或重复。
 
-源码：[`src/chronaxis/core/expression.py:192`](../../../src/chronaxis/core/expression.py#L192)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:192`](../../../src/chronaxis/core/expression.py#L192)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-_error"></a>
 ### `_SyntaxCompiler._error`
@@ -321,7 +321,7 @@ _SyntaxCompiler._error(node, message)
 
 ValueError定位行/列，不自动点号改名。
 
-源码：[`src/chronaxis/core/expression.py:224`](../../../src/chronaxis/core/expression.py#L224)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:224`](../../../src/chronaxis/core/expression.py#L224)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-parse"></a>
 ### `_SyntaxCompiler.parse`
@@ -347,7 +347,7 @@ _SyntaxCompiler.parse(text, unit=None)
 
 ValueError为语法/白名单/类型/单位/环；不吞I/O异常。
 
-源码：[`src/chronaxis/core/expression.py:234`](../../../src/chronaxis/core/expression.py#L234)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:234`](../../../src/chronaxis/core/expression.py#L234)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-_final_unit"></a>
 ### `_SyntaxCompiler._final_unit`
@@ -374,7 +374,7 @@ _SyntaxCompiler._final_unit(root, unit, node)
 
 ValueError为结果与声明单位不一致。
 
-源码：[`src/chronaxis/core/expression.py:269`](../../../src/chronaxis/core/expression.py#L269)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:269`](../../../src/chronaxis/core/expression.py#L269)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-_name"></a>
 ### `_SyntaxCompiler._name`
@@ -399,7 +399,7 @@ _SyntaxCompiler._name(node)
 
 ValueError为未知别名/环/派生表达式错误。
 
-源码：[`src/chronaxis/core/expression.py:281`](../../../src/chronaxis/core/expression.py#L281)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:281`](../../../src/chronaxis/core/expression.py#L281)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-_context"></a>
 ### `_SyntaxCompiler._context`
@@ -427,7 +427,7 @@ _SyntaxCompiler._context(literal, other, node, *, arithmetic)
 
 ValueError为字面量类型/定宽/枚举域冲突。
 
-源码：[`src/chronaxis/core/expression.py:326`](../../../src/chronaxis/core/expression.py#L326)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:326`](../../../src/chronaxis/core/expression.py#L326)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-_units"></a>
 ### `_SyntaxCompiler._units`
@@ -456,7 +456,35 @@ _SyntaxCompiler._units(operator, left, right, node, declared_unit=None)
 
 ValueError为未转换单位或未支持组合。
 
-源码：[`src/chronaxis/core/expression.py:375`](../../../src/chronaxis/core/expression.py#L375)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:376`](../../../src/chronaxis/core/expression.py#L376)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-_SyntaxCompiler-_state_literal"></a>
+### `_SyntaxCompiler._state_literal`
+
+按取值表处理“信号 与 状态码/文字”的比较（FIX-STATE-01）。
+
+```python
+_SyntaxCompiler._state_literal(operator, left, right, node)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`operator`|str|是|无|位置或关键字。编译器归一化的运算名，如eq、ne、lt；只有eq、ne按取值表改写，其余在信号有取值表且写了文字时报错。|
+|`left`|[ExprNode](chronaxis.core.expression.md#api-ExprNode)|是|无|位置或关键字。已经静态检查的左操作数；可能是计划信号，也可能是字面量。|
+|`right`|[ExprNode](chronaxis.core.expression.md#api-ExprNode)|是|无|位置或关键字。已经静态检查的右操作数；可能是计划信号，也可能是字面量。|
+|`node`|ast.AST|是|无|位置或关键字。原表达式的语法位置，报错时指出行列。|
+
+#### 返回说明
+
+需要替换时返回改写后的比较节点；不需要时返回None，由原规则继续检查。
+
+#### 异常说明
+
+ValueError（经_error定位）为文字不在取值表、码不在取值表、对应码全部无效、枚举码共用文字，或状态文字用于==、!=以外的比较。规则：数值信号写文字时换成该文字对应的解码值，多个码时==取“或”、!=取“且”；枚举信号写整数码时换成对应文字；枚举信号写文字时只做逐字核对（含近似提示）。
+
+源码：[`src/chronaxis/core/expression.py:414`](../../../src/chronaxis/core/expression.py#L414)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-_binary"></a>
 ### `_SyntaxCompiler._binary`
@@ -485,7 +513,7 @@ _SyntaxCompiler._binary(operator, left, right, node, declared_unit=None)
 
 ValueError为单位/类型/常量配置错误。
 
-源码：[`src/chronaxis/core/expression.py:413`](../../../src/chronaxis/core/expression.py#L413)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:460`](../../../src/chronaxis/core/expression.py#L460)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_SyntaxCompiler-visit"></a>
 ### `_SyntaxCompiler.visit`
@@ -511,7 +539,7 @@ _SyntaxCompiler.visit(node, declared_unit=None)
 
 ValueError定位未注册语法/函数/类型/单位。
 
-源码：[`src/chronaxis/core/expression.py:475`](../../../src/chronaxis/core/expression.py#L475)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:520`](../../../src/chronaxis/core/expression.py#L520)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-compile_expression"></a>
 ## `compile_expression`
@@ -539,8 +567,7 @@ CompiledExpression，保存表达式树、实际依赖别名和完整绑定身�
 
 ### 异常说明
 
-TypeError、ValueError: 输入结构、语法、名称、类型、单位、循环依赖
-    或多来源同步依据不满足要求。
+TypeError、ValueError: 输入结构、语法、名称、类型、单位、循环依赖或多来源同步依据不满足要求。
 
 本函数直接报告的具体错误：
 
@@ -548,12 +575,11 @@ TypeError、ValueError: 输入结构、语法、名称、类型、单位、循�
 
 ### 流程说明
 
-每次新建编译状态，先检查所有派生声明，再编译根表达式与同步依赖。
-    此时不计算数值，也不读取日志或加载DBC；数值精度失败由求值器报告。
+每次新建编译状态，先检查所有派生声明，再编译根表达式与同步依赖。此时不计算数值，也不读取日志或加载DBC；数值精度失败由求值器报告。
 
 返回类型：[CompiledExpression](chronaxis.core.expression.md#api-CompiledExpression)。
 
-源码：[`src/chronaxis/core/expression.py:606`](../../../src/chronaxis/core/expression.py#L606)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:652`](../../../src/chronaxis/core/expression.py#L652)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-validate_expression"></a>
 ## `validate_expression`
@@ -577,8 +603,7 @@ validate_expression(text: str, bindings: DeclarationBindings | MessageDeclaratio
 
 ### 返回说明
 
-StaticExpression，说明名称、语法、类型、单位和同步声明已检查。
-    该类型不能交给数值解释器执行，也不证明实际字段或数据内容已核实。
+StaticExpression，说明名称、语法、类型、单位和同步声明已检查。该类型不能交给数值解释器执行，也不证明实际字段或数据内容已核实。
 
 ### 异常说明
 
@@ -594,7 +619,7 @@ TypeError、ValueError: 声明结构、语法、名称、单位、循环依赖�
 
 返回类型：[StaticExpression](chronaxis.core.expression.md#api-StaticExpression)。
 
-源码：[`src/chronaxis/core/expression.py:643`](../../../src/chronaxis/core/expression.py#L643)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:689`](../../../src/chronaxis/core/expression.py#L689)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_create_compiler"></a>
 ## `_create_compiler`
@@ -622,7 +647,7 @@ _create_compiler(bindings, derived, *, config_version=None, extensions=None)
 
 TypeError/ValueError为版本类型、冲突或尚未支持的扩展对象。
 
-源码：[`src/chronaxis/core/expression.py:678`](../../../src/chronaxis/core/expression.py#L678)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:724`](../../../src/chronaxis/core/expression.py#L724)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-expression_identity"></a>
 ## `expression_identity`
@@ -652,4 +677,4 @@ SHA256文本，包含当前单位和函数规则版本。
 
 内部类型错误直接传播，不读取文件。
 
-源码：[`src/chronaxis/core/expression.py:704`](../../../src/chronaxis/core/expression.py#L704)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/core/expression.py:750`](../../../src/chronaxis/core/expression.py#L750)（行号对应 Chronaxis 0.4.0 源码）。

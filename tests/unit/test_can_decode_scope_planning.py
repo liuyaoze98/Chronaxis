@@ -155,12 +155,14 @@ class CANDecodeScopePlanningTests(unittest.TestCase):
             spec = plan.sources[0].config
             positional = LegacyCANSpec(spec.name, spec.path, spec.dbc_path, spec.channel,
                 spec.timebase, spec.unit, spec.offset_ns, spec.legacy_profile)
-            self.assertEqual(positional, spec)
+            # 配置省略file_merge时为auto（FIX-RIGID-01/B）；直接构造的内部对象默认仍为concatenate。
+            self.assertEqual(replace(positional, file_merge='auto'), spec)
             self.assertEqual(spec.decode_scope, 'requested')
             self.assertEqual(tuple(item.name for item in fields(LegacyCANSpec)[8:10]),
                 ('decode_scope', 'input_check'))
             self.assertEqual(tuple(item.name for item in fields(LegacyCANSpec)[10:12]),('paths','decode_policy'))
-            self.assertEqual(spec.file_merge, 'concatenate')
+            # FIX-RIGID-01/B：默认auto，运行开始时按文件头决定。
+            self.assertEqual(spec.file_merge, 'auto')
             self.assertTrue(validate_analysis_plan(plan).valid)
         # 身份记录实际配置；默认策略不暗中补入raw。这里独立重建规范化公式。
         old_source = deepcopy(config['sources'][0])

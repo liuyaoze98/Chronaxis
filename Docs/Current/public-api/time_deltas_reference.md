@@ -25,12 +25,13 @@ time_deltas_reference(times: Sequence[int]) -> tuple[int, ...]
 
 ### 返回说明
 
-tuple[int,...]: 长度max(N-1,0)的非负int64跨度。
+相邻两个时间之差组成的元组（整数纳秒，都不小于0），长度比输入少1；输入少于两个时返回空元组。
 
 ### 异常说明
 
 TypeError/ValueError: 非整数或来源内时间回退。
-    TimeOverflowError: 输入或跨度超界，即使两端各自合法。
+
+TimeOverflowError: 输入或跨度超界，即使两端各自合法。
 
 本函数直接报告的具体错误：
 
@@ -38,8 +39,8 @@ TypeError/ValueError: 非整数或来源内时间回退。
 
 ### 副作用说明
 
-无；Python整数参考不调用NumPy内核，也不排序或去重。
+无。不修改输入，不排序或去重，也不调用NumPy实现。
 
 返回类型：tuple[int, ...]。
 
-源码：[`src/chronaxis/timebase/conversion.py:344`](../../../src/chronaxis/timebase/conversion.py#L344)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:344`](../../../src/chronaxis/timebase/conversion.py#L344)（行号对应 Chronaxis 0.4.0 源码）。

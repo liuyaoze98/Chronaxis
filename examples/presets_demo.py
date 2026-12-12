@@ -63,11 +63,12 @@ def run_example(converted=False, backend='reference', batch_rows=1):
     bindings = build_bindings(converted)
     mode, current, voltage, alarm = bindings.signals
     # 只提供本例工程值，预设不内置阈值或决定实际设备合格。
-    charge = build_preset(PresetSpec('charge', 'charge_session', '1',
+    # 能量单位写明Wh，便于与逐秒手算对照；省略时默认kWh。
+    charge = build_preset(PresetSpec('charge', 'charge_session',
              {'mode': mode.name, 'current': current.name, 'voltage': voltage.name},
-             {'mode_value': 1, 'current_min': 5, 'minimum_duration': '1s', 'compute_energy': True,
-              'compute_charge': True, 'minimum_coverage': .95}), bindings.signals)
-    fault = build_preset(PresetSpec('fault', 'fault_context', '1', {'alarm': alarm.name},
+             {'mode_value': 1, 'current_min': 5, 'minimum_duration': '1s', 'energy_unit': 'Wh',
+              'minimum_coverage': .95}), bindings.signals)
+    fault = build_preset(PresetSpec('fault', 'fault_context', {'alarm': alarm.name},
                                    {'pre': '1s', 'post': '2s'}), bindings.signals)
     bindings = SignalBindings(bindings.session, bindings.signals, tuple(item.name for item in charge.derived))
     detector = detect_memory_reference if backend == 'reference' else detect_memory_numpy

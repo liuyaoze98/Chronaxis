@@ -89,10 +89,10 @@ class RunBindingMetadataTests(unittest.TestCase):
         config = dict(config_version=4,
             dataset=dict(name='binding_demo', entity='synthetic_device', session='binding_session',
                 domain=dict(start='0s', end='4s')), sources=[source], signals=signals,
-            presets=[dict(name='charging', preset_type='charge_session', version='1', role_bindings=role_bindings,
+            presets=[dict(name='charging', preset_type='charge_session', role_bindings=role_bindings,
                 parameters=dict(mode_value=1, current_min=5, minimum_duration='1s', compute_energy=True,
-                    compute_charge=True, minimum_coverage=.95)),
-                dict(name='fault', preset_type='fault_context', version='1',
+                    compute_charge=True, minimum_coverage=.95, energy_unit='Wh')),
+                dict(name='fault', preset_type='fault_context',
                     role_bindings={} if semantics else {'alarm': 'alarm'}, parameters=dict(pre='1s', post='2s'))],
             execution=dict(backend=backend, batch_rows=2, result_buffer_rows=1, memory_budget_bytes=256*1024**2),
             outputs=dict(tables='csv' if backend == 'reference' else 'jsonl', manifest='json'),
@@ -208,7 +208,10 @@ class RunBindingMetadataTests(unittest.TestCase):
                                 rows = tuple(csv.DictReader(handle))
                             self.assertEqual(len(rows),len(expected_rows))
                             for actual,expected_row in zip(rows,expected_rows):
-                                expected_fields=asdict(expected_row)
+                                # 有效覆盖率只在部分有效行出现（FIX-RIGID-02/A1）：行对象的None与表中空单元格都表示没有。
+                                expected_fields={key:value for key,value in asdict(expected_row).items()
+                                                 if key!='coverage' or value is not None}
+                                actual={key:value for key,value in actual.items() if key!='coverage' or value!=''}
                                 self.assertEqual(set(actual),set(expected_fields))
                                 for key,value in expected_fields.items():
                                     if isinstance(value,tuple):
@@ -336,7 +339,7 @@ class RunBindingMetadataTests(unittest.TestCase):
         state = SignalDefinition('state', 'typed_source', 'raw.state', D.ENUM, '1', 8_000_000_000,
             choices=((0, 'idle'), (1, 'active')), invalid_values=(None,))
         role = PresetRoleMetadata('current', 'current', 'explicit', '1')
-        preset = PresetBindingMetadata('charging', 'charge_session', '1', (role,))
+        preset = PresetBindingMetadata('charging', 'charge_session', (role,))
         detailed = replace(metadata, signal_bindings=(reverse, state), preset_bindings=(preset,), detailed_diagnostics=True)
         run = json.loads(json.dumps(current_fixture(detailed.to_dict()), ensure_ascii=False, allow_nan=False))
         actual = run['signal_bindings'][0]
@@ -360,7 +363,7 @@ class RunBindingMetadataTests(unittest.TestCase):
         with self.assertRaises((TypeError, ValueError)):
             replace(metadata, signal_bindings=[reverse])
         with self.assertRaises((TypeError, ValueError)):
-            PresetBindingMetadata('charging', 'charge_session', '1', [role])
+            PresetBindingMetadata('charging', 'charge_session', [role])
 
     def test_large_binding_metadata_reserves_before_json_copy_and_closes_owned_spool(self):
         """真实预算先拒大绑定树，to_dict未运行且失败owner清空自有费用。参数: 无。返回: None。异常: 先分配JSON或漏账。"""

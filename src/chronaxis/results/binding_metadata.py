@@ -35,18 +35,16 @@ class PresetRoleMetadata:
 
 @dataclass(frozen=True)
 class PresetBindingMetadata:
-    """按原计划顺序保存一个预设的版本和全部角色，角色不可重复。"""
+    """按原计划顺序保存一个预设的种类和全部角色，角色不可重复；预设没有版本（PRESET-ONE-01）。"""
 
     preset_id: str  # 原预设ID。
     preset_type: str  # 原预设种类，不从名称推断领域事实。
-    version: str  # 原预设版本，与角色契约版本独立。
     roles: tuple[PresetRoleMetadata, ...]  # 有限冻结记录，不含输入行。
 
     def __post_init__(self):
         """核快照及角色唯一性。参数: 无。返回: None。异常: 类型、空身份或重复角色。"""
         require_identifier(self.preset_id, 'preset_binding.preset_id')
         require_text(self.preset_type, 'preset_binding.preset_type')
-        require_text(self.version, 'preset_binding.version')
         if type(self.roles) is not tuple or any(type(role) is not PresetRoleMetadata for role in self.roles):
             raise TypeError('预设清单角色需冻结PresetRoleMetadata tuple')
         # 模型只检查内部结构；运行层另证别名和定义属于本次实际输入。

@@ -39,7 +39,7 @@ NS = 10**9
 def config():
     """给出85→77→75的显式预设。参数: 无。返回: 独立配置dict。异常: 读样例错误。"""
     raw = json.loads((ROOT / 'examples/stability_plan.json').read_text(encoding='utf-8'))
-    raw.update(rules=[], windows=[], calculations=[], presets=[dict(name='hot', preset_type='threshold_excursion', version='1',
+    raw.update(rules=[], windows=[], calculations=[], presets=[dict(name='hot', preset_type='threshold_excursion', 
         role_bindings=dict(signal='temperature'), parameters=dict(unit='degC', enter_threshold=80, exit_threshold=75))])
     return raw
 
@@ -174,7 +174,7 @@ class ThresholdPresetTests(unittest.TestCase):
         source['rows']=[dict(time=f'{t}s',values=dict(value=10)) for t in (2,5)]
         raw['sources'].append(source)
         raw['signals'].append(dict(name='value',source='remote',field='value',dtype='float64',unit='V',valid_for='20s'))
-        raw['presets'].append(dict(name='voltage_high',preset_type='threshold_excursion',version='1',
+        raw['presets'].append(dict(name='voltage_high',preset_type='threshold_excursion',
             role_bindings=dict(signal='value'),parameters=dict(unit='V',enter_threshold=5,exit_threshold=3)))
         for backend in ('reference','numpy'):
             raw['execution']['backend']=backend

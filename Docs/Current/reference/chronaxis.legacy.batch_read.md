@@ -69,7 +69,7 @@ LegacyCANBatchRead(request, budget, *, frame_ids=None, batch_rows=MAX_BATCH_ROWS
 继承关系：[LegacyCANProcessRead](chronaxis.legacy.process_read.md#api-LegacyCANProcessRead)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/legacy/batch_read.py:27`](../../../src/chronaxis/legacy/batch_read.py#L27)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:27`](../../../src/chronaxis/legacy/batch_read.py#L27)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-__init__"></a>
 ### `LegacyCANBatchRead.__init__`
@@ -110,20 +110,9 @@ LegacyCANBatchRead.__init__(request, budget, *, frame_ids=None, batch_rows=MAX_B
 
 本函数直接报告的具体错误：
 
-- `TypeError`：CAN批次预取开关必须是bool。
-- `ValueError`：批次需要1至4096条原帧上限。
-- `ValueError`：消费批次的后续工作余量必须是非负整数。
-- `ValueError`：解码后保留ID必须是无重复29位整数tuple或None。
-- `ValueError`：CAN解码范围需要all或requested。
-- `ValueError`：CAN输入检查需要auto/full。
-- `ValueError`：CAN时间范围需要source/selected/none。
-- `ValueError`：完整检查必须保留全来源时间。
-- `ValueError`：自动按需检查需要固定requested解码范围。
-- `ValueError`：全解码模式不能另设固定解码ID。
-- `ValueError`：按需解码ID必须是无重复29位整数tuple。
-- `ValueError`：所需字段的报文ID必须属于固定解码集合。
+- `TypeError`：CAN批次预取开关必须是bool。- `ValueError`：批次需要1至4096条原帧上限。- `ValueError`：消费批次的后续工作余量必须是非负整数。- `ValueError`：解码后保留ID必须是无重复29位整数tuple或None。- `ValueError`：CAN解码范围需要all或requested。- `ValueError`：CAN输入检查需要auto/full。- `ValueError`：CAN时间范围需要source/selected/none。- `ValueError`：完整检查必须保留全来源时间。- `ValueError`：自动按需检查需要固定requested解码范围。- `ValueError`：全解码模式不能另设固定解码ID。- `ValueError`：按需解码ID必须是无重复29位整数tuple。- `ValueError`：所需字段的报文ID必须属于固定解码集合。
 
-源码：[`src/chronaxis/legacy/batch_read.py:36`](../../../src/chronaxis/legacy/batch_read.py#L36)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:36`](../../../src/chronaxis/legacy/batch_read.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-_check_ready"></a>
 ### `LegacyCANBatchRead._check_ready`
@@ -146,11 +135,9 @@ LegacyCANBatchRead._check_ready(packet)
 
 #### 异常说明
 
-SourceReadError。
-ID先逐项核原生int再比较tuple，拒绝bool/int混同、缺项、额外字段或顺序改变；
-显式测试worker也必须确认同策略，不能用旧v1/v2应答冒充字段已裁剪。
+SourceReadError。ID先逐项核原生int再比较tuple，拒绝bool/int混同、缺项、额外字段或顺序改变；显式测试worker也必须确认同策略，不能用旧v1/v2应答冒充字段已裁剪。
 
-源码：[`src/chronaxis/legacy/batch_read.py:149`](../../../src/chronaxis/legacy/batch_read.py#L149)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:149`](../../../src/chronaxis/legacy/batch_read.py#L149)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-_check_ready_metadata"></a>
 ### `LegacyCANBatchRead._check_ready_metadata`
@@ -175,7 +162,7 @@ None。
 
 原字段、周期或依赖校验错误。
 
-源码：[`src/chronaxis/legacy/batch_read.py:208`](../../../src/chronaxis/legacy/batch_read.py#L208)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:208`](../../../src/chronaxis/legacy/batch_read.py#L208)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-counters"></a>
 ### `LegacyCANBatchRead.counters`
@@ -205,10 +192,9 @@ LegacyCANBatchRead.counters
 
 #### 边界说明
 
-items计全部原帧；accepted为接收校验完成，
-returned为已交付，records_returned计已交付的保留记录，预取失败不会虚增交付数。
+items计全部原帧；accepted为接收校验完成，returned为已交付，records_returned计已交付的保留记录，预取失败不会虚增交付数。
 
-源码：[`src/chronaxis/legacy/batch_read.py:216`](../../../src/chronaxis/legacy/batch_read.py#L216)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:216`](../../../src/chronaxis/legacy/batch_read.py#L216)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-full_check_count"></a>
 ### `LegacyCANBatchRead.full_check_count`
@@ -236,7 +222,7 @@ LegacyCANBatchRead.full_check_count
 
 无。此属性不把完整检查默认模式中的原帧数误作按需回退数量。
 
-源码：[`src/chronaxis/legacy/batch_read.py:228`](../../../src/chronaxis/legacy/batch_read.py#L228)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:228`](../../../src/chronaxis/legacy/batch_read.py#L228)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-_receive_reply"></a>
 ### `LegacyCANBatchRead._receive_reply`
@@ -260,11 +246,9 @@ LegacyCANBatchRead._receive_reply()
 
 #### 异常说明
 
-原管道/格式/取消错误。
-内部观察者仅在整包严格解码成功后调用一次；只借用本槽中的payload与batch，
-不改变所有权。回调失败沿next的同一read清理，不交付或再次处理该批。
+原管道/格式/取消错误。内部观察者仅在整包严格解码成功后调用一次；只借用本槽中的payload与batch，不改变所有权。回调失败沿next的同一read清理，不交付或再次处理该批。
 
-源码：[`src/chronaxis/legacy/batch_read.py:236`](../../../src/chronaxis/legacy/batch_read.py#L236)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:236`](../../../src/chronaxis/legacy/batch_read.py#L236)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-__next__"></a>
 ### `LegacyCANBatchRead.__next__`
@@ -292,12 +276,9 @@ LegacyDecodedBatch，借至下次next或close。
 
 本函数直接报告的具体错误：
 
-- `SourceReadError`：旧CAN批次发EOF但没有正常退出。
-- `SourceReadError`：批次许可未得到对应批次回应。
-- `SourceReadError`：预取许可与实际已消费位置不符。
-- `BudgetExceededError`：CAN批次预算不足以保留一条最大记录及两端工作空间。
+- `SourceReadError`：旧CAN批次发EOF但没有正常退出。- `SourceReadError`：批次许可未得到对应批次回应。- `SourceReadError`：预取许可与实际已消费位置不符。- `BudgetExceededError`：CAN批次预算不足以保留一条最大记录及两端工作空间。
 
-源码：[`src/chronaxis/legacy/batch_read.py:278`](../../../src/chronaxis/legacy/batch_read.py#L278)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:278`](../../../src/chronaxis/legacy/batch_read.py#L278)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-_new_packet"></a>
 ### `LegacyCANBatchRead._new_packet`
@@ -322,7 +303,7 @@ LegacyCANBatchRead._new_packet(byte_limit)
 
 原分配错误。
 
-源码：[`src/chronaxis/legacy/batch_read.py:341`](../../../src/chronaxis/legacy/batch_read.py#L341)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:341`](../../../src/chronaxis/legacy/batch_read.py#L341)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-_set_prefetch_headroom"></a>
 ### `LegacyCANBatchRead._set_prefetch_headroom`
@@ -349,14 +330,13 @@ TypeError/ValueError为非法余量；关闭后拒绝更新。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：预取额外消费余量必须是原生int。
-- `ValueError`：预取额外消费余量不能为负数。
+- `TypeError`：预取额外消费余量必须是原生int。- `ValueError`：预取额外消费余量不能为负数。
 
 #### 边界说明
 
 本线程直接设置有限整数，没有后台预算回调；不足时只停预取。
 
-源码：[`src/chronaxis/legacy/batch_read.py:350`](../../../src/chronaxis/legacy/batch_read.py#L350)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:350`](../../../src/chronaxis/legacy/batch_read.py#L350)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-_available_limit"></a>
 ### `LegacyCANBatchRead._available_limit`
@@ -381,7 +361,7 @@ LegacyCANBatchRead._available_limit(*, additional_headroom=0)
 
 原账本读取错误；这里只看余额，不取得额外空间。
 
-源码：[`src/chronaxis/legacy/batch_read.py:364`](../../../src/chronaxis/legacy/batch_read.py#L364)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:364`](../../../src/chronaxis/legacy/batch_read.py#L364)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-_try_prefetch"></a>
 ### `LegacyCANBatchRead._try_prefetch`
@@ -415,7 +395,7 @@ LegacyCANBatchRead._try_prefetch()
 
 EOF不再发许可；至多一个在途批，消费余量不用于预付。
 
-源码：[`src/chronaxis/legacy/batch_read.py:375`](../../../src/chronaxis/legacy/batch_read.py#L375)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:375`](../../../src/chronaxis/legacy/batch_read.py#L375)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-LegacyCANBatchRead-_release_closed_state"></a>
 ### `LegacyCANBatchRead._release_closed_state`
@@ -441,4 +421,4 @@ LegacyCANBatchRead._release_closed_state()
 
 原退费错误；同一close可从实际剩余槽恢复。
 
-源码：[`src/chronaxis/legacy/batch_read.py:396`](../../../src/chronaxis/legacy/batch_read.py#L396)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/batch_read.py:396`](../../../src/chronaxis/legacy/batch_read.py#L396)（行号对应 Chronaxis 0.4.0 源码）。

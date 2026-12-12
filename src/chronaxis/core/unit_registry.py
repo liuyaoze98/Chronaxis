@@ -14,7 +14,7 @@ import re
 from types import MappingProxyType
 
 
-REGISTRY_VERSION = "chronaxis-units-v4.2"
+REGISTRY_VERSION = "chronaxis-units-v4.3"  # v4.3（FIX-RIGID-02/C1）补登记车用常用单位，已有单位的含义不变。
 KIND_BASES = ("V", "A", "s", "N", "m", "K", "delta_K", "rad")
 # 各量种在质量、长度、时间、电流、温度五个物理维度上的指数。
 _PHYSICAL_BASES = (
@@ -428,11 +428,24 @@ def _build_atoms() -> dict[str, Unit]:
         ("mOhm", "Ohm", Fraction(1, 1000)), ("kOhm", "Ohm", Fraction(1000)),
         ("MOhm", "Ohm", Fraction(1000000)), ("kPa", "Pa", Fraction(1000)),
         ("bar", "Pa", Fraction(100000)),
+        # v4.3补登记车用常用单位（FIX-RIGID-02/C1）：长度、时间、电荷、能量、功率、电压、压强与力。
+        # km/h、km/h*s等组合仍按下方解析器的乘除幂语法推导，不逐个登记组合写法。
+        ("km", "m", Fraction(1000)), ("cm", "m", Fraction(1, 100)), ("mm", "m", Fraction(1, 1000)),
+        ("min", "s", Fraction(60)), ("h", "s", Fraction(3600)),
+        ("mAh", "Ah", Fraction(1, 1000)), ("kJ", "J", Fraction(1000)), ("MJ", "J", Fraction(1000000)),
+        ("MWh", "J", Fraction(3600000000)), ("mW", "W", Fraction(1, 1000)), ("MW", "W", Fraction(1000000)),
+        ("kV", "V", Fraction(1000)), ("kA", "A", Fraction(1000)), ("MPa", "Pa", Fraction(1000000)),
+        ("kN", "N", Fraction(1000)),
     ):
-        definitions[name] = _make(name, definitions[base].kind, Scale(factor))
+        # Ah、J等基准已带倍率，派生单位按基准倍率再乘系数。
+        definitions[name] = _make(name, definitions[base].kind, definitions[base].scale.multiply(Scale(factor)))
     definitions["degC"] = _make("degC", definitions["K"].kind, offset=Fraction(27315, 100))
     definitions["delta_degC"] = _make("delta_degC", definitions["delta_K"].kind)
     definitions["deg"] = _make("deg", definitions["rad"].kind, Scale(Fraction(1, 180), 1))
+    # 力矩N·m与能量J量纲相同但量种不同；Nm按力矩登记。升为长度三次方的千分之一。
+    definitions["Nm"] = _make("Nm", (0, 0, 0, 1, 1, 0, 0, 0))
+    definitions["L"] = _make("L", (0, 0, 0, 0, 3, 0, 0, 0), Scale(Fraction(1, 1000)))
+    definitions["mL"] = _make("mL", (0, 0, 0, 0, 3, 0, 0, 0), Scale(Fraction(1, 1000000)))
     return definitions
 
 

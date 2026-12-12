@@ -69,7 +69,7 @@ _local_text(value: int | None) -> str | None
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/input_overview.py:23`](../../../src/chronaxis/input_overview.py#L23)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:23`](../../../src/chronaxis/input_overview.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_milliseconds"></a>
 ## `_milliseconds`
@@ -96,7 +96,7 @@ float或None。
 
 返回类型：float &#124; None。
 
-源码：[`src/chronaxis/input_overview.py:33`](../../../src/chronaxis/input_overview.py#L33)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:33`](../../../src/chronaxis/input_overview.py#L33)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-parse_dbc_options"></a>
 ## `parse_dbc_options`
@@ -123,7 +123,7 @@ ValueError为通道不是正整数或同一通道重复指定。
 
 返回类型：dict[int &#124; None, [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)]。
 
-源码：[`src/chronaxis/input_overview.py:38`](../../../src/chronaxis/input_overview.py#L38)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:38`](../../../src/chronaxis/input_overview.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_MessageStats"></a>
 ## `_MessageStats`
@@ -138,7 +138,7 @@ _MessageStats()
 ```
 
 
-源码：[`src/chronaxis/input_overview.py:61`](../../../src/chronaxis/input_overview.py#L61)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:61`](../../../src/chronaxis/input_overview.py#L61)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_MessageStats-__init__"></a>
 ### `_MessageStats.__init__`
@@ -164,7 +164,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/input_overview.py:68`](../../../src/chronaxis/input_overview.py#L68)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:68`](../../../src/chronaxis/input_overview.py#L68)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_MessageStats-add"></a>
 ### `_MessageStats.add`
@@ -192,7 +192,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:76`](../../../src/chronaxis/input_overview.py#L76)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:76`](../../../src/chronaxis/input_overview.py#L76)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_MessageStats-decoded"></a>
 ### `_MessageStats.decoded`
@@ -219,7 +219,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:89`](../../../src/chronaxis/input_overview.py#L89)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:89`](../../../src/chronaxis/input_overview.py#L89)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_decoder_index"></a>
 ## `_decoder_index`
@@ -234,7 +234,7 @@ _decoder_index(database: 'cantools.database.can.Database') -> dict
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`database`|'cantools.database.can.Database'|是|无|位置或关键字。database为cantools数据库。|
+|`database`|cantools.database.can.Database|是|无|位置或关键字。database为cantools数据库。|
 
 ### 返回说明
 
@@ -246,7 +246,7 @@ dict。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:100`](../../../src/chronaxis/input_overview.py#L100)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:100`](../../../src/chronaxis/input_overview.py#L100)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-overview_can"></a>
 ## `overview_can`
@@ -274,7 +274,7 @@ CANTextError/OSError为读取失败；cantools错误为DBC无法加载；均由�
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:105`](../../../src/chronaxis/input_overview.py#L105)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:105`](../../../src/chronaxis/input_overview.py#L105)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-overview_csv"></a>
 ## `overview_csv`
@@ -303,7 +303,7 @@ OSError/UnicodeDecodeError/csv.Error由调用者按文件记录。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:192`](../../../src/chronaxis/input_overview.py#L192)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:192`](../../../src/chronaxis/input_overview.py#L192)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-overview"></a>
 ## `overview`
@@ -333,7 +333,7 @@ overview(paths: list[str | Path], *, dbc: dict[int | None, Path] | None=None, en
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:235`](../../../src/chronaxis/input_overview.py#L235)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:235`](../../../src/chronaxis/input_overview.py#L235)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-overview_text"></a>
 ## `overview_text`
@@ -360,7 +360,7 @@ overview_text(report: dict) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/input_overview.py:258`](../../../src/chronaxis/input_overview.py#L258)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/input_overview.py:258`](../../../src/chronaxis/input_overview.py#L258)（行号对应 Chronaxis 0.4.0 源码）。
 
 ## 内部匿名回调
 

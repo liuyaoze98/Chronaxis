@@ -719,7 +719,9 @@ class ASCRead:
 
     def _boundary_message(self, current: Decimal) -> str:
         """组织分卷交界回退说明。参数: current为本文件首个检查时刻（含偏移，早于前序）。返回: 中文说明。异常: 无。"""
-        return boundary_message(self._last_exact, current, relative=self.spec.time_reference == 'relative', name=self.spec.path.name,
+        # 已有逐文件偏移（手写或运行开始自动补的，FIX-RIGID-01/B2）时不再建议按日期写offset，只说明整秒日期或顺序问题。
+        return boundary_message(self._last_exact, current, relative=self.spec.time_reference == 'relative' and not self.spec.file_offset_ns,
+                                name=self.spec.path.name,
                                 current_anchor=self.anchor_ns,
                                 first_anchor=self._first_anchor_ns if self._first_anchor_ns is not None else self.anchor_ns,
                                 current_fraction=self.anchor_has_fraction)

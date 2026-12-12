@@ -1,6 +1,6 @@
 # 配置字段完整参考
 
-> 对应 Chronaxis 0.3.0。
+> 对应 Chronaxis 0.4.0。
 
 先读[配置教程](../configuration.md)。JSON路径含`$defs`的条目是可复用结构；`$ref`指向这些结构。schema描述形状，运行能力由计划解析和AnalysisRunner校验决定，不能据枚举值推断已接线。
 
@@ -2634,11 +2634,12 @@
 ```json
 {
   "enum": [
+    "auto",
     "concatenate",
     "time_order"
   ],
-  "default": "concatenate",
-  "description": "控制同一来源的多个文件如何衔接。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
+  "default": "auto",
+  "description": "控制同一来源的多个文件如何衔接。auto（默认）在运行开始时决定：BLF读文件头起止时刻，不交叠按paths顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可以比较时按时间归并；结果说明写出实际选择。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
 }
 ```
 
@@ -3246,11 +3247,12 @@
 ```json
 {
   "enum": [
+    "auto",
     "concatenate",
     "time_order"
   ],
-  "default": "concatenate",
-  "description": "控制同一来源的多个文件如何衔接。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
+  "default": "auto",
+  "description": "控制同一来源的多个文件如何衔接。auto（默认）在运行开始时决定：BLF读文件头起止时刻，不交叠按paths顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可以比较时按时间归并；结果说明写出实际选择。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
 }
 ```
 
@@ -6652,11 +6654,12 @@
 ```json
 {
   "enum": [
+    "auto",
     "concatenate",
     "time_order"
   ],
-  "default": "concatenate",
-  "description": "控制同一来源的多个文件如何衔接。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
+  "default": "auto",
+  "description": "控制同一来源的多个文件如何衔接。auto（默认）在运行开始时决定：BLF读文件头起止时刻，不交叠按paths顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可以比较时按时间归并；结果说明写出实际选择。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
 }
 ```
 
@@ -6710,7 +6713,7 @@
           "properties": {
             "field": {
               "type": "string",
-              "description": "已解析信号的列名没有DBC类型和单位元数据，需由配置明确声明。"
+              "description": "已解析信号的列名没有DBC元数据：unit须由配置声明；dtype可省略，信号表按float64，内存按各行值的原生类型确定。"
             }
           },
           "required": [
@@ -6736,7 +6739,7 @@
     "properties": {
       "field": {
         "type": "string",
-        "description": "已解析信号的列名没有DBC类型和单位元数据，需由配置明确声明。"
+        "description": "已解析信号的列名没有DBC元数据：unit须由配置声明；dtype可省略，信号表按float64，内存按各行值的原生类型确定。"
       }
     },
     "required": [
@@ -6745,7 +6748,6 @@
   },
   "then": {
     "required": [
-      "dtype",
       "unit"
     ]
   }
@@ -6990,7 +6992,7 @@
     "bool",
     "enum"
   ],
-  "description": "分析信号类型：int64、uint64、float64、bool或enum。CAN省略时按DBC解码值推导数值类型，不因DBC存在枚举表自动改为enum；明确手工choices为文字或布尔标签时可确定enum或bool。已解析数据仍需声明dtype。"
+  "description": "分析信号类型：int64、uint64、float64、bool或enum。CAN省略时按DBC解码值推导数值类型，不因DBC存在枚举表自动改为enum；明确手工choices为文字或布尔标签时可确定enum或bool。已解析数据省略时：信号表按float64；内存按各行值的原生类型（真假值为bool，整数为int64，含小数为float64），含文字时须声明enum并填choices。"
 }
 ```
 
@@ -7127,6 +7129,37 @@
     "boolean",
     "null"
   ]
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.dbc_invalid`
+
+```json
+{
+  "enum": [
+    "auto",
+    "ignore"
+  ],
+  "description": "是否按DBC取值表自动判定无效码；只用于由DBC解码的CAN信号。可选值：\"auto\"：取值表文字表示无效（Invalid、Reserved、Not Available、SNA、Unused、无效、保留；以~结尾的文字覆盖到下一个码之前）的原始码按无效处理，取值表没有这类文字时不判定；\"ignore\"：不判定，这些码按普通数值参与计算。",
+  "default": "auto"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.invalid_raw_codes`
+
+```json
+{
+  "type": "array",
+  "description": "DBC取值表中表示无效的原始码（整数，例如16383）；只用于由DBC解码的CAN信号。计划编译时按该信号的DBC换算成与解码结果完全相同的值，并入invalid_values。",
+  "default": []
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.invalid_raw_codes.items`
+
+```json
+{
+  "type": "integer"
 }
 ```
 
@@ -7502,7 +7535,7 @@
           "properties": {
             "field": {
               "type": "string",
-              "description": "已解析信号的列名没有DBC类型和单位元数据，需由配置明确声明。"
+              "description": "已解析信号的列名没有DBC元数据：unit须由配置声明；dtype可省略，信号表按float64，内存按各行值的原生类型确定。"
             }
           },
           "required": [
@@ -7528,7 +7561,7 @@
     "properties": {
       "field": {
         "type": "string",
-        "description": "已解析信号的列名没有DBC类型和单位元数据，需由配置明确声明。"
+        "description": "已解析信号的列名没有DBC元数据：unit须由配置声明；dtype可省略，信号表按float64，内存按各行值的原生类型确定。"
       }
     },
     "required": [
@@ -7537,7 +7570,6 @@
   },
   "then": {
     "required": [
-      "dtype",
       "unit"
     ]
   }
@@ -7607,7 +7639,7 @@
     "bool",
     "enum"
   ],
-  "description": "分析信号类型：int64、uint64、float64、bool或enum。CAN省略时按DBC解码值推导数值类型，不因DBC存在枚举表自动改为enum；明确手工choices为文字或布尔标签时可确定enum或bool。已解析数据仍需声明dtype。"
+  "description": "分析信号类型：int64、uint64、float64、bool或enum。CAN省略时按DBC解码值推导数值类型，不因DBC存在枚举表自动改为enum；明确手工choices为文字或布尔标签时可确定enum或bool。已解析数据省略时：信号表按float64；内存按各行值的原生类型（真假值为bool，整数为int64，含小数为float64），含文字时须声明enum并填choices。"
 }
 ```
 
@@ -7744,6 +7776,37 @@
     "boolean",
     "null"
   ]
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.dbc_invalid`
+
+```json
+{
+  "enum": [
+    "auto",
+    "ignore"
+  ],
+  "description": "是否按DBC取值表自动判定无效码；只用于由DBC解码的CAN信号。可选值：\"auto\"：取值表文字表示无效（Invalid、Reserved、Not Available、SNA、Unused、无效、保留；以~结尾的文字覆盖到下一个码之前）的原始码按无效处理，取值表没有这类文字时不判定；\"ignore\"：不判定，这些码按普通数值参与计算。",
+  "default": "auto"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.invalid_raw_codes`
+
+```json
+{
+  "type": "array",
+  "description": "DBC取值表中表示无效的原始码（整数，例如16383）；只用于由DBC解码的CAN信号。计划编译时按该信号的DBC换算成与解码结果完全相同的值，并入invalid_values。",
+  "default": []
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.invalid_raw_codes.items`
+
+```json
+{
+  "type": "integer"
 }
 ```
 
@@ -8014,9 +8077,7 @@
   "required": [
     "name",
     "rule_type",
-    "condition",
-    "minimum_duration",
-    "duration_comparison"
+    "condition"
   ],
   "additionalProperties": false
 }
@@ -8093,7 +8154,8 @@
     "onset",
     "confirmed"
   ],
-  "description": "持续条件事件的统计起点，选择首次成立时刻或持续时间得到确认的时刻。可选值：\"onset\"：从条件首次成立时刻计算；\"confirmed\"：从持续条件确认时刻计算。规则被calculations的scope.rule引用时必须填写，两种取值会得到不同结果；未被引用时可以省略。"
+  "description": "持续条件事件的统计起点，选择首次成立时刻或持续时间得到确认的时刻。可选值：\"onset\"：从条件首次成立时刻计算；\"confirmed\"：从持续条件确认时刻计算。设了大于0的minimum_duration（或比较为>）且规则被calculations的scope.rule引用时必须填写，两种取值会得到不同结果；不设门槛且比较为>=时确认时刻等于开始时刻，可以省略，按onset。",
+  "default": "onset"
 }
 ```
 
@@ -8112,11 +8174,12 @@
 {
   "type": "string",
   "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
-  "description": "条件连续成立的最短确认时长，必须带单位；不是样本有效期或等待上限。",
+  "description": "条件连续成立的最短确认时长，必须带单位；不是样本有效期或等待上限。可省略，省略按0s（条件成立即确认）。",
   "examples": [
     "0s",
     "500ms"
-  ]
+  ],
+  "default": "0s"
 }
 ```
 
@@ -8129,7 +8192,8 @@
     ">=",
     ">"
   ],
-  "description": "持续时间与minimum_duration的比较，必须明确填写：>=达到，>严格超过。60秒整仅符合>=；不更改活动起点，也不改变selection_origin的选择。"
+  "description": "持续时间与minimum_duration的比较：>=达到，>严格超过。60秒整仅符合>=；不更改活动起点，也不改变selection_origin的选择。写了大于0的minimum_duration时必须填写；不设门槛时可省略，按>=。",
+  "default": ">="
 }
 ```
 
@@ -10822,15 +10886,6 @@
 }
 ```
 
-## `$.properties.presets.items.oneOf[0].properties.version`
-
-```json
-{
-  "const": "1",
-  "description": "预设契约版本，可省略，默认字符串1；与分析文件的整数config_version=4分别控制不同对象。"
-}
-```
-
 ## `$.properties.presets.items.oneOf[0].properties.role_bindings`
 
 ```json
@@ -11002,11 +11057,7 @@
 ```json
 {
   "type": "object",
-  "required": [
-    "mode_value",
-    "current_min",
-    "minimum_duration"
-  ],
+  "required": [],
   "additionalProperties": false,
   "description": "预设所需的业务参数，或逐消息表达式的有单位数值参数；不使用未声明车型默认值。"
 }
@@ -11016,10 +11067,52 @@
 
 ```json
 {
-  "type": "integer",
-  "minimum": -9223372036854775808,
-  "maximum": 18446744073709551615,
-  "description": "表示目标工作模式的明确整数编码，与角色信号的choices/类型相符。"
+  "description": "表示充电的状态，可写一个或列表（满足其一即可）。可写整数状态码，也可写取值表中的文字；文字须与取值表完全相同，包括大小写、空格、全角/半角与标点。写了就要在role_bindings绑定mode；省略时不按状态判断。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.mode_value.oneOf[0]`
+
+```json
+{
+  "type": [
+    "integer",
+    "string"
+  ],
+  "description": "一个状态：整数状态码，或取值表中的文字（须与取值表完全相同）。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.mode_value.oneOf[1]`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "多个状态，满足其一即可。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.mode_value.oneOf[1].items`
+
+```json
+{
+  "type": [
+    "integer",
+    "string"
+  ],
+  "description": "一个状态：整数状态码，或取值表中的文字（须与取值表完全相同）。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.extra_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "附加条件表达式，与状态码、电流门槛用“且”合并，例如 connection == 1；只能引用已定义的信号或派生名称，写法同rules.condition。"
 }
 ```
 
@@ -11028,7 +11121,71 @@
 ```json
 {
   "type": "number",
-  "description": "明确电流门槛，单位A；不采用车型或设备的猜测默认值。"
+  "description": "充电电流门槛，单位A，按充电为正的电流比较；省略时不按电流判断。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.current_comparison`
+
+```json
+{
+  "enum": [
+    ">",
+    ">="
+  ],
+  "default": ">",
+  "description": "电流与门槛的比较方式，需要同时写current_min。可选值：\">\"：严格大于（默认）；\">=\"：大于或等于。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.minimum_duration`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "default": "0s",
+  "description": "条件连续成立的最短时长，必须带单位，默认0s（不设最短时长）。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.duration_comparison`
+
+```json
+{
+  "enum": [
+    ">=",
+    ">"
+  ],
+  "default": ">=",
+  "description": "持续时长与minimum_duration的比较方式。可选值：\">=\"：达到即确认（默认）；\">\"：必须超过。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.selection_origin`
+
+```json
+{
+  "enum": [
+    "onset",
+    "confirmed"
+  ],
+  "default": "onset",
+  "description": "每段充电的统计起点。可选值：\"onset\"：从条件首次成立时刻计算（默认）；\"confirmed\"：从持续时长得到确认的时刻计算。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.energy_unit`
+
+```json
+{
+  "enum": [
+    "kWh",
+    "Wh",
+    "J"
+  ],
+  "default": "kWh",
+  "description": "充电能量的输出单位，默认kWh。可选值：\"kWh\"：千瓦时；\"Wh\"：瓦时；\"J\"：焦耳。"
 }
 ```
 
@@ -11037,8 +11194,7 @@
 ```json
 {
   "type": "boolean",
-  "default": false,
-  "description": "是否生成充电能量计算，默认false；开启时需要相应角色及单位满足契约。"
+  "description": "是否计算充电能量（电压×充电电流对时间积分）；省略时绑定了voltage角色即计算。两项计算都为false时只识别充电活动。"
 }
 ```
 
@@ -11047,8 +11203,18 @@
 ```json
 {
   "type": "boolean",
+  "default": true,
+  "description": "是否计算充电电量（Ah），默认true。"
+}
+```
+
+## `$.properties.presets.items.oneOf[0].properties.parameters.properties.session_total`
+
+```json
+{
+  "type": "boolean",
   "default": false,
-  "description": "是否生成电量计算，默认false；开启后沿明确电流方向和有效覆盖处理。"
+  "description": "是否另给全部充电段的能量与电量之和，默认false；总量包含部分有效的段，结果在汇总表中。"
 }
 ```
 
@@ -11073,16 +11239,6 @@
     "strict"
   ],
   "description": "有效覆盖不足时的处理政策；计算项省略则继承execution，预设按自身参数契约检查。可选值：\"report\"：报告可得的部分结果及覆盖信息；\"strict\"：按严格完整性要求处理部分结果。"
-}
-```
-
-## `$.properties.presets.items.oneOf[0].properties.parameters.properties.minimum_duration`
-
-```json
-{
-  "type": "string",
-  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
-  "description": "条件连续成立的最短确认时长，必须带单位；不是样本有效期或等待上限。"
 }
 ```
 
@@ -11161,15 +11317,6 @@
 }
 ```
 
-## `$.properties.presets.items.oneOf[1].properties.version`
-
-```json
-{
-  "const": "1",
-  "description": "预设契约版本，可省略，默认字符串1；与分析文件的整数config_version=4分别控制不同对象。"
-}
-```
-
 ## `$.properties.presets.items.oneOf[1].properties.role_bindings`
 
 ```json
@@ -11228,7 +11375,7 @@
     ],
     "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
   },
-  "description": "故障上下文预设中报警角色绑定的布尔信号名。"
+  "description": "故障上下文预设中报警角色绑定的布尔信号名；也可以改写alarm_condition，二者只能写一个。"
 }
 ```
 
@@ -11270,6 +11417,17 @@
   "type": "boolean",
   "default": false,
   "description": "第一次已知条件已经成立时是否触发。默认值按规则类型确定，下降沿不允许开启。"
+}
+```
+
+## `$.properties.presets.items.oneOf[1].properties.parameters.properties.alarm_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "报警条件表达式，条件由不成立变为成立的时刻即一次报警，例如 fault_level >= 2；写法同rules.condition，只能引用已定义的信号或派生名称。写了就不要绑定alarm角色。"
 }
 ```
 
@@ -11348,15 +11506,6 @@
 }
 ```
 
-## `$.properties.presets.items.oneOf[2].properties.version`
-
-```json
-{
-  "const": "1",
-  "description": "预设契约版本，可省略，默认字符串1；与分析文件的整数config_version=4分别控制不同对象。"
-}
-```
-
 ## `$.properties.presets.items.oneOf[2].properties.role_bindings`
 
 ```json
@@ -11415,7 +11564,7 @@
     ],
     "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
   },
-  "description": "请求响应预设中请求角色绑定的信号名。"
+  "description": "请求响应预设中请求角色绑定的信号名；也可以改写request_condition，二者只能写一个。"
 }
 ```
 
@@ -11467,7 +11616,7 @@
     ],
     "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
   },
-  "description": "绑定到响应角色的已声明信号名；这是预设的信号绑定，不是sequences中的规则引用。"
+  "description": "绑定到响应角色的已声明信号名；这是预设的信号绑定，不是sequences中的规则引用。也可以改写response_condition，二者只能写一个。"
 }
 ```
 
@@ -11522,6 +11671,28 @@
   "minimum": 1,
   "default": 65536,
   "description": "同时等待响应的请求数上限，正整数，默认65536；不是输入文件总行数。"
+}
+```
+
+## `$.properties.presets.items.oneOf[2].properties.parameters.properties.request_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "请求条件表达式，条件由不成立变为成立的时刻即一次请求，例如 gear_request == 3；写法同rules.condition。写了就不要绑定request角色。"
+}
+```
+
+## `$.properties.presets.items.oneOf[2].properties.parameters.properties.response_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "响应条件表达式，条件由不成立变为成立的时刻即一次响应，例如 gear_request == 3；写法同rules.condition。写了就不要绑定response角色。"
 }
 ```
 
@@ -11598,15 +11769,6 @@
     "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
   },
   "description": "声明的唯一标识。使用非保留的英文字母或下划线开头、后接字母数字下划线的名称；不能重复。"
-}
-```
-
-## `$.properties.presets.items.oneOf[3].properties.version`
-
-```json
-{
-  "const": "1",
-  "description": "预设契约版本，可省略，默认字符串1；与分析文件的整数config_version=4分别控制不同对象。"
 }
 ```
 
@@ -11734,6 +11896,19 @@
   "type": "string",
   "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
   "description": "退出条件连续满足多久才退出或合并片段的退出延迟；由所在规则/窗口明确含义，必须带单位。"
+}
+```
+
+## `$.properties.presets.items.oneOf[3].properties.parameters.properties.direction`
+
+```json
+{
+  "enum": [
+    "above",
+    "below"
+  ],
+  "default": "above",
+  "description": "报警方向。above（默认）为高于报警：高于等于进入阈值进入、低于等于退出阈值退出，进入阈值须大于退出阈值；below为低于报警（欠压、低温等）：低于等于进入阈值进入、高于等于退出阈值退出，进入阈值须小于退出阈值。"
 }
 ```
 
@@ -12159,23 +12334,32 @@
     }
   },
   "additionalProperties": {
-    "type": "object",
-    "required": [
-      "value",
-      "unit"
-    ],
-    "additionalProperties": false,
-    "properties": {
-      "value": {
-        "type": "number",
-        "description": "带单位的间隔文本，或有独立unit声明的表达式数值参数；按所在对象检查类型。"
+    "oneOf": [
+      {
+        "type": "object",
+        "required": [
+          "value",
+          "unit"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "type": "number",
+            "description": "带单位的间隔文本，或有独立unit声明的表达式数值参数；按所在对象检查类型。"
+          },
+          "unit": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "数值所用单位。参与表达式和转换时核对单位；不能从字段名或文件名猜测。"
+          }
+        },
+        "description": "一个固定数值参数：value与unit。"
       },
-      "unit": {
-        "type": "string",
-        "pattern": "\\S",
-        "description": "数值所用单位。参与表达式和转换时核对单位；不能从字段名或文件名猜测。"
+      {
+        "const": "actual",
+        "description": "写字符串actual表示按实际帧间隔：每条目标报文取到下一条目标报文的实际秒数，最多到所用信号的有效期，超出部分不计入并标部分有效；只用于fast，表达式须对该参数线性（如power * frame_duration），单位为s。普通分析按实际时间积分请用calculations的integral。"
       }
-    }
+    ]
   },
   "description": "预设所需的业务参数，或逐消息表达式的有单位数值参数；不使用未声明车型默认值。"
 }
@@ -12224,8 +12408,8 @@
 {
   "type": "integer",
   "minimum": 1,
-  "description": "新分析层内存预算，正整数字节数，默认268435456；不是整个Python进程或旧读取器的RSS上限。",
-  "default": 268435456
+  "description": "新分析层内存预算，正整数字节数，默认1073741824（1GiB）；不是整个Python进程或旧读取器的RSS上限。",
+  "default": 1073741824
 }
 ```
 

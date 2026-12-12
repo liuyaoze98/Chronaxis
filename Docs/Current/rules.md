@@ -10,7 +10,7 @@
 
 |rule_type|必填字段|可选字段及默认值|适合的问题|
 |---|---|---|---|
-|[`condition_duration`](#rule-duration)|[`condition`](#duration-condition)、[`minimum_duration`](#duration-duration)、`duration_comparison`；被计算引用时还要[`selection_origin`](#duration-selection-origin)|无|条件连续成立至少3秒后，记录这段活动|
+|[`condition_duration`](#rule-duration)|[`condition`](#duration-condition)；写了大于0的[`minimum_duration`](#duration-duration)时还要`duration_comparison`，被计算引用时还要[`selection_origin`](#duration-selection-origin)|[`minimum_duration="0s"`](#duration-duration)；不设门槛时`duration_comparison=">="`、`selection_origin="onset"`|条件连续成立至少3秒后，记录这段活动|
 |[`rising_edge`](#rule-rising_edge)|[`condition`](#rising_edge-condition)|[`emit_initial=false`](#rising_edge-emit-initial)|按钮由松开变成按下时记一个点|
 |[`falling_edge`](#rule-falling_edge)|[`condition`](#falling_edge-condition)|[`emit_initial=false`](#falling_edge-emit-initial)，不允许true|按钮由按下变成松开时记一个点|
 |[`start_only`](#rule-start-only)|[`condition`](#start-only-condition)、[`window_duration`](#start-only-window-duration)|[`emit_initial=false`](#start-only-emit-initial)|触发后取固定5秒，这5秒内不重复触发|
@@ -123,11 +123,13 @@ rules:                             # 列出识别活动或瞬间变化的规则�
 |字段|控制作用与效果|可填写的值|数据类型|必填/默认|取值依据|
 |---|---|---|---|---|---|
 |<a id="duration-condition"></a>`condition`|要检查的条件。本例表示温度达到80时条件成立；低于80时不成立。|能计算出真或假的表达式，例如 `"temperature >= 80"`|字符串|是；无|用已定义信号名，按业务判断要求组合表达式。|
-|<a id="duration-duration"></a>`minimum_duration`|条件连续成立这么久，才把这次过程记为一次活动。填 `"2s"` 时，持续1.9秒的过程不会被记录；填 `"0s"` 且比较符为 `">="` 时无需等待；`">"` 仍要求持续时间大于0。|大于或等于0，例如 `"2s"`|时长字符串|是；无|由业务规定连续成立的最短时间。|
-|`duration_comparison`|持续时长与minimum_duration的比较。`>=`表示达到，`>`表示严格超过。60秒整只符合前者，60.000000001秒符合两者。|`>=`、`>`|字符串|是；无|需求写“至少/达到”时填`">="`，“超过”时填`">"`；不要把60秒改为60.1秒。|
-|<a id="duration-selection-origin"></a>`selection_origin`|计算每次活动的时长、平均值或积分时，选择是否计入确认前的等待时间。|`"onset"` 或 `"confirmed"`；逐项解释见下方|字符串|被计算的 `scope.rule` 引用时必填；未被计算引用时可以省略|按统计是否包含等待确认时间选择。|
+|<a id="duration-duration"></a>`minimum_duration`|条件连续成立这么久，才把这次过程记为一次活动。填 `"2s"` 时，持续1.9秒的过程不会被记录；填 `"0s"` 且比较符为 `">="` 时无需等待；`">"` 仍要求持续时间大于0。|大于或等于0，例如 `"2s"`|时长字符串|否；`"0s"`|由业务规定连续成立的最短时间；只要条件成立就算一段活动时可以省略。|
+|`duration_comparison`|持续时长与minimum_duration的比较。`>=`表示达到，`>`表示严格超过。60秒整只符合前者，60.000000001秒符合两者。|`>=`、`>`|字符串|写了大于0的minimum_duration时必填；不设门槛时可省略，按`">="`|需求写“至少/达到”时填`">="`，“超过”时填`">"`；不要把60秒改为60.1秒。|
+|<a id="duration-selection-origin"></a>`selection_origin`|计算每次活动的时长、平均值或积分时，选择是否计入确认前的等待时间。|`"onset"` 或 `"confirmed"`；逐项解释见下方|字符串|写了大于0的minimum_duration（或比较为`">"`）且被计算的 `scope.rule` 引用时必填；不设门槛时可省略，按`"onset"`；未被计算引用时可以省略|按统计是否包含等待确认时间选择。|
 
-漏填`duration_comparison`会在加载配置时报告缺少字段。请按业务要求明确选择`">="`或`">"`；程序不代替用户选择是否包含恰好达到门槛的活动。
+写了大于0的`minimum_duration`却漏填`duration_comparison`，会在加载配置时报告缺少字段。请按业务要求明确选择`">="`或`">"`；程序不代替用户选择是否包含恰好达到门槛的活动。
+
+不设门槛时（省略`minimum_duration`或写`"0s"`），三项都可以省略：条件一成立就算一段活动，确认时刻就是开始时刻，`onset`与`confirmed`结果相同，所以按`">="`和`"onset"`处理。例如只想按“电流为正”找放电时段并算能量，规则写`name`、`rule_type`、`condition`三行即可。`config resolve --defaults`会写出实际采用的三项值；运行清单与结果表的“统计开始（s）”列照旧记录统计起点。
 
 ### 严格超过指定时长
 

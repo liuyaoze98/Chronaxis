@@ -32,8 +32,7 @@ float；无贡献时原carry不变，有贡献时取最后前缀，保持原浮�
 
 ### 异常说明
 
-OverflowError为任何中间累计非有限；NumPy分配、导入或取消原样传播。
-    本核不提交累计器状态，费用及异常恢复由调用方管理。
+OverflowError为任何中间累计非有限；NumPy分配、导入或取消原样传播。本核不提交累计器状态，费用及异常恢复由调用方管理。
 
 本函数直接报告的具体错误：
 
@@ -41,4 +40,4 @@ OverflowError为任何中间累计非有限；NumPy分配、导入或取消原�
 
 返回类型：float。
 
-源码：[`src/chronaxis/legacy/sum_numpy.py:17`](../../../src/chronaxis/legacy/sum_numpy.py#L17)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/legacy/sum_numpy.py:17`](../../../src/chronaxis/legacy/sum_numpy.py#L17)（行号对应 Chronaxis 0.4.0 源码）。

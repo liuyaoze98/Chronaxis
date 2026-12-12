@@ -29,7 +29,7 @@ run_batch(plan: BatchPlan, output_dir, *, process_count: int | None=None, cancel
 
 ### 返回说明
 
-BatchReport；report_path为本次实际报告，jobs各项的manifest_path为实际完成清单。failed/cancelled保留在报告，不伪装全部成功。
+批量报告（BatchReport）：report_path是本次实际写出的批量报告文件，每个任务的manifest_path是它的运行清单。失败或取消的任务照实记在报告里，整批状态见status。
 
 ### 异常说明
 
@@ -52,4 +52,4 @@ if __name__ == "__main__":
     main()
 ```
 
-源码：[`src/chronaxis/batch/api.py:13`](../../../src/chronaxis/batch/api.py#L13)（行号对应 Chronaxis 0.3.0 源码）。
+源码：[`src/chronaxis/batch/api.py:13`](../../../src/chronaxis/batch/api.py#L13)（行号对应 Chronaxis 0.4.0 源码）。

@@ -56,7 +56,8 @@ class ConfigurationTemplateTests(unittest.TestCase):
             self.assertAlmostEqual(values['time_average'],38/6)
         if name=='charge-session':
             self.assertEqual(events['charging_activity'],(0,2))
-            self.assertAlmostEqual(values['charging_energy'],8000/3600)
+            # PRESET-CHARGE-02起模板使用充电预设版本2，能量默认输出kWh。
+            self.assertAlmostEqual(values['charging_energy'],8000/3600000)
             self.assertAlmostEqual(values['charging_charge'],20/3600)
         elif name=='fault-window':
             self.assertEqual(events['fault_alarm'][0],2)

@@ -107,7 +107,9 @@ class ManualFollowupAPI(unittest.TestCase):
         source = (CURRENT/'en/public-api/PlanFragment.md').read_text(encoding='utf-8')
         self.assertIn('The linked lower-level types', source)
         rows = '\n'.join(line for line in source.splitlines() if line.startswith('|'))
-        self.assertEqual(rows.count('](../../reference/'), 5)
+        # 字段表里每个带下层类型的字段各有一处参考链接：derived、rules、windows、calculations、sequences，
+        # 以及充电预设版本2新增的aggregations（0e7149092起），共6处（BUG-TEST-004）。
+        self.assertEqual(rows.count('](../../reference/'), 6)
         card = public_card(source, language='en/', api_names=['PlanFragment'])
         self.assertNotIn('The linked lower-level types', card)
         self.assertNotIn('](../../reference/', card)
