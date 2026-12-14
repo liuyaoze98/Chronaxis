@@ -3,7 +3,11 @@
 为离线报文导出进行有界磁盘排序，不把整段报文留在内存。
 
 输入为有限标量排序键和新导出自己的JSON记录，输出按键稳定排列的记录流。
-每批最多64行，归并只开两路输入；旧run留作诊断且累计计入spool。旧调用默认用摘要绑定每行与结束标记；新版仅显式完整性诊断时启用。
+写入（FIX-EXPORT-02）：缓冲最多64行，排好后只要最小的一行不早于当前文件的最后一行，就接着写进同一个文件，否则另起一个文件。
+    读到的原帧、按时间算出的输出本来就基本按顺序到达，因此通常只写成一个或几个文件，不再每64行一个小文件。
+封口：文件多于16个时才两两归并（每次只开两路输入，旧文件留作诊断且累计计入spool），降到16个以内为止。
+回读：把剩下的文件按（键、追加先后）合并着读，不再重写一遍；等键仍按追加先后，结果与全部归并成一个文件相同。
+旧调用默认用摘要绑定每行与结束标记；新版仅显式完整性诊断时启用。
 不启用摘要时仍校验行结构、行长和结束计数，拒绝截断，不提供防篡改证明。
 所有句柄在owner上登记，持续关闭失败仍可重试；本模块不读原日志或加载DBC。
 
@@ -17,7 +21,8 @@
 
 |对象|用途|
 |---|---|
-|[`FrameSort`](#api-FrameSort)|拥有一个新目录、最多64行缓冲和三个实际文件，封口后仅接受顺序回读。|
+|[`_row_order`](#api-_row_order)|取一行的排序依据。|
+|[`FrameSort`](#api-FrameSort)|拥有一个新目录、最多64行缓冲和若干按键有序的文件；封口后仅接受顺序回读。|
 |[`FrameSort.__init__`](#api-FrameSort-__init__)|预约并创建暂存。|
 |[`FrameSort._check`](#api-FrameSort-_check)|在有界I/O间检查取消。|
 |[`FrameSort._open`](#api-FrameSort-_open)|登记真实句柄后交付。|
@@ -26,9 +31,12 @@
 |[`FrameSort._write`](#api-FrameSort-_write)|有界编码并实写一行。|
 |[`FrameSort._read`](#api-FrameSort-_read)|逐行核完整性，必须读到合法结束记录。|
 |[`FrameSort.append`](#api-FrameSort-append)|预约后缓冲一条。|
-|[`FrameSort._flush`](#api-FrameSort-_flush)|稳定排序有限缓冲并保存一个run。|
+|[`FrameSort._finish_run`](#api-FrameSort-_finish_run)|给正在写的文件写结束标记并关闭。|
+|[`FrameSort._flush`](#api-FrameSort-_flush)|稳定排序有限缓冲并写盘：能接在当前文件后面就接着写，否则另起一个文件。|
 |[`FrameSort._merge`](#api-FrameSort-_merge)|只保两路当前行进行稳定归并。|
-|[`FrameSort.seal`](#api-FrameSort-seal)|完成所有有界归并，空输入也有完整结束记录。|
+|[`FrameSort.seal`](#api-FrameSort-seal)|结束写入；文件多于MERGE_FAN个时两两归并到不超过它，空输入也有完整结束记录。|
+|[`FrameSort.replay`](#api-FrameSort-replay)|打开一个按（键、追加序号）有序的完整回读；可多次调用，每次从头读。|
+|[`FrameSort._replay`](#api-FrameSort-_replay)|replay()的生成器本体。|
 |[`FrameSort.rows`](#api-FrameSort-rows)|交付单一可关闭回读游标。|
 |[`FrameSort.close`](#api-FrameSort-close)|关闭全部实际文件后释放自有预算；保暂存供诊断。|
 
@@ -36,6 +44,7 @@
 
 ```python
 from hashlib import blake2b
+from heapq import merge
 from hmac import compare_digest
 from pathlib import Path
 from secrets import token_bytes
@@ -45,17 +54,47 @@ from .errors import ResultClosedError, ResultFormatError
 
 </details>
 
+<a id="api-_row_order"></a>
+## `_row_order`
+
+取一行的排序依据。
+
+```python
+_row_order(row: tuple) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`row`|tuple|是|无|位置或关键字。row为(键, 追加序号, 记录)。|
+
+### 返回说明
+
+(键, 追加序号)。
+
+### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/frame_sort.py:28`](../../../src/chronaxis/results/frame_sort.py#L28)（行号对应 Chronaxis 0.4.0 源码）。
+
 <a id="api-FrameSort"></a>
 ## `FrameSort`
 
-拥有一个新目录、最多64行缓冲和三个实际文件，封口后仅接受顺序回读。
+拥有一个新目录、最多64行缓冲和若干按键有序的文件；封口后仅接受顺序回读。
+
+building时_run_stream是正在写的文件（没有时为None），_run_rows是它已有的行数，_run_last是它最后一行的排序依据；
+sealed后文件为“{level}-0.jsonl”至“{level}-{runs-1}.jsonl”，每个文件内按（键、追加序号）有序，不超过MERGE_FAN个。
 
 ```python
 FrameSort(path, budget, *, check_cancel=None, buffer_rows=64, integrity=True)
 ```
 
 
-源码：[`src/chronaxis/results/frame_sort.py:19`](../../../src/chronaxis/results/frame_sort.py#L19)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:33`](../../../src/chronaxis/results/frame_sort.py#L33)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-__init__"></a>
 ### `FrameSort.__init__`
@@ -88,7 +127,7 @@ __init__返回None；使用类名构造时得到已经初始化的对象。后�
 
 - `ValueError`：报文排序缓冲需要1至64行。
 
-源码：[`src/chronaxis/results/frame_sort.py:22`](../../../src/chronaxis/results/frame_sort.py#L22)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:40`](../../../src/chronaxis/results/frame_sort.py#L40)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-_check"></a>
 ### `FrameSort._check`
@@ -118,7 +157,7 @@ FrameSort._check()
 
 - `ResultClosedError`：报文排序已关闭。
 
-源码：[`src/chronaxis/results/frame_sort.py:42`](../../../src/chronaxis/results/frame_sort.py#L42)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:61`](../../../src/chronaxis/results/frame_sort.py#L61)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-_open"></a>
 ### `FrameSort._open`
@@ -144,7 +183,7 @@ FrameSort._open(path, mode)
 
 打开或登记失败。
 
-源码：[`src/chronaxis/results/frame_sort.py:50`](../../../src/chronaxis/results/frame_sort.py#L50)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:69`](../../../src/chronaxis/results/frame_sort.py#L69)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-_close_file"></a>
 ### `FrameSort._close_file`
@@ -169,7 +208,7 @@ FrameSort._close_file(stream)
 
 关闭错保责任。
 
-源码：[`src/chronaxis/results/frame_sort.py:58`](../../../src/chronaxis/results/frame_sort.py#L58)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:77`](../../../src/chronaxis/results/frame_sort.py#L77)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-_mac"></a>
 ### `FrameSort._mac`
@@ -196,7 +235,7 @@ FrameSort._mac(path, index, body)
 
 原类型错。
 
-源码：[`src/chronaxis/results/frame_sort.py:63`](../../../src/chronaxis/results/frame_sort.py#L63)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:82`](../../../src/chronaxis/results/frame_sort.py#L82)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-_write"></a>
 ### `FrameSort._write`
@@ -227,7 +266,7 @@ FrameSort._write(stream, index, packet)
 
 - `ResultFormatError`：报文排序单行超过64KiB。- `OSError`：报文排序写入无进展。
 
-源码：[`src/chronaxis/results/frame_sort.py:71`](../../../src/chronaxis/results/frame_sort.py#L71)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:90`](../../../src/chronaxis/results/frame_sort.py#L90)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-_read"></a>
 ### `FrameSort._read`
@@ -256,7 +295,7 @@ FrameSort._read(path)
 
 - `ResultFormatError`：报文排序行截断或超限。- `ResultFormatError`：报文排序行内容或顺序被修改。- `ResultFormatError`：报文排序行结构非法。- `ResultFormatError`：报文排序结束记录不一致。
 
-源码：[`src/chronaxis/results/frame_sort.py:87`](../../../src/chronaxis/results/frame_sort.py#L87)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:106`](../../../src/chronaxis/results/frame_sort.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-append"></a>
 ### `FrameSort.append`
@@ -286,12 +325,38 @@ FrameSort.append(key, packet)
 
 - `ValueError`：报文排序需要building及有限标量键。- `ResultFormatError`：报文记录超过排序行能力。
 
-源码：[`src/chronaxis/results/frame_sort.py:120`](../../../src/chronaxis/results/frame_sort.py#L120)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:139`](../../../src/chronaxis/results/frame_sort.py#L139)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameSort-_finish_run"></a>
+### `FrameSort._finish_run`
+
+给正在写的文件写结束标记并关闭。
+
+```python
+FrameSort._finish_run()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+写入/配额/关闭错。
+
+源码：[`src/chronaxis/results/frame_sort.py:154`](../../../src/chronaxis/results/frame_sort.py#L154)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-_flush"></a>
 ### `FrameSort._flush`
 
-稳定排序有限缓冲并保存一个run。
+稳定排序有限缓冲并写盘：能接在当前文件后面就接着写，否则另起一个文件。
 
 ```python
 FrameSort._flush()
@@ -312,7 +377,7 @@ FrameSort._flush()
 
 排序/I/O/配额错。
 
-源码：[`src/chronaxis/results/frame_sort.py:135`](../../../src/chronaxis/results/frame_sort.py#L135)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:162`](../../../src/chronaxis/results/frame_sort.py#L162)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-_merge"></a>
 ### `FrameSort._merge`
@@ -339,12 +404,12 @@ FrameSort._merge(left, right, target)
 
 输入校验/写入/关闭错。
 
-源码：[`src/chronaxis/results/frame_sort.py:148`](../../../src/chronaxis/results/frame_sort.py#L148)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:179`](../../../src/chronaxis/results/frame_sort.py#L179)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-seal"></a>
 ### `FrameSort.seal`
 
-完成所有有界归并，空输入也有完整结束记录。
+结束写入；文件多于MERGE_FAN个时两两归并到不超过它，空输入也有完整结束记录。
 
 ```python
 FrameSort.seal()
@@ -369,7 +434,59 @@ FrameSort.seal()
 
 - `ResultClosedError`：报文排序不能重复封口。
 
-源码：[`src/chronaxis/results/frame_sort.py:181`](../../../src/chronaxis/results/frame_sort.py#L181)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:212`](../../../src/chronaxis/results/frame_sort.py#L212)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameSort-replay"></a>
+### `FrameSort.replay`
+
+打开一个按（键、追加序号）有序的完整回读；可多次调用，每次从头读。
+
+```python
+FrameSort.replay()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+(key,序号,记录)生成器，调用方负责close()。
+
+#### 异常说明
+
+未封口或已关闭时ResultClosedError；读取中的校验、预算、I/O错在迭代时抛出。只有一个文件时直接顺序读；有多个文件时各开一个读取游标按序合并，期间按文件数预约内存，生成器结束或被关闭时归还。
+
+源码：[`src/chronaxis/results/frame_sort.py:230`](../../../src/chronaxis/results/frame_sort.py#L230)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameSort-_replay"></a>
+### `FrameSort._replay`
+
+replay()的生成器本体。
+
+```python
+FrameSort._replay()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+生成器。
+
+#### 异常说明
+
+同replay()。
+
+源码：[`src/chronaxis/results/frame_sort.py:242`](../../../src/chronaxis/results/frame_sort.py#L242)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-rows"></a>
 ### `FrameSort.rows`
@@ -399,7 +516,7 @@ FrameSort.rows()
 
 - `ResultClosedError`：报文排序未封口或已交付游标。
 
-源码：[`src/chronaxis/results/frame_sort.py:199`](../../../src/chronaxis/results/frame_sort.py#L199)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:276`](../../../src/chronaxis/results/frame_sort.py#L276)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSort-close"></a>
 ### `FrameSort.close`
@@ -425,18 +542,4 @@ FrameSort.close()
 
 原关闭/释放错可重试。
 
-源码：[`src/chronaxis/results/frame_sort.py:208`](../../../src/chronaxis/results/frame_sort.py#L208)（行号对应 Chronaxis 0.4.0 源码）。
-
-## 内部匿名回调
-
-
-<a id="lambda-140"></a>
-### 第140行匿名函数
-
-```python
-lambda item: (item[0], item[1])
-```
-
-|参数|含义|返回/异常|
-|---|---|---|
-|`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
+源码：[`src/chronaxis/results/frame_sort.py:285`](../../../src/chronaxis/results/frame_sort.py#L285)（行号对应 Chronaxis 0.4.0 源码）。

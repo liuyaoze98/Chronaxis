@@ -62,6 +62,9 @@ class SerialTimeOrderDecodeRead:
             raise ValueError('单进程内存归并只用于实际读取进程为1的纯BLF时间归并')
         self.spec, self._budget, self.signals = spec, budget, signals
         self._options = dict(options, emit_frame_ids=emit_frame_ids)
+        # 重采样导出借给读取器的DBC对象（FrameDBCContext）是运行期对象，不是声明：估算声明大小时不计入，
+        # 建立各文件读取器时照常交给它们共用（BUG-RESAMPLE-002；多进程读取器同样先取出再估算）。
+        self._context = self._options.pop('database_context', None)
         self._held_cost = self._fixed_cost = self._slot_cost = self._metadata_cost = 0
         self._readers = []  # 每文件一个读取器；读到EOF并关闭后置None。
         self._facts = []  # 每文件已关闭读取器的(count, decode_calls, first_ns, last_ns)。
@@ -155,7 +158,8 @@ class SerialTimeOrderDecodeRead:
             for index, item in enumerate(self.spec.inputs):
                 single = replace(self.spec, inputs=(item,), file_merge='concatenate')
                 try:
-                    reader = CANTextDecodeRead(single, self._budget, self.signals, **self._options)
+                    borrowed = {} if self._context is None else {'database_context': self._context}
+                    reader = CANTextDecodeRead(single, self._budget, self.signals, **self._options, **borrowed)
                 except BudgetExceededError:
                     raise
                 except Exception as error:
@@ -260,6 +264,7 @@ class SerialTimeOrderDecodeRead:
             if reader is not None:
                 reader.close()
                 self._readers[index] = None
+        self._context = None  # 借用的DBC对象由出借方关闭。
         self._metadata = None
         _release_owned_ram(self, self._metadata_cost, '_metadata_cost')
         _release_owned_ram(self, self._slot_cost, '_slot_cost')

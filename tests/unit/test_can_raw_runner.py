@@ -7,6 +7,9 @@ run完成全部原writer后，write向两个新目录只复制并核验封口BLF
 空输入、无窗口、无事件、EOF零长交集、不同origin、文件篡改及复制取消分别
 验证实际公开路径。测试只写work独立目录，不改变旧链、Ref或生产调用参数。
 可选CAN库只在夹具中导入；缺依赖按原B2夹具明确skip，不冒称实际验收通过。
+本模块验证原帧导出的逐帧路径（保留原帧、单次读取）：借用的夹具开着追溯与完整性核对，FIX-EXPORT-03/A2起这样的配置
+默认走直接导出，所以每例都关掉直接导出（execution.record_exports.DIRECT_EXPORT_ENABLED），继续覆盖直接导出退回时使用的这条路径。
+两条路径的结果对照在test_direct_export_flow。
 """
 
 from configuration_fixtures import current_fixture
@@ -35,6 +38,13 @@ class CANRawRunnerTests(unittest.TestCase):
     每次fixture新建独立work和BLF。观察start只透传真实原方法，另外记录幂等
     入口与实际首次启动，不能把finish内部再次start当成第二个旧writer进程。
     """
+
+    def setUp(self):
+        """关掉直接导出，让原帧导出走逐帧路径（见模块说明）。参数: 无。返回: None。异常: 无。"""
+        from chronaxis.execution import record_exports
+        switch = patch.object(record_exports, 'DIRECT_EXPORT_ENABLED', False)
+        switch.start()
+        self.addCleanup(switch.stop)
 
     def fixture(self, *, backend='numpy', size=2, mode='normal', endpoint=False):
         """借B2夹具后重写本例专属BLF与计划，原输入真值读取发生在run之前。

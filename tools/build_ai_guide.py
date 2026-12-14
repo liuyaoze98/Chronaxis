@@ -206,6 +206,8 @@ def add_task_topics(files, sources):
             "execution.md#integral-path-conditions": "execution.md#integral-path-conditions",
             "message-calculations.md#split-by-sign": "message-calculations.md#split-by-sign",
             "continuous-files.md#parallel-integrals": "continuous-files.md#parallel-integrals",
+            # FIX-EXPORT-01：执行设置页与连续文件页指向“直接导出与逐帧导出”；AI资料中这段说明在执行语义页。
+            "can-exports.md#export-path": "../semantics.md",
             # FIX-TIME-01：逐文件start与ASC日期规则在字段规范中说明；英文另有同语言字段卡。
             "inputs.md#file-start": root + "schemas/analysis.schema.json#/properties/sources",
             "text-inputs.md#asc-time": root + "schemas/analysis.schema.json#/properties/sources",

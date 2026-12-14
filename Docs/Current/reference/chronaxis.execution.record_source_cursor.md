@@ -151,7 +151,7 @@ None。
 
 原消费错误。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:194`](../../../src/chronaxis/execution/record_source_cursor.py#L194)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:197`](../../../src/chronaxis/execution/record_source_cursor.py#L197)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_consume_columns"></a>
 ### `RecordSourceCursor._consume_columns`
@@ -177,7 +177,7 @@ None。
 
 原归组错误。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:204`](../../../src/chronaxis/execution/record_source_cursor.py#L204)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:207`](../../../src/chronaxis/execution/record_source_cursor.py#L207)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-attach_column_sink"></a>
 ### `RecordSourceCursor.attach_column_sink`
@@ -202,7 +202,7 @@ None。
 
 ResultClosedError为本来源不是按块读取、已经开始读取或已关闭。接管后本游标不再产生时间组，调用方改用read_step推进读取。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:214`](../../../src/chronaxis/execution/record_source_cursor.py#L214)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:217`](../../../src/chronaxis/execution/record_source_cursor.py#L217)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-attach_series_sink"></a>
 ### `RecordSourceCursor.attach_series_sink`
@@ -227,7 +227,7 @@ None。
 
 ResultClosedError为本来源不是信号批来源、已经开始读取或已关闭。接管后本游标不再产生时间组，调用方改用read_step推进读取。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:225`](../../../src/chronaxis/execution/record_source_cursor.py#L225)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:228`](../../../src/chronaxis/execution/record_source_cursor.py#L228)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-read_step"></a>
 ### `RecordSourceCursor.read_step`
@@ -253,7 +253,7 @@ bool，False表示输入已经真正结束且来源已关闭。
 
 原输入、预算错误；失败后只清理。只在attach_column_sink或attach_series_sink之后使用。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:236`](../../../src/chronaxis/execution/record_source_cursor.py#L236)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:239`](../../../src/chronaxis/execution/record_source_cursor.py#L239)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_attach_raw_groups"></a>
 ### `RecordSourceCursor._attach_raw_groups`
@@ -282,7 +282,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:254`](../../../src/chronaxis/execution/record_source_cursor.py#L254)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:257`](../../../src/chronaxis/execution/record_source_cursor.py#L257)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_refresh_observed_bounds"></a>
 ### `RecordSourceCursor._refresh_observed_bounds`
@@ -312,7 +312,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:266`](../../../src/chronaxis/execution/record_source_cursor.py#L266)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:269`](../../../src/chronaxis/execution/record_source_cursor.py#L269)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_new"></a>
 ### `RecordSourceCursor._new`
@@ -340,7 +340,7 @@ owner。
 
 原错。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:274`](../../../src/chronaxis/execution/record_source_cursor.py#L274)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:277`](../../../src/chronaxis/execution/record_source_cursor.py#L277)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_enqueue"></a>
 ### `RecordSourceCursor._enqueue`
@@ -365,7 +365,7 @@ None。
 
 预算/取消。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:282`](../../../src/chronaxis/execution/record_source_cursor.py#L282)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:285`](../../../src/chronaxis/execution/record_source_cursor.py#L285)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-peek"></a>
 ### `RecordSourceCursor.peek`
@@ -391,7 +391,7 @@ DecodedTimeGroup或EOF的None。
 
 原输入/预算错误；失败后只清理。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:291`](../../../src/chronaxis/execution/record_source_cursor.py#L291)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:294`](../../../src/chronaxis/execution/record_source_cursor.py#L294)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_read_next"></a>
 ### `RecordSourceCursor._read_next`
@@ -417,7 +417,7 @@ None；结束时把_finished置为True。
 
 原输入、预算错误，或来源没有交付真实完整EOF；由调用方标记失败。peek与read_step共用这一步，两条路径的读取、范围更新和收尾完全相同。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:310`](../../../src/chronaxis/execution/record_source_cursor.py#L310)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:313`](../../../src/chronaxis/execution/record_source_cursor.py#L313)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-advance"></a>
 ### `RecordSourceCursor.advance`
@@ -443,7 +443,7 @@ None。
 
 预算/取消。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:364`](../../../src/chronaxis/execution/record_source_cursor.py#L364)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:367`](../../../src/chronaxis/execution/record_source_cursor.py#L367)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_retain_frame_notices"></a>
 ### `RecordSourceCursor._retain_frame_notices`
@@ -469,7 +469,7 @@ None。
 
 已核元数据不一致或预算失败；最高游标负责清理。只复制实际差异及原绑定，不保留完整READY、样本或历史仓。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:370`](../../../src/chronaxis/execution/record_source_cursor.py#L370)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:373`](../../../src/chronaxis/execution/record_source_cursor.py#L373)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_require_closed"></a>
 ### `RecordSourceCursor._require_closed`
@@ -496,7 +496,7 @@ None。
 
 AnalysisError。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:405`](../../../src/chronaxis/execution/record_source_cursor.py#L405)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:408`](../../../src/chronaxis/execution/record_source_cursor.py#L408)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-_close_slot"></a>
 ### `RecordSourceCursor._close_slot`
@@ -521,7 +521,7 @@ None。
 
 原关闭错。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:410`](../../../src/chronaxis/execution/record_source_cursor.py#L410)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:413`](../../../src/chronaxis/execution/record_source_cursor.py#L413)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordSourceCursor-close"></a>
 ### `RecordSourceCursor.close`
@@ -547,4 +547,4 @@ None。
 
 原关闭/预算错，可从同一owner重试。
 
-源码：[`src/chronaxis/execution/record_source_cursor.py:418`](../../../src/chronaxis/execution/record_source_cursor.py#L418)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_source_cursor.py:421`](../../../src/chronaxis/execution/record_source_cursor.py#L421)（行号对应 Chronaxis 0.4.0 源码）。

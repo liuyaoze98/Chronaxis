@@ -78,16 +78,22 @@ class RecordFrameExportTests(unittest.TestCase):
                 self.assertTrue((published_file(published,'exports.jsonl')).is_file())
 
     def test_cancel_after_actual_export_cleans_all(self):
-        """已生成真实文件后取消也不返回成功前缀，全部owner关闭并释放。"""
+        """已生成真实文件后取消也不返回成功前缀，全部owner关闭并释放；原有导出与直接导出两条路径都核对。
+        参数: 无。返回: None。异常: 断言失败。"""
+        from chronaxis.execution import record_exports
         from chronaxis.execution.record_exports import RecordExports
-        original=RecordExports._export;budgets=[]
-        def cancel(owner,*args,**kwargs):
-            budgets.append(owner._budget);original(owner,*args,**kwargs);raise KeyboardInterrupt('synthetic export cancel')
         path=self.fixtures()['can_asc']
-        with patch.object(RecordExports,'_export',cancel):
-            with self.assertRaises(KeyboardInterrupt):
-                AnalysisRunner().run(self.plan('can_asc',path,'fixed',self.export_option),self.root/uuid4().hex)
-        self.assertTrue(budgets);self.assertTrue(all(b.ram_bytes==0 for b in budgets))
+        # 原有导出逐份调用_export；直接导出在封口时由_write_pending一趟写出（FIX-EXPORT-01）。
+        for direct,method in ((False,'_export'),(True,'_write_pending')):
+            original=getattr(RecordExports,method);budgets=[]
+            def cancel(owner,*args,**kwargs):
+                """真实写出后模拟取消。参数: 原调用。返回: 不返回。异常: KeyboardInterrupt。"""
+                budgets.append(owner._budget);original(owner,*args,**kwargs);raise KeyboardInterrupt('synthetic export cancel')
+            work=self.root/uuid4().hex
+            with self.subTest(direct=direct),patch.object(record_exports,'DIRECT_EXPORT_ENABLED',direct),patch.object(RecordExports,method,cancel):
+                with self.assertRaises(KeyboardInterrupt):
+                    AnalysisRunner().run(self.plan('can_asc',path,'fixed',self.export_option),work)
+                self.assertTrue(budgets);self.assertTrue(all(b.ram_bytes==0 for b in budgets))
 
     def test_rebuild_fixed_and_dbc_three_formats(self):
         """只修改电流位；0.1秒插值得11.666A，量化为12；电压位保持C8。"""
@@ -230,15 +236,25 @@ class RecordFrameExportTests(unittest.TestCase):
         try:
             for value in (4,1,3,2):owner.append((value,),{'value':value})
             owner.seal()
-            path=owner.path/f'{owner.level}-0.jsonl'
-            rows=list(owner._read(path));self.assertEqual([r[2]['value'] for r in rows],[1,2,3,4])
-            content=path.read_bytes();path.write_bytes(content.rsplit(b'\n',2)[0]+b'\n')
-            with self.assertRaises(ResultFormatError):list(owner._read(path))
+            # 两批各自有序但后一批更早，写成两个文件；回读时合并（FIX-EXPORT-02）。截掉任何一个文件的结束行都须被拒绝。
+            self.assertEqual(owner.runs,2)
+            rows=list(owner.replay());self.assertEqual([r[2]['value'] for r in rows],[1,2,3,4])
+            for index in range(owner.runs):
+                path=owner.path/f'{owner.level}-{index}.jsonl'
+                content=path.read_bytes();path.write_bytes(content.rsplit(b'\n',2)[0]+b'\n')
+                with self.assertRaises(ResultFormatError):list(owner.replay())
+                path.write_bytes(content)
+            self.assertEqual([r[2]['value'] for r in owner.replay()],[1,2,3,4])
         finally:owner.close()
         self.assertEqual(budget.ram_bytes,0)
 
     def test_default_reconstruction_does_not_build_provenance_or_quantization_report(self):
-        """从生成点检查量化事实和原帧旁证确实为空，仍生成正确帧。"""
+        """从生成点检查量化事实和原帧旁证确实为空，仍生成正确帧。
+
+        本例核对的是逐帧路径的暂存内容，所以关掉直接导出（重采样自FIX-EXPORT-02起默认走直接导出，那条路径没有这份暂存）；
+        量化事实为空这一条对两条路径都成立，直接导出另跑一次核对。
+        """
+        from chronaxis.execution import record_exports
         from chronaxis.results.frame_patch import DBCFramePatch
         from chronaxis.results.frame_rebuild import FrameRebuildRead,_frame_packet
         original_patch=DBCFramePatch.patch;original_output=FrameRebuildRead._output
@@ -260,7 +276,13 @@ class RecordFrameExportTests(unittest.TestCase):
             self.export_option(raw)
             raw['outputs']['can_frames']['resampling']={'period':'0.1s','max_gap':'1s','messages':[
                 {'channel':1,'frame_id':256,'is_extended':False,'is_fd':False,'continuous':['Current']}]}
-        with patch.object(DBCFramePatch,'patch',encode),patch.object(FrameRebuildRead,'_output',output):
+        with patch.object(DBCFramePatch,'patch',encode),patch.object(FrameRebuildRead,'_output',output),\
+                patch.object(record_exports,'DIRECT_EXPORT_ENABLED',False):
             with AnalysisRunner().run(self.plan('can_asc',path,'fixed',edit),self.root/uuid4().hex) as result:
                 result.write(self.root/uuid4().hex)
         self.assertIn('quantization',seen);self.assertIn('frame',seen)
+        seen.clear()
+        with patch.object(DBCFramePatch,'patch',encode):
+            with AnalysisRunner().run(self.plan('can_asc',path,'fixed',edit),self.root/uuid4().hex) as result:
+                result.write(self.root/uuid4().hex)
+        self.assertEqual(set(seen),{'quantization'})

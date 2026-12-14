@@ -420,6 +420,42 @@ def _label_kind(label, readable=None):
     return invalid, ranged, shown
 
 
+# 取值表里的数字或数字范围说明，如“800”“-600”“0.5”；末尾的“~”在判断前去掉。
+_NUMBER_LABEL = re.compile(r'[+-]?[0-9]+(?:\.[0-9]+)?')
+
+
+def _numeric_label(label: object) -> bool:
+    """判断一条取值表文字是不是数字或以“~”结尾的数字范围说明。参数: label同_label_variants。返回: bool。异常: 无。
+
+    “0~”“800”“-600~”算；“10%”“12 hour”“3400Ω”带了别的字符，不算（它们是档位名，按状态处理）。
+    """
+    for item in _label_variants(label):
+        text = item.strip().rstrip(_TRAILING)
+        if text.endswith('~'):
+            text = text[:-1].strip()
+        if _NUMBER_LABEL.fullmatch(text):
+            return True
+    return False
+
+
+def numeric_table_facts(signal: 'cantools.database.Signal') -> tuple:
+    """判断一个带取值表的信号是不是“数值信号加说明”，并给出它的无效码（FIX-EXPORT-02，BUG-RESAMPLE-001）。
+
+    参数: signal为带取值表、非IEEE浮点的cantools信号。
+    返回: (状态名列表, 无效原始码区间列表[(起始码, 结束码)], 无效解码值闭区间列表[(下界, 上界)])。
+        状态名是取值表里既不表示无效、也不是数字或数字范围说明的文字（用于诊断显示的写法，按原始码升序）；
+        列表为空表示取值表只是给数值加的说明，信号可以当连续量。两个区间列表逐项对应，口径与分析侧的无效码判定相同。
+    异常: cantools换算错误传播。
+    """
+    states = []
+    for code, label in sorted((int(code), label) for code, label in signal.choices.items()):
+        invalid, _, shown = _label_kind(label)
+        if not invalid and not _numeric_label(label):
+            states.append(shown)
+    ranges = [(first, last) for first, last, _ in _invalid_raw_ranges(signal)]
+    return states, ranges, [_decoded_interval(signal, first, last) for first, last in ranges]
+
+
 def _invalid_raw_ranges(signal, readable=None):
     """从一个信号的取值表求无效原始码区间。参数: signal为非IEEE浮点的cantools信号；readable同_enum_choices。
     返回: [(起始码, 结束码, 文字), ...]，按码升序、含两端；相邻且文字相同的段合并。没有无效文字时为空。异常: 无。

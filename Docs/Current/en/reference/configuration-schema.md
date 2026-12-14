@@ -13329,7 +13329,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 1,
   "default": 1,
-  "description": "Limit reading and DBC-decoding workers for this analysis, excluding the main process. Supply an integer of at least 1; default 1. An explicit API or CLI override takes precedence. All files remain part of one continuous session."
+  "description": "Limit reading and DBC-decoding workers for this analysis, excluding the main process. Supply an integer of at least 1; default 1. An explicit API or CLI override takes precedence. All files remain part of one continuous session. When a frame export uses direct export and the ASC files total at least 64 MiB, the same limit also decides how many extra processes read the ASC text."
 }
 ```
 
@@ -13852,9 +13852,10 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "enum": [
     "asc",
-    "blf"
+    "blf",
+    "csv"
   ],
-  "description": "CAN output format, separate from csv/jsonl result tables. Options: \"asc\", ASC text frames; \"blf\", BLF binary frames."
+  "description": "CAN output format, separate from csv/jsonl result tables. Options: \"asc\", ASC text frames; \"blf\", BLF binary frames; \"csv\", raw CAN CSV text that holds only classic data frames and remote frames and cannot be combined with resampling."
 }
 ```
 

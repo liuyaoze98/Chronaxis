@@ -4,7 +4,7 @@
 
 Root `outputs` selects result table formats, per-message contributions, and additional data exports. `AnalysisRunner.run()` performs the analysis and prepares staged output; `result.write(output_directory)` publishes it. CLI `run` performs both steps.
 
-Analysis tables describe what happened and the calculated values. Signal CSV files contain timestamps and values. ASC/BLF files contain CAN message bytes. These outputs serve different purposes and can be requested together. Input and output formats need not match: ASC input can be exported as BLF.
+Analysis tables describe what happened and the calculated values. Signal CSV files contain timestamps and values. ASC, BLF or frame CSV files contain CAN message bytes. These outputs serve different purposes and can be requested together. Input and output formats need not match: ASC input can be exported as BLF.
 
 **Resampling** produces values at regularly spaced times you specify. For example, if voltage is 10 V at 10 ms and 120 V at 120 ms, an output every 100 ms can estimate 100 V at 100 ms along the straight line between those observations. The output marks that value `estimated`; it is not an actual sample at 100 ms. Because it uses the later 120 ms observation, this is an offline operation. Rules and integration still use the original data, not these estimates.
 
@@ -48,7 +48,7 @@ Each export chooses its own scope independently. Ranges include the start and ex
 ## Choose an export type
 
 - [Signal CSV and resampling](signal-exports.md): export physical-value updates or regularly spaced values.
-- [CAN frames and resampling](can-exports.md): export original ASC/BLF frames or reconstruct selected fields.
+- [CAN frames and resampling](can-exports.md): export original frames as ASC, BLF or CSV, or reconstruct selected fields.
 
 <a id="输出文件位置"></a>
 ## Find the output files

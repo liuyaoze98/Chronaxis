@@ -224,7 +224,15 @@ def parse_frame_output(value,sources,windows):
     if raw.get('capture_date') is not None and reference!='relative' and _blf_only(declared):
         raise PlanValidationError(path+'.capture_date','BLF文件头已带日期，不能再填capture_date；要整体平移请用output_offset，'
             '文件头无效时在paths项为该文件写start')
-    spec=model_at(FrameExportSpec,path,choice_at(raw['format'],('asc','blf'),path+'.format'),
+    # 原始报文CSV的相对时间没有日期参照，这一点不用读文件就知道：写BLF又没给采集日期时在这里就报错，
+    # 不等读完全部文件（BUG-EXPORT-001）。ASC有没有日期要读到文件头才知道，仍由写出一侧判断。
+    if (raw['format']=='blf' and declared.source_type=='raw_can_csv' and not absolute and reference=='auto'
+            and raw.get('capture_date') is None):
+        raise PlanValidationError(path+'.capture_date','来源没有日期，导出BLF需要capture_date；或在paths项为文件写start')
+    # csv只由直接导出写出：不能重采样（其余条件在运行开始时核对，见execution.record_exports）。
+    if raw['format']=='csv' and raw.get('resampling') is not None:
+        raise PlanValidationError(path+'.resampling','导出为csv不支持重采样；重采样请导出asc或blf')
+    spec=model_at(FrameExportSpec,path,choice_at(raw['format'],('asc','blf','csv'),path+'.format'),
         coordinate_at(raw.get('output_offset','0s'),path+'.output_offset'),reference,
         raw.get('capture_date'),raw.get('timezone_offset_minutes'),source_zone)
     scope,window=_scope(raw,path,windows,allow_all=True)

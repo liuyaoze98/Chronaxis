@@ -5,23 +5,43 @@
 会话范围在真实EOF后确定；片段由窗口消费者直接交付，不复制片段表。
 不再次读原日志或解码，默认精简导出不产生逐帧旁表。
 
+原帧导出有两条路径（FIX-EXPORT-01）：
+    直接导出: 来源是ASC、BLF或原始报文CSV文件（FIX-CSV-01）时采用；重采样也走这条路径
+        （未知报文原样保留自FIX-EXPORT-02起，未知报文取最近邻自FIX-EXPORT-03起），开了完整性核对或追溯也走（FIX-EXPORT-03/A2）。
+        分析读取不保留原帧，与没有请求导出时相同（开了追溯或完整性核对时，输入追溯表与运行清单里的输入诊断也与只分析时相同）；
+        各份导出的范围先记下并预留序号，读取结束后由results.direct_frame_export直接读写文件字节，一趟写出全部范围（重采样读两趟）；
+        开了完整性核对时各帧文件写完后回读算SHA-256，记入导出清单与导出索引。
+        重采样要用的DBC在建立导出对象时就加载并核对规则，规则或DBC有错在读取来源之前报出。
+    原有导出: 其余情况，以及直接导出遇到它不处理的内容（DirectExportUnsupported）时采用。来源游标保留原帧，逐帧交export_can_frames。
+        从直接导出退回时，已写的内容全部丢弃，另建一个保留原帧的游标把来源重读一遍。重采样的数据有问题时直接导出
+        自己报出与原有导出相同的错误，不退回（FIX-EXPORT-03）。
+direct_frame_source()判断一份计划能否走直接导出；DIRECT_EXPORT_ENABLED为False时一律走原有导出，供同一输入对照两条路径。
+
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
 ## 相关类型
 
-[ArtifactExportStore](chronaxis.results.artifact_exports.md#api-ArtifactExportStore)、[FrameRebuildRead](chronaxis.results.frame_rebuild.md#api-FrameRebuildRead)、[Interval](chronaxis.core.models.md#api-Interval)、[LegacyFrameSamples](chronaxis.execution.legacy_frame_samples.md#api-LegacyFrameSamples)、[RecordSignalExport](chronaxis.execution.record_signal_export.md#api-RecordSignalExport)、[ResultClosedError](chronaxis.results.errors.md#api-ResultClosedError)
+[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[ArtifactExportStore](chronaxis.results.artifact_exports.md#api-ArtifactExportStore)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[DirectExportUnsupported](chronaxis.results.direct_frames.md#api-DirectExportUnsupported)、[DirectRange](chronaxis.results.direct_frame_export.md#api-DirectRange)、[DirectResampling](chronaxis.results.direct_rebuild.md#api-DirectResampling)、[FrameDBCContext](chronaxis.execution.frame_capture.md#api-FrameDBCContext)、[FrameRebuildRead](chronaxis.results.frame_rebuild.md#api-FrameRebuildRead)、[Interval](chronaxis.core.models.md#api-Interval)、[LegacyFrameSamples](chronaxis.execution.legacy_frame_samples.md#api-LegacyFrameSamples)、[RecordSignalExport](chronaxis.execution.record_signal_export.md#api-RecordSignalExport)、[ResultClosedError](chronaxis.results.errors.md#api-ResultClosedError)
 
 ## 对象导航
 
 |对象|用途|
 |---|---|
+|[`DirectFrameSource`](#api-DirectFrameSource)|直接导出要用的声明：option为计划里的原帧导出项（CANFramesOutput）；files为该来源各文件的读取声明（ASCSpec或BLFSpec，|
+|[`DirectFrameSource.__init__`](#api-DirectFrameSource-__init__)|保存各项。|
+|[`direct_frame_source`](#api-direct_frame_source)|判断计划里的原帧导出能否走直接导出，并取出它要读的文件。|
+|[`split_frame_export`](#api-split_frame_export)|原帧导出能走直接导出、且分出去不改变分析所见的观测范围时，给出去掉原帧导出的分析计划。|
 |[`RecordExports`](#api-RecordExports)|拥有导出索引、在线信号写出与当前帧游标；原帧仓由来源游标所有。|
 |[`RecordExports.__init__`](#api-RecordExports-__init__)|建立仅显式请求的索引。|
 |[`RecordExports._require_clock`](#api-RecordExports-_require_clock)|多来源片段须有可比时钟；单来源不强求映射。|
 |[`RecordExports._export`](#api-RecordExports-_export)|借同次封口原帧写一份所需输出。|
+|[`RecordExports._defer`](#api-RecordExports-_defer)|直接导出：记下一份导出的范围并预留它的序号，留到seal()一趟写出。|
+|[`RecordExports._write_pending`](#api-RecordExports-_write_pending)|直接导出：把记下的全部范围一趟写出并按预留的序号登记；遇到直接导出不处理的内容时退回原有导出。|
+|[`RecordExports._fall_back`](#api-RecordExports-_fall_back)|直接导出不处理这批内容：另建保留原帧的来源游标把来源重读一遍，再逐份走原有导出。|
+|[`RecordExports._session_range`](#api-RecordExports-_session_range)|退回原有导出时确定整会话导出的实际范围。|
 |[`RecordExports.session`](#api-RecordExports-session)|EOF后裁实际会话范围，空输入保持空输出。|
 |[`RecordExports.segment`](#api-RecordExports-segment)|直接接最终片段，不保存第二份片段历史。|
-|[`RecordExports.seal`](#api-RecordExports-seal)|全部请求完成后封索引。|
+|[`RecordExports.seal`](#api-RecordExports-seal)|全部请求完成后封索引；直接导出在这里一趟写出记下的全部范围。|
 |[`RecordExports.take_exports`](#api-RecordExports-take_exports)|唯一移交已完成结果；失败前责任仍可达。|
 |[`RecordExports.closed`](#api-RecordExports-closed)|返回实际关闭状态。|
 |[`RecordExports.close`](#api-RecordExports-close)|先关当前输出及索引，再释放自有状态；不关闭借用原帧。|
@@ -30,6 +50,10 @@
 
 ```python
 from ..core.models import Interval
+from ..results.direct_frame_export import DirectRange, export_frames_directly
+from ..results.direct_frames import DirectExportUnsupported
+from ..results.direct_rebuild import DirectResampling
+from .frame_capture import FrameDBCContext
 from .record_signal_export import RecordSignalExport
 from .legacy_frame_samples import LegacyFrameSamples
 from ..results.frame_rebuild import FrameRebuildRead
@@ -41,17 +65,120 @@ from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_ow
 
 </details>
 
+<a id="api-DirectFrameSource"></a>
+## `DirectFrameSource`
+
+直接导出要用的声明：option为计划里的原帧导出项（CANFramesOutput）；files为该来源各文件的读取声明（ASCSpec或BLFSpec，
+与分析读取所用的相同）；file_merge为'concatenate'或'time_order'；fallback为无参数的可调用对象，
+调用后建立一个保留原帧、尚未读取的来源游标（RecordSourceCursor），供退回原有导出时重读来源。
+
+```python
+DirectFrameSource(option, files, file_merge, fallback=None)
+```
+
+### 属性与数据字段
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('option', 'files', 'file_merge', 'fallback')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
+
+源码：[`src/chronaxis/execution/record_exports.py:36`](../../../src/chronaxis/execution/record_exports.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-DirectFrameSource-__init__"></a>
+### `DirectFrameSource.__init__`
+
+保存各项。
+
+```python
+DirectFrameSource.__init__(option, files, file_merge, fallback=None)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`option`|CANFramesOutput|是|无|位置或关键字。计划里的原帧导出项（outputs.can_frames）：给出来源名、写出规格与导出范围。|
+|`files`|tuple[[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec) &#124; [BLFSpec](chronaxis.sources.blf.md#api-BLFSpec), ...]|是|无|位置或关键字。被导出来源各文件的读取声明，按配置里的先后；与分析读取所用的声明相同。|
+|`file_merge`|str|是|无|位置或关键字。多个文件的合并方式：'concatenate'按文件先后接续，'time_order'按时间归并。|
+|`fallback`|Callable[[], RecordSourceCursor] &#124; None|否|None|位置或关键字。无参数的可调用对象，调用后建立一个保留原帧、尚未读取的来源游标，供退回原有导出时重读来源；None表示尚未填写。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/execution/record_exports.py:43`](../../../src/chronaxis/execution/record_exports.py#L43)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-direct_frame_source"></a>
+## `direct_frame_source`
+
+判断计划里的原帧导出能否走直接导出，并取出它要读的文件。
+
+```python
+direct_frame_source(plan: 'AnalysisPlan') -> 'DirectFrameSource | None'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`plan`|AnalysisPlan|是|无|位置或关键字。已经确定文件合并方式的分析计划；只读取其中的原帧导出项、诊断开关与来源配置，不读任何文件。|
+
+### 返回说明
+
+DirectFrameSource（fallback尚未填写），不适用时为None。
+
+### 异常说明
+
+无；不读任何文件。适用条件: 有原帧导出；来源是ASC或BLF文件，或全部是原始报文CSV文件；文件合并方式已确定为concatenate或time_order。开了完整性核对或追溯也适用（FIX-EXPORT-03/A2）。DIRECT_EXPORT_ENABLED为False时一律不适用。
+
+返回类型：[DirectFrameSource](chronaxis.execution.record_exports.md#api-DirectFrameSource) &#124; None。
+
+源码：[`src/chronaxis/execution/record_exports.py:48`](../../../src/chronaxis/execution/record_exports.py#L48)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-split_frame_export"></a>
+## `split_frame_export`
+
+原帧导出能走直接导出、且分出去不改变分析所见的观测范围时，给出去掉原帧导出的分析计划。
+
+```python
+split_frame_export(plan, requirements=None)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`plan`|AnalysisPlan|是|无|位置或关键字。已经确定文件合并方式的分析计划；本函数只看计划本身，不读任何文件。|
+|`requirements`|InputRequirements &#124; None|否|None|位置或关键字。plan的读取需求；None时由本函数按plan收集。|
+
+### 返回说明
+
+None表示原帧导出保持原有路径（或计划没有原帧导出）；否则为(DirectFrameSource, 去掉原帧导出的分析计划, 分析计划的读取需求, 被导出来源在原计划里的读取需求)。
+
+### 异常说明
+
+原计划校验或需求收集错误；不读任何文件。运行时由RecordSessionCalculations按它把分析与导出分开；explain的静态来源执行声明也按它判断分析部分走哪条读取路径，两处因此看到同一份分析计划。只在分出去不改变分析所见的观测范围时返回分析计划：计划只有一个来源；或去掉导出后没有任何来源需要读取；或被导出的来源去掉导出后仍按整个来源观测时间；或用户显式写了dataset.domain（分析范围不随来源的首末时间变，FIX-EXPORT-03）。其余情况（多个来源、被导出的来源不参与任何计算、又没有写分析范围）保持原有路径：原有路径把被导出来源的首末时间计入了分析范围，分出去会改变其他来源的计算所见的范围。
+
+源码：[`src/chronaxis/execution/record_exports.py:81`](../../../src/chronaxis/execution/record_exports.py#L81)（行号对应 Chronaxis 0.4.0 源码）。
+
 <a id="api-RecordExports"></a>
 ## `RecordExports`
 
 拥有导出索引、在线信号写出与当前帧游标；原帧仓由来源游标所有。
 
+direct不为None时原帧导出走直接导出：session()与segment()只记下范围并预留序号（_pending），seal()时一趟写出；
+_fallback为退回原有导出时自建的来源游标，由本对象关闭。直接导出做重采样时，_context是本对象加载并拥有的DBC上下文。
+
 ```python
-RecordExports(plan, budget, path, cursors)
+RecordExports(plan, budget, path, cursors, *, direct=None)
 ```
 
 
-源码：[`src/chronaxis/execution/record_exports.py:16`](../../../src/chronaxis/execution/record_exports.py#L16)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:112`](../../../src/chronaxis/execution/record_exports.py#L112)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-__init__"></a>
 ### `RecordExports.__init__`
@@ -59,7 +186,7 @@ RecordExports(plan, budget, path, cursors)
 建立仅显式请求的索引。
 
 ```python
-RecordExports.__init__(plan, budget, path, cursors)
+RecordExports.__init__(plan, budget, path, cursors, *, direct=None)
 ```
 
 #### 参数
@@ -70,6 +197,7 @@ RecordExports.__init__(plan, budget, path, cursors)
 |`budget`|ResourceBudget|是|无|位置或关键字。本次分析共享的资源用量记录；新对象先预约所需内存和磁盘额度，关闭时归还自己的内存费用。|
 |`path`|str &#124; Path|是|无|位置或关键字。本次任务专用路径；只操作本次登记的资源，不能指向原始输入或历史项目目录。|
 |`cursors`|Sequence[RecordSourceCursor]|是|无|位置或关键字。本次实际打开的来源游标，借用其真实首末时刻和EOF状态；调用方保留关闭责任。|
+|`direct`|[DirectFrameSource](chronaxis.execution.record_exports.md#api-DirectFrameSource) &#124; None|否|None|仅关键字。给出时原帧导出走直接导出，原帧导出项取其中的option（此时传入的plan可以已经去掉原帧导出）；None表示原帧导出走原有路径。|
 
 #### 返回说明
 
@@ -79,7 +207,7 @@ owner。
 
 原构造错。
 
-源码：[`src/chronaxis/execution/record_exports.py:18`](../../../src/chronaxis/execution/record_exports.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:118`](../../../src/chronaxis/execution/record_exports.py#L118)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-_require_clock"></a>
 ### `RecordExports._require_clock`
@@ -105,7 +233,7 @@ None。
 
 缺同步依据。
 
-源码：[`src/chronaxis/execution/record_exports.py:40`](../../../src/chronaxis/execution/record_exports.py#L40)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:156`](../../../src/chronaxis/execution/record_exports.py#L156)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-_export"></a>
 ### `RecordExports._export`
@@ -113,7 +241,7 @@ None。
 借同次封口原帧写一份所需输出。
 
 ```python
-RecordExports._export(actual, segment_id=None, include_end: bool=False)
+RecordExports._export(actual, segment_id=None, include_end: bool=False, *, cursor=None, index=None)
 ```
 
 #### 参数
@@ -122,7 +250,9 @@ RecordExports._export(actual, segment_id=None, include_end: bool=False)
 |---|---|---|---|---|
 |`actual`|[Interval](chronaxis.core.models.md#api-Interval) &#124; None|是|无|位置或关键字。裁剪后实际可用的半开范围；None表示没有可导出的交集。|
 |`segment_id`|str &#124; None|否|None|位置或关键字。所处理的片段id；会话导出没有父片段，使用None。|
-|`include_end`|bool|否|False|位置或关键字。include_end为是否包含范围终点的原帧。|
+|`include_end`|bool|否|False|位置或关键字。include_end为是否包含范围终点的原帧|
+|`cursor`|RecordSourceCursor &#124; None|否|None|仅关键字。保留了原帧并已读完的来源游标；None时取本次分析的来源游标中被导出的那一个。|
+|`index`|int &#124; None|否|None|仅关键字。导出索引里已经预留的序号，写出的目录用这个序号；None时取下一个序号。|
 
 #### 返回说明
 
@@ -132,7 +262,112 @@ None。
 
 原消费/发布错。
 
-源码：[`src/chronaxis/execution/record_exports.py:70`](../../../src/chronaxis/execution/record_exports.py#L70)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:186`](../../../src/chronaxis/execution/record_exports.py#L186)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordExports-_defer"></a>
+### `RecordExports._defer`
+
+直接导出：记下一份导出的范围并预留它的序号，留到seal()一趟写出。
+
+```python
+RecordExports._defer(actual, segment_id)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`actual`|[Interval](chronaxis.core.models.md#api-Interval) &#124; None|是|无|位置或关键字。片段的实际范围；整会话导出为None，它的范围要等读完才确定。|
+|`segment_id`|str &#124; None|是|无|位置或关键字。这份导出所属的父片段ID；整会话导出为None。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+预算错误或导出索引已不能新增。
+
+源码：[`src/chronaxis/execution/record_exports.py:232`](../../../src/chronaxis/execution/record_exports.py#L232)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordExports-_write_pending"></a>
+### `RecordExports._write_pending`
+
+直接导出：把记下的全部范围一趟写出并按预留的序号登记；遇到直接导出不处理的内容时退回原有导出。
+
+```python
+RecordExports._write_pending()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+读写、时间规则、预算错误原样传播；失败时直接导出已删除它写出的目录。
+
+源码：[`src/chronaxis/execution/record_exports.py:245`](../../../src/chronaxis/execution/record_exports.py#L245)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordExports-_fall_back"></a>
+### `RecordExports._fall_back`
+
+直接导出不处理这批内容：另建保留原帧的来源游标把来源重读一遍，再逐份走原有导出。
+
+```python
+RecordExports._fall_back()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+原读取、导出错误；游标留在_fallback，由close()关闭。重读只为取得原帧：不解码信号，不影响已经完成的分析结果。
+
+源码：[`src/chronaxis/execution/record_exports.py:289`](../../../src/chronaxis/execution/record_exports.py#L289)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-RecordExports-_session_range"></a>
+### `RecordExports._session_range`
+
+退回原有导出时确定整会话导出的实际范围。
+
+```python
+RecordExports._session_range(cursor)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`cursor`|RecordSourceCursor|是|无|位置或关键字。已经读完的来源游标；取它观测到的首末时间。|
+
+#### 返回说明
+
+(实际范围或None, 是否包含终点)。
+
+#### 异常说明
+
+无。
+
+与session()的规则相同。未限定分析范围时，原有路径的分析范围是各来源观测首末的并集，必然包住本来源的首末，实际范围就是本来源的首末；这里的计划可能没有把本来源计入（分析读取不再为导出观测它），所以直接取首末。
+
+源码：[`src/chronaxis/execution/record_exports.py:309`](../../../src/chronaxis/execution/record_exports.py#L309)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-session"></a>
 ### `RecordExports.session`
@@ -158,7 +393,7 @@ None。
 
 原导出错。
 
-源码：[`src/chronaxis/execution/record_exports.py:111`](../../../src/chronaxis/execution/record_exports.py#L111)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:326`](../../../src/chronaxis/execution/record_exports.py#L326)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-segment"></a>
 ### `RecordExports.segment`
@@ -183,12 +418,12 @@ None。
 
 原导出错。
 
-源码：[`src/chronaxis/execution/record_exports.py:126`](../../../src/chronaxis/execution/record_exports.py#L126)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:343`](../../../src/chronaxis/execution/record_exports.py#L343)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-seal"></a>
 ### `RecordExports.seal`
 
-全部请求完成后封索引。
+全部请求完成后封索引；直接导出在这里一趟写出记下的全部范围。
 
 ```python
 RecordExports.seal()
@@ -207,9 +442,9 @@ None。
 
 #### 异常说明
 
-原封口错。
+原导出/封口错。
 
-源码：[`src/chronaxis/execution/record_exports.py:132`](../../../src/chronaxis/execution/record_exports.py#L132)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:352`](../../../src/chronaxis/execution/record_exports.py#L352)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-take_exports"></a>
 ### `RecordExports.take_exports`
@@ -234,7 +469,7 @@ None。
 
 状态错。
 
-源码：[`src/chronaxis/execution/record_exports.py:136`](../../../src/chronaxis/execution/record_exports.py#L136)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:358`](../../../src/chronaxis/execution/record_exports.py#L358)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-closed"></a>
 ### `RecordExports.closed`
@@ -262,7 +497,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_exports.py:147`](../../../src/chronaxis/execution/record_exports.py#L147)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:369`](../../../src/chronaxis/execution/record_exports.py#L369)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-RecordExports-close"></a>
 ### `RecordExports.close`
@@ -288,4 +523,4 @@ None。
 
 原关闭错。
 
-源码：[`src/chronaxis/execution/record_exports.py:151`](../../../src/chronaxis/execution/record_exports.py#L151)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:373`](../../../src/chronaxis/execution/record_exports.py#L373)（行号对应 Chronaxis 0.4.0 源码）。

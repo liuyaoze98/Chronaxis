@@ -284,6 +284,12 @@
       "device_label": "school",
       "author": "liuyaoze",
       "change": "FIX-APIDOC-01（BUG-DR13-052）：公开API页的52个返回说明与13个副作用说明改为完整易懂的中文覆盖说明；contributions_available按实际行为更正为“配置了message_calculations且outputs.contributions为full时为True”。只改说明，不改程序。"
+    },
+    "fix_export_01": {
+      "updated_at": "2026-12-13T13:43:04+08:00",
+      "device_label": "school",
+      "author": "liuyaoze",
+      "change": "FIX-EXPORT-01/C1：为直接导出新增的四个模块（results.direct_frames、direct_asc、direct_blf、direct_frame_export）与execution.record_exports、record_session_calculations、results.artifact_exports里新增或改签名的函数补参数类型与逐项说明，补十个类的__slots__与一个类属性说明。只补参考注释，不改任何程序。"
     }
   },
   "chronaxis.core.conditional_time_reduction.require_conditional_time_series": {
@@ -1499,6 +1505,10 @@
       "export_type": {
         "type": "str",
         "description": "\"signal_csv\"是信号CSV，\"can_frames\"是CAN报文文件；写入导出清单用于分类。"
+      },
+      "index": {
+        "type": "int | None",
+        "description": "reserve()预留的序号，登记到该序号对应的目录；None时取下一个序号。"
       }
     },
     "fields": {},
@@ -1672,6 +1682,22 @@
     "fields": {},
     "异常": "配置/预算/I/O错，清理失败附frame_rebuild_cleanup_owner。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：报文重建需要网格、范围及明确后端。\n- `ValueError`：重建规则需要有限(rule,Message)tuple。\n- `ValueError`：不能对同一报文身份声明两个重建规则。"
   },
+  "chronaxis.results.frame_rebuild.FrameRebuildCore._output": {
+    "parameters": {
+      "identity": {
+        "type": "tuple",
+        "description": "报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。",
+        "type_evidence": "explicit value form"
+      },
+      "item": {
+        "type": "SkippedCANFrame",
+        "description": "item和有限身份。",
+        "type_evidence": "type check"
+      }
+    },
+    "fields": {},
+    "返回": "返回None，不返回额外的计算值。"
+  },
   "chronaxis.results.frame_rebuild.FrameRebuildRead._output": {
     "parameters": {
       "identity": {
@@ -1688,7 +1714,7 @@
     "fields": {},
     "返回": "返回None，不返回额外的计算值。"
   },
-  "chronaxis.results.frame_rebuild.FrameRebuildRead._group": {
+  "chronaxis.results.frame_rebuild.FrameRebuildCore._group": {
     "parameters": {
       "identity": {
         "type": "tuple",
@@ -1708,7 +1734,7 @@
     "fields": {},
     "返回": "返回None，不返回额外的计算值。"
   },
-  "chronaxis.results.frame_rebuild.FrameRebuildRead._reason": {
+  "chronaxis.results.frame_rebuild.FrameRebuildCore._reason": {
     "parameters": {
       "left": {
         "type": "FrameSample | None",
@@ -1733,7 +1759,7 @@
     },
     "fields": {}
   },
-  "chronaxis.results.frame_rebuild.FrameRebuildRead._emit": {
+  "chronaxis.results.frame_rebuild.FrameRebuildCore._emit": {
     "parameters": {
       "identity": {
         "type": "tuple",
@@ -1775,7 +1801,7 @@
     "fields": {},
     "返回": "返回None，不返回额外的计算值。"
   },
-  "chronaxis.results.frame_rebuild.FrameRebuildRead._nearest": {
+  "chronaxis.results.frame_rebuild.FrameRebuildCore._nearest": {
     "parameters": {
       "identity": {
         "type": "tuple",
@@ -1807,7 +1833,7 @@
     "fields": {},
     "返回": "返回None，不返回额外的计算值。"
   },
-  "chronaxis.results.frame_rebuild.FrameRebuildRead._segment": {
+  "chronaxis.results.frame_rebuild.FrameRebuildCore._segment": {
     "parameters": {
       "identity": {
         "type": "tuple",
@@ -2409,7 +2435,7 @@
     },
     "summary": "把实际载荷、解码值、布局和有效性整理成可比较的内容，判断同刻样本是否冲突；忽略仅用于定位的序号。"
   },
-  "chronaxis.results.frame_rebuild.FrameRebuildRead._skip": {
+  "chronaxis.results.frame_rebuild.FrameRebuildCore._skip": {
     "parameters": {
       "reason": {
         "type": "str",
@@ -10241,7 +10267,7 @@
     "返回": "返回None，不返回额外的计算值。",
     "异常": "非法时间/策略/距离。\n\n本函数直接报告的具体错误：\n\n- `ValueError`：需要正网格/间隔和显式未知策略。\n- `ValueError`：未知报文最近邻必须声明最大距离。\n- `ValueError`：最近邻距离不能为负。"
   },
-  "chronaxis.results.frame_rebuild.FrameRebuildRead._cancel": {
+  "chronaxis.results.frame_rebuild.FrameRebuildCore._cancel": {
     "返回": "返回None，不返回额外的计算值。",
     "异常": "关闭/取消。\n\n本函数直接报告的具体错误：\n\n- `ResultClosedError`：报文重建已关闭。"
   },
@@ -11890,6 +11916,10 @@
       "path": {
         "type": "str | Path",
         "description": "本次任务专用路径；只操作本次登记的资源，不能指向原始输入或历史项目目录。"
+      },
+      "direct": {
+        "type": "DirectFrameSource | None",
+        "description": "给出时原帧导出走直接导出，原帧导出项取其中的option（此时传入的plan可以已经去掉原帧导出）；None表示原帧导出走原有路径。"
       }
     }
   },
@@ -11902,6 +11932,14 @@
       "actual": {
         "type": "Interval | None",
         "description": "裁剪后实际可用的半开范围；None表示没有可导出的交集。"
+      },
+      "cursor": {
+        "type": "RecordSourceCursor | None",
+        "description": "保留了原帧并已读完的来源游标；None时取本次分析的来源游标中被导出的那一个。"
+      },
+      "index": {
+        "type": "int | None",
+        "description": "导出索引里已经预留的序号，写出的目录用这个序号；None时取下一个序号。"
       }
     }
   },
@@ -15116,10 +15154,6 @@
   "chronaxis.results.artifact_exports.lambda@141": {
     "parameter": "包含name字段的导出文件说明映射。",
     "result": "返回文件名，使清单顺序确定；缺少name传播KeyError。"
-  },
-  "chronaxis.results.frame_sort.lambda@142": {
-    "parameter": "帧排序缓存条目。",
-    "result": "返回时间与排序序号二元组，确定缓存归并顺序。"
   },
   "chronaxis.results.result.AnalysisResult.iter_selections": {
     "异常": "ResultClosedError：结果已关闭或正在关闭，不能创建或继续读取游标。BudgetExceededError：无法为游标保留预算。OSError：创建或迭代期间读取暂存文件失败。ResultFormatError：迭代时发现行格式、类型或长度不合法。先关闭游标；不要将读取失败当成空结果。",
@@ -27227,6 +27261,1106 @@
       "plan": {
         "type": "AnalysisPlan",
         "description": "已构建的分析计划；读取其配置副本、信号定义与预设绑定，不读取DBC或日志。"
+      }
+    }
+  },
+  "chronaxis.execution.record_exports.DirectFrameSource": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc._ASCBlock": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc._SpecialRecord": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectRange": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectResult": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Clock": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Source": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Target": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.FrameColumns": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      },
+      "_ARRAYS": {
+        "type": "tuple[str, ...]",
+        "description": "五个按帧排列的数组列的属性名；首尾相接几批列时按这个次序逐列处理，special另行处理。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.FrameBatch": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.record_exports.DirectFrameSource.__init__": {
+    "parameters": {
+      "option": {
+        "type": "CANFramesOutput",
+        "description": "计划里的原帧导出项（outputs.can_frames）：给出来源名、写出规格与导出范围。"
+      },
+      "files": {
+        "type": "tuple[ASCSpec | BLFSpec, ...]",
+        "description": "被导出来源各文件的读取声明，按配置里的先后；与分析读取所用的声明相同。"
+      },
+      "file_merge": {
+        "type": "str",
+        "description": "多个文件的合并方式：'concatenate'按文件先后接续，'time_order'按时间归并。"
+      },
+      "fallback": {
+        "type": "Callable[[], RecordSourceCursor] | None",
+        "description": "无参数的可调用对象，调用后建立一个保留原帧、尚未读取的来源游标，供退回原有导出时重读来源；None表示尚未填写。"
+      }
+    }
+  },
+  "chronaxis.execution.record_exports.direct_frame_source": {
+    "parameters": {
+      "plan": {
+        "type": "AnalysisPlan",
+        "description": "已经确定文件合并方式的分析计划；只读取其中的原帧导出项、诊断开关与来源配置，不读任何文件。"
+      }
+    }
+  },
+  "chronaxis.execution.record_exports.split_frame_export": {
+    "parameters": {
+      "plan": {
+        "type": "AnalysisPlan",
+        "description": "已经确定文件合并方式的分析计划；本函数只看计划本身，不读任何文件。"
+      },
+      "requirements": {
+        "type": "InputRequirements | None",
+        "description": "plan的读取需求；None时由本函数按plan收集。"
+      }
+    }
+  },
+  "chronaxis.execution.record_exports.RecordExports._defer": {
+    "parameters": {
+      "actual": {
+        "type": "Interval | None",
+        "description": "片段的实际范围；整会话导出为None，它的范围要等读完才确定。"
+      },
+      "segment_id": {
+        "type": "str | None",
+        "description": "这份导出所属的父片段ID；整会话导出为None。"
+      }
+    }
+  },
+  "chronaxis.execution.record_exports.RecordExports._session_range": {
+    "parameters": {
+      "cursor": {
+        "type": "RecordSourceCursor",
+        "description": "已经读完的来源游标；取它观测到的首末时间。"
+      }
+    }
+  },
+  "chronaxis.execution.record_session_calculations.RecordSessionCalculations._split_frame_export": {
+    "parameters": {
+      "plan": {
+        "type": "AnalysisPlan",
+        "description": "本次执行的计划，可能带原帧导出。"
+      },
+      "requirements": {
+        "type": "InputRequirements",
+        "description": "按plan收集的读取需求；不走直接导出时原样返回。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.FrameColumns.__init__": {
+    "parameters": {
+      "channel": {
+        "type": "numpy.ndarray",
+        "description": "各帧在文件里写的通道号，从1开始，uint32数组。"
+      },
+      "identifier": {
+        "type": "numpy.ndarray",
+        "description": "各帧的报文ID，uint32数组；最高位为1表示扩展帧。"
+      },
+      "flags": {
+        "type": "numpy.ndarray",
+        "description": "各帧的标志，uint8数组，是FLAG_TX、FLAG_REMOTE、FLAG_REMOTE_NO_DLC的组合。"
+      },
+      "dlc": {
+        "type": "numpy.ndarray",
+        "description": "各帧的原DLC编码，uint8数组。"
+      },
+      "data": {
+        "type": "numpy.ndarray",
+        "description": "各帧的数据字节，形状为(帧数, 8)的uint8数组，没有用到的字节为0。"
+      },
+      "special": {
+        "type": "numpy.ndarray | None",
+        "description": "与帧数等长的对象数组：错误帧、CAN FD帧的位置放原帧（LegacyRawFrame），其余位置为None；这批帧里没有这类帧时整个为None。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.FrameColumns.empty": {
+    "parameters": {
+      "count": {
+        "type": "int",
+        "description": "要建立的帧数，各列全部填0。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.FrameColumns.take": {
+    "parameters": {
+      "selection": {
+        "type": "slice | numpy.ndarray",
+        "description": "要取的行：切片、与帧数等长的布尔数组或下标数组。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.FrameColumns.concatenate": {
+    "parameters": {
+      "parts": {
+        "type": "list[FrameColumns]",
+        "description": "要首尾相接的几批列，至少一个，按给出的先后相接。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.FrameBatch.__init__": {
+    "parameters": {
+      "stamp_ns": {
+        "type": "numpy.ndarray",
+        "description": "各帧在文件内的时间，int64纳秒数组：ASC为行时间，BLF为对象时间，尚未加任何平移。"
+      },
+      "kind": {
+        "type": "numpy.ndarray",
+        "description": "各帧的帧型，uint8数组，取KIND_*常量。"
+      },
+      "buffer": {
+        "type": "numpy.ndarray | None",
+        "description": "这一块的原始字节，只读uint8数组；同格式导出时给出，跨格式导出时为None。"
+      },
+      "start": {
+        "type": "numpy.ndarray | None",
+        "description": "每帧在buffer里的起点，int64数组；与buffer一起给出。"
+      },
+      "length": {
+        "type": "numpy.ndarray | None",
+        "description": "每帧在buffer里占的字节数，int64数组；与buffer一起给出。"
+      },
+      "field": {
+        "type": "numpy.ndarray | None",
+        "description": "仅ASC：每行行首到时间文字末尾的字节数，int64数组；改写时间时用它找到时间字段。BLF为None。"
+      },
+      "columns": {
+        "type": "FrameColumns | None",
+        "description": "各帧的字段列；跨格式导出时给出，同格式导出时为None。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.FrameBatch.take": {
+    "parameters": {
+      "selection": {
+        "type": "slice | numpy.ndarray",
+        "description": "要取的帧：切片、与帧数等长的布尔数组或下标数组；取出的批仍与原批共用字节缓冲。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.float_seconds_ns": {
+    "parameters": {
+      "seconds": {
+        "type": "numpy.ndarray",
+        "description": "要换算的浮点秒，float64数组；每个值须有限且在0到2^33秒（约2242年）之间。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.decimal_digits": {
+    "parameters": {
+      "values": {
+        "type": "numpy.ndarray",
+        "description": "要数位数的非负整数，int64数组。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.gather_rows": {
+    "parameters": {
+      "buffer": {
+        "type": "numpy.ndarray",
+        "description": "来源字节，uint8数组，不修改。"
+      },
+      "start": {
+        "type": "numpy.ndarray",
+        "description": "各行在buffer里的起点，int64数组；行的先后就是输出的先后，可以不按起点排序，也可以重复。"
+      },
+      "length": {
+        "type": "numpy.ndarray",
+        "description": "各行的字节数，int64数组，与start等长，每个须大于0。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.write_asc_times": {
+    "parameters": {
+      "buffer": {
+        "type": "numpy.ndarray",
+        "description": "要写入的字节，可写uint8数组，原位修改。"
+      },
+      "end": {
+        "type": "numpy.ndarray",
+        "description": "每行时间字段末尾（不含）在buffer里的位置，int64数组。"
+      },
+      "width": {
+        "type": "numpy.ndarray",
+        "description": "每行时间字段的字节数，int64数组；须不小于asc_time_width给出的宽度。"
+      },
+      "line_ns": {
+        "type": "numpy.ndarray",
+        "description": "每行要写的时间，非负int64纳秒数组。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frames.asc_time_width": {
+    "parameters": {
+      "line_ns": {
+        "type": "numpy.ndarray",
+        "description": "要写成文字的时间，非负int64纳秒数组。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc._number": {
+    "parameters": {
+      "buffer": {
+        "type": "numpy.ndarray",
+        "description": "这一块文本的字节，uint8数组。"
+      },
+      "start": {
+        "type": "numpy.ndarray",
+        "description": "各数字字段在buffer里的起点，int64数组。"
+      },
+      "length": {
+        "type": "numpy.ndarray",
+        "description": "各数字字段的字节数，int64数组，与start等长。"
+      },
+      "limit_digits": {
+        "type": "int",
+        "description": "允许的最多位数；位数超出的字段在返回的第二项里标为False。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc._word": {
+    "parameters": {
+      "buffer": {
+        "type": "numpy.ndarray",
+        "description": "这一块文本的字节，uint8数组。"
+      },
+      "start": {
+        "type": "numpy.ndarray",
+        "description": "各字段在buffer里的起点，int64数组。"
+      },
+      "length": {
+        "type": "numpy.ndarray",
+        "description": "各字段的字节数，int64数组，与start等长。"
+      },
+      "text": {
+        "type": "bytes",
+        "description": "要比较的文字；字段的字节与它完全相同才算相符。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.scan_asc_block": {
+    "parameters": {
+      "raw": {
+        "type": "bytes",
+        "description": "一块ASC文本，须以换行符结尾（调用方按行切块）。"
+      },
+      "want_columns": {
+        "type": "bool",
+        "description": "True时同时读出各行的通道、ID、方向、DLC与数据（跨格式导出用）；False时只读时间与行位置。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.scan_asc_block.token": {
+    "parameters": {
+      "offset": {
+        "type": "int | numpy.ndarray",
+        "description": "字段在行内的序号，从0开始；可以给数组，为每个候选行取不同序号的字段。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.ASCFileScanner.__init__": {
+    "parameters": {
+      "spec": {
+        "type": "ASCSpec",
+        "description": "这个ASC文件的读取声明：路径、编码、时间参考、偏移与显式给出的开始时刻。"
+      },
+      "budget": {
+        "type": "ResourceBudget",
+        "description": "本次运行共用的资源账本；读入与整批处理各块前按块大小的若干倍预约内存。"
+      },
+      "block_bytes": {
+        "type": "int",
+        "description": "每次读入的字节数，默认4 MiB；测试用小值核对结果不随块的切法变化。"
+      },
+      "check_cancel": {
+        "type": "Callable[[], None] | None",
+        "description": "可选的无参取消回调，每读一块调用一次；它抛出的异常原样传出。"
+      },
+      "pool": {
+        "type": "concurrent.futures.ThreadPoolExecutor | None",
+        "description": "可选线程池；给了就同时整批处理几块，结果仍按文件先后交出。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.ASCFileScanner._adopt": {
+    "parameters": {
+      "reader": {
+        "type": "ASCRead",
+        "description": "已经读到第一帧、确定了日期参照的原读取器。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.ASCFileScanner.analysis_ns": {
+    "parameters": {
+      "stamp_ns": {
+        "type": "numpy.ndarray",
+        "description": "各帧的行时间，int64纳秒数组。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.ASCFileScanner._blocks": {
+    "parameters": {
+      "stream": {
+        "type": "BinaryIO",
+        "description": "已打开的二进制输入流，从文件开头读起。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.ASCFileScanner._explain": {
+    "parameters": {
+      "reader": {
+        "type": "ASCRead",
+        "description": "借来逐行解释的原读取器。"
+      },
+      "state": {
+        "type": "dict",
+        "description": "跨块的扫描状态：'resolved'为是否已确定日期参照，'last'为上一条计时行的时间，'lines'为已读行数。"
+      },
+      "text": {
+        "type": "str",
+        "description": "去掉首尾空白的一行文字。"
+      },
+      "number": {
+        "type": "int",
+        "description": "这一行在文件内的行号，从1开始，报错时用。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.ASCFileScanner._finish": {
+    "parameters": {
+      "reader": {
+        "type": "ASCRead",
+        "description": "用来解释没有通过整批核对的行的原读取器。"
+      },
+      "state": {
+        "type": "dict",
+        "description": "跨块的扫描状态，本方法处理完一块后更新其中的上一条计时行时间与已读行数。"
+      },
+      "block": {
+        "type": "_ASCBlock",
+        "description": "scan_asc_block对这一块的整批处理结果。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.ASCFileScanner._finish.decode": {
+    "parameters": {
+      "index": {
+        "type": "int",
+        "description": "行在这一块里的行号，从0开始。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.rewrite_asc_lines": {
+    "parameters": {
+      "buffer": {
+        "type": "numpy.ndarray",
+        "description": "来源块的字节，uint8数组，不修改。"
+      },
+      "start": {
+        "type": "numpy.ndarray",
+        "description": "选中各行在buffer里的起点，int64数组。"
+      },
+      "length": {
+        "type": "numpy.ndarray",
+        "description": "选中各行的字节数（含行尾换行），int64数组。"
+      },
+      "field": {
+        "type": "numpy.ndarray",
+        "description": "各行行首到原时间文字末尾的字节数，int64数组；新时间写在这一段里。"
+      },
+      "line_ns": {
+        "type": "numpy.ndarray",
+        "description": "各行要写的时间，非负int64纳秒数组。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc._SpecialRecord.__init__": {
+    "parameters": {
+      "frame": {
+        "type": "LegacyRawFrame",
+        "description": "要按原有行写法写出的一帧原帧（错误帧或CAN FD帧）。"
+      }
+    }
+  },
+  "chronaxis.results.direct_asc.build_asc_lines": {
+    "parameters": {
+      "columns": {
+        "type": "FrameColumns",
+        "description": "这批帧的字段列。"
+      },
+      "kind": {
+        "type": "numpy.ndarray",
+        "description": "各帧的帧型，uint8数组，取KIND_*常量。"
+      },
+      "line_ns": {
+        "type": "numpy.ndarray",
+        "description": "各行的时间，非负int64纳秒数组，从日期行算起。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf._strided": {
+    "parameters": {
+      "data": {
+        "type": "bytes",
+        "description": "存放这些字段的字节串。"
+      },
+      "offset": {
+        "type": "int",
+        "description": "第一个字段在data里的位置。"
+      },
+      "stride": {
+        "type": "int",
+        "description": "相邻两个字段起点之间的字节数。"
+      },
+      "count": {
+        "type": "int",
+        "description": "字段个数。"
+      },
+      "dtype": {
+        "type": "numpy.dtype",
+        "description": "每个字段的类型，可以带形状。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.BLFFileScanner.__init__": {
+    "parameters": {
+      "spec": {
+        "type": "BLFSpec",
+        "description": "这个BLF文件的读取声明：路径、整体偏移与时区。"
+      },
+      "budget": {
+        "type": "ResourceBudget",
+        "description": "本次运行共用的资源账本；处理各块前按块大小的若干倍预约内存。"
+      },
+      "chunk_bytes": {
+        "type": "int",
+        "description": "每次处理的解压后字节数，默认8 MiB；测试用小值核对结果不随块的切法变化。"
+      },
+      "check_cancel": {
+        "type": "Callable[[], None] | None",
+        "description": "可选的无参取消回调，每处理一块调用一次；它抛出的异常原样传出。"
+      },
+      "pool": {
+        "type": "concurrent.futures.ThreadPoolExecutor | None",
+        "description": "可选线程池，用来同时解压多个容器。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.BLFFileScanner.analysis_ns": {
+    "parameters": {
+      "stamp_ns": {
+        "type": "numpy.ndarray",
+        "description": "各帧的对象时间，int64纳秒数组。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.BLFFileScanner._inflate": {
+    "parameters": {
+      "blobs": {
+        "type": "list[tuple[int, bytes]]",
+        "description": "一组容器，每项为(压缩方式, 容器内容的字节)。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.BLFFileScanner._walk": {
+    "parameters": {
+      "tail": {
+        "type": "bytes",
+        "description": "上一块末尾不完整的对象字节，接在本块解压结果的前面。"
+      },
+      "blobs": {
+        "type": "list[tuple[int, bytes]]",
+        "description": "本块的容器，每项为(压缩方式, 容器内容的字节)。"
+      },
+      "state": {
+        "type": "dict",
+        "description": "跨块状态：'last'为上一帧的对象时间，用来核对文件内时间不回退。"
+      },
+      "final": {
+        "type": "bool",
+        "description": "文件是否已经读完；True时末尾剩下的不完整对象按文件损坏处理。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf._library_frames": {
+    "parameters": {
+      "objects": {
+        "type": "list[bytes]",
+        "description": "若干个报文对象的字节，每个含完整对象头、不含对齐字节。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.rewrite_blf_objects": {
+    "parameters": {
+      "buffer": {
+        "type": "numpy.ndarray",
+        "description": "来源对象流的字节，uint8数组，不修改。"
+      },
+      "start": {
+        "type": "numpy.ndarray",
+        "description": "选中各对象在buffer里的起点，int64数组。"
+      },
+      "length": {
+        "type": "numpy.ndarray",
+        "description": "选中各对象的字节数，int64数组。"
+      },
+      "stamp_ns": {
+        "type": "numpy.ndarray",
+        "description": "各对象要写的时间，非负int64纳秒数组，从输出文件头的开始时刻算起。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf._special_object": {
+    "parameters": {
+      "frame": {
+        "type": "LegacyRawFrame",
+        "description": "要写成对象的一帧错误帧或CAN FD帧。"
+      },
+      "stamp_ns": {
+        "type": "int",
+        "description": "这个对象的时间，非负纳秒，从输出文件头的开始时刻算起。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.build_blf_objects": {
+    "parameters": {
+      "columns": {
+        "type": "FrameColumns",
+        "description": "这批帧的字段列。"
+      },
+      "kind": {
+        "type": "numpy.ndarray",
+        "description": "各帧的帧型，uint8数组，取KIND_*常量。"
+      },
+      "stamp_ns": {
+        "type": "numpy.ndarray",
+        "description": "各对象的时间，非负int64纳秒数组，从输出文件头的开始时刻算起。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf._system_time": {
+    "parameters": {
+      "value_ns": {
+        "type": "int | None",
+        "description": "不带时区的时间，纳秒，按UTC数值解释；None或早于1990年时八个字段全部为0。"
+      },
+      "round_up": {
+        "type": "bool",
+        "description": "True时四舍五入到毫秒（用于结束时刻），False时截到毫秒（用于开始时刻）。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.BLFContainerWriter.__init__": {
+    "parameters": {
+      "stream": {
+        "type": "BinaryIO",
+        "description": "可定位的二进制输出流；先写占位文件头，结束时回到开头填写。"
+      },
+      "budget": {
+        "type": "ResourceBudget",
+        "description": "本次运行共用的资源账本；每次写盘前按写出的字节数登记磁盘用量。"
+      },
+      "pool": {
+        "type": "concurrent.futures.ThreadPoolExecutor | None",
+        "description": "可选线程池，用来同时压缩多个容器。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.BLFContainerWriter.write": {
+    "parameters": {
+      "data": {
+        "type": "bytes | numpy.ndarray",
+        "description": "要追加的对象字节，须由完整对象（含对齐字节）组成。"
+      },
+      "objects": {
+        "type": "int",
+        "description": "data里的对象个数，计入文件头的对象总数。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.BLFContainerWriter._flush": {
+    "parameters": {
+      "final": {
+        "type": "bool",
+        "description": "True时连同不满一个容器的尾部一起写出；False时只写已经攒够的整容器。"
+      }
+    }
+  },
+  "chronaxis.results.direct_blf.BLFContainerWriter.finish": {
+    "parameters": {
+      "start_ns": {
+        "type": "int | None",
+        "description": "文件头的开始时刻，不带时区的纳秒，须已截到毫秒；没有任何帧时为None。"
+      },
+      "stop_ns": {
+        "type": "int | None",
+        "description": "最后一帧的写出时刻，纳秒；没有任何帧时为None。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectRange.__init__": {
+    "parameters": {
+      "lower_ns": {
+        "type": "int | None",
+        "description": "范围起点的分析时间（含），纳秒；None表示这一侧不限。"
+      },
+      "upper_ns": {
+        "type": "int | None",
+        "description": "范围终点的分析时间（不含），纳秒；None表示这一侧不限。"
+      },
+      "destination": {
+        "type": "str | Path",
+        "description": "这份导出的新目录，须尚不存在。"
+      },
+      "label": {
+        "type": "object",
+        "description": "调用方自己的标记，原样带回结果，不参与导出。"
+      },
+      "session": {
+        "type": "bool",
+        "description": "True表示整会话导出：清单里的范围在读完后按观测到的首末时间确定。"
+      },
+      "domain_start_ns": {
+        "type": "int",
+        "description": "整会话导出为配置的分析范围起点，窗口片段为片段起点，纳秒；来源没有任何帧时用它填清单里的范围。"
+      },
+      "domain_end_ns": {
+        "type": "int",
+        "description": "整会话导出为配置的分析范围终点，窗口片段为片段终点，纳秒。"
+      },
+      "domain_explicit": {
+        "type": "bool",
+        "description": "整会话导出时表示配置的分析范围是否由用户显式给出；窗口片段恒为True。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectRange.window": {
+    "parameters": {
+      "interval": {
+        "type": "Interval",
+        "description": "窗口片段的分析时间范围，含起点、不含终点。"
+      },
+      "destination": {
+        "type": "str | Path",
+        "description": "这个片段的导出目录，须尚不存在。"
+      },
+      "label": {
+        "type": "object",
+        "description": "调用方自己的标记，原样带回这个片段的结果；默认None。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectRange.whole_session": {
+    "parameters": {
+      "domain": {
+        "type": "Interval",
+        "description": "配置的分析范围；未显式给出时只在来源没有任何帧时用它的起点填清单。"
+      },
+      "explicit": {
+        "type": "bool",
+        "description": "domain是否由用户显式给出；False时导出全部帧。"
+      },
+      "destination": {
+        "type": "str | Path",
+        "description": "整会话导出的目录，须尚不存在。"
+      },
+      "label": {
+        "type": "object",
+        "description": "调用方自己的标记，原样带回整会话导出的结果；默认None。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectResult.__init__": {
+    "parameters": {
+      "label": {
+        "type": "object",
+        "description": "调用方在DirectRange里给的标记。"
+      },
+      "files": {
+        "type": "list[dict]",
+        "description": "写出的各文件的名称与字节数，交给导出索引登记。"
+      },
+      "actual": {
+        "type": "Interval | None",
+        "description": "这份导出实际覆盖的分析范围；整会话导出且没有可导出的范围时为None。"
+      },
+      "frames": {
+        "type": "int",
+        "description": "写出的帧数。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Clock.__init__": {
+    "parameters": {
+      "spec": {
+        "type": "FrameExportSpec",
+        "description": "写出规格：格式、output_offset、写出时间依据、采集日期与时区。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Clock.start": {
+    "parameters": {
+      "anchor": {
+        "type": "int | None",
+        "description": "范围内第一帧所属文件的日期参照，纳秒；该文件没有日期时为None。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Clock.values": {
+    "parameters": {
+      "out_ns": {
+        "type": "numpy.ndarray",
+        "description": "同一个文件的若干帧的导出时钟，int64纳秒数组，按先后排列，不为空。"
+      },
+      "anchor": {
+        "type": "int | None",
+        "description": "这些帧所属文件的日期参照，纳秒；该文件没有日期时为None。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Clock.date_line": {
+    "parameters": {
+      "anchor": {
+        "type": "int | None",
+        "description": "第一帧所属文件的日期参照，纳秒；没有日期时为None。"
+      },
+      "value": {
+        "type": "int",
+        "description": "第一帧的写出时刻，纳秒。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Source.__init__": {
+    "parameters": {
+      "index": {
+        "type": "int",
+        "description": "这个文件在配置里的先后，从0开始；时间相同时靠前的文件先写。"
+      },
+      "spec": {
+        "type": "ASCSpec | BLFSpec | CANCSVSpec",
+        "description": "这个文件的读取声明。"
+      },
+      "scanner": {
+        "type": "ASCFileScanner | BLFFileScanner | CSVFileScanner",
+        "description": "这个文件的扫描器，由本对象负责关闭。"
+      },
+      "rows": {
+        "type": "bool",
+        "description": "True表示来源与目标同格式，只改时间；False表示跨格式，由帧字段生成。"
+      },
+      "ranges": {
+        "type": "list[tuple[int, int]] | None",
+        "description": "只请扫描器读这些分析时间范围附近的帧，每项为(起点, 终点)；None表示从头读到尾。只对ASC文件给出。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._Target.__init__": {
+    "parameters": {
+      "spec": {
+        "type": "FrameExportSpec",
+        "description": "写出规格，用来建立这份导出自己的写出时钟。"
+      },
+      "position": {
+        "type": "int",
+        "description": "这份导出在调用方给出的范围列表里的位置，结果按它排回原来的次序。"
+      },
+      "item": {
+        "type": "DirectRange",
+        "description": "这份导出的范围与去处。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export._target_order": {
+    "parameters": {
+      "target": {
+        "type": "_Target",
+        "description": "一份导出的写出状态；取它的范围起点与在调用方列表里的位置。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectFrameExport.__init__": {
+    "parameters": {
+      "files": {
+        "type": "Sequence[ASCSpec | BLFSpec]",
+        "description": "被导出来源各文件的读取声明，按配置里的先后。"
+      },
+      "file_merge": {
+        "type": "str",
+        "description": "多个文件的合并方式：'time_order'按时间归并，'concatenate'按文件先后接续并核对交界处时间不回退。"
+      },
+      "spec": {
+        "type": "FrameExportSpec",
+        "description": "写出规格：目标格式与写出时间的各项设置。"
+      },
+      "ranges": {
+        "type": "Sequence[DirectRange]",
+        "description": "要写出的各份导出的范围与去处；一趟读取全部写出。"
+      },
+      "budget": {
+        "type": "ResourceBudget",
+        "description": "本次运行共用的资源账本；归并与改写的工作数组按固定数额预约内存，写盘按字节登记磁盘用量。"
+      },
+      "source": {
+        "type": "str",
+        "description": "被导出的来源名，记入各份导出的清单。"
+      },
+      "device_label": {
+        "type": "str",
+        "description": "设备标签，记入各份导出的清单。"
+      },
+      "check_cancel": {
+        "type": "Callable[[], None] | None",
+        "description": "可选的无参取消回调，交给各文件的扫描器，每读一块调用一次。"
+      },
+      "workers": {
+        "type": "int",
+        "description": "整批找帧、解压与压缩用的线程数；1表示不用线程池。"
+      },
+      "asc_block_bytes": {
+        "type": "int",
+        "description": "ASC每次读入的字节数；测试用小值核对结果不随块的切法变化。"
+      },
+      "blf_chunk_bytes": {
+        "type": "int",
+        "description": "BLF每次处理的解压后字节数；测试用小值核对结果不随块的切法变化。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectFrameExport._deliver": {
+    "parameters": {
+      "pieces": {
+        "type": "list[tuple[_Source, FrameBatch, numpy.ndarray]]",
+        "description": "一组帧的各个片段，按文件先后排列；每项为(所属文件, 帧批, 各帧归并用的时间)。"
+      },
+      "order": {
+        "type": "numpy.ndarray | None",
+        "description": "把各片段首尾相接后的下标排列，给出组内写出的先后；None表示首尾相接就是正确的先后。"
+      },
+      "low": {
+        "type": "int",
+        "description": "这组帧最早的分析时间，纳秒。"
+      },
+      "high": {
+        "type": "int",
+        "description": "这组帧最晚的分析时间，纳秒。"
+      },
+      "horizon": {
+        "type": "int",
+        "description": "之后的帧不早于的归并时间，纳秒；终点不晚于它的范围可以收尾。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectFrameExport._write": {
+    "parameters": {
+      "target": {
+        "type": "_Target",
+        "description": "接收这组帧的那份导出的写出状态。"
+      },
+      "pieces": {
+        "type": "list[tuple[_Source, FrameBatch, numpy.ndarray, int]]",
+        "description": "一组帧的各个片段，按文件先后排列；每项最后一个数是片段第一帧在文件内的序号。可以为空，此时只写生成帧。"
+      },
+      "order": {
+        "type": "numpy.ndarray | None",
+        "description": "组内写出的先后，是各片段首尾相接后的下标排列；None表示按相接的先后。"
+      },
+      "analysis": {
+        "type": "list[numpy.ndarray] | None",
+        "description": "各片段的分析时间数组，用来挑出落在范围内的帧；范围两侧都不限时可为None。"
+      },
+      "horizon": {
+        "type": "int | None",
+        "description": "之后的帧不早于的归并时间；网格时刻早于它的生成帧在这次写出。None表示把剩下的生成帧全部写出。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectFrameExport._build_lines": {
+    "parameters": {
+      "batch": {
+        "type": "FrameBatch",
+        "description": "带帧字段的一批帧。"
+      },
+      "stamp": {
+        "type": "numpy.ndarray",
+        "description": "各行的时间，int64纳秒数组，从日期行算起。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectFrameExport._open": {
+    "parameters": {
+      "target": {
+        "type": "_Target",
+        "description": "要开始写出的那份导出的写出状态；本方法为它建立暂存目录并打开数据文件。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectFrameExport._append": {
+    "parameters": {
+      "target": {
+        "type": "_Target",
+        "description": "要追加数据的那份导出的写出状态。"
+      },
+      "data": {
+        "type": "bytes | numpy.ndarray",
+        "description": "要追加到数据文件的字节。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.DirectFrameExport._finish": {
+    "parameters": {
+      "target": {
+        "type": "_Target",
+        "description": "要收尾的那份导出的写出状态；结果记在它的result里。"
+      }
+    }
+  },
+  "chronaxis.results.direct_frame_export.export_frames_directly": {
+    "parameters": {
+      "files": {
+        "type": "Sequence[ASCSpec | BLFSpec]",
+        "description": "被导出来源各文件的读取声明，按配置里的先后。"
+      },
+      "file_merge": {
+        "type": "str",
+        "description": "多个文件的合并方式：'time_order'按时间归并，'concatenate'按文件先后接续。"
+      },
+      "spec": {
+        "type": "FrameExportSpec",
+        "description": "写出规格：目标格式与写出时间的各项设置。"
+      },
+      "ranges": {
+        "type": "Sequence[DirectRange]",
+        "description": "要写出的各份导出的范围与去处；返回的结果与它同序。"
+      },
+      "budget": {
+        "type": "ResourceBudget",
+        "description": "本次运行共用的资源账本；内存不够直接导出时抛DirectExportUnsupported，由调用方改走原有导出。"
+      },
+      "source": {
+        "type": "str",
+        "description": "被导出的来源名，记入清单。"
+      },
+      "device_label": {
+        "type": "str",
+        "description": "设备标签，记入清单。"
+      },
+      "check_cancel": {
+        "type": "Callable[[], None] | None",
+        "description": "可选的无参取消回调；它抛出的异常原样传出，传出前本次写出的目录已删除。"
+      }
+    }
+  },
+  "chronaxis.sources.raw_csv_batch.CSVBatchPlan": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.sources.raw_csv_batch.CSVBlock": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_rebuild.DirectResampling": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_rebuild.GeneratedFrames": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.results.direct_rebuild.MatchResult": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
       }
     }
   }

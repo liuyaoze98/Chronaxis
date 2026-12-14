@@ -4,6 +4,9 @@
 或解码原帧。整数按nearest_even-v1量化，浮点沿DBC编码后核实际表示误差。
 码值或物理值越界立即拒绝。只更新选中位的掩码，计数、校验及未知位保持；
 这些生成帧不承诺校验码有效或可用于车辆回放。
+连续量可以带取值表（FIX-EXPORT-02，BUG-RESAMPLE-001）：取值表只含无效类文字（Invalid、Reserved等）与数字范围说明时，
+信号仍是数值信号；取值表里有状态名的才拒绝。无效码按分析侧同一口径识别：invalid()判断一个已解码的值是否落在无效码上，
+patch()在量化结果落在无效码上时抛InvalidCodeResult，调用方据此不生成该帧。
 """
 
 from dataclasses import dataclass, replace
@@ -12,6 +15,10 @@ from math import isfinite
 
 from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..legacy.records import normalize_frame_id
+
+
+class InvalidCodeResult(ValueError):
+    """插值结果量化后落在DBC取值表标为无效的原始码上；调用方应把这个网格点记为未生成，而不是写出一帧无效值。"""
 
 
 @dataclass(frozen=True)
@@ -63,6 +70,7 @@ class DBCFramePatch:
         self._held_cost=self._fixed_cost=0; self._closed=False
         self.signals={}; self.formats=None; self.active=(); self.mask=0
         self._identity=None
+        self._invalid_codes={}; self._invalid_values={}  # 连续量名 → 无效原始码区间、无效解码值闭区间；没有无效码的信号不在其中。
         try:
             _reserve_owned_ram(self,262144+len(message.signals)*16384,'_fixed_cost')
             if (message.frame_id!=rule.frame_id
@@ -76,8 +84,17 @@ class DBCFramePatch:
                     raise ValueError('DBC缺少重建声明字段: '+name)
             for name in rule.continuous:
                 signal=self.signals[name]
-                if signal.is_multiplexer or signal.choices or not signal.scale or signal.length==1:
+                if signal.is_multiplexer or not signal.scale or signal.length==1 or signal.choices and signal.is_float:
                     raise ValueError('复用选择器、枚举/布尔或零倍率不能当连续量: '+name)
+                if signal.choices:
+                    # 取值表只给数值加说明（无效码、数字范围）时仍是数值信号；有状态名的是枚举，不能插值。
+                    from ..planning.dbc_defaults import numeric_table_facts
+                    states,codes,values=numeric_table_facts(signal)
+                    if states:
+                        raise ValueError('复用选择器、枚举/布尔或零倍率不能当连续量: '+name+'（取值表里有状态名：'
+                            +'、'.join(states[:5])+('等' if len(states)>5 else '')+'；取值表只含无效码与数字范围说明的数值信号可以）')
+                    if codes:
+                        self._invalid_codes[name]=tuple(codes); self._invalid_values[name]=tuple(values)
         except BaseException as error:
             _cleanup_owner(self,error,'frame_patch_cleanup_owner','DBC位域重建构造')
             raise
@@ -96,6 +113,17 @@ class DBCFramePatch:
             flag='is_extended' if self._identity[0]!=identity[0] else 'is_fd'
             raise ValueError('重建规则匹配多种实际帧类型，请补充'+flag)
         self._identity=identity
+
+    def invalid(self,name: str,value: 'int | float') -> bool:
+        """判断一个连续量的已解码值是否落在DBC取值表标为无效的码上。
+
+        参数: name为连续量名；value为同次解码得到的有限数值（未套用取值表）。返回: bool。异常: 无。
+        判断方法与分析侧相同：无效原始码区间换算成解码值闭区间，值落在其中即无效。
+        """
+        for low,high in self._invalid_values.get(name,()):
+            if low<=value<=high:
+                return True
+        return False
 
     def selected(self,layout):
         """只取当前复用分支适用的连续字段。参数: layout原生选择器码值tuple。返回: 名称tuple。异常: 布局非法。
@@ -125,7 +153,8 @@ class DBCFramePatch:
 
         参数: base同一基础LegacyRawFrame；values所需物理估计dict；layout实际复用布局；
             exact_values可选的有理数编码目标，用于避免中间float改变半码决策。
-        返回: (新帧, 每字段目标/码值/实际值/误差tuple)。异常: 缺值、范围/格式/编码错误。
+        返回: (新帧, 每字段目标/码值/实际值/误差tuple)。异常: 缺值、范围/格式/编码错误；
+            InvalidCodeResult为某个连续量量化后的码落在取值表标为无效的码上。
         """
         if self._closed or not self.rule.matches(base) or base.dlc!=self.message.length or len(base.data)!=self.message.length:
             raise ValueError('重建基础帧已关闭、身份或长度不符')
@@ -161,6 +190,8 @@ class DBCFramePatch:
                 high=(1<<(signal.length-int(signal.is_signed)))-1
                 if not low<=integer<=high:
                     raise ValueError('重建码值超出位宽: '+name)
+                if any(first<=integer<=last for first,last in self._invalid_codes.get(name,())):
+                    raise InvalidCodeResult('重建码值落在DBC标为无效的码上: '+name)
                 raw[name]=integer
         fields=[self.signals[n] for n in selected]
         encoded=encode_data(raw,fields,self.formats,scaling=False)
@@ -183,4 +214,5 @@ class DBCFramePatch:
         if self._closed:
             return
         self.signals.clear(); self.formats=None; self.message=None; self.active=()
+        self._invalid_codes={}; self._invalid_values={}
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost'); self._closed=True

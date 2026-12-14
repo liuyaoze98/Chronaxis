@@ -6,7 +6,7 @@
 
 ## 相关类型
 
-[CANCSVLayout](chronaxis.sources.raw_csv_layout.md#api-CANCSVLayout)、[CANTextError](chronaxis.sources.raw_can.md#api-CANTextError)、[LegacyRawFrame](chronaxis.legacy.records.md#api-LegacyRawFrame)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[RawCANRecord](chronaxis.sources.raw_can.md#api-RawCANRecord)、[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)
+[BudgetExceededError](chronaxis.results.errors.md#api-BudgetExceededError)、[CANCSVLayout](chronaxis.sources.raw_csv_layout.md#api-CANCSVLayout)、[CANTextError](chronaxis.sources.raw_can.md#api-CANTextError)、[CSVBatchPlan](chronaxis.sources.raw_csv_batch.md#api-CSVBatchPlan)、[CSVBatchUnavailable](chronaxis.sources.raw_csv_batch.md#api-CSVBatchUnavailable)、[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock)、[LegacyRawFrame](chronaxis.legacy.records.md#api-LegacyRawFrame)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[RawCANRecord](chronaxis.sources.raw_can.md#api-RawCANRecord)、[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)
 
 ## 对象导航
 
@@ -32,6 +32,20 @@
 |[`CANCSVRead.__iter__`](#api-CANCSVRead-__iter__)|迭代同次扫描。|
 |[`CANCSVRead._next_row`](#api-CANCSVRead-_next_row)|取得一条有界CSV表记录。|
 |[`CANCSVRead._initialize`](#api-CANCSVRead-_initialize)|按声明跳过记录/绑定表头一次。|
+|[`CANCSVRead._prepare_batch`](#api-CANCSVRead-_prepare_batch)|表头绑定之后决定是否整批解析。|
+|[`CANCSVRead._observe`](#api-CANCSVRead-_observe)|把一段已读行的时间并入first_ns、last_ns。|
+|[`CANCSVRead._row_record`](#api-CANCSVRead-_row_record)|把一条已分列的表记录变成原始CAN记录；逐行解析的全部规则都在这里，整批解析读不通的行也走这里。|
+|[`CANCSVRead._next_plain`](#api-CANCSVRead-_next_plain)|逐行解析，取下一条要交出的记录。|
+|[`CANCSVRead._switch_plain`](#api-CANCSVRead-_switch_plain)|从文件的某个位置起改回逐行解析。|
+|[`CANCSVRead._read_block`](#api-CANCSVRead-_read_block)|读入下一块以换行符结尾的字节。|
+|[`CANCSVRead._resolve_flags`](#api-CANCSVRead-_resolve_flags)|为缺帧格式或CAN FD标志列的来源，按（通道，ID）向调用方的查询函数取帧格式。|
+|[`CANCSVRead._slow_record`](#api-CANCSVRead-_slow_record)|把块里的一行交给逐行解析。|
+|[`CANCSVRead._fast_records`](#api-CANCSVRead-_fast_records)|为整批读通的若干行逐条建立记录。|
+|[`CANCSVRead._block_pieces`](#api-CANCSVRead-_block_pieces)|按行的先后处理一块：整批读通的行整段核对时间并建记录，其余的行交逐行解析。|
+|[`CANCSVRead._block_records`](#api-CANCSVRead-_block_records)|处理一块并逐条交出要交出的记录。|
+|[`CANCSVRead.column_pieces`](#api-CANCSVRead-column_pieces)|供直接导出按块取全部行的帧字段，不逐条建记录。|
+|[`CANCSVRead._column_block`](#api-CANCSVRead-_column_block)|取一块的解析结果并按行的先后切成各段。|
+|[`CANCSVRead._next_batch`](#api-CANCSVRead-_next_batch)|整批解析，取下一条要交出的记录。|
 |[`CANCSVRead.__next__`](#api-CANCSVRead-__next__)|返回下一原始CAN记录。|
 |[`CANCSVRead.close`](#api-CANCSVRead-close)|关闭文件和解析状态再归还自有预算，可重试。|
 |[`CANCSVRead.__enter__`](#api-CANCSVRead-__enter__)|提供受控读取上下文。|
@@ -40,14 +54,17 @@
 <details><summary>导入与重导出来源（展开）</summary>
 
 ```python
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import timezone, timedelta
 from decimal import Decimal, localcontext
 from pathlib import Path
 from ..legacy.records import LegacyRawFrame
 from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.errors import BudgetExceededError
 from ..timebase.conversion import convert_time, checked_add_ns, parse_datetime_ns, require_int64_ns
 from .raw_can import RawCANRecord, CANTextError
+from .raw_csv_batch import CSVBatchPlan, CSVBatchUnavailable, CSVBlock, CSV_BLOCK_BYTES, SCAN_COST_FACTOR, scan_csv_block
 from .raw_csv_layout import CANCSVLayout, MAX_COLUMNS
 ```
 
@@ -72,7 +89,7 @@ class CSVTimeSpec
 |`timezone_offset_minutes`|int &#124; None|否|None|仅ISO无时区文本的显式补充。 None表示不为ISO文本补时区；无时区ISO值需显式提供偏移。|
 |`rollover_min_drop_ns`|int &#124; None|否|None|两种日内格式可选：回退至少此纳秒数才按次日解释。|
 
-源码：[`src/chronaxis/sources/raw_csv.py:32`](../../../src/chronaxis/sources/raw_csv.py#L32)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:45`](../../../src/chronaxis/sources/raw_csv.py#L45)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CSVTimeSpec-__post_init__"></a>
 ### `CSVTimeSpec.__post_init__`
@@ -102,7 +119,7 @@ CSVTimeSpec.__post_init__()
 
 - `ValueError`：CSV时间格式或单位不支持。- `ValueError`：非数值时间不能额外声明数值单位。- `ValueError`：只有ISO时间可声明整数分钟时区偏移。- `ValueError`：跨午夜阈值需日内时间格式的0到一天之间整数纳秒。
 
-源码：[`src/chronaxis/sources/raw_csv.py:41`](../../../src/chronaxis/sources/raw_csv.py#L41)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:54`](../../../src/chronaxis/sources/raw_csv.py#L54)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVSpec"></a>
 ## `CANCSVSpec`
@@ -125,7 +142,7 @@ class CANCSVSpec
 |`channel_origin`|int|否|0|原列从0或1开始，统一转换为0基通道。|
 |`payload_style`|str|否|'spaced'|spaced逐字节，或contiguous连续偶数位十六进制。|
 
-源码：[`src/chronaxis/sources/raw_csv.py:62`](../../../src/chronaxis/sources/raw_csv.py#L62)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:75`](../../../src/chronaxis/sources/raw_csv.py#L75)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVSpec-__post_init__"></a>
 ### `CANCSVSpec.__post_init__`
@@ -155,7 +172,7 @@ CANCSVSpec.__post_init__()
 
 - `TypeError`：CANCSVSpec需要Path、CANCSVLayout及CSVTimeSpec。- `ValueError`：原始CAN CSV当前不支持该逐行编码。- `ValueError`：CSV ID/长度进制需要10或16。- `ValueError`：CSV通道起点或载荷布局错误。
 
-源码：[`src/chronaxis/sources/raw_csv.py:73`](../../../src/chronaxis/sources/raw_csv.py#L73)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:86`](../../../src/chronaxis/sources/raw_csv.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_uint"></a>
 ## `_uint`
@@ -183,7 +200,7 @@ int。
 
 ValueError为符号/字符/隐式转换或越界，不允许bool/下划线。
 
-源码：[`src/chronaxis/sources/raw_csv.py:91`](../../../src/chronaxis/sources/raw_csv.py#L91)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:104`](../../../src/chronaxis/sources/raw_csv.py#L104)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_payload"></a>
 ## `_payload`
@@ -213,7 +230,7 @@ bytes。
 
 - `ValueError`：分隔载荷需不超过64个十六进制字节。- `ValueError`：连续载荷需不超过64字节的偶数位十六进制。
 
-源码：[`src/chronaxis/sources/raw_csv.py:118`](../../../src/chronaxis/sources/raw_csv.py#L118)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:131`](../../../src/chronaxis/sources/raw_csv.py#L131)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CSVClock"></a>
 ## `CSVClock`
@@ -225,7 +242,7 @@ CSVClock(spec)
 ```
 
 
-源码：[`src/chronaxis/sources/raw_csv.py:133`](../../../src/chronaxis/sources/raw_csv.py#L133)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:146`](../../../src/chronaxis/sources/raw_csv.py#L146)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CSVClock-__init__"></a>
 ### `CSVClock.__init__`
@@ -254,7 +271,7 @@ CSVClock.__init__(spec)
 
 - `TypeError`：CSVClock需要CSVTimeSpec。
 
-源码：[`src/chronaxis/sources/raw_csv.py:136`](../../../src/chronaxis/sources/raw_csv.py#L136)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:149`](../../../src/chronaxis/sources/raw_csv.py#L149)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CSVClock-parse"></a>
 ### `CSVClock.parse`
@@ -283,7 +300,7 @@ CSVClock.parse(value)
 
 - `ValueError`：CSV时间需要有限文字或整数。- `ValueError`：CSV来源时间回退。- `ValueError`：日内时间需要明确时分秒文字。- `ValueError`：日内时分秒越界。- `ValueError`：CSV日内时间回退，未满足明确跨午夜规则。
 
-源码：[`src/chronaxis/sources/raw_csv.py:143`](../../../src/chronaxis/sources/raw_csv.py#L143)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:156`](../../../src/chronaxis/sources/raw_csv.py#L156)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_csv_frame"></a>
 ## `_csv_frame`
@@ -315,7 +332,7 @@ ID/通道/载荷/标志/DLC不一致。
 
 - `ValueError`：CSV通道低于明确起点。- `ValueError`：CSV声明载荷长度与实际字节数不一致。- `ValueError`：经典CAN不能携带FD BRS/ESI标志。- `ValueError`：远程帧需经典CAN、空载荷和明确DLC编码。- `ValueError`：当前CSV错误帧需空载荷/零长度。- `ValueError`：CSV DLC编码与载荷长度不一致。- `ValueError`：CAN FD字节数不能对应合法DLC编码。
 
-源码：[`src/chronaxis/sources/raw_csv.py:200`](../../../src/chronaxis/sources/raw_csv.py#L200)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:213`](../../../src/chronaxis/sources/raw_csv.py#L213)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_CSVLines"></a>
 ## `_CSVLines`
@@ -327,7 +344,7 @@ _CSVLines(owner)
 ```
 
 
-源码：[`src/chronaxis/sources/raw_csv.py:259`](../../../src/chronaxis/sources/raw_csv.py#L259)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:272`](../../../src/chronaxis/sources/raw_csv.py#L272)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_CSVLines-__init__"></a>
 ### `_CSVLines.__init__`
@@ -352,7 +369,7 @@ _CSVLines.__init__(owner)
 
 无。
 
-源码：[`src/chronaxis/sources/raw_csv.py:262`](../../../src/chronaxis/sources/raw_csv.py#L262)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:275`](../../../src/chronaxis/sources/raw_csv.py#L275)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_CSVLines-__iter__"></a>
 ### `_CSVLines.__iter__`
@@ -378,7 +395,7 @@ _CSVLines.__iter__()
 
 无。
 
-源码：[`src/chronaxis/sources/raw_csv.py:267`](../../../src/chronaxis/sources/raw_csv.py#L267)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:280`](../../../src/chronaxis/sources/raw_csv.py#L280)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_CSVLines-__next__"></a>
 ### `_CSVLines.__next__`
@@ -404,19 +421,25 @@ _CSVLines.__next__()
 
 EOF、定位编码错、超限或取消。
 
-源码：[`src/chronaxis/sources/raw_csv.py:272`](../../../src/chronaxis/sources/raw_csv.py#L272)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:285`](../../../src/chronaxis/sources/raw_csv.py#L285)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead"></a>
 ## `CANCSVRead`
 
 拥有一个文件、CSV语法迭代器和时钟，正常/失败/取消均关闭自有资源。
 
+读法有两种，交出的记录相同：常见写法的来源按块整批解析（raw_csv_batch），个别读不通的行、不适合整批解析的来源
+与出现双引号之后的部分用标准库逐行解析。
+emit_frame_ids给出时只交出这些ID（channel给出时还要在这个0基通道上）的记录；其余行照常核对写法与时间先后，
+计入count与first_ns、last_ns，但不建记录。first_ns、last_ns为已读各行的最早、最晚时间（按ID跳过的行不计），
+first_line为其中第一行的物理行号。
+
 ```python
-CANCSVRead(spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, flag_resolver=None, selected_ids=None)
+CANCSVRead(spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, flag_resolver=None, selected_ids=None, emit_frame_ids: 'tuple[int, ...] | None'=None, channel: 'int | None'=None, block_bytes: int=CSV_BLOCK_BYTES)
 ```
 
 
-源码：[`src/chronaxis/sources/raw_csv.py:298`](../../../src/chronaxis/sources/raw_csv.py#L298)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:311`](../../../src/chronaxis/sources/raw_csv.py#L311)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-__init__"></a>
 ### `CANCSVRead.__init__`
@@ -424,7 +447,7 @@ CANCSVRead(spec, budget, *, check_cancel=None, retain_original=True, retain_sour
 预约并只读打开一次。
 
 ```python
-CANCSVRead.__init__(spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, flag_resolver=None, selected_ids=None)
+CANCSVRead.__init__(spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, flag_resolver=None, selected_ids=None, emit_frame_ids: 'tuple[int, ...] | None'=None, channel: 'int | None'=None, block_bytes: int=CSV_BLOCK_BYTES)
 ```
 
 #### 参数
@@ -438,6 +461,9 @@ CANCSVRead.__init__(spec, budget, *, check_cancel=None, retain_original=True, re
 |`retain_source_time`|bool|否|True|仅关键字。是否保留导出实际需要的源时间坐标；关闭时不额外保留源时间副本。|
 |`flag_resolver`|Callable &#124; None|否|None|仅关键字。可选回调(channel, frame_id, extended, fd)→(bool, bool)，只补CSV缺失的帧型；默认None表示不能自动补齐。已有列值不会被覆盖，实际分析入口传入本次DBC解析器。|
 |`selected_ids`|tuple[int, ...] &#124; None|否|None|仅关键字。需要处理的报文ID；默认None读取全部记录。仅在不需要完整原帧和来源时间的消息分析路径使用：原始CSV先读ID，未匹配时跳过该行的时间、载荷和帧型解析；目标记录仍完整校验。ASC路径不使用此筛选。|
+|`emit_frame_ids`|tuple[int, ...] &#124; None|否|None|仅关键字。emit_frame_ids为只交出的报文ID（全部行仍然核对）；channel为配合emit_frame_ids的0基通道（None表示不限通道）|
+|`channel`|int &#124; None|否|None|仅关键字。channel为配合emit_frame_ids的0基通道（None表示不限通道）|
+|`block_bytes`|int|否|CSV_BLOCK_BYTES|仅关键字。block_bytes为整批解析每块的字节数（测试用小值）。|
 
 #### 返回说明
 
@@ -451,7 +477,7 @@ reader，不预读数据。
 
 - `TypeError`：CANCSVRead需要CANCSVSpec和ResourceBudget。- `TypeError`：CSV取消检查需要可调用对象。
 
-源码：[`src/chronaxis/sources/raw_csv.py:301`](../../../src/chronaxis/sources/raw_csv.py#L301)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:321`](../../../src/chronaxis/sources/raw_csv.py#L321)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-closed"></a>
 ### `CANCSVRead.closed`
@@ -479,7 +505,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无。
 
-源码：[`src/chronaxis/sources/raw_csv.py:341`](../../../src/chronaxis/sources/raw_csv.py#L341)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:382`](../../../src/chronaxis/sources/raw_csv.py#L382)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-__iter__"></a>
 ### `CANCSVRead.__iter__`
@@ -505,7 +531,7 @@ CANCSVRead.__iter__()
 
 无，不另开文件。
 
-源码：[`src/chronaxis/sources/raw_csv.py:346`](../../../src/chronaxis/sources/raw_csv.py#L346)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:387`](../../../src/chronaxis/sources/raw_csv.py#L387)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-_next_row"></a>
 ### `CANCSVRead._next_row`
@@ -531,7 +557,7 @@ str列表。
 
 EOF/定位语法错/取消。
 
-源码：[`src/chronaxis/sources/raw_csv.py:351`](../../../src/chronaxis/sources/raw_csv.py#L351)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:392`](../../../src/chronaxis/sources/raw_csv.py#L392)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-_initialize"></a>
 ### `CANCSVRead._initialize`
@@ -557,7 +583,386 @@ CANCSVRead._initialize()
 
 缺表头/缺列或EOF。
 
-源码：[`src/chronaxis/sources/raw_csv.py:366`](../../../src/chronaxis/sources/raw_csv.py#L366)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:407`](../../../src/chronaxis/sources/raw_csv.py#L407)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_prepare_batch"></a>
+### `CANCSVRead._prepare_batch`
+
+表头绑定之后决定是否整批解析。
+
+```python
+CANCSVRead._prepare_batch()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+预算回调的非额度错误（如取消）原样传出。
+
+不整批解析的情形：开关关闭；来源不适合（CSVBatchPlan.build返回None）；帧格式或CAN FD标志缺列而调用方没有给查询函数（逐行解析会在第一行报缺列）；按ID跳行又要识别跨午夜（被跳过的行也要推进时钟）；内存预算放不下一块的工作数组。这些情形下整文件逐行解析，结果相同。
+
+源码：[`src/chronaxis/sources/raw_csv.py:432`](../../../src/chronaxis/sources/raw_csv.py#L432)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_observe"></a>
+### `CANCSVRead._observe`
+
+把一段已读行的时间并入first_ns、last_ns。
+
+```python
+CANCSVRead._observe(low: int, high: int, line: int) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`low`|int|是|无|位置或关键字。low为这段里最早的分析纳秒|
+|`high`|int|是|无|位置或关键字。high为这段里最晚的分析纳秒|
+|`line`|int|是|无|位置或关键字。line为这段第一行的物理行号。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。first_line只在第一次调用时记下，即本文件第一条已读行的行号。
+
+返回类型：None。
+
+源码：[`src/chronaxis/sources/raw_csv.py:452`](../../../src/chronaxis/sources/raw_csv.py#L452)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_row_record"></a>
+### `CANCSVRead._row_record`
+
+把一条已分列的表记录变成原始CAN记录；逐行解析的全部规则都在这里，整批解析读不通的行也走这里。
+
+```python
+CANCSVRead._row_record(row: list) -> 'RawCANRecord | None'
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`row`|list|是|无|位置或关键字。row为标准库CSV解析出的单元格列表|
+
+#### 返回说明
+
+RawCANRecord；按ID跳过、或不在只交出的ID与通道之内时为None。两种情况count都加1。
+
+#### 异常说明
+
+CANTextError为数据问题（带行号）；预算、取消等其他错误原样传出。
+
+返回类型：[RawCANRecord](chronaxis.sources.raw_can.md#api-RawCANRecord) &#124; None。
+
+源码：[`src/chronaxis/sources/raw_csv.py:460`](../../../src/chronaxis/sources/raw_csv.py#L460)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_next_plain"></a>
+### `CANCSVRead._next_plain`
+
+逐行解析，取下一条要交出的记录。
+
+```python
+CANCSVRead._next_plain()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+RawCANRecord，文件读完时为None。
+
+#### 异常说明
+
+同_row_record与_next_row。
+
+源码：[`src/chronaxis/sources/raw_csv.py:502`](../../../src/chronaxis/sources/raw_csv.py#L502)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_switch_plain"></a>
+### `CANCSVRead._switch_plain`
+
+从文件的某个位置起改回逐行解析。
+
+```python
+CANCSVRead._switch_plain(position: int) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`position`|int|是|无|位置或关键字。position为一块的起点（行首）在文件里的字节位置。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+定位或预算归还错误。之前各块都没有双引号，所以没有哪条记录跨到这一块；行号与计数已经推进到这一块之前。
+
+返回类型：None。
+
+源码：[`src/chronaxis/sources/raw_csv.py:513`](../../../src/chronaxis/sources/raw_csv.py#L513)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_read_block"></a>
+### `CANCSVRead._read_block`
+
+读入下一块以换行符结尾的字节。
+
+```python
+CANCSVRead._read_block()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+(这一块的bytes, 它在文件里的起点)；文件读完时bytes为None。一行超过单条记录的字节上限时改回逐行解析（由它按原来的文字报错），此时返回(None, None)且self._plan已为None。
+
+#### 异常说明
+
+读文件错误。
+
+源码：[`src/chronaxis/sources/raw_csv.py:521`](../../../src/chronaxis/sources/raw_csv.py#L521)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_resolve_flags"></a>
+### `CANCSVRead._resolve_flags`
+
+为缺帧格式或CAN FD标志列的来源，按（通道，ID）向调用方的查询函数取帧格式。
+
+```python
+CANCSVRead._resolve_flags(block: CSVBlock) -> tuple
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`block`|[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock)|是|无|位置或关键字。block为scan_csv_block的结果。|
+
+#### 返回说明
+
+(整批读通的行的bool数组, 帧格式的int8数组)，都是新数组。
+
+#### 异常说明
+
+无；查询函数报错、或答复是CAN FD、或标准帧ID超出11位的行改为不算读通，交逐行解析按原来的次序处理或报错。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/sources/raw_csv.py:545`](../../../src/chronaxis/sources/raw_csv.py#L545)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_slow_record"></a>
+### `CANCSVRead._slow_record`
+
+把块里的一行交给逐行解析。
+
+```python
+CANCSVRead._slow_record(block: CSVBlock, row: int, base_line: int, base_count: int) -> 'RawCANRecord | None'
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`block`|[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock)|是|无|位置或关键字。block为当前块|
+|`row`|int|是|无|位置或关键字。row为块内行号|
+|`base_line`|int|是|无|位置或关键字。base_line为这一块之前已读的物理行数|
+|`base_count`|int|是|无|位置或关键字。base_count为这一块之前已读的记录数。|
+
+#### 返回说明
+
+RawCANRecord或None（同_row_record）。
+
+#### 异常说明
+
+CANTextError为这一行的编码、语法或数据问题，文字与整文件逐行解析时相同。
+
+返回类型：[RawCANRecord](chronaxis.sources.raw_can.md#api-RawCANRecord) &#124; None。
+
+源码：[`src/chronaxis/sources/raw_csv.py:576`](../../../src/chronaxis/sources/raw_csv.py#L576)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_fast_records"></a>
+### `CANCSVRead._fast_records`
+
+为整批读通的若干行逐条建立记录。
+
+```python
+CANCSVRead._fast_records(block: CSVBlock, rows: np.ndarray, times: np.ndarray, extended: np.ndarray, base_line: int, base_count: int)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`block`|[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock)|是|无|位置或关键字。block为当前块|
+|`rows`|np.ndarray|是|无|位置或关键字。rows为块内行号数组（升序）|
+|`times`|np.ndarray|是|无|位置或关键字。times为这些行的分析纳秒|
+|`extended`|np.ndarray|是|无|位置或关键字。extended为帧格式数组|
+|`base_line`|int|是|无|位置或关键字。base_line为这一块之前已读的物理行数（含义同_slow_record）|
+|`base_count`|int|是|无|位置或关键字。base_count为这一块之前已读的记录数（含义同_slow_record）。|
+
+#### 返回说明
+
+生成器，逐条产出RawCANRecord。
+
+#### 异常说明
+
+记录模型的校验错误。每交出一条之前把count、line_number推进到这一行，与逐行解析交出同一条记录时的值相同。
+
+源码：[`src/chronaxis/sources/raw_csv.py:599`](../../../src/chronaxis/sources/raw_csv.py#L599)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_block_pieces"></a>
+### `CANCSVRead._block_pieces`
+
+按行的先后处理一块：整批读通的行整段核对时间并建记录，其余的行交逐行解析。
+
+```python
+CANCSVRead._block_pieces(block: CSVBlock)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`block`|[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock)|是|无|位置或关键字。block为scan_csv_block的结果（没有双引号）。|
+
+#### 返回说明
+
+生成器，按行的先后产出两种东西：整批读通的一段行——(块内行号数组, 这些行的分析纳秒数组, 帧格式数组, 这一块之前的行数, 之前的记录数)；或逐行解析出的一条RawCANRecord（按ID跳过、不在交出范围内的不产出）。
+
+#### 异常说明
+
+CANTextError为某一行的数据问题或时间回退——它在轮到这一行时才抛出，之前的记录已经交出，次序与逐行解析相同。时间先后：一段连续读通的行里，时间（日内格式为当天时刻）不早于前一行的直接算出分析时间；第一条早于前一行的行交逐行解析，由CSVClock按跨午夜规则处理或报错，然后从它的下一行接着整段处理。按ID跳行时，只有选中的行和不能整批跳过的行参与；只交出指定ID时全部行都参与（由_block_records再筛）。
+
+源码：[`src/chronaxis/sources/raw_csv.py:627`](../../../src/chronaxis/sources/raw_csv.py#L627)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_block_records"></a>
+### `CANCSVRead._block_records`
+
+处理一块并逐条交出要交出的记录。
+
+```python
+CANCSVRead._block_records(block: CSVBlock)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`block`|[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock)|是|无|位置或关键字。block为scan_csv_block的结果（没有双引号）。|
+
+#### 返回说明
+
+生成器，逐条产出RawCANRecord。
+
+#### 异常说明
+
+同_block_pieces。只交出指定ID时，整批读通的各段在这里按通道与ID筛选后才建记录。
+
+源码：[`src/chronaxis/sources/raw_csv.py:686`](../../../src/chronaxis/sources/raw_csv.py#L686)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-column_pieces"></a>
+### `CANCSVRead.column_pieces`
+
+供直接导出按块取全部行的帧字段，不逐条建记录。
+
+```python
+CANCSVRead.column_pieces(pool: 'ThreadPoolExecutor | None'=None, ahead: int=1)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`pool`|ThreadPoolExecutor &#124; None|否|None|位置或关键字。pool为可选线程池，给了就提前整批解析几块（结果仍按文件先后交出）|
+|`ahead`|int|否|1|位置或关键字。ahead为同时在途的块数。|
+
+#### 返回说明
+
+生成器，逐块产出(CSVBlock, 这一块的各段列表)，段的形状同_block_pieces。读完后自行关闭。
+
+#### 异常说明
+
+CSVBatchUnavailable为这个来源不适合整批解析、内存预算不够、出现双引号或一行过长（调用方改走逐条读取）；CANTextError为某一行的数据问题或时间回退；预算、取消等其他错误原样传出。只用于不限定ID的读取器；不与逐条迭代混用。
+
+源码：[`src/chronaxis/sources/raw_csv.py:702`](../../../src/chronaxis/sources/raw_csv.py#L702)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_column_block"></a>
+### `CANCSVRead._column_block`
+
+取一块的解析结果并按行的先后切成各段。
+
+```python
+CANCSVRead._column_block(item: 'CSVBlock | Future') -> tuple
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`item`|[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock) &#124; Future|是|无|位置或关键字。item为CSVBlock或线程池里的Future。|
+
+#### 返回说明
+
+(CSVBlock, 段列表)。
+
+#### 异常说明
+
+CSVBatchUnavailable为块里有双引号；其余同_block_pieces。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/sources/raw_csv.py:744`](../../../src/chronaxis/sources/raw_csv.py#L744)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-CANCSVRead-_next_batch"></a>
+### `CANCSVRead._next_batch`
+
+整批解析，取下一条要交出的记录。
+
+```python
+CANCSVRead._next_batch()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+RawCANRecord；返回None时，若self._plan仍在表示文件读完，若已为None表示从当前位置起改回逐行解析。
+
+#### 异常说明
+
+同_block_records；取消回调的异常原样传出。每取一条记录、每读一块都先检查取消。
+
+源码：[`src/chronaxis/sources/raw_csv.py:752`](../../../src/chronaxis/sources/raw_csv.py#L752)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-__next__"></a>
 ### `CANCSVRead.__next__`
@@ -583,7 +988,7 @@ RawCANRecord。
 
 EOF/定位坏行/预算/取消原错。
 
-源码：[`src/chronaxis/sources/raw_csv.py:391`](../../../src/chronaxis/sources/raw_csv.py#L391)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:775`](../../../src/chronaxis/sources/raw_csv.py#L775)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-close"></a>
 ### `CANCSVRead.close`
@@ -609,7 +1014,7 @@ CANCSVRead.close()
 
 关闭/预算原错。
 
-源码：[`src/chronaxis/sources/raw_csv.py:444`](../../../src/chronaxis/sources/raw_csv.py#L444)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:803`](../../../src/chronaxis/sources/raw_csv.py#L803)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-__enter__"></a>
 ### `CANCSVRead.__enter__`
@@ -635,7 +1040,7 @@ CANCSVRead.__enter__()
 
 无。
 
-源码：[`src/chronaxis/sources/raw_csv.py:460`](../../../src/chronaxis/sources/raw_csv.py#L460)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:825`](../../../src/chronaxis/sources/raw_csv.py#L825)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-CANCSVRead-__exit__"></a>
 ### `CANCSVRead.__exit__`
@@ -662,4 +1067,4 @@ False。
 
 无原错时关闭失败。
 
-源码：[`src/chronaxis/sources/raw_csv.py:465`](../../../src/chronaxis/sources/raw_csv.py#L465)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv.py:830`](../../../src/chronaxis/sources/raw_csv.py#L830)（行号对应 Chronaxis 0.4.0 源码）。

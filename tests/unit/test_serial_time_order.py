@@ -5,15 +5,18 @@
 同时确认新路径确实被使用。输入是本测试临时目录生成的小型BLF和合成DBC，不做性能计时。
 """
 from copy import deepcopy
+import json
 import multiprocessing
 import unittest
 from unittest.mock import patch
 
 from chronaxis import AnalysisPlan, AnalysisRunner
+from chronaxis.execution import record_exports as exports_module
 from chronaxis.execution import serial_time_order as serial_module
 from chronaxis.planning.process_execution import source_execution_facts
 
 import test_p5_session_integrals as session_integrals
+from published_paths import export_root, published_file
 
 
 class SerialTimeOrderTests(unittest.TestCase):
@@ -140,6 +143,65 @@ class SerialTimeOrderTests(unittest.TestCase):
         self.compare(self.config([self.h.source_file('blf', self.frames(0.0, 6))]))
         self.compare(self.config([self.h.source_file('blf', self.frames(0.0, 6)),
                                   self.h.source_file('blf', self.frames(0.1, 6))], rules=False, mean=True))
+
+    def resampled(self, raw, name):
+        """走原有逐帧路径做一次报文重采样导出，取回写出的ASC文本与清单。
+
+        参数:
+            raw (dict): 公开配置，本方法给它加上对PowerFrame的重采样导出。
+            name (str): 本次运行的目录名。
+        返回: (frames.asc的字节, 清单dict, 单进程内存归并读取器的构造次数)。异常: 原执行错误。
+        直接导出关掉，使读取器带着导出用的DBC对象读来源（BUG-RESAMPLE-002出错的那条路径）。
+        """
+        raw = deepcopy(raw)
+        raw['outputs']['can_frames'] = dict(source='bus', format='asc', resampling=dict(
+            period='100ms', max_gap='2s', messages=[dict(channel=1, frame_id='0x100', continuous=['Voltage'])]))
+        made = []
+        original = serial_module.SerialTimeOrderDecodeRead.__init__
+
+        def counted(owner, *args, **kwargs):
+            """原构造成功后计数。参数: 同原构造。返回: None。异常: 原构造错误。"""
+            original(owner, *args, **kwargs)
+            made.append(owner)
+        with patch.object(serial_module.SerialTimeOrderDecodeRead, '__init__', counted), \
+                patch.object(exports_module, 'DIRECT_EXPORT_ENABLED', False):
+            with AnalysisRunner().run(AnalysisPlan.from_dict(raw), work_dir=self.h.root / ('work-' + name)) as result:
+                published = result.write(self.h.root / ('out-' + name))
+                budget = result.spool.budget
+        self.assertEqual(budget.ram_bytes, 0)
+        row = json.loads(published_file(published, 'exports.jsonl').read_text(encoding='utf-8'))
+        directory = export_root(published) / row['directory']
+        return ((directory / 'frames.asc').read_bytes(), json.loads((directory / 'manifest.json').read_text(encoding='utf-8')),
+                len(made))
+
+    def test_resampling_export_with_serial_merge(self):
+        """BUG-RESAMPLE-002：纯BLF、按时间归并、读取进程为1时，报文重采样导出能完成，结果与不经过这个读取器时相同。
+
+        构造：一个文件写file_merge: time_order，对照是同一文件按默认的先后接续读取；
+        两个时间交叠的文件、process_count为1，对照是process_count为2（走多进程读取，不经过单进程归并读取器）。
+        依据：单进程归并与其他读法交出的记录逐条相同，重采样的输入相同，输出应逐字节相同。
+        """
+        # 文件内的帧须按时间先后写入：目标帧每0.125秒一帧，另有三帧别的报文插在其间。
+        single = [self.h.source_file('blf', tuple(sorted(self.frames(0.0, 9) + self.frames(0.05, 3, step=0.4, identifier=512))))]
+        text, manifest, made = self.resampled(self.config(single, rules=False), 'single-serial')
+        plain = self.config(single, rules=False)
+        plain['sources'][0]['file_merge'] = 'concatenate'
+        expected, _, other = self.resampled(plain, 'single-plain')
+        self.assertEqual((made, other), (1, 0))
+        self.assertEqual(text, expected)
+        self.assertGreater(manifest['generated'], 0)
+        self.assertEqual(manifest['passthrough'], 3)
+        pair = [self.h.source_file('blf', self.frames(0.0, 6, step=0.25)),
+                self.h.source_file('blf', tuple(sorted(self.frames(0.125, 6, step=0.25, current=20)
+                                                       + self.frames(0.3, 2, identifier=512))))]
+        text, manifest, made = self.resampled(self.config(pair, rules=False, policy='last_by_sequence'), 'pair-serial')
+        parallel = self.config(pair, rules=False, policy='last_by_sequence')
+        parallel['execution']['process_count'] = 2
+        expected, wide, other = self.resampled(parallel, 'pair-parallel')
+        self.assertEqual((made, other), (1, 0))
+        self.assertEqual(text, expected)
+        self.assertEqual((manifest['generated'], manifest['passthrough']), (wide['generated'], wide['passthrough']))
+        self.assertGreater(manifest['generated'], 0)
 
     def test_regression_error_text_matches(self):
         """文件内目标帧时间回退时，两条路径报出相同的完整错误文字。"""

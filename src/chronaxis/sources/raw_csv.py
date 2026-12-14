@@ -6,9 +6,15 @@ CSV记录可以跨物理行，但整条记录字节数有界；任何错误停�
 数字时间必须明确单位，日内时间默认禁止回退。clock-ms-us-v1明确把最后两段
 分别解释为毫秒和微秒，例如.151.2为.151002秒；普通clock不自动采用这一规则。
 模块不加载DBC/旧reader，不解码或保存整文件，已返回记录的长期保留由消费层计费。
+
+读法（FIX-CSV-01）：常见写法的来源按块整批解析（raw_csv_batch.scan_csv_block），个别读不通的行仍交给这里的逐行解析
+（BoundCANCSVLayout.map_row、CSVClock.parse、_csv_frame），由它交出记录或报出原来的错误；不适合整批解析的来源、
+出现双引号的文件从那一块起整段逐行解析。两种读法交出的记录、行号、计数与报错相同。BATCH_PARSE_ENABLED为False时
+一律逐行解析，供同一输入对照两种读法。
 """
 
 import codecs
+from collections import deque
 import csv
 from dataclasses import dataclass, field
 from datetime import timezone, timedelta
@@ -16,16 +22,23 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 import re
 
+import numpy as np
+
 from ..legacy.records import LegacyRawFrame
 from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.errors import BudgetExceededError
 from ..timebase.conversion import convert_time, checked_add_ns, parse_datetime_ns, require_int64_ns
 from .raw_can import RawCANRecord, CANTextError
+from .raw_csv_batch import CSVBatchPlan, CSVBatchUnavailable, CSVBlock, CSV_BLOCK_BYTES, SCAN_COST_FACTOR, scan_csv_block
 from .raw_csv_layout import CANCSVLayout, MAX_COLUMNS
 
 # 同一表记录即使引号未闭合也不能无限累积；预算按整条记录的最坏文本/分列开销预约。
 MAX_CSV_RECORD_BYTES = 65536
 DAY_NS = 86400 * 10**9
 FD_LENGTHS = (0,1,2,3,4,5,6,7,8,12,16,20,24,32,48,64)
+# False时一律逐行解析，供同一输入对照两种读法（测试用）；正常运行保持True。
+BATCH_PARSE_ENABLED = True
+_INT64_MIN, _INT64_MAX = -(2**63), 2**63 - 1
 
 
 @dataclass(frozen=True)
@@ -296,10 +309,20 @@ class _CSVLines:
 
 
 class CANCSVRead:
-    """拥有一个文件、CSV语法迭代器和时钟，正常/失败/取消均关闭自有资源。"""
+    """拥有一个文件、CSV语法迭代器和时钟，正常/失败/取消均关闭自有资源。
 
-    def __init__(self, spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, flag_resolver=None, selected_ids=None):
-        """预约并只读打开一次。参数: spec为CANCSVSpec、budget共享预算、check_cancel无参取消回调；selected_ids仅在不需全原帧/来源时间的入口限定ID。
+    读法有两种，交出的记录相同：常见写法的来源按块整批解析（raw_csv_batch），个别读不通的行、不适合整批解析的来源
+    与出现双引号之后的部分用标准库逐行解析。
+    emit_frame_ids给出时只交出这些ID（channel给出时还要在这个0基通道上）的记录；其余行照常核对写法与时间先后，
+    计入count与first_ns、last_ns，但不建记录。first_ns、last_ns为已读各行的最早、最晚时间（按ID跳过的行不计），
+    first_line为其中第一行的物理行号。
+    """
+
+    def __init__(self, spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, flag_resolver=None,
+                 selected_ids=None, emit_frame_ids: 'tuple[int, ...] | None' = None, channel: 'int | None' = None,
+                 block_bytes: int = CSV_BLOCK_BYTES):
+        """预约并只读打开一次。参数: spec为CANCSVSpec、budget共享预算、check_cancel无参取消回调；selected_ids仅在不需全原帧/来源时间的入口限定ID；
+        emit_frame_ids为只交出的报文ID（全部行仍然核对）；channel为配合emit_frame_ids的0基通道（None表示不限通道）；block_bytes为整批解析每块的字节数（测试用小值）。
 
         返回: reader，不预读数据。异常: 类型/预算/I/O原错；清理失败保raw_csv_cleanup_owner。
         """
@@ -310,9 +333,16 @@ class CANCSVRead:
         if flag_resolver is not None and not callable(flag_resolver):
             raise TypeError('flag_resolver需要可调用对象')
         self._flag_resolver = flag_resolver
-        if selected_ids is not None and (type(selected_ids) is not tuple or len(selected_ids)>4096
-                or any(type(value) is not int or not 0 <= value <= 0x1fffffff for value in selected_ids)):
-            raise ValueError('CSV按需ID需要有限合法整数tuple')
+        for values in (selected_ids, emit_frame_ids):
+            if values is not None and (type(values) is not tuple or len(values)>4096
+                    or any(type(value) is not int or not 0 <= value <= 0x1fffffff for value in values)):
+                raise ValueError('CSV按需ID需要有限合法整数tuple')
+        if selected_ids is not None and emit_frame_ids is not None:
+            raise ValueError('CSV按ID跳行与只交出指定ID不能同时使用')
+        if channel is not None and (type(channel) is not int or channel < 0):
+            raise ValueError('CSV交出通道需要非负整数')
+        if type(block_bytes) is not int or block_bytes < 1:
+            raise ValueError('CSV整批解析的块大小需要正整数')
         self._selected_ids = None
         # 构造错误在取得文件和预算之前拒绝，不向外暴露半初始化来源。
         if type(spec) is not CANCSVSpec or not isinstance(budget,ResourceBudget):
@@ -326,10 +356,21 @@ class CANCSVRead:
         self._fixed_cost,self._held_cost,self._closed,self._initialized = 0,0,False,False
         self.line_number,self.count,self._record_bytes,self._record_start = 0,0,0,1
         self._time_position = None
+        # 整批解析的状态：做法、当前块的记录流、上一块剩下的半行、块的内存预约；帧格式查询结果按（通道，ID）缓存。
+        self._plan,self._batch,self._carry,self._block_cost,self._block_bytes = None,None,b'',0,block_bytes
+        self._flag_cache = {}
+        self._emit = self._emit_array = self._selected_array = None
+        self._emit_channel = channel
+        self.first_ns = self.last_ns = self.first_line = None
         try:
             # 文本/分列/CSV引号缓存和有界表头一起计费；不加载或预分配整文件。
             _reserve_owned_ram(self,MAX_CSV_RECORD_BYTES*64+MAX_COLUMNS*256+8192+128*len(selected_ids or ()),'_fixed_cost')
             self._selected_ids = None if selected_ids is None else frozenset(selected_ids)
+            if selected_ids is not None:
+                self._selected_array = np.array(sorted(self._selected_ids),dtype=np.int64)
+            if emit_frame_ids is not None:
+                self._emit = frozenset(emit_frame_ids)
+                self._emit_array = np.array(sorted(self._emit),dtype=np.int64)
             self._file = spec.path.open('rb')
             self._reader = csv.reader(_CSVLines(self),delimiter=spec.layout.delimiter,strict=True)
             self._clock = CSVClock(spec.time)
@@ -388,6 +429,349 @@ class CANCSVRead:
         self._time_position = next(position for name,_,position in self._bound.bindings if name=='timestamp')
         self._initialized = True
 
+    def _prepare_batch(self):
+        """表头绑定之后决定是否整批解析。参数: 无。返回: None。异常: 预算回调的非额度错误（如取消）原样传出。
+
+        不整批解析的情形：开关关闭；来源不适合（CSVBatchPlan.build返回None）；帧格式或CAN FD标志缺列而调用方没有给查询函数
+        （逐行解析会在第一行报缺列）；按ID跳行又要识别跨午夜（被跳过的行也要推进时钟）；内存预算放不下一块的工作数组。
+        这些情形下整文件逐行解析，结果相同。
+        """
+        if not BATCH_PARSE_ENABLED:
+            return
+        if self._selected_ids is not None and self.spec.time.rollover_min_drop_ns is not None:
+            return
+        plan = CSVBatchPlan.build(self.spec,self._bound,_uint)
+        if plan is None or plan.needs_flags and self._flag_resolver is None:
+            return
+        try:
+            _reserve_owned_ram(self,self._block_bytes*SCAN_COST_FACTOR,'_block_cost')
+        except BudgetExceededError:
+            return
+        self._plan = plan
+
+    def _observe(self, low: int, high: int, line: int) -> None:
+        """把一段已读行的时间并入first_ns、last_ns。参数: low为这段里最早的分析纳秒；high为这段里最晚的分析纳秒；line为这段第一行的物理行号。
+        返回: None。异常: 无。first_line只在第一次调用时记下，即本文件第一条已读行的行号。"""
+        if self.first_ns is None:
+            self.first_line = line
+        self.first_ns = low if self.first_ns is None else min(self.first_ns,low)
+        self.last_ns = high if self.last_ns is None else max(self.last_ns,high)
+
+    def _row_record(self, row: list) -> 'RawCANRecord | None':
+        """把一条已分列的表记录变成原始CAN记录；逐行解析的全部规则都在这里，整批解析读不通的行也走这里。
+
+        参数: row为标准库CSV解析出的单元格列表；调用前self._record_start须是这条记录的物理行号，self.count是它的序号。
+        返回: RawCANRecord；按ID跳过、或不在只交出的ID与通道之内时为None。两种情况count都加1。
+        异常: CANTextError为数据问题（带行号）；预算、取消等其他错误原样传出。
+        """
+        try:
+            if self._selected_ids is not None:
+                # 仅消息汇总且无需来源时间/原帧时，先看ID；无关行不补造帧型。
+                identity = self._bound.map_row(row, names=('frame_id',))
+                identifier = _uint(identity['frame_id'],self.spec.id_base,0x1fffffff,'CSV ID')
+                if identifier not in self._selected_ids:
+                    # 显式跨午夜需所有日内时钟推进；只取这一个必要字段，仍不解析帧型和载荷。
+                    if self.spec.time.rollover_min_drop_ns is not None:
+                        clock = self._bound.map_row(row, names=('timestamp',))
+                        self._clock.parse(clock['timestamp'])
+                    self.count += 1
+                    return None
+            values = self._bound.map_row(row)
+        except (ValueError,TypeError,OverflowError) as error:
+            raise CANTextError(self.spec.path,self._record_start,str(error)) from error
+        try:
+            time_ns,quantized = self._clock.parse(values['timestamp'])
+            frame,code = _csv_frame(values,self.spec,time_ns,self._flag_resolver)
+            mapping = self.spec.layout.fields['timestamp']
+            raw_time = (str(mapping.fixed) if self._time_position is None else row[self._time_position]) if self._retain_original else None
+            # 时钟已完成换日/时区解释，撤去且仅撤去显式分析平移，保精确原坐标供导出。
+            source_ns = require_int64_ns(time_ns-self.spec.time.offset_ns) if self._retain_source_time else None
+            record = RawCANRecord(frame,time_ns,self.spec.path,self._record_start,self.count,
+                                  raw_time,'raw-can-csv-v1',code,quantized,source_ns)
+        except (ValueError,TypeError,OverflowError) as error:
+            # 数据问题携带原行定位，不吞掉程序错误、取消或资源错误。
+            raise CANTextError(self.spec.path,self._record_start,str(error)) from error
+        # 序号包括按ID跳过的实际输入行；同刻不同原帧不合并。
+        self.count += 1
+        self._observe(time_ns,time_ns,self._record_start)
+        if self._emit is not None and (frame.arbitration_id not in self._emit
+                or self._emit_channel is not None and frame.channel != self._emit_channel):
+            return None
+        return record
+
+    def _next_plain(self):
+        """逐行解析，取下一条要交出的记录。参数: 无。返回: RawCANRecord，文件读完时为None。异常: 同_row_record与_next_row。"""
+        while True:
+            try:
+                row = self._next_row()
+            except StopIteration:
+                return None
+            record = self._row_record(row)
+            if record is not None:
+                return record
+
+    def _switch_plain(self, position: int) -> None:
+        """从文件的某个位置起改回逐行解析。参数: position为一块的起点（行首）在文件里的字节位置。返回: None。异常: 定位或预算归还错误。
+        之前各块都没有双引号，所以没有哪条记录跨到这一块；行号与计数已经推进到这一块之前。"""
+        self._file.seek(position)
+        self._carry,self._batch,self._plan = b'',None,None
+        self._reader = csv.reader(_CSVLines(self),delimiter=self.spec.layout.delimiter,strict=True)
+        _release_owned_ram(self,self._block_cost,'_block_cost')
+
+    def _read_block(self):
+        """读入下一块以换行符结尾的字节。参数: 无。
+        返回: (这一块的bytes, 它在文件里的起点)；文件读完时bytes为None。一行超过单条记录的字节上限时改回逐行解析
+        （由它按原来的文字报错），此时返回(None, None)且self._plan已为None。异常: 读文件错误。
+        """
+        while True:
+            position = self._file.tell()-len(self._carry)
+            data = self._file.read(self._block_bytes)
+            raw = self._carry+data if self._carry else data
+            if not raw:
+                return None,position
+            if not data:
+                # 最后一行没有换行符：补一个再处理，行的内容不变。
+                self._carry = b''
+                return raw+b'\n',position
+            cut = raw.rfind(b'\n')+1
+            if cut:
+                self._carry = raw[cut:]
+                return (raw[:cut] if self._carry else raw),position
+            if len(raw) > MAX_CSV_RECORD_BYTES:
+                self._switch_plain(position)
+                return None,None
+            self._carry = raw
+
+    def _resolve_flags(self, block: CSVBlock) -> tuple:
+        """为缺帧格式或CAN FD标志列的来源，按（通道，ID）向调用方的查询函数取帧格式。
+
+        参数: block为scan_csv_block的结果。返回: (整批读通的行的bool数组, 帧格式的int8数组)，都是新数组。
+        异常: 无；查询函数报错、或答复是CAN FD、或标准帧ID超出11位的行改为不算读通，交逐行解析按原来的次序处理或报错。
+        """
+        fast,extended = block.fast.copy(),block.extended.copy()
+        rows = np.flatnonzero(fast)
+        if not rows.size:
+            return fast,extended
+        known = self._plan.flags['is_fd'][0] != 'absent'
+        keys = (block.channel[rows] << 31) | (block.identifier[rows] << 2) | (extended[rows].astype(np.int64)+1)
+        unique,inverse = np.unique(keys,return_inverse=True)
+        answers = np.empty(unique.size,dtype=np.int8)
+        for index,key in enumerate(unique.tolist()):
+            answer = self._flag_cache.get(key)
+            if answer is None:
+                state = (key & 3)-1
+                try:
+                    wide,fd = self._flag_resolver(key >> 31,(key >> 2) & 0x1fffffff,None if state < 0 else bool(state),False if known else None)
+                    answer = int(wide) if type(wide) is bool and fd is False else -1
+                except Exception:
+                    # 查询失败的原因由逐行解析在轮到这一行时报出，这里只记下“读不通”。
+                    answer = -1
+                self._flag_cache[key] = answer
+            answers[index] = answer
+        resolved = answers[inverse]
+        extended[rows] = resolved
+        fast[rows] = (resolved == 1) | ((resolved == 0) & (block.identifier[rows] <= 0x7ff))
+        return fast,extended
+
+    def _slow_record(self, block: CSVBlock, row: int, base_line: int, base_count: int) -> 'RawCANRecord | None':
+        """把块里的一行交给逐行解析。参数: block为当前块；row为块内行号；base_line为这一块之前已读的物理行数；base_count为这一块之前已读的记录数。
+        返回: RawCANRecord或None（同_row_record）。异常: CANTextError为这一行的编码、语法或数据问题，文字与整文件逐行解析时相同。
+        """
+        line = base_line+row+1
+        raw = block.raw[int(block.start[row]):int(block.newline[row])+1]
+        self.line_number,self._record_start,self._record_bytes,self.count = line,line,len(raw),base_count+row
+        if len(raw) > MAX_CSV_RECORD_BYTES:
+            raise CANTextError(self.spec.path,line,'CSV记录超过65536字节')
+        # BOM只在文件第一行解释，与逐行解析相同。
+        encoding = 'utf-8' if self._encoding == 'utf-8-sig' and line != 1 else self._encoding
+        try:
+            text = raw.decode(encoding,errors='strict')
+        except UnicodeError as error:
+            raise CANTextError(self.spec.path,line,'CSV编码错误') from error
+        try:
+            cells = next(csv.reader([text],delimiter=self.spec.layout.delimiter,strict=True))
+        except csv.Error as error:
+            raise CANTextError(self.spec.path,line,'CSV语法错误: '+str(error)) from error
+        if len(cells) > MAX_COLUMNS:
+            raise CANTextError(self.spec.path,line,'CSV列数超过4096')
+        return self._row_record(cells)
+
+    def _fast_records(self, block: CSVBlock, rows: np.ndarray, times: np.ndarray, extended: np.ndarray, base_line: int, base_count: int):
+        """为整批读通的若干行逐条建立记录。参数: block为当前块；rows为块内行号数组（升序）；times为这些行的分析纳秒；
+        extended为帧格式数组；base_line为这一块之前已读的物理行数（含义同_slow_record）；base_count为这一块之前已读的记录数（含义同_slow_record）。返回: 生成器，逐条产出RawCANRecord。异常: 记录模型的校验错误。
+        每交出一条之前把count、line_number推进到这一行，与逐行解析交出同一条记录时的值相同。
+        """
+        if not rows.size:
+            return
+        offset,path,keep_source,keep_text = self.spec.time.offset_ns,self.spec.path,self._retain_source_time,self._retain_original
+        moments,numbers = times.tolist(),rows.tolist()
+        identifier,channel = block.identifier[rows].tolist(),block.channel[rows].tolist()
+        wide,receiving = (extended[rows] == 1).tolist(),block.rx[rows].tolist()
+        dlc,size = block.dlc[rows].tolist(),block.size[rows].tolist()
+        payload = block.data[rows].tobytes()
+        begin,length = block.time_begin[rows].tolist(),block.time_length[rows].tolist()
+        for position,row in enumerate(numbers):
+            moment = moments[position]
+            frame = LegacyRawFrame(timestamp=moment/10**9,arbitration_id=identifier[position],is_extended_id=wide[position],
+                                   is_remote_frame=False,is_error_frame=False,channel=channel[position],dlc=dlc[position],
+                                   data=payload[8*position:8*position+size[position]],is_fd=False,
+                                   is_rx=None if receiving[position] < 0 else receiving[position] == 1,
+                                   bitrate_switch=False,error_state_indicator=False)
+            line = base_line+row+1
+            self.line_number,self._record_start,self.count = line,line,base_count+row+1
+            # 整批读通的行，时间单元格只有ASCII字符；原文按未去空格的单元格取，与逐行解析相同。
+            raw_time = block.raw[begin[position]:begin[position]+length[position]].decode('ascii') if keep_text else None
+            yield RawCANRecord(frame,moment,path,line,base_count+row,raw_time,'raw-can-csv-v1',dlc[position],False,
+                               moment-offset if keep_source else None)
+
+    def _block_pieces(self, block: CSVBlock):
+        """按行的先后处理一块：整批读通的行整段核对时间并建记录，其余的行交逐行解析。
+
+        参数: block为scan_csv_block的结果（没有双引号）。
+        返回: 生成器，按行的先后产出两种东西：整批读通的一段行——(块内行号数组, 这些行的分析纳秒数组, 帧格式数组, 这一块之前的行数, 之前的记录数)；
+            或逐行解析出的一条RawCANRecord（按ID跳过、不在交出范围内的不产出）。
+        异常: CANTextError为某一行的数据问题或时间回退——它在轮到这一行时才抛出，之前的记录已经交出，次序与逐行解析相同。
+        时间先后：一段连续读通的行里，时间（日内格式为当天时刻）不早于前一行的直接算出分析时间；
+        第一条早于前一行的行交逐行解析，由CSVClock按跨午夜规则处理或报错，然后从它的下一行接着整段处理。
+        按ID跳行时，只有选中的行和不能整批跳过的行参与；只交出指定ID时全部行都参与（由_block_records再筛）。
+        """
+        count = block.count
+        base_line,base_count = self.line_number,self.count
+        fast,extended = block.fast,block.extended
+        if self._plan.needs_flags:
+            fast,extended = self._resolve_flags(block)
+        if self._selected_ids is not None:
+            rows = np.flatnonzero(~block.skip_ok | np.isin(block.identifier,self._selected_array))
+        else:
+            rows = np.arange(count)
+        clocked,offset,clock = self.spec.time.format != 'numeric',self.spec.time.offset_ns,self._clock
+        slow = np.flatnonzero(~fast[rows])
+        cursor,pending,total = 0,0,int(rows.size)
+        while cursor < total:
+            stop = int(slow[pending]) if pending < slow.size else total
+            if stop == cursor:
+                record = self._slow_record(block,int(rows[cursor]),base_line,base_count)
+                cursor += 1
+                pending += 1
+                if record is not None:
+                    yield record
+                continue
+            run = rows[cursor:stop]
+            stamp = block.stamp[run]
+            previous = clock._last_clock_ns if clocked else None if clock._last_ns is None else clock._last_ns-offset
+            before = np.empty(stamp.size,dtype=np.int64)
+            before[0] = stamp[0] if previous is None else previous
+            before[1:] = stamp[:-1]
+            back = np.flatnonzero(stamp < before)
+            good = int(back[0]) if back.size else int(stamp.size)
+            shift = (clock._day_offset if clocked else 0)+offset
+            # 加上跨日与偏移后须仍在int64内；越界的行交逐行解析报出原来的错误。
+            if good and not (_INT64_MIN <= int(stamp[0])+shift and int(stamp[good-1])+shift <= _INT64_MAX):
+                good = 0
+            if good:
+                times = stamp[:good]+shift
+                clock._last_ns = int(times[-1])
+                if clocked:
+                    clock._last_clock_ns = int(stamp[good-1])
+                self._observe(int(times[0]),int(times[-1]),base_line+int(run[0])+1)
+                cursor += good
+                yield run[:good],times,extended,base_line,base_count
+            if good < stamp.size:
+                record = self._slow_record(block,int(rows[cursor]),base_line,base_count)
+                cursor += 1
+                if record is not None:
+                    yield record
+        self.count,self.line_number = base_count+count,base_line+count
+
+    def _block_records(self, block: CSVBlock):
+        """处理一块并逐条交出要交出的记录。参数: block为scan_csv_block的结果（没有双引号）。
+        返回: 生成器，逐条产出RawCANRecord。异常: 同_block_pieces。只交出指定ID时，整批读通的各段在这里按通道与ID筛选后才建记录。
+        """
+        for piece in self._block_pieces(block):
+            if type(piece) is RawCANRecord:
+                yield piece
+                continue
+            part,times,extended,base_line,base_count = piece
+            if self._emit is not None:
+                keep = np.isin(block.identifier[part],self._emit_array)
+                if self._emit_channel is not None:
+                    keep &= block.channel[part] == self._emit_channel
+                part,times = part[keep],times[keep]
+            yield from self._fast_records(block,part,times,extended,base_line,base_count)
+
+    def column_pieces(self, pool: 'ThreadPoolExecutor | None' = None, ahead: int = 1):
+        """供直接导出按块取全部行的帧字段，不逐条建记录。
+
+        参数: pool为可选线程池，给了就提前整批解析几块（结果仍按文件先后交出）；ahead为同时在途的块数。
+        返回: 生成器，逐块产出(CSVBlock, 这一块的各段列表)，段的形状同_block_pieces。读完后自行关闭。
+        异常: CSVBatchUnavailable为这个来源不适合整批解析、内存预算不够、出现双引号或一行过长（调用方改走逐条读取）；
+            CANTextError为某一行的数据问题或时间回退；预算、取消等其他错误原样传出。
+        只用于不限定ID的读取器；不与逐条迭代混用。
+        """
+        waiting = deque()
+        try:
+            if not self._initialized:
+                self._initialize()
+                self._prepare_batch()
+            if self._plan is None:
+                raise CSVBatchUnavailable('CSV来源不适合整批解析或内存预算不够')
+            plan = self._plan
+            while True:
+                if self._check_cancel is not None:
+                    self._check_cancel()
+                raw,_ = self._read_block()
+                if raw is None:
+                    if self._plan is None:
+                        raise CSVBatchUnavailable('CSV有一行超过单条记录的字节上限')
+                    break
+                waiting.append(scan_csv_block(plan,raw) if pool is None else pool.submit(scan_csv_block,plan,raw))
+                if len(waiting) >= ahead:
+                    yield self._column_block(waiting.popleft())
+            while waiting:
+                yield self._column_block(waiting.popleft())
+            self.close()
+        except GeneratorExit:
+            raise
+        except BaseException as error:
+            _cleanup_owner(self,error,'raw_csv_cleanup_owner','原始CSV读取')
+            raise
+        finally:
+            # 提前结束时还没取结果的块不再需要；已经在跑的让它跑完，结果丢弃。
+            for item in waiting:
+                if type(item) is not CSVBlock:
+                    item.cancel()
+
+    def _column_block(self, item: 'CSVBlock | Future') -> tuple:
+        """取一块的解析结果并按行的先后切成各段。参数: item为CSVBlock或线程池里的Future。返回: (CSVBlock, 段列表)。
+        异常: CSVBatchUnavailable为块里有双引号；其余同_block_pieces。"""
+        block = item if type(item) is CSVBlock else item.result()
+        if block.has_quote:
+            raise CSVBatchUnavailable('CSV里有双引号，单元格可能跨行')
+        return block,list(self._block_pieces(block))
+
+    def _next_batch(self):
+        """整批解析，取下一条要交出的记录。参数: 无。
+        返回: RawCANRecord；返回None时，若self._plan仍在表示文件读完，若已为None表示从当前位置起改回逐行解析。
+        异常: 同_block_records；取消回调的异常原样传出。每取一条记录、每读一块都先检查取消。
+        """
+        while True:
+            if self._check_cancel is not None:
+                self._check_cancel()
+            if self._batch is not None:
+                record = next(self._batch,None)
+                if record is not None:
+                    return record
+                self._batch = None
+            raw,position = self._read_block()
+            if raw is None:
+                return None
+            block = scan_csv_block(self._plan,raw)
+            if block.has_quote:
+                # 双引号里的单元格可以跨行，整批切行不再可靠：从这一块的开头起改回逐行解析。
+                self._switch_plain(position)
+                return None
+            self._batch = self._block_records(block)
+
     def __next__(self):
         """返回下一原始CAN记录。参数: 无。返回: RawCANRecord。异常: EOF/定位坏行/预算/取消原错。
         """
@@ -397,43 +781,18 @@ class CANCSVRead:
         try:
             if not self._initialized:
                 self._initialize()
+                self._prepare_batch()
             while True:
-                try:
-                    row = self._next_row()
-                except StopIteration:
+                if self._plan is None:
+                    record = self._next_plain()
+                else:
+                    record = self._next_batch()
+                    if record is None and self._plan is None:
+                        continue
+                if record is None:
                     self.close()
-                    raise
-                try:
-                    if self._selected_ids is not None:
-                        # 仅消息汇总且无需来源时间/原帧时，先看ID；无关行不补造帧型。
-                        identity = self._bound.map_row(row, names=('frame_id',))
-                        identifier = _uint(identity['frame_id'],self.spec.id_base,0x1fffffff,'CSV ID')
-                        if identifier not in self._selected_ids:
-                            # 显式跨午夜需所有日内时钟推进；只取这一个必要字段，仍不解析帧型和载荷。
-                            if self.spec.time.rollover_min_drop_ns is not None:
-                                clock = self._bound.map_row(row, names=('timestamp',))
-                                self._clock.parse(clock['timestamp'])
-                            self.count += 1
-                            continue
-                    values = self._bound.map_row(row)
-                except (ValueError,TypeError,OverflowError) as error:
-                    raise CANTextError(self.spec.path,self._record_start,str(error)) from error
-                break
-            try:
-                time_ns,quantized = self._clock.parse(values['timestamp'])
-                frame,code = _csv_frame(values,self.spec,time_ns,self._flag_resolver)
-                mapping = self.spec.layout.fields['timestamp']
-                raw_time = (str(mapping.fixed) if self._time_position is None else row[self._time_position]) if self._retain_original else None
-                # 时钟已完成换日/时区解释，撤去且仅撤去显式分析平移，保精确原坐标供导出。
-                source_ns = require_int64_ns(time_ns-self.spec.time.offset_ns) if self._retain_source_time else None
-                record = RawCANRecord(frame,time_ns,self.spec.path,self._record_start,self.count,
-                                      raw_time,'raw-can-csv-v1',code,quantized,source_ns)
-            except (ValueError,TypeError,OverflowError) as error:
-                # 数据问题携带原行定位，不吞掉程序错误、取消或资源错误。
-                raise CANTextError(self.spec.path,self._record_start,str(error)) from error
-            # 序号包括按ID跳过的实际输入行；同刻不同原帧不合并。
-            self.count += 1
-            return record
+                    raise StopIteration
+                return record
         except StopIteration:
             raise
         except BaseException as error:
@@ -452,6 +811,12 @@ class CANCSVRead:
             self._file = None
         # 文件已关闭才释放解析状态与本对象实际持有的预算，不能释放其他来源费用。
         self._reader,self._bound,self._clock = None,None,None
+        if self._batch is not None:
+            self._batch.close()
+        self._plan,self._batch,self._carry = None,None,b''
+        self._flag_cache = {}
+        if self._block_cost:
+            _release_owned_ram(self,self._block_cost,'_block_cost')
         if self._fixed_cost:
             _release_owned_ram(self,self._fixed_cost,'_fixed_cost')
         self._closed = True

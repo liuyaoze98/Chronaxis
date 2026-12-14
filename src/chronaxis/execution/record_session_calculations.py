@@ -63,13 +63,17 @@ class RecordSessionCalculations:
             raise TypeError('直接积分内部选择需要bool')
         from ..planning.backend_selection import execution_plan
         plan = execution_plan(plan)
-        self._plan, self._budget, self._path = plan, budget, work_dir
-        self._declaration_owner = declaration_owner
-        self._full_domain = plan.dataset.domain is None
-        self._observed_domain = None
         if requirements is None:
             from ..planning.input_requirements import collect_input_requirements
             requirements=collect_input_requirements(plan)
+        self._budget, self._path = budget, work_dir
+        # 原帧导出走直接导出时的声明，以及只有原帧导出时不参与读取循环的导出对象（FIX-EXPORT-01）。
+        self._direct_frames = self._direct_exports = None
+        plan, requirements = self._split_frame_export(plan, requirements)
+        self._plan = plan
+        self._declaration_owner = declaration_owner
+        self._full_domain = plan.dataset.domain is None
+        self._observed_domain = None
         self._requirements=requirements
         self._held_cost = self._fixed_cost = self._group_cost = 0
         self._state = self._groups = self._adapter = self._read = self._pending = None
@@ -228,7 +232,13 @@ class RecordSessionCalculations:
         session_values = choices = definitions = source_cursors = state = None
         try:
             session_values, choices = self._prepare_requests(spool)
+            if self._direct_frames is not None and self._plan.outputs.signal_csv is None:
+                # 只有原帧导出、没有信号导出：导出对象只记范围，不参与读取循环，不影响下面各条读取路径的选择。
+                # 同时有信号导出时两者共用一个导出索引，由_prepare_input_state建立。
+                self._direct_exports = self._new(RecordExports, 'record_exports_cleanup_owner',
+                    self._plan, self._budget, self._path / 'exports', (), direct=self._direct_frames)
             if self._execute_parallel_integrals(session_values):
+                self._finish_direct_exports()
                 return
             definitions, source_cursors, state = self._prepare_input_state(choices)
             self._prepare_operators(session_values, choices, definitions, source_cursors, state)
@@ -286,13 +296,47 @@ class RecordSessionCalculations:
             self._emit_event_duration(request, None, result)
         return True
 
+    def _split_frame_export(self, plan, requirements):
+        """原帧导出能走直接导出时，把它从分析计划里分出去。
+
+        参数: plan为本次执行的计划；requirements为它的读取需求。
+        返回: (分析用的计划, 分析用的读取需求)。不走直接导出时原样返回；走直接导出时返回去掉原帧导出的计划及其需求，
+            并把导出声明记在_direct_frames。异常: 原计划校验或需求收集错误。
+        分出去之后，分析部分的读取与计算和没有请求原帧导出时完全一样：来源游标不保留原帧，按列读取、文件内并行等路径照常可用；
+        只有原帧导出、没有任何计算或信号导出时，不建立来源游标。原帧由直接导出在读取结束后自己读文件写出。
+        能否分出去由record_exports.split_frame_export判断（explain的静态来源执行声明用同一个函数），条件见那里的说明。
+        """
+        from .record_exports import split_frame_export
+        split = split_frame_export(plan, requirements)
+        if split is None:
+            return plan, requirements
+        direct, analysis, reduced, before = split
+        name = direct.option.source
+        # 退回原有导出时才调用：按原计划建立一个只保留原帧、不解码任何信号的来源游标，用单独的工作目录。
+        source = next(item for item in plan.sources if item.name == name)
+        direct.fallback = partial(RecordSourceCursor, plan, source, (), set(), set(), self._budget,
+            self._path / ('input-' + name + '-frames'), group_names=(), retain_frames=True, requirements=before)
+        self._direct_frames = direct
+        return analysis, reduced
+
+    def _finish_direct_exports(self):
+        """只有原帧导出的导出对象：登记整会话范围并写出全部导出。参数: 无。返回: None。异常: 原导出错误。
+
+        供不经过_complete_results的执行路径（文件内并行积分）在计算完成后调用。
+        """
+        if self._direct_exports is not None:
+            self._direct_exports.session()
+            self._direct_exports.seal()
+
     @property
     def worker_process_count(self):
         """汇总本次真正参与读取或计算的文件工作进程数。参数: 无。返回: 非负int，0表示全部在主进程内。异常: 无。
 
         候选并行会话未被采用时已从游标列表移除，只汇总完成本次工作的所有者。
+        直接导出退回原有导出时重读来源也会启动工作进程；那次重读在分析读取结束之后，两批进程不同时存在，取两者中较大的。
         """
-        return sum(getattr(owner, 'worker_process_count', 0) for owner in self._cursors or () if owner is not None)
+        reading = sum(getattr(owner, 'worker_process_count', 0) for owner in self._cursors or () if owner is not None)
+        return max([reading] + [owner.worker_process_count for owner in (self._exports, self._direct_exports) if owner is not None])
 
     def _prepare_requests(self, spool):
         """从已验证计划取得请求和间隔选择；只为实际输出建立汇总状态。
@@ -417,8 +461,9 @@ class RecordSessionCalculations:
                     self._budget, tuple(item for item in definitions if item.name in state_names), plan.dataset.session_id,
                     declaration_owner=self._declaration_owner)
             if plan.outputs.can_frames is not None or plan.outputs.signal_csv is not None:
+                # 走直接导出且同时有信号导出时，原帧导出的声明一并交给这个导出对象（此时plan已不含原帧导出）。
                 self._exports=self._new(RecordExports,'record_exports_cleanup_owner',
-                    plan,self._budget,self._path/'exports',self._cursors)
+                    plan,self._budget,self._path/'exports',self._cursors,direct=self._direct_frames)
             return definitions, source_cursors, state
         finally:
             # 仅放开本栈帧的临时引用；返回值已交付，子资源仍由会话所有者关闭。
@@ -571,6 +616,8 @@ class RecordSessionCalculations:
             self._flush_messages()
             if self._exports is not None:
                 self._exports.session()
+            if self._direct_exports is not None:
+                self._direct_exports.session()
             self._consume_constants()
             self._finish_actual_tails()
             if self._scope_calculations is not None:
@@ -581,6 +628,8 @@ class RecordSessionCalculations:
                 self._windows.finish(self._cursors,spool)
             if self._exports is not None:
                 self._exports.seal()
+            if self._direct_exports is not None:
+                self._direct_exports.seal()
             for request, calculation in zip(session_values, self._calculations):
                 result = calculation.finish()
                 if request.operation=='select':continue
@@ -716,6 +765,8 @@ class RecordSessionCalculations:
         """只写实际片段与父关联，后续指标借用同一片段。参数: 核心片段。返回: None。异常: 原发布/计算错。"""
         if self._exports is not None:
             self._exports.segment(segment)
+        if self._direct_exports is not None:
+            self._direct_exports.segment(segment)
         plan=self._plan
         actual=segment.actual
         self._append_result(SummarySegmentRow(self._next_sequence,plan.dataset.dataset_id,plan.dataset.entity,
@@ -875,7 +926,7 @@ class RecordSessionCalculations:
             owner._plan = self._plan
             owner.extend_observation(domain.end_ns)
         for owner in (self._sequences, self._windows, self._scope_calculations,
-                      self._event_durations, self._exports):
+                      self._event_durations, self._exports, self._direct_exports):
             if owner is not None:
                 owner._plan = self._plan
         if self._exports is not None and self._exports._signal is not None:
@@ -1007,6 +1058,7 @@ class RecordSessionCalculations:
         self._close_slot('_diagnostics')
         self._close_slot('_direct_owner')
         self._close_slot('_exports')
+        self._close_slot('_direct_exports')
         for index, owner in enumerate(self._cursors or ()):
             if owner is not None:
                 owner.close()

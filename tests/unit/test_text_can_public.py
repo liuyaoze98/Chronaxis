@@ -168,12 +168,13 @@ class TextCANPublicTests(unittest.TestCase):
         for signal in config['signals']:
             signal['conversion']={'input_unit':signal['unit']}
         # 计划编译按AGENTS 8.4.2读一次DBC定义（判定取值表无效码，FIX-INVALID-01）；这里只统计运行与重发的解码加载。
+        # 运行时加载两次：分析读取的解码一次；报文重采样走直接导出（开着诊断也是，FIX-EXPORT-03/A2），导出自己加载一次DBC核对规则。
         plan=AnalysisPlan.from_dict(current_fixture(config))
         with patch('cantools.database.load',wraps=cantools.database.load) as load:
             result=AnalysisRunner().run(plan,work_dir=self.root/'run-exports')
             budget=result.spool.budget
             try:
-                self.assertEqual(load.call_count,1)
+                self.assertEqual(load.call_count,2)
                 for name in ('published','published-again'):
                     destination=self.root/name; published=result.write(destination)
                     records=[json.loads(line) for line in (published_file(published,'exports.jsonl')).read_text(encoding='utf-8').splitlines()]
@@ -187,7 +188,7 @@ class TextCANPublicTests(unittest.TestCase):
                     frame_manifest=json.loads((frames/'manifest.json').read_text(encoding='utf-8'))
                     self.assertEqual(frame_manifest['frames'],3)
                     self.assertEqual(frame_manifest['reconstruction']['period_ns'],500000000)
-                self.assertEqual(load.call_count,1)
+                self.assertEqual(load.call_count,2)
             finally:
                 result.close()
             self.assertEqual(budget.ram_bytes,0)
@@ -540,11 +541,14 @@ class TextCANPublicTests(unittest.TestCase):
         result=AnalysisRunner().run(AnalysisPlan.from_dict(current_fixture(config)),work_dir=self.root/'frames-only-run')
         try:
             self.assertEqual(list(result.iter_calculations()),[])
-            self.assertEqual(result.metadata.input_diagnostics[0].aliases,())
+            # 只导出不分析：导出走直接导出（开着诊断也是，FIX-EXPORT-03/A2），分析不读来源，与只分析时一样没有输入诊断。
+            self.assertEqual(result.metadata.input_diagnostics,())
             destination=self.root/'frames-only'; published=result.write(destination)
             row=json.loads((published_file(published,'exports.jsonl')).read_text(encoding='utf-8'))
             report=json.loads((export_root(published)/row['directory']/'manifest.json').read_text(encoding='utf-8'))
-            self.assertEqual(report['frames'],3)
+            # 0、0.5、1秒三个网格帧，加上2秒处原样保留的最后一帧（整会话重采样写到最后一条记录，BUG-RESAMPLE-003）。
+            self.assertEqual(report['frames'],4)
+            self.assertEqual((report['generated'],report['passthrough']),(3,1))
         finally:
             result.close()
 

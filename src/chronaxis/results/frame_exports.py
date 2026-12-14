@@ -51,8 +51,9 @@ class FrameExportSpec:
     def __post_init__(self):
         """核格式与时间。参数: 无。返回: None。异常: 不支持格式、非法偏移/日期/时区或互相矛盾的声明。
         """
-        if self.format not in ('asc','blf') or type(self.output_offset_ns) is not int:
-            raise ValueError('原帧导出需要asc/blf和整数偏移')
+        # csv只由直接导出写出（FIX-CSV-01）；逐帧写出只有asc与blf。
+        if self.format not in ('asc','blf','csv') or type(self.output_offset_ns) is not int:
+            raise ValueError('原帧导出需要asc/blf/csv和整数偏移')
         require_int64_ns(self.output_offset_ns,'frame_export.output_offset_ns')
         # 时间依据是声明事实，不能按数字大小猜日期。
         if self.source_time_reference not in ('auto','relative','epoch'):

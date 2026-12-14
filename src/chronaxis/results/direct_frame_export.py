@@ -1,0 +1,1004 @@
+"""直接导出的流程：一个来源的多个文件按时间归并，一趟读取写出一份或多份原始报文导出（FIX-EXPORT-01）。
+
+输入: 来源的文件声明（ASCSpec、BLFSpec或原始报文CSV的CANCSVSpec，按配置里的先后）、文件合并方式、写出规格FrameExportSpec、一组导出范围。
+输出: 每个范围一个新目录，里面是frames.asc、frames.blf或frames.csv与完成清单manifest.json；清单字段与原有导出相同。
+    写成CSV（FIX-CSV-01）只有这条路径：各帧一律由帧字段整批写成原始报文CSV行，时间戳为写出时刻的时分秒。
+流程: 每个文件一个扫描器，按块交出一批一批的帧。file_merge为time_order时按（时间、文件先后、文件内先后）归并：
+    文件到了该它出帧的时候才开始读，内存只与同时交叠的文件数有关；为concatenate时按文件先后逐个处理，只核对交界处时间不回退。
+    归并出的每一组帧，按各个范围筛出属于它的那一段，算出写出时间；来源与目标同格式时只改时间
+    （ASC改行首的时间文字、其余字节原样，BLF改对象里的时间、对象原样），不同格式时由帧字段整批生成；
+    原始报文CSV来源（FIX-CSV-01）一律由帧字段生成，多个文件只按文件先后接续。整批处理不认写法的ASC文件按记录读
+    （FIX-EXPORT-03，见direct_asc的“按记录读”），这些帧也由帧字段生成；是否只改时间按每一批有没有原行的字节决定。
+    一趟读取同时服务所有范围（整会话一个，或每个窗口片段一个）；窗口范围在时间走过它的终点后立即收尾，不同时开着大量文件。
+    全部范围两侧都有界时（按窗口导出，或显式分析范围的整会话导出），ASC文件只读这些范围附近的字节（FIX-EXPORT-02，
+    见direct_asc的“按时间范围读”）：文件的首帧、末帧时间另由文件开头与末尾取得，清单的范围与多文件交界的核对不受影响；
+    被跳过的字节不检查。RANGE_SEEK_ENABLED为False时一律从头读到尾，供同一输入对照。
+    调用方允许的进程数大于1、ASC文件合计不小于PROCESS_MIN_BYTES时，另起一个进程池给ASC文件做整批切分（FIX-EXPORT-02，
+    见direct_asc的“多进程切分”），此时ASC每块改用256 KiB；进程数不超过调用方给的数，也不超过DIRECT_WORKERS。
+    结果与不起进程时逐字节相同。进程池由本对象拥有，close()时结束。
+写出时间的规则（记录时钟、capture_date、经过秒数、日期行、时区与output_offset）与原有导出的_OutputClock相同，报错文字也相同。
+报文重采样（FIX-EXPORT-02）：给了重采样声明时读两趟。第一趟只收集被重建规则点名的帧（results.direct_rebuild；未知报文取最近邻时
+    连同未知报文，FIX-EXPORT-03），读完后对每个范围用现有的重建计算算出生成帧；第二趟照上面的流程写出，范围内收集过的原帧丢掉，
+    生成帧按时间插在其间（同一时刻原帧在前），
+    沿用所依据原帧所在文件的记录时钟与日期参照。清单照常记generated、passthrough、skipped_grid_points与reconstruction。
+不在范围内的内容（扫描器认不出的写法、内存预算不够）抛DirectExportUnsupported，由调用方改走原有的逐帧路径；
+重采样时被点名报文的数据有问题（帧长不符、规则与帧型的歧义、范围内的帧DBC不认识等）与重建计算的错误，直接报出与逐帧路径
+相同类型、相同文字的错误，不再退回重读（FIX-EXPORT-03，各项的报错时机见results.direct_rebuild）。
+抛出任何异常前都先删掉本次已经写出的目录与文件，不留半成品。
+本模块只读输入文件，只写调用方给的新目录；不解码信号，不使用python-can读写普通报文。
+"""
+
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from decimal import Decimal
+from operator import attrgetter
+import multiprocessing
+import os
+
+import numpy as np
+
+from ..core.models import Interval
+from ..sources.asc import ASCSpec
+from ..sources.blf import BLFSpec
+from ..sources.file_boundaries import boundary_message
+from ..sources.protocol import SourceReadError
+from ..sources.raw_can import CANTextError
+from ..sources.raw_csv import CANCSVSpec
+from ..sources.raw_csv_batch import CSV_BLOCK_BYTES
+from ..timebase.conversion import checked_add_ns
+from .budget import _release_owned_ram, _reserve_owned_ram
+from .direct_asc import (ASC_BLOCK_BYTES, ASC_PROCESS_BLOCK_BYTES, ASCFileScanner, ASCLayoutUnsupported, ASCRecordScanner,
+                         build_asc_lines, rewrite_asc_lines)
+from .direct_blf import BLF_CHUNK_BYTES, BLFContainerWriter, BLFFileScanner, build_blf_objects, rewrite_blf_objects
+from .direct_csv import CSV_HEAD, CSVFileScanner, build_csv_lines
+from .direct_frames import DirectExportUnsupported, FrameBatch, FrameColumns, gather_rows
+from .direct_rebuild import DirectRebuild, DirectResampling, MatchedFrames, RuleMatcher
+from .errors import BudgetExceededError
+from .export_files import ExportFiles
+from .frame_exports import FrameExportSpec, _asc_head
+from .owned_directory import directory_identity, remove_owned_directory
+
+DIRECT_WORKERS = max(1, min(4, os.cpu_count() or 1))  # 整批找帧、解压与压缩用的线程数。
+_WORK_COST = 64 * 1024 * 1024  # 归并、改写与待写出的工作数组，按这个固定数额预约。
+_BUILD_SLICE = 40000  # 跨格式写ASC行时，一段交给一个线程的帧数。
+_TIME_SLACK_NS = 1000  # BLF的分析时间带读取库浮点秒的尾数，与归并用的时间相差不超过1微秒。
+_BLF_EARLIEST_NS = 631152000 * 10**9  # 1990年；BLF文件头不能表示更早的日期。
+_ORDINAL_COST = 8  # 重采样时被点名帧的文件内序号（int64），每帧8字节，存到第二趟写完（FIX-EXPORT-03验收第1轮）。
+RANGE_SEEK_ENABLED = True  # False时ASC文件一律从头读到尾；测试用它对照按范围读的结果。
+PROCESS_MIN_BYTES = 64 * 1024 * 1024  # ASC文件合计不到这么多字节时不起切分进程：进程启动要一两秒，小文件得不偿失。
+
+
+class DirectRange:
+    """一份导出的范围与去处。
+
+    lower_ns、upper_ns为分析时间范围（含起点、不含终点），None表示那一侧不限；destination为这份导出的新目录；
+    label为调用方自己的标记，原样带回结果。session为True表示整会话导出：清单里的范围在读完后按观测到的首末时间确定，
+    此时domain_start_ns、domain_end_ns、domain_explicit为配置的分析范围及它是否由用户显式给出。
+    """
+
+    __slots__ = ('lower_ns', 'upper_ns', 'destination', 'label', 'session', 'domain_start_ns', 'domain_end_ns', 'domain_explicit')
+
+    def __init__(self, lower_ns, upper_ns, destination, label, session, domain_start_ns, domain_end_ns, domain_explicit):
+        """保存各项。参数: 见类说明。返回: None。异常: 无；请用window()或whole_session()建立。"""
+        self.lower_ns, self.upper_ns, self.destination, self.label = lower_ns, upper_ns, destination, label
+        self.session, self.domain_start_ns, self.domain_end_ns = session, domain_start_ns, domain_end_ns
+        self.domain_explicit = domain_explicit
+
+    @classmethod
+    def window(cls, interval, destination, label=None):
+        """建立一个窗口片段的范围。参数: interval为Interval（含起点、不含终点）；destination为新目录；label为调用方标记。
+        返回: DirectRange。异常: TypeError为interval不是Interval。"""
+        if type(interval) is not Interval:
+            raise TypeError('窗口范围需要Interval')
+        return cls(interval.start_ns, interval.end_ns, destination, label, False, interval.start_ns, interval.end_ns, True)
+
+    @classmethod
+    def whole_session(cls, domain, explicit, destination, label=None):
+        """建立整会话的范围。参数: domain为配置的分析范围Interval；explicit为它是否由用户显式给出（否则导出全部帧）；
+        destination为新目录；label为调用方标记。返回: DirectRange。异常: TypeError为参数类型不对。"""
+        if type(domain) is not Interval or type(explicit) is not bool:
+            raise TypeError('整会话范围需要Interval和bool')
+        return cls(domain.start_ns if explicit else None, domain.end_ns if explicit else None, destination, label, True,
+                   domain.start_ns, domain.end_ns, explicit)
+
+
+class DirectResult:
+    """一份导出的结果。label为调用方给的标记；files为写出的各文件的名称与字节数（交给导出索引登记）；
+    actual为这份导出实际覆盖的分析范围（整会话且没有可导出的范围时为None）；frames为写出的帧数。"""
+
+    __slots__ = ('label', 'files', 'actual', 'frames')
+
+    def __init__(self, label, files, actual, frames):
+        """保存各项。参数: 见类说明。返回: None。异常: 无。"""
+        self.label, self.files, self.actual, self.frames = label, files, actual, frames
+
+
+class _Clock:
+    """按范围内首帧确定写出依据，把导出时钟整批换成写出时刻；规则与原有导出的_OutputClock相同。
+
+    三种依据：recorded写回记录时钟（来源带日期，或显式epoch）；capture_date以采集日期零点加经过秒数；elapsed只写经过秒数（仅ASC）。
+    """
+
+    __slots__ = ('spec', 'mode', 'first_anchor', 'date_line_ns', '_offset', '_zone', '_origin')
+
+    def __init__(self, spec):
+        """保存规格与固定平移。参数: spec为FrameExportSpec。返回: None。异常: 日期越界。"""
+        self.spec = spec
+        self.mode = self.first_anchor = self.date_line_ns = None
+        self._offset, self._zone, self._origin = spec.output_offset_ns, spec.zone_shift_ns(), spec.date_origin_ns()
+
+    def start(self, anchor):
+        """由范围内第一帧所属文件的日期参照确定写出依据。参数: anchor为日期参照纳秒或None。返回: None。
+        异常: ValueError为带日期来源又填capture_date，或没有日期却要写BLF。"""
+        spec = self.spec
+        self.first_anchor = anchor
+        if spec.source_time_reference == 'epoch' or spec.source_time_reference == 'auto' and anchor is not None:
+            if spec.capture_date is not None:
+                raise ValueError('来源已带日期（ASC日期行、BLF文件头或start），不能再填capture_date；要整体平移请用output_offset')
+            self.mode = 'recorded'
+        else:
+            self.mode = 'capture_date' if spec.capture_date is not None else 'elapsed'
+            if spec.format == 'blf' and self.mode == 'elapsed':
+                raise ValueError('来源没有日期，导出BLF需要capture_date；或在paths项为文件写start')
+
+    def values(self, out_ns, anchor):
+        """把同一个文件的若干帧的导出时钟换成写出时刻。
+
+        参数: out_ns为int64数组（按先后，不为空）；anchor为该文件的日期参照或None。返回: int64数组，不带时区的当地时间纳秒或经过纳秒。
+        异常: ValueError为非epoch模式下带日期与不带日期的文件混合；时间越界错误与原有导出相同。
+        """
+        if (anchor is None) != (self.first_anchor is None) and self.spec.source_time_reference != 'epoch':
+            raise ValueError('来源中有的文件带日期、有的没有，不能统一写出时间；请为没有日期的文件在paths项写start；'
+                             '没有日期的行时间本身就是日历时间（自1970年起的秒数）时，可设source_time_reference: epoch')
+        if self.mode == 'recorded':
+            first, second = self._offset, self._zone
+        else:
+            # 经过秒数：带日期的帧以首帧的日期参照为零点；没有日期的帧已是行时间加逐文件偏移。
+            out_ns = out_ns - (self.first_anchor if anchor is not None else 0)
+            first, second = self._offset, self._origin
+        # 整批相加不查溢出；先用首末两帧按原有的逐帧算法走一遍，越界时报出相同的错误。
+        for edge in (int(out_ns[0]), int(out_ns[-1])):
+            checked_add_ns(checked_add_ns(edge, first), second)
+        return out_ns + (first + second)
+
+    def date_line(self, anchor, value):
+        """由范围内第一帧确定ASC日期行（BLF也记入清单）。参数: anchor为第一帧所属文件的日期参照或None；value为第一帧的写出时刻。
+        返回: None。异常: 时间越界。"""
+        if self.mode == 'recorded':
+            # 日期行取首帧所属文件的日期参照（加整体平移），使行时间与原文件相同；没有参照时取首帧整秒。
+            base = value - value % 10**9 if anchor is None else checked_add_ns(checked_add_ns(anchor, self._offset), self._zone)
+            self.date_line_ns = base - base % 10**6
+        elif self.mode == 'capture_date':
+            base = checked_add_ns(self._origin, self._offset)
+            self.date_line_ns = base - base % 10**6
+
+
+class _Source:
+    """归并中的一个文件：扫描器、读取进度与当前这一批帧。
+
+    index为文件在配置里的先后；rows为True表示来源与目标同格式（只改时间），否则跨格式（由帧字段生成）。
+    lower为本文件所有帧的时间下界。batch为当前批，keys为其中各帧归并用的时间，used为已经交出去的帧数；
+    taken为当前批之前已经读过的帧数（当前批第k帧是本文件的第taken+k帧），文件读完后就是它读到的总帧数。
+    ranges不为None时只请扫描器读这些时间范围附近的帧（仅ASC）。
+    """
+
+    __slots__ = ('index', 'spec', 'scanner', 'rows', 'lower', 'generator', 'batch', 'keys', 'used', 'taken', 'ranges')
+
+    def __init__(self, index, spec, scanner, rows, ranges=None):
+        """保存各项。参数: index文件先后；spec文件声明；scanner扫描器；rows是否同格式；ranges为要读的时间范围列表或None。
+        返回: None。异常: 无。"""
+        self.index, self.spec, self.scanner, self.rows, self.ranges = index, spec, scanner, rows, ranges
+        first = getattr(scanner, 'first_key', None)
+        self.lower = scanner.key_base if first is None else first
+        self.generator = self.batch = self.keys = None
+        self.used = self.taken = 0
+
+    def load(self):
+        """读入下一批不为空的帧。参数: 无。返回: bool，False表示文件已读完。
+        异常: 扫描器的异常；内存预算不够时改抛DirectExportUnsupported。"""
+        if self.generator is None:
+            self.generator = self.scanner.batches() if self.ranges is None else self.scanner.batches(self.ranges)
+        if self.batch is not None:
+            self.taken += len(self.batch)
+        self.batch = self.keys = None
+        self.used = 0
+        while True:
+            try:
+                batch = next(self.generator)
+            except StopIteration:
+                return False
+            except BudgetExceededError as error:
+                raise DirectExportUnsupported('内存预算不够直接导出') from error
+            if len(batch):
+                self.batch, self.keys = batch, batch.stamp_ns + self.scanner.key_base
+                return True
+
+    def close(self):
+        """结束读取并归还扫描器预约的内存。参数: 无。返回: None。异常: 生成器收尾时的异常。"""
+        if self.generator is not None:
+            self.generator.close()
+            self.generator = None
+        self.batch = self.keys = None
+
+
+class _Target:
+    """一份导出的写出状态：范围、写出时钟、输出文件与计数。
+
+    重采样时generated为这份范围的重建结果（GeneratedFrames，其中used是已经写出的生成帧数），made为已写出的生成帧数，
+    seen为范围内读到的原帧数（被点名的也算）；不重采样时generated为None。count是已写出的总帧数（原样保留的加生成的）。
+    """
+
+    __slots__ = ('range', 'position', 'lower', 'upper', 'clock', 'owner', 'stream', 'writer', 'count', 'limited',
+                 'last_output', 'start_ns', 'finished', 'identity', 'result', 'generated', 'made', 'seen')
+
+    def __init__(self, spec, position, item):
+        """建立尚未写出任何内容的状态。参数: spec为FrameExportSpec；position为在调用方列表里的位置；item为DirectRange。
+        返回: None。异常: 日期越界。"""
+        self.range, self.position, self.lower, self.upper = item, position, item.lower_ns, item.upper_ns
+        self.clock = _Clock(spec)
+        self.owner = self.stream = self.writer = self.last_output = self.start_ns = self.identity = self.result = None
+        self.generated = None
+        self.count = self.limited = self.made = self.seen = 0
+        self.finished = False
+
+
+def _target_order(target):
+    """给出范围的处理次序：两侧不限的整会话范围在前，其余按起点先后，起点相同按调用方给出的先后。
+    参数: target为_Target。返回: 可比较的元组。异常: 无。"""
+    return target.lower is not None, target.lower or 0, target.position
+
+
+class DirectFrameExport:
+    """一次直接导出：拥有扫描器、线程池、各份导出的输出文件，以及归并用的内存预约。
+
+    用法: 构造后调用一次run()；成功后close()。任何异常下调用abandon()，它关闭全部资源并删掉本次写出的目录。
+    通常经export_frames_directly()使用。
+    """
+
+    def __init__(self, files, file_merge, spec, ranges, budget, *, source, device_label, check_cancel=None,
+                 workers=DIRECT_WORKERS, asc_block_bytes=ASC_BLOCK_BYTES, blf_chunk_bytes=BLF_CHUNK_BYTES,
+                 csv_block_bytes: int = CSV_BLOCK_BYTES, resampling: 'DirectResampling | None' = None, processes: int = 1,
+                 asc_process_block_bytes: int = ASC_PROCESS_BLOCK_BYTES, integrity: bool = False):
+        """核对参数；不打开任何文件。
+
+        参数: files为ASCSpec、BLFSpec或CANCSVSpec的序列（配置里的先后）；file_merge为'time_order'或'concatenate'；spec为FrameExportSpec；
+            ranges为DirectRange的序列；budget为共享资源账本；source为来源名；device_label为设备标签（记入清单）；
+            check_cancel为可选的无参取消回调；workers为线程数（1表示不用线程池）；asc_block_bytes、blf_chunk_bytes、
+            csv_block_bytes为每块字节数，测试用小值核对结果不随块的切法变化；
+            resampling为报文重采样的声明（DirectResampling），None表示原样导出；
+            processes为允许用来切分ASC文本的进程数上限（配置的execution.process_count），1表示不起进程；
+            asc_process_block_bytes为起了进程时ASC每块的字节数；
+            integrity为True时（配置开了diagnostics.integrity）各份导出写完后回读帧文件算SHA-256，记入清单与导出索引。
+        返回: None。异常: TypeError、ValueError为参数不合要求。
+        """
+        if type(integrity) is not bool:
+            raise TypeError('integrity必须为bool')
+        if type(processes) is not int or processes < 1:
+            raise ValueError('进程数需要不小于1的整数')
+        if resampling is not None and type(resampling) is not DirectResampling:
+            raise TypeError('重采样声明需要DirectResampling')
+        if type(spec) is not FrameExportSpec or file_merge not in ('time_order', 'concatenate'):
+            raise TypeError('直接导出需要FrameExportSpec与已确定的文件合并方式')
+        if not files or any(type(item) not in (ASCSpec, BLFSpec, CANCSVSpec) for item in files):
+            raise TypeError('直接导出需要ASCSpec、BLFSpec或CANCSVSpec')
+        if any(type(item) is not DirectRange for item in ranges):
+            raise TypeError('直接导出的范围需要DirectRange')
+        if check_cancel is not None and not callable(check_cancel):
+            raise ValueError('取消回调必须可调用')
+        self._files, self._merge, self._spec, self._budget = tuple(files), file_merge, spec, budget
+        self._source, self._device, self._cancel = source, device_label, check_cancel
+        self._workers, self._asc_block, self._blf_chunk = int(workers), int(asc_block_bytes), int(blf_chunk_bytes)
+        self._csv_block = int(csv_block_bytes)
+        # 按起点排好，逐组处理时只看时间上够得着的那几份。
+        self._targets = sorted((_Target(spec, position, item) for position, item in enumerate(ranges)), key=_target_order)
+        self._front = 0  # 这之前的范围都已收尾。
+        self._ranges = self._seek_ranges()  # ASC文件要读的时间范围；None表示从头读到尾。
+        self._sources, self._pool = [], None
+        # ASC切分用的进程池（没有起时为None）、进程数上限与起了进程时的块大小。
+        self._processes, self._process_count = None, min(processes, DIRECT_WORKERS)
+        self._asc_process_block = int(asc_process_block_bytes)
+        self._integrity = integrity
+        self._by_index = {}  # 文件先后 → 归并中的那个文件。
+        self._held_cost = self._work_cost = self._generated_cost = self._dropped_cost = 0
+        # 重采样：声明、第一趟的收集表与重建计算（用完即关）、各文件被点名帧的文件内序号（收集时按批存在_ordinals里，
+        # 收集完接成_dropped）、各文件的总帧数。
+        self._resampling, self._matched, self._rebuild = resampling, None, None
+        self._dropped, self._ordinals, self._file_frames = {}, {}, {}
+        self._closed = False
+        self.observed = (None, None)  # 全部帧的最早与最晚分析时间。
+
+    @property
+    def closed(self):
+        """返回是否已关闭。参数: 无。返回: bool。异常: 无。"""
+        return self._closed
+
+    def _seek_ranges(self):
+        """算出ASC文件要读的时间范围。参数: 无。返回: 按先后排好、互不重叠的(起点, 终点)列表；有范围一侧不限或总开关关闭时为None。
+        异常: 无。各份导出的范围两端各放宽一点余量后，把相接或重叠的并成一段。"""
+        if not RANGE_SEEK_ENABLED or not self._targets or any(target.lower is None or target.upper is None for target in self._targets):
+            return None
+        spans = sorted((target.lower - _TIME_SLACK_NS, target.upper + _TIME_SLACK_NS) for target in self._targets)
+        merged = [list(spans[0])]
+        for low, high in spans[1:]:
+            if low <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], high)
+            else:
+                merged.append([low, high])
+        return [(low, high) for low, high in merged]
+
+    def _observed(self, first: 'int | None', last: 'int | None') -> tuple:
+        """把按范围读的ASC文件的首帧、末帧时间并进观测范围。
+        参数: first为读到的帧里最早的分析时间，没有帧时为None；last为读到的帧里最晚的分析时间，没有帧时为None。
+        返回: (最早, 最晚)。异常: 扫描器取末帧时间时的异常。没有按范围读时原样返回。"""
+        if self._ranges is not None:
+            for source in self._sources:
+                scanner = source.scanner
+                if type(scanner) is ASCFileScanner and not scanner.empty:
+                    tail = scanner.tail_key()
+                    first = scanner.first_key if first is None else min(first, scanner.first_key)
+                    last = tail if last is None else max(last, tail)
+        return first, last
+
+    def run(self):
+        """读全部文件并写出所有范围（原样导出读一趟，重采样读两趟）。参数: 无。返回: DirectResult列表，次序与构造时的ranges相同。
+        异常: DirectExportUnsupported为内容或预算不在直接导出范围内；ValueError为写出时间规则不满足（文字与原有导出相同），
+            或重采样的两趟读取之间来源文件发生了变化；CANTextError为来源时间回退；I/O、磁盘配额与取消的异常原样传出。"""
+        try:
+            _reserve_owned_ram(self, _WORK_COST, '_work_cost')
+        except BudgetExceededError as error:
+            raise DirectExportUnsupported('内存预算不够直接导出') from error
+        if self._workers > 1:
+            self._pool = ThreadPoolExecutor(max_workers=self._workers, thread_name_prefix='direct-export')
+        self._start_processes()
+        if self._resampling is not None:
+            self._collect()
+        self._open_sources(False)
+        first = last = None
+        groups = self._ordered() if self._merge == 'time_order' else self._sequential()
+        for pieces, order, horizon in groups:
+            if self._cancel is not None:
+                self._cancel()
+            # 观测范围：每个文件内分析时间不减，取每段首末即可。
+            edges = [piece[0].scanner.analysis_ns(piece[1].stamp_ns[[0, -1]]) for piece in pieces]
+            low, high = min(int(edge[0]) for edge in edges), max(int(edge[1]) for edge in edges)
+            first, last = low if first is None else min(first, low), high if last is None else max(last, high)
+            self._deliver(pieces, order, low, high, horizon)
+        self.observed = self._observed(first, last)
+        if self._resampling is not None and {source.index: source.taken for source in self._sources} != self._file_frames:
+            # 被点名的帧按“文件内第几帧”认：两趟读到的帧数不同，说明文件在导出期间被改写，结果不可信。
+            raise ValueError('来源文件在导出期间发生了变化，重采样导出已放弃')
+        for target in self._targets:
+            if not target.finished:
+                self._finish(target)
+        return [target.result for target in sorted(self._targets, key=attrgetter('position'))]
+
+    def _start_processes(self):
+        """需要时起一个给ASC文本做整批切分的进程池。参数: 无。返回: None，结果在_processes。异常: 无。
+        条件: 允许的进程数大于1；有ASC文件且合计不小于PROCESS_MIN_BYTES；当前进程可以再起子进程。
+        起不来（系统不允许、文件大小取不到）时不起，照常用线程。"""
+        if self._process_count < 2 or multiprocessing.current_process().daemon:
+            return
+        try:
+            total = sum(item.path.stat().st_size for item in self._files if type(item) is ASCSpec)
+            if total and total >= PROCESS_MIN_BYTES:
+                self._processes = ProcessPoolExecutor(max_workers=self._process_count, mp_context=multiprocessing.get_context('spawn'))
+        except OSError:
+            self._processes = None
+
+    def _open_sources(self, collect: bool) -> None:
+        """为一趟读取建立各文件的扫描器。参数: collect为True表示重采样的第一趟（每批都要带帧字段，不写出）。
+        返回: None，结果放在_sources。异常: DirectExportUnsupported为文件不在直接导出范围内或内存预算不够。
+        ASC文件的写法整批处理不认（ASCLayoutUnsupported）时改用按记录读的扫描器，它不按范围读、一律由帧字段生成行。"""
+        self._close_sources()
+        for index, item in enumerate(self._files):
+            # 来源与目标同格式时只改时间（rows）；原始报文CSV来源一律由帧字段生成。
+            # 写成CSV时也一律由帧字段生成。
+            rows = (not collect and type(item) is not CANCSVSpec and self._spec.format != 'csv'
+                    and (self._spec.format == 'asc') == (type(item) is ASCSpec))
+            try:
+                if type(item) is CANCSVSpec:
+                    scanner = CSVFileScanner(item, self._budget, block_bytes=self._csv_block,
+                                             check_cancel=self._cancel, pool=self._pool)
+                elif type(item) is ASCSpec:
+                    try:
+                        if self._processes is not None:
+                            scanner = ASCFileScanner(item, self._budget, want_columns=not rows, block_bytes=self._asc_process_block,
+                                                     check_cancel=self._cancel, pool=self._pool, processes=self._processes,
+                                                     process_workers=self._process_count)
+                        else:
+                            scanner = ASCFileScanner(item, self._budget, want_columns=not rows, block_bytes=self._asc_block,
+                                                     check_cancel=self._cancel, pool=self._pool)
+                    except ASCLayoutUnsupported:
+                        scanner, rows = ASCRecordScanner(item, self._budget, check_cancel=self._cancel), False
+                else:
+                    scanner = BLFFileScanner(item, self._budget, want_columns=not rows, chunk_bytes=self._blf_chunk,
+                                             check_cancel=self._cancel, pool=self._pool)
+            except BudgetExceededError as error:
+                raise DirectExportUnsupported('内存预算不够直接导出') from error
+            self._sources.append(_Source(index, item, scanner, rows, self._ranges if type(scanner) is ASCFileScanner else None))
+            self._by_index[index] = self._sources[-1]
+
+    def _close_sources(self):
+        """结束当前这一趟的读取。参数: 无。返回: None。异常: 扫描器收尾时的异常。"""
+        for source in self._sources:
+            source.close()
+        self._sources, self._by_index = [], {}
+
+    def _session_range(self, item: DirectRange) -> tuple:
+        """按观测到的首末时间确定整会话导出实际覆盖的范围。参数: item为整会话的DirectRange。
+        返回: (Interval或None, 是否包含终点)；来源没有帧或与配置的分析范围不相交时为(None, False)。异常: 无。
+        范围为配置的分析范围与观测首末的交集；到最后观测时刻为止都写出时终点算在内。"""
+        first, last = self.observed
+        if first is None:
+            return None, False
+        start, end = (item.domain_start_ns, item.domain_end_ns) if item.domain_explicit else (first, last)
+        start, end = max(start, first), min(end, last)
+        if start > end:
+            return None, False
+        return Interval(start, end), not item.domain_explicit or last < item.domain_end_ns
+
+    def _collect(self):
+        """重采样的第一趟：读全部文件，收集被重建规则点名的帧，再为每个范围算出生成帧。
+
+        参数: 无。返回: None；结果记在各范围的generated、_dropped与_file_frames，并确定observed。
+        异常: CANTextError为被点名报文帧长不符（带文件与行号）、ValueError为规则与帧型的歧义、范围内的帧不符合重建要求
+            或重建计算报错——文字都与逐帧路径相同（FIX-EXPORT-03）；DirectExportUnsupported为解码报错、内存预算不够、
+            有帧被没有确定DBC定义的规则点名；扫描器与取消的异常原样传出。
+        归并的先后与第二趟相同：被点名的帧按“文件内第几帧”记下，第二趟据此把它们丢掉；按归并先后编的号给同一时刻的帧排先后，
+        也决定读取时的核对先报哪一处（逐帧路径按同样的先后读到这些帧）。各份范围按调用方给出的先后计算，与逐帧路径逐份导出的先后相同。
+        清单里的输入帧数是各份导出范围内的原帧数，在第二趟写出时数（_write），与读了多少范围以外的帧无关。
+        """
+        resampling = self._resampling
+        self._open_sources(True)
+        matcher = RuleMatcher(resampling)
+        matched = self._matched = MatchedFrames(self._budget)
+        self._ordinals = {index: [] for index in range(len(self._files))}
+        first = last = None
+        sequence = 0
+        groups = self._ordered() if self._merge == 'time_order' else self._sequential()
+        for pieces, order, _ in groups:
+            if self._cancel is not None:
+                self._cancel()
+            edges = [piece[0].scanner.analysis_ns(piece[1].stamp_ns[[0, -1]]) for piece in pieces]
+            low, high = min(int(edge[0]) for edge in edges), max(int(edge[1]) for edge in edges)
+            first, last = low if first is None else min(first, low), high if last is None else max(last, high)
+            total = sum(len(piece[1]) for piece in pieces)
+            rank = None
+            if order is not None:
+                # order把各片段首尾相接后的下标排成归并先后；反过来得到每一帧在这一组里排第几。
+                rank = np.empty(total, dtype=np.int64)
+                rank[order] = np.arange(total, dtype=np.int64)
+            offset = 0
+            found, events = [], []
+            for source, batch, _, start in pieces:
+                result = matcher.match(batch.columns, batch.kind)
+                if result.hit.size:
+                    place = offset + result.hit
+                    numbers = sequence + (place if rank is None else rank[place])
+                    found.append((source, batch, start, result, numbers))
+                    # 读取时的核对点：每种帧的第一帧（先交解码器的绑定核对，最后交DBC上下文observe），
+                    # 以及本片段里第一个帧长不符的帧（之后的不会先报）。
+                    firsts = np.flatnonzero(result.observe).tolist()
+                    events.extend((int(numbers[position]), 0, len(found) - 1, position) for position in firsts)
+                    bad = np.flatnonzero(result.length_bad)
+                    if bad.size:
+                        events.append((int(numbers[bad[0]]), 1, len(found) - 1, int(bad[0])))
+                    events.extend((int(numbers[position]), 2, len(found) - 1, position) for position in firsts)
+                offset += len(batch)
+            # 按归并先后逐个核对；同一帧依逐帧路径的先后：解码器的绑定、解码器的帧长、DBC上下文的observe。
+            # 解码器的错误在逐帧路径分文件读取时由工作进程包成“路径: 类型: 原文字”一层文字（见serial_time_order._wrapped），照样包。
+            for _, step, number, position in sorted(events):
+                source, batch, start, result, _ = found[number]
+                row = int(result.hit[position])
+                if step == 0:
+                    try:
+                        matcher.bind(batch.columns, row)
+                    except ValueError as error:
+                        if resampling.wrap_read_errors:
+                            raise SourceReadError(f'{source.spec.path}: {type(error).__name__}: {error}') from error
+                        raise
+                elif step == 1:
+                    error = matcher.length_error(batch.columns, row)
+                    failure = CANTextError(source.spec.path, source.scanner.frame_line(batch, row, start + row), str(error))
+                    if resampling.wrap_read_errors:
+                        raise SourceReadError(f'{source.spec.path}: {type(failure).__name__}: {failure}') from error
+                    raise failure from error
+                else:
+                    matcher.observe(batch.columns, row)
+            if found:
+                self._keep(matched, found, order is not None and len(found) > 1)
+            sequence += total
+        self.observed = self._observed(first, last)
+        self._file_frames = {source.index: source.taken for source in self._sources}
+        self._close_sources()
+        self._dropped = {index: self._ordinals_of(index) for index in range(len(self._files))}
+        matched.seal()
+        engine = self._rebuild = DirectRebuild(resampling, matched, self._budget, check_cancel=self._cancel)
+        for target in sorted(self._targets, key=attrgetter('position')):
+            item = target.range
+            if item.session:
+                actual, include_end = self._session_range(item)
+                interval = actual or Interval(item.domain_start_ns, item.domain_start_ns)
+            else:
+                interval, include_end = Interval(item.lower_ns, item.upper_ns), False
+            target.generated = engine.run(interval, include_end)
+            try:
+                _reserve_owned_ram(self, target.generated.cost, '_generated_cost')
+            except BudgetExceededError as error:
+                raise DirectExportUnsupported('内存预算不够直接导出：等待写出的生成帧') from error
+        # 生成帧已经各自成列，收集表与改写器不再需要。
+        engine.close()
+        self._rebuild = None
+        matched.close()
+        self._matched = None
+
+    def _keep(self, matched: MatchedFrames, found: list, interleaved: bool) -> None:
+        """把一组帧里被点名的帧交给收集表，并按文件记下它们的文件内序号。
+
+        参数: matched为收集表；found为这一组里各片段的(_Source, FrameBatch, 片段第一帧在文件内的序号, MatchResult, 归并先后号)，
+            按文件先后排列；interleaved为True表示各片段的帧按归并先后交错（按时间归并的一组里有两个以上的文件）。
+        返回: None。异常: DirectExportUnsupported为内存预算不够。
+        收集表要求按归并先后收下（FIX-EXPORT-03验收第1轮）：一组里各片段先接起来，交错时再按归并先后号排一次；
+        这些都是一组之内的临时数组。文件内序号按文件分批存下，每帧预约_ORDINAL_COST字节。
+        """
+        legacy = self._resampling.legacy
+        parts = []
+        for source, batch, start, result, numbers in found:
+            hit, scanner = result.hit, source.scanner
+            try:
+                _reserve_owned_ram(self, int(hit.size) * _ORDINAL_COST, '_dropped_cost')
+            except BudgetExceededError as error:
+                raise DirectExportUnsupported('内存预算不够直接导出：被点名帧的文件内序号') from error
+            self._ordinals[source.index].append(start + hit)
+            matched.deltas[source.index] = scanner.rebuild_delta(legacy)
+            parts.append((np.full(hit.size, source.index, dtype=np.int32), numbers, scanner.analysis_ns(batch.stamp_ns[hit]),
+                          result.rule, result.hits, result.known, batch.columns.take(hit)))
+        if len(parts) == 1:
+            matched.add(*parts[0])
+            return
+        joined = [np.concatenate([part[position] for part in parts]) for position in range(6)]
+        columns = FrameColumns.concatenate([part[6] for part in parts])
+        if interleaved:
+            order = np.argsort(joined[1], kind='stable')
+            joined = [values[order] for values in joined]
+            columns = columns.take(order)
+        matched.add(*joined, columns)
+
+    def _ordinals_of(self, index: int) -> np.ndarray:
+        """把一个文件分批存下的文件内序号接成一列。参数: index为文件先后。返回: 升序int64数组。
+        异常: DirectExportUnsupported为内存预算不够。接的时候各批与整列并存，这一份临时字节先预约、接好即还。"""
+        parts, self._ordinals[index] = self._ordinals[index], []
+        if not parts:
+            return np.empty(0, dtype=np.int64)
+        if len(parts) == 1:
+            return parts[0]
+        size = sum(int(part.size) for part in parts) * _ORDINAL_COST
+        try:
+            _reserve_owned_ram(self, size, '_dropped_cost')
+        except BudgetExceededError as error:
+            raise DirectExportUnsupported('内存预算不够直接导出：被点名帧的文件内序号') from error
+        joined = np.concatenate(parts)
+        del parts
+        _release_owned_ram(self, size, '_dropped_cost')
+        return joined
+
+    def _ordered(self):
+        """按（时间、文件先后、文件内先后）归并各文件，逐组交出可以确定先后的帧。
+
+        参数: 无。返回: 生成器，每项为(各文件的片段列表, 组内先后或None, 之后的帧不早于的时间)；
+            片段为(_Source, FrameBatch, 归并时间数组, 片段第一帧在文件内的序号)，按文件先后排列；
+            组内先后是把各片段首尾相接后的下标排列，None表示首尾相接就是正确的先后。
+        异常: 扫描器的异常。
+        做法: 每个已开始读的文件拿着当前一批帧；尚未读到的帧不早于各文件当前批的最后一帧，也不早于还没开始读的文件的时间下界。
+            取这些界限中最小的T：早于T的帧先后已定；恰等于T的帧，只有文件先后不晚于“界限等于T的最靠前的文件”的才已定。
+        """
+        pending = sorted((source for source in self._sources if not source.scanner.empty), key=attrgetter('lower', 'index'))
+        active = []
+        while pending or active:
+            # 还没开始读的文件，时间下界不晚于眼下最早的一帧时就得开始读，否则它的帧可能排在前面。
+            while pending:
+                earliest = min((int(source.keys[source.used]) for source in active), default=None)
+                if earliest is not None and pending[0].lower > earliest:
+                    break
+                source = pending.pop(0)
+                if source.load():
+                    active.append(source)
+                    active.sort(key=attrgetter('index'))
+                else:
+                    source.close()
+            if not active:
+                continue
+            bounds = [(int(source.keys[-1]), source.index) for source in active] + [(source.lower, source.index) for source in pending]
+            limit = min(bound for bound, _ in bounds)
+            holder = min(index for bound, index in bounds if bound == limit)
+            pieces = []
+            for source in active:
+                stop = int(np.searchsorted(source.keys, limit, side='right' if source.index <= holder else 'left'))
+                if stop > source.used:
+                    part = slice(source.used, stop)
+                    pieces.append((source, source.batch.take(part) if part != slice(0, len(source.batch)) else source.batch,
+                                   source.keys[part], source.taken + part.start))
+                    source.used = stop
+            order = None
+            # 后一个文件的第一帧早于前一个文件的最后一帧时才需要排序；时间相同按文件先后，首尾相接已经满足。
+            if any(int(later[2][0]) < int(earlier[2][-1]) for earlier, later in zip(pieces, pieces[1:])):
+                order = np.argsort(np.concatenate([piece[2] for piece in pieces]), kind='stable')
+            yield pieces, order, limit
+            for source in list(active):
+                if source.used == len(source.batch) and not source.load():
+                    source.close()
+                    active.remove(source)
+
+    def _sequential(self):
+        """按文件先后逐个交出各批帧，核对后一个文件不早于前一个文件的结尾。
+
+        参数: 无。返回: 生成器，项的形状与_ordered()相同（每组只有一个片段）。
+        异常: CANTextError为交界处时间回退，说明文字与逐帧读取相同；扫描器的异常。
+        """
+        previous = anchor = None
+        for source in self._sources:
+            scanner = source.scanner
+            if scanner.empty:
+                continue
+            opening = True
+            while source.load():
+                if anchor is None:
+                    anchor = scanner.anchor_ns
+                current = int(source.keys[0])
+                if opening and previous is not None and current < previous:
+                    # ASC与CSV的报错带第一帧的行号；按经过时间接续的无日期ASC另给逐文件偏移的建议。
+                    text = type(source.spec) is ASCSpec
+                    raise CANTextError(source.spec.path, None if type(source.spec) is BLFSpec else scanner.first_line, boundary_message(
+                        Decimal(f'{previous}e-9'), Decimal(f'{current}e-9'),
+                        relative=text and source.spec.time_reference == 'relative' and not source.spec.file_offset_ns,
+                        name=source.spec.path.name, current_anchor=scanner.anchor_ns, first_anchor=anchor,
+                        current_fraction=scanner.anchor_has_fraction))
+                opening = False
+                previous = int(source.keys[-1])
+                yield [(source, source.batch, source.keys, source.taken)], None, previous
+            if source.ranges is not None and previous is not None:
+                # 按范围读时没有读到文件末尾：交界的核对仍按这个文件真正的最后一帧。
+                previous = max(previous, scanner.tail_key())
+            source.close()
+
+    def _deliver(self, pieces, order, low, high, horizon):
+        """把一组帧交给时间上够得着的各个范围，并给已经走过终点的范围收尾。
+
+        参数: pieces、order为一组帧（见_ordered）；low、high为这组帧的最早与最晚分析时间；horizon为之后的帧不早于的归并时间。
+        返回: None。异常: 写出与收尾的异常。
+        """
+        analysis = None
+        # 之后的帧的分析时间不早于passed；终点不晚于它的范围不会再有帧。
+        passed = horizon - _TIME_SLACK_NS
+        reach = max(high, passed)
+        position = self._front
+        while position < len(self._targets):
+            target = self._targets[position]
+            position += 1
+            if target.lower is not None and target.lower > reach:
+                break
+            if target.finished:
+                continue
+            overlap = (target.lower is None or target.lower <= high) and (target.upper is None or target.upper > low)
+            # 重采样：网格时刻早于horizon的生成帧，先后已经确定，即使这一组没有它范围内的原帧也要写出。
+            waiting = target.generated
+            due = waiting is not None and waiting.used < len(waiting) and int(waiting.time_ns[waiting.used]) < horizon
+            if overlap or due:
+                if overlap and analysis is None and (target.lower is not None or target.upper is not None):
+                    analysis = [piece[0].scanner.analysis_ns(piece[1].stamp_ns) for piece in pieces]
+                self._write(target, pieces if overlap else (), order if overlap else None, analysis, horizon)
+            if not target.range.session and target.upper <= passed:
+                self._finish(target)
+        while self._front < len(self._targets) and self._targets[self._front].finished:
+            self._front += 1
+
+    def _write(self, target: _Target, pieces: 'Sequence[tuple]', order: 'np.ndarray | None', analysis: 'list | None',
+               horizon: 'int | None' = None) -> None:
+        """把一组帧里属于某个范围的那一段写进它的文件；重采样时同时丢掉被点名的原帧、插入已经确定先后的生成帧。
+
+        参数: target为范围的写出状态；pieces、order为一组帧（pieces可为空，此时只写生成帧）；
+            analysis为各片段的分析时间数组（范围两侧都不限时可为None）；horizon为之后的帧不早于的归并时间，
+            网格时刻早于它的生成帧在这次写出，None表示把剩下的生成帧全部写出（范围收尾时）。
+        返回: None。异常: ValueError为写出时间规则不满足；DirectExportUnsupported为有帧不能整批写出；I/O与配额错误。
+        生成帧的位置：排在归并时间不晚于它的网格时刻的原帧之后；它的写出时刻是网格时刻换到所依据原帧所在文件的记录时钟。
+        """
+        generated = target.generated
+        # chosen的每项为(所属文件, 一段帧, 是否只改时间)；marks记下各段在“各片段首尾相接”里的位置与留下的帧。
+        # 只改时间要有原行的字节：ASC读到中途改为按记录读后交出的批没有，由帧字段生成行。
+        chosen, marks, kept_keys, offset = [], [], [], 0
+        for number, (source, batch, keys, start) in enumerate(pieces):
+            size = len(batch)
+            begin = 0 if target.lower is None else int(np.searchsorted(analysis[number], target.lower, side='left'))
+            end = size if target.upper is None else int(np.searchsorted(analysis[number], target.upper, side='left'))
+            keep = None
+            if generated is not None and end > begin:
+                target.seen += end - begin
+                # 被点名的帧按文件内序号认；范围内的这些原帧不写出。
+                gone = self._dropped[source.index]
+                low, high = np.searchsorted(gone, (start + begin, start + end), side='left')
+                if high > low:
+                    keep = np.ones(end - begin, dtype=bool)
+                    keep[gone[low:high] - (start + begin)] = False
+            if end > begin and (keep is None or bool(keep.any())):
+                same = source.rows and batch.buffer is not None
+                if keep is None:
+                    chosen.append((source, batch if (begin, end) == (0, size) else batch.take(slice(begin, end)), same))
+                    kept_keys.append(keys[begin:end])
+                else:
+                    picked = begin + np.flatnonzero(keep)
+                    chosen.append((source, batch.take(picked), same))
+                    kept_keys.append(keys[picked])
+                marks.append((offset + begin, offset + end, keep))
+            offset += size
+        # 组内先后：只留下选中的帧，下标换成“选中各段首尾相接”后的位置；没有交错时不必搬动。
+        merged = None
+        if order is not None and len(chosen) > 1:
+            mask = np.zeros(offset, dtype=bool)
+            for begin, end, keep in marks:
+                mask[begin:end] = True if keep is None else keep
+            merged = (np.cumsum(mask) - 1)[order[mask[order]]]
+            if bool((merged[1:] > merged[:-1]).all()):
+                merged = None
+        if generated is not None and generated.used < len(generated):
+            stop = len(generated) if horizon is None else int(np.searchsorted(generated.time_ns, horizon, side='left'))
+            if stop > generated.used:
+                times, files = generated.time_ns[generated.used:stop], generated.file[generated.used:stop]
+                count = sum(len(batch) for _, batch, _ in chosen)
+                if count:
+                    # 原帧按归并时间不减；生成帧排在归并时间不晚于它的原帧之后（同一时刻原帧在前）。
+                    joined = kept_keys[0] if len(kept_keys) == 1 else np.concatenate(kept_keys)
+                    place = np.searchsorted(joined if merged is None else joined[merged], times, side='right')
+                else:
+                    place = np.zeros(times.size, dtype=np.int64)
+                index = np.empty(times.size, dtype=np.int64)
+                running = count
+                for file in np.unique(files).tolist():
+                    # 生成帧沿用所依据原帧所在文件的时间常数：网格时刻减去分析时间基准，就是它在那个文件里的“文件内时间”。
+                    where = np.flatnonzero(files == file)
+                    source = self._by_index[file]
+                    chosen.append((source, FrameBatch(times[where] - source.scanner.key_base, generated.kind[generated.used + where],
+                                                      columns=generated.columns.take(generated.used + where)), False))
+                    index[where] = running + np.arange(where.size, dtype=np.int64)
+                    running += int(where.size)
+                merged = np.insert(np.arange(count, dtype=np.int64) if merged is None else merged, place, index)
+                if bool((merged[1:] > merged[:-1]).all()):
+                    merged = None
+                generated.used = stop
+                target.made += int(times.size)
+        if not chosen:
+            return
+        sizes = [len(batch) for _, batch, _ in chosen]
+        leading = 0 if merged is None else int(np.searchsorted(np.cumsum(sizes), int(merged[0]), side='right'))
+        clock, fresh = target.clock, target.count == 0
+        if fresh:
+            clock.start(chosen[leading][0].scanner.anchor_ns)
+        values = [clock.values(batch.stamp_ns + source.scanner.out_base, source.scanner.anchor_ns) for source, batch, _ in chosen]
+        joined = values[0] if len(values) == 1 else np.concatenate(values)
+        ordered = joined if merged is None else joined[merged]
+        opening = int(ordered[0])
+        if fresh:
+            clock.date_line(chosen[leading][0].scanner.anchor_ns, opening)
+        # 写出文件的时间必须不减；逐文件偏移或日期不一致造成倒退时拒绝，不在写出时重排。
+        backward = '写出时间倒退：请核对逐文件offset、start或文件日期，导出不重排原记录'
+        if target.last_output is not None and opening < target.last_output:
+            raise ValueError(backward)
+        asc, csv = self._spec.format == 'asc', self._spec.format == 'csv'
+        # ASC的行时间从日期行算起；CSV直接写当天的时刻；BLF对象的时间从文件头的开始时刻算起。
+        base = (clock.date_line_ns or 0) if asc else 0 if csv else target.start_ns
+        if asc and opening - base < 0:
+            raise ValueError('写出时间早于ASC日期行，请核对output_offset')
+        if not asc and not csv and fresh:
+            if opening < _BLF_EARLIEST_NS:
+                raise ValueError('现有BLF写库不支持1990年以前的日期，不能改写为固定参考日期')
+            base = opening - opening % 10**6  # 文件头开始时刻精确到毫秒，各对象的时间从它算起。
+        if ordered.size > 1 and bool((ordered[1:] < ordered[:-1]).any()):
+            raise ValueError(backward)
+        parts, lengths = [], []
+        if csv:
+            # 序号按写出的先后连续编号：先把各段的帧字段按组内先后排好，再整批写行。
+            columns = FrameColumns.concatenate([batch.columns for _, batch, _ in chosen])
+            kinds = np.concatenate([batch.kind for _, batch, _ in chosen])
+            if merged is not None:
+                columns, kinds = columns.take(merged), kinds[merged]
+            parts, sizes, merged, chosen = [self._build_csv(columns, kinds, ordered, target.count)], [int(ordered.size)], None, []
+        for (source, batch, same_format), value in zip(chosen, values):
+            stamp = value - base
+            if asc and same_format:
+                rows, _, length = rewrite_asc_lines(batch.buffer, batch.start, batch.length, batch.field, stamp)
+            elif asc:
+                rows, length, limited = self._build_lines(batch, stamp)
+                target.limited += limited
+            elif same_format:
+                rows, length = rewrite_blf_objects(batch.buffer, batch.start, batch.length, stamp)
+            else:
+                rows, length, limited = build_blf_objects(batch.columns, batch.kind, stamp)
+                target.limited += limited
+            parts.append(rows)
+            lengths.append(length)
+        if merged is not None:
+            # 两个文件的帧交错：把各段生成的字节接起来，再按组内先后搬成一段。
+            length = np.concatenate(lengths)
+            parts = [gather_rows(np.concatenate(parts), (np.cumsum(length) - length)[merged], length[merged])]
+        if fresh:
+            self._open(target)
+            target.start_ns = None if asc or csv else base
+            if asc:
+                self._append(target, _asc_head(clock.date_line_ns))
+            elif csv:
+                self._append(target, CSV_HEAD)
+            else:
+                target.writer = BLFContainerWriter(target.stream, self._budget, pool=self._pool)
+        for rows, size in zip(parts, sizes if merged is None else [int(ordered.size)]):
+            if asc or csv:
+                self._append(target, rows)
+            else:
+                target.writer.write(rows, size)
+        target.count += int(ordered.size)
+        target.last_output = int(ordered[-1])
+
+    def _build_csv(self, columns: FrameColumns, kinds: np.ndarray, values: np.ndarray, first: int) -> np.ndarray:
+        """把一批帧由字段写成CSV行；帧多且有线程池时切成几段同时做，结果按原先后接起来。
+
+        参数: columns为FrameColumns；kinds为帧型数组；values为各帧的写出时刻（int64纳秒）；first为这批第一帧的序号。
+        返回: uint8数组，各行首尾相接。异常: build_csv_lines的异常。
+        """
+        count = int(values.size)
+        if self._pool is None or count < 2 * _BUILD_SLICE:
+            return build_csv_lines(columns, kinds, values, first)[0]
+        cuts = [slice(begin, begin + _BUILD_SLICE) for begin in range(0, count, _BUILD_SLICE)]
+        done = self._pool.map(build_csv_lines, [columns.take(cut) for cut in cuts], [kinds[cut] for cut in cuts],
+                              [values[cut] for cut in cuts], [first + cut.start for cut in cuts])
+        return np.concatenate([item[0] for item in done])
+
+    def _build_lines(self, batch, stamp):
+        """把一批帧由字段写成ASC文本行；帧多且有线程池时切成几段同时做，结果按原先后接起来。
+
+        参数: batch为带帧字段的FrameBatch；stamp为各行时间（int64纳秒，距日期行）。
+        返回: 与build_asc_lines相同：(各行首尾相接的uint8数组, 各行字节数, 丢了字段的帧数)。异常: build_asc_lines的异常。
+        """
+        count = len(batch)
+        if self._pool is None or count < 2 * _BUILD_SLICE:
+            return build_asc_lines(batch.columns, batch.kind, stamp)
+        cuts = [slice(begin, begin + _BUILD_SLICE) for begin in range(0, count, _BUILD_SLICE)]
+        done = list(self._pool.map(build_asc_lines, [batch.columns.take(cut) for cut in cuts], [batch.kind[cut] for cut in cuts],
+                                   [stamp[cut] for cut in cuts]))
+        return (np.concatenate([item[0] for item in done]), np.concatenate([item[1] for item in done]),
+                sum(item[2] for item in done))
+
+    def _open(self, target):
+        """为一份导出建立暂存目录并打开数据文件。参数: target为范围的写出状态。返回: None。异常: 目录已存在、I/O或预算错误。"""
+        target.owner = ExportFiles(target.range.destination, self._budget, integrity=self._integrity, timestamped=False)
+        target.stream = (target.owner.temporary / ('frames.' + self._spec.format)).open('xb')
+
+    def _append(self, target, data):
+        """往一份导出的数据文件里追加字节。参数: target为范围的写出状态；data为bytes或uint8数组。返回: None。
+        异常: 磁盘配额或写文件错误。先登记磁盘用量再写。"""
+        view = memoryview(data)
+        self._budget.reserve_spool(view.nbytes)
+        target.stream.write(view)
+
+    def _finish(self, target):
+        """给一份导出收尾：写文件尾、关闭文件、写完成清单并把暂存目录安置到位。
+
+        参数: target为范围的写出状态。返回: None，结果记在target.result。异常: I/O、配额或清单错误。
+        """
+        spec, clock, item = self._spec, target.clock, target.range
+        generated = target.generated
+        if generated is not None and generated.used < len(generated):
+            # 范围内的原帧都已写完，剩下的生成帧排在最后。
+            self._write(target, (), None, None)
+        if target.owner is None:
+            self._open(target)
+        if spec.format == 'asc':
+            # ASC按规范以End TriggerBlock结束触发块；没有任何帧时只写不带日期的文件头。
+            self._append(target, _asc_head(None) if target.count == 0 else b'End TriggerBlock\r\n' if clock.date_line_ns is not None else b'')
+        elif spec.format == 'csv':
+            # CSV没有文件尾；没有任何帧时只写表头。
+            if target.count == 0:
+                self._append(target, CSV_HEAD)
+        else:
+            if target.writer is None:
+                target.writer = BLFContainerWriter(target.stream, self._budget, pool=self._pool)
+            target.writer.finish(target.start_ns, target.last_output)
+            target.writer = None
+        target.stream.close()
+        target.stream = None
+        target.owner.register_external('frames.' + spec.format)
+        if item.session:
+            # 整会话：范围为配置的分析范围与观测到的首末时间的交集；到最后观测时刻为止都写出时终点算在内。
+            actual, include_end = self._session_range(item)
+            written = actual or Interval(item.domain_start_ns, item.domain_start_ns)
+        else:
+            actual = written = Interval(item.lower_ns, item.upper_ns)
+            include_end = False
+        reconstruction, skipped = None, 0
+        if generated is not None:
+            if target.made != len(generated):
+                raise ValueError('重采样的生成帧没有全部写出')
+            reconstruction = dict(generated.metadata, passthrough=target.count - target.made, input_frames=target.seen)
+            skipped = generated.skipped
+        metadata = {'frame_origin': 'can_frames', 'device_label': self._device, 'source': self._source, 'format': spec.format,
+                    'range_ns': (written.start_ns, written.end_ns), 'output_offset_ns': spec.output_offset_ns,
+                    'source_time_reference': spec.source_time_reference, 'capture_date': spec.capture_date,
+                    'timezone_offset_minutes': spec.timezone_offset_minutes, 'date_origin_ns': spec.date_origin_ns(),
+                    'source_timezone_offset_minutes': spec.source_timezone_offset_minutes,
+                    'time_basis': clock.mode, 'date_line_ns': clock.date_line_ns, 'end_inclusive': include_end,
+                    'frames': target.count, 'generated': target.made, 'passthrough': target.count - target.made,
+                    'format_limited_frames': target.limited, 'skipped_grid_points': skipped, 'reconstruction': reconstruction,
+                    'time_precision': {'asc': 'integer_ns_text', 'csv': 'microsecond_text'}.get(spec.format, 'integer_ns'),
+                    'row_format': 'compact-v2'}
+        destination = target.owner.finish(metadata)
+        target.identity = directory_identity(destination)
+        target.result = DirectResult(item.label, tuple(target.owner.files), actual, target.count)
+        target.owner = None
+        target.finished = True
+
+    def close(self):
+        """关闭扫描器、线程池与未完成的输出文件，归还内存；不删除已完成的导出。参数: 无。返回: None。
+        异常: 关闭时的原异常，可再次调用。"""
+        if self._closed:
+            return
+        self._close_sources()
+        for slot in ('_rebuild', '_matched'):
+            owner = getattr(self, slot)
+            if owner is not None:
+                owner.close()
+                setattr(self, slot, None)
+        if self._processes is not None:
+            self._processes.shutdown(wait=True, cancel_futures=True)
+            self._processes = None
+        if self._pool is not None:
+            self._pool.shutdown(wait=True, cancel_futures=True)
+            self._pool = None
+        for target in self._targets:
+            if target.stream is not None:
+                target.stream.close()
+                target.stream = None
+            target.writer = None
+            if target.owner is not None:
+                # 没有收尾的导出是半成品：关闭后连同暂存目录一起删掉。
+                owner = target.owner
+                owner._failed = True
+                owner.close()
+                remove_owned_directory(owner.temporary, owner._temporary_identity)
+                target.owner = None
+        for target in self._targets:
+            target.generated = None
+        self._dropped, self._ordinals = {}, {}
+        _release_owned_ram(self, self._dropped_cost, '_dropped_cost')
+        _release_owned_ram(self, self._generated_cost, '_generated_cost')
+        _release_owned_ram(self, self._work_cost, '_work_cost')
+        self._closed = True
+
+    def abandon(self):
+        """失败或改走原有路径时调用：关闭全部资源，并删掉本次已经完成的导出目录。参数: 无。返回: None。
+        异常: 关闭或删除时的原异常。只删本次新建并登记了身份的目录。"""
+        self.close()
+        for target in self._targets:
+            if target.finished and target.identity is not None:
+                remove_owned_directory(target.range.destination, target.identity)
+                target.identity = None
+
+
+def export_frames_directly(files, file_merge, spec, ranges, budget, *, source, device_label, check_cancel=None,
+                           resampling: 'DirectResampling | None' = None, **tuning):
+    """直接导出一个来源的原始报文：一趟读取写出全部范围；给了重采样声明时读两趟，写出重采样后的报文。
+
+    参数: files为ASCSpec、BLFSpec或CANCSVSpec的序列（配置里的先后）；file_merge为'time_order'或'concatenate'；spec为FrameExportSpec；
+        ranges为DirectRange的序列；budget为共享资源账本；source为来源名；device_label为设备标签；check_cancel为可选取消回调；
+        resampling为报文重采样的声明（DirectResampling），None表示原样导出；
+        tuning为进程数上限processes（见DirectFrameExport）以及线程数与块大小（测试用）。
+    返回: (DirectResult列表，次序与ranges相同；(全部帧的最早分析时间, 最晚分析时间)，没有帧时为(None, None))。
+    异常: 同DirectFrameExport.run()。任何异常传出前，本次写出的目录与文件都已删除；清理本身失败时附在原异常的说明里。
+    """
+    engine = DirectFrameExport(files, file_merge, spec, ranges, budget, source=source, device_label=device_label,
+                               check_cancel=check_cancel, resampling=resampling, **tuning)
+    try:
+        results = engine.run()
+        engine.close()
+    except BaseException as error:
+        try:
+            engine.abandon()
+        except BaseException as cleanup:
+            error.add_note('直接导出清理失败: ' + type(cleanup).__name__)
+        raise
+    return results, engine.observed

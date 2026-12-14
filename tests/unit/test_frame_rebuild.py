@@ -14,8 +14,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from chronaxis.results.budget import ResourceBudget
-from chronaxis.results.errors import ResultFormatError,BudgetExceededError
-from chronaxis.results.frame_patch import FrameRebuildRule,DBCFramePatch
+from chronaxis.results.errors import ResultFormatError,BudgetExceededError,ResultClosedError
+from chronaxis.results.frame_patch import FrameRebuildRule,DBCFramePatch,InvalidCodeResult
 from chronaxis.results.frame_sort import FrameSort
 from chronaxis.results.frame_rebuild import FrameSample,FrameGridSpec,FrameRebuildRead
 from chronaxis.results.frame_exports import ExportCANFrame,SkippedCANFrame,as_export_frame,FrameExportSpec,export_can_frames
@@ -132,6 +132,69 @@ class FrameRebuildTests(unittest.TestCase):
             owner.close()
         self.assertEqual(self.budget.ram_bytes,0)
 
+    def test_sort_in_order_rows_share_one_file_and_replay_repeats(self):
+        """按顺序到达的行只写成一个文件；封口后可以多次从头回读，带摘要与不带摘要相同。参数: 无。返回: None。异常: 断言失败。
+
+        依据: 200行的键逐行增大，每批（3行）的最小键都不小于文件里的最后一行，所以始终接着写同一个文件。
+        """
+        for integrity in (True,False):
+            owner=FrameSort(self.root/f'ordered-{integrity}',self.budget,buffer_rows=3,integrity=integrity)
+            try:
+                for i in range(200):
+                    owner.append((i//2,),{'number':i})
+                owner.seal()
+                self.assertEqual((owner.runs,owner.level),(1,0))
+                self.assertEqual([path.name for path in owner.path.iterdir()],['0-0.jsonl'])
+                first=owner.replay(); second=owner.replay()
+                self.assertEqual([p[2]['number'] for p in first],list(range(200)))
+                self.assertEqual([(p[0],p[1]) for p in second],[((i//2,),i) for i in range(200)])
+                self.assertEqual([p[2]['number'] for p in owner.rows()],list(range(200)))
+                self.assertFalse(owner.handles)
+            finally:
+                owner.close()
+        self.assertEqual(self.budget.ram_bytes,0)
+
+    def test_sort_many_runs_merge_down_and_read_merged(self):
+        """乱序到达时文件多于16个才归并，降到16个以内就停；回读按键合并，等键按追加先后。参数: 无。返回: None。异常: 断言失败。
+
+        构造: 每批2行、键整体递减，每一批都早于上一批，所以每批另起一个文件：41行共21个文件，归并一层后剩11个。
+        另有提前关闭回读、回读中途关闭整个对象两种情况，内存记账都须归零。
+        """
+        owner=FrameSort(self.root/'runs',self.budget,buffer_rows=2)
+        try:
+            for i in range(41):
+                owner.append((40-i if i%3 else 10,),{'number':i})
+            self.assertEqual(owner.runs,20)
+            owner.seal()
+            self.assertEqual((owner.runs,owner.level),(11,1))
+            expected=sorted(range(41),key=lambda i:(40-i if i%3 else 10,i))
+            before=self.budget.ram_bytes
+            cursor=owner.replay()
+            self.assertEqual(next(cursor)[2]['number'],expected[0])
+            self.assertGreater(self.budget.ram_bytes,before)
+            cursor.close()
+            self.assertEqual(self.budget.ram_bytes,before)
+            self.assertFalse(owner.handles)
+            self.assertEqual([p[2]['number'] for p in owner.replay()],expected)
+            self.assertEqual([p[2]['number'] for p in owner.rows()],expected)
+            with self.assertRaises(ResultClosedError):
+                owner.rows()
+            cursor=owner.replay(); next(cursor)
+        finally:
+            owner.close()
+        self.assertEqual(self.budget.ram_bytes,0)
+        cursor.close()
+        self.assertEqual(self.budget.ram_bytes,0)
+        empty=FrameSort(self.root/'none',self.budget)
+        try:
+            with self.assertRaises(ResultClosedError):
+                empty.replay()
+            empty.seal()
+            self.assertEqual(list(empty.replay()),[])
+        finally:
+            empty.close()
+        self.assertEqual(self.budget.ram_bytes,0)
+
     def test_sort_truncation_or_content_tamper_rejected(self):
         """内容仍是合法JSON也须拒篡改；删除结束行不得假装完整EOF。参数: 无。返回: None。异常: 断言失败。
         """
@@ -160,7 +223,7 @@ class FrameRebuildTests(unittest.TestCase):
         return FrameSample(as_export_frame(raw(time,sequence,data=data,**changes)),
             (('V',value),) if values is None else values,layout,known,valid)
 
-    def rebuild(self,samples,*,grid=None,interval=None,backend='numpy',message=None,rules=None,cancel=None):
+    def rebuild(self,samples,*,grid=None,interval=None,backend='numpy',message=None,rules=None,cancel=None,**extra):
         """建立真实有界重建。参数: 样本及配置覆盖。返回: owner。异常: 原构造错。
         """
         if message is None:
@@ -171,7 +234,27 @@ class FrameRebuildTests(unittest.TestCase):
         if rules is None:
             rules=((FrameRebuildRule(0,291,('V',),False,False,('Counter','Checksum')),message),)
         return FrameRebuildRead(samples,grid or FrameGridSpec(10,0,110),interval or Interval(0,131),
-            rules,self.budget,self.root/uuid4().hex,backend=backend,check_cancel=cancel)
+            rules,self.budget,self.root/uuid4().hex,backend=backend,check_cancel=cancel,**extra)
+
+    def test_session_end_keeps_passthrough_frame_at_end(self):
+        """整会话导出时恰在范围终点的原样保留报文照常交出；被重建的报文与网格点不变（BUG-RESAMPLE-003）。参数: 无。返回: None。异常: 断言失败。
+        """
+        samples=[self.sample(10,0,10),self.sample(50,1,50),self.sample(130,2,7,known=False,identifier=0x777),self.sample(130,3,99)]
+        kept={}
+        for include in (False,True):
+            owner=self.rebuild(samples,interval=Interval(0,130),include_end=include)
+            try:
+                rows=[r for r in owner if type(r) is ExportCANFrame]
+                kept[include]=([(r.time_ns,r.sequence,r.frame.arbitration_id) for r in rows if r.frame_origin=='passthrough'],
+                    [(r.time_ns,bytes(r.frame.data)) for r in rows if r.frame_origin=='generated'],owner.export_metadata['passthrough'])
+            finally:
+                owner.close()
+        self.assertEqual(kept[False][0],[])
+        self.assertEqual(kept[True][0],[(130,2,0x777)])
+        self.assertEqual(kept[True][1],kept[False][1])
+        self.assertEqual((kept[False][2],kept[True][2]),(0,1))
+        with self.assertRaises(TypeError):
+            self.rebuild(samples,include_end=1)
 
     def test_non_midpoint_linear_base_left_tie_and_actual_output(self):
         """10→120在100为100，状态沿右；65等距沿左，未知位逐位保留，两后端实际ASC一致。参数: 无。返回: None。异常: 断言失败。
@@ -222,6 +305,70 @@ class FrameRebuildTests(unittest.TestCase):
             self.assertEqual(list(owner),[])
         finally:
             owner.close()
+        self.assertEqual(self.budget.ram_bytes,0)
+
+    def test_value_table_annotations_allowed_and_state_names_rejected(self):
+        """取值表只标无效码与数值范围的信号可以当连续量；取值表里有状态名的仍拒绝并列出文字（BUG-RESAMPLE-001）。参数: 无。返回: None。异常: 断言失败。
+
+        依据: 14位、倍率0.1的电压，取值表0为“0~”、8000为“800”、8001为“Reserved~”（覆盖到16381）、16382为“Reserved”、16383为“Invalid”，
+        与用户DBC里电池电压的写法相同。800.0 V是码8000，有效；800.1 V是码8001，无效；1638.3 V是码16383，无效。
+        """
+        table='VAL_ 291 V 0 "0~" 8000 "800" 8001 "Reserved~" 16382 "Reserved" 16383 "Invalid" ;\n'
+        owner=self.patcher(self.message(' SG_ V : 0|14@1+ (0.1,0) [0|1638.3] "V" Node\n'+table),('V',))
+        try:
+            self.assertEqual(owner._invalid_codes,{'V':((8001,16381),(16382,16382),(16383,16383))})
+            self.assertEqual([owner.invalid('V',value) for value in (0.0,800.0,8001*0.1,1000.0,16382*0.1,16383*0.1)],
+                [False,False,True,True,True,True])
+            frame,_=owner.patch(raw(0,0,data=bytes(8)).frame,{'V':123.4},())
+            self.assertEqual(frame.data[:2],(1234).to_bytes(2,'little'))
+            with self.assertRaises(InvalidCodeResult):
+                owner.patch(raw(0,0,data=bytes(8)).frame,{'V':900.0},())
+        finally:
+            owner.close()
+        plain=self.patcher(self.message(' SG_ V : 0|8@1+ (1,0) [0|255] "V" Node\n'),('V',))
+        try:
+            self.assertEqual((plain._invalid_codes,plain.invalid('V',255)),({},False))
+        finally:
+            plain.close()
+        states='VAL_ 291 V 0 "Normal" 1 "Level 1 Fault" 2 "Level 2 Fault" 3 "Invalid" ;\n'
+        with self.assertRaisesRegex(ValueError,'不能当连续量: V（取值表里有状态名：Normal、Level 1 Fault、Level 2 Fault；'):
+            self.patcher(self.message(' SG_ V : 0|8@1+ (1,0) [0|255] "V" Node\n'+states),('V',))
+        # “10%”这类带别的字符的文字是档位名，不算数字说明。
+        with self.assertRaisesRegex(ValueError,'状态名：10%'):
+            self.patcher(self.message(' SG_ V : 0|8@1+ (1,0) [0|255] "V" Node\nVAL_ 291 V 1 "10%" 255 "Invalid" ;\n'),('V',))
+        self.assertEqual(self.budget.ram_bytes,0)
+
+    def test_invalid_codes_do_not_take_part_in_interpolation(self):
+        """落在无效码上的帧不作插值端点、恰在网格点上时不输出；插值结果量化到无效码上的也不生成（BUG-RESAMPLE-001）。参数: 无。返回: None。异常: 断言失败。
+
+        构造: 8位、倍率1的信号V，取值表把100标为Reserved、255标为Invalid。网格每10纳秒一点。
+        第一组样本在10、60、120处为10、255（无效）、120：10与60之间、60与120之间的网格点都因端点无效不生成，60这一点本身不输出，
+        120是有效实测照常输出。第二组样本在10、30处为90、110：20处插值为100，正好是无效码，不生成；10与30两个实测点照常输出。
+        """
+        message=self.message(' SG_ V : 0|8@1+ (1,0) [0|255] "V" Node\n'
+            ' SG_ State : 8|8@1+ (1,0) [0|255] "" Node\n'
+            ' SG_ Counter : 16|4@1+ (1,0) [0|15] "" Node\n'
+            ' SG_ Checksum : 24|8@1+ (1,0) [0|255] "" Node\n'
+            'VAL_ 291 V 100 "Reserved" 255 "Invalid" ;\n')
+        for backend in ('numpy','reference'):
+            owner=self.rebuild([self.sample(10,0,10),self.sample(60,1,255),self.sample(120,2,120)],message=message,backend=backend)
+            try:
+                rows=list(owner)
+                skips={r.time_ns:r.reason for r in rows if type(r) is SkippedCANFrame}
+                frames={r.time_ns:r for r in rows if type(r) is ExportCANFrame}
+                self.assertEqual({skips[time] for time in (20,30,40,50,70,80,90,100,110)},{'invalid_neighbor'})
+                self.assertEqual(skips[60],'invalid_update')
+                self.assertEqual(sorted(frames),[10,120])
+            finally:
+                owner.close()
+            owner=self.rebuild([self.sample(10,0,90),self.sample(30,1,110)],message=message,backend=backend,interval=Interval(0,31))
+            try:
+                rows=list(owner)
+                self.assertEqual({r.time_ns:r.reason for r in rows if type(r) is SkippedCANFrame},{0:'missing_left',20:'invalid_result'})
+                self.assertEqual([(r.time_ns,r.frame.data[0]) for r in rows if type(r) is ExportCANFrame],[(10,90),(30,110)])
+                self.assertEqual((owner.generated,owner.skipped),(2,2))
+            finally:
+                owner.close()
         self.assertEqual(self.budget.ram_bytes,0)
 
     def test_last_sequence_and_layout_switch_do_not_bridge(self):

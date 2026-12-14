@@ -163,6 +163,8 @@ class CANTextDecodeRead:
             raise ValueError('完整输入检查不能限制时间顺序检查范围')
         self._time_frame_ids = None if time_frame_ids is None else frozenset(time_frame_ids)
         self._last_selected_time = None
+        # 只交出指定ID的CSV读取器：当前已核对交界的文件，以及上一文件最后一行的时间（按全部行）。
+        self._csv_file = self._csv_last = None
         # 首个取得日期参照的文件及其日期；分卷交界回退时据此给出按日期的处理建议。
         self.anchor_ns = None
         self.anchor_has_fraction = False
@@ -392,7 +394,9 @@ class CANTextDecodeRead:
                         self._raw = factory(item,self._budget,check_cancel=self._check_cancel,
                             retain_original=self._trace,retain_source_time=self._retain_source_time or self._trace,
                             **({'flag_resolver':self._binding_resolver.missing_flags,
-                                'selected_ids':self._selected_ids} if factory is CANCSVRead else
+                                'selected_ids':self._selected_ids,
+                                **({'emit_frame_ids':tuple(sorted(self._emit_frame_ids)),'channel':self.spec.channel}
+                                   if self._emit_frame_ids is not None and self._selected_ids is None else {})} if factory is CANCSVRead else
                                {'time_selector':self._time_selected if self._time_frame_ids is not None else None,
                                 'previous_exact_time':self._last_selected_time,
                                 'first_anchor_ns':self.anchor_ns} if factory is ASCRead else
@@ -416,6 +420,7 @@ class CANTextDecodeRead:
                     if isinstance(self._raw, BLFRead) and self.spec.input_check == 'auto' and self._serial_blf_policy != 'all':
                         self.full_check_count += self._raw.full_check_count
                     self._blf_observation()
+                    self._csv_observation(True)
                     if isinstance(self._raw, ASCRead):
                         # full模式的最后元数据时刻也延续；按需模式只保所需帧，空文件不清零。
                         self._last_selected_time = self._raw.last_exact_time
@@ -432,6 +437,7 @@ class CANTextDecodeRead:
                     self.last_ns = raw.time_ns if self.last_ns is None else max(self.last_ns,raw.time_ns)
                 self.count = self._completed_count + self._raw.count
                 self._blf_observation()
+                self._csv_observation(False)
                 # 首个取得日期参照的文件即为分卷建议的基准；并行时每个工作读取器只处理一个文件。
                 if self.anchor_ns is None and getattr(self._raw,'anchor_ns',None) is not None:
                     self.anchor_ns,self.anchor_has_fraction = self._raw.anchor_ns,self._raw.anchor_has_fraction
@@ -491,6 +497,31 @@ class CANTextDecodeRead:
                     # EOF或当前记录之后的全来源时间，不在当前记录检查之前前移比较点。
                     if self._raw.closed:
                         self._last_selected_time=current
+    def _csv_observation(self, finished: bool) -> None:
+        """接收“只交出指定ID”的CSV读取器按全部行统计的事实。参数: finished为这个文件是否已读完。返回: None。
+        异常: CANTextError为本文件第一行早于上一文件最后一行（文字与逐条交付全部帧时相同）。
+
+        这种读取器不为无关报文建记录，所以来源的最早、最晚时间要从它那里取；分卷交界的时间先后也按全部行核对：
+        每个文件第一次有统计时，拿它第一行的时间与上一文件最后一行比较；文件读完时，把比较点推进到它的最后一行。
+        """
+        raw = self._raw
+        if type(raw) is not CANCSVRead or raw._emit is None or raw.first_ns is None:
+            return
+        self.first_ns = raw.first_ns if self.first_ns is None else min(self.first_ns,raw.first_ns)
+        self.last_ns = raw.last_ns if self.last_ns is None else max(self.last_ns,raw.last_ns)
+        if self._csv_file is not raw:
+            self._csv_file = raw
+            current = Decimal(f'{raw.first_ns}e-9')
+            if self._csv_last is not None and current < self._csv_last:
+                raise CANTextError(raw.spec.path,raw.first_line,boundary_message(self._csv_last,current,relative=False,
+                    name=raw.spec.path.name,current_anchor=None,first_anchor=self.anchor_ns,current_fraction=False))
+            if self.first_order_time is None or current < self.first_order_time:
+                self.first_order_time = current
+        if finished:
+            self._csv_last = Decimal(f'{raw.last_ns}e-9')
+            if self._last_selected_time is None or self._csv_last > self._last_selected_time:
+                self._last_selected_time = self._csv_last
+
     def close(self):
         """关闭自有解析器及DBC状态，可重试。参数: 无。返回: None。异常: 原关闭/预算错误。
         """

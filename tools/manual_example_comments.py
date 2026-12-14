@@ -2,6 +2,8 @@
 
 只服务手册YAML示例。注释解释字段职责及取值依据，具体边界由对应功能参考说明。
 同名字段在信号、规则、导出等不同结构中分别登记，不按短名称猜测用途。
+COMMENTS与CURRENT两张表逐条写明字段路径；comment另有少数按规则复用措辞的同义路径。
+registered_paths与parent_paths只读这两张表，供注释工具给手册片段推断唯一父路径。
 """
 import re
 
@@ -66,6 +68,7 @@ time.time_type|选择时间类型；relative为距共同起点的时间，absolu
 time.unit|声明输入时间数值的单位；根据文件说明填写s/ms/us/ns等受支持单位
 time.origin|命名相对时间的共同起点；来自同步依据，同名不会自动校时
 time.offset|给换算后的时间加固定偏移；依据时钟校准结果填写，不是数值偏移
+time.clock|命名相对时间的共同起点；来自同步依据，同名不会自动校时
 rows|提供内存来源的记录列表；每条记录含时间及该时刻的字段值
 rows[].time|填写本条合成记录的发生时间，按本来源的time声明解释
 rows[].values|列出本条记录实际更新的原字段及值；字段名供signals.field选择
@@ -87,6 +90,7 @@ parser.length_base|指定长度文本按几进制解释；从导出格式取得
 parser.payload_style|指定数据字节文本的排列形式；须与实际列内容一致
 parser.time_format|指定原始CSV时间文本格式；按文件的时间列格式填写
 parser.layout|说明原始CAN CSV如何组成每条报文
+parser.layout.encoding|声明原始CAN CSV文件的字符编码；按文件实际保存的编码填写，如gbk
 parser.layout.fields|逐项指定报文时间、ID、数据字节及标志来自哪列或哪个固定值
 ''')
 register('signals[].', '''
@@ -294,7 +298,7 @@ signal_csv.resampling.max_gap|限制用于插值的相邻记录间隔；按允�
 signal_csv.resampling.continuous|列出可线性插值的分析信号名；仅选择物理上允许中间值的连续量
 can_frames|配置原始或重建CAN帧的额外导出；与信号CSV分别设置
 can_frames.source|选择要导出的CAN来源name；不得填写分析信号名
-can_frames.format|选择输出报文文件格式；asc为文本，blf为二进制
+can_frames.format|选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
 can_frames.scope|选择导出的时间范围；session整段会话、{window: 名称}单窗口、{windows: all}全部窗口
 can_frames.capture_date|提供实际采集日期；用于输出文件的日期信息，相对时间输出BLF时需配合timezone及output_offset
 can_frames.timezone_offset_minutes|声明采集日期的时区偏移分钟数；从采集地点时区取得
@@ -376,39 +380,77 @@ def example_comment(path, value, parent):
     return comment(path)
 
 
-def comment(path):
-    """参数: 完整路径。返回: 已审写的职责注释。异常: 未登记路径抛KeyError，禁止自动套短名。"""
+# 当前公开结构的精确说明，comment优先查这里；只在已知同义路径复用职责，未知键仍拒绝。
+# 根级条目里，template、inputs、process_count属于独立批量任务文件，overrides配合imports使用；
+# reader与reader.decode_policy是为手册里只展示来源读取选项的片段单独写的说明，不是分析配置的根级字段。
+CURRENT = {
+    'dataset.name':'命名本次分析数据集；名称写入结果身份字段',
+    'dataset':'设置本次分析名称及可选的对象、会话和时间范围',
+    'sources[].paths':'选择输入文件、连续分卷列表或目录；相对路径基于本配置，目录按自然序读取',
+    'sources[].reader':'设置当前来源的文本解析、列映射或解码行为；可用子字段取决于来源格式',
+    'reader':'设置来源的读取选项；本片段放在对应sources列表项内',
+    'reader.decode_policy':'选择已选CAN帧长度检查和解码失败处理；按输入章节的路径对照表选择',
+    'sources[].reader.decode_policy':'选择已选CAN帧长度检查和解码失败处理；strict完整长度，partial允许短帧，legacy按路径表',
+    'signals[].conversion':'设置读取后额外的单位换算；不重复DBC已执行的缩放和偏移',
+    'signals[].frame_id':'选择本组所属报文；从DBC取得ID，所有子信号须属于该报文',
+    'signals[].signals':'列出本报文需要的子信号；继承组级定位，可覆盖周期、有效期和同刻策略',
+    'signals[].signals[].signal':'填写本组报文内的DBC信号名称；大小写须一致',
+    'calculations[].expr':'指定参与计算的数值或信号表达式；引用前面已定义的信号',
+    'calculations[].scope.rule':'按指定规则的每次事件分别计算；填写前面rules中的name',
+    'calculations[].scope.window':'按指定窗口的每个片段分别计算；填写前面windows中的name',
+    'outputs.can_frames.scope.windows':'选择导出全部已定义窗口的片段；当前填写all',
+    'outputs.can_frames.timezone':'声明采集日期的时区偏移；按采集记录填写如+08:00',
+    'outputs.signal_csv.resampling.period.mode':'选择信号网格周期的来源；dbc从所选物理报文的DBC周期取得',
+    'outputs.signal_csv.resampling.period.driver':'选择提供整个信号网格周期的分析信号；多个候选报文时必填',
+    'outputs.can_frames.resampling.period.mode':'选择每条重建报文自己的DBC周期；当前填dbc，不使用信号网格driver',
+    'windows[].rule':'选择生成窗口的事件规则；填写前面rules中的name',
+    'template':'指定批量任务重复使用的分析配置路径；每个输入独立执行该配置',
+    'inputs':'选择批量处理的文件、目录或通配符；每个文件是独立任务',
+    'process_count':'限制分析工作进程数；正整数，1表示一个工作进程依次执行',
+    'overrides':'明确覆盖导入的公共定义；仅在需要改动已导入设置时填写',
+    'overrides.signals':'按已导入信号的名称指定允许覆盖的设置',
+}
+
+
+def registered_paths() -> set[str]:
+    """列出词典里逐条写明的字段路径，供片段推断父路径时判断“这个键登记在哪个父路径下”。
+
+    参数: 无。
+    返回: 集合，元素是去掉列表序号后的完整路径，如sources[].time.unit；来自COMMENTS与CURRENT两张表。
+          按规则推出的说明（如derived.名称.expr、presets[].role_bindings.角色）不在其中，
+          它们只负责措辞复用，不声明字段位置。
+    异常: 无。
+    """
+    return set(COMMENTS) | set(CURRENT)
+
+
+def parent_paths() -> list[str]:
+    """列出所有可能容纳片段的父路径，即逐条登记路径在每个点号处截出的前缀。
+
+    参数: 无。
+    返回: 按字母序排列的列表，如['dataset', 'execution', 'message_calculations[]', 'sources[]', 'sources[].time', ...]；
+          不含空字符串（根级由调用方另行判断）。
+    异常: 无。
+    """
+    parents = set()
+    for path in registered_paths():
+        parts = path.split('.')
+        # 'a.b.c'截出'a'与'a.b'；最后一段是字段本身，不是父路径。
+        for count in range(1, len(parts)):
+            parents.add('.'.join(parts[:count]))
+    return sorted(parents)
+
+
+def comment(path: str) -> str:
+    """按完整字段路径取人工审写的职责注释。
+
+    参数:
+        path: 字段在完整配置里的路径，可带列表序号，如sources[0].time.unit；序号先统一成[]再查。
+    返回: 已审写的职责注释，一句话。
+    异常: KeyError为路径没有登记说明（也不属于已知同义路径），禁止按短名自动套用其他字段的说明。
+    """
     path = re.sub(r'\[\d+\]', '[]', path)
-    # 当前公开结构先精确解释；只在已知同义路径复用职责，未知键仍拒绝。
-    current = {
-        'dataset.name':'命名本次分析数据集；名称写入结果身份字段',
-        'dataset':'设置本次分析名称及可选的对象、会话和时间范围',
-        'sources[].paths':'选择输入文件、连续分卷列表或目录；相对路径基于本配置，目录按自然序读取',
-        'sources[].reader':'设置当前来源的文本解析、列映射或解码行为；可用子字段取决于来源格式',
-        'reader':'设置来源的读取选项；本片段放在对应sources列表项内',
-        'reader.decode_policy':'选择已选CAN帧长度检查和解码失败处理；按输入章节的路径对照表选择',
-        'sources[].reader.decode_policy':'选择已选CAN帧长度检查和解码失败处理；strict完整长度，partial允许短帧，legacy按路径表',
-        'signals[].conversion':'设置读取后额外的单位换算；不重复DBC已执行的缩放和偏移',
-        'signals[].frame_id':'选择本组所属报文；从DBC取得ID，所有子信号须属于该报文',
-        'signals[].signals':'列出本报文需要的子信号；继承组级定位，可覆盖周期、有效期和同刻策略',
-        'signals[].signals[].signal':'填写本组报文内的DBC信号名称；大小写须一致',
-        'calculations[].expr':'指定参与计算的数值或信号表达式；引用前面已定义的信号',
-        'calculations[].scope.rule':'按指定规则的每次事件分别计算；填写前面rules中的name',
-        'calculations[].scope.window':'按指定窗口的每个片段分别计算；填写前面windows中的name',
-        'outputs.can_frames.scope.windows':'选择导出全部已定义窗口的片段；当前填写all',
-        'outputs.can_frames.timezone':'声明采集日期的时区偏移；按采集记录填写如+08:00',
-        'outputs.signal_csv.resampling.period.mode':'选择信号网格周期的来源；dbc从所选物理报文的DBC周期取得',
-        'outputs.signal_csv.resampling.period.driver':'选择提供整个信号网格周期的分析信号；多个候选报文时必填',
-        'outputs.can_frames.resampling.period.mode':'选择每条重建报文自己的DBC周期；当前填dbc，不使用信号网格driver',
-        'windows[].rule':'选择生成窗口的事件规则；填写前面rules中的name',
-        'template':'指定批量任务重复使用的分析配置路径；每个输入独立执行该配置',
-        'inputs':'选择批量处理的文件、目录或通配符；每个文件是独立任务',
-        'process_count':'限制分析工作进程数；正整数，1表示一个工作进程依次执行',
-        'overrides':'明确覆盖导入的公共定义；仅在需要改动已导入设置时填写',
-        'overrides.signals':'按已导入信号的名称指定允许覆盖的设置',
-    }
-    if path in current:return current[path]
-    if path.endswith('.time.clock'):return '命名相对时间的共同起点；来自同步依据，同名不会自动校时'
+    if path in CURRENT:return CURRENT[path]
     if path.startswith('signals[].signals[].'):
         return comment('signals[].'+path[len('signals[].signals[].'):])
     if path.startswith('signals[].conversion.'):

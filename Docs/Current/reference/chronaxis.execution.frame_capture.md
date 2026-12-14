@@ -23,6 +23,7 @@ DBC加载和解码不改变；为新增编码另加载同一哈希的定义属�
 |[`FrameDBCContext.require_open`](#api-FrameDBCContext-require_open)|禁止使用已释放DBC。|
 |[`FrameDBCContext.pairs`](#api-FrameDBCContext-pairs)|交付规则与同次定义的有限借用。|
 |[`FrameDBCContext.observe`](#api-FrameDBCContext-observe)|核对同次实际帧身份，复用已加载DBC，不增加文件扫描。|
+|[`FrameDBCContext.rule_message`](#api-FrameDBCContext-rule_message)|给出一条规则按实际帧类型选中的DBC定义，不记录任何状态（直接导出判断帧会不会被解码、被observe认出时用）。|
 |[`FrameDBCContext.is_known_frame`](#api-FrameDBCContext-is_known_frame)|核对同次实际帧身份，复用已加载DBC，不增加文件扫描。|
 |[`FrameDBCContext.close`](#api-FrameDBCContext-close)|在借用者关闭后释放定义和实际句柄。|
 |[`TextFrameStore`](#api-TextFrameStore)|保存连续原序的同次文本CAN事实；封口后允许多个窗口逐个回放。|
@@ -208,6 +209,32 @@ ValueError：规则匹配多种实际身份或多个输出规则；ResultClosedE
 
 源码：[`src/chronaxis/execution/frame_capture.py:112`](../../../src/chronaxis/execution/frame_capture.py#L112)（行号对应 Chronaxis 0.4.0 源码）。
 
+<a id="api-FrameDBCContext-rule_message"></a>
+### `FrameDBCContext.rule_message`
+
+给出一条规则按实际帧类型选中的DBC定义，不记录任何状态（直接导出判断帧会不会被解码、被observe认出时用）。
+
+```python
+FrameDBCContext.rule_message(index: int, frame: 'LegacyRawFrame')
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`index`|int|是|无|位置或关键字。index为规则在rules里的序号|
+|`frame`|LegacyRawFrame|是|无|位置或关键字。frame为原帧（只看是否扩展帧、是否CAN FD）。|
+
+#### 返回说明
+
+匹配的DBC Message或None（该规则的候选定义里没有这种帧类型）。
+
+#### 异常说明
+
+ResultClosedError为已关闭；ValueError为同ID同帧型仍有多个定义（与observe相同）。
+
+源码：[`src/chronaxis/execution/frame_capture.py:139`](../../../src/chronaxis/execution/frame_capture.py#L139)（行号对应 Chronaxis 0.4.0 源码）。
+
 <a id="api-FrameDBCContext-is_known_frame"></a>
 ### `FrameDBCContext.is_known_frame`
 
@@ -235,7 +262,7 @@ ResultClosedError：上下文已关闭。
 
 无，不解码或记录帧内容。
 
-源码：[`src/chronaxis/execution/frame_capture.py:139`](../../../src/chronaxis/execution/frame_capture.py#L139)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:149`](../../../src/chronaxis/execution/frame_capture.py#L149)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameDBCContext-close"></a>
 ### `FrameDBCContext.close`
@@ -261,7 +288,7 @@ FrameDBCContext.close()
 
 原关闭/释放错可恢复。
 
-源码：[`src/chronaxis/execution/frame_capture.py:150`](../../../src/chronaxis/execution/frame_capture.py#L150)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:160`](../../../src/chronaxis/execution/frame_capture.py#L160)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TextFrameStore"></a>
 ## `TextFrameStore`
@@ -273,7 +300,7 @@ TextFrameStore(path, budget, source, session_id, read_identity, *, database_cont
 ```
 
 
-源码：[`src/chronaxis/execution/frame_capture.py:164`](../../../src/chronaxis/execution/frame_capture.py#L164)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:174`](../../../src/chronaxis/execution/frame_capture.py#L174)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TextFrameStore-__init__"></a>
 ### `TextFrameStore.__init__`
@@ -306,7 +333,7 @@ __init__返回None；使用类名构造时得到已经初始化的对象。后�
 
 I/O/预算错。
 
-源码：[`src/chronaxis/execution/frame_capture.py:167`](../../../src/chronaxis/execution/frame_capture.py#L167)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:177`](../../../src/chronaxis/execution/frame_capture.py#L177)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TextFrameStore-append"></a>
 ### `TextFrameStore.append`
@@ -335,7 +362,7 @@ TextFrameStore.append(record)
 
 - `ValueError`：文本原帧仓状态或连续序号不符。- `ValueError`：文本原帧时间回退。
 
-源码：[`src/chronaxis/execution/frame_capture.py:185`](../../../src/chronaxis/execution/frame_capture.py#L185)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:195`](../../../src/chronaxis/execution/frame_capture.py#L195)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TextFrameStore-seal"></a>
 ### `TextFrameStore.seal`
@@ -365,7 +392,7 @@ TextFrameStore.seal()
 
 - `ResultClosedError`：文本原帧仓不能重复封口。
 
-源码：[`src/chronaxis/execution/frame_capture.py:207`](../../../src/chronaxis/execution/frame_capture.py#L207)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:217`](../../../src/chronaxis/execution/frame_capture.py#L217)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TextFrameStore-iter_samples"></a>
 ### `TextFrameStore.iter_samples`
@@ -395,7 +422,7 @@ FrameSample生成器。
 
 - `ResultClosedError`：文本原帧仓不可读。- `ValueError`：文本原帧暂存序号不一致。
 
-源码：[`src/chronaxis/execution/frame_capture.py:214`](../../../src/chronaxis/execution/frame_capture.py#L214)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:224`](../../../src/chronaxis/execution/frame_capture.py#L224)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TextFrameStore-iter_frames"></a>
 ### `TextFrameStore.iter_frames`
@@ -421,7 +448,7 @@ ExportCANFrame生成器。
 
 原回放错。
 
-源码：[`src/chronaxis/execution/frame_capture.py:229`](../../../src/chronaxis/execution/frame_capture.py#L229)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:239`](../../../src/chronaxis/execution/frame_capture.py#L239)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-TextFrameStore-close"></a>
 ### `TextFrameStore.close`
@@ -447,4 +474,4 @@ TextFrameStore.close()
 
 清理错可重试。
 
-源码：[`src/chronaxis/execution/frame_capture.py:239`](../../../src/chronaxis/execution/frame_capture.py#L239)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/frame_capture.py:249`](../../../src/chronaxis/execution/frame_capture.py#L249)（行号对应 Chronaxis 0.4.0 源码）。

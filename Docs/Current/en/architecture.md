@@ -73,7 +73,7 @@ Python still controls input files, rule state, budgets, and cleanup. A node show
 <a id="与历史项目的关系"></a>
 ## 5. CAN reading, decoding and writing
 
-ASC, BLF, and raw CAN CSV use shared frame-reading and DBC-decoding modules; BLF export also uses a shared writer. See [input decoding policies](inputs.md#decode-policy) for retained behavior and [per-message calculations](message-calculations.md) for formula requirements. Plans, temporal rules, and calculations remain in the general core.
+ASC, BLF, and raw CAN CSV use shared frame-reading and DBC-decoding modules. Original-frame export reads and writes ASC and BLF files directly by default; frame-by-frame export uses a shared writer for BLF. See [CAN export](can-exports.md#export-path) for the two ways of writing. See [input decoding policies](inputs.md#decode-policy) for retained behavior and [per-message calculations](message-calculations.md) for formula requirements. Plans, temporal rules, and calculations remain in the general core.
 
 Demand-driven decoding and field selection use plan dependencies. `explain` reports their scope. Each task processes required fields; additional diagnostics are generated when requested.
 
@@ -97,6 +97,6 @@ Plan validation and explanation precede record reading. Some errors, including a
 
 `window_delta` needs earlier observations. Hysteresis, debounce, and `start_end` retain state and deadlines; sequences retain pending matches. State continues across `batch_rows` boundaries and continuous files, while independent tasks have isolated state.
 
-Requested signal or raw-message export retains the necessary data during the first read. Export resampling interpolates before or after sample times according to its settings; it does not change analysis events or integrals. Signal selection, raw-message selection, scope, period, and origin remain separate settings. Budget failure does not authorize dropping data or shortening a range.
+A requested signal export retains the necessary data during the read. Original frames are not kept during the read by default: after the analysis has finished reading, the export reads the source files once more and writes the frames in range directly. Only cases that use frame-by-frame export, such as resampling, keep original frames during the read. Export resampling interpolates before or after sample times according to its settings; it does not change analysis events or integrals. Signal selection, raw-message selection, scope, period, and origin remain separate settings. Budget failure does not authorize dropping data or shortening a range.
 
 See [batch tasks](batch.md), [text inputs](text-inputs.md), [record exports](../reference/chronaxis.execution.record_exports.md) (Chinese implementation reference), and [sequence rules](sequences.md). The [core stability implementation](../reference/chronaxis.core.stability.md) and [sequence implementation](../reference/chronaxis.core.sequence.md) are Chinese implementation references.

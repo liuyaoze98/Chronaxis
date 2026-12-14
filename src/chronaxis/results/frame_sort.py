@@ -1,12 +1,17 @@
 """为离线报文导出进行有界磁盘排序，不把整段报文留在内存。
 
 输入为有限标量排序键和新导出自己的JSON记录，输出按键稳定排列的记录流。
-每批最多64行，归并只开两路输入；旧run留作诊断且累计计入spool。旧调用默认用摘要绑定每行与结束标记；新版仅显式完整性诊断时启用。
+写入（FIX-EXPORT-02）：缓冲最多64行，排好后只要最小的一行不早于当前文件的最后一行，就接着写进同一个文件，否则另起一个文件。
+    读到的原帧、按时间算出的输出本来就基本按顺序到达，因此通常只写成一个或几个文件，不再每64行一个小文件。
+封口：文件多于16个时才两两归并（每次只开两路输入，旧文件留作诊断且累计计入spool），降到16个以内为止。
+回读：把剩下的文件按（键、追加先后）合并着读，不再重写一遍；等键仍按追加先后，结果与全部归并成一个文件相同。
+旧调用默认用摘要绑定每行与结束标记；新版仅显式完整性诊断时启用。
 不启用摘要时仍校验行结构、行长和结束计数，拒绝截断，不提供防篡改证明。
 所有句柄在owner上登记，持续关闭失败仍可重试；本模块不读原日志或加载DBC。
 """
 
 from hashlib import blake2b
+from heapq import merge
 from hmac import compare_digest
 import json
 from pathlib import Path
@@ -16,8 +21,21 @@ from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from .errors import ResultClosedError, ResultFormatError
 
 
+MERGE_FAN = 16  # 封口后最多留下的文件数，也是回读时同时打开的文件数上限。
+_READER_COST = 1048576  # 合并回读时每个打开的文件按这个数额预约内存（文件缓冲与当前一行）。
+
+
+def _row_order(row: tuple) -> tuple:
+    """取一行的排序依据。参数: row为(键, 追加序号, 记录)。返回: (键, 追加序号)。异常: 无。"""
+    return row[0], row[1]
+
+
 class FrameSort:
-    """拥有一个新目录、最多64行缓冲和三个实际文件，封口后只允许顺序回读。"""
+    """拥有一个新目录、最多64行缓冲和若干按键有序的文件；封口后只允许顺序回读。
+
+    building时_run_stream是正在写的文件（没有时为None），_run_rows是它已有的行数，_run_last是它最后一行的排序依据；
+    sealed后文件为“{level}-0.jsonl”至“{level}-{runs-1}.jsonl”，每个文件内按（键、追加序号）有序，不超过MERGE_FAN个。
+    """
 
     def __init__(self,path,budget,*,check_cancel=None,buffer_rows=64,integrity=True):
         """预约并创建暂存。参数: path新目录、budget、取消回调及批行数。返回: owner。异常: 配置/预算/I/O错。
@@ -31,6 +49,7 @@ class FrameSort:
         self.buffer_rows=buffer_rows; self.buffer=[]; self.handles=[]
         self._closed=False; self.state='building'; self.count=self.runs=0
         self.level=0; self.secret=None; self.cursor=None; self.pending_file=None
+        self._run_stream=None; self._run_rows=0; self._run_last=None; self._read_cost=0
         try:
             # 两路解码树/编码/缓冲及句柄均有固定工作空间，实际行缓冲另计。
             _reserve_owned_ram(self,6*1048576,'_fixed_cost')
@@ -132,17 +151,29 @@ class FrameSort:
         if len(self.buffer)>=self.buffer_rows:
             self._flush()
 
+    def _finish_run(self):
+        """给正在写的文件写结束标记并关闭。参数: 无。返回: None。异常: 写入/配额/关闭错。
+        """
+        stream=self._run_stream
+        if stream is not None:
+            self._write(stream,self._run_rows,{'end':self._run_rows})
+            self._close_file(stream); self._run_stream=None
+
     def _flush(self):
-        """稳定排序有限缓冲并保存一个run。参数: 无。返回: None。异常: 排序/I/O/配额错。
+        """稳定排序有限缓冲并写盘：能接在当前文件后面就接着写，否则另起一个文件。参数: 无。返回: None。异常: 排序/I/O/配额错。
         """
         if not self.buffer:
             return
-        self.buffer.sort(key=lambda item:(item[0],item[1]))
-        stream=self._open(self.path/f'0-{self.runs}.jsonl','xb')
-        for index,packet in enumerate(self.buffer):
-            self._write(stream,index,packet)
-        self._write(stream,len(self.buffer),{'end':len(self.buffer)})
-        self._close_file(stream); self.runs+=1; self.buffer.clear()
+        self.buffer.sort(key=_row_order)
+        stream=self._run_stream
+        # 当前文件须保持有序：缓冲里最小的一行早于它的最后一行时，结束它并另起一个。
+        if stream is None or _row_order(self.buffer[0])<self._run_last:
+            self._finish_run()
+            stream=self._open(self.path/f'0-{self.runs}.jsonl','xb')
+            self._run_stream=stream; self._run_rows=0; self.runs+=1
+        for packet in self.buffer:
+            self._write(stream,self._run_rows,packet); self._run_rows+=1
+        self._run_last=_row_order(self.buffer[-1]); self.buffer.clear()
         _release_owned_ram(self,self._buffer_cost,'_buffer_cost')
 
     def _merge(self,left,right,target):
@@ -179,16 +210,16 @@ class FrameSort:
                 primary.add_note('报文归并游标关闭待恢复: '+repr(cleanup_error))
 
     def seal(self):
-        """完成所有有界归并，空输入也有完整结束记录。参数: 无。返回: None。异常: 输入/预算/取消/I/O错。
+        """结束写入；文件多于MERGE_FAN个时两两归并到不超过它，空输入也有完整结束记录。参数: 无。返回: None。异常: 输入/预算/取消/I/O错。
         """
         self._check()
         if self.state!='building':
             raise ResultClosedError('报文排序不能重复封口')
-        self._flush()
+        self._flush(); self._finish_run()
         if not self.runs:
             stream=self._open(self.path/'0-0.jsonl','xb')
             self._write(stream,0,{'end':0}); self._close_file(stream); self.runs=1
-        while self.runs>1:
+        while self.runs>MERGE_FAN:
             for index in range(0,self.runs,2):
                 self._merge(self.path/f'{self.level}-{index}.jsonl',
                     self.path/f'{self.level}-{index+1}.jsonl' if index+1<self.runs else None,
@@ -196,13 +227,59 @@ class FrameSort:
             self.level+=1; self.runs=(self.runs+1)//2
         self.state='sealed'
 
+    def replay(self):
+        """打开一个按（键、追加序号）有序的完整回读；可多次调用，每次从头读。
+
+        参数: 无。返回: (key,序号,记录)生成器，调用方负责close()。异常: 未封口或已关闭时ResultClosedError；
+            读取中的校验、预算、I/O错在迭代时抛出。
+        只有一个文件时直接顺序读；有多个文件时各开一个读取游标按序合并，期间按文件数预约内存，生成器结束或被关闭时归还。
+        """
+        self._check()
+        if self.state!='sealed':
+            raise ResultClosedError('报文排序未封口')
+        return self._replay()
+
+    def _replay(self):
+        """replay()的生成器本体。参数: 无。返回: 生成器。异常: 同replay()。
+        """
+        readers=[self._read(self.path/f'{self.level}-{index}.jsonl') for index in range(self.runs)]
+        primary=None; reserved=0
+        try:
+            if len(readers)==1:
+                yield from readers[0]
+            else:
+                # 几个回读同时打开时各自的数额累加在同一个槽里；reserved记下本次实际入账的那一笔，结束时只还这一笔。
+                before=self._read_cost
+                try:
+                    _reserve_owned_ram(self,_READER_COST*len(readers),'_read_cost')
+                finally:
+                    reserved=self._read_cost-before
+                yield from merge(*readers,key=_row_order)
+        except BaseException as error:
+            primary=error
+            raise
+        finally:
+            cleanup_error=None
+            for reader in readers:
+                try:
+                    reader.close()
+                except BaseException as cleanup:
+                    cleanup_error=cleanup_error or cleanup
+            # close()已经把整个槽还清时不再重复归还。
+            if reserved and not self._closed:
+                _release_owned_ram(self,reserved,'_read_cost')
+            if cleanup_error is not None:
+                if primary is None:
+                    raise cleanup_error
+                primary.add_note('报文排序回读游标关闭待恢复: '+repr(cleanup_error))
+
     def rows(self):
         """交付单一可关闭回读游标。参数: 无。返回: (key,序号,记录)生成器。异常: 非sealed或已有游标。
         """
         self._check()
         if self.state!='sealed' or self.cursor is not None:
             raise ResultClosedError('报文排序未封口或已交付游标')
-        self.cursor=self._read(self.path/f'{self.level}-0.jsonl')
+        self.cursor=self._replay()
         return self.cursor
 
     def close(self):
@@ -216,6 +293,8 @@ class FrameSort:
             self.pending_file.close(); self.pending_file=None
         while self.handles:
             self._close_file(self.handles[-1])
+        self._run_stream=None
         self.buffer.clear(); self.secret=None
+        _release_owned_ram(self,self._read_cost,'_read_cost')
         _release_owned_ram(self,self._buffer_cost,'_buffer_cost')
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost'); self._closed=True

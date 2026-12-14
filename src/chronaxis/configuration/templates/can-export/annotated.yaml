@@ -18,6 +18,6 @@ calculations:                 # 列出希望获得的统计或积分结果，每
     operation: integral       # 选择计算方法；本例将有效数值乘持续时间后累计，例如功率乘秒得到能量
 outputs:                      # 选择额外导出的数据及格式；默认结果表由运行入口提供
   can_frames:                 # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
-    format: asc               # 选择输出报文文件格式；asc为文本，blf为二进制
+    format: asc               # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
 execution:                    # 设置本次分析的并行处理方式
   process_count: 4            # 最多4个文件工作进程；实际并行数不超过输入文件数

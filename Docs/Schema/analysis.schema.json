@@ -8290,7 +8290,7 @@
           "type": "integer",
           "minimum": 1,
           "default": 1,
-          "description": "控制本次分析最多使用多少个读取和DBC解码工作进程，不包含主分析进程。填写大于等于1的整数；默认1保留串行读取。API或CLI显式参数优先于配置。多个文件仍属于同一个连续会话。"
+          "description": "控制本次分析最多使用多少个读取和DBC解码工作进程，不包含主分析进程。填写大于等于1的整数；默认1保留串行读取。API或CLI显式参数优先于配置。多个文件仍属于同一个连续会话。报文导出走直接导出、ASC文件合计不小于64 MiB时，也按这个上限另起进程读ASC文本。"
         }
       },
       "required": [],
@@ -8627,9 +8627,10 @@
                 "format": {
                   "enum": [
                     "asc",
-                    "blf"
+                    "blf",
+                    "csv"
                   ],
-                  "description": "CAN输出格式，asc或blf；与结果表csv/jsonl选项分开。可选值：\"asc\"：ASC文本帧文件；\"blf\"：BLF二进制帧文件。"
+                  "description": "CAN输出格式，asc、blf或csv；与结果表csv/jsonl选项分开。可选值：\"asc\"：ASC文本帧文件；\"blf\"：BLF二进制帧文件；\"csv\"：原始报文CSV文本，只写经典数据帧与远程帧，不能与重采样同用。"
                 },
                 "scope": {
                   "oneOf": [

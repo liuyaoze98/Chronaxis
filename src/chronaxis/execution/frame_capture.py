@@ -136,6 +136,16 @@ class FrameDBCContext:
             raise ValueError('同一实际报文匹配多个重建规则，请收紧帧类型约束')
         return selected[0] if selected else None
 
+    def rule_message(self,index: int,frame: 'LegacyRawFrame'):
+        """给出一条规则按实际帧类型选中的DBC定义，不记录任何状态（直接导出判断帧会不会被解码、被observe认出时用）。
+
+        参数: index为规则在rules里的序号；frame为原帧（只看是否扩展帧、是否CAN FD）。
+        返回: 匹配的DBC Message或None（该规则的候选定义里没有这种帧类型）。
+        异常: ResultClosedError为已关闭；ValueError为同ID同帧型仍有多个定义（与observe相同）。
+        """
+        self.require_open()
+        return select_message(self._candidates[index],frame)
+
     def is_known_frame(self,frame):
         """只判断未知报文输出策略，不要求未选报文的信号或定义唯一。
 
@@ -216,7 +226,7 @@ class TextFrameStore:
         """
         if self.closed or self.state!='sealed':
             raise ResultClosedError('文本原帧仓不可读')
-        cursor=self.sort._read(self.sort.path/f'{self.sort.level}-0.jsonl')
+        cursor=self.sort.replay()
         try:
             for _,sequence,packet in cursor:
                 sample=_restore_sample(packet)

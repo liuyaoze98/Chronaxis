@@ -38,11 +38,21 @@ def _point_workers(plan: 'AnalysisPlan') -> bool:
     参数: plan为有效计划。返回: bool；原后端为auto且组点并行的静态条件成立时为True。
     异常: 无；后端不可用时按False处理，由原计划校验报错。
     运行时若组点并行的准备阶段不适用，会退回普通路径；这里只给静态声明。
+    原帧导出走直接导出时，运行按去掉原帧导出的计划做分析（导出在读取结束后另读文件写出），这里也按那份计划判断；
+    否则带原帧导出的纯BLF时间归并计划会被声明成“不建读取进程、不写归并暂存”，与实际运行不符。
     """
     if plan.execution.backend != 'auto':
         return False
     from .backend_selection import execution_plan
     from ..execution.parallel_point_session import parallel_point_inputs
+    from ..execution.record_exports import split_frame_export
+    try:
+        split = split_frame_export(plan)
+    except ValueError:
+        return False
+    if split is not None:
+        # 分析部分实际使用的计划。
+        plan = split[1]
     try:
         chosen = execution_plan(plan)
     except ValueError:

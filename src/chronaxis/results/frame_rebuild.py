@@ -1,4 +1,5 @@
 """按同次解码值离线生成网格报文，并与未选/未知原帧稳定合并。
+FrameRebuildCore是计算部分（分组内相邻样本的插值、量化与位域改写），FrameRebuildRead在它外面加上逐帧暂存与时间排序。
 
 输入FrameSample含精确原帧、物理值、实际复用选择器和已知报文事实；本模块
 不再读原日志/DBC或调用解码。先用有界磁盘排序按完整身份分组，每组只持相邻
@@ -23,8 +24,12 @@ from .budget import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
 from .codec import _pack,_unpack
 from .errors import ResultClosedError
 from .frame_exports import ExportCANFrame,SkippedCANFrame
-from .frame_patch import FrameRebuildRule,DBCFramePatch
+from .frame_patch import FrameRebuildRule,DBCFramePatch,InvalidCodeResult
 from .frame_sort import FrameSort
+
+# 重建准备时对导出范围内的报文所做核对的报错文字；直接导出（results.direct_rebuild）报同样的错时引用这两处，文字因此不会走样。
+MULTIPLE_RULES_TEXT='同一实际帧匹配多个重建规则，请收紧帧类型约束'
+UNKNOWN_FRAME_TEXT='已选报文缺真实DBC解码身份或长度异常'
 
 
 @dataclass(frozen=True)
@@ -133,59 +138,16 @@ def _facts(sample):
         _pack(sample.values),sample.layout,sample.known,sample.valid),sort_keys=True,allow_nan=False)
 
 
-class FrameRebuildRead:
-    """拥有输入、两份排序仓和有限DBC位域对象；只在完整准备后开放输出。"""
+class FrameRebuildCore:
+    """重建的计算部分：把一个报文身份的样本流变成生成帧与未生成说明；不关心样本从哪里来、结果存到哪里去。
 
-    def __init__(self,records,spec,interval,rules,budget,work_dir,*,backend='numpy',check_cancel=None,periods=None,integrity=True,trace=True):
-        """静态核配置并预约资源。参数: records、网格/范围、(rule,已加载Message)tuple、预算/新目录、后端/取消；periods为同次初始化已解析DBC周期。
-        返回: 可关闭重建owner。异常: 配置/预算/I/O错，清理失败附frame_rebuild_cleanup_owner。
-        """
-        if type(spec) is not FrameGridSpec or type(interval) is not Interval or backend not in ('reference','numpy'):
-            raise ValueError('报文重建需要网格、范围及明确后端')
-        if type(rules) is not tuple or len(rules)>4096 or any(type(p) is not tuple or len(p)!=2 or type(p[0]) is not FrameRebuildRule for p in rules):
-            raise ValueError('重建规则需要有限(rule,Message)tuple')
-        identities=[(r.channel,r.frame_id,r.is_extended,r.is_fd) for r,_ in rules]
-        if len(set(identities))!=len(identities):
-            raise ValueError('不能对同一报文身份声明两个重建规则')
-        self._budget=budget; self._held_cost=self._fixed_cost=self._group_cost=self._row_cost=0
-        self._closed=False; self.ready=False; self.reader=None; self.input_sort=self.output_sort=None
-        self.patchers=[]; self.pending_patcher=None; self.cursor=None
-        self.spec=spec; self.interval=interval; self.backend=backend; self.check_cancel=check_cancel
-        self._export_metadata=None
-        self.trace=trace
-        self.input_count=self.generated=self.passthrough=self.skipped=0
-        self.grid=0
-        self._periods=()
-        self._group_period=spec.period_ns
-        try:
-            _reserve_owned_ram(self,2*1048576+_metadata_bytes(tuple(rule for rule,_ in rules))*16,'_fixed_cost')
-            self.reader=iter(records)
-            if spec.period_ns is None:
-                from ..legacy.dbc_cycles import cycle_time_ns
-                self._periods=(tuple(cycle_time_ns(message.cycle_time) for _,message in rules) if periods is None else periods)
-                if type(self._periods) is not tuple or len(self._periods)!=len(rules) or any(type(p) is not int or not 0<p<(1<<63) for p in self._periods):
-                    raise ValueError('DBC逐报文周期与已选规则不符')
-            elif periods is not None:
-                raise ValueError('固定网格不能再附DBC周期')
-            root=Path(work_dir)
-            root.mkdir(parents=True,exist_ok=False)
-            self.input_sort=FrameSort(root/'groups',budget,check_cancel=check_cancel,integrity=integrity)
-            self.output_sort=FrameSort(root/'timeline',budget,check_cancel=check_cancel,integrity=integrity)
-            for rule,message in rules:
-                try:
-                    self.pending_patcher=DBCFramePatch(rule,message,budget)
-                except BaseException as error:
-                    self.pending_patcher=getattr(error,'frame_patch_cleanup_owner',None)
-                    raise
-                self.patchers.append(self.pending_patcher); self.pending_patcher=None
-        except BaseException as error:
-            # 构造失败也接管尚未赋值成功的真实排序对象。
-            if self.input_sort is None:
-                self.input_sort=getattr(error,'frame_sort_cleanup_owner',None)
-            elif self.output_sort is None:
-                self.output_sort=getattr(error,'frame_sort_cleanup_owner',None)
-            _cleanup_owner(self,error,'frame_rebuild_cleanup_owner','报文重建构造')
-            raise
+    两个使用者共用同一段计算，生成帧因此相同：FrameRebuildRead从逐帧暂存取样本、把结果写进按时间排序的暂存；
+    results.direct_rebuild.DirectRebuild（直接导出，FIX-EXPORT-02）从按列收集的帧取样本、把生成帧收进数组。
+    子类须提供这些属性：spec（FrameGridSpec）、interval（Interval）、backend、check_cancel、trace、_include_end、
+    patchers（DBCFramePatch列表，下标即规则序号）、_periods（各规则的DBC周期，固定网格时为空）、_closed、
+    input_count、generated、passthrough、skipped四个计数，以及grid、_group_period两个分组内的工作变量；
+    并实现_output(item, identity)接收每一个结果。
+    """
 
     def _cancel(self):
         """检查已关闭及用户取消。参数: 无。返回: None。异常: 关闭/取消。
@@ -196,93 +158,10 @@ class FrameRebuildRead:
             self.check_cancel()
 
     def _output(self,item,identity=()):
-        """保存真实/生成/未生成结果到时间排序。参数: item和有限身份。返回: None。异常: 排序/配额错。
+        """接收一个结果：原样保留的帧、生成帧或未生成说明。参数: item为ExportCANFrame或SkippedCANFrame；identity为报文身份。
+        返回: None。异常: 子类没有实现时NotImplementedError。
         """
-        if type(item) is SkippedCANFrame:
-            packet={'skip':True,'time_ns':item.time_ns,'reason':item.reason,'details':item.details}
-            key=(item.time_ns,2,0,str(identity)); self.skipped+=1
-        else:
-            packet={'skip':False,'record':_frame_packet(item)}
-            key=(item.time_ns,int(item.frame_origin=='generated'),item.sequence,str(identity))
-            if item.frame_origin=='generated':
-                self.generated+=1
-            else:
-                self.passthrough+=1
-        self.output_sort.append(key,packet)
-
-    def prepare(self):
-        """单次消费同次样本，按身份重建并封口时间序列。参数: 无。返回: self。异常: 输入/解码事实/排序/预算/取消。
-        """
-        self._cancel()
-        if self.ready:
-            return self
-        try:
-            last=sequence=None
-            for sample in self.reader:
-                self._cancel()
-                if type(sample) is not FrameSample:
-                    raise TypeError('报文重建需要同次FrameSample流')
-                record=sample.record
-                _reserve_owned_ram(self,1048576+_metadata_bytes((sample.values,sample.layout,record.provenance))*32,'_row_cost')
-                try:
-                    if last is not None and (record.time_ns<last or record.sequence<=sequence):
-                        raise ValueError('原帧时间或原序回退，不能借离线排序掩盖输入错误')
-                    last=record.time_ns; sequence=record.sequence; self.input_count+=1
-                    if not self.interval.start_ns<=record.time_ns<self.interval.end_ns:
-                        continue
-                    frame=record.frame
-                    if frame.is_rx is None:
-                        raise ValueError('原始报文重建需要收发方向is_rx')
-                    matched=[i for i,p in enumerate(self.patchers) if p.rule.matches(frame)]
-                    if len(matched)>1:
-                        raise ValueError('同一实际帧匹配多个重建规则，请收紧帧类型约束')
-                    rule_index=matched[0] if matched else None
-                    rebuild=not(frame.is_error_frame or frame.is_remote_frame) and (
-                        rule_index is not None or not sample.known and self.spec.unknown_policy=='nearest')
-                    if not rebuild:
-                        self._output(record); continue
-                    if rule_index is not None and (not sample.known or frame.dlc!=len(frame.data)
-                            or len(frame.data)!=self.patchers[rule_index].message.length):
-                        raise ValueError('已选报文缺真实DBC解码身份或长度异常')
-                    if rule_index is not None:
-                        self.patchers[rule_index].accept_frame(frame)
-                    # 收发方向/实际帧型/通道分组，布局切换留在组内作为明确禁止跨越的边界。
-                    identity=(rule_index if rule_index is not None else -1,json.dumps(frame.channel),frame.arbitration_id,
-                        int(frame.is_extended_id),int(frame.is_fd),int(frame.is_rx))
-                    self.input_sort.append(identity+(record.time_ns,record.sequence),_sample_packet(sample))
-                finally:
-                    _release_owned_ram(self,self._row_cost,'_row_cost')
-            self._close_input(); self.input_sort.seal()
-            for identity,rows in groupby(self.input_sort.rows(),key=lambda row:row[0][:-2]):
-                patcher=self.patchers[identity[0]] if identity[0]>=0 else None
-                size=0 if patcher is None else len(patcher.rule.continuous)
-                _reserve_owned_ram(self,8*1048576+size*16384,'_group_cost')
-                try:
-                    self._group((_restore_sample(row[2]) for row in rows),patcher,identity)
-                finally:
-                    _release_owned_ram(self,self._group_cost,'_group_cost')
-            self.output_sort.seal()
-            self._export_metadata={'period_ns':self.spec.period_ns,'origin_ns':self.spec.origin_ns,
-                'max_gap_ns':self.spec.max_gap_ns,'unknown_policy':self.spec.unknown_policy,
-                'max_distance_ns':self.spec.max_distance_ns,'backend':self.backend,
-                'quantization':'nearest_even-v1','quantization_input':'decimal_endpoints_integer_time',
-                'range_ns':(self.interval.start_ns,self.interval.end_ns),'input_frames':self.input_count,
-                'generated':self.generated,'passthrough':self.passthrough,'skipped':self.skipped,
-                'checksum_recomputed':False,'rules':tuple({'channel':p.rule.channel,'frame_id':p.rule.frame_id,
-                    **({} if p.rule.is_extended is None else {'is_extended':p.rule.is_extended}),
-                    **({} if p.rule.is_fd is None else {'is_fd':p.rule.is_fd}),
-                    'continuous':p.rule.continuous,'protected':p.rule.protected,
-                    'same_time_policy':p.rule.same_time_policy,
-                    **({'period_ns':self._periods[i]} if self.spec.period_ns is None else {})}
-                    for i,p in enumerate(self.patchers))}
-            if self.spec.period_ns is None:
-                del self._export_metadata['period_ns']
-                self._export_metadata['period_mode']='dbc'
-            self.ready=True
-            return self
-        except BaseException as error:
-            _cleanup_owner(self,error,'frame_rebuild_cleanup_owner','报文重建')
-            raise
+        raise NotImplementedError
 
     def _group(self,samples,patcher,identity):
         """保相邻两个同刻组并处理全部网格。参数: 单身份样本流、patcher或None、identity。返回: None。异常: 原重建错。
@@ -329,7 +208,8 @@ class FrameRebuildRead:
             return 'inactive_layout'
         for sample in (left,right):
             values=dict(sample.values)
-            if any(type(values.get(n)) not in (int,float) or not isfinite(values[n]) for n in names):
+            # 落在DBC取值表无效码上的端点同样不能参与插值（BUG-RESAMPLE-001）。
+            if any(type(values.get(n)) not in (int,float) or not isfinite(values[n]) or patcher.invalid(n,values[n]) for n in names):
                 return 'invalid_neighbor'
         if right.record.time_ns-left.record.time_ns>self.spec.max_gap_ns:
             return 'gap_too_large'
@@ -350,7 +230,11 @@ class FrameRebuildRead:
             a=dict(left.values); b=dict(right.values)
             ratio=Fraction(time_ns-left.record.time_ns,right.record.time_ns-left.record.time_ns)
             exact={name:Fraction(str(a[name]))+(Fraction(str(b[name]))-Fraction(str(a[name])))*ratio for name in values}
-            frame,quantization=patcher.patch(frame,values,base.layout,exact_values=exact,trace=self.trace)
+            try:
+                frame,quantization=patcher.patch(frame,values,base.layout,exact_values=exact,trace=self.trace)
+            except InvalidCodeResult:
+                # 两端都有效而插值结果量化到无效码上：这一点不生成，不写出一帧无效值。
+                self._skip(time_ns,'invalid_result',identity); return
         output_ns=checked_add_ns(base.record.output_time_ns,time_ns-base.record.time_ns)
         provenance=()
         if self.trace:
@@ -408,11 +292,171 @@ class FrameRebuildRead:
                 self._skip(self.grid,'same_time_conflict',identity)
             else:
                 names=patcher.selected(right.layout); values=dict(right.values)
-                if not right.valid or not names or any(type(values.get(n)) not in (int,float) or not isfinite(values[n]) for n in names):
+                if not right.valid or not names or any(type(values.get(n)) not in (int,float) or not isfinite(values[n])
+                        or patcher.invalid(n,values[n]) for n in names):
                     self._skip(self.grid,'invalid_update',identity)
                 else:
                     self._emit(self.grid,right,right,right,patcher,None,identity,'observed')
             self.grid+=self._group_period
+
+    def _reconstruction_metadata(self):
+        """汇总本次重建写进导出清单的事实。参数: 无。返回: dict（网格、范围、计数与各规则）。异常: 无。
+        """
+        metadata={'period_ns':self.spec.period_ns,'origin_ns':self.spec.origin_ns,
+            'max_gap_ns':self.spec.max_gap_ns,'unknown_policy':self.spec.unknown_policy,
+            'max_distance_ns':self.spec.max_distance_ns,'backend':self.backend,
+            'quantization':'nearest_even-v1','quantization_input':'decimal_endpoints_integer_time',
+            'range_ns':(self.interval.start_ns,self.interval.end_ns),'input_frames':self.input_count,
+            'generated':self.generated,'passthrough':self.passthrough,'skipped':self.skipped,
+            'checksum_recomputed':False,'rules':tuple({'channel':p.rule.channel,'frame_id':p.rule.frame_id,
+                **({} if p.rule.is_extended is None else {'is_extended':p.rule.is_extended}),
+                **({} if p.rule.is_fd is None else {'is_fd':p.rule.is_fd}),
+                'continuous':p.rule.continuous,'protected':p.rule.protected,
+                'same_time_policy':p.rule.same_time_policy,
+                **({'period_ns':self._periods[i]} if self.spec.period_ns is None else {})}
+                for i,p in enumerate(self.patchers))}
+        if self.spec.period_ns is None:
+            del metadata['period_ns']
+            metadata['period_mode']='dbc'
+        return metadata
+
+
+class FrameRebuildRead(FrameRebuildCore):
+    """拥有输入、两份排序仓和有限DBC位域对象；只在完整准备后开放输出。计算部分见FrameRebuildCore。"""
+
+    def __init__(self,records,spec,interval,rules,budget,work_dir,*,backend='numpy',check_cancel=None,periods=None,integrity=True,trace=True,include_end=False):
+        """静态核配置并预约资源。参数: records、网格/范围、(rule,已加载Message)tuple、预算/新目录、后端/取消；periods为同次初始化已解析DBC周期；
+        include_end为True时（整会话导出写到最后一条记录为止），恰在范围终点的报文若是原样保留的就照常写出，网格点的范围不变（BUG-RESAMPLE-003）。
+        返回: 可关闭重建owner。异常: 配置/预算/I/O错，清理失败附frame_rebuild_cleanup_owner。
+        """
+        if type(spec) is not FrameGridSpec or type(interval) is not Interval or backend not in ('reference','numpy'):
+            raise ValueError('报文重建需要网格、范围及明确后端')
+        if type(rules) is not tuple or len(rules)>4096 or any(type(p) is not tuple or len(p)!=2 or type(p[0]) is not FrameRebuildRule for p in rules):
+            raise ValueError('重建规则需要有限(rule,Message)tuple')
+        identities=[(r.channel,r.frame_id,r.is_extended,r.is_fd) for r,_ in rules]
+        if len(set(identities))!=len(identities):
+            raise ValueError('不能对同一报文身份声明两个重建规则')
+        self._budget=budget; self._held_cost=self._fixed_cost=self._group_cost=self._row_cost=0
+        self._closed=False; self.ready=False; self.reader=None; self.input_sort=self.output_sort=None
+        self.patchers=[]; self.pending_patcher=None; self.cursor=None
+        self.spec=spec; self.interval=interval; self.backend=backend; self.check_cancel=check_cancel
+        self._export_metadata=None
+        self.trace=trace
+        if type(include_end) is not bool: raise TypeError('include_end需要bool')
+        self._include_end=include_end
+        self.input_count=self.generated=self.passthrough=self.skipped=0
+        self.grid=0
+        self._periods=()
+        self._group_period=spec.period_ns
+        try:
+            _reserve_owned_ram(self,2*1048576+_metadata_bytes(tuple(rule for rule,_ in rules))*16,'_fixed_cost')
+            self.reader=iter(records)
+            if spec.period_ns is None:
+                from ..legacy.dbc_cycles import cycle_time_ns
+                self._periods=(tuple(cycle_time_ns(message.cycle_time) for _,message in rules) if periods is None else periods)
+                if type(self._periods) is not tuple or len(self._periods)!=len(rules) or any(type(p) is not int or not 0<p<(1<<63) for p in self._periods):
+                    raise ValueError('DBC逐报文周期与已选规则不符')
+            elif periods is not None:
+                raise ValueError('固定网格不能再附DBC周期')
+            root=Path(work_dir)
+            root.mkdir(parents=True,exist_ok=False)
+            self.input_sort=FrameSort(root/'groups',budget,check_cancel=check_cancel,integrity=integrity)
+            self.output_sort=FrameSort(root/'timeline',budget,check_cancel=check_cancel,integrity=integrity)
+            for rule,message in rules:
+                try:
+                    self.pending_patcher=DBCFramePatch(rule,message,budget)
+                except BaseException as error:
+                    self.pending_patcher=getattr(error,'frame_patch_cleanup_owner',None)
+                    raise
+                self.patchers.append(self.pending_patcher); self.pending_patcher=None
+        except BaseException as error:
+            # 构造失败也接管尚未赋值成功的真实排序对象。
+            if self.input_sort is None:
+                self.input_sort=getattr(error,'frame_sort_cleanup_owner',None)
+            elif self.output_sort is None:
+                self.output_sort=getattr(error,'frame_sort_cleanup_owner',None)
+            _cleanup_owner(self,error,'frame_rebuild_cleanup_owner','报文重建构造')
+            raise
+
+    def _output(self,item,identity=()):
+        """保存真实/生成/未生成结果到时间排序。参数: item和有限身份。返回: None。异常: 排序/配额错。
+        """
+        if type(item) is SkippedCANFrame:
+            packet={'skip':True,'time_ns':item.time_ns,'reason':item.reason,'details':item.details}
+            key=(item.time_ns,2,0,str(identity)); self.skipped+=1
+        else:
+            packet={'skip':False,'record':_frame_packet(item)}
+            key=(item.time_ns,int(item.frame_origin=='generated'),item.sequence,str(identity))
+            if item.frame_origin=='generated':
+                self.generated+=1
+            else:
+                self.passthrough+=1
+        self.output_sort.append(key,packet)
+
+    def prepare(self):
+        """单次消费同次样本，按身份重建并封口时间序列。参数: 无。返回: self。异常: 输入/解码事实/排序/预算/取消。
+        """
+        self._cancel()
+        if self.ready:
+            return self
+        try:
+            last=sequence=None
+            for sample in self.reader:
+                self._cancel()
+                if type(sample) is not FrameSample:
+                    raise TypeError('报文重建需要同次FrameSample流')
+                record=sample.record
+                _reserve_owned_ram(self,1048576+_metadata_bytes((sample.values,sample.layout,record.provenance))*32,'_row_cost')
+                try:
+                    if last is not None and (record.time_ns<last or record.sequence<=sequence):
+                        raise ValueError('原帧时间或原序回退，不能借离线排序掩盖输入错误')
+                    last=record.time_ns; sequence=record.sequence
+                    at_end=self._include_end and record.time_ns==self.interval.end_ns
+                    if not self.interval.start_ns<=record.time_ns<self.interval.end_ns and not at_end:
+                        continue
+                    # 清单里的输入帧数只数导出范围内的帧（FIX-EXPORT-02）：直接导出按范围读时读不到范围以外的帧，两条路径用同一口径。
+                    self.input_count+=1
+                    frame=record.frame
+                    if frame.is_rx is None:
+                        raise ValueError('原始报文重建需要收发方向is_rx')
+                    matched=[i for i,p in enumerate(self.patchers) if p.rule.matches(frame)]
+                    if len(matched)>1:
+                        raise ValueError(MULTIPLE_RULES_TEXT)
+                    rule_index=matched[0] if matched else None
+                    rebuild=not(frame.is_error_frame or frame.is_remote_frame) and (
+                        rule_index is not None or not sample.known and self.spec.unknown_policy=='nearest')
+                    if not rebuild:
+                        self._output(record); continue
+                    # 恰在终点的报文若要重建：网格不含终点，没有网格帧可生成；它也不再作为插值端点，与此前相同。
+                    if at_end:
+                        continue
+                    if rule_index is not None and (not sample.known or frame.dlc!=len(frame.data)
+                            or len(frame.data)!=self.patchers[rule_index].message.length):
+                        raise ValueError(UNKNOWN_FRAME_TEXT)
+                    if rule_index is not None:
+                        self.patchers[rule_index].accept_frame(frame)
+                    # 收发方向/实际帧型/通道分组，布局切换留在组内作为明确禁止跨越的边界。
+                    identity=(rule_index if rule_index is not None else -1,json.dumps(frame.channel),frame.arbitration_id,
+                        int(frame.is_extended_id),int(frame.is_fd),int(frame.is_rx))
+                    self.input_sort.append(identity+(record.time_ns,record.sequence),_sample_packet(sample))
+                finally:
+                    _release_owned_ram(self,self._row_cost,'_row_cost')
+            self._close_input(); self.input_sort.seal()
+            for identity,rows in groupby(self.input_sort.rows(),key=lambda row:row[0][:-2]):
+                patcher=self.patchers[identity[0]] if identity[0]>=0 else None
+                size=0 if patcher is None else len(patcher.rule.continuous)
+                _reserve_owned_ram(self,8*1048576+size*16384,'_group_cost')
+                try:
+                    self._group((_restore_sample(row[2]) for row in rows),patcher,identity)
+                finally:
+                    _release_owned_ram(self,self._group_cost,'_group_cost')
+            self.output_sort.seal()
+            self._export_metadata=self._reconstruction_metadata()
+            self.ready=True
+            return self
+        except BaseException as error:
+            _cleanup_owner(self,error,'frame_rebuild_cleanup_owner','报文重建')
+            raise
 
     def __iter__(self):
         """准备完成后开放一个时间游标。参数: 无。返回: self。异常: 准备或重复游标错。

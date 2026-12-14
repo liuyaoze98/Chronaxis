@@ -20,7 +20,7 @@ calculations:                      # 列出希望获得的统计或积分结果�
     expr: voltage                  # 指定参与计算的数值或信号表达式；引用前面已定义的信号
 outputs:                           # 选择额外导出的数据及格式；默认结果表由运行入口提供
   can_frames:                      # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
-    format: asc                    # 选择输出报文文件格式；asc为文本，blf为二进制
+    format: asc                    # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
     resampling:                    # 设置重建CAN帧网格；根据DBC重写选定信号，其他位取基础帧
       max_gap: 2s                  # 限制重建帧使用的记录间隔；超过上限不伪造连续数据
       messages:                    # 逐报文列出要重建的连续信号和保留字段

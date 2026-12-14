@@ -368,7 +368,8 @@ class RequestedDecodeRuntimeTests(unittest.TestCase):
                 self.assertTrue(all(facts['ordinary']))
                 source=facts['completed'][0]
                 self.assertEqual((source.time_scope,source.row_count),('source',6))
-                self.assertEqual(source.retained_record_count,6 if index==2 else 5)
+                # 带原帧导出（第3例）时导出走直接导出，分析读取与不带导出时相同，不为导出保留全部记录（FIX-EXPORT-03/A2，开着诊断也是）。
+                self.assertEqual(source.retained_record_count,5)
                 self.assertEqual(source.full_check_count,0)
                 self.assertEqual(plan.raw_config['sources'][0]['reader']['decode_scope'],'all')
 

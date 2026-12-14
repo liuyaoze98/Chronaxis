@@ -27,6 +27,8 @@ class ArtifactExportStore:
         self._budget=budget; self.path=Path(path); self.session_id=session_id; self.device_label=device_label
         self._held_cost=self._fixed_cost=0; self._sort=None; self._input=self._output=self._index=self._cursor=None
         self.count=0; self.state='building'; self._closed=False
+        # 已预留、尚未登记的导出序号：目录稍后才写出的导出（直接导出在读取结束后一趟写出）先占住序号，保持编号与请求先后一致。
+        self._reserved=set()
         try:
             require_text(device_label, 'device_label')
             _reserve_owned_ram(self,524288,'_fixed_cost')
@@ -56,6 +58,15 @@ class ArtifactExportStore:
         if self._closed or self.state!='building':
             raise ResultClosedError('导出索引不能新增')
         return self.path/f'export-{self.count:08d}'
+
+    def reserve(self):
+        """为稍后才写出的一份导出预留序号与目录位置。参数: 无。返回: (序号, 尚不存在的目录Path)。异常: 非building。
+
+        预留的序号必须在seal()之前用append(..., index=序号)登记；其间其他导出照常取得后面的序号。
+        """
+        path=self.next_path(); index=self.count
+        self._reserved.add(index); self.count+=1
+        return index,path
 
     def _close_slot(self,slot):
         """真实close成功后撤槽。参数: slot责任名。返回: None。异常: 原close错，保槽重试。
@@ -113,10 +124,17 @@ class ArtifactExportStore:
             # 文件槽仍由本对象的可重试关闭负责；这里只清异常帧内的当前复制块。
             block = None
 
-    def append(self,export_type,scope,interval,*,segment_id=None,completed_files=None):
-        """登记刚生成目录中有限文件的实际身份。参数: 类型/范围/区间/片段ID。返回: None。异常: 文件/索引错。
+    def append(self,export_type,scope,interval,*,segment_id=None,completed_files=None,index=None):
+        """登记刚生成目录中有限文件的实际身份。参数: 类型/范围/区间/片段ID；index为reserve()预留的序号，省略时取下一个序号。
+        返回: None。异常: 文件/索引错；index不是已预留的序号为ValueError。
         """
-        path=self.next_path(); files=[]
+        if index is None:
+            path=self.next_path(); number=self.count
+        else:
+            self.next_path()
+            if type(index) is not int or index not in self._reserved: raise ValueError('导出序号未预留')
+            path=self.path/f'export-{index:08d}'; number=index
+        files=[]
         # 内部writer交出的有限事实避免登记时再次扫描；旧调用未交事实则按原开关读取。
         supplied=None if completed_files is None else {item['name']:item for item in completed_files}
         if supplied is not None and len(supplied)>16: raise ValueError('导出文件事实超过上限')
@@ -141,17 +159,20 @@ class ArtifactExportStore:
             if supplied: raise ResultFormatError('writer登记的文件缺失')
             if not any(f['name']=='manifest.json' for f in files):
                 raise ValueError('导出缺完成清单')
-            self._sort.append((self.count,),dict(index=self.count,export_type=export_type,scope=scope,segment_id=segment_id,
+            self._sort.append((number,),dict(index=number,export_type=export_type,scope=scope,segment_id=segment_id,
                 interval=None if interval is None else [interval.start_ns,interval.end_ns],
                 directory=path.name,files=sorted(files,key=lambda f:f['name']),device_label=self.device_label))
-            self.count+=1
+            if index is None: self.count+=1
+            else: self._reserved.discard(index)
         except BaseException as error:
             self.state='failed'; error.artifact_export_store_cleanup_owner=self; raise
 
     def seal(self):
         """封口目录索引后才允许移交。参数: 无。返回: None。异常: 状态/排序IO错。
         """
-        self.next_path(); self._sort.seal(); self.state='sealed'
+        self.next_path()
+        if self._reserved: raise ResultClosedError('有预留的导出序号尚未登记')
+        self._sort.seal(); self.state='sealed'
 
     def copy_to(self,destination):
         """逐目录复制到新发布位置，按请求在同次读取核摘要。参数: 新结果根。返回: exports.jsonl路径。异常: IO/完整性错。
@@ -164,7 +185,7 @@ class ArtifactExportStore:
         self.index_info=None
         try:
             self._index=index.open('xb',buffering=0)
-            self._cursor=self._sort._read(self._sort.path/f'{self._sort.level}-0.jsonl')
+            self._cursor=self._sort.replay()
             count=0
             for key,sequence,record in self._cursor:
                 if key!=[count] and key!=(count,):

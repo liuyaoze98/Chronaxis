@@ -26,6 +26,8 @@ outputs:         # Additional result files to publish
     format: asc  # Text CAN log; use blf for binary BLF output.
 ```
 
+Exporting original frames does not decode them again: after the analysis has finished reading, the program takes the frames in the requested range straight from the source files and writes them. See [Direct export and frame-by-frame export](#export-path).
+
 <a id="扩展设置"></a>
 ### Add a reconstructed frame grid
 
@@ -48,7 +50,7 @@ These fields are relative to `outputs.can_frames`:
 | Field | Type | Required | Default | Choices and effect |
 |---|---|---|---|---|
 | `source` | String | With multiple CAN sources | The sole CAN source | Source name from `sources[].name`, using `asc_or_blf`, `can_blf`, `can_asc`, or `raw_can_csv`, e.g. `"bus"`. |
-| `format` | String | Yes | None | `"asc"` for text CAN logs or `"blf"` for binary BLF. Choose according to the receiving tool. |
+| `format` | String | Yes | None | `"asc"` for text CAN logs, `"blf"` for binary BLF, or `"csv"` for a table with one frame per line (layout and limits in [Export as CSV](#csv-format)). Choose according to the receiving tool. |
 | `scope` | String or object | No | `session` | Whole session, `{window: context}`, or `{windows: all}`. Window names come from `windows[].name`; see [Export scope](exports.md#export-scope). |
 | `resampling` | Object or `null` | No | `null` | Omitted/`null` retains original frames. An object enables regular reconstructed frames using the rules below. |
 | `output_offset` | Time string | No | `"0s"` | Adds a fixed positive or negative shift to all written frame times, without changing analysis time. The source-alignment `sources[].time.offset` is not applied to exports. For example, if undated records count from 0 and the test actually started at 08:00, write `"28800s"`; do not use it to add a timezone to times that already carry a date. |
@@ -68,7 +70,7 @@ These fields are relative to `outputs.can_frames.resampling`:
 | `start` | Time string | No | `"0s"` | Shared reference origin for the CAN grids. Alignment works like the signal grid but is configured separately. |
 | `max_gap` | Duration string | Yes | None | Positive maximum actual gap between frames used to interpolate the selected continuous fields. Choose according to acceptable missing-data duration. |
 | `messages` | Object list | Yes | None | Up to 4096 message rules, each identifying a message and fields that may change. Message identities must be distinct. An empty list is allowed only with `unknown_policy: nearest`. |
-| `unknown_policy` | String | No | `"passthrough"` | `"passthrough"` preserves unlisted messages unchanged at original times. `"nearest"` selects the nearest entire original frame at each grid point without interpolating its fields. |
+| `unknown_policy` | String | No | `"passthrough"` | Controls how unknown messages are output. Unknown messages are those the DBC does not define, and those on a channel other than the DBC channel. `"passthrough"` preserves them unchanged at original times. `"nearest"` selects the nearest entire original frame at each grid point without interpolating its fields. Messages that the DBC defines but `messages` does not list are preserved unchanged at original times under either value. |
 | `max_distance` | Duration string | With `nearest` | Unset | Nonnegative maximum distance between a nearest-frame candidate and the grid point. `0` requires an exact-time frame. `passthrough` does not use it; `nearest` has no default distance. |
 
 A mapped period accepts only `period: {mode: dbc}`. It reads each listed message's own period and does not accept the signal CSV `driver` option. A missing or invalid DBC period fails initialization; it does not silently fall back to a fixed value.
@@ -100,6 +102,19 @@ For a target at 100 ms with original frames at 80 and 120 ms, the 80 ms frame is
 
 Boolean, enum, and multiplexor-selector fields cannot be continuous. Interpolation is also unavailable when endpoints use different multiplexing branches, reliable records are missing, or the gap exceeds `max_gap`.
 
+When the DBC gives a signal a value table (`VAL_`), what matters is what the table contains:
+
+- A table that only marks invalid codes and numeric ranges leaves the signal numeric, so it can be listed in `continuous`. For example, a battery-voltage table may read `0 "0~"`, `8000 "800"`, `8001 "Reserved~"`, `16382 "Reserved"`, `16383 "Invalid"`.
+- A table with state names (such as `Normal` or `Level 1 Fault`) or stepped values with units (such as `10%`) makes the signal an enum, which cannot be listed in `continuous`. The error message names the labels concerned.
+
+Codes that the value table marks as invalid take no part in interpolation. They are recognised the same way as when the analysis [identifies invalid DBC codes](signals.md#signal-dbc-invalid). In the example above, voltage codes 8001 to 16383 are invalid:
+
+- If either of two neighbouring frames carries an invalid code, no frame is generated at the grid points between them.
+- If a frame carrying an invalid code falls exactly on a grid point, that point is not output either.
+- If both neighbours are valid but the interpolated value lands exactly on an invalid code, that point is not generated.
+
+All of these points are counted in `skipped_grid_points` in the manifest.
+
 Integer DBC fields use `nearest_even-v1`: an exact half-step rounds to the even integer, so 2.5 becomes 2 and 3.5 becomes 4. Out-of-range raw codes are rejected, not clipped. Checksums are retained, not recalculated, so **reconstructed frames are not guaranteed safe to replay to a physical device**. The manifest records observed/estimated counts and reasons for skipped frames.
 
 If one automatic rule matches two actual frame types, it asks you to specify the relevant type option. It does not turn a standard frame into an extended frame, or classic CAN into FD because the DBC says FD. Message names come from the loaded DBC; do not supply `message`.
@@ -123,9 +138,10 @@ For example, if the original ASC date line is `date Fri Oct 23 02:05:40.123 pm 2
 
 `sources[].time.offset` only aligns sources for analysis and is not applied to exports: even with `offset: 5s` on the source, the example above still exports 0.5 seconds. To shift written times as a whole, use `output_offset`. ASC date lines and BLF headers are both local times without a timezone, so converting between them needs no timezone. Write `timezone` only to convert into another zone, and only when the source declares an absolute `time.timezone`.
 
+<a id="asc-format"></a>
 ### ASC output format
 
-ASC is written according to Vector's *ASC Logging Format Specification* v1.4.6:
+The ASC header, trigger block and footer follow Vector's *ASC Logging Format Specification* v1.4.6. The two frame lines in the middle of this example are generated by the program; frame lines are written this way when the source is BLF or when resampled frames are exported:
 
 ```text
 date Fri Oct 23 02:05:40.123 pm 2026
@@ -142,10 +158,56 @@ End TriggerBlock
 - Line times use six decimals when exact to the microsecond, otherwise nine, so no precision is lost. Lines end with CR+LF.
 - Internal events, `Start of measurement`, and a `// version` line claiming a CANoe version are not written.
 - For a source without dates only the `base` and internal-events lines are written, with no date line or trigger block, because the specification requires a date on a trigger block.
+- Generated frame lines use one space between fields and lowercase hexadecimal.
+
+### Original lines are kept when the source is ASC
+
+When the source is ASC and the export is ASC too, frame lines are not regenerated: the program copies each line from the original file and changes only the time at the start of the line. Column widths, spaces and anything appended to the line (for example the `Length = … BitCount = … ID = …` that CANoe writes) are kept, so the export can be compared with the original line by line. The header, trigger block and footer still follow the rules in the previous section.
+
+For example, take two volumes of one recording, part1.asc and part2.asc. Each restarts its line times from its own date line, and the two date lines are 10 seconds apart. part2.asc contains:
+
+```text
+date Fri Oct 23 02:05:50.123 pm 2026
+base hex  timestamps absolute
+internal events logged
+Begin Triggerblock Fri Oct 23 02:05:50.123 pm 2026
+   0.000000 Start of measurement
+   0.500000 1  100             Rx   d 2 01 07  Length = 244000 BitCount = 64 ID = 256
+   1.250000 1  100             Rx   d 2 02 08  Length = 244000 BitCount = 64 ID = 256
+End TriggerBlock
+```
+
+Exporting both volumes together gives the file below. The first two frame lines come from part1.asc and the last two from part2.asc:
+
+```text
+date Fri Oct 23 02:05:40.123 pm 2026
+base hex  timestamps absolute
+no internal events logged
+Begin Triggerblock Fri Oct 23 02:05:40.123 pm 2026
+   0.500000 1  100             Rx   d 2 01 05  Length = 244000 BitCount = 64 ID = 256
+   1.250000 1  100             Rx   d 2 03 06  Length = 244000 BitCount = 64 ID = 256
+  10.500000 1  100             Rx   d 2 01 07  Length = 244000 BitCount = 64 ID = 256
+  11.250000 1  100             Rx   d 2 02 08  Length = 244000 BitCount = 64 ID = 256
+End TriggerBlock
+```
+
+- The two lines from part1.asc are identical to the original file.
+- In the two lines from part2.asc only the time changed: 0.5 and 1.25 seconds plus the 10 seconds between the two date lines become 10.5 and 11.25 seconds. The new time is right-aligned in the place of the old one, so the following columns do not move; the line is widened at its start only when the new time does not fit.
+- Lines that are not frames, such as `Start of measurement`, are not written.
+- A line that does not end with CR+LF gets CR+LF; its other characters stay as they are.
+- When one source mixes ASC and BLF files, frames from ASC files keep their original lines and frames from BLF files are written in the generated format.
+- Original lines are kept only for ASC files that [direct export](#export-path) processes in batches. ASC files that direct export [reads record by record](#export-layouts), and every file under frame-by-frame export, have their frame lines written in the generated format.
 
 ### BLF header time
 
-The BLF header holds the original local date and time, the same convention as the ASC date line. The writer accepts float seconds only, so precision around 2026 is about 0.25 µs; reading BLF also goes through float seconds. The writer does not support dates before 1990.
+The BLF header holds the original local date and time, the same convention as the ASC date line. Dates before 1990 are not supported.
+
+The precision of frame times depends on [how the export is written](#export-path):
+
+- Direct export writes integer nanoseconds without going through float seconds. When the source is BLF too, each message object is copied from the original file with its type and content unchanged and only its time rewritten; when the source is ASC the program generates the objects.
+- Frame-by-frame export writes through the writer library's float seconds, so precision around 2026 is about 0.25 µs.
+
+When the analysis reads BLF, frame times still go through float seconds.
 
 ### Export data without dates as BLF
 
@@ -163,6 +225,8 @@ The written BLF header is 2026-10-23 08:00:00 local time. Use your actual captur
 
 If original times are already a time of day such as 14:05:40, do not add another 14 hours; add the known start time only when timestamps start at zero at experiment start. `capture_date` is not allowed when the source carries a date. If a BLF header is invalid (the reader gives times near 1970), write a per-file `start` for that file. Type and combination checks are documented in [FrameExportSpec](../reference/chronaxis.results.frame_exports.md#api-FrameExportSpec) (Chinese implementation reference).
 
+Relative times in raw CAN CSV carry no date. When such a source is exported as BLF without `capture_date`, `chronaxis validate` and the start of the run report that the source has no date and BLF export needs `capture_date`; the program does not wait until the files have been read.
+
 ### Several files and write order
 
 Files without dates are joined by per-file offsets: in `paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`, both files count from zero and are written as 0, 1, 100, and 101 seconds. Files with dates are each written by their own date.
@@ -171,7 +235,7 @@ If written times would go backwards, the export fails and no file is published; 
 
 ### Session exports include the last record
 
-With scope `session`, original frames are exported up to and including the last record; the frame of `joint.asc` at 3 seconds above is written. When an explicit `dataset.domain` ends no later than the last record, the range still includes its start and excludes its end. Window exports and resampling grids keep their ranges.
+With scope `session`, original frames are exported up to and including the last record; the frame of `joint.asc` at 3 seconds above is written. When an explicit `dataset.domain` ends no later than the last record, the range still includes its start and excludes its end. Window exports and resampling grids keep their ranges. A session export with `resampling` is also written up to the last record: frames kept unchanged at the final instant are written as usual, while grid points still exclude the end.
 
 ### Common errors
 
@@ -182,6 +246,145 @@ With scope `session`, original frames are exported up to and including the last 
 | Source declares no timezone; cannot convert | The export sets `timezone` but the source has no absolute timezone | Add `time_type: absolute` and `timezone` to the source `time`, or remove the export `timezone` |
 | Some files have dates and others do not | Files in one source differ | Write `start` for the undated files; if their line times are already calendar times, set `source_time_reference: epoch` |
 | Written time goes backwards | Per-file offsets, `start`, or file dates contradict the read order | Check each file's offset and date; use `start` where needed |
+
+<a id="csv-format"></a>
+## Export as CSV
+
+`format: csv` writes the frames as a table, one frame per line, in a file named `frames.csv`. BLF, ASC and raw CAN CSV sources can all be exported this way.
+
+Start from [dual-grid.yaml](../examples/dual-grid.yaml), find root `outputs`, and add or replace only its `can_frames` child. Keep other output settings and root fields; do not paste a second `outputs` key.
+
+```yaml
+outputs:         # Additional exports; default result tables are always written
+  can_frames:    # Original or reconstructed CAN frame export
+    format: csv  # One frame per line in a raw CAN CSV table
+```
+
+The file is GBK-encoded. The first line is the header and each following line is one frame. The header and cell texts are Chinese; the software has no English variant of this layout:
+
+```text
+序号,通道,传输方向,时间戳,ID,帧格式,帧类型,长度,数据,
+0,1,接收,03:59:06.000.0,0x000001ac,标准帧,数据帧,0x08,66 03 E9 57 7C 7D 18 26 ,
+1,2,发送,03:59:06.000.18,0x18daf110,扩展帧,数据帧,0x02,0A FF ,
+2,1,接收,03:59:08.250.0,0x00000321,标准帧,远程帧,0x04,,
+```
+
+| Column | Content |
+|---|---|
+| `序号` (sequence) | Starts at 0 and counts frames in the order written. |
+| `通道` (channel) | Channel number, starting at 1. |
+| `传输方向` (direction) | `接收` (received) or `发送` (sent). |
+| `时间戳` (timestamp) | The written time as hours:minutes:seconds.milliseconds.microseconds. Milliseconds always have three digits and microseconds are not zero-padded: `.000.18` is 0 ms plus 18 µs, that is 0.000018 s. It is the same instant that an ASC export expresses as the date line plus the time at the start of the line. When the source has no date it is elapsed time counted from `00:00:00`. |
+| `ID` | `0x` followed by the frame ID as 8 hexadecimal digits. |
+| `帧格式` (frame format) | `标准帧` (standard) or `扩展帧` (extended). |
+| `帧类型` (frame type) | `数据帧` (data frame) or `远程帧` (remote frame). |
+| `长度` (length) | `0x` followed by the DLC as 2 hexadecimal digits. A classic frame with DLC 9 to 15 still carries 8 data bytes. |
+| `数据` (data) | Two hexadecimal digits per byte, each followed by a space; a remote frame has no data. |
+
+Limits:
+
+- Only classic data frames and remote frames can be written. If the source holds error frames or CAN FD frames, the export stops with an error; it does not drop those frames and carry on. Export such data as `asc` or `blf`.
+- It cannot be combined with `resampling`.
+- CSV is written only by [direct export](#export-path). In the cases listed in that section's table, the program reports an error that states the reason and writes no file.
+- Times are exact to the microsecond; anything finer is dropped.
+- The timestamp carries no date. When a recording crosses midnight, the timestamp starts again from `00:00:00`.
+
+To read the file back with this project, declare the source as below; the fields are explained in [raw CSV](text-inputs.md). For a recording that crosses midnight, also add `rollover_min_drop: "43200s"` under `reader`.
+
+Start from your own new analysis file and add or replace root `sources` with this block. The file names are placeholders for your CSV and DBC; the block alone is not a complete task.
+
+```yaml
+sources:                           # Input sources
+  - path: frames.csv               # The exported table
+    source_type: raw_can_csv       # Raw CAN CSV
+    dbc_by_channel:                # DBC used for each CAN channel
+      '1': sample.dbc              # DBC for channel 1
+    time:                          # How times in the file are interpreted
+      time_type: relative          # Time of day without a date
+      unit: s                      # Required for clock formats
+    reader:                        # Parsing and column mapping
+      time_format: clock-ms-us-v1  # hours:minutes:seconds.milliseconds.microseconds
+      length_base: 16              # The length column is hexadecimal
+      channel_origin: 1            # Channels in the table start at 1
+      layout:                      # How each column maps to a frame field
+        encoding: gbk              # File encoding
+        fields:                    # Frame field to column name
+          timestamp: 时间戳
+          frame_id: ID
+          channel: 通道
+          is_rx: 传输方向
+          is_extended:
+            column: 帧格式
+            value_map:
+              标准帧: false
+              扩展帧: true
+          is_fd:
+            fixed: false
+          frame_kind: 帧类型
+          dlc_code: 长度
+          data: 数据
+```
+
+<a id="export-path"></a>
+## Direct export and frame-by-frame export
+
+The program has two ways of writing frames. It chooses between them automatically; the configuration neither needs nor accepts a setting for it. Both ways export the same frames with the same times. The order differs only in one minor case under resampling; see [How resampled frames are written](#export-resampling).
+
+**Direct export** is the default, for original frames and for resampling alike. After the analysis has finished reading, the program reads the source files once more, finds the frames inside the export range, rewrites their times and writes them in batches. Exporting many window segments still takes only this one extra pass. Raw CAN CSV sources work the same way: the program reads the frame fields of many lines at once and writes them in batches as ASC lines or BLF objects. The analysis reads and calculates exactly as it would without an export, so [parallel reading and parallel integration](continuous-files.md) remain available. Because the source files are read twice (three times with resampling), do not modify, move or overwrite them while the run is in progress.
+
+Direct export is also used while `diagnostics.integrity` or `diagnostics.trace` is on. The diagnostics on the analysis side are the same as they would be without a frame export; with `diagnostics.integrity`, the export index additionally records the SHA-256 of every frame file. In a configuration that only exports and analyses nothing, the analysis does not read the source files, so the run manifest holds no digest of the input content.
+
+**Frame-by-frame export** keeps every frame while the analysis reads, then writes the frames one at a time. It is much slower than direct export, and the gap grows with file size. ASC frame lines are always written in the [generated format](#asc-format) and original lines are not kept. Frame-by-frame export is used only in these cases:
+
+| Case | Reason |
+|---|---|
+| There are several sources, the exported source takes part in no calculation, and `dataset.domain` is not written | Without a written analysis range, the range is determined by the first and last times of the sources; the program keeps the original way of reading so that the time range seen by the analysis does not change. With `dataset.domain` written, direct export is used |
+| The raw CAN CSV layout gives no `is_extended`/`is_fd` and relies on the DBC to identify frame types | Direct export reads CSV without the DBC |
+| Another `Begin Triggerblock` appears partway through an ASC file and the line times restart from that block | Direct export requires all line times in a file to share one starting point |
+| `resampling` is configured and a named message fails to decode with the DBC, or the actual frame type does not match the DBC definition the rule refers to | Both cases are rare and are still handled by frame-by-frame export in the original way |
+| Not enough of `execution.memory_budget_bytes` is left | Direct export needs about 64 MiB of working memory; resampling also has to hold the frames taken out in the first pass, see [How resampled frames are written](#export-resampling) |
+
+The last four cases are discovered only after direct export has started reading. The program then deletes what it has written and reads the source again with frame-by-frame export; no action is needed from the user. `format: csv` has only the direct way of writing: in the cases in the table above it reports an error that states the reason; see [Export as CSV](#csv-format).
+
+<a id="export-layouts"></a>
+### Less common ASC and CSV layouts
+
+When direct export reads a file, common layouts are processed in batches; the layouts below are read record by record instead and then written in batches. The exported frames and times are the same as with batch processing. Reading record by record is much slower than batch processing, but still much faster than frame-by-frame export.
+
+- The ASC file is not `base hex  timestamps absolute`, for example `base dec` or `timestamps relative`.
+- `reader.version` is not the default `vector-asc-v1`.
+- Another `Begin Triggerblock` appears partway through the ASC file and the line times continue from the earlier ones.
+- The raw CAN CSV file contains double quotes, or its times are `iso8601` text.
+
+ASC frames read record by record are written in the [generated format](#asc-format) when exported to ASC; their original lines are not kept. When such a layout is met only partway through a file, the frames already processed in batches keep their original lines and the generated format starts from the point where the layout is met. An ASC file read record by record is always read in full and without extra processes: [reading only the part inside the export range](#export-range) and [reading ASC with several processes](#export-processes) do not apply to it.
+
+<a id="export-resampling"></a>
+### How resampled frames are written
+
+When `resampling` is configured, direct export reads the source files twice:
+
+1. The first pass takes out only the messages to rebuild and computes the new frame at every grid point. The messages to rebuild are those named in `messages`; when `unknown_policy` is `nearest`, they also include all unknown messages.
+2. The second pass writes the output: frames in range that need no rebuilding are written unchanged; the original frames of rebuilt messages are left out, and the new frames are inserted between the others by time.
+
+When an original frame and a new frame share the same time, the original frame is written first. The content of the new frames is the same as frame-by-frame export computes.
+
+BLF sources differ in one minor case. When the time of an original frame is exactly a grid time, direct export always writes the original frame first. Frame-by-frame export reads BLF times through float seconds, and after rounding the time may be less than 1 µs later than the grid time, in which case it writes the new frame first. Neither the times nor the content of the two frames are affected.
+
+The frames taken out in the first pass stay in memory until the new frames have been computed, and each takes about 60 bytes of the memory budget; the computed new frames stay until they are written, about 40 bytes each. With `unknown_policy: nearest` and many unknown messages this share is large: for example, 8 million unknown frames and 1.8 million new frames take about 500 MiB. When the budget is not enough, the program switches to frame-by-frame export, which gives the same result much more slowly; on a machine with enough memory you can raise [`execution.memory_budget_bytes`](execution.md).
+
+When the data of a named message is faulty, direct export reports the same error as frame-by-frame export and no longer reads the source again with frame-by-frame export. Examples are a frame length that differs from the DBC definition, or one frame that satisfies two `messages` rules.
+
+<a id="export-range"></a>
+### Reading only the part inside the export range
+
+Exports by window, and session exports with `dataset.domain` set, have a range bounded at both ends. ASC files are then read only near that range. Line times in an ASC file never decrease, so the program bisects the file by time to find the start of the range and reads up to its end; when several windows are far apart, the parts between them are skipped. The larger the file and the smaller the range, the more time is saved.
+
+The skipped parts are no longer checked line by line. In a configuration that only exports and performs no analysis, a malformed line or a backward time step in those parts is not reported. In a configuration with analysis, the analysis still reads the whole file and checks it as usual. BLF sources, raw CAN CSV sources and ASC files [read record by record](#export-layouts) are still read in full.
+
+<a id="export-processes"></a>
+### Reading ASC with several processes
+
+When [`execution.process_count`](execution.md) is greater than 1 and the ASC files of the source total at least 64 MiB, direct export starts that many extra processes (at most 4) to split the ASC text, which makes the export noticeably faster. The number of processes affects only speed; the exported files are byte-for-byte identical. Each process takes one to two hundred megabytes of additional memory, which is not counted against `execution.memory_budget_bytes`. With `process_count` at 1 (the default) no extra process is started.
 
 <a id="使用dbc周期的完整导出例"></a>
 ## Complete example using DBC periods

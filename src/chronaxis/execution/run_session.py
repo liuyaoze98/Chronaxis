@@ -267,8 +267,10 @@ class RunSession:
                         requirements=self._requirements, declaration_owner=self,
                         direct_integrals=self._automatic_backend)
         self._record_calculations.execute_into(self._spool)
-        if self._record_calculations._exports is not None:
-            self._record_calculations._exports.take_exports(self)
+        # 导出索引由其中一个导出对象所有：有信号导出或走原有原帧导出时是_exports，只有直接原帧导出时是_direct_exports。
+        for exports in (self._record_calculations._exports, self._record_calculations._direct_exports):
+            if exports is not None:
+                exports.take_exports(self)
         diagnostic_inputs=(() if self._record_calculations._diagnostics is None else
             self._record_calculations._diagnostics.summaries(self._record_calculations._cursors))
         frame_notices = tuple((cursor.source_name, notice) for cursor in self._record_calculations._cursors

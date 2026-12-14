@@ -40,6 +40,8 @@ DBC无效码自动判定（FIX-INVALID-01/E1，用户2026-12-09批准）：取�
 |[`_unreachable`](#api-_unreachable)|判断一个invalid_values数值是否永远不会由解码得到，并给出修法。|
 |[`_label_variants`](#api-_label_variants)|取值表文字的可读写法。|
 |[`_label_kind`](#api-_label_kind)|判断一条取值表文字。|
+|[`_numeric_label`](#api-_numeric_label)|判断一条取值表文字是不是数字或以“~”结尾的数字范围说明。|
+|[`numeric_table_facts`](#api-numeric_table_facts)|判断一个带取值表的信号是不是“数值信号加说明”，并给出它的无效码（FIX-EXPORT-02，BUG-RESAMPLE-001）。|
 |[`_invalid_raw_ranges`](#api-_invalid_raw_ranges)|从一个信号的取值表求无效原始码区间。|
 |[`_decoded_interval`](#api-_decoded_interval)|把原始码区间换算成解码值闭区间。|
 |[`_raw_text`](#api-_raw_text)|诊断中一段原始码的写法。|
@@ -572,6 +574,62 @@ _label_kind(label, readable=None)
 
 源码：[`src/chronaxis/planning/dbc_defaults.py:405`](../../../src/chronaxis/planning/dbc_defaults.py#L405)（行号对应 Chronaxis 0.4.0 源码）。
 
+<a id="api-_numeric_label"></a>
+## `_numeric_label`
+
+判断一条取值表文字是不是数字或以“~”结尾的数字范围说明。
+
+```python
+_numeric_label(label: object) -> bool
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`label`|object|是|无|位置或关键字。label同_label_variants。|
+
+### 返回说明
+
+bool。
+
+### 异常说明
+
+无。
+
+“0~”“800”“-600~”算；“10%”“12 hour”“3400Ω”带了别的字符，不算（它们是档位名，按状态处理）。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/planning/dbc_defaults.py:427`](../../../src/chronaxis/planning/dbc_defaults.py#L427)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-numeric_table_facts"></a>
+## `numeric_table_facts`
+
+判断一个带取值表的信号是不是“数值信号加说明”，并给出它的无效码（FIX-EXPORT-02，BUG-RESAMPLE-001）。
+
+```python
+numeric_table_facts(signal: 'cantools.database.Signal') -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`signal`|cantools.database.Signal|是|无|位置或关键字。signal为带取值表、非IEEE浮点的cantools信号。|
+
+### 返回说明
+
+(状态名列表, 无效原始码区间列表[(起始码, 结束码)], 无效解码值闭区间列表[(下界, 上界)])。状态名是取值表里既不表示无效、也不是数字或数字范围说明的文字（用于诊断显示的写法，按原始码升序）；列表为空表示取值表只是给数值加的说明，信号可以当连续量。两个区间列表逐项对应，口径与分析侧的无效码判定相同。
+
+### 异常说明
+
+cantools换算错误传播。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/planning/dbc_defaults.py:441`](../../../src/chronaxis/planning/dbc_defaults.py#L441)（行号对应 Chronaxis 0.4.0 源码）。
+
 <a id="api-_invalid_raw_ranges"></a>
 ## `_invalid_raw_ranges`
 
@@ -598,7 +656,7 @@ _invalid_raw_ranges(signal, readable=None)
 
 规则：文字表示无效的码自身无效；文字以“~”结尾时覆盖到下一个已列出的码之前，最后一项覆盖到位长上限。超出位长的码忽略；没有列出的码不判定。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:423`](../../../src/chronaxis/planning/dbc_defaults.py#L423)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:459`](../../../src/chronaxis/planning/dbc_defaults.py#L459)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_decoded_interval"></a>
 ## `_decoded_interval`
@@ -627,7 +685,7 @@ cantools换算错误传播。
 
 换算raw*scale+offset对原始码单调，解码值只取这些端点之间的值，所以闭区间判断与逐码比较等价。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:445`](../../../src/chronaxis/planning/dbc_defaults.py#L445)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:481`](../../../src/chronaxis/planning/dbc_defaults.py#L481)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_raw_text"></a>
 ## `_raw_text`
@@ -654,7 +712,7 @@ _raw_text(first, last, label)
 
 无。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:455`](../../../src/chronaxis/planning/dbc_defaults.py#L455)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:491`](../../../src/chronaxis/planning/dbc_defaults.py#L491)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DBCDefaults"></a>
 ## `DBCDefaults`
@@ -666,7 +724,7 @@ DBCDefaults()
 ```
 
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:460`](../../../src/chronaxis/planning/dbc_defaults.py#L460)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:496`](../../../src/chronaxis/planning/dbc_defaults.py#L496)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DBCDefaults-__init__"></a>
 ### `DBCDefaults.__init__`
@@ -692,7 +750,7 @@ None。
 
 内存分配错误传播。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:462`](../../../src/chronaxis/planning/dbc_defaults.py#L462)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:498`](../../../src/chronaxis/planning/dbc_defaults.py#L498)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DBCDefaults-fill"></a>
 ### `DBCDefaults.fill`
@@ -722,7 +780,7 @@ DBCDefaults.fill(raw, config, field, path, *, config_version=4, need_code=False)
 
 PlanValidationError为缺项、歧义、读取或依赖错误。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:473`](../../../src/chronaxis/planning/dbc_defaults.py#L473)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:509`](../../../src/chronaxis/planning/dbc_defaults.py#L509)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DBCDefaults-_signals"></a>
 ### `DBCDefaults._signals`
@@ -750,7 +808,7 @@ cantools信号列表，顺序同候选报文；readable为True时为(信号列�
 
 PlanValidationError为该DBC此前已加载失败；加载、解析或依赖错误原样传播，由调用方转成配置诊断。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:532`](../../../src/chronaxis/planning/dbc_defaults.py#L532)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:568`](../../../src/chronaxis/planning/dbc_defaults.py#L568)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DBCDefaults-_checked_signals"></a>
 ### `DBCDefaults._checked_signals`
@@ -777,7 +835,7 @@ cantools信号列表，顺序同候选报文。
 
 PlanValidationError：该DBC此前已加载失败（原样）、依赖缺失（归到来源）或DBC无法读取/解析。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:560`](../../../src/chronaxis/planning/dbc_defaults.py#L560)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:596`](../../../src/chronaxis/planning/dbc_defaults.py#L596)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DBCDefaults-dbc_invalid"></a>
 ### `DBCDefaults.dbc_invalid`
@@ -805,7 +863,7 @@ DBCDefaults.dbc_invalid(raw, config, field, path)
 
 PlanValidationError为dbc_invalid取值错误，或同ID多份定义标出的无效码换算后不同。区间端点用与运行时解码相同的换算求得，判断“解码值落在区间内”与逐个原始码比较等价。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:578`](../../../src/chronaxis/planning/dbc_defaults.py#L578)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:614`](../../../src/chronaxis/planning/dbc_defaults.py#L614)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DBCDefaults-state_labels"></a>
 ### `DBCDefaults.state_labels`
@@ -832,7 +890,7 @@ DBCDefaults.state_labels(config, field, path)
 
 无；读取失败不改变其他信号位置报告原错误的方式（同dbc_invalid）。解码值用与运行时解码相同的换算（_scaled），文字用FIX-RIGID-01还原后的可读写法。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:624`](../../../src/chronaxis/planning/dbc_defaults.py#L624)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:660`](../../../src/chronaxis/planning/dbc_defaults.py#L660)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-DBCDefaults-invalid_values"></a>
 ### `DBCDefaults.invalid_values`
@@ -860,7 +918,7 @@ DBCDefaults.invalid_values(raw, config, field, path)
 
 PlanValidationError为原始码不是整数、超出位长、DBC为IEEE浮点信号、候选定义换算不一致，invalid_values中的数值永远不会命中，或DBC无法读取。两项都省略时不打开DBC。换算用cantools的raw_to_scaled，与运行时解码同一计算，类型与数值都与解码结果一致；原有invalid_values按类型与值精确比较的规则不变，字符串、布尔与null项不做可命中检查。
 
-源码：[`src/chronaxis/planning/dbc_defaults.py:656`](../../../src/chronaxis/planning/dbc_defaults.py#L656)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/dbc_defaults.py:692`](../../../src/chronaxis/planning/dbc_defaults.py#L692)（行号对应 Chronaxis 0.4.0 源码）。
 
 ## 内部匿名回调
 

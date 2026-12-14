@@ -149,7 +149,10 @@ class RecordSourceCursor:
                     if (requirements is not None and requirements.input_check == 'auto'
                             and requirements.time_scope != 'source' and not retain_frames):
                         options['selected_ids'] = requirements.decode_frame_ids
-                    if parallel and not retain_frames and requirements is not None:
+                    # 多进程读取只传输要用到的报文；原始报文CSV只能单进程读取，同样只把要用到的报文交给解码与计算
+                    # （FIX-CSV-01）。全部行的写法与时间先后仍由读取器核对，来源的时间范围仍按全部行统计。
+                    if ((parallel or source.source_type == 'raw_can_csv' and 'selected_ids' not in options)
+                            and not retain_frames and requirements is not None):
                         options['emit_frame_ids']=requirements.decode_frame_ids
                 if parallel:
                     options['process_count']=plan.execution.process_count

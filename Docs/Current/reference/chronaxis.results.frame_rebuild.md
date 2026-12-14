@@ -6,7 +6,7 @@
 
 ## 相关类型
 
-[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch)、[ExportCANFrame](chronaxis.results.frame_exports.md#api-ExportCANFrame)、[FrameRebuildRule](chronaxis.results.frame_patch.md#api-FrameRebuildRule)、[FrameSort](chronaxis.results.frame_sort.md#api-FrameSort)、[Interval](chronaxis.core.models.md#api-Interval)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[ResultClosedError](chronaxis.results.errors.md#api-ResultClosedError)、[SkippedCANFrame](chronaxis.results.frame_exports.md#api-SkippedCANFrame)
+[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch)、[ExportCANFrame](chronaxis.results.frame_exports.md#api-ExportCANFrame)、[FrameRebuildRule](chronaxis.results.frame_patch.md#api-FrameRebuildRule)、[FrameSort](chronaxis.results.frame_sort.md#api-FrameSort)、[Interval](chronaxis.core.models.md#api-Interval)、[InvalidCodeResult](chronaxis.results.frame_patch.md#api-InvalidCodeResult)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[ResultClosedError](chronaxis.results.errors.md#api-ResultClosedError)、[SkippedCANFrame](chronaxis.results.frame_exports.md#api-SkippedCANFrame)
 
 ## 对象导航
 
@@ -21,17 +21,20 @@
 |[`_sample_packet`](#api-_sample_packet)|保存无效NaN等诊断而不输出非法JSON。|
 |[`_restore_sample`](#api-_restore_sample)|恢复已认证样本，不加载DBC。|
 |[`_facts`](#api-_facts)|把实际载荷、解码值、布局和有效性整理成可比较的内容，判断同一时刻样本是否冲突；忽略仅用于定位的序号。|
+|[`FrameRebuildCore`](#api-FrameRebuildCore)|重建的计算部分：把一个报文身份的样本流变成生成帧与未生成说明；不关心样本从哪里来、结果存到哪里去。|
+|[`FrameRebuildCore._cancel`](#api-FrameRebuildCore-_cancel)|检查已关闭及用户取消。|
+|[`FrameRebuildCore._output`](#api-FrameRebuildCore-_output)|接收一个结果：原样保留的帧、生成帧或未生成说明。|
+|[`FrameRebuildCore._group`](#api-FrameRebuildCore-_group)|保相邻两个同一时刻组并处理全部网格。|
+|[`FrameRebuildCore._reason`](#api-FrameRebuildCore-_reason)|确定整个两点间隔是否可插值。|
+|[`FrameRebuildCore._skip`](#api-FrameRebuildCore-_skip)|记录整个目标帧未生成，不补任一物理字段。|
+|[`FrameRebuildCore._emit`](#api-FrameRebuildCore-_emit)|从同一基础帧生成目标并保完整两端引用。|
+|[`FrameRebuildCore._nearest`](#api-FrameRebuildCore-_nearest)|未知报文整帧最近邻，等距选左且不越最大距离。|
+|[`FrameRebuildCore._segment`](#api-FrameRebuildCore-_segment)|每块最多256网格点计算连续量，实点另外保原字节。|
+|[`FrameRebuildCore._reconstruction_metadata`](#api-FrameRebuildCore-_reconstruction_metadata)|汇总本次重建写进导出清单的事实。|
 |[`FrameRebuildRead`](#api-FrameRebuildRead)|逐条读取同次采集的帧，按报文种类分组并生成所需网格帧。先完成并排序，再允许调用者逐条取结果；关闭时释放输入与暂存句柄。|
 |[`FrameRebuildRead.__init__`](#api-FrameRebuildRead-__init__)|静态核配置并预约资源。|
-|[`FrameRebuildRead._cancel`](#api-FrameRebuildRead-_cancel)|检查已关闭及用户取消。|
 |[`FrameRebuildRead._output`](#api-FrameRebuildRead-_output)|保存真实/生成/未生成结果到时间排序。|
 |[`FrameRebuildRead.prepare`](#api-FrameRebuildRead-prepare)|单次消费同次样本，按身份重建并封口时间序列。|
-|[`FrameRebuildRead._group`](#api-FrameRebuildRead-_group)|保相邻两个同一时刻组并处理全部网格。|
-|[`FrameRebuildRead._reason`](#api-FrameRebuildRead-_reason)|确定整个两点间隔是否可插值。|
-|[`FrameRebuildRead._skip`](#api-FrameRebuildRead-_skip)|记录整个目标帧未生成，不补任一物理字段。|
-|[`FrameRebuildRead._emit`](#api-FrameRebuildRead-_emit)|从同一基础帧生成目标并保完整两端引用。|
-|[`FrameRebuildRead._nearest`](#api-FrameRebuildRead-_nearest)|未知报文整帧最近邻，等距选左且不越最大距离。|
-|[`FrameRebuildRead._segment`](#api-FrameRebuildRead-_segment)|每块最多256网格点计算连续量，实点另外保原字节。|
 |[`FrameRebuildRead.__iter__`](#api-FrameRebuildRead-__iter__)|准备完成后开放一个时间游标。|
 |[`FrameRebuildRead.export_metadata`](#api-FrameRebuildRead-export_metadata)|返回本次已完成重建的有限清单事实。|
 |[`FrameRebuildRead.__next__`](#api-FrameRebuildRead-__next__)|恢复下一生成/透传帧或缺失说明。|
@@ -55,7 +58,7 @@ from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from .codec import _pack, _unpack
 from .errors import ResultClosedError
 from .frame_exports import ExportCANFrame, SkippedCANFrame
-from .frame_patch import FrameRebuildRule, DBCFramePatch
+from .frame_patch import FrameRebuildRule, DBCFramePatch, InvalidCodeResult
 from .frame_sort import FrameSort
 ```
 
@@ -80,7 +83,7 @@ class FrameSample
 |`known`|bool|否|False|本次读取是否在DBC中识别出该报文，默认False。|
 |`valid`|bool|否|True|该帧是否可作为重建端点，默认True；False使相关区间不插值。|
 
-源码：[`src/chronaxis/results/frame_rebuild.py:31`](../../../src/chronaxis/results/frame_rebuild.py#L31)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:36`](../../../src/chronaxis/results/frame_rebuild.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameSample-__post_init__"></a>
 ### `FrameSample.__post_init__`
@@ -110,7 +113,7 @@ FrameSample.__post_init__()
 
 - `TypeError`：重建样本需要真实导出帧和明确布尔事实。- `ValueError`：重建样本字段超过有限能力。- `ValueError`：重建样本字段重复或类型非法。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:40`](../../../src/chronaxis/results/frame_rebuild.py#L40)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:45`](../../../src/chronaxis/results/frame_rebuild.py#L45)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameGridSpec"></a>
 ## `FrameGridSpec`
@@ -131,7 +134,7 @@ class FrameGridSpec
 |`unknown_policy`|str|否|'passthrough'|passthrough按原时间透传未选择报文；nearest按网格取最近完整原帧。|
 |`max_distance_ns`|int &#124; None|否|None|nearest时必须给出的非负整数纳秒距离上限；超过时不生成，默认None。|
 
-源码：[`src/chronaxis/results/frame_rebuild.py:56`](../../../src/chronaxis/results/frame_rebuild.py#L56)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:61`](../../../src/chronaxis/results/frame_rebuild.py#L61)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameGridSpec-__post_init__"></a>
 ### `FrameGridSpec.__post_init__`
@@ -161,7 +164,7 @@ FrameGridSpec.__post_init__()
 
 - `ValueError`：需要正网格/间隔和显式未知策略。- `ValueError`：未知报文最近邻必须声明最大距离。- `ValueError`：最近邻距离不能为负。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:65`](../../../src/chronaxis/results/frame_rebuild.py#L65)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:70`](../../../src/chronaxis/results/frame_rebuild.py#L70)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_frame_packet"></a>
 ## `_frame_packet`
@@ -186,7 +189,7 @@ JSON dict。
 
 原模型非法。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:83`](../../../src/chronaxis/results/frame_rebuild.py#L83)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:88`](../../../src/chronaxis/results/frame_rebuild.py#L88)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_restore_frame"></a>
 ## `_restore_frame`
@@ -211,7 +214,7 @@ ExportCANFrame。
 
 非法模型。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:103`](../../../src/chronaxis/results/frame_rebuild.py#L103)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:108`](../../../src/chronaxis/results/frame_rebuild.py#L108)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_sample_packet"></a>
 ## `_sample_packet`
@@ -236,7 +239,7 @@ _sample_packet(sample)
 
 编码错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:115`](../../../src/chronaxis/results/frame_rebuild.py#L115)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:120`](../../../src/chronaxis/results/frame_rebuild.py#L120)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_restore_sample"></a>
 ## `_restore_sample`
@@ -261,7 +264,7 @@ FrameSample。
 
 结构错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:122`](../../../src/chronaxis/results/frame_rebuild.py#L122)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:127`](../../../src/chronaxis/results/frame_rebuild.py#L127)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-_facts"></a>
 ## `_facts`
@@ -286,66 +289,34 @@ _facts(sample)
 
 编码错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:129`](../../../src/chronaxis/results/frame_rebuild.py#L129)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:134`](../../../src/chronaxis/results/frame_rebuild.py#L134)（行号对应 Chronaxis 0.4.0 源码）。
 
-<a id="api-FrameRebuildRead"></a>
-## `FrameRebuildRead`
+<a id="api-FrameRebuildCore"></a>
+## `FrameRebuildCore`
 
-逐条读取同次采集的帧，按报文种类分组并生成所需网格帧。先完成并排序，再允许调用者逐条取结果；关闭时释放输入与暂存句柄。
+重建的计算部分：把一个报文身份的样本流变成生成帧与未生成说明；不关心样本从哪里来、结果存到哪里去。
+
+两个使用者共用同一段计算，生成帧因此相同：FrameRebuildRead从逐帧暂存取样本、把结果写进按时间排序的暂存；
+results.direct_rebuild.DirectRebuild（直接导出，FIX-EXPORT-02）从按列收集的帧取样本、把生成帧收进数组。
+子类须提供这些属性：spec（FrameGridSpec）、interval（Interval）、backend、check_cancel、trace、_include_end、
+patchers（DBCFramePatch列表，下标即规则序号）、_periods（各规则的DBC周期，固定网格时为空）、_closed、
+input_count、generated、passthrough、skipped四个计数，以及grid、_group_period两个分组内的工作变量；
+并实现_output(item, identity)接收每一个结果。
 
 ```python
-FrameRebuildRead(records, spec, interval, rules, budget, work_dir, *, backend='numpy', check_cancel=None, periods=None, integrity=True, trace=True)
+class FrameRebuildCore
 ```
 
 
-源码：[`src/chronaxis/results/frame_rebuild.py:136`](../../../src/chronaxis/results/frame_rebuild.py#L136)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:141`](../../../src/chronaxis/results/frame_rebuild.py#L141)（行号对应 Chronaxis 0.4.0 源码）。
 
-<a id="api-FrameRebuildRead-__init__"></a>
-### `FrameRebuildRead.__init__`
-
-静态核配置并预约资源。
-
-```python
-FrameRebuildRead.__init__(records, spec, interval, rules, budget, work_dir, *, backend='numpy', check_cancel=None, periods=None, integrity=True, trace=True)
-```
-
-#### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`records`|tuple|是|无|位置或关键字。records、网格/范围、(rule,已加载Message)tuple、预算/新目录、后端/取消。|
-|`spec`|[FrameGridSpec](chronaxis.results.frame_rebuild.md#api-FrameGridSpec)|是|无|位置或关键字。本次FrameGridSpec，包含网格及间隔限制。|
-|`interval`|[Interval](chronaxis.core.models.md#api-Interval)|是|无|位置或关键字。允许输出的左闭右开Interval；不借用此范围之外的端点。|
-|`rules`|tuple|是|无|位置或关键字。(FrameRebuildRule, 已加载cantools Message)二元组的元组。|
-|`budget`|ResourceBudget|是|无|位置或关键字。本次运行共用的ResourceBudget对象，用于检查内存和临时磁盘用量。当前对象在分配前申请额度，用完后归还；同一次运行的组件应使用同一个对象。|
-|`work_dir`|str &#124; [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。本次运行独占的工作目录，用来保存中间文件。自行指定时要求尚不存在；不会覆盖旧目录。|
-|`backend`|str|否|'numpy'|仅关键字。reference或numpy，选择数值计算实现；不改变插值、缺失或时间边界的定义。|
-|`check_cancel`|Callable[[], None] &#124; None|否|None|仅关键字。可选的无参取消检查函数。需要终止时由它抛出异常；None表示不额外调用取消检查。|
-|`periods`|Mapping[tuple, int] &#124; None|否|None|仅关键字。原帧重建所需各报文的正纳秒周期；None沿用统一固定网格。|
-|`integrity`|bool|否|True|仅关键字。是否执行本对象的额外内容摘要或认证核验；False仍保留结构、类型、预算及必要文件变化检查。|
-|`trace`|bool|否|True|仅关键字。是否保存此功能的详细来源或输入追溯；False在生成处跳过，不能先构造再隐藏。|
-
-#### 返回说明
-
-可关闭重建owner。
-
-#### 异常说明
-
-配置/预算/I/O错，清理失败附frame_rebuild_cleanup_owner。
-
-本函数直接报告的具体错误：
-
-- `ValueError`：报文重建需要网格、范围及明确后端。- `ValueError`：重建规则需要有限(rule,Message)tuple。- `ValueError`：不能对同一报文身份声明两个重建规则。
-
-源码：[`src/chronaxis/results/frame_rebuild.py:139`](../../../src/chronaxis/results/frame_rebuild.py#L139)（行号对应 Chronaxis 0.4.0 源码）。
-
-<a id="api-FrameRebuildRead-_cancel"></a>
-### `FrameRebuildRead._cancel`
+<a id="api-FrameRebuildCore-_cancel"></a>
+### `FrameRebuildCore._cancel`
 
 检查已关闭及用户取消。
 
 ```python
-FrameRebuildRead._cancel()
+FrameRebuildCore._cancel()
 ```
 
 参数：无显式参数。
@@ -367,7 +338,288 @@ FrameRebuildRead._cancel()
 
 - `ResultClosedError`：报文重建已关闭。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:190`](../../../src/chronaxis/results/frame_rebuild.py#L190)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:152`](../../../src/chronaxis/results/frame_rebuild.py#L152)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildCore-_output"></a>
+### `FrameRebuildCore._output`
+
+接收一个结果：原样保留的帧、生成帧或未生成说明。
+
+```python
+FrameRebuildCore._output(item, identity=())
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`item`|[SkippedCANFrame](chronaxis.results.frame_exports.md#api-SkippedCANFrame)|是|无|位置或关键字。item和有限身份。|
+|`identity`|tuple|否|()|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
+
+#### 返回说明
+
+返回None，不返回额外的计算值。
+
+#### 异常说明
+
+子类没有实现时NotImplementedError。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:160`](../../../src/chronaxis/results/frame_rebuild.py#L160)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildCore-_group"></a>
+### `FrameRebuildCore._group`
+
+保相邻两个同一时刻组并处理全部网格。
+
+```python
+FrameRebuildCore._group(samples, patcher, identity)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`samples`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample)|是|无|位置或关键字。同一个报文身份的FrameSample流，按时间/原序号处理。|
+|`patcher`|[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch) &#124; None|是|无|位置或关键字。按DBC位定义写入指定信号的对象；None表示整帧最近邻复制，不修改帧内信号字段。|
+|`identity`|tuple|是|无|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
+
+#### 返回说明
+
+返回None，不返回额外的计算值。
+
+#### 异常说明
+
+原重建错。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:166`](../../../src/chronaxis/results/frame_rebuild.py#L166)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildCore-_reason"></a>
+### `FrameRebuildCore._reason`
+
+确定整个两点间隔是否可插值。
+
+```python
+FrameRebuildCore._reason(left, right, left_bad, right_bad, patcher)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`left`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。左侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
+|`right`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。右侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
+|`left_bad`|bool|是|无|位置或关键字。左端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
+|`right_bad`|bool|是|无|位置或关键字。右端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
+|`patcher`|[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch) &#124; None|是|无|位置或关键字。按DBC位定义写入指定信号的对象；None表示整帧最近邻复制，不修改帧内信号字段。|
+
+#### 返回说明
+
+原因或None。
+
+#### 异常说明
+
+非法DBC布局。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:191`](../../../src/chronaxis/results/frame_rebuild.py#L191)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildCore-_skip"></a>
+### `FrameRebuildCore._skip`
+
+记录整个目标帧未生成，不补任一物理字段。
+
+```python
+FrameRebuildCore._skip(time_ns, reason, identity)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`time_ns`|int|是|无|位置或关键字。不能生成报文的目标网格时间，整数纳秒。|
+|`reason`|str|是|无|位置或关键字。原因文字，例如缺少端点、间隔过大、同一时刻冲突。|
+|`identity`|tuple|是|无|位置或关键字。报文身份元组，用于指出哪条通道/ID/帧类型不能生成。|
+
+#### 返回说明
+
+返回None，不返回额外的计算值。
+
+#### 异常说明
+
+输出错。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:218`](../../../src/chronaxis/results/frame_rebuild.py#L218)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildCore-_emit"></a>
+### `FrameRebuildCore._emit`
+
+从同一基础帧生成目标并保完整两端引用。
+
+```python
+FrameRebuildCore._emit(time_ns, base, left, right, patcher, values, identity, mode)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`time_ns`|int|是|无|位置或关键字。当前目标网格位置，整数纳秒。|
+|`base`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample)|是|无|位置或关键字。选定的最近实际FrameSample；不改写字段的位全部从这一帧复制。|
+|`left`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。左侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
+|`right`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。右侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
+|`patcher`|[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch) &#124; None|是|无|位置或关键字。按DBC位定义写入指定信号的对象；None表示整帧最近邻复制，不修改帧内信号字段。|
+|`values`|Mapping[str, int &#124; float] &#124; None|是|无|位置或关键字。要重建的连续信号物理值；None表示完整复制基础帧，不改信号位。|
+|`identity`|tuple|是|无|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
+|`mode`|str|是|无|位置或关键字。本次生成方式的文字标记，例如nearest_frame或linear，写入追溯信息。|
+
+#### 返回说明
+
+返回None，不返回额外的计算值。
+
+#### 异常说明
+
+量化/输出错。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:223`](../../../src/chronaxis/results/frame_rebuild.py#L223)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildCore-_nearest"></a>
+### `FrameRebuildCore._nearest`
+
+未知报文整帧最近邻，等距选左且不越最大距离。
+
+```python
+FrameRebuildCore._nearest(time_ns, left, right, left_bad, right_bad, identity)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`time_ns`|int|是|无|位置或关键字。当前目标网格位置，整数纳秒。|
+|`left`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。左侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
+|`right`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。右侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
+|`left_bad`|bool|是|无|位置或关键字。左端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
+|`right_bad`|bool|是|无|位置或关键字。右端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
+|`identity`|tuple|是|无|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
+
+#### 返回说明
+
+返回None，不返回额外的计算值。
+
+#### 异常说明
+
+输出错。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:254`](../../../src/chronaxis/results/frame_rebuild.py#L254)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildCore-_segment"></a>
+### `FrameRebuildCore._segment`
+
+每块最多256网格点计算连续量，实点另外保原字节。
+
+```python
+FrameRebuildCore._segment(left, right, left_bad, right_bad, patcher, identity)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`left`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。左侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
+|`right`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。右侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
+|`left_bad`|bool|是|无|位置或关键字。左端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
+|`right_bad`|bool|是|无|位置或关键字。右端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
+|`patcher`|[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch) &#124; None|是|无|位置或关键字。按DBC位定义写入指定信号的对象；None表示整帧最近邻复制，不修改帧内信号字段。|
+|`identity`|tuple|是|无|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
+
+#### 返回说明
+
+返回None，不返回额外的计算值。
+
+#### 异常说明
+
+原计算/输出错。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:265`](../../../src/chronaxis/results/frame_rebuild.py#L265)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildCore-_reconstruction_metadata"></a>
+### `FrameRebuildCore._reconstruction_metadata`
+
+汇总本次重建写进导出清单的事实。
+
+```python
+FrameRebuildCore._reconstruction_metadata()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+dict（网格、范围、计数与各规则）。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:302`](../../../src/chronaxis/results/frame_rebuild.py#L302)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildRead"></a>
+## `FrameRebuildRead`
+
+逐条读取同次采集的帧，按报文种类分组并生成所需网格帧。先完成并排序，再允许调用者逐条取结果；关闭时释放输入与暂存句柄。
+
+```python
+FrameRebuildRead(records, spec, interval, rules, budget, work_dir, *, backend='numpy', check_cancel=None, periods=None, integrity=True, trace=True, include_end=False)
+```
+
+继承关系：[FrameRebuildCore](chronaxis.results.frame_rebuild.md#api-FrameRebuildCore)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
+
+
+源码：[`src/chronaxis/results/frame_rebuild.py:324`](../../../src/chronaxis/results/frame_rebuild.py#L324)（行号对应 Chronaxis 0.4.0 源码）。
+
+<a id="api-FrameRebuildRead-__init__"></a>
+### `FrameRebuildRead.__init__`
+
+静态核配置并预约资源。
+
+```python
+FrameRebuildRead.__init__(records, spec, interval, rules, budget, work_dir, *, backend='numpy', check_cancel=None, periods=None, integrity=True, trace=True, include_end=False)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`records`|tuple|是|无|位置或关键字。records、网格/范围、(rule,已加载Message)tuple、预算/新目录、后端/取消。|
+|`spec`|[FrameGridSpec](chronaxis.results.frame_rebuild.md#api-FrameGridSpec)|是|无|位置或关键字。本次FrameGridSpec，包含网格及间隔限制。|
+|`interval`|[Interval](chronaxis.core.models.md#api-Interval)|是|无|位置或关键字。允许输出的左闭右开Interval；不借用此范围之外的端点。|
+|`rules`|tuple|是|无|位置或关键字。(FrameRebuildRule, 已加载cantools Message)二元组的元组。|
+|`budget`|ResourceBudget|是|无|位置或关键字。本次运行共用的ResourceBudget对象，用于检查内存和临时磁盘用量。当前对象在分配前申请额度，用完后归还；同一次运行的组件应使用同一个对象。|
+|`work_dir`|str &#124; [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。本次运行独占的工作目录，用来保存中间文件。自行指定时要求尚不存在；不会覆盖旧目录。|
+|`backend`|str|否|'numpy'|仅关键字。reference或numpy，选择数值计算实现；不改变插值、缺失或时间边界的定义。|
+|`check_cancel`|Callable[[], None] &#124; None|否|None|仅关键字。可选的无参取消检查函数。需要终止时由它抛出异常；None表示不额外调用取消检查。|
+|`periods`|Mapping[tuple, int] &#124; None|否|None|仅关键字。原帧重建所需各报文的正纳秒周期；None沿用统一固定网格。|
+|`integrity`|bool|否|True|仅关键字。是否执行本对象的额外内容摘要或认证核验；False仍保留结构、类型、预算及必要文件变化检查。|
+|`trace`|bool|否|True|仅关键字。是否保存此功能的详细来源或输入追溯；False在生成处跳过，不能先构造再隐藏。|
+|`include_end`|bool|否|False|仅关键字。include_end为True时（整会话导出写到最后一条记录为止），恰在范围终点的报文若是原样保留的就照常写出，网格点的范围不变（BUG-RESAMPLE-003）。|
+
+#### 返回说明
+
+可关闭重建owner。
+
+#### 异常说明
+
+配置/预算/I/O错，清理失败附frame_rebuild_cleanup_owner。
+
+本函数直接报告的具体错误：
+
+- `ValueError`：报文重建需要网格、范围及明确后端。- `ValueError`：重建规则需要有限(rule,Message)tuple。- `ValueError`：不能对同一报文身份声明两个重建规则。
+
+源码：[`src/chronaxis/results/frame_rebuild.py:327`](../../../src/chronaxis/results/frame_rebuild.py#L327)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameRebuildRead-_output"></a>
 ### `FrameRebuildRead._output`
@@ -393,7 +645,7 @@ FrameRebuildRead._output(item, identity=())
 
 排序/配额错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:198`](../../../src/chronaxis/results/frame_rebuild.py#L198)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:381`](../../../src/chronaxis/results/frame_rebuild.py#L381)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameRebuildRead-prepare"></a>
 ### `FrameRebuildRead.prepare`
@@ -423,182 +675,7 @@ self。
 
 - `TypeError`：报文重建需要同次FrameSample流。- `ValueError`：原帧时间或原序回退，不能借离线排序掩盖输入错误。- `ValueError`：已选报文缺真实DBC解码身份或长度异常。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:213`](../../../src/chronaxis/results/frame_rebuild.py#L213)（行号对应 Chronaxis 0.4.0 源码）。
-
-<a id="api-FrameRebuildRead-_group"></a>
-### `FrameRebuildRead._group`
-
-保相邻两个同一时刻组并处理全部网格。
-
-```python
-FrameRebuildRead._group(samples, patcher, identity)
-```
-
-#### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`samples`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample)|是|无|位置或关键字。同一个报文身份的FrameSample流，按时间/原序号处理。|
-|`patcher`|[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch) &#124; None|是|无|位置或关键字。按DBC位定义写入指定信号的对象；None表示整帧最近邻复制，不修改帧内信号字段。|
-|`identity`|tuple|是|无|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
-
-#### 返回说明
-
-返回None，不返回额外的计算值。
-
-#### 异常说明
-
-原重建错。
-
-源码：[`src/chronaxis/results/frame_rebuild.py:287`](../../../src/chronaxis/results/frame_rebuild.py#L287)（行号对应 Chronaxis 0.4.0 源码）。
-
-<a id="api-FrameRebuildRead-_reason"></a>
-### `FrameRebuildRead._reason`
-
-确定整个两点间隔是否可插值。
-
-```python
-FrameRebuildRead._reason(left, right, left_bad, right_bad, patcher)
-```
-
-#### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`left`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。左侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
-|`right`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。右侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
-|`left_bad`|bool|是|无|位置或关键字。左端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
-|`right_bad`|bool|是|无|位置或关键字。右端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
-|`patcher`|[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch) &#124; None|是|无|位置或关键字。按DBC位定义写入指定信号的对象；None表示整帧最近邻复制，不修改帧内信号字段。|
-
-#### 返回说明
-
-原因或None。
-
-#### 异常说明
-
-非法DBC布局。
-
-源码：[`src/chronaxis/results/frame_rebuild.py:312`](../../../src/chronaxis/results/frame_rebuild.py#L312)（行号对应 Chronaxis 0.4.0 源码）。
-
-<a id="api-FrameRebuildRead-_skip"></a>
-### `FrameRebuildRead._skip`
-
-记录整个目标帧未生成，不补任一物理字段。
-
-```python
-FrameRebuildRead._skip(time_ns, reason, identity)
-```
-
-#### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`time_ns`|int|是|无|位置或关键字。不能生成报文的目标网格时间，整数纳秒。|
-|`reason`|str|是|无|位置或关键字。原因文字，例如缺少端点、间隔过大、同一时刻冲突。|
-|`identity`|tuple|是|无|位置或关键字。报文身份元组，用于指出哪条通道/ID/帧类型不能生成。|
-
-#### 返回说明
-
-返回None，不返回额外的计算值。
-
-#### 异常说明
-
-输出错。
-
-源码：[`src/chronaxis/results/frame_rebuild.py:338`](../../../src/chronaxis/results/frame_rebuild.py#L338)（行号对应 Chronaxis 0.4.0 源码）。
-
-<a id="api-FrameRebuildRead-_emit"></a>
-### `FrameRebuildRead._emit`
-
-从同一基础帧生成目标并保完整两端引用。
-
-```python
-FrameRebuildRead._emit(time_ns, base, left, right, patcher, values, identity, mode)
-```
-
-#### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`time_ns`|int|是|无|位置或关键字。当前目标网格位置，整数纳秒。|
-|`base`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample)|是|无|位置或关键字。选定的最近实际FrameSample；不改写字段的位全部从这一帧复制。|
-|`left`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。左侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
-|`right`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。右侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
-|`patcher`|[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch) &#124; None|是|无|位置或关键字。按DBC位定义写入指定信号的对象；None表示整帧最近邻复制，不修改帧内信号字段。|
-|`values`|Mapping[str, int &#124; float] &#124; None|是|无|位置或关键字。要重建的连续信号物理值；None表示完整复制基础帧，不改信号位。|
-|`identity`|tuple|是|无|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
-|`mode`|str|是|无|位置或关键字。本次生成方式的文字标记，例如nearest_frame或linear，写入追溯信息。|
-
-#### 返回说明
-
-返回None，不返回额外的计算值。
-
-#### 异常说明
-
-量化/输出错。
-
-源码：[`src/chronaxis/results/frame_rebuild.py:343`](../../../src/chronaxis/results/frame_rebuild.py#L343)（行号对应 Chronaxis 0.4.0 源码）。
-
-<a id="api-FrameRebuildRead-_nearest"></a>
-### `FrameRebuildRead._nearest`
-
-未知报文整帧最近邻，等距选左且不越最大距离。
-
-```python
-FrameRebuildRead._nearest(time_ns, left, right, left_bad, right_bad, identity)
-```
-
-#### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`time_ns`|int|是|无|位置或关键字。当前目标网格位置，整数纳秒。|
-|`left`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。左侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
-|`right`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。右侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
-|`left_bad`|bool|是|无|位置或关键字。左端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
-|`right_bad`|bool|是|无|位置或关键字。右端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
-|`identity`|tuple|是|无|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
-
-#### 返回说明
-
-返回None，不返回额外的计算值。
-
-#### 异常说明
-
-输出错。
-
-源码：[`src/chronaxis/results/frame_rebuild.py:370`](../../../src/chronaxis/results/frame_rebuild.py#L370)（行号对应 Chronaxis 0.4.0 源码）。
-
-<a id="api-FrameRebuildRead-_segment"></a>
-### `FrameRebuildRead._segment`
-
-每块最多256网格点计算连续量，实点另外保原字节。
-
-```python
-FrameRebuildRead._segment(left, right, left_bad, right_bad, patcher, identity)
-```
-
-#### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`left`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。左侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
-|`right`|[FrameSample](chronaxis.results.frame_rebuild.md#api-FrameSample) &#124; None|是|无|位置或关键字。右侧的实际帧样本；缺少该端点时为None，不从观测范围之外补帧。|
-|`left_bad`|bool|是|无|位置或关键字。左端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
-|`right_bad`|bool|是|无|位置或关键字。右端同一时刻是否存在无法按配置解决的值冲突；True时不能把它当作有效插值端点。|
-|`patcher`|[DBCFramePatch](chronaxis.results.frame_patch.md#api-DBCFramePatch) &#124; None|是|无|位置或关键字。按DBC位定义写入指定信号的对象；None表示整帧最近邻复制，不修改帧内信号字段。|
-|`identity`|tuple|是|无|位置或关键字。报文身份元组（通道、ID、扩展标志、FD标志），用于稳定排序和错误定位。|
-
-#### 返回说明
-
-返回None，不返回额外的计算值。
-
-#### 异常说明
-
-原计算/输出错。
-
-源码：[`src/chronaxis/results/frame_rebuild.py:381`](../../../src/chronaxis/results/frame_rebuild.py#L381)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:396`](../../../src/chronaxis/results/frame_rebuild.py#L396)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameRebuildRead-__iter__"></a>
 ### `FrameRebuildRead.__iter__`
@@ -624,7 +701,7 @@ FrameRebuildRead.__iter__()
 
 准备或重复游标错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:417`](../../../src/chronaxis/results/frame_rebuild.py#L417)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:461`](../../../src/chronaxis/results/frame_rebuild.py#L461)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameRebuildRead-export_metadata"></a>
 ### `FrameRebuildRead.export_metadata`
@@ -652,7 +729,7 @@ dict或None。
 
 无。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:426`](../../../src/chronaxis/results/frame_rebuild.py#L426)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:470`](../../../src/chronaxis/results/frame_rebuild.py#L470)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameRebuildRead-__next__"></a>
 ### `FrameRebuildRead.__next__`
@@ -678,7 +755,7 @@ ExportCANFrame/SkippedCANFrame。
 
 EOF/校验错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:431`](../../../src/chronaxis/results/frame_rebuild.py#L431)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:475`](../../../src/chronaxis/results/frame_rebuild.py#L475)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameRebuildRead-_close_input"></a>
 ### `FrameRebuildRead._close_input`
@@ -704,7 +781,7 @@ FrameRebuildRead._close_input()
 
 原关闭错保责任。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:441`](../../../src/chronaxis/results/frame_rebuild.py#L441)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:485`](../../../src/chronaxis/results/frame_rebuild.py#L485)（行号对应 Chronaxis 0.4.0 源码）。
 
 <a id="api-FrameRebuildRead-close"></a>
 ### `FrameRebuildRead.close`
@@ -730,13 +807,13 @@ FrameRebuildRead.close()
 
 原关闭/释放错可重试。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:450`](../../../src/chronaxis/results/frame_rebuild.py#L450)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:494`](../../../src/chronaxis/results/frame_rebuild.py#L494)（行号对应 Chronaxis 0.4.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-376"></a>
-### 第376行匿名函数
+<a id="lambda-260"></a>
+### 第260行匿名函数
 
 ```python
 lambda s: (abs(s.record.time_ns - time_ns), s.record.time_ns)
@@ -746,8 +823,8 @@ lambda s: (abs(s.record.time_ns - time_ns), s.record.time_ns)
 |---|---|---|
 |`s`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-256"></a>
-### 第256行匿名函数
+<a id="lambda-445"></a>
+### 第445行匿名函数
 
 ```python
 lambda row: row[0][:-2]

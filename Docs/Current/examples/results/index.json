@@ -1,8 +1,8 @@
 {
   "device_label": "school",
-  "generated_at": "2026-12-12T22:27:49+08:00",
+  "generated_at": "2026-12-14T14:49:48+08:00",
   "runnable_configurations": 78,
-  "runtime_fingerprint": "e5c455c04ed06a75dcdbe31b65c6dc98edc844dea74e82a788f4f9981b9d5fff",
+  "runtime_fingerprint": "398a498ecad0a0d59aa9fd014ff98b519f0c0d7841b8e093316bc75c4e3d9e32",
   "non_runnable_definitions": [
     "teaching-base.yaml",
     "electrical-base.yaml",
