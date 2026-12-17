@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       upload:
-        description: Upload the verified 0.4.0 files to PyPI
+        description: Upload the verified 0.5.0 files to PyPI
         type: boolean
         required: true
         default: false
@@ -34,17 +34,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag_object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.4.0" --jq '.object.sha')
+          tag_object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.5.0" --jq '.object.sha')
           source_commit=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag_object" --jq '.object.sha')
-          test "$source_commit" = '0592ecb5b2c45711cc90899b93d420adefdf278b'
-          gh release download v0.4.0 --repo "$GITHUB_REPOSITORY" --dir dist \
-            --pattern chronaxis-0.4.0-py3-none-any.whl \
-            --pattern chronaxis-0.4.0.tar.gz
+          test "$source_commit" = '784905a928c454585870825d81df3346885b6672'
+          gh release download v0.5.0 --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern chronaxis-0.5.0-py3-none-any.whl \
+            --pattern chronaxis-0.5.0.tar.gz
           test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 2
           cd dist
           sha256sum --strict --check - <<'SHA256'
-          54a781f1fb3fe3e5166a63e12b4dda2b38e362f30c4f6e591a97c4c60c29baf8  chronaxis-0.4.0-py3-none-any.whl
-          0eec4472a71cdf10bf2c81322827b7ffc9a64b769f0b4552fb4088313fe7fcd2  chronaxis-0.4.0.tar.gz
+          25c89caae55f90badf12f92b3ddd0cd118f1a50ca8398a9ec6cec7cd5be20095  chronaxis-0.5.0-py3-none-any.whl
+          156b12d8ded3eaad8f34be3affe3875262a12bc5643815f63ac2cce852303a75  chronaxis-0.5.0.tar.gz
           SHA256
 
       - name: Publish verified packages using PyPI Trusted Publishing
