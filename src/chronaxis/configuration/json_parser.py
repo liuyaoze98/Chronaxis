@@ -45,7 +45,7 @@ class _Locations:
         offset=_SPACE.match(self.text,offset).end()
         location=self.location(offset)
         if depth>MAX_DEPTH:
-            raise ConfigurationError(self.source,path,location,'nesting_limit','配置嵌套不能超过64层')
+            raise ConfigurationError(self.source,path,location,'nesting_limit','The config cannot be nested more than 64 levels deep')
         self.positions[path]=location
         first=self.text[offset]
         if first=='{':
@@ -57,7 +57,7 @@ class _Locations:
                 key,offset=json.decoder.scanstring(self.text,offset+1,True)
                 if key in seen:
                     raise ConfigurationError(self.source,(*path,key),self.location(key_at),
-                        'duplicate_key',f'重复键：{key}')
+                        'duplicate_key',f'Duplicate key: {key}')
                 seen.add(key)
                 offset=_SPACE.match(self.text,offset).end()+1  # 已通过JSON语法检查的冒号。
                 offset=self.scan(offset,(*path,key),depth+1)
@@ -82,7 +82,7 @@ class _Locations:
 def _finite_values(value, source, locations, path=()):
     """拒绝JSON宽松接受的NaN/Infinity及指数溢出。返回: None。异常: 定位到实际值。"""
     if type(value) is float and not isfinite(value):
-        raise ConfigurationError(source,path,locations[path],'nonfinite_number','数值必须有限，不能使用NaN或Infinity')
+        raise ConfigurationError(source,path,locations[path],'nonfinite_number','Numbers must be finite; NaN and Infinity are not allowed')
     if type(value) is dict:
         for key,item in value.items():_finite_values(item,source,locations,(*path,key))
     elif type(value) is list:
@@ -97,12 +97,12 @@ def parse_json(text, source):
         except _DuplicateKey:
             # 标准库已找到实际重复；不从字符串搜索猜测它属于哪个嵌套对象。
             _Locations(text,source).scan()
-            raise AssertionError('JSON重复键位置扫描没有发现重复')
+            raise AssertionError('The scan for duplicate JSON keys found none')
         except json.JSONDecodeError:
             raise
         except (ValueError,OverflowError) as error:
             # Python的十进制整数安全长度限制等数值错误不能泄露为无文件定位的底层异常。
-            raise ConfigurationError(source,(),None,'invalid_number','数字超出当前Python可解析的范围') from error
+            raise ConfigurationError(source,(),None,'invalid_number','The number is out of the range Python can read') from error
         scanner=_Locations(text,source)
         scanner.scan()
         _finite_values(data,source,scanner.positions)
@@ -111,4 +111,4 @@ def parse_json(text, source):
         raise ConfigurationError(source,(),ConfigurationLocation(error.lineno,error.colno),
             'invalid_json',error.msg) from error
     except RecursionError as error:
-        raise ConfigurationError(source,(),None,'nesting_limit','配置嵌套不能超过64层') from error
+        raise ConfigurationError(source,(),None,'nesting_limit','The config cannot be nested more than 64 levels deep') from error

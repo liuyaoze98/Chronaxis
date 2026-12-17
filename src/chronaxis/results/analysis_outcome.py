@@ -23,15 +23,15 @@ class RuleOutcome:
         require_identifier(self.rule_id, 'rule_id')
         if self.status not in ('no_observation', 'insufficient_data', 'events_found',
                               'duration_not_met', 'condition_not_met', 'no_event'):
-            raise ValueError('规则结果状态无效')
+            raise ValueError('Invalid rule outcome status')
         if type(self.event_count) is not int or self.event_count < 0 or type(self.has_unknown) is not bool:
-            raise TypeError('规则结果需要非负事件计数和布尔未知标记')
+            raise TypeError('A rule outcome needs a non-negative event count and a bool unknown flag')
         if type(self.unobserved_signals) is not tuple or len(set(self.unobserved_signals)) != len(self.unobserved_signals):
-            raise TypeError('未观测信号需要无重复tuple')
+            raise TypeError('Signals without data must be a tuple without duplicates')
         for name in self.unobserved_signals:
             require_identifier(name, 'unobserved_signal')
         if (self.status == 'events_found') != (self.event_count > 0):
-            raise ValueError('规则结果状态与事件计数不一致')
+            raise ValueError('Rule outcome status does not match the event count')
 
     def to_dict(self):
         """参数: 无。返回: 小型JSON对象。异常: 无；不读取结果或输入。"""
@@ -52,16 +52,16 @@ class AnalysisOutcome:
     def __post_init__(self):
         """参数: 无。返回: None。异常: TypeError/ValueError，重复规则或错误计数。"""
         if type(self.rules) is not tuple or any(type(item) is not RuleOutcome for item in self.rules):
-            raise TypeError('分析概况需要RuleOutcome tuple')
+            raise TypeError('The analysis outcome needs a tuple of RuleOutcome')
         if len({item.rule_id for item in self.rules}) != len(self.rules):
-            raise ValueError('分析概况规则重复')
+            raise ValueError('Duplicate rule in the analysis outcome')
         for value in (self.complete, self.partial, self.indeterminate, self.no_observation):
             if type(value) is not int or value < 0:
-                raise ValueError('指标概况计数需要非负整数')
+                raise ValueError('Metric outcome counts must be non-negative integers')
         if self.no_observation > self.complete + self.partial + self.indeterminate:
-            raise ValueError('无观测指标数不能超过指标总数')
+            raise ValueError('Metrics without data cannot be more than all metrics')
         if self.lowest_coverage is not None and (type(self.lowest_coverage) is not float or not 0.0 <= self.lowest_coverage <= 1.0):
-            raise ValueError('最低有效覆盖率需要0—1的float')
+            raise ValueError('Lowest valid coverage must be a float from 0 to 1')
 
     def to_dict(self):
         """参数: 无。返回: 清单/CLI同用的JSON对象。异常: 无。"""

@@ -41,13 +41,13 @@ class CurrentMessageCalculation:
         """
         require_message_calculation(calculation, sources, bindings)
         if not isinstance(budget, ResourceBudget) or backend not in ('reference', 'numpy'):
-            raise TypeError('逐消息计算需要共享预算及明确数值后端')
+            raise TypeError('Per-message calculation needs a shared budget and an explicit backend')
         if type(batch_rows) is not int or not 1 <= batch_rows <= 4096:
-            raise ValueError('逐消息计算批上限需要1到4096')
+            raise ValueError('The per-message calculation batch limit must be from 1 to 4096')
         if domain is not None and not isinstance(domain, Interval):
-            raise TypeError('消息时间筛选需要Interval或None')
+            raise TypeError('The frame time filter must be an Interval or None')
         if contribution_consumer is not None and not callable(contribution_consumer):
-            raise TypeError('贡献消费者需要可调用对象或None')
+            raise TypeError('The contribution consumer must be callable or None')
         self._budget = budget
         self._held_cost = self._fixed_cost = self._batch_cost = 0
         self._accumulator = self._compiled = self._fields = self._match_fields = None
@@ -63,7 +63,7 @@ class CurrentMessageCalculation:
             self._has_where = contains_where(self._compiled.root)
             if (self._compiled.normalized_ast != calculation.expr.normalized_ast
                     or repr(self._compiled.root) != repr(calculation.expr.root)):
-                raise ValueError('当前消息公式与已校验声明不同')
+                raise ValueError('The frame formula differs from the checked declaration')
             if backend == 'numpy':
                 self._compiled = pack_requested_lookups(self._compiled)
             self._fields = tuple((name, bindings.resolve(name), can_field_from_key(bindings.resolve(name).field))
@@ -94,20 +94,20 @@ class CurrentMessageCalculation:
             child = getattr(exc, 'legacy_sum_cleanup_owner', None)
             if child is not None:
                 self._accumulator = child
-            _cleanup_owner(self, exc, 'current_message_calculation_cleanup_owner', '共同消息计算')
+            _cleanup_owner(self, exc, 'current_message_calculation_cleanup_owner', 'shared frame calculation')
             raise
 
     def _require_open(self):
         """阻止失败后继续交付结果。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('共同消息计算已关闭、失败或正在清理')
+            raise ResultClosedError('The shared frame calculation is closed, failed or being cleaned up')
 
     def _matches(self, update):
         """核真实消息来源后选择本指标帧。参数: update。返回: bool。异常: 类型/身份错。"""
         if not isinstance(update, LegacyDecodedUpdate):
-            raise TypeError('共同消息计算需要已投影的真实更新')
+            raise TypeError('The shared frame calculation needs projected real updates')
         if update.source != self._calculation.source or update.source_ref.session_id != self._session:
-            raise ValueError('消息不属于当前来源或会话')
+            raise ValueError('The frame does not belong to the current source or session')
         selector = self._calculation.update_message
         if (update.is_remote or update.is_error or
                 (update.channel, update.frame_id) != (selector.channel, selector.frame_id)
@@ -125,11 +125,11 @@ class CurrentMessageCalculation:
             return False
         identity = (update.is_extended, update.is_fd)
         if self._actual_identity is not None and self._actual_identity != identity:
-            raise ValueError('逐消息选择匹配多种帧类型，请补充is_extended或is_fd')
+            raise ValueError('The per-message selection matches several frame types; add is_extended or is_fd')
         self._actual_identity = identity
         if self._domain is not None:
             if update.time_ns is None:
-                raise ValueError('有时间筛选的消息不能省略时间')
+                raise ValueError('Frames with a time filter must have a time')
             return self._domain.start_ns <= update.time_ns < self._domain.end_ns
         return True
 
@@ -144,7 +144,7 @@ class CurrentMessageCalculation:
         primary = None
         try:
             if type(updates) is not tuple or len(updates) > self._batch_rows:
-                raise ValueError('共同消息计算需要不超批上限的tuple')
+                raise ValueError('The shared frame calculation needs a tuple within the batch limit')
             if not updates:
                 return
             # 借用输入值，不复制原消息；预付筛选、归一化列、表达式临时列和贡献包装。
@@ -218,7 +218,7 @@ class CurrentMessageCalculation:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('共同消息批费用清理失败：' + type(cleanup).__name__)
+                primary.add_note('Cleaning up shared frame batch memory failed: ' + type(cleanup).__name__)
 
     def snapshot(self):
         """读取当前累计，不冒充文件EOF。参数: 无。返回: LegacySumSnapshot。异常: 状态错。"""

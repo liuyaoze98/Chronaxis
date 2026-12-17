@@ -17,7 +17,7 @@ validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport
 
 Returns [ValidationReport](../../reference/chronaxis.planning.reports.md#api-ValidationReport) (Chinese implementation reference). A valid, supported plan has `valid=True` and empty `errors`. `warnings` retains unverified fields, observation ranges, and unit status; `capability_status` describes available execution support. `execution_ready` reflects static capability errors, not proof of data being read or adequate real RAM.
 
-Raises `TypeError` when input is not an AnalysisPlan (message: “validate_analysis_plan需要AnalysisPlan。”). Configuration construction errors are reported by the construction entry point first.
+Raises `TypeError` when input is not an AnalysisPlan (message: `validate_analysis_plan needs an AnalysisPlan`). Configuration construction errors are reported by the construction entry point first.
 
 No source-reading side effects. Does not recheck CSV, BLF/DBC, actual fields, or physical measurement meanings.
 
@@ -31,4 +31,4 @@ print(report.valid, report.execution_ready)
 
 ## Source locations
 
-- [`src/chronaxis/planning/reports.py:383`](../../../../src/chronaxis/planning/reports.py#L383) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/planning/reports.py:383`](../../../../src/chronaxis/planning/reports.py#L383) — line number in the Chronaxis 0.5.0 source.

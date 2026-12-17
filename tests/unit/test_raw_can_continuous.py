@@ -150,7 +150,7 @@ class RawCANContinuousTests(unittest.TestCase):
         self.assertEqual([r.path for r in refs],[str(p) for p in paths])
         self.assertEqual([r.yield_sequence for r in refs],[0,1])
         self.assertEqual(self.budget.ram_bytes,0)
-        with self.assertRaisesRegex(SourceReadError,'回退'):
+        with self.assertRaisesRegex(SourceReadError,'backwards'):
             self.consume(self.adapter(tuple(reversed(paths)),None),('voltage',))
         self.assertEqual(self.budget.ram_bytes,0)
 
@@ -173,7 +173,7 @@ class RawCANContinuousTests(unittest.TestCase):
                         CANTextSpec('bus',(parser,),self.dbc,0,self.timebase,policy),
                         'session',(self.signal,),message_consumer=collect)
                 if policy=='strict':
-                    with self.assertRaisesRegex((CANTextError,SourceReadError),'长度'):
+                    with self.assertRaisesRegex((CANTextError,SourceReadError),'payload length'):
                         self.consume(adapter)
                 else:
                     self.consume(adapter)
@@ -231,7 +231,7 @@ class RawCANContinuousTests(unittest.TestCase):
         from chronaxis.legacy.decode_policy import check_decode_length
         frame=SimpleNamespace(dlc=2,data=b'\x01')
         for policy in ('strict','partial'):
-            with self.assertRaisesRegex(ValueError,'长度'):check_decode_length(frame,2,policy)
+            with self.assertRaisesRegex(ValueError,'payload length'):check_decode_length(frame,2,policy)
         from chronaxis.sources.text_can_decode import CANTextDecodeRead
         parser=self.asc('0 1 100 Rx d 2 01 05\n')
         for error in (KeyboardInterrupt('cancel'),BudgetExceededError('budget')):
@@ -253,7 +253,7 @@ class RawCANContinuousTests(unittest.TestCase):
         parser=self.asc('0 1 100 Rx d 2 02 05\n')
         adapter=BudgetedTextCANSourceAdapter(self.budget,
             CANTextSpec('bus',(parser,),self.dbc,0,self.timebase,'legacy'),'session',(self.signal,))
-        with self.assertRaisesRegex(CANTextError,'解码失败'):self.consume(adapter,('voltage',))
+        with self.assertRaisesRegex(CANTextError,'Failed to decode'):self.consume(adapter,('voltage',))
         self.assertEqual(self.budget.ram_bytes,0)
 
     def test_continuous_protocol_rejects_wrong_file_and_early_eof(self):
@@ -263,9 +263,9 @@ class RawCANContinuousTests(unittest.TestCase):
         paths=(self.root/'a.blf',self.root/'b.blf')
         request=LegacyCANRequest(paths[0],self.dbc,())
         inner=encode_batch(0,[],[],True,MAX_BATCH_BYTES-FILE_HEADER.size)
-        for envelope,pattern in ((inner,'缺少文件'),
-                (FILE_HEADER.pack(FILE_MAGIC,2)+inner,'越界'),
-                (FILE_HEADER.pack(FILE_MAGIC,0)+inner,'最后文件前')):
+        for envelope,pattern in ((inner,'no file position'),
+                (FILE_HEADER.pack(FILE_MAGIC,2)+inner,'out of range'),
+                (FILE_HEADER.pack(FILE_MAGIC,0)+inner,'before the last file')):
             read=LegacyCANBatchRead(request,self.budget,input_paths=paths)
             try:
                 read._batch_limit=MAX_BATCH_BYTES

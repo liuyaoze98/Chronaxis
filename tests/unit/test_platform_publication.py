@@ -56,7 +56,7 @@ class PlatformPublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError,"planned failure") as caught:names.publish(temporary,"manifest",install)
             self.assertEqual((temporary/"data").read_text(),"external")
             self.assertEqual((names.root/names.names["data"]).read_text(),"ours")
-            self.assertTrue(any("回滚" in note for note in caught.exception.__notes__))
+            self.assertTrue(any("rollback" in note for note in caught.exception.__notes__))
 
     @unittest.skipUnless(os.name!="nt","Linux目录fd所有权专项")
     def test_close_error_does_not_close_reused_descriptor(self):
@@ -85,7 +85,7 @@ class PlatformPublicationTests(unittest.TestCase):
         with TemporaryDirectory(prefix="platform-parent-") as area:
             root=Path(area);temporary=root/"temp";temporary.mkdir();(temporary/"manifest").write_text("done")
             names=PublicationNames(root/"output",("manifest",));old=root/"old";names.root.rename(old);names.root.mkdir();(names.root/"external").write_text("external")
-            with self.assertRaisesRegex(ValueError,"身份"):names.publish(temporary,"manifest")
+            with self.assertRaisesRegex(ValueError,"identity"):names.publish(temporary,"manifest")
             self.assertTrue((temporary/"manifest").exists());self.assertEqual((names.root/"external").read_text(),"external")
             names.close()
 
@@ -164,7 +164,7 @@ class PlatformPublicationTests(unittest.TestCase):
                 self.assertEqual((temporary/'data').read_text(),'ours')
                 self.assertFalse(any(names.root.iterdir()))
                 self.assertTrue(failed_fds)
-                self.assertTrue(any('已撤回' in note for note in primary.__notes__))
+                self.assertTrue(any('moved back' in note for note in primary.__notes__))
                 for descriptor in failed_fds:
                     with self.assertRaises(OSError):os.fstat(descriptor)
 

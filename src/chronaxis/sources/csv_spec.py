@@ -67,11 +67,11 @@ class SignalCSVSpec:
         # paths必须明确非空，不能接受字符串作为可迭代字符路径。
         if not isinstance(self.paths, tuple) or not self.paths or any(not isinstance(path, Path) for path in self.paths):
             # 不从目录猜测会话/文件顺序。
-            raise TypeError('csv.paths需要非空tuple[Path]')
+            raise TypeError('csv.paths must be a non-empty tuple of Path')
         # 必须明确时基/表示单位，ISO只用于absolute。
         if not isinstance(self.timebase, TimebaseSpec) or self.unit not in ('s', 'ms', 'us', 'ns', 'ISO8601') or self.unit == 'ISO8601' and self.timebase.time_type is not TimeType.ABSOLUTE:
             # 原始报文时间策略不在此通用表接口猜测。
-            raise ValueError('csv时基/时间单位错误')
+            raise ValueError('Wrong CSV time base or time unit')
         # 原列名完整保留，不自动改名。
         require_text(self.time_column, 'csv.time_column')
         # 合法偏移也不会自动证明与另一来源已同步。
@@ -79,7 +79,7 @@ class SignalCSVSpec:
         # 时区仅接受已经解析的显式tzinfo。
         if self.timezone is not None and not isinstance(self.timezone, tzinfo):
             # 配置解析层负责把地区时区名称或固定偏移文本转换为tzinfo。
-            raise TypeError('csv.timezone需要tzinfo')
+            raise TypeError('csv.timezone must be a tzinfo')
         # 编码名称是明确配置，查询注册表不会读取CSV文件。
         require_text(self.encoding, 'csv.encoding')
         # 未知编码在执行前报告，不尝试自动检测。
@@ -87,11 +87,11 @@ class SignalCSVSpec:
         # csv标准reader只接一个非换行分隔符。
         if type(self.delimiter) is not str or len(self.delimiter) != 1 or self.delimiter in '\r\n':
             # TSV可显式用tab，任意多字符分隔拒绝。
-            raise ValueError('csv.delimiter需要单个非换行字符')
+            raise ValueError('csv.delimiter must be one character that is not a line break')
         # 标记可为空字符串但必须原生str、唯一冻结tuple。
         if not isinstance(self.missing_values, tuple) or any(type(item) is not str for item in self.missing_values) or len(set(self.missing_values)) != len(self.missing_values):
             # 不把未知格式猜为无效0。
-            raise ValueError('csv.missing_values需要唯一字符串tuple')
+            raise ValueError('csv.missing_values must be a tuple of unique strings')
 
 
 @dataclass(frozen=True)
@@ -130,4 +130,4 @@ class CSVSourceRef(SourceRef):
         # 物理行号明确正数，不接受True或0。
         if type(self.line_number) is not int or self.line_number <= 0 or type(self.time_text) is not str or type(self.value_text) is not str or type(self.time_quantized) is not bool:
             # 缺失cell可以value_text为空，不因此丢来源。
-            raise ValueError('CSVSourceRef行号/文本/量化类型错误')
+            raise ValueError('Wrong CSVSourceRef line number, text or quantization type')

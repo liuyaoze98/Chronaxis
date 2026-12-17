@@ -22,7 +22,7 @@ def signal_entries(value):
                           ('source', 'channel', 'is_extended', 'is_fd') + SHARED)
         children = array_at(group['signals'], path + '.signals')
         if not children:
-            raise PlanValidationError(path + '.signals', '报文组至少需要一个信号')
+            raise PlanValidationError(path + '.signals', 'a frame group needs at least one signal')
         # 即使所有子项都覆盖共享参数，也不能把填写错误当成未提供。
         from .signal_validity import declared_valid_for
         declared_valid_for(group, path, dbc_available=True)
@@ -45,12 +45,12 @@ def signal_entries(value):
             try:
                 child_path = f'{path}.signals[{child_index}]'
                 if type(child) is not dict:
-                    raise PlanValidationError(child_path, '信号必须为对象')
+                    raise PlanValidationError(child_path, 'a signal must be an object')
                 forbidden = set(child) & ({'field', 'source', 'signals'} | set(LOCATOR))
                 if forbidden:
-                    raise PlanValidationError(child_path, '组内信号不能重复声明报文定位：' + ', '.join(sorted(forbidden)))
+                    raise PlanValidationError(child_path, 'signals in a group cannot repeat the frame location: ' + ', '.join(sorted(forbidden)))
                 if 'signal' not in child:
-                    raise PlanValidationError(child_path + '.signal', '需要DBC信号名称')
+                    raise PlanValidationError(child_path + '.signal', 'needs the DBC signal name')
                 text_at(child['signal'], child_path + '.signal')
                 expanded = dict(common, **child)
                 expanded['field'] = dict(locator, signal=expanded.pop('signal'))

@@ -1,17 +1,24 @@
-"""运行开始时决定连续分卷的实际衔接方式，并为ASC相对时间分卷补上逐文件偏移（FIX-RIGID-01/B）。
+"""运行开始时定下连续分卷的实际接法（file_merge），并为ASC相对时间分卷补上逐文件偏移。
 
-用户2026-12-10批准：`file_merge`新增`auto`并设为默认。validate/explain不读日志，`auto`在这里、在正式读取之前决定：
-- 纯BLF：只读每个文件开头72字节的文件头，取开始、结束时刻（SYSTEMTIME，到毫秒）。前一文件结束晚于后一文件开始
-  即交叠（判断时留1毫秒余量：文件头结束时刻截到毫秒，可能比最后一帧早不到1毫秒）。不交叠按文件顺序接续；交叠不超过
-  1秒按时间归并（CANoe分卷的文件头开始时刻只到整秒，每卷开头常比上一卷结尾早0.1—0.3秒）；超过1秒报错，避免把
-  顺序写错或不属于同一次记录的文件悄悄混在一起。文件头不可用时按文件顺序接续，由原读取链报告实际问题。
-- 纯ASC：没有文件结束时刻，各文件时间可以比较（有日期或用户写了逐文件offset/start）时按时间归并，结果与无交叠时的
-  文件顺序接续相同；有文件没有日期时按文件顺序接续。
-- BLF与ASC混合：相对时间下两种格式的时间零点不同，保持按文件顺序接续。
+2026-12-15 | [school] liuyaoze（VOLUME-JOIN-01）：用户定file_merge的取值为strict_validation、merge_by_time、move_to_follow，
+删去auto，不写时默认merge_by_time。原auto（FIX-RIGID-01/B，2026-12-10）的“按文件头判断交叠”保留为merge_by_time的内部优化。
+取值在配置读入时换成读取声明里的内部值（见FILE_MERGE_SPEC_VALUES），在这里、正式读取之前换成执行用的接法：
+- strict_validation（内部concatenate）：按给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错。
+- merge_by_time（内部time_order；没写时内部为unset）：所有文件的报文按时间先后排，时间不改。显式写的与原time_order
+  完全相同。没写时：纯BLF只读每个文件开头72字节的文件头判断交叠，都不交叠时结果与按先后接续完全相同，执行时改走按先后
+  接续（更省内存，与原auto相同）。两种都只多写警告：交叠超过1秒（纯BLF按文件头，纯ASC读开头与结尾取首末帧，读不了就不
+  判断）、显式写了而有ASC文件没有日期或BLF与ASC混用。没写file_merge而做不到按时间排时报错，提示写strict_validation或
+  move_to_follow：一个分析里多个来源、批量任务、decode_scope: all（用户确认）。没写而时间不能相互比较时（有ASC文件没有
+  日期、BLF与ASC混用）与原auto相同按给出的先后读，并写英文说明（手册写明这两种不写file_merge也能读）。
+- move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒（sources.file_follow），之后按先后接续。
+  平移后各文件不再交叠，按时间排与按先后接续顺序完全相同：纯BLF且能按时间排时执行用time_order（只处理目标报文，十个
+  真实文件43秒；通用读取器按先后接续要为每一帧建完整记录，235秒），其余执行用concatenate。输入已平移，用户的选择另记在
+  来源声明的file_merge_choice里（显示用）。
 ASC相对时间多文件（用户没有写逐文件offset/start时）读每个文件开头到第一条计时行，用与正式读取相同的日期参照规则：
 各卷首条报文更贴近自己的日期时（各卷重新计时），按“本卷日期−首卷日期”补逐文件偏移，等于用户按报错建议手写offset；
 更贴近首卷日期时（时间接着测量开始计），不补偏移，避免平移两次。该步骤不论file_merge取何值都执行。
-只读文件开头，不做整文件扫描；读取失败时不补偏移、不改选择，由正式读取报告原错误。本模块不改RefProjects和旧读取链。
+只读文件开头（move_to_follow与ASC交叠检查另读文件结尾），不做整文件扫描；读取失败时由正式读取报告原错误。
+新写的说明、警告与报错用英文（用户2026-12-15要求）；ASC对齐说明在EN-OUTPUT-01中改为英文。本模块不改RefProjects和旧读取链。
 """
 
 from dataclasses import asdict, dataclass, replace
@@ -23,7 +30,14 @@ from decimal import Decimal
 from .asc import ASCRead, ASCSpec, _calendar_ns
 from .blf import BLFSpec
 
-AUTO_OVERLAP_LIMIT_NS = 10**9  # 自动按时间归并的交叠上限：超过1秒多半是顺序写错或文件不属于同一次记录。
+FILE_MERGE_CHOICES = ('strict_validation', 'merge_by_time', 'move_to_follow')  # 用户在配置与命令行里可写的取值。
+# 读取声明里的取值：unset为没写（运行开始时按merge_by_time处理，做不到时报错），其余三个与用户取值一一对应。
+FILE_MERGE_SPEC_VALUES = ('unset', 'concatenate', 'time_order', 'move_to_follow')
+_SPEC_VALUE = {'strict_validation': 'concatenate', 'merge_by_time': 'time_order', 'move_to_follow': 'move_to_follow'}
+_CHOICE = {'unset': 'merge_by_time', 'concatenate': 'strict_validation', 'time_order': 'merge_by_time',
+           'move_to_follow': 'move_to_follow'}
+_RENAMED = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}  # 旧取值到新取值，报错时提示。
+OVERLAP_WARNING_NS = 10**9  # merge_by_time下相邻文件交叠超过1秒时写警告：多半是顺序写错或文件不属于同一次记录。
 HEADER_MARGIN_NS = 10**6  # 文件头结束时刻只到毫秒，最后一帧可能晚它不到1毫秒。
 _EPOCH_ORDINAL = date(1970, 1, 1).toordinal()
 _HEAD_LINES = 1000  # ASC头部只有几行；超过仍没有计时行时不判断。
@@ -34,13 +48,16 @@ _HEAD_SKIP = ('internal events logged', 'no internal events logged', 'end trigge
 class MergeDecision:
     """一个来源的实际衔接结果。
 
-    file_merge为concatenate或time_order；inputs为（可能补了ASC逐文件偏移的）输入声明tuple；
-    notes为写入运行清单的中文说明，没有可说明的事项时为空tuple。
+    file_merge为执行用的接法：concatenate或time_order（move_to_follow的输入已平移，执行用concatenate）；
+    inputs为（可能补了ASC逐文件偏移、或按move_to_follow平移过的）输入声明tuple；
+    notes为写入运行清单、转换记录与终端说明的说明和警告（警告以“Warning:”开头），没有时为空tuple；
+    choice为用户看到的取值（strict_validation、merge_by_time或move_to_follow；没写时为merge_by_time）。
     """
 
-    file_merge: str  # 实际采用的衔接方式。
-    inputs: tuple  # 与原输入一一对应；只有ASC相对时间对齐会改变offset_ns与file_offset_ns。
-    notes: tuple[str, ...]  # 自动选择与对齐的说明。
+    file_merge: str  # 执行用的接法。
+    inputs: tuple  # 与原输入一一对应；ASC相对时间对齐与move_to_follow会改变offset_ns、file_offset_ns或start_ns。
+    notes: tuple[str, ...]  # 对齐、平移的说明与警告。
+    choice: str  # 显示给用户的取值。
 
 
 def _systemtime_ns(fields):
@@ -154,79 +171,221 @@ def align_asc_inputs(inputs):
         delta = anchor - base
         if delta and abs(line) < abs(line - delta):
             result.append(replace(item, offset_ns=item.offset_ns + delta, file_offset_ns=delta))
-            shifted.append(f'{item.path.name}+{_seconds(delta)}秒')
+            shifted.append(f'{item.path.name}+{_seconds(delta)} s')
         else:
             result.append(item)
     if not shifted:
         return inputs, (), True
-    return tuple(result), ('ASC相对时间各卷从自己的日期重新计时，已按首个文件的日期接续：' + '、'.join(shifted),), True
+    return tuple(result), ('ASC relative time restarts at each volume\'s own date; the volumes were joined by the date of the first file: ' + ', '.join(shifted),), True
 
 
-def decide_file_merge(inputs, file_merge, *, time_order_allowed=True, blocked_reason=''):
-    """为一个来源决定实际衔接方式（必要时先对齐ASC相对时间）。
+def spec_file_merge(choice: str) -> str:
+    """把用户写的取值换成读取声明里的内部值。
 
-    参数: inputs为ASCSpec/BLFSpec tuple；file_merge为声明值auto、concatenate或time_order；
-        time_order_allowed为False时不能按时间归并（多来源、批量工作进程或decode_scope: all）；blocked_reason说明原因。
-    返回: MergeDecision。显式concatenate/time_order保持不变，只可能补ASC对齐。
-    异常: ValueError为auto发现BLF交叠超过1秒，或交叠需要按时间归并而当前计划不能使用。
+    参数: choice (str): 配置或命令行里写的file_merge。
+    返回: str：concatenate、time_order或move_to_follow。
+    异常: ValueError为取值不认识（旧取值另提示新名字，英文）。
     """
-    inputs, notes, dated = align_asc_inputs(tuple(inputs))
-    if file_merge != 'auto':
-        return MergeDecision(file_merge, inputs, notes)
-    if len(inputs) < 2:
-        return MergeDecision('concatenate', inputs, notes)
+    if choice in _SPEC_VALUE:
+        return _SPEC_VALUE[choice]
+    if choice in _RENAMED:
+        raise ValueError(f"file_merge: '{choice}' was renamed to '{_RENAMED[choice]}'")
+    if choice == 'auto':
+        raise ValueError("file_merge: 'auto' was removed. Leave file_merge out to sort by time (merge_by_time), "
+                         'or write strict_validation or move_to_follow')
+    raise ValueError('file_merge must be strict_validation, merge_by_time or move_to_follow')
+
+
+def file_merge_choice(config: object) -> str:
+    """给出一个来源显示给用户的file_merge取值。
+
+    参数: config (object): 来源声明（CANTextSpec、LegacyCANSpec等，可能没有file_merge）。
+    返回: str：运行开始后为实际选择；之前按读取声明里的值换算，没有file_merge的来源为strict_validation。异常: 无。
+    """
+    chosen = getattr(config, 'file_merge_choice', '')
+    return chosen or _CHOICE.get(getattr(config, 'file_merge', 'concatenate'), 'strict_validation')
+
+
+def unset_message(reason: str) -> str:
+    """没写file_merge、又不能按时间排时的报错文字（静态检查与运行开始共用）。
+
+    参数: reason (str): 英文原因。返回: str。异常: 无。
+    """
+    return (f'file_merge is not set, so the files would be sorted by time (merge_by_time), but {reason}. '
+            'Write file_merge: strict_validation (read the files in the given order) '
+            'or file_merge: move_to_follow (move each file to follow the one before)')
+
+
+def _unset_error(reason: str) -> ValueError:
+    """没写file_merge、又不能按时间排时的报错。参数: reason (str): 英文原因。返回: ValueError。异常: 无。"""
+    return ValueError(unset_message(reason))
+
+
+def overlap_warning(name: str, overlap_ns: int) -> str:
+    """相邻文件交叠超过1秒时的警告文字。
+
+    参数:
+        name (str): 后一个文件名。
+        overlap_ns (int): 交叠的纳秒数。
+    返回: 英文警告。异常: 无。
+    """
+    return (f'Warning: {name} overlaps the previous file by {_seconds(overlap_ns)} s. '
+            'Check the file order and that the files are from the same recording.')
+
+
+def _overlap_warnings(inputs: tuple, spans: list, pairs: 'list | None' = None) -> tuple:
+    """相邻文件交叠超过1秒时的警告。
+
+    参数: inputs (tuple): 输入声明；spans (list): 与inputs一一对应的(开始, 结束)分析时间，未知时为None；
+        pairs (list | None): 给了列表时（报文文件转换，CHANNEL-MERGE-01）不写警告，改为记下('overlap', 前一个序号, 后一个序号, 交叠纳秒)，
+        由转换结束后按两个文件的通道决定写说明还是警告。
+    返回: 警告tuple（给了pairs时为空）。异常: 无。
+    """
+    warnings = []
+    for k in range(1, len(inputs)):
+        if spans[k - 1] is None or spans[k] is None:
+            continue
+        overlap = spans[k - 1][1] - spans[k][0]
+        if overlap > OVERLAP_WARNING_NS:
+            if pairs is not None:
+                pairs.append(('overlap', k - 1, k, overlap))
+            else:
+                warnings.append(overlap_warning(inputs[k].path.name, overlap))
+    return tuple(warnings)
+
+
+def _asc_spans(inputs: tuple) -> list:
+    """读各ASC文件首末帧的分析时间（只读开头与结尾，整批读不认的写法不读）。
+
+    参数: inputs (tuple): ASCSpec tuple。返回: 与inputs一一对应的(开始, 结束)或None。异常: 无；读取错误留给正式读取。
+    """
+    from .file_follow import file_edges
+    spans = []
+    for item in inputs:
+        try:
+            edges = file_edges(item, full_read=False)
+        except Exception:  # noqa: BLE001 - 只用于警告；正式读取会报出同样的错误
+            edges = None
+        spans.append(None if edges is None or edges.first_ns is None else (edges.first_ns, edges.last_ns))
+    return spans
+
+
+def _merge_warnings(inputs: tuple, dated: bool, spans: 'list | None', pairs: 'list | None' = None) -> tuple:
+    """按时间排时值得核对的情况（照样执行，只写警告）。
+
+    参数: inputs (tuple): 输入声明；dated (bool): ASC各卷日期是否都读到；
+        spans (list | None): 纯BLF时各文件头的(开始, 结束)分析时间，其他情况为None；
+        pairs (list | None): 见_overlap_warnings（给了时交叠不写警告，记进这个列表）。
+    返回: 英文警告tuple。异常: 无；读不了的文件不判断，由正式读取报错。
+    情况: 相邻文件交叠超过1秒；有ASC文件没有日期（各文件时间未必从同一时刻算起）；BLF与ASC混在一起（相对时间零点可能不同）。
+    """
     kinds = {type(item) for item in inputs}
+    if kinds == {BLFSpec}:
+        return () if spans is None else _overlap_warnings(inputs, spans, pairs)
     if kinds == {ASCSpec}:
-        # 各卷都有日期（相对时间已按需补偏移）、日历时间或逐文件offset/start时，时间可以相互比较；
-        # 按时间归并在没有交叠时与按顺序接续结果相同。
         comparable = dated or all(item.time_reference == 'epoch' or item.start_ns is not None or item.file_offset_ns
                                   for item in inputs[1:])
-        if comparable and time_order_allowed:
-            return MergeDecision('time_order', inputs, notes + ('file_merge: auto：ASC没有文件结束时刻，按时间归并（无交叠时与按文件顺序接续结果相同）',))
-        reason = '有文件没有日期或逐文件offset' if not comparable else blocked_reason
-        return MergeDecision('concatenate', inputs, notes + (f'file_merge: auto：{reason}，按文件顺序接续',))
-    if kinds != {BLFSpec}:
-        return MergeDecision('concatenate', inputs, notes + ('file_merge: auto：BLF与ASC混合，按文件顺序接续',))
+        undated = () if comparable else (
+            'Warning: some ASC files have no date, so sorting by time assumes their times count from the same start. '
+            'Check the result.',)
+        return undated + _overlap_warnings(inputs, _asc_spans(inputs), pairs)
+    return ('Warning: the files mix BLF and ASC, so sorting by time assumes their times are comparable. Check the result.',)
+
+
+def _blf_spans(inputs: tuple) -> 'list | None':
+    """纯BLF时读各文件头的起止时刻并换成分析时间。参数: inputs (tuple): 输入声明。
+    返回: [(开始, 结束)]；不是纯BLF或有文件头读不到时为None。异常: 无。"""
+    if {type(item) for item in inputs} != {BLFSpec}:
+        return None
     spans = []
     for item in inputs:
         span = blf_header_span(item.path)
         if span is None:
-            return MergeDecision('concatenate', inputs, notes + (f'file_merge: auto：{item.path.name}的文件头没有有效起止时刻，按文件顺序接续',))
+            return None
         shift = _blf_shift(item, span[0])
         spans.append((span[0] + shift, span[1] + shift))
-    overlaps = [(inputs[k].path.name, spans[k - 1][1] - spans[k][0]) for k in range(1, len(spans))]
-    crossing = [(name, value) for name, value in overlaps if value + HEADER_MARGIN_NS > 0]
-    if not crossing:
-        return MergeDecision('concatenate', inputs, notes + ('file_merge: auto：各文件时间不交叠，按文件顺序接续',))
-    name, worst = max(crossing, key=lambda pair: pair[1])
-    if worst > AUTO_OVERLAP_LIMIT_NS:
-        raise ValueError(f'file_merge: auto发现{name}与上一文件时间交叠{_seconds(worst)}秒，超过自动按时间归并的上限1秒：'
-                         '请核对paths的文件顺序与文件是否属于同一次记录；确属同一次记录时显式写file_merge: time_order')
+    return spans
+
+
+def decide_file_merge(inputs, file_merge, *, time_order_allowed=True, blocked_reason='', pairs=None):
+    """为一个来源定下执行用的接法（必要时先对齐ASC相对时间）。
+
+    参数: inputs (tuple): ASCSpec/BLFSpec；file_merge (str): 读取声明里的值unset、concatenate、time_order或move_to_follow；
+        time_order_allowed (bool): 为False时不能按时间排（多来源、批量任务或decode_scope: all）；
+        blocked_reason (str): 不能按时间排的英文原因；
+        pairs (list | None): 报文文件转换给的空列表（CHANNEL-MERGE-01）：相邻文件交叠超过1秒时不写警告，记下('overlap', 前, 后, 交叠纳秒)；
+            move_to_follow把文件往后挪了超过1秒时照常写警告，另记下('moved', 前, 后, 平移纳秒)。转换结束后按两个文件的通道补说明。
+    返回: MergeDecision。
+    异常: ValueError为没写file_merge而不能按时间排，或显式merge_by_time而不能按时间排（英文）。
+    副作用: 读BLF文件头、ASC开头；move_to_follow与ASC交叠检查另读文件结尾。
+    规则: 显式merge_by_time与原time_order完全相同（单个文件也走按时间排的读取），只多写警告；没写时单个文件按先后读，
+        纯BLF文件头都不交叠时执行改走按先后接续（结果相同），时间不能相互比较时按先后读并说明，其余按时间排；
+        做不到按时间排时报错。
+    """
+    inputs, notes, dated = align_asc_inputs(tuple(inputs))
+    choice = _CHOICE[file_merge]
+    if file_merge == 'concatenate':
+        return MergeDecision('concatenate', inputs, notes, choice)
+    if file_merge == 'move_to_follow':
+        if len(inputs) < 2:
+            return MergeDecision('concatenate', inputs, notes, choice)
+        from .file_follow import move_to_follow
+        moved = move_to_follow(inputs)
+        if pairs is not None:
+            from .file_follow import ONE_SECOND_NS
+            pairs.extend(('moved', k - 1, k, shift) for k, shift in enumerate(moved.shifts) if k and shift > ONE_SECOND_NS)
+        # 平移后各文件首尾不再交叠（相隔1微秒），按给出的先后接续读取。
+        return MergeDecision('concatenate', moved.inputs, notes + moved.notes + moved.warnings, choice)
+    if file_merge == 'time_order':
+        if len(inputs) < 2:
+            return MergeDecision('time_order', inputs, notes, choice)
+        if not time_order_allowed:
+            raise ValueError(f'file_merge: merge_by_time cannot be used here: {blocked_reason}')
+        return MergeDecision('time_order', inputs, notes + _merge_warnings(inputs, dated, _blf_spans(inputs), pairs), choice)
+    # 没写file_merge（unset）。
+    if len(inputs) < 2:
+        return MergeDecision('concatenate', inputs, notes, choice)
     if not time_order_allowed:
-        raise ValueError(f'file_merge: auto发现{len(crossing)}处文件交叠（最多{_seconds(max(worst, 0))}秒），需要按时间归并，'
-                         f'但{blocked_reason}')
-    return MergeDecision('time_order', inputs, notes + (
-        f'file_merge: auto：{len(crossing)}处与上一文件交叠（最多{_seconds(max(worst, 0))}秒，BLF文件头开始时刻只到整秒时常见），按时间归并',))
+        raise _unset_error(blocked_reason)
+    # 时间不能相互比较时按时间排没有意义：与原auto相同按给出的先后读（时间回退照样报错），并写说明（VOLUME-JOIN-01）。
+    # 用户手册写明混合格式、没有日期的ASC分卷不写file_merge也能读，这里不改成报错。
+    kinds = {type(item) for item in inputs}
+    reason = ('some ASC files have no date' if kinds == {ASCSpec} and not (
+        dated or all(item.time_reference == 'epoch' or item.start_ns is not None or item.file_offset_ns for item in inputs[1:]))
+        else 'the files mix BLF and ASC' if kinds not in ({ASCSpec}, {BLFSpec}) else '')
+    if reason:
+        return MergeDecision('concatenate', inputs, notes + (
+            f'file_merge is not set and {reason}, so their times cannot be compared: the files are read in the given '
+            'order (strict_validation). Write file_merge to choose another way.',), 'strict_validation')
+    spans = _blf_spans(inputs)
+    warnings = _merge_warnings(inputs, dated, spans, pairs)
+    if spans is not None:
+        crossing = [k for k in range(1, len(spans)) if spans[k - 1][1] - spans[k][0] + HEADER_MARGIN_NS > 0]
+        # 都不交叠时按时间排与按先后接续结果完全相同，执行时改走按先后接续；显示给用户的仍是merge_by_time。
+        if not crossing:
+            return MergeDecision('concatenate', inputs, notes + warnings, choice)
+    return MergeDecision('time_order', inputs, notes + warnings, choice)
 
 
 def time_order_block(plan, config):
-    """说明当前计划为什么不能按时间归并。参数: plan为分析计划；config为该来源声明。
-    返回: 原因文字，可以归并时为空字符串。异常: 无。条件与静态校验process_execution_errors相同。"""
+    """说明当前计划为什么不能按时间排。参数: plan为分析计划；config为该来源声明。
+    返回: 英文原因，可以按时间排时为空字符串。异常: 无。条件与静态校验process_execution_errors相同。"""
     from ..planning import process_execution
     if len(plan.sources) != 1:
-        return '按时间归并当前只支持一个ASC/BLF来源'
+        return 'sorting by time works only with one ASC/BLF source in the analysis'
     if process_execution.IN_BATCH_WORKER:
-        return '独立批量任务内不能按时间归并'
+        return 'sorting by time cannot be used inside a batch task'
     if getattr(config, 'decode_scope', 'requested') == 'all':
-        return '按时间归并需要reader.decode_scope: requested'
+        return 'sorting by time needs reader.decode_scope: requested'
     return ''
 
 
-def resolve_plan_file_merge(plan):
-    """在正式读取前决定计划中各ASC/BLF来源的实际衔接方式。
+def resolve_plan_file_merge(plan, pairs=None):
+    """在正式读取前定下计划中各ASC/BLF来源的执行接法。
 
-    参数: plan为AnalysisPlan。返回: 同一plan（无需改变时）或只替换了来源声明的新计划；计划身份不变。
-    异常: ValueError同decide_file_merge。副作用: 读BLF文件头与多文件相对时间ASC的开头，不读其余内容。
+    参数: plan为AnalysisPlan；pairs为None，或报文文件转换给的空列表（只有一个来源，见decide_file_merge）。返回: 同一plan（无需改变时）或只替换了来源声明的新计划；计划身份不变。
+    异常: ValueError同decide_file_merge，另有旧profile的BLF来源不能用move_to_follow。
+    副作用: 读BLF文件头与多文件相对时间ASC的开头；move_to_follow与ASC交叠检查另读文件结尾。
     """
     from ..sources.can_spec import LegacyCANSpec
     from ..sources.text_can_spec import CANTextSpec
@@ -236,14 +395,16 @@ def resolve_plan_file_merge(plan):
         if isinstance(config, CANTextSpec) and source.source_type in ('can_asc', 'asc_or_blf'):
             inputs = config.inputs
         elif isinstance(config, LegacyCANSpec):
-            # 旧profile的BLF来源整体只有一个offset与时区，文件头先后关系不受平移影响。
+            # 旧profile的BLF来源整体只有一个offset与时区，文件头先后关系不受平移影响；不能逐文件平移。
+            if config.file_merge == 'move_to_follow' and len(config.input_paths) > 1:
+                raise ValueError('file_merge: move_to_follow needs source_type asc_or_blf (leave source_type out and it is chosen for you)')
             inputs = tuple(BLFSpec(path) for path in config.input_paths)
         else:
             sources.append(source)
             continue
         reason = time_order_block(plan, config)
-        decision = decide_file_merge(inputs, config.file_merge, time_order_allowed=not reason, blocked_reason=reason)
-        updates = dict(file_merge=decision.file_merge, file_merge_notes=decision.notes)
+        decision = decide_file_merge(inputs, config.file_merge, time_order_allowed=not reason, blocked_reason=reason, pairs=pairs)
+        updates = dict(file_merge=decision.file_merge, file_merge_notes=decision.notes, file_merge_choice=decision.choice)
         if isinstance(config, CANTextSpec):
             updates['inputs'] = decision.inputs
         if all(getattr(config, key) == value for key, value in updates.items()):
@@ -255,11 +416,11 @@ def resolve_plan_file_merge(plan):
 
 
 def resolve_fast_file_merge(spec):
-    """fast会话的同一步骤：决定实际衔接方式，并为ASC相对时间分卷补逐文件偏移。
+    """fast会话的同一步骤：定下执行接法，为ASC相对时间分卷补逐文件偏移，按move_to_follow平移输入。
 
     参数: spec为fast编译声明dict（inputs为每文件dict，ASC带asc_options，BLF带blf_options）。
-    返回: (新spec, 说明tuple)；单文件或没有inputs时原样返回。异常: ValueError同decide_file_merge。
-    fast在一个会话内归并，不受普通分析的单来源、批量工作进程限制。首个文件的声明不变，顶层复制的首文件字段无需更新。
+    返回: (新spec, 说明tuple)；没有inputs时原样返回。异常: ValueError同decide_file_merge。
+    fast在一个会话内归并，不受普通分析的单来源、批量工作进程限制。顶层复制的首文件字段随首个文件更新（move_to_follow不动首个文件）。
     """
     inputs = spec.get('inputs')
     if not inputs:
@@ -268,8 +429,12 @@ def resolve_fast_file_merge(spec):
                   else BLFSpec(Path(item['path']), **item.get('blf_options', {})) for item in inputs)
     decision = decide_file_merge(specs, spec.get('file_merge', 'concatenate'))
     changed = []
-    for item, new in zip(inputs, decision.inputs):
+    for item, old, new in zip(inputs, specs, decision.inputs):
+        options = {key: value for key, value in asdict(new).items() if key != 'path'}
         if 'asc_options' in item:
-            item = dict(item, asc_options={key: value for key, value in asdict(new).items() if key != 'path'})
+            item = dict(item, asc_options=options)
+        elif new != old:
+            # 只改被move_to_follow平移过的BLF：声明的大小计入fast的内存估算，没变的项保持原样。
+            item = dict(item, blf_options=options, offset_ns=new.offset_ns)
         changed.append(item)
     return dict(spec, inputs=changed, file_merge=decision.file_merge), decision.notes

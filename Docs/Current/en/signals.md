@@ -40,7 +40,7 @@ calculations:                         # Requested statistics or selected rows
     expr: current                     # Formula using the declared signal or derived names
     unit: mA                          # Output unit; display the maximum current in milliamperes
 execution:                            # Execution settings for this analysis
-  process_count: 4                    # Up to four file workers; this ASC with concatenate runs in the current process
+  process_count: 4                    # Up to four file workers; this single ASC runs in the current process
 ```
 
 From the examples directory, run `chronaxis run signal-number-minimal.yaml --output out-number`. `maximum_current` should be 7000 mA. For BLF, change the log path without changing the signal structure. An ordinary maximum needs no `conversion`, `scope`, or `session` declaration.
@@ -152,7 +152,7 @@ signals:                     # Signals available to expressions
         valid_for: 200ms     # Override only this signal's validity
 ```
 
-Actual outputs: [session results](../examples/grouped/results/会话结果.csv) and [event results](../examples/grouped/results/事件结果.csv). From their input/configuration directory run `chronaxis run analysis.yaml --output pack-result`. Voltage is 40, 42, and 41 V at 0, 0.1, and 0.2 seconds; `peak_voltage` is 42 V. State is idle, charging, idle, producing a charging rising edge at 0.1 seconds. An unrelated message at 0.4 seconds only establishes the source endpoint.
+Actual outputs: [session results](../examples/grouped/results/session_results.csv) and [event results](../examples/grouped/results/event_results.csv). From their input/configuration directory run `chronaxis run analysis.yaml --output pack-result`. Voltage is 40, 42, and 41 V at 0, 0.1, and 0.2 seconds; `peak_voltage` is 42 V. State is idle, charging, idle, producing a charging rising edge at 0.1 seconds. An unrelated message at 0.4 seconds only establishes the source endpoint.
 
 Groups can also share `channel`, `is_extended`, `is_fd`, `valid_for`, and `same_time_policy`. Children do not repeat source or message location. Their type, unit, choices, conversion, and quality settings remain independent. Grouping reduces declarations; it does not combine signal values or update times.
 
@@ -260,10 +260,10 @@ A DBC value table (`VAL_`) maps state codes to text. For example, ChargeState in
 - Signals without a value table (decoded CSV, memory data, or a DBC without `VAL_`) accept numbers only. A signal with an extra unit conversion (scale or offset other than the default) also accepts only the converted numbers.
 - The charging preset's `mode_value` also accepts codes or text; see [charging preset parameters](presets.md#preset-charge-parameters).
 
-**Text must match the value table exactly.** Letter case, spaces (including leading and trailing spaces), full-width and half-width characters, and punctuation all count; the program does not match approximately. For `"Charging"`, `"charging "` or the full-width `"ｃｈａｒｇｉｎｇ"`, checking the configuration fails, lists the available text, and shows the exact spelling from the value table. The program prints this message in Chinese; it says that the value table of state has no text 'Charging', that the table writes it as 'charging' (letter case, spaces or full-width/half-width characters differ), that the text must match the value table exactly, and that the choices are 'idle' and 'charging':
+**Text must match the value table exactly.** Letter case, spaces (including leading and trailing spaces), full-width and half-width characters, and punctuation all count; the program does not match approximately. For `"Charging"`, `"charging "` or the full-width `"ｃｈａｒｇｉｎｇ"`, checking the configuration fails, lists the available text, and shows the exact spelling from the value table:
 
 ```text
-state的取值表中没有文字'Charging'；取值表中写作'charging'（大小写、空格或全角/半角不同），文字须与取值表完全相同；可选：'idle'、'charging'
+state: the value table has no text 'Charging'; the value table writes it as 'charging' (different case, spaces or full-width/half-width characters); the text must match the value table exactly; choose from: 'idle', 'charging'
 ```
 
 The safest way is to copy the text from the DBC or from the error message rather than typing it. Chinese value tables in GBK or UTF-8 are compared after decoding, for example `"充电中"`.
@@ -275,7 +275,7 @@ The safest way is to copy the text from the DBC or from the error message rather
 | `state == "1"` | 0 (text “1” maps to code 0) |
 | `state == 1` | 1 |
 
-When the code for a quoted number-like text is not that number, configuration checking and the run output point out each place. The program prints this in Chinese; it says that `state` is compared with the text '1' by the value table, that text '1' maps to state code 0 rather than state code 1, and that the quotes should be removed to compare state code 1. When the value table has no such text, the check fails and suggests removing the quotes to compare the state code. In YAML, the charging preset's `mode_value: 2` is a state code and `mode_value: "2"` is text; in `condition: "state == 2"` the outer quotes are only YAML syntax, and the 2 inside the expression is still a number.
+When the code for a quoted number-like text is not that number, configuration checking and the run output point out each place. For example: `rules[0].condition: state compared with text '1' uses the value table text: text '1' is state code 0, not state code 1; to compare state code 1, remove the quotes; write it as state == 1.` When the value table has no such text, the check fails and suggests removing the quotes to compare the state code. In YAML, the charging preset's `mode_value: 2` is a state code and `mode_value: "2"` is text; in `condition: "state == 2"` the outer quotes are only YAML syntax, and the 2 inside the expression is still a number.
 
 <a id="signal-conversion"></a>
 <a id="dbc解码与信号额外换算"></a>
@@ -291,7 +291,7 @@ A CAN reader extracts bit-encoded values, then applies the DBC factor and offset
 | Known A → A with scale 2 or offset -2 | Rejected by the public entry point | Not an arbitrary calibration interface. |
 | Known A → A with scale -1 | Rejected by the public entry point | `sign_convention` declares direction without changing values. |
 | Either unit is outside the supported unit table | Finite scale/offset are applied as declared; compatibility is `unverified` | An unchecked unit relationship is not a verified conversion. |
-| The DBC gives no unit (e.g. direction, mode, count) and the analysis treats the signal as dimensionless | Set unit='1' and conversion.input_unit='1'; omit scale/offset. | The unit relationship is verified and fast can use the signal. Writing only unit='1' reports “DBC 没有给信号…单位” (the DBC gives no unit for the signal); with neither, ordinary analysis treats the unit as unknown and marks it unverified, and fast rejects it. |
+| The DBC gives no unit (e.g. direction, mode, count) and the analysis treats the signal as dimensionless | Set unit='1' and conversion.input_unit='1'; omit scale/offset. | The unit relationship is verified and fast can use the signal. Writing only unit='1' reports `the DBC gives signal … no unit`; with neither, ordinary analysis treats the unit as unknown and marks it unverified, and fast rejects it. |
 
 Registered units include electrical units, time, temperature, temperature differences, angle, rotation speed, pressure, and compound units. See [expression unit rules](expressions.md) for the full scope. For example, degC → K permits offset 273.15; absolute temperatures and temperature differences are distinct.
 
@@ -339,15 +339,15 @@ For CAN signals decoded with a DBC, the program by default judges invalid codes 
 
 For example, a current signal has 14 bits, scale 0.1 and offset −600, and its value table is `0 "-600~"`, `12000 "600"`, `12001 "Reserved~"`, `16382 "Reserved"`, `16383 "Invalid"`. The program excludes raw codes 12001～16381, 16382 and 16383, i.e. decoded values 600.1000000000001～1038.3000000000002 A. `-600~` and `600` are numeric texts marking the two ends of the valid range; they are not invalid.
 
-An excluded frame is an invalid update: the previous value is not carried forward, it takes no part in calculations, and affected results show `部分有效` (partial). Enum and Boolean signals are handled the same way; for example charging state `7 "Invalid"` becomes unknown rather than a state named Invalid. The [high-performance integrator](fast-energy.md) excludes these frames by the same rules; its results show `部分有效` and the run manifest's warnings give the number of excluded frames.
+An excluded frame is an invalid update: the previous value is not carried forward, it takes no part in calculations, and affected results show `partial`. Enum and Boolean signals are handled the same way; for example charging state `7 "Invalid"` becomes unknown rather than a state named Invalid. The [high-performance integrator](fast-energy.md) excludes these frames by the same rules; its results show `partial` and the run manifest's warnings give the number of excluded frames.
 
 Configuration checking (validate) and runs (run) list the automatically excluded codes per signal, for example:
 
 ```text
-current：按DBC取值表自动排除原始码12001～16381（Reserved~，解码值600.1000000000001～1038.1000000000001 A）、16382（Reserved，解码值1038.2 A）、16383（Invalid，解码值1038.3000000000002 A）；不需要时在该信号写 dbc_invalid: ignore。
+current: excluded automatically by the DBC value table: raw codes 12001~16381 (Reserved~, decoded value 600.1000000000001~1038.1000000000001 A), 16382 (Reserved, decoded value 1038.2 A), 16383 (Invalid, decoded value 1038.3000000000002 A); if not wanted, write dbc_invalid: ignore for this signal.
 ```
 
-The program prints this message in Chinese. It says: current — automatically excluded by the DBC value table: raw codes 12001～16381 (Reserved~, decoded 600.1000000000001～1038.1000000000001 A), 16382 (Reserved, decoded 1038.2 A), 16383 (Invalid, decoded 1038.3000000000002 A); if not wanted, write `dbc_invalid: ignore` on this signal. Signals whose value table marks no invalid codes are listed together in one message, and so are signals whose DBC value table could not be read, with the reason (a run needs the same DBC). Check against the data specification:
+Signals whose value table marks no invalid codes are listed together in one message, and so are signals whose DBC value table could not be read, with the reason (a run needs the same DBC). Check against the data specification:
 
 | Situation | What to do |
 |---|---|

@@ -15,9 +15,9 @@ def parse_configuration(text, *, format, source='<configuration>'):
     不替换环境变量或执行模板。UTF-8文件开头的BOM可选；字段原始字符串保留。
     """
     if type(text) is not str or type(source) is not str:
-        raise TypeError('配置内容和来源名称需要文本')
+        raise TypeError('Config content and source name must be text')
     if type(format) is not str or format not in ('json','yaml'):
-        raise ConfigurationError(source,(),None,'unsupported_format','配置格式只支持json或yaml')
+        raise ConfigurationError(source,(),None,'unsupported_format','Config format must be json or yaml')
     if text.startswith('\ufeff'):text=text[1:]
     if format=='json':
         data,locations=parse_json(text,source)
@@ -33,11 +33,11 @@ def load_configuration(path):
     后缀不识别时不打开文件；读取结束即关闭句柄，再解析文本，不持有调用者输入文件。
     """
     if not isinstance(path,(str,Path)):
-        raise TypeError('配置路径需要Path或文本')
+        raise TypeError('The config path must be a Path or text')
     target=Path(path).absolute()
     format={'.json':'json','.yaml':'yaml','.yml':'yaml'}.get(target.suffix.lower())
     if format is None:
-        raise ConfigurationError(str(target),(),None,'unsupported_format','配置后缀需要.json、.yaml或.yml')
+        raise ConfigurationError(str(target),(),None,'unsupported_format','The config file must end with .json, .yaml or .yml')
     try:
         with target.open('r',encoding='utf-8-sig') as stream:
             text=stream.read()

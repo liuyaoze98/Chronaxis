@@ -24,9 +24,9 @@ _TASK_BASE_COST = 1048576  # 每份任务的固定编码/重建空间，前置�
 def _configuration_rows(batch_intervals: int, calculation_count: int) -> int:
     """取得实际工作块行数。参数: 正批上限和非负计算项数。返回: 1至64。异常: ValueError。"""
     if type(batch_intervals) is not int or batch_intervals < 1:
-        raise ValueError('积分批次上限需要正整数')
+        raise ValueError('The integral batch limit must be a positive integer')
     if type(calculation_count) is not int or calculation_count < 0:
-        raise ValueError('积分计算项数需要非负整数')
+        raise ValueError('The integral calculation count must be a non-negative integer')
     return min(batch_intervals,64,max(1,131072//max(64,calculation_count*9+64)))
 
 
@@ -40,7 +40,7 @@ def _task_bytes(value):
         return getsizeof(value)+sum(128+_task_bytes(key)+_task_bytes(item) for key,item in value.items())
     if type(value) is list:return getsizeof(value)+sum(32+_task_bytes(item) for item in value)
     if value is None or type(value) in (str,int,float,bool):return getsizeof(value)+64
-    raise TypeError('积分任务费用只接受固定JSON树')
+    raise TypeError('The integral task cost only accepts a fixed JSON tree')
 
 
 def _startup_costs(spec,signals,process_count,options):
@@ -73,11 +73,11 @@ class ParallelIntegralPool:
         """
         # 本类只服务concatenate面积；time_order组点由子类ParallelPointPool放宽此项。
         if type(process_count) is not int or process_count<1 or spec.file_merge!=self._FILE_MERGE:
-            raise ValueError('并行积分需要正整数进程数及'+self._FILE_MERGE+'来源')
-        if not spec.inputs:raise ValueError('并行积分需要至少一个文件')
+            raise ValueError('Parallel integration needs a positive process count and a source with '+self._FILE_MERGE+'')
+        if not spec.inputs:raise ValueError('Parallel integration needs at least one file')
         self.spec,self._budget,self.signals=spec,budget,tuple(signals)
         self._options=dict(options);self._frame_context=self._options.pop('database_context',None)
-        if self._frame_context is not None:raise ValueError('并行积分不保留原帧上下文')
+        if self._frame_context is not None:raise ValueError('Parallel integration does not keep the original frame context')
         self._process_count=min(process_count,len(spec.inputs))
         self._held_cost=self._fixed_cost=self._workers_cost=self._task_cost=self._metadata_cost=0
         self._persistent_metadata=0
@@ -94,7 +94,7 @@ class ParallelIntegralPool:
             amount=_metadata_bytes((tuple(str(item.path) for item in spec.inputs),self.signals,self._options))
             _reserve_owned_ram(self,1048576+32*amount,'_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self,error,'parallel_integral_pool_cleanup_owner','积分池构造');raise
+            _cleanup_owner(self,error,'parallel_integral_pool_cleanup_owner','integral pool setup');raise
 
     @staticmethod
     def startup_cost(spec,signals,*,process_count,**options):
@@ -105,9 +105,9 @@ class ParallelIntegralPool:
         异常: 进程数或上下文不合法时ValueError，DBC stat失败时OSError；声明估算原错继续传播。
         不创建进程、不读取报文、不修改账本。
         """
-        if type(process_count) is not int or process_count<1:raise ValueError('积分进程数需要正整数')
+        if type(process_count) is not int or process_count<1:raise ValueError('The integral process count must be a positive integer')
         context=options.pop('database_context',None)
-        if context is not None:raise ValueError('并行积分不保留原帧上下文')
+        if context is not None:raise ValueError('Parallel integration does not keep the original frame context')
         fixed,_,workers=_startup_costs(spec,signals,process_count,options)
         return fixed+workers
 
@@ -123,7 +123,7 @@ class ParallelIntegralPool:
         """
         from .file_integral_terms import file_terms_minimum_cost
         if any(type(value) is not int or value < 1 for value in (process_count,file_count)):
-            raise ValueError('积分进程数和文件数需要正整数')
+            raise ValueError('The integral process and file counts must be positive integers')
         rows=_configuration_rows(batch_intervals,calculation_count)
         worker=_TASK_BASE_COST+file_terms_minimum_cost(calculation_count,batch_intervals=rows)
         return _TASK_BASE_COST+min(process_count,file_count)*worker
@@ -136,7 +136,7 @@ class ParallelIntegralPool:
     @property
     def metadata(self):
         """返回首文件DBC事实。参数: 无。返回: Mapping[str, object]，只读冻结映射。异常: 尚未准备时SourceReadError。"""
-        if self._metadata is None:raise SourceReadError('积分池尚未准备元数据')
+        if self._metadata is None:raise SourceReadError('The integral pool has no metadata yet')
         return self._metadata
 
     def _dispatch(self,slot,index):
@@ -181,11 +181,11 @@ class ParallelIntegralPool:
 
     def _bytes(self,slot,size):
         """接收已预付的一个包。参数: 槽/声明大小。返回: bytes。异常: 断连/长度错误。"""
-        if type(size) is not int or not 0<size<=WIRE_LIMIT:raise ControlProtocolError('积分包声明长度非法')
+        if type(size) is not int or not 0<size<=WIRE_LIMIT:raise ControlProtocolError('Invalid stated integral packet length')
         while not slot['data'].poll(0.05):
-            if slot['process'].exitcode is not None:raise SourceReadError('积分工作进程在传输中退出')
+            if slot['process'].exitcode is not None:raise SourceReadError('An integral worker process exited during a transfer')
         packet=slot['data'].recv_bytes(WIRE_LIMIT)
-        if len(packet)!=size:raise ControlProtocolError('积分包长度不符')
+        if len(packet)!=size:raise ControlProtocolError('Integral packet length does not match')
         self.timings['received_bytes']+=size
         return packet
 
@@ -202,7 +202,7 @@ class ParallelIntegralPool:
     def _request(self,slot):
         """授予单块额度，不允许同时保留待交付包和另一个在途包。参数: 槽。返回: None。异常: 状态错误。"""
         if slot.get('requested') or slot.get('packet') is not None or slot.get('error') is not None or slot.get('await_finish'):
-            raise ControlProtocolError('积分槽重复申请块')
+            raise ControlProtocolError('An integral slot asked for a block twice')
         slot['control'].send(('next',));slot['requested']=True
 
     def _poll_controls(self):
@@ -220,16 +220,16 @@ class ParallelIntegralPool:
                 message=control.recv();changed=True
                 if message[0]=='error':
                     if message[1]!=slot['file'] or message[2]!=slot['number']:
-                        raise ControlProtocolError('积分错误的文件或块序号不符')
+                        raise ControlProtocolError('The file or block number of an integral error does not match')
                     slot['error']=(message[3],message[4],message[5]);slot['requested']=False
                 elif message[0]=='ready':
                     if slot['ready'] or message[1]!=slot['file'] or message[2]!=slot['process'].pid:
-                        raise ControlProtocolError('积分READY身份不符')
+                        raise ControlProtocolError('The integral READY identity does not match')
                     slot['metadata']=self._bytes(slot,message[3])
                     slot['ready']=True;self._configure_slot(slot)
                 elif message[0]=='block':
                     if not slot.get('requested') or message[1]!=slot['file'] or message[2]!=slot['number']:
-                        raise ControlProtocolError('积分块许可或序号不符')
+                        raise ControlProtocolError('The integral block permit or number does not match')
                     slot['packet']=self._bytes(slot,message[3]);slot['requested']=False
                     self.timings['worker_compute_seconds']+=message[4]
                     clock=self.timings['files'].setdefault(str(slot['file']),dict(pid=slot['process'].pid,compute_seconds=0.0,bytes=0))
@@ -237,12 +237,12 @@ class ParallelIntegralPool:
                 elif message[0]=='finished':
                     if (not slot.get('await_finish') or slot.get('finished')
                             or message[1]!=slot['file'] or message[2]!=slot['number']):
-                        raise ControlProtocolError('积分文件释放确认的状态或序号不符')
+                        raise ControlProtocolError('The state or number of an integral file release does not match')
                     slot['finished']=True
-                else:raise ControlProtocolError('积分工作进程响应非法')
+                else:raise ControlProtocolError('Invalid integral worker process reply')
             elif slot['process'].exitcode is not None:
                 # 进程崩溃是基础设施故障；不能等待未来数据或把退出当成合法EOF。
-                raise SourceReadError(f"积分工作进程意外退出：{self.spec.inputs[slot['file']].path}，退出码{slot['process'].exitcode}")
+                raise SourceReadError(f"An integral worker process exited unexpectedly: {self.spec.inputs[slot['file']].path}, exit code {slot['process'].exitcode}")
         return changed
 
     def _wait(self,slot,*,metadata=False,finished=False):
@@ -291,20 +291,20 @@ class ParallelIntegralPool:
         try:
             decoded=decode_metadata(packet,on_expand=reserve_model);candidate=freeze_metadata(decoded)
             if self._metadata is None:self._metadata=candidate;self._persistent_metadata=amount
-            elif candidate!=self._metadata:raise SourceReadError('连续文件的同次DBC元数据不一致')
+            elif candidate!=self._metadata:raise SourceReadError('The joined files have different DBC metadata')
         finally:
             decoded=candidate=packet=None;slot['metadata']=None
             _release_owned_ram(self,self._metadata_cost-self._persistent_metadata,'_metadata_cost')
 
     def prepare_metadata(self):
         """准备首文件元数据，不读取任何原帧。参数: 无。返回: 冻结元数据。异常: 启动/文件错。"""
-        if self._closed:raise SourceReadError('积分池已经关闭')
+        if self._closed:raise SourceReadError('The integral pool is closed')
         if self._metadata is not None:return self._metadata
         try:
             self._start();slot=self._file_slots[0];self._wait(slot,metadata=True);self._accept_metadata(slot)
             return self._metadata
         except BaseException as error:
-            _cleanup_owner(self,error,'parallel_integral_pool_cleanup_owner','积分池准备');raise
+            _cleanup_owner(self,error,'parallel_integral_pool_cleanup_owner','integral pool preparation');raise
 
     def _configuration(self,definitions,expressions,specs,binding,session_id,derived,domain,batch_intervals,step_ns=None):
         """构造固定任务并计算配置实际需要的额外预约费用。
@@ -347,9 +347,9 @@ class ParallelIntegralPool:
             step_ns为父积分器共用的间隔（None为实际间隔），随任务发给每个工作进程。
         返回: None。异常: 未准备、重复安装或预算/声明错误。
         """
-        if self._closed or self._configured or self._metadata is None:raise ValueError('积分池数值配置时机错误')
+        if self._closed or self._configured or self._metadata is None:raise ValueError('The integral pool number settings came at the wrong time')
         try:
-            if type(batch_intervals) is not int or batch_intervals<1:raise ValueError('积分批次上限需要正整数')
+            if type(batch_intervals) is not int or batch_intervals<1:raise ValueError('The integral batch limit must be a positive integer')
             # 原计划图由调用方持有；在复制任务JSON树之前先预付新增容器及控制编码空间。
             declaration_size=_metadata_bytes((definitions,expressions[0].bindings,
                 tuple((item.text,item.root.unit) for item in expressions),specs,binding,derived,domain))
@@ -361,7 +361,7 @@ class ParallelIntegralPool:
             self._worker_limit+=extra;self._task=task;self._configured=True
             for slot in self._slots:self._configure_slot(slot)
         except BaseException as error:
-            _cleanup_owner(self,error,'parallel_integral_pool_cleanup_owner','积分池配置');raise
+            _cleanup_owner(self,error,'parallel_integral_pool_cleanup_owner','integral pool settings');raise
 
     def _accept_facts(self,index,facts):
         """按消费顺序更新同次读取得到的事实。参数: 文件号/固定facts。返回: None。异常: 计数或字段回退。"""
@@ -380,11 +380,11 @@ class ParallelIntegralPool:
                 current_anchor=facts['anchor_ns'],first_anchor=first,current_fraction=facts['anchor_fraction']))
         previous=self.file_facts.get(index)
         if previous is not None and (facts['count']<previous['count'] or facts['decode_calls']<previous['decode_calls']):
-            raise ControlProtocolError('积分文件计数回退')
+            raise ControlProtocolError('The integral file count goes backwards')
         # 同一文件已记录的实际帧型不会改变；文件内混用已由读取器报错。
         if (previous is not None and previous['frame_identity'] is not None
                 and facts['frame_identity']!=previous['frame_identity']):
-            raise ControlProtocolError('积分文件的实际帧型改变')
+            raise ControlProtocolError('The frame type of an integral file changed')
         self.file_facts[index]=facts
         self.count+=facts['count']-(0 if previous is None else previous['count'])
         self.decode_calls+=facts['decode_calls']-(0 if previous is None else previous['decode_calls'])
@@ -407,7 +407,7 @@ class ParallelIntegralPool:
             失败自动清理自有进程与费用。
         """
         if self._closed or not self._configured or self._iterating or index!=self._current:
-            raise ValueError('积分文件必须按原序单次消费')
+            raise ValueError('Integral files must be used once, in order')
         self._iterating=True
         try:
             slot=self._file_slots[index];self._wait(slot,metadata=True)
@@ -415,7 +415,7 @@ class ParallelIntegralPool:
             while True:
                 self._wait(slot);raw=slot.pop('packet');slot['packet']=None
                 packet=decode_packet(raw);raw=None
-                if packet.file_index!=index or packet.number!=slot['number']:raise ControlProtocolError('积分包内身份不符')
+                if packet.file_index!=index or packet.number!=slot['number']:raise ControlProtocolError('The identity inside an integral packet does not match')
                 slot['number']+=1;self._accept_facts(index,packet.facts)
                 slot['await_finish']=packet.eof
                 for event in packet.events:yield event
@@ -434,7 +434,7 @@ class ParallelIntegralPool:
         except GeneratorExit:
             self.close();raise
         except BaseException as error:
-            _cleanup_owner(self,error,'parallel_integral_pool_cleanup_owner','积分池读取');raise
+            _cleanup_owner(self,error,'parallel_integral_pool_cleanup_owner','integral pool reading');raise
         finally:
             # 诊断异常不能在迭代帧中保留已经退款的数据块或工作槽。
             raw=packet=event=slot=None
@@ -456,11 +456,11 @@ class ParallelIntegralPool:
                     process.join(2 if completed else .15)
                 if process.is_alive():
                     process.terminate();process.join(2)
-                    if completed:failure=SourceReadError('积分工作进程未正常关闭')
+                    if completed:failure=SourceReadError('An integral worker process did not close normally')
                 if process.is_alive() and slot['tree'] is not None:
                     slot['tree'].close();slot['tree']=None
-                if process.is_alive():raise SourceReadError('积分工作进程尚未退出')
-                if completed and process.exitcode!=0:failure=SourceReadError('积分工作进程退出码不是0')
+                if process.is_alive():raise SourceReadError('An integral worker process has not exited yet')
+                if completed and process.exitcode!=0:failure=SourceReadError('An integral worker process exit code is not 0')
             if slot['tree'] is not None:slot['tree'].close();slot['tree']=None
             if process is not None and not getattr(process,'_closed',False):process.close()
             slot['process']=None

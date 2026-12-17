@@ -17,12 +17,15 @@ import json
 from pathlib import Path
 from secrets import token_bytes
 
-from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner, _close_file_handle
 from .errors import ResultClosedError, ResultFormatError
 
 
 MERGE_FAN = 16  # 封口后最多留下的文件数，也是回读时同时打开的文件数上限。
-_READER_COST = 1048576  # 合并回读时每个打开的文件按这个数额预约内存（文件缓冲与当前一行）。
+_READER_COST = 1048576  # 合并回读时每个打开的文件按这个数额预约内存（文件缓冲与当前一行）；行上限更大时按行上限加缓冲。
+ROW_BYTES = 65536  # 每行JSON的默认字节上限。
+MAX_ROW_BYTES = 16 * 1048576  # 行上限最多可以放大到这么多。
+_ROW_SLACK = 536  # append()按行上限减去这么多核对记录：写盘时的一行还要带键与序号。
 
 
 def _row_order(row: tuple) -> tuple:
@@ -37,12 +40,16 @@ class FrameSort:
     sealed后文件为“{level}-0.jsonl”至“{level}-{runs-1}.jsonl”，每个文件内按（键、追加序号）有序，不超过MERGE_FAN个。
     """
 
-    def __init__(self,path,budget,*,check_cancel=None,buffer_rows=64,integrity=True):
-        """预约并创建暂存。参数: path新目录、budget、取消回调及批行数。返回: owner。异常: 配置/预算/I/O错。
+    def __init__(self,path,budget,*,check_cancel=None,buffer_rows=64,integrity=True,row_bytes: int = ROW_BYTES):
+        """预约并创建暂存。参数: path新目录、budget、取消回调及批行数；row_bytes为每行JSON的字节上限，默认64 KiB，
+        导出索引在一份导出文件很多时放大（EXPORT-SPLIT-01），回读时每个打开的文件按它预约内存。返回: owner。异常: 配置/预算/I/O错。
         """
         if type(buffer_rows) is not int or not 1<=buffer_rows<=64:
-            raise ValueError('报文排序缓冲需要1至64行')
-        if type(integrity) is not bool: raise TypeError("integrity需要bool")
+            raise ValueError('The frame sort buffer needs 1 to 64 rows')
+        if type(integrity) is not bool: raise TypeError("integrity must be bool")
+        if type(row_bytes) is not int or not ROW_BYTES<=row_bytes<=MAX_ROW_BYTES:
+            raise ValueError('The frame sort row limit must be an integer from 64 KiB to 16 MiB')
+        self.row_bytes=row_bytes
         self.integrity=integrity
         self.path=Path(path); self._budget=budget; self.check_cancel=check_cancel
         self._held_cost=self._fixed_cost=self._buffer_cost=0
@@ -55,14 +62,14 @@ class FrameSort:
             _reserve_owned_ram(self,6*1048576,'_fixed_cost')
             self.path.mkdir(parents=True,exist_ok=False); self.secret=token_bytes(32) if integrity else None
         except BaseException as error:
-            _cleanup_owner(self,error,'frame_sort_cleanup_owner','报文排序构造')
+            _cleanup_owner(self,error,'frame_sort_cleanup_owner','frame sort setup')
             raise
 
     def _check(self):
         """在有界I/O间检查取消。参数: 无。返回: None。异常: 关闭或取消。
         """
         if self._closed:
-            raise ResultClosedError('报文排序已关闭')
+            raise ResultClosedError('The frame sort is closed')
         if self.check_cancel is not None:
             self.check_cancel()
 
@@ -77,7 +84,7 @@ class FrameSort:
     def _close_file(self,stream):
         """关闭成功才撤销登记。参数: stream实际流。返回: None。异常: 关闭错保责任。
         """
-        stream.close(); self.handles.remove(stream)
+        _close_file_handle(stream); self.handles.remove(stream)
 
     def _mac(self,path,index,body):
         """把完整行绑定当前run及顺序。参数: path/index/body。返回: 64字节摘要。异常: 原类型错。
@@ -92,15 +99,15 @@ class FrameSort:
         """
         self._check()
         body=json.dumps(packet,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode('utf-8')
-        if len(body)>65536:
-            raise ResultFormatError('报文排序单行超过64KiB')
+        if len(body)>self.row_bytes:
+            raise ResultFormatError('A frame sort row is longer than the limit')
         payload=(self._mac(Path(stream.name),index,body)+b' ' if self.integrity else b'')+body+b'\n'
         self._budget.reserve_spool(len(payload))
         position=0
         while position<len(payload):
             written=stream.write(payload[position:])
             if type(written) is not int or not 0<written<=len(payload)-position:
-                raise OSError('报文排序写入无进展')
+                raise OSError('Writing the frame sort made no progress')
             position+=written
 
     def _read(self,path):
@@ -109,19 +116,21 @@ class FrameSort:
         stream=self._open(path,'rb'); index=0; primary=None
         try:
             while True:
-                self._check(); raw=stream.readline(65604)
-                if not raw.endswith(b'\n') or len(raw)>(65602 if self.integrity else 65537) or self.integrity and raw[64:65]!=b' ':
-                    raise ResultFormatError('报文排序行截断或超限')
+                # 一行最长为行上限加换行，带摘要时再加64字节摘要与一个空格；多读两字节以便认出超长行。
+                self._check(); raw=stream.readline(self.row_bytes+68)
+                if (not raw.endswith(b'\n') or len(raw)>(self.row_bytes+66 if self.integrity else self.row_bytes+1)
+                        or self.integrity and raw[64:65]!=b' '):
+                    raise ResultFormatError('A frame sort row is cut off or too long')
                 body=raw[65:-1] if self.integrity else raw[:-1]
                 if self.integrity and not compare_digest(raw[:64],self._mac(path,index,body)):
-                    raise ResultFormatError('报文排序行内容或顺序被修改')
+                    raise ResultFormatError('Frame sort row content or order was changed')
                 packet=json.loads(body)
                 if type(packet) is dict:
                     if packet!={'end':index} or stream.read(1):
-                        raise ResultFormatError('报文排序结束记录不一致')
+                        raise ResultFormatError('The frame sort end record does not match')
                     return
                 if type(packet) is not list or len(packet)!=3 or type(packet[0]) is not list:
-                    raise ResultFormatError('报文排序行结构非法')
+                    raise ResultFormatError('Invalid frame sort row structure')
                 index+=1
                 yield (tuple(packet[0]),packet[1],packet[2])
         except BaseException as error:
@@ -134,17 +143,17 @@ class FrameSort:
             except BaseException as cleanup:
                 if primary is None:
                     raise
-                primary.add_note('报文排序回读关闭待恢复: '+repr(cleanup))
+                primary.add_note('Closing the frame sort read-back needs recovery: '+repr(cleanup))
 
     def append(self,key,packet):
         """预约后缓冲一条。参数: key有限同类型标量tuple、packet有限JSON对象。返回: None。异常: 结构/预算/I/O错。
         """
         self._check()
         if self.state!='building' or type(key) is not tuple or len(key)>32 or any(type(v) not in (int,str) for v in key):
-            raise ValueError('报文排序需要building及有限标量键')
+            raise ValueError('The frame sort needs the building state and finite scalar keys')
         encoded=json.dumps(packet,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode('utf-8')
-        if len(encoded)>65000:
-            raise ResultFormatError('报文记录超过排序行能力')
+        if len(encoded)>self.row_bytes-_ROW_SLACK:
+            raise ResultFormatError('A frame record is too large for a sort row')
         # JSON往返冻结调用者数据，避免追加后修改改变尚未写盘的结果。
         _reserve_owned_ram(self,4096+len(encoded)*32,'_buffer_cost')
         self.buffer.append((key,self.count,json.loads(encoded))); self.count+=1
@@ -207,14 +216,14 @@ class FrameSort:
             if cleanup_error is not None:
                 if primary is None:
                     raise cleanup_error
-                primary.add_note('报文归并游标关闭待恢复: '+repr(cleanup_error))
+                primary.add_note('Closing the frame merge cursor needs recovery: '+repr(cleanup_error))
 
     def seal(self):
         """结束写入；文件多于MERGE_FAN个时两两归并到不超过它，空输入也有完整结束记录。参数: 无。返回: None。异常: 输入/预算/取消/I/O错。
         """
         self._check()
         if self.state!='building':
-            raise ResultClosedError('报文排序不能重复封口')
+            raise ResultClosedError('The frame sort cannot be sealed twice')
         self._flush(); self._finish_run()
         if not self.runs:
             stream=self._open(self.path/'0-0.jsonl','xb')
@@ -236,7 +245,7 @@ class FrameSort:
         """
         self._check()
         if self.state!='sealed':
-            raise ResultClosedError('报文排序未封口')
+            raise ResultClosedError('The frame sort is not sealed')
         return self._replay()
 
     def _replay(self):
@@ -251,7 +260,7 @@ class FrameSort:
                 # 几个回读同时打开时各自的数额累加在同一个槽里；reserved记下本次实际入账的那一笔，结束时只还这一笔。
                 before=self._read_cost
                 try:
-                    _reserve_owned_ram(self,_READER_COST*len(readers),'_read_cost')
+                    _reserve_owned_ram(self,max(_READER_COST,self.row_bytes+65536)*len(readers),'_read_cost')
                 finally:
                     reserved=self._read_cost-before
                 yield from merge(*readers,key=_row_order)
@@ -271,14 +280,14 @@ class FrameSort:
             if cleanup_error is not None:
                 if primary is None:
                     raise cleanup_error
-                primary.add_note('报文排序回读游标关闭待恢复: '+repr(cleanup_error))
+                primary.add_note('Closing the frame sort read-back cursor needs recovery: '+repr(cleanup_error))
 
     def rows(self):
         """交付单一可关闭回读游标。参数: 无。返回: (key,序号,记录)生成器。异常: 非sealed或已有游标。
         """
         self._check()
         if self.state!='sealed' or self.cursor is not None:
-            raise ResultClosedError('报文排序未封口或已交付游标')
+            raise ResultClosedError('The frame sort is not sealed, or its cursor was already handed out')
         self.cursor=self._replay()
         return self.cursor
 
@@ -290,7 +299,7 @@ class FrameSort:
         if self.cursor is not None:
             self.cursor.close(); self.cursor=None
         if self.pending_file is not None:
-            self.pending_file.close(); self.pending_file=None
+            _close_file_handle(self.pending_file); self.pending_file=None
         while self.handles:
             self._close_file(self.handles[-1])
         self._run_stream=None

@@ -26,7 +26,7 @@ class WorkerErrorPriorityTests(unittest.TestCase):
         """完整error包已就绪且子进程退出时，仍报告所选文件的原错误内容。"""
         pool,slot=self.pool(('error','ValueError','时间回退'))
         with patch('chronaxis.fast.session.wait',return_value=[slot['control']]):
-            with self.assertRaisesRegex(RuntimeError,'sample.asc：ValueError：时间回退'):
+            with self.assertRaisesRegex(RuntimeError,'sample.asc: ValueError: 时间回退'):
                 pool.pump(False)
         slot['control'].recv.assert_called_once_with()
 
@@ -35,7 +35,7 @@ class WorkerErrorPriorityTests(unittest.TestCase):
         pool,slot=self.pool(('eof',0,0,{}, {},123))
         pool.message=Mock()
         with patch('chronaxis.fast.session.wait',return_value=[slot['control']]):
-            with self.assertRaisesRegex(RuntimeError,'意外退出'):
+            with self.assertRaisesRegex(RuntimeError,'exited unexpectedly'):
                 pool.pump(False)
         pool.message.assert_not_called()
 
@@ -44,7 +44,7 @@ class WorkerErrorPriorityTests(unittest.TestCase):
         pool,slot=self.pool(None)
         slot['control'].recv.side_effect=EOFError('closed')
         with patch('chronaxis.fast.session.wait',return_value=[slot['control']]):
-            with self.assertRaisesRegex(RuntimeError,'意外退出'):
+            with self.assertRaisesRegex(RuntimeError,'exited unexpectedly'):
                 pool.pump(False)
 
 if __name__=='__main__':unittest.main()

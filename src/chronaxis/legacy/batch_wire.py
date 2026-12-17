@@ -63,29 +63,29 @@ def encode_batch(start_sequence, timestamps, records, eof, byte_limit, *, raw_co
     边界: 这是内部编码器，记录语义由原模型/编码器及接收端再次严格检查。
     """
     if input_check not in ('auto', 'full'):
-        raise ValueError('输入检查范围需要auto/full')
+        raise ValueError('The input check scope must be auto or full')
     if input_check == 'full' and time_scope != 'source':
-        raise ValueError('完整检查必须保留全来源时间')
+        raise ValueError('A full check must keep the times of the whole source')
     if time_scope != 'source' or input_check == 'auto':
         return _encode_required_batch(start_sequence, timestamps, records, eof, byte_limit,
             raw_count=raw_count, time_scope=time_scope, full_check_count=full_check_count)
     if raw_count is not None and (type(raw_count) is not int or raw_count != len(timestamps)):
-        raise ValueError('全来源时间批次原帧计数必须与时间数量一致')
+        raise ValueError('The frame count of a whole-source time batch must equal the number of times')
     if type(start_sequence) is not int or not 0 <= start_sequence < 2**64 or type(eof) is not bool:
-        raise ValueError('批次起点或EOF类型非法')
+        raise ValueError('Invalid batch start or end-of-file type')
     if (type(byte_limit) is not int or not MIN_BATCH_BYTES <= byte_limit <= MAX_BATCH_BYTES
             or not 0 <= len(timestamps) <= MAX_BATCH_ROWS or len(records) > len(timestamps)
             or start_sequence + len(timestamps) >= 2**64):
-        raise ValueError('批次容量、计数或序号越界')
+        raise ValueError('Batch capacity, count or index out of range')
     if not timestamps and not eof:
-        raise ValueError('空批次只能报告真实EOF')
+        raise ValueError('An empty batch can only report a real end of file')
     if any(type(t) is not float or not isfinite(t) for t in timestamps):
-        raise ValueError('原报文timestamp需要有限float秒')
+        raise ValueError('The frame timestamp must be finite float seconds')
     if any(type(row) is not bytes or not 0 < len(row) <= MAX_WIRE_BYTES for row in records):
-        raise ValueError('批次单条记录必须是原限额内bytes')
+        raise ValueError('Each record in a batch must be bytes within the limit')
     size = HEADER.size + 8*len(timestamps) + sum(LENGTH.size+len(row) for row in records)
     if size > byte_limit:
-        raise ValueError('批次编码超过已授权字节上限')
+        raise ValueError('The batch encoding is larger than the allowed bytes')
     # 拼接时保留原顺序；有限列表/最终副本由父预付的批次工作空间覆盖。
     chunks = [HEADER.pack(BATCH_MAGIC, start_sequence, len(timestamps), int(eof), len(records)),
               struct.pack('>'+str(len(timestamps))+'d', *timestamps)]
@@ -106,50 +106,50 @@ def decode_batch(payload, *, expected_start, row_limit, byte_limit, frame_ids, t
     边界: 父先付费；本函数不依靠头内数量分配无限数组，也不忽略尾随字节。
     """
     if input_check not in ('auto', 'full'):
-        raise ValueError('输入检查范围需要auto/full')
+        raise ValueError('The input check scope must be auto or full')
     if input_check == 'full' and time_scope != 'source':
-        raise ValueError('完整检查必须保留全来源时间')
+        raise ValueError('A full check must keep the times of the whole source')
     if time_scope != 'source' or input_check == 'auto':
         return _decode_required_batch(payload, expected_start=expected_start, row_limit=row_limit,
             byte_limit=byte_limit, frame_ids=frame_ids, time_scope=time_scope)
     timestamps = records = record = None
     try:
         if type(payload) is not bytes or not HEADER.size <= len(payload) <= byte_limit:
-            raise ValueError('批次字节长度非法')
+            raise ValueError('Invalid batch byte length')
         magic, start, count, eof, retained = HEADER.unpack_from(payload)
         if (magic != BATCH_MAGIC or start != expected_start or not 0 <= count <= row_limit
                 or eof not in (0, 1) or retained > count or start+count >= 2**64
                 or count == 0 and not eof):
-            raise ValueError('批次头与本次许可不符')
+            raise ValueError('The batch header does not match this permit')
         position = HEADER.size + count*8
         if position > len(payload):
-            raise ValueError('批次时间数组被截断')
+            raise ValueError('The batch time array is cut off')
         timestamps = struct.unpack_from('>'+str(count)+'d', payload, HEADER.size)
         if any(not isfinite(value) for value in timestamps):
-            raise ValueError('原报文timestamp需要有限float秒')
+            raise ValueError('The frame timestamp must be finite float seconds')
         records, previous = [], start-1
         try:
             for _ in range(retained):
                 if position+LENGTH.size > len(payload):
-                    raise ValueError('批次记录长度被截断')
+                    raise ValueError('A batch record length is cut off')
                 size = LENGTH.unpack_from(payload, position)[0]
                 position += LENGTH.size
                 if not 0 < size <= MAX_WIRE_BYTES or position+size > len(payload):
-                    raise ValueError('批次记录超限或被截断')
+                    raise ValueError('A batch record is too long or cut off')
                 # 专用入口保UTF-8/重复键、完整frame/值及ITEM限额；能证明固定小包
                 # 合法时只解析构造一次，复杂输入仍由原完整入口决定精确错误顺序。
                 record = _decoded_from_packet(payload[position:position+size])
                 position += size
                 if not previous < record.sequence < start+count:
-                    raise ValueError('批次记录原序号乱序、重复或越界')
+                    raise ValueError('Batch record numbers are out of order, repeated or out of range')
                 if record.frame.timestamp.hex() != timestamps[record.sequence-start].hex():
-                    raise ValueError('批次原时间与记录时间不一致')
+                    raise ValueError('The batch time does not match the record time')
                 if frame_ids is not None and record.frame.arbitration_id not in frame_ids:
-                    raise ValueError('批次返回未声明保留的报文ID')
+                    raise ValueError('The batch returned a frame ID that was not declared')
                 previous = record.sequence
                 records.append(record)
             if position != len(payload) or frame_ids is None and retained != count:
-                raise ValueError('批次存在尾随字节或全量记录缺项')
+                raise ValueError('The batch has trailing bytes or is missing records')
             return LegacyDecodedBatch(start, timestamps, tuple(records)), bool(eof)
         finally:
             # 失败异常可能由外层保存，不让已结束解包frame额外保活整批缓冲/模型。
@@ -165,7 +165,7 @@ def record_payload_offset(batch):
         return HEADER.size + 8*batch.frame_count
     if batch.protocol_version == 2 and batch.time_scope in ('none', 'selected', 'source'):
         return DEMAND_HEADER.size + (8*batch.frame_count if batch.time_scope == 'source' else 0)
-    raise ValueError('未知批次时间范围')
+    raise ValueError('Unknown batch time scope')
 
 
 def _encode_required_batch(start_sequence, timestamps, records, eof, byte_limit, *, raw_count, time_scope,
@@ -176,25 +176,25 @@ def _encode_required_batch(start_sequence, timestamps, records, eof, byte_limit,
         records为已严格编码的按需记录；其余限制沿原包。返回: bytes。异常: 类型或容量错误。
     """
     if time_scope not in ('none', 'selected', 'source'):
-        raise ValueError('批次时间范围需要source/selected/none')
+        raise ValueError('The batch time scope must be source, selected or none')
     if (type(start_sequence) is not int or not 0 <= start_sequence < 2**64 or type(eof) is not bool
             or type(raw_count) is not int or not 0 <= raw_count <= MAX_BATCH_ROWS
             or start_sequence+raw_count >= 2**64 or len(records) > raw_count
             or raw_count == 0 and not eof or type(full_check_count) is not int
             or not 0 <= full_check_count <= raw_count):
-        raise ValueError('按需批次起点、原计数或EOF非法')
+        raise ValueError('Invalid start, frame count or end of file of an on-demand batch')
     if (type(byte_limit) is not int or not MIN_BATCH_BYTES <= byte_limit <= MAX_BATCH_BYTES
             or time_scope == 'none' and timestamps
             or time_scope == 'selected' and len(timestamps) != len(records)
             or time_scope == 'source' and len(timestamps) != raw_count):
-        raise ValueError('按需批次容量或时间数量非法')
+        raise ValueError('Invalid capacity or time count of an on-demand batch')
     if any(type(t) is not float or not isfinite(t) for t in timestamps):
-        raise ValueError('所需报文timestamp需要有限float秒')
+        raise ValueError('The needed frame timestamp must be finite float seconds')
     if any(type(row) is not bytes or not 0 < len(row) <= MAX_WIRE_BYTES for row in records):
-        raise ValueError('批次单条记录必须是原限额内bytes')
+        raise ValueError('Each record in a batch must be bytes within the limit')
     time_bytes = 8*raw_count if time_scope == 'source' else 0
     if DEMAND_HEADER.size + time_bytes + sum(LENGTH.size+len(row) for row in records) > byte_limit:
-        raise ValueError('批次编码超过已授权字节上限')
+        raise ValueError('The batch encoding is larger than the allowed bytes')
     # 不传输任何未使用的原时间数组；selected时间已经包含在目标记录内。
     chunks = [DEMAND_HEADER.pack(DEMAND_MAGIC, start_sequence, raw_count, int(eof), len(records),
                                  {'none': 0, 'selected': 1, 'source': 2}[time_scope], full_check_count)]
@@ -215,48 +215,48 @@ def _decode_required_batch(payload, *, expected_start, row_limit, byte_limit, fr
     try:
         if (time_scope not in ('none', 'selected', 'source') or type(payload) is not bytes
                 or not DEMAND_HEADER.size <= len(payload) <= byte_limit):
-            raise ValueError('按需批次时间范围或字节长度非法')
+            raise ValueError('Invalid time scope or byte length of an on-demand batch')
         magic, start, count, eof, retained, scope, full_checks = DEMAND_HEADER.unpack_from(payload)
         if (magic != DEMAND_MAGIC or start != expected_start or not 0 <= count <= row_limit
                 or scope != {'none': 0, 'selected': 1, 'source': 2}[time_scope] or eof not in (0, 1)
                 or not 0 <= full_checks <= count
                 or retained > count or start+count >= 2**64 or count == 0 and not eof):
-            raise ValueError('按需批次头与本次许可不符')
+            raise ValueError('The on-demand batch header does not match this permit')
         records, timestamps, previous, position = [], [], start-1, DEMAND_HEADER.size
         if time_scope == 'source':
             position += 8*count
             if position > len(payload):
-                raise ValueError('批次时间数组被截断')
+                raise ValueError('The batch time array is cut off')
             timestamps = list(struct.unpack_from('>'+str(count)+'d', payload, DEMAND_HEADER.size))
             if any(not isfinite(value) for value in timestamps):
-                raise ValueError('原报文timestamp需要有限float秒')
+                raise ValueError('The frame timestamp must be finite float seconds')
         for _ in range(retained):
             if position+LENGTH.size > len(payload):
-                raise ValueError('批次记录长度被截断')
+                raise ValueError('A batch record length is cut off')
             size = LENGTH.unpack_from(payload, position)[0]
             position += LENGTH.size
             if not 0 < size <= MAX_WIRE_BYTES or position+size > len(payload):
-                raise ValueError('批次记录超限或被截断')
+                raise ValueError('A batch record is too long or cut off')
             record = (_decoded_from_packet if time_scope == 'source' else required_from_packet)(
                 payload[position:position+size])
             position += size
             if not previous < record.sequence < start+count:
-                raise ValueError('批次记录原序号乱序、重复或越界')
+                raise ValueError('Batch record numbers are out of order, repeated or out of range')
             if frame_ids is not None and record.frame.arbitration_id not in frame_ids:
-                raise ValueError('批次返回未声明保留的报文ID')
+                raise ValueError('The batch returned a frame ID that was not declared')
             if time_scope == 'none':
                 if record.frame.timestamp is not None:
-                    raise ValueError('未采时间批次不能携带伪造或额外时间')
+                    raise ValueError('A batch without collected times cannot carry extra times')
             elif time_scope == 'selected':
                 if record.frame.timestamp is None:
-                    raise ValueError('所选时间批次缺少目标时间')
+                    raise ValueError('A selected-time batch is missing target times')
                 timestamps.append(record.frame.timestamp)
             elif record.frame.timestamp.hex() != timestamps[record.sequence-start].hex():
-                raise ValueError('批次原时间与记录时间不一致')
+                raise ValueError('The batch time does not match the record time')
             previous = record.sequence
             records.append(record)
         if position != len(payload) or frame_ids is None and retained != count:
-            raise ValueError('批次存在尾随字节或全量记录缺项')
+            raise ValueError('The batch has trailing bytes or is missing records')
         return LegacyDecodedBatch(start, tuple(timestamps), tuple(records), count, time_scope,
                                   full_checks, 2), bool(eof)
     finally:

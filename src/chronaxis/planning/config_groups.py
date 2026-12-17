@@ -59,7 +59,7 @@ def _leaves(signals, path='$.signals'):
     for index, item in enumerate(array_at(signals, path)):
         child_path = f'{path}[{index}]'
         if type(item) is not dict:
-            raise PlanValidationError(child_path, '信号声明必须为对象')
+            raise PlanValidationError(child_path, 'a signal setting must be an object')
         if 'signals' in item:
             yield from _leaves(item['signals'], child_path + '.signals')
         else:
@@ -80,10 +80,10 @@ def normalize_configuration(config):
         try:
             path = f'$.sources[{index}]'
             if type(source) is not dict:
-                raise PlanValidationError(path, '来源必须为对象')
+                raise PlanValidationError(path, 'a source must be an object')
             for key in ('parser', 'reader_options', *READER_FLAT):
                 if key in source:
-                    raise PlanValidationError(path + '.' + key, '读取参数请放在reader对象内', 'unknown_field')
+                    raise PlanValidationError(path + '.' + key, 'put reader settings inside the reader object', 'unknown_field')
             if 'reader' in source:
                 reader = dict(object_at(source.pop('reader'), path + '.reader', (),
                     (*READER_FLAT, 'decode_policy', 'version', 'layout', 'time_format', 'id_base',
@@ -99,12 +99,12 @@ def normalize_configuration(config):
                     source['parser'] = reader
             clock = source.get('time')
             if type(clock) is dict and 'origin' in clock:
-                raise PlanValidationError(path + '.time.origin', '来源时间基准名称请使用clock', 'unknown_field')
+                raise PlanValidationError(path + '.time.origin', 'name the source time base clock', 'unknown_field')
             if type(clock) is dict and 'clock' in clock:
                 clock['origin'] = clock.pop('clock')
             if type(clock) is dict and 'timezone_offset_minutes' in clock:
                 raise PlanValidationError(path + '.time.timezone_offset_minutes',
-                    '时区统一使用timezone，例如+08:00', 'unknown_field')
+                    'use timezone for time zones, for example +08:00', 'unknown_field')
         except PlanValidationError as error:
             collect_node_error(error, path, source)
     for signal, path in _leaves(root['signals']):
@@ -113,7 +113,7 @@ def normalize_configuration(config):
         try:
             for key in CONVERSION:
                 if key in signal:
-                    raise PlanValidationError(path + '.' + key, '信号换算请放在conversion对象内', 'unknown_field')
+                    raise PlanValidationError(path + '.' + key, 'put signal conversion inside the conversion object', 'unknown_field')
             if 'conversion' in signal:
                 signal.update(object_at(signal.pop('conversion'), path + '.conversion', (), CONVERSION))
         except PlanValidationError as error:
@@ -124,11 +124,11 @@ def normalize_configuration(config):
         for index, node in enumerate(array_at(root.get(section, []), '$.' + section)):
             path = f'$.{section}[{index}]'
             if type(node) is not dict:
-                raise PlanValidationError(path, '节点必须为对象')
+                raise PlanValidationError(path, 'a node must be an object')
             if 'interval' in node:
                 name = text_at(node.get('name'), path + '.name', identifier=True)
                 if name in overrides:
-                    raise PlanValidationError(path + '.name', '间隔消费者名称重复')
+                    raise PlanValidationError(path + '.name', 'duplicate interval user name')
                 # 原间隔解析器随后检查模式、驱动、正周期和消费者是否适用。
                 overrides[name] = node.pop('interval')
             if section == 'calculations' and 'scope' in node:
@@ -137,7 +137,7 @@ def normalize_configuration(config):
                     continue
                 scope = object_at(scope, path + '.scope', (), ('rule', 'window'))
                 if len(scope) != 1:
-                    raise PlanValidationError(path + '.scope', 'scope需要且只能引用一个rule或window')
+                    raise PlanValidationError(path + '.scope', 'scope must refer to exactly one rule or window')
                 key = next(iter(scope))
                 target = text_at(scope[key], path + '.scope.' + key, identifier=True)
                 node['scope'] = ('event:' if key == 'rule' else 'segment:') + target
@@ -150,30 +150,30 @@ def normalize_configuration(config):
         path = '$.outputs.' + kind
         if kind == 'can_frames':
             if 'timezone_offset_minutes' in output:
-                raise PlanValidationError(path + '.timezone_offset_minutes', '时区请使用timezone，例如+08:00', 'unknown_field')
+                raise PlanValidationError(path + '.timezone_offset_minutes', 'use timezone for the time zone, for example +08:00', 'unknown_field')
             if 'timezone' in output:
                 zone = timezone_at(output.pop('timezone'), path + '.timezone')
                 offset = None if zone is None else zone.utcoffset(None)
                 if zone is not None and offset is None:
-                    raise PlanValidationError(path + '.timezone', '原帧导出需要UTC或固定时区，例如+08:00')
+                    raise PlanValidationError(path + '.timezone', 'frame export needs UTC or a fixed time zone, for example +08:00')
                 output['timezone_offset_minutes'] = None if offset is None else int(offset.total_seconds() // 60)
         grid = output.get('resampling')
         if type(grid) is dict:
             if 'origin' in grid:
-                raise PlanValidationError(path + '.resampling.origin', '采样网格起点请使用start', 'unknown_field')
+                raise PlanValidationError(path + '.resampling.origin', 'use start for the start of the sampling grid', 'unknown_field')
             if 'start' in grid: grid['origin'] = grid.pop('start')
         if 'window' in output:
-            raise PlanValidationError(path + '.window', '窗口引用请写scope: {window: 名称}', 'unknown_field')
+            raise PlanValidationError(path + '.window', 'refer to a window with scope: {window: NAME}', 'unknown_field')
         scope = output.get('scope', 'session')
         if scope == 'session': continue
         scope = object_at(scope, path + '.scope', (), ('window', 'windows'))
         if len(scope) != 1:
-            raise PlanValidationError(path + '.scope', '导出scope需要一个window引用或windows: all')
+            raise PlanValidationError(path + '.scope', 'an export scope needs one window reference or windows: all')
         output['scope'] = 'segments'
         if 'window' in scope:
             output['window'] = text_at(scope['window'], path + '.scope.window', identifier=True)
         elif kind != 'can_frames' or scope['windows'] != 'all':
-            raise PlanValidationError(path + '.scope.windows', '仅原帧导出支持windows: all')
+            raise PlanValidationError(path + '.scope.windows', 'only frame export supports windows: all')
     return root
 
 
@@ -196,7 +196,7 @@ def public_configuration(config):
         if 'timezone_offset_minutes' in clock:
             minutes = clock.pop('timezone_offset_minutes')
             if type(minutes) is not int or not -1439 <= minutes <= 1439:
-                raise PlanValidationError('$.sources.time.timezone', '固定时区分钟数无效')
+                raise PlanValidationError('$.sources.time.timezone', 'invalid minutes in the fixed time zone')
             clock['timezone'] = ('+' if minutes >= 0 else '-') + f'{abs(minutes)//60:02}:{abs(minutes)%60:02}'
     for signal, _ in _leaves(root.get('signals', [])):
         conversion = dict(signal.get('conversion', {}))

@@ -208,6 +208,15 @@ def add_task_topics(files, sources):
             "continuous-files.md#parallel-integrals": "continuous-files.md#parallel-integrals",
             # FIX-EXPORT-01：执行设置页与连续文件页指向“直接导出与逐帧导出”；AI资料中这段说明在执行语义页。
             "can-exports.md#export-path": "../semantics.md",
+            # EXPORT-SPLIT-01：连续文件页指向“分卷导出与在CANoe里回放”；AI资料中split的说明也在执行语义页的导出段落。
+            "can-exports.md#export-split": "../semantics.md",
+            # FRAME-CONVERT-01：连续文件页指向“报文文件转换”；AI资料中转换命令的说明在执行语义页的导出段落。
+            "frame-convert.md": "../semantics.md",
+            # VOLUME-JOIN-01、CHANNEL-MERGE-01：连续文件页、fast页指向“文件的时间如何接续”（同一专题内的小节）；
+            # 转换页的--file-merge与分通道录制两节在AI资料中由workflow的“转换报文文件”一行说明。
+            "continuous-files.md#file-merge": "continuous-files.md#file-merge",
+            "frame-convert.md#convert-channels": "../workflow.md",
+            "frame-convert.md#convert-file-merge": "../workflow.md",
             # FIX-TIME-01：逐文件start与ASC日期规则在字段规范中说明；英文另有同语言字段卡。
             "inputs.md#file-start": root + "schemas/analysis.schema.json#/properties/sources",
             "text-inputs.md#asc-time": root + "schemas/analysis.schema.json#/properties/sources",

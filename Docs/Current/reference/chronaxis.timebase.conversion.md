@@ -56,7 +56,7 @@ class TimeOverflowError(OverflowError)
 继承关系：OverflowError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/timebase/conversion.py:38`](../../../src/chronaxis/timebase/conversion.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:38`](../../../src/chronaxis/timebase/conversion.py#L38)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-TimeConversion"></a>
 ## `TimeConversion`
@@ -84,7 +84,7 @@ TimeConversion(time_ns: int, input_representation: str, input_unit: str, input_t
 |`rounding`|str|否|'round_half_even'|最终纳秒固定采用最近偶数舍入。|
 |`source_timezone`|str &#124; None|否|None|日期实际采用的tzinfo说明，纯数值不猜。|
 
-源码：[`src/chronaxis/timebase/conversion.py:47`](../../../src/chronaxis/timebase/conversion.py#L47)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:47`](../../../src/chronaxis/timebase/conversion.py#L47)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-require_int64_ns"></a>
 ## `require_int64_ns`
@@ -114,7 +114,7 @@ TimeOverflowError: 超出有符号64位纳秒范围。
 
 返回类型：int。
 
-源码：[`src/chronaxis/timebase/conversion.py:65`](../../../src/chronaxis/timebase/conversion.py#L65)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:65`](../../../src/chronaxis/timebase/conversion.py#L65)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_decimal_input"></a>
 ## `_decimal_input`
@@ -143,11 +143,11 @@ ValueError: 空文本或非法文本、非有限值或超过4096位有效数字�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：布尔值不能表示时间。- `ValueError`：时间必须为有限数值。- `ValueError`：时间超过4096位有效数字限制。- `ValueError`：非法十进制时间文本。- `TypeError`：时间仅接受整数、十进制文本、Decimal或float。
+- `TypeError`：`A bool cannot be a time` - `ValueError`：`A time must be a finite number` - `ValueError`：`A time has more than 4096 significant digits` - `ValueError`：`Invalid decimal time text` - `TypeError`：`A time must be an integer, decimal text, Decimal or float`
 
 返回类型：tuple[Decimal, str, str]。
 
-源码：[`src/chronaxis/timebase/conversion.py:97`](../../../src/chronaxis/timebase/conversion.py#L97)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:97`](../../../src/chronaxis/timebase/conversion.py#L97)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-convert_time"></a>
 ## `convert_time`
@@ -185,7 +185,7 @@ TimeOverflowError: 舍入后的结果超出int64范围。
 
 返回类型：[TimeConversion](chronaxis.timebase.conversion.md#api-TimeConversion)。
 
-源码：[`src/chronaxis/timebase/conversion.py:149`](../../../src/chronaxis/timebase/conversion.py#L149)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:149`](../../../src/chronaxis/timebase/conversion.py#L149)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_duration"></a>
 ## `parse_duration`
@@ -216,7 +216,7 @@ TimeOverflowError: 换算/舍入超int64。
 
 返回类型：[TimeConversion](chronaxis.timebase.conversion.md#api-TimeConversion)。
 
-源码：[`src/chronaxis/timebase/conversion.py:210`](../../../src/chronaxis/timebase/conversion.py#L210)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:210`](../../../src/chronaxis/timebase/conversion.py#L210)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_datetime_ns"></a>
 ## `parse_datetime_ns`
@@ -252,7 +252,7 @@ OverflowError: 转到UTC时超出datetime历法边界。
 
 返回类型：[TimeConversion](chronaxis.timebase.conversion.md#api-TimeConversion)。
 
-源码：[`src/chronaxis/timebase/conversion.py:242`](../../../src/chronaxis/timebase/conversion.py#L242)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:242`](../../../src/chronaxis/timebase/conversion.py#L242)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-checked_add_ns"></a>
 ## `checked_add_ns`
@@ -282,7 +282,7 @@ TimeOverflowError: 任一输入或相加结果超出int64范围。
 
 返回类型：int。
 
-源码：[`src/chronaxis/timebase/conversion.py:307`](../../../src/chronaxis/timebase/conversion.py#L307)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:307`](../../../src/chronaxis/timebase/conversion.py#L307)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-shift_times_reference"></a>
 ## `shift_times_reference`
@@ -314,7 +314,7 @@ TypeError/TimeOverflowError: 参数类型或任一坐标/结果超界。
 
 返回类型：tuple[int, ...]。
 
-源码：[`src/chronaxis/timebase/conversion.py:325`](../../../src/chronaxis/timebase/conversion.py#L325)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:325`](../../../src/chronaxis/timebase/conversion.py#L325)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-time_deltas_reference"></a>
 ## `time_deltas_reference`
@@ -343,7 +343,7 @@ TimeOverflowError: 输入或跨度超界，即使两端各自合法。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：时间序列必须非递减。
+- `ValueError`：`Times must not go backwards`
 
 ### 副作用说明
 
@@ -351,4 +351,4 @@ TimeOverflowError: 输入或跨度超界，即使两端各自合法。
 
 返回类型：tuple[int, ...]。
 
-源码：[`src/chronaxis/timebase/conversion.py:344`](../../../src/chronaxis/timebase/conversion.py#L344)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:344`](../../../src/chronaxis/timebase/conversion.py#L344)（行号对应 Chronaxis 0.5.0 源码）。

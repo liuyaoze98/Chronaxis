@@ -22,12 +22,12 @@ _FORMATS = {D.INT64: Struct('<q'), D.UINT64: Struct('<Q'), D.FLOAT64: Struct('<d
 def _exact_f64(value):
     """校验 float64 转换。参数: 表内原生数。返回: float。异常: 非有限、整数超界或精度损失。"""
     if type(value) not in (int, float):
-        raise TypeError('查表点必须为原生数值，不能是BOOL或文本')
+        raise TypeError('Lookup points must be numbers, not BOOL or text')
     if type(value) is int and not -(1 << 63) <= value < (1 << 64):
-        raise ValueError('查表整数超出64位范围')
+        raise ValueError('A lookup integer does not fit in 64 bits')
     converted = float(value)
     if not isfinite(converted) or converted != value:
-        raise ValueError('查表点必须可由有限float64精确表示')
+        raise ValueError('Lookup points must be held exactly by a finite float64')
     return converted
 
 
@@ -46,17 +46,17 @@ class LookupTablePlan:
         """校验轴和阶梯输出的共同类型。参数: 无。返回: 无。异常: 类型、单位、次序、大小或精度错误。"""
         require_identifier(self.name, 'lookup.name')
         if resolve_unit(self.input_unit) is None or resolve_unit(self.unit) is None:
-            raise ValueError('查表输入/输出须声明已登记的数值单位')
+            raise ValueError('Lookup input and output need registered numeric units')
         if type(self.points) is not tuple or not 2 <= len(self.points) <= MAX_POINTS:
-            raise ValueError(f'查表points需要2至{MAX_POINTS}个冻结点对')
+            raise ValueError(f'Lookup points needs 2 to {MAX_POINTS} fixed point pairs')
         previous, low, high, floating = None, 0, 0, False
         for row in self.points:
             if type(row) is not tuple or len(row) != 2:
-                raise ValueError('查表points须为输入/输出的二元点对')
+                raise ValueError('Lookup points must be (input, output) pairs')
             x, y = row
             axis = _exact_f64(x)
             if previous is not None and axis <= previous:
-                raise ValueError('查表轴须严格递增且不允许重复')
+                raise ValueError('The lookup axis must be strictly increasing without repeats')
             previous = axis
             if type(y) is float:
                 _exact_f64(y)
@@ -64,7 +64,7 @@ class LookupTablePlan:
             elif type(y) is int and -(1 << 63) <= y < (1 << 64):
                 low, high = min(low, y), max(high, y)
             else:
-                raise ValueError('查表输出须为有限浮点数或64位整数')
+                raise ValueError('Lookup outputs must be finite floats or 64-bit integers')
         # 整数阶梯不经过 float64，可以无损保存 uint64 最大值。
         if floating:
             for _, y in self.points:
@@ -75,7 +75,7 @@ class LookupTablePlan:
         elif low >= 0:
             dtype = D.UINT64
         else:
-            raise ValueError('查表输出负数与大uint64无法共用定宽整数类型')
+            raise ValueError('Negative lookup outputs and large uint64 outputs cannot share one fixed-width integer type')
         object.__setattr__(self, 'dtype', dtype)
         # 延迟导入避免基础绑定依赖查表声明时循环加载。
         from .binding import _identity
@@ -85,7 +85,7 @@ class LookupTablePlan:
     def prepare(self, mode, bounds):
         """校验查表调用，不生成数值列。参数: 插值/越界模式。返回: PreparedLookup。异常: 模式或精度错误。"""
         if mode not in ('linear', 'previous', 'next') or bounds not in ('invalid', 'clamp'):
-            raise ValueError('lookup仅支持linear/previous/next以及invalid/clamp')
+            raise ValueError('lookup only supports linear/previous/next and invalid/clamp')
         dtype = D.FLOAT64 if mode == 'linear' else self.dtype
         if dtype is D.FLOAT64 and self.dtype is not D.FLOAT64:
             for _, y in self.points:
@@ -156,8 +156,8 @@ def pack_requested_lookups(expression):
 def validate_lookups(tables, version):
     """检查有限表集合。参数: 冻结表元组和配置版本。返回: 无。异常: 非v4、重复名或表过多。"""
     if type(tables) is not tuple or any(type(table) is not LookupTablePlan for table in tables):
-        raise TypeError('lookups需为LookupTablePlan tuple')
+        raise TypeError('lookups must be a tuple of LookupTablePlan')
     if tables and version != 4:
-        raise ValueError('lookups需要config_version=4')
+        raise ValueError('lookups needs config_version=4')
     if len(tables) > MAX_TABLES or len({t.name for t in tables}) != len(tables):
-        raise ValueError(f'lookups表名须唯一且最多{MAX_TABLES}张')
+        raise ValueError(f'lookups table names must be unique, with at most {MAX_TABLES} tables')

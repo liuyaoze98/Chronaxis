@@ -46,7 +46,7 @@ class LegacyCANProcessWrite:
             清理失败附can_process_write_cleanup_owner，同对象恢复后close。
         """
         if not isinstance(budget, ResourceBudget) or not isinstance(output_path, (str, Path)):
-            raise TypeError('原CAN写出需要ResourceBudget和新输出路径')
+            raise TypeError('CAN writing needs a ResourceBudget and a new output path')
         # 所有真实资源和交易槽先安装；后续任何预算取消都有本owner可达责任。
         self._budget, self._output_path = budget, None
         self._connection = self._child_connection = self._process = None
@@ -60,12 +60,12 @@ class LegacyCANProcessWrite:
         try:
             _reserve_owned_ram(self, 1048576, '_fixed_cost')
             if len(str(output_path)) > 8192:
-                raise ValueError('原CAN输出路径超过本层有限能力')
+                raise ValueError('The CAN output path is too long')
             self._output_path = Path(output_path).resolve()
             self._check_path()
         except BaseException as exc:
             self._failed = True
-            _cleanup_owner(self, exc, 'can_process_write_cleanup_owner', '原CAN writer构造')
+            _cleanup_owner(self, exc, 'can_process_write_cleanup_owner', 'CAN writer setup')
             raise
 
     def _check_path(self):
@@ -77,7 +77,7 @@ class LegacyCANProcessWrite:
         """
         path = self._output_path
         if path.suffix.lower() != '.blf':
-            raise ValueError('原CAN写出仅支持新的BLF文件')
+            raise ValueError('CAN writing only supports a new BLF file')
         if path.exists():
             raise FileExistsError(path)
         if not path.parent.is_dir():
@@ -130,7 +130,7 @@ class LegacyCANProcessWrite:
         """
         self._require_open()
         if self._metadata is None:
-            raise RuntimeError('原CAN writer尚未READY')
+            raise RuntimeError('The CAN writer is not READY yet')
         return self._metadata
 
     def _require_open(self):
@@ -138,7 +138,7 @@ class LegacyCANProcessWrite:
         异常: ResultClosedError为不可推进；close仍可重复恢复。
         """
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('原CAN writer已关闭、清理中或失败')
+            raise ResultClosedError('The CAN writer is closed, cleaning up or failed')
 
     def _reserve_spool(self, amount):
         """逐笔记录本次直接磁盘预留，回调执行后取消也保留真实归属。
@@ -161,8 +161,8 @@ class LegacyCANProcessWrite:
         """
         self._failed = True
         failure = exc if isinstance(exc, (KeyboardInterrupt, SystemExit, AnalysisError)) else LegacyCANWriteError(
-            '原CAN writer' + phase + '失败')
-        _cleanup_owner(self, failure, 'can_process_write_cleanup_owner', '原CAN writer')
+            'CAN writer ' + phase + ' failed')
+        _cleanup_owner(self, failure, 'can_process_write_cleanup_owner', 'CAN writer')
         if failure is exc:
             raise failure
         raise failure from exc
@@ -201,7 +201,7 @@ class LegacyCANProcessWrite:
             self._started = True
             return self
         except BaseException as exc:
-            self._fail(exc, '初始化')
+            self._fail(exc, 'setup')
 
     def _check_ready(self, packet):
         """核同次实际PID及现有依赖，不接受bool伪版本或自称READY。
@@ -214,7 +214,7 @@ class LegacyCANProcessWrite:
                 or type(packet.get('profile')) is not str or packet['profile'] != PROFILE_ID
                 or type(packet.get('worker_pid')) is not int or packet['worker_pid'] != self._worker_pid
                 or packet['dependency_versions'] != runtime_dependency_versions()):
-            raise LegacyCANWriteError('原CAN writer READY身份、版本或实际PID不符')
+            raise LegacyCANWriteError('The CAN writer READY identity, version or PID does not match')
 
     def _exchange(self, packet):
         """同步交换唯一控制包，禁止第二个在途PUT或把子退出当成ACK。
@@ -224,13 +224,13 @@ class LegacyCANProcessWrite:
             RemoteLegacyError事实为cause，不能声称跨进程保留异常对象身份。
         """
         if self._connection is None or self._waiting:
-            raise LegacyCANWriteError('原CAN writer连接不可用或已有在途许可')
+            raise LegacyCANWriteError('The CAN writer connection is not available or already has a pending permit')
         payload = encode_packet(packet)
         self._waiting = True
         self._connection.send_bytes(payload)
         while not self._connection.poll(0.05):
             if self._process is not None and self._process.exitcode is not None:
-                raise LegacyCANWriteError('原CAN writer未交付完整回应便退出')
+                raise LegacyCANWriteError('The CAN writer exited before sending a complete reply')
         self._pending_reply = self._connection.recv_bytes(MAX_WIRE_BYTES)
         reply = decode_packet(self._pending_reply)
         self._waiting = False
@@ -243,9 +243,9 @@ class LegacyCANProcessWrite:
                     or type(facts) is not dict or set(facts) != {'module', 'type', 'message', 'traceback', 'notes'}
                     or any(type(facts[key]) is not str for key in ('module', 'type', 'message', 'traceback'))
                     or type(facts['notes']) is not list or any(type(note) is not str for note in facts['notes'])):
-                raise LegacyCANWriteError('原CAN writer远端错误包缺少明确事实或请求不符')
+                raise LegacyCANWriteError('The CAN writer remote error packet is missing details or does not match the request')
             remote = RemoteLegacyError(facts, reply['phase'], reply['request_id'])
-            raise LegacyCANWriteError('原CAN writer子进程失败') from remote
+            raise LegacyCANWriteError('The CAN writer child process failed') from remote
         return reply
 
     def write(self, frame):
@@ -257,9 +257,9 @@ class LegacyCANProcessWrite:
         """
         self._require_open()
         if type(frame) is not LegacyRawFrame:
-            raise TypeError('原CAN writer.write需要LegacyRawFrame')
+            raise TypeError('CAN writer.write needs a LegacyRawFrame')
         if frame.is_rx is None:
-            raise ValueError('BLF写出需要收发方向is_rx')
+            raise ValueError('BLF writing needs the direction is_rx')
         try:
             self.start()
             # 当前记录、hex和wire容器均在复制前付款；只有本owner持有时才保留该槽。
@@ -272,13 +272,13 @@ class LegacyCANProcessWrite:
             if (set(reply) != {'op', 'request_id', 'frame_count'} or reply.get('op') != 'ack'
                     or type(reply.get('request_id')) is not int or reply['request_id'] != request_id
                     or type(reply.get('frame_count')) is not int or reply['frame_count'] != request_id + 1):
-                raise LegacyCANWriteError('原CAN writer ACK不属于本次唯一PUT')
+                raise LegacyCANWriteError('The CAN writer ACK does not belong to this PUT')
             self._acks_received += 1
             self._frames_written += 1
             self._frame = self._pending_reply = None
             _release_owned_ram(self, self._frame_cost, '_frame_cost')
         except BaseException as exc:
-            self._fail(exc, '逐帧写出')
+            self._fail(exc, 'frame writing')
 
     def finish(self):
         """完成原stop、真实正常退出及全部费用，再核实际文件未超过预留。
@@ -295,18 +295,18 @@ class LegacyCANProcessWrite:
             reply = self._exchange({'op': 'finish', 'frame_count': self._frames_written})
             if (set(reply) != {'op', 'frame_count'} or reply.get('op') != 'finished'
                     or type(reply.get('frame_count')) is not int or reply['frame_count'] != self._frames_written):
-                raise LegacyCANWriteError('原CAN writer FINISH未确认全部原帧')
+                raise LegacyCANWriteError('The CAN writer FINISH did not confirm all frames')
             self._finish_received = True
             self.close()
             if self._exit_code != 0:
-                raise LegacyCANWriteError('原CAN writer虽发完成候选但未正常退出')
+                raise LegacyCANWriteError('The CAN writer sent a finish but did not exit normally')
             self._actual_bytes = self._output_path.stat().st_size
             if self._actual_bytes > self._spool_bytes:
-                raise LegacyCANWriteError('原BLF实际大小超过本writer保守磁盘预留')
+                raise LegacyCANWriteError('The BLF file is larger than the disk space reserved by this writer')
             self._finished = True
             return self
         except BaseException as exc:
-            self._fail(exc, '封口')
+            self._fail(exc, 'sealing')
 
     def _close_connection(self, slot):
         """实际关闭端点后才撤槽。参数: slot为本owner自有端点名。返回: None。
@@ -341,7 +341,7 @@ class LegacyCANProcessWrite:
                     process.join(timeout=5.0)
                 code = process.exitcode
                 if code is None:
-                    failure = LegacyCANWriteError('尚未确认原CAN writer子进程退出')
+                    failure = LegacyCANWriteError('The CAN writer child process has not been confirmed to exit')
                     failure.can_process_write_exit_state = {'pid': self._worker_pid, 'exit_code': None,
                         'join_wait_limits_seconds': (.5, .5, 5.0)}
                     raise failure

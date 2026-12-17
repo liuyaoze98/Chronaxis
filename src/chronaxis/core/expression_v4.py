@@ -53,7 +53,7 @@ class UnitCompiler(_SyntaxCompiler):
             reserved.update(extensions.functions)
         conflicts = reserved.intersection((*self.signals, *self.derived, *self.parameters))
         if conflicts:
-            raise ValueError('v4名称与函数冲突：' + ', '.join(sorted(conflicts)))
+            raise ValueError('A name clashes with a v4 function: ' + ', '.join(sorted(conflicts)))
 
     def _known_node(self, result):
         """按v4目录判定组合结果的单位状态，不提升未知输入的可信度。
@@ -95,10 +95,10 @@ class UnitCompiler(_SyntaxCompiler):
         if child.unit == target or child.unit == label:
             return replace(child, unit=label, unit_explicit=explicit or child.unit_explicit)
         if child.dtype not in (*INTEGER_BOUNDS, D.FLOAT64):
-            self._error(node, '单位转换只支持数值')
+            self._error(node, 'unit conversion only works on numbers')
         source_unit = units.resolve_unit(child.unit)
         if source_unit is None or target_unit is None:
-            self._error(node, f'未登记单位转换：{child.unit}→{target}')
+            self._error(node, f'unregistered unit conversion: {child.unit}→{target}')
         # 原子别名使用规范名；倍率为1的复合目标使用稳定名称，其他保留可解析输入。
         target = label
         try:
@@ -187,7 +187,7 @@ class UnitCompiler(_SyntaxCompiler):
                     elif roles == ('absolute', 'delta') or (roles == ('delta', 'absolute') and operator == 'add'):
                         result_unit = 'K'
                     else:
-                        raise ValueError('绝对温度仅允许相减得到温差，或加减温差；裸常量按当前温度单位解释')
+                        raise ValueError('absolute temperatures can only be subtracted to give a difference, or have a difference added or subtracted; bare constants use the current temperature unit')
                 else:
                     units.conversion(a, b)
                     result_unit = '1' if operator == 'compare' else units.canonical_unit(a).symbol
@@ -217,12 +217,12 @@ class UnitCompiler(_SyntaxCompiler):
         """
         # 即使条件为常量，未选路径同样要做名称、安全、类型和单位检查。
         if len(node.args) != 3 or node.keywords:
-            self._error(node, 'where需要三个位置参数：条件、真分支、假分支')
+            self._error(node, 'where needs three values: a condition, a true branch and a false branch')
         condition, left, right = (self.visit(arg) for arg in node.args)
         if condition.dtype is not D.BOOL:
-            self._error(node.args[0], 'where条件必须是BOOL')
+            self._error(node.args[0], 'the where condition must be BOOL')
         if any(branch.dtype not in (*INTEGER_BOUNDS, D.FLOAT64) for branch in (left, right)):
-            self._error(node, 'where的两个分支都必须是数值')
+            self._error(node, 'both where branches must be numbers')
         # abs(超宽整数)等子树即使永远不被选中也不能隐藏非法输入。整数比较
         # 允许的无界阈值已编译成专用节点字段，不是需要按定宽装箱的const叶。
         check_integer_leaves(self, (condition, left, right), node)
@@ -244,7 +244,7 @@ class UnitCompiler(_SyntaxCompiler):
             # 一支是float64时把整数一支提升为float64（FIX-DTYPE-01），字面量、换算结果或普通信号都一样；
             # 精度只在被选中的行检查。int64与uint64两支没有共同的精确类型，仍报错。
             if D.FLOAT64 not in (left.dtype, right.dtype):
-                self._error(node, 'where数值分支dtype不兼容')
+                self._error(node, 'the dtypes of the where branches are not compatible')
             left, right = (b if b.dtype is D.FLOAT64 else self._known_node(_node('to_float', D.FLOAT64, b.unit, (b,)))
                            for b in (left, right))
         return self._known_node(_node('where', left.dtype, left.unit, (condition, left, right)))
@@ -275,22 +275,22 @@ class UnitCompiler(_SyntaxCompiler):
             return self._where(node)
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ('quantity', 'to_unit'):
             if len(node.args) != 2 or node.keywords:
-                self._error(node, f'{node.func.id}需要两个位置参数')
+                self._error(node, f'{node.func.id} needs two values')
             unit_ast = node.args[1]
             if not isinstance(unit_ast, ast.Constant) or type(unit_ast.value) is not str:
-                self._error(unit_ast, '单位必须为字符串字面量')
+                self._error(unit_ast, 'the unit must be a string literal')
             target = units.resolve_unit(unit_ast.value)
             if target is None:
-                self._error(unit_ast, 'quantity/to_unit需要已登记单位')
+                self._error(unit_ast, 'quantity and to_unit need a registered unit')
             child = self.visit(node.args[0])
             if child.dtype not in (*INTEGER_BOUNDS, D.FLOAT64):
-                self._error(node, 'quantity/to_unit只支持数值')
+                self._error(node, 'quantity and to_unit only work on numbers')
             if node.func.id == 'quantity':
                 # 带单位常量不再参与裸常量单位继承；保留原整数字面量精度。
                 if child.operator != 'const' or not child.constant:
-                    self._error(node, 'quantity的数值必须为有限字面量')
+                    self._error(node, 'the quantity value must be a finite literal')
                 if child.dtype in INTEGER_BOUNDS and not INTEGER_BOUNDS[child.dtype][0] <= child.value <= INTEGER_BOUNDS[child.dtype][1]:
-                    self._error(node, 'quantity字面量超出64位范围')
+                    self._error(node, 'the quantity literal does not fit in 64 bits')
                 label = units.output_label(target, unit_ast.value)
                 return replace(child, unit=label, constant=False, unit_explicit=True, typed_constant=True)
             converted = self._convert(child, unit_ast.value, node, explicit=True)

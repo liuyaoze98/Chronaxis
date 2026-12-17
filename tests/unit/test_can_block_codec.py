@@ -555,9 +555,9 @@ class CANReadyBudgetTests(unittest.TestCase):
             budget.armed=True
             return result
         with patch.object(implementation,'freeze_metadata',side_effect=freeze_then_arm):
-            with self.assertRaisesRegex(SourceReadError,'元数据不一致') as caught:
+            with self.assertRaisesRegex(SourceReadError,'different DBC metadata') as caught:
                 owner._accept_metadata(packet)
-        self.assertTrue(any('退款失败' in note for note in caught.exception.__notes__))
+        self.assertTrue(any('temporary budget failed' in note for note in caught.exception.__notes__))
         self.assertGreater(owner._metadata_extra_cost,max(0,owner._metadata_model_cost-owner._metadata_credit))
         self.assertEqual(budget.ram_bytes,owner._held_cost)
         owner.close()

@@ -266,7 +266,7 @@ class CANDBCFrameFormatTests(unittest.TestCase):
                                          [dict(source='bus', alias='voltage', channel=0,  signal='Voltage',
                                                frame_id=256, is_extended=False, dbc_is_fd=True,
                                                requested_is_fd=False, code='dbc_fd_classic_selector')])
-                        self.assertTrue(any('DBC声明CAN FD' in text and '原帧未转换' in text
+                        self.assertTrue(any('the DBC declares CAN FD' in text and 'raw frames are not converted' in text
                                             for text in manifest['run']['limitations']))
                     self.assertEqual((children[0].count,children[0].decode_calls),(4,4))
                     self.assert_trace(work, next_count=5, parse_count=4)
@@ -296,7 +296,7 @@ class CANDBCFrameFormatTests(unittest.TestCase):
                     self.assertEqual(result.metadata.frame_format_notices,())
                     self.assertNotIn('frame_format_notices',result.metadata.to_dict())
                     self.assertNotIn('can_sources',result.metadata.to_dict())
-                    self.assertFalse(any('DBC声明CAN FD' in text for text in result.metadata.limitations))
+                    self.assertFalse(any('the DBC declares CAN FD' in text for text in result.metadata.limitations))
                     self.assert_trace(work,next_count=5,parse_count=4)
                 finally:result.close()
                 self.assert_closed_reads(children)

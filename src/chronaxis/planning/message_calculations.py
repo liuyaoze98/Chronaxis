@@ -36,39 +36,39 @@ def require_message_calculation(calculation, sources, bindings: DeclarationBindi
     边界: 不重编译AST，不读DBC；字段存在性和单位实况仍由同次READY另行验证。
     """
     if type(calculation) is not MessageCalculationPlan or not isinstance(bindings, DeclarationBindings):
-        raise TypeError('逐消息指标需要MessageCalculationPlan及当前DeclarationBindings')
+        raise TypeError('a per-message calculation needs a MessageCalculationPlan and the current DeclarationBindings')
     matching = tuple(source for source in sources if source.name == calculation.source)
     if len(matching) != 1:
-        raise ValueError('逐消息指标必须引用当前唯一来源')
+        raise ValueError('a per-message calculation must refer to the one current source')
     source = matching[0]
     # 计算只取当条解码值；格式仍由各自真实读取profile标识，不能冒充旧解码器。
     if source.source_type == 'can_blf' and isinstance(source.config, LegacyCANSpec):
         if (source.config.legacy_profile != PROFILE_ID or source.config.unit != 's'
                 or source.time_unit != 's' or source.timezone_text is not None):
-            raise ValueError('BLF逐消息来源需保原profile和秒时间声明')
+            raise ValueError('a BLF per-message source must keep its profile and seconds time setting')
         profile = PROFILE_ID
     elif (source.source_type in ('can_asc', 'asc_or_blf', 'raw_can_csv')) and (isinstance(source.config, CANTextSpec)):
         if source.source_type != source.config.source_type:
-            raise ValueError('文本报文来源种类与解析声明不同')
+            raise ValueError('the text frame source kind differs from its parser setting')
         profile = 'can-text-v1'
     else:
-        raise ValueError('逐消息计算需要BLF、ASC或原始报文CSV来源')
+        raise ValueError('per-message calculations need a BLF, ASC or raw frame CSV source')
     if source.config.name != source.name or calculation.profile != profile:
-        raise ValueError('逐消息指标profile和名称必须等于实际来源')
+        raise ValueError('the per-message calculation profile and name must match the real source')
     declared = next((item for item in bindings.sources if item.name == calculation.source), None)
     if (declared is None or declared.input_identity != source.input_identity
             or declared.timebase != source.config.timebase or declared.offset_ns != source.config.offset_ns):
-        raise ValueError('逐消息来源定位、原时基或offset与当前完整声明不符')
+        raise ValueError('the per-message source location, time base or offset does not match the full declaration')
     if calculation.update_message.channel != source.config.channel:
-        raise ValueError('逐消息选择器channel与来源声明不一致')
+        raise ValueError('the per-message selector channel does not match the source')
     declaration = calculation.expr.bindings
     if (declaration.declarations.identity != bindings.identity or declaration.source != calculation.source
             or declaration.parameters != calculation.parameters or declaration.derived_names
             or declaration.message_policy != calculation.message_policy):
-        raise ValueError('逐消息表达式必须属于当前完整原声明、来源和参数')
+        raise ValueError('the per-message expression must belong to the current declarations, source and parameters')
     # 依赖必须是编译树的真实别名，不能由外层投影遗漏或偷偷增加其他消息。
     if type(calculation.expr.dependencies) is not tuple or calculation.expr.dependencies != calculation.expr.root.aliases:
-        raise ValueError('逐消息表达式依赖与静态树不一致')
+        raise ValueError('the per-message expression inputs do not match its static tree')
     selector = calculation.update_message
     required_flags = [selector.is_extended, selector.is_fd]
     # 方向可以独立于公式，但仍必须来自本条同一原消息，不能借缓存跨消息取值。
@@ -76,23 +76,23 @@ def require_message_calculation(calculation, sources, bindings: DeclarationBindi
     if calculation.disjunction is not None:
         direction = bindings.resolve(calculation.disjunction.signal)
         if direction.dtype not in (SignalDType.INT64, SignalDType.UINT64, SignalDType.FLOAT64, SignalDType.BOOL):
-            raise ValueError('disjunction方向仅接受数值或bool声明，不接受enum')
+            raise ValueError('the disjunction direction only accepts a numeric or bool signal, not enum')
         dependencies = tuple(dict.fromkeys((*dependencies, calculation.disjunction.signal)))
     for alias in dependencies:
         definition = bindings.resolve(alias)
         if definition.source != calculation.source or declaration.resolve(alias) is not definition:
-            raise ValueError('逐消息依赖须保当前来源的同一原SignalDefinition')
+            raise ValueError('per-message inputs must keep the same SignalDefinition of the current source')
         field = can_field_from_key(definition.field)
         # 静态声明允许省略类型；明确给出的约束不能冲突，实际唯一性由读取阶段检查。
         if ((field.channel, field.frame_id) != (selector.channel, selector.frame_id)
                 or any(left is not None and right is not None and left != right for left, right in
                        ((field.is_extended, selector.is_extended), (field.is_fd, selector.is_fd)))):
-            raise ValueError('逐消息依赖的帧定位与update_message不一致')
+            raise ValueError('the frame location of a per-message input does not match update_message')
         # 未限制的选择器不能掩盖两个依赖相互矛盾的明确帧类型。
         for index, value in enumerate((field.is_extended, field.is_fd)):
             if value is not None:
                 if required_flags[index] is not None and required_flags[index] != value:
-                    raise ValueError('逐消息表达式的依赖必须属于同一实际帧类型')
+                    raise ValueError('the inputs of a per-message expression must belong to the same frame type')
                 required_flags[index] = value
 
 
@@ -114,7 +114,7 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
             # 旧配置即使尚无新policy字段，也先说明旧完整cache模式为何不能运行。
             if type(raw) is dict and 'cache_policy' in raw:
                 raise PlanValidationError(path + '.cache_policy',
-                    '旧profile完整触发/cache模式尚未接线；current_message-v1仅用本条消息，不接受cache_policy',
+                    'the old profile trigger/cache mode is not wired yet; current_message-v1 uses only the current frame and does not accept cache_policy',
                     'capability_unavailable')
             raw = object_at(raw, path, ('name', 'update_message', 'expr', 'unit'),
                             ('parameters', 'split_by_sign', 'source', 'profile', 'operation', 'message_policy'))
@@ -123,14 +123,17 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
             source_name = source_reference(raw, sources, path, can_only=True)
             source = next((item for item in sources if item.name == source_name), None)
             if source is None:
-                raise PlanValidationError(path + '.source', '逐消息指标来源不存在')
+                raise PlanValidationError(path + '.source', 'the per-message calculation source does not exist')
+            # 逐消息计算要按DBC解码：来源没有DBC时报错（FRAME-CONVERT-01）。
+            from .inputs import require_dbc
+            require_dbc(sources, source_name, 'frame calculation ' + str(raw['name']))
             text_source = ((source.source_type in ('can_asc', 'asc_or_blf', 'raw_can_csv')) and (isinstance(source.config, CANTextSpec)))
             if not text_source and (source.source_type != 'can_blf' or not isinstance(source.config, LegacyCANSpec)):
-                raise PlanValidationError(path + '.source', '逐消息计算需要can_blf、can_asc或raw_can_csv来源', 'capability_unavailable')
+                raise PlanValidationError(path + '.source', 'per-message calculations need a can_blf, can_asc or raw_can_csv source', 'capability_unavailable')
             expected_profile = 'can-text-v1' if text_source else source.config.legacy_profile
             profile = choice_at(raw.get('profile', expected_profile), (expected_profile,), path + '.profile')
             if profile != expected_profile:
-                raise PlanValidationError(path + '.profile', 'profile必须等于来源legacy_profile')
+                raise PlanValidationError(path + '.profile', 'profile must equal the source legacy_profile')
             # 当前只有一种逐消息累计策略；省略采用它，显式未知策略仍拒绝。
             operation = choice_at(raw.get('operation', 'legacy_sum'), ('legacy_sum',), path + '.operation')
             policy = choice_at(raw.get('message_policy', 'current_message-v1'), ('current_message-v1',), path + '.message_policy')
@@ -138,14 +141,14 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
                                      ('frame_id',), ('channel', 'is_extended', 'is_fd'))
             for flag in ('is_extended', 'is_fd'):
                 if flag in selector_raw and type(selector_raw[flag]) is not bool:
-                    raise PlanValidationError(path + '.update_message.' + flag, '填写时需要bool，不能为null')
+                    raise PlanValidationError(path + '.update_message.' + flag, 'must be true or false, not null')
             from .channels import channel_index
             channel = (channel_index(selector_raw['channel'], path + '.update_message.channel')
                        if 'channel' in selector_raw else source.config.channel)
             selector = model_at(LegacyMessageSelector, path + '.update_message',
                 channel, selector_raw['frame_id'], selector_raw.get('is_extended'), selector_raw.get('is_fd'))
             if selector.channel != source.config.channel:
-                raise PlanValidationError(path + '.update_message.channel', '选择器channel必须等于来源通道')
+                raise PlanValidationError(path + '.update_message.channel', 'the selector channel must equal the source channel')
             parameters_raw = raw.get('parameters', {})
             # 参数名称可由用户声明，但容器及每个value/unit对象仍严格校验。
             parameters_raw = object_at(parameters_raw, path + '.parameters', (),
@@ -157,7 +160,7 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
                 # 写actual的时长参数（FIX-RIGID-02/D1）：编译时按1秒登记，fast运行时换成实际间隔。
                 if item == 'actual':
                     if interval is not None:
-                        raise PlanValidationError(parameter_path, '一个计算项只能有一个写actual的时长参数')
+                        raise PlanValidationError(parameter_path, 'a calculation can have only one duration parameter set to actual')
                     interval = name
                     parameters.append(model_at(ExpressionParameter, parameter_path, name, 1, 's',
                                                config_version=bindings.config_version))
@@ -182,7 +185,7 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
                 active = current_collection()
                 if active is not None and disjunction.signal in active.invalid_names:
                     raise PlanValidationError(path + '.split_by_sign.signal',
-                        '依赖的信号无效：' + disjunction.signal + '；先修正该信号的定义', 'blocked_dependency')
+                        'an input signal is invalid: ' + disjunction.signal + '; fix that signal\'s definition first', 'blocked_dependency')
                 model_at(bindings.resolve, path + '.split_by_sign.signal', disjunction.signal)
             calculation = model_at(MessageCalculationPlan, path, calculation_id, source_name, profile, operation,
                               selector, expression, unit, parameters, policy, disjunction, interval)

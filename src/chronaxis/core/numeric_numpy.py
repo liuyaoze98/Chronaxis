@@ -105,34 +105,34 @@ class NumericArray:
         # dtype必须是当前协议声明。
         if not isinstance(self.dtype, SignalDType) or not isinstance(self.labels, tuple):
             # 无类型字段不进入数组执行。
-            raise TypeError('NumericArray需要typed dtype与tuple labels')
+            raise TypeError('NumericArray needs a typed dtype and tuple labels')
         # 严格ndarray不接隐藏掩码或自定义子类行为。
         for array, dtype in ((self.values, DTYPES[self.dtype]), (self.valid, np.dtype('bool')), (self.quality, np.dtype('uint16'))):
             # shape和物理类型不能靠自动astype补救。
             if type(array) is not np.ndarray or array.ndim != 1 or array.dtype != dtype:
                 # 输出接口与内存布局必须明确。
-                raise TypeError('NumericArray需要1维精确dtype ndarray')
+                raise TypeError('NumericArray needs a 1-D ndarray of the exact dtype')
         # 禁止广播掩盖行错位。
         if not (len(self.values) == len(self.valid) == len(self.quality)):
             # 不截断或重复最后一行。
-            raise ValueError('数值/valid/quality长度不同')
+            raise ValueError('values, valid and quality have different lengths')
         if self.code is not None and (self.dtype is not SignalDType.ENUM or not isinstance(self.code, NumericArray)
                 or self.code.dtype not in (SignalDType.INT64, SignalDType.UINT64) or len(self.code.values) != len(self.values)):
-            raise ValueError('只有枚举可附带等长整数原码列')
+            raise ValueError('Only enums can carry an integer code column of the same length')
         # 仅非负已知原因位；valid严格等于基础无质量。
         if np.any(self.quality > 511) or not np.array_equal(self.valid, self.quality == 0):
             # invalid不能无原因，ESTIMATED也不能默认当正常。
-            raise ValueError('质量与valid矛盾或未知质量位')
+            raise ValueError('quality and valid disagree, or there is an unknown quality bit')
         # 正常float不能携带NaN/Inf。
         if self.dtype is SignalDType.FLOAT64 and np.any(~np.isfinite(self.values[self.valid])):
             # invalid诊断只存储，不通过finite单一检查判断整数质量。
-            raise ValueError('正常float必须有限')
+            raise ValueError('A normal float must be finite')
         # enum域由显式labels提供，不能隐式猜顺序。
         if self.dtype is SignalDType.ENUM:
             # 非空且唯一；映射归一化已处理多码同标签。
             if not self.labels or len(set(self.labels)) != len(self.labels):
                 # 空域不能解释任何枚举编码。
-                raise ValueError('enum需要非空唯一域')
+                raise ValueError('enum needs non-empty unique values')
             # 大小写敏感的业务文本原样保留。
             for label in self.labels:
                 # labels不是表达式名称。
@@ -140,11 +140,11 @@ class NumericArray:
             # 只校验正常编码，invalid占位不参与业务比较。
             if np.any((self.values[self.valid] < 0) | (self.values[self.valid] >= len(self.labels))):
                 # 不采用Python负索引解释未知枚举。
-                raise ValueError('正常enum code超出域')
+                raise ValueError('A normal enum code is outside its values')
         # 非枚举字段不能隐藏带入业务标签域。
         elif self.labels:
             # 普通数值不附带隐藏枚举语义。
-            raise ValueError('非enum不能携带labels')
+            raise ValueError('Only enum can carry labels')
         # 数据类只读与数组只读是两层约定，均有独立所有权。
         for field in ('values', 'valid', 'quality'):
             # 三个输入列各自复制，不改调用侧写保护。
@@ -177,24 +177,24 @@ def _array_from_checked_parts(dtype: SignalDType, values: np.ndarray, valid: np.
         return NumericArray(dtype, values, valid, quality, labels, code)
     # 逻辑类型与标签容器必须明确，否则无法确定物理布局。
     if not isinstance(dtype, SignalDType) or not isinstance(labels, tuple):
-        raise TypeError('NumericArray需要typed dtype与tuple labels')
+        raise TypeError('NumericArray needs a typed dtype and tuple labels')
     # 三列的类型、维度和物理dtype与公开构造要求相同，不靠astype补救。
     for array, expected in ((values, DTYPES[dtype]), (valid, _BOOL), (quality, _UINT16)):
         if type(array) is not np.ndarray or array.ndim != 1 or array.dtype != expected:
-            raise TypeError('NumericArray需要1维精确dtype ndarray')
+            raise TypeError('NumericArray needs a 1-D ndarray of the exact dtype')
     # 长度不同说明行错位，不截断也不广播。
     if not (len(values) == len(valid) == len(quality)):
-        raise ValueError('数值/valid/quality长度不同')
+        raise ValueError('values, valid and quality have different lengths')
     # 原码列只属于枚举，并且必须是与值列等长的整数列。
     if code is not None and (dtype is not SignalDType.ENUM or not isinstance(code, NumericArray)
             or code.dtype not in (SignalDType.INT64, SignalDType.UINT64) or len(code.values) != len(values)):
-        raise ValueError('只有枚举可附带等长整数原码列')
+        raise ValueError('Only enums can carry an integer code column of the same length')
     # 枚举需要非空且不重复的标签域；其他类型不能隐藏携带标签。
     if dtype is SignalDType.ENUM:
         if not labels or len(set(labels)) != len(labels):
-            raise ValueError('enum需要非空唯一域')
+            raise ValueError('enum needs non-empty unique values')
     elif labels:
-        raise ValueError('非enum不能携带labels')
+        raise ValueError('Only enum can carry labels')
     # 逐值不变量由调用方的算法保证；三列仍各自复制并设为只读，所有权与公开构造相同。
     result = object.__new__(NumericArray)
     object.__setattr__(result, 'dtype', dtype)
@@ -276,7 +276,7 @@ def to_float_numpy(value: NumericArray) -> NumericArray:
     # bool/enum不进入数值提升。
     if not isinstance(value, NumericArray) or value.dtype in (SignalDType.BOOL, SignalDType.ENUM):
         # 不隐式把False当0或编码当数值。
-        raise TypeError('float转换需要数值列')
+        raise TypeError('float conversion needs a number column')
     # 复制原因和独立输出占位，无效0不可使用。
     quality = value.quality.copy()
     # 输出固定float64且一维N。
@@ -422,17 +422,17 @@ def binary_numpy(operator: str, left: NumericArray, right: NumericArray, *, allo
     # 完整typed输入必须存在，空列也做静态配置检查。
     if not isinstance(left, NumericArray) or not isinstance(right, NumericArray):
         # 不接受自由字典或裸数组。
-        raise TypeError('binary需要两数值列')
+        raise TypeError('binary needs two number columns')
     # 静态dtype协议允许共享，不调用参考运算。
     dtype = result_dtype(operator, left.dtype, right.dtype, allow_float_literal)
     # 同长行布局，无隐式broadcast。
     if len(left.values) != len(right.values):
         # 调用側必须显式对齐。
-        raise ValueError('binary两列长度不同')
+        raise ValueError('The two binary columns have different lengths')
     # enum编码等值仅在同一标签域内成立。
     if left.dtype is SignalDType.ENUM and left.labels != right.labels:
         # 不能以整数code相同当不同逻辑标签相同。
-        raise ValueError('enum比较需要相同标签域')
+        raise ValueError('enum comparison needs the same labels')
     # 基础质量合并不受存储占位影响。
     quality = left.quality | right.quality
     # 正常运算只允许双侧有效。
@@ -502,7 +502,7 @@ def unary_numpy(operator: str, value: NumericArray) -> NumericArray:
     # 不接受逻辑数值化或任意函数。
     if not isinstance(value, NumericArray) or value.dtype in (SignalDType.BOOL, SignalDType.ENUM) or operator not in ('abs', 'neg'):
         # 与参考输入拒绝语义一致。
-        raise ValueError('unary仅支持数值abs/neg')
+        raise ValueError('unary only supports numeric abs and neg')
     # 输入原因先复制，输出独立存储。
     quality = value.quality.copy()
     # invalid占位从不作为正常结果使用。

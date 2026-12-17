@@ -50,7 +50,7 @@ class RequiredCANFrame
 |`is_remote_frame`|bool|是|无|匹配时排除远程帧所需。|
 |`is_error_frame`|bool|是|无|匹配时排除错误帧所需。|
 
-源码：[`src/chronaxis/legacy/required_records.py:23`](../../../src/chronaxis/legacy/required_records.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/required_records.py:23`](../../../src/chronaxis/legacy/required_records.py#L23)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RequiredCANFrame-__post_init__"></a>
 ### `RequiredCANFrame.__post_init__`
@@ -78,9 +78,9 @@ RequiredCANFrame.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `ValueError`：所需报文timestamp需要有限float秒或None。- `TypeError`：所需报文channel需要int/str/None。- `ValueError`：所需报文channel文本过长。
+- `ValueError`：`The needed frame timestamp must be finite float seconds or None` - `TypeError`：`The needed frame channel must be int, str or None` - `ValueError`：`The needed frame channel text is too long`
 
-源码：[`src/chronaxis/legacy/required_records.py:34`](../../../src/chronaxis/legacy/required_records.py#L34)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/required_records.py:34`](../../../src/chronaxis/legacy/required_records.py#L34)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-required_frame_to_dict"></a>
 ## `required_frame_to_dict`
@@ -107,9 +107,9 @@ TypeError。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：需要RequiredCANFrame。
+- `TypeError`：`needs a RequiredCANFrame`
 
-源码：[`src/chronaxis/legacy/required_records.py:48`](../../../src/chronaxis/legacy/required_records.py#L48)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/required_records.py:48`](../../../src/chronaxis/legacy/required_records.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RequiredDecodedFrame"></a>
 ## `RequiredDecodedFrame`
@@ -128,7 +128,7 @@ class RequiredDecodedFrame
 |`frame`|[RequiredCANFrame](chronaxis.legacy.required_records.md#api-RequiredCANFrame)|是|无|必要身份与可选时间。|
 |`values`|Mapping[str, int &#124; float &#124; bool]|是|无|缺键保持缺失，诊断非有限值保留。|
 
-源码：[`src/chronaxis/legacy/required_records.py:56`](../../../src/chronaxis/legacy/required_records.py#L56)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/required_records.py:56`](../../../src/chronaxis/legacy/required_records.py#L56)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RequiredDecodedFrame-__post_init__"></a>
 ### `RequiredDecodedFrame.__post_init__`
@@ -156,9 +156,9 @@ RequiredDecodedFrame.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `TypeError`：按需记录需要RequiredCANFrame与数值Mapping。
+- `TypeError`：`An on-demand record needs a RequiredCANFrame and a mapping of values`
 
-源码：[`src/chronaxis/legacy/required_records.py:63`](../../../src/chronaxis/legacy/required_records.py#L63)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/required_records.py:63`](../../../src/chronaxis/legacy/required_records.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-required_to_dict"></a>
 ## `required_to_dict`
@@ -185,9 +185,9 @@ dict。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：需要RequiredDecodedFrame。
+- `TypeError`：`needs a RequiredDecodedFrame`
 
-源码：[`src/chronaxis/legacy/required_records.py:82`](../../../src/chronaxis/legacy/required_records.py#L82)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/required_records.py:82`](../../../src/chronaxis/legacy/required_records.py#L82)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-required_from_dict"></a>
 ## `required_from_dict`
@@ -214,9 +214,9 @@ required_from_dict(value)
 
 本函数直接报告的具体错误：
 
-- `TypeError`：required decoded values需要dict。
+- `TypeError`：`required decoded values must be a dict`
 
-源码：[`src/chronaxis/legacy/required_records.py:90`](../../../src/chronaxis/legacy/required_records.py#L90)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/required_records.py:90`](../../../src/chronaxis/legacy/required_records.py#L90)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-required_from_packet"></a>
 ## `required_from_packet`
@@ -243,6 +243,6 @@ UTF-8、重复键、深度、裸非有限常量或模型错误；不解任意对
 
 本函数直接报告的具体错误：
 
-- `ValueError`：按需记录需要65536字节内bytes。- `TypeError`：required decoded values需要dict。
+- `ValueError`：`An on-demand record must be bytes within 65536 bytes` - `TypeError`：`required decoded values must be a dict`
 
-源码：[`src/chronaxis/legacy/required_records.py:101`](../../../src/chronaxis/legacy/required_records.py#L101)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/required_records.py:101`](../../../src/chronaxis/legacy/required_records.py#L101)（行号对应 Chronaxis 0.5.0 源码）。

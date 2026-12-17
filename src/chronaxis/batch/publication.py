@@ -23,7 +23,7 @@ def write_batch_report(report: BatchReport) -> Path:
 def _write_batch_report(report, extra):
     """先完成可选的 fast 总量计算，再一次发布同一批报告。"""
     if not isinstance(report, BatchReport):
-        raise TypeError('需要BatchReport')
+        raise TypeError('needs a BatchReport')
     root = report.output_dir.absolute()
     # 本函数也可独立调用；平台和已有结果的发布规则仍须在此检查。
     from ..results.platform_files import require_publication_platform
@@ -51,9 +51,9 @@ def _write_batch_report(report, extra):
             if temporary is not None and identity is not None:
                 remove_owned_directory(temporary, identity)
         except BaseException as cleanup:
-            error.add_note('批量报告暂存清理失败：' + str(cleanup))
+            error.add_note('Failed to clean up the temporary batch report: ' + str(cleanup))
         try:
             publication.close()
         except BaseException as cleanup:
-            error.add_note('批量命名锁释放失败：' + str(cleanup))
+            error.add_note('Failed to release the batch name lock: ' + str(cleanup))
         raise

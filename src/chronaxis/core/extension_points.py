@@ -17,20 +17,20 @@ def compile_host_function(compiler,call,spec):
     异常: ValueError为位置数量、类型、单位或整数字面量非法；不加载配置路径。
     """
     if call.keywords or len(call.args) != len(spec.inputs):
-        compiler._error(call,f'{spec.name}需要{len(spec.inputs)}个显式位置参数')
+        compiler._error(call,f'{spec.name} needs {len(spec.inputs)} values in order')
     operands = []
     for raw,port in zip(call.args,spec.inputs):
         value = compiler.visit(raw)
         check_integer_leaves(compiler,(value,),raw)
         if value.dtype not in (*INTEGER_BOUNDS,D.FLOAT64) and value.dtype is not port.dtype:
-            compiler._error(raw,'扩展输入dtype与固定端口不符')
+            compiler._error(raw,'the extension input dtype does not match its port')
         if value.constant and value.dtype is not D.BOOL:
             # 裸常量的物理含义由对应位置唯一确定；quantity不再获得新的单位锚点。
             value = replace(value,unit=port.unit,unit_status='verified')
         value = compiler._convert(value,port.unit,raw)
         value = compiler._context(value,ExprNode('port',port.dtype,port.unit,'verified'),raw,arithmetic=True)
         if value.dtype is not port.dtype:
-            compiler._error(raw,'扩展输入dtype与固定端口不符，请先显式转换数值类型')
+            compiler._error(raw,'the extension input dtype does not match its port; convert the number type first')
         operands.append(value)
     # 即使实参全部是常量，也不能把宿主调用当作静态范围参数偷偷执行；
     # 节点dtype与单位由宿主明确声明，不能被外侧裸常量上下文重新解释。

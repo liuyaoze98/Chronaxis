@@ -35,7 +35,9 @@ class CustomerExportTests(unittest.TestCase):
                         """只选择用户标签和所需导出，保留同一组手算输入。"""
                         raw['metadata'] = {} if label is None else dict(device_label=label)
                         raw['outputs']['signal_csv'] = dict(signals=['current'])
-                        raw['outputs']['can_frames'] = dict(source=raw['sources'][0]['name'], format=format)
+                        # 本例核对设备标签与发布路径，写split: false沿用合成文件名frames.<格式>（EXPORT-SPLIT-01）：
+                        # 夹具的源文件名是32位随机名，放在很深的临时目录里按源文件命名会超过Windows 260字符的路径上限。
+                        raw['outputs']['can_frames'] = dict(source=raw['sources'][0]['name'], format=format, split=False, name='frames')
                         if format == 'blf':
                             raw['outputs']['can_frames'].update(capture_date='2026-11-11', timezone='+08:00')
                     plan = self.plan('can_asc', path, 'fixed', edit)

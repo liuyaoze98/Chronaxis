@@ -32,7 +32,7 @@
 from contextlib import ExitStack
 from heapq import heappop, heappush
 from pathlib import Path
-from .budget import _reserve_owned_ram, _release_owned_ram
+from .budget import _reserve_owned_ram, _release_owned_ram, _close_file_handle
 from .errors import AnalysisError, ResultFormatError
 ```
 
@@ -51,7 +51,7 @@ _MergeResources(owner)
 ```
 
 
-源码：[`src/chronaxis/results/merge_runs.py:24`](../../../src/chronaxis/results/merge_runs.py#L24)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:24`](../../../src/chronaxis/results/merge_runs.py#L24)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_MergeResources-__init__"></a>
 ### `_MergeResources.__init__`
@@ -76,7 +76,7 @@ None；初始化实例状态。
 
 分配错误。
 
-源码：[`src/chronaxis/results/merge_runs.py:31`](../../../src/chronaxis/results/merge_runs.py#L31)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:31`](../../../src/chronaxis/results/merge_runs.py#L31)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_MergeResources-open"></a>
 ### `_MergeResources.open`
@@ -103,7 +103,7 @@ _MergeResources.open(path, mode, buffering)
 
 原打开/登记/取消错误；已打开的FD仍由pending或handles持有。
 
-源码：[`src/chronaxis/results/merge_runs.py:37`](../../../src/chronaxis/results/merge_runs.py#L37)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:37`](../../../src/chronaxis/results/merge_runs.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_MergeResources-_close_slot"></a>
 ### `_MergeResources._close_slot`
@@ -128,7 +128,7 @@ _MergeResources._close_slot(position)
 
 原close错误；未关对象保原槽。
 
-源码：[`src/chronaxis/results/merge_runs.py:50`](../../../src/chronaxis/results/merge_runs.py#L50)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:50`](../../../src/chronaxis/results/merge_runs.py#L50)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_MergeResources-close"></a>
 ### `_MergeResources.close`
@@ -154,7 +154,7 @@ None；closed后幂等。
 
 首个清理错误为主，其他错误附note；存活FD或未抵销费用时保owner._merge_run_resources，绝不释放借用余额。
 
-源码：[`src/chronaxis/results/merge_runs.py:65`](../../../src/chronaxis/results/merge_runs.py#L65)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:65`](../../../src/chronaxis/results/merge_runs.py#L65)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-merge_runs"></a>
 ## `merge_runs`
@@ -186,4 +186,4 @@ None；目标JSONL经真实关闭后才成功返回。
 
 相等键按输入路序稳定取出；每次写后先丢旧行再读该路下一行。
 
-源码：[`src/chronaxis/results/merge_runs.py:133`](../../../src/chronaxis/results/merge_runs.py#L133)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/merge_runs.py:133`](../../../src/chronaxis/results/merge_runs.py#L133)（行号对应 Chronaxis 0.5.0 源码）。

@@ -57,7 +57,7 @@ class PlanBindingTests(unittest.TestCase):
         # 结果明确为BOOL且实际依赖已展开。
         self.assertEqual((result.root.dtype, result.dependencies), (D.BOOL, ('current',)))
         # 执行编译不能接静态声明。
-        with self.assertRaisesRegex(TypeError, '真实SignalBindings'):
+        with self.assertRaisesRegex(TypeError, 'real SignalBindings'):
             # 不为满足实际字段验证造假行。
             compile_expression('current > 5', bindings)
         # 标量和NumPy共用的执行context门槛拒绝静态树。
@@ -77,7 +77,7 @@ class PlanBindingTests(unittest.TestCase):
         # 所有非法表达式走同一白名单入口。
         for text in ('battery.current > 5', 'signal("battery.current")', 'current[0]', 'current ** 2', 'unknown > 5'):
             # 每例有独立错误定位。
-            with self.subTest(text=text), self.assertRaisesRegex(ValueError, '行1列'):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, 'line 1 column'):
                 # 不做自动名称替换。
                 validate_expression(text, bindings)
         # 已知单位冲突不因静态模式免除。
@@ -157,7 +157,7 @@ class PlanBindingTests(unittest.TestCase):
         # 单来源根正常静态通过。
         self.assertEqual(validate_expression('current > 5', joint).dependencies, ('current',))
         # 真正联合根在执行前拒绝缺少同步依据。
-        with self.assertRaisesRegex(ValueError, '缺少同步依据'):
+        with self.assertRaisesRegex(ValueError, 'no synchronization basis'):
             # 不因为时间数值相同而通过。
             validate_expression('current + second', joint)
         # 调用者核实固定映射说明，不自动生成工程依据。
@@ -185,6 +185,6 @@ class PlanBindingTests(unittest.TestCase):
         # 相同声明也不与实际内容身份合并。
         self.assertNotEqual(compiled.identity, validate_expression('current > 5', base).identity)
         # 空实际来源不能冒充已经存在的字段。
-        with self.assertRaisesRegex(ValueError, '原字段不存在'):
+        with self.assertRaisesRegex(ValueError, 'source field does not exist'):
             # 不改原SignalBindings契约来适配静态配置。
             SignalBindings(replace(session, sources=(replace(source, rows=()),)), base.signals)

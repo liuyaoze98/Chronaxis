@@ -18,6 +18,7 @@ from pathlib import Path
 from ..core.export_interpolation import linear_reference,linear_numpy
 from ..core.models import Interval
 from ..execution.history import _metadata_bytes
+from ..legacy.decode_policy import stated_payload_length
 from ..legacy.records import frame_to_dict,frame_from_dict
 from ..timebase.conversion import require_int64_ns,checked_add_ns
 from .budget import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
@@ -28,8 +29,8 @@ from .frame_patch import FrameRebuildRule,DBCFramePatch,InvalidCodeResult
 from .frame_sort import FrameSort
 
 # 重建准备时对导出范围内的报文所做核对的报错文字；直接导出（results.direct_rebuild）报同样的错时引用这两处，文字因此不会走样。
-MULTIPLE_RULES_TEXT='同一实际帧匹配多个重建规则，请收紧帧类型约束'
-UNKNOWN_FRAME_TEXT='已选报文缺真实DBC解码身份或长度异常'
+MULTIPLE_RULES_TEXT='One frame matches several rebuild rules; narrow the frame type'
+UNKNOWN_FRAME_TEXT='A chosen message has no DBC decode identity, or its length is wrong'
 
 
 @dataclass(frozen=True)
@@ -46,14 +47,14 @@ class FrameSample:
         """核冻结值与定位结构。参数: 无。返回: None。异常: 类型/重复字段/布局非法。
         """
         if type(self.record) is not ExportCANFrame or type(self.known) is not bool or type(self.valid) is not bool:
-            raise TypeError('重建样本需要真实导出帧和明确布尔事实')
+            raise TypeError('A rebuild sample needs a real exported frame and explicit bool values')
         for pairs,types in ((self.values,(int,float,bool,type(None))),(self.layout,(int,))):
             if type(pairs) is not tuple or len(pairs)>4096:
-                raise ValueError('重建样本字段超过有限能力')
+                raise ValueError('A rebuild sample has too many fields')
             names=set()
             for pair in pairs:
                 if type(pair) is not tuple or len(pair)!=2 or type(pair[0]) is not str or not pair[0] or type(pair[1]) not in types or pair[0] in names:
-                    raise ValueError('重建样本字段重复或类型非法')
+                    raise ValueError('Rebuild sample fields repeat or have an invalid type')
                 names.add(pair[0])
 
 
@@ -74,15 +75,15 @@ class FrameGridSpec:
             if name=='period_ns' and self.period_ns is None:continue
             require_int64_ns(getattr(self,name),name)
         if self.period_ns is not None and self.period_ns<=0 or self.max_gap_ns<=0 or self.unknown_policy not in ('passthrough','nearest'):
-            raise ValueError('需要正网格/间隔和显式未知策略')
+            raise ValueError('Needs a positive grid or interval and an explicit unknown policy')
         if self.max_distance_ns is not None:
             require_int64_ns(self.max_distance_ns)
             if self.max_distance_ns<0:
-                raise ValueError('最近邻距离不能为负')
+                raise ValueError('The nearest-neighbour distance cannot be negative')
         if self.period_ns is None and self.unknown_policy=='nearest':
-            raise ValueError('未知报文没有DBC周期；最近邻网格必须给固定period')
+            raise ValueError('An unknown message has no DBC period; a nearest-neighbour grid needs a fixed period')
         if self.unknown_policy=='nearest' and self.max_distance_ns is None:
-            raise ValueError('未知报文最近邻必须声明最大距离')
+            raise ValueError('Nearest neighbour for an unknown message needs a maximum distance')
 
 
 def _frame_packet(record):
@@ -153,7 +154,7 @@ class FrameRebuildCore:
         """检查已关闭及用户取消。参数: 无。返回: None。异常: 关闭/取消。
         """
         if self._closed:
-            raise ResultClosedError('报文重建已关闭')
+            raise ResultClosedError('The frame rebuild is closed')
         if self.check_cancel is not None:
             self.check_cancel()
 
@@ -330,19 +331,19 @@ class FrameRebuildRead(FrameRebuildCore):
         返回: 可关闭重建owner。异常: 配置/预算/I/O错，清理失败附frame_rebuild_cleanup_owner。
         """
         if type(spec) is not FrameGridSpec or type(interval) is not Interval or backend not in ('reference','numpy'):
-            raise ValueError('报文重建需要网格、范围及明确后端')
+            raise ValueError('Frame rebuild needs a grid, a range and a backend')
         if type(rules) is not tuple or len(rules)>4096 or any(type(p) is not tuple or len(p)!=2 or type(p[0]) is not FrameRebuildRule for p in rules):
-            raise ValueError('重建规则需要有限(rule,Message)tuple')
+            raise ValueError('Rebuild rules must be a finite tuple of (rule, Message)')
         identities=[(r.channel,r.frame_id,r.is_extended,r.is_fd) for r,_ in rules]
         if len(set(identities))!=len(identities):
-            raise ValueError('不能对同一报文身份声明两个重建规则')
+            raise ValueError('One message cannot have two rebuild rules')
         self._budget=budget; self._held_cost=self._fixed_cost=self._group_cost=self._row_cost=0
         self._closed=False; self.ready=False; self.reader=None; self.input_sort=self.output_sort=None
         self.patchers=[]; self.pending_patcher=None; self.cursor=None
         self.spec=spec; self.interval=interval; self.backend=backend; self.check_cancel=check_cancel
         self._export_metadata=None
         self.trace=trace
-        if type(include_end) is not bool: raise TypeError('include_end需要bool')
+        if type(include_end) is not bool: raise TypeError('include_end must be bool')
         self._include_end=include_end
         self.input_count=self.generated=self.passthrough=self.skipped=0
         self.grid=0
@@ -355,9 +356,9 @@ class FrameRebuildRead(FrameRebuildCore):
                 from ..legacy.dbc_cycles import cycle_time_ns
                 self._periods=(tuple(cycle_time_ns(message.cycle_time) for _,message in rules) if periods is None else periods)
                 if type(self._periods) is not tuple or len(self._periods)!=len(rules) or any(type(p) is not int or not 0<p<(1<<63) for p in self._periods):
-                    raise ValueError('DBC逐报文周期与已选规则不符')
+                    raise ValueError('The DBC message periods do not match the chosen rules')
             elif periods is not None:
-                raise ValueError('固定网格不能再附DBC周期')
+                raise ValueError('A fixed grid cannot also take DBC periods')
             root=Path(work_dir)
             root.mkdir(parents=True,exist_ok=False)
             self.input_sort=FrameSort(root/'groups',budget,check_cancel=check_cancel,integrity=integrity)
@@ -375,7 +376,7 @@ class FrameRebuildRead(FrameRebuildCore):
                 self.input_sort=getattr(error,'frame_sort_cleanup_owner',None)
             elif self.output_sort is None:
                 self.output_sort=getattr(error,'frame_sort_cleanup_owner',None)
-            _cleanup_owner(self,error,'frame_rebuild_cleanup_owner','报文重建构造')
+            _cleanup_owner(self,error,'frame_rebuild_cleanup_owner','frame rebuild setup')
             raise
 
     def _output(self,item,identity=()):
@@ -404,12 +405,12 @@ class FrameRebuildRead(FrameRebuildCore):
             for sample in self.reader:
                 self._cancel()
                 if type(sample) is not FrameSample:
-                    raise TypeError('报文重建需要同次FrameSample流')
+                    raise TypeError('Frame rebuild needs the FrameSample stream of the same run')
                 record=sample.record
                 _reserve_owned_ram(self,1048576+_metadata_bytes((sample.values,sample.layout,record.provenance))*32,'_row_cost')
                 try:
                     if last is not None and (record.time_ns<last or record.sequence<=sequence):
-                        raise ValueError('原帧时间或原序回退，不能借离线排序掩盖输入错误')
+                        raise ValueError('Original frame time or order goes backwards; offline sorting is not used to hide input errors')
                     last=record.time_ns; sequence=record.sequence
                     at_end=self._include_end and record.time_ns==self.interval.end_ns
                     if not self.interval.start_ns<=record.time_ns<self.interval.end_ns and not at_end:
@@ -418,7 +419,7 @@ class FrameRebuildRead(FrameRebuildCore):
                     self.input_count+=1
                     frame=record.frame
                     if frame.is_rx is None:
-                        raise ValueError('原始报文重建需要收发方向is_rx')
+                        raise ValueError('Raw frame rebuild needs the direction is_rx')
                     matched=[i for i,p in enumerate(self.patchers) if p.rule.matches(frame)]
                     if len(matched)>1:
                         raise ValueError(MULTIPLE_RULES_TEXT)
@@ -430,7 +431,8 @@ class FrameRebuildRead(FrameRebuildCore):
                     # 恰在终点的报文若要重建：网格不含终点，没有网格帧可生成；它也不再作为插值端点，与此前相同。
                     if at_end:
                         continue
-                    if rule_index is not None and (not sample.known or frame.dlc!=len(frame.data)
+                    # DLC按所表示的字节数与实际字节数比较：经典帧DLC 9–15表示8字节（BUG-ASC-003）。
+                    if rule_index is not None and (not sample.known or stated_payload_length(frame)!=len(frame.data)
                             or len(frame.data)!=self.patchers[rule_index].message.length):
                         raise ValueError(UNKNOWN_FRAME_TEXT)
                     if rule_index is not None:
@@ -455,7 +457,7 @@ class FrameRebuildRead(FrameRebuildCore):
             self.ready=True
             return self
         except BaseException as error:
-            _cleanup_owner(self,error,'frame_rebuild_cleanup_owner','报文重建')
+            _cleanup_owner(self,error,'frame_rebuild_cleanup_owner','frame rebuild')
             raise
 
     def __iter__(self):

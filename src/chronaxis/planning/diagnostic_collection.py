@@ -65,6 +65,15 @@ def _specific_errors(error):
     for child in error.context:
         groups.setdefault(child.schema_path[0], []).append(child)
     instance = error.instance
+    # 各分支里同名字段的可选值：只有可选值在分支之间不同的字段才能用来区分分支（如source_type）；
+    # 各分支可选值都相同的字段（如file_merge）写错时不能据此改选别的分支、报出无关缺项（VOLUME-JOIN-01）。
+    choices = {}
+    for branch in error.validator_value:
+        for key, rule in branch.get('properties', {}).items() if type(branch) is dict else ():
+            # 同一字段在有的分支写const、有的写enum（如source_type），两种都算作该分支的可选值。
+            if type(rule) is dict and ('enum' in rule or 'const' in rule):
+                values = rule['enum'] if 'enum' in rule else [rule['const']]
+                choices.setdefault(key, set()).add(tuple(map(repr, values)))
     candidates = []
     for index, children in groups.items():
         branch = error.validator_value[index]
@@ -79,7 +88,10 @@ def _specific_errors(error):
                 if 'const' in rule:
                     score += 10 if instance[key] == rule['const'] else -100
                 elif 'enum' in rule:
-                    score += 5 if instance[key] in rule['enum'] else -100
+                    if instance[key] in rule['enum']:
+                        score += 5
+                    elif len(choices.get(key, ())) > 1:
+                        score -= 100
         candidates.append((score, -len(children), index, children))
     chosen = max(candidates, key=lambda item: item[:3])[-1]
     for child in chosen:
@@ -101,20 +113,26 @@ class DiagnosticCollection:
         if extensions is not None:
             from ..extensions import ExtensionRegistry
             if type(extensions) is not ExtensionRegistry or type(config) is not dict or config.get('config_version') != 4:
-                raise PlanValidationError('$.config_version','宿主扩展需要版本4和ExtensionRegistry')
+                raise PlanValidationError('$.config_version','host extensions need version 4 and an ExtensionRegistry')
             validator = _host_validator(validator, extensions)
         for error in validator.iter_errors(config):
             for issue in _specific_errors(error):
                 path = tuple(issue.absolute_path)
                 code = 'invalid_config'
                 # 未专门处理的Schema约束也使用项目文案，不透传校验器内部英文。
-                message = '值或字段组合不符合当前配置要求'
-                hint = '按字段参考修正此值'
+                message = 'the value or field combination does not fit this config'
+                hint = 'fix the value as the field reference describes'
                 if issue.validator == 'required':
                     missing = sorted(key for key in issue.validator_value if key not in issue.instance)
                     for key in missing:
+                        # 报文导出的文件名没有默认值（FRAME-CONVERT-01）：修正说明给出写法，不只说“补充name”。
+                        if (*path, key) == ('outputs', 'can_frames', 'name'):
+                            from ..results.frame_names import HINT
+                            hint = 'write an output frame file name without extension, for example name: charge_session; ' + HINT
+                        else:
+                            hint = 'add this to the object: ' + key
                         self.add(PlanValidationError(field_path_text((*path, key)),
-                            '缺少必填字段：' + key, 'invalid_config' if 'field' in path else 'missing_field', hint='在所属对象中补充 ' + key))
+                            'missing required field: ' + key, 'invalid_config' if 'field' in path else 'missing_field', hint=hint))
                     continue
                 if issue.validator == 'additionalProperties' and type(issue.instance) is dict:
                     from difflib import get_close_matches
@@ -125,54 +143,61 @@ class DiagnosticCollection:
                             candidate = ['process_count']
                         if key == 'cache_policy' and path and path[0] == 'message_calculations':
                             self.add(PlanValidationError(field_path_text((*path, key)),
-                                '旧缓存策略尚未接线；当前仅支持current_message-v1', 'capability_unavailable'))
+                                'the old cache policy is not wired yet; only current_message-v1 is supported', 'capability_unavailable'))
                         else:
                             known_in_other_mode = path and path[-1] == 'time' and key in ('clock', 'timezone')
                             self.add(PlanValidationError(field_path_text((*path, key)),
-                                ('此时间模式不适用字段：' if known_in_other_mode else '未知字段：') + key,
+                                ('field not used in this time mode: ' if known_in_other_mode else 'unknown field: ') + key,
                                 'invalid_config' if 'field' in path or known_in_other_mode else 'unknown_field',
-                                hint=('是否要写 ' + candidate[0] + '？' if candidate else '检查拼写或删除不适用字段')))
+                                hint=('did you mean ' + candidate[0] + '?' if candidate else 'check the spelling, or delete a field that does not apply')))
                     continue
                 if issue.validator == 'type':
-                    type_names = {'object': '对象', 'array': '列表', 'string': '字符串',
-                                  'integer': '整数', 'number': '数值', 'boolean': '布尔值', 'null': '空值'}
+                    type_names = {'object': 'object', 'array': 'list', 'string': 'text',
+                                  'integer': 'integer', 'number': 'number', 'boolean': 'true/false', 'null': 'null'}
                     expected = issue.validator_value if type(issue.validator_value) is list else [issue.validator_value]
-                    code, message = 'invalid_type', '值类型应为' + '或'.join(type_names.get(value, '规定类型') for value in expected)
+                    code, message = 'invalid_type', 'the value must be ' + ' or '.join(type_names.get(value, 'the required type') for value in expected)
                     if path[-2:] == ('conversion', 'input_unit') and issue.instance is None:
-                        message = 'input_unit不能填写null；需要自动确定输入单位时请省略此字段'
-                        hint = '删除input_unit字段；如需手动指定，请填写非空单位字符串'
+                        message = 'input_unit cannot be null; leave the field out to find the input unit automatically'
+                        hint = 'delete input_unit, or write a non-empty unit string to set it'
                 elif issue.validator in ('enum', 'const'):
                     code = 'invalid_choice'
-                    message = '值必须属于 ' + str(issue.validator_value)
+                    message = 'the value must be one of ' + str(issue.validator_value)
                     values = issue.validator_value if issue.validator == 'enum' else [issue.validator_value]
                     if len(values) == 1 and path:
                         label = '.'.join(str(part) for part in path[-2:]) if path[-1] == 'mode' else str(path[-1])
-                        message = label + '必须为' + str(values[0])
+                        message = label + ' must be ' + str(values[0])
                     if path and path[-1] == 'source_type':
                         code = 'capability_unavailable'
+                    if path and path[-1] == 'file_merge' and type(issue.instance) is str:
+                        # 旧取值改名或删去时给出新名字（VOLUME-JOIN-01，英文）。
+                        from ..sources.file_merge_auto import spec_file_merge
+                        try:
+                            spec_file_merge(issue.instance)
+                        except ValueError as error:
+                            message = str(error)
                 elif issue.validator in ('minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'):
                     code = 'out_of_range'
-                    relation = {'minimum': '大于或等于', 'maximum': '小于或等于',
-                                'exclusiveMinimum': '大于', 'exclusiveMaximum': '小于'}[issue.validator]
-                    message = '数值必须' + relation + str(issue.validator_value)
+                    relation = {'minimum': 'at least ', 'maximum': 'at most ',
+                                'exclusiveMinimum': 'more than ', 'exclusiveMaximum': 'less than '}[issue.validator]
+                    message = 'the value must be ' + relation + str(issue.validator_value)
                 elif issue.validator in ('minLength', 'maxLength', 'minItems', 'maxItems'):
-                    subject = '文本长度' if issue.validator.endswith('Length') else '列表项数'
-                    relation = '至少为' if issue.validator.startswith('min') else '最多为'
+                    subject = 'the text length must be ' if issue.validator.endswith('Length') else 'the number of list items must be '
+                    relation = 'at least ' if issue.validator.startswith('min') else 'at most '
                     message = subject + relation + str(issue.validator_value)
                 elif issue.validator == 'not':
                     forbidden = issue.validator_value.get('required', ()) if type(issue.validator_value) is dict else ()
                     if type(issue.instance) is dict and len(forbidden) == 1:
                         path = (*path, forbidden[0])
-                        message = '当前操作或配置下不能填写字段：' + str(forbidden[0])
+                        message = 'this field cannot be used with this operation or config: ' + str(forbidden[0])
                     elif type(issue.instance) is dict and forbidden:
-                        message = '不能同时填写字段：' + '、'.join(forbidden)
+                        message = 'these fields cannot be used together: ' + ', '.join(forbidden)
                     elif issue.validator_value == {} and path:
-                        message = '当前操作或配置下不能填写字段：' + str(path[-1])
+                        message = 'this field cannot be used with this operation or config: ' + str(path[-1])
                     else:
-                        message = '此值或字段组合不适用于当前配置'
-                    hint = '删除不适用的字段，或按所选操作的字段说明调整配置'
+                        message = 'this value or field combination does not apply to this config'
+                    hint = 'delete the fields that do not apply, or follow the field notes of the chosen operation'
                 elif issue.validator == 'pattern':
-                    message = '文本格式不符合字段要求：' + str(issue.validator_value)
+                    message = 'the text does not have the required format: ' + str(issue.validator_value)
                     if path and (path[-1].endswith('duration') or path[-1] in ('valid_for','period','pre','post','min_delay','max_delay')):
                         code = 'invalid_duration'
                 if path and path[-1] == 'config_version':
@@ -185,7 +210,7 @@ class DiagnosticCollection:
                     (path and path[0] == 'message_calculations' and 'parameters' in path)):
                     code = 'invalid_config'
                 if path and path[-1] == 'channel':
-                    message = '通道必须为从1开始的原生整数'
+                    message = 'a channel must be an integer starting from 1'
                 self.add(PlanValidationError(field_path_text(path), message, code, hint=hint))
 
     def add(self, error):
@@ -211,7 +236,7 @@ class DiagnosticCollection:
             yield False
             return
         if not requires:
-            self.block(path, '依赖的声明无效，修复上游后继续检查')
+            self.block(path, 'a setting this depends on is invalid; fix that first and check again')
             yield False
             return
         try:
@@ -273,11 +298,21 @@ def usable_node(path, raw=None):
             if type(scope) is str and ':' in scope:
                 references.append(scope.split(':', 1)[1])
             if any(type(name) is str and name in active.invalid_nodes for name in references):
-                active.block(path, '引用的规则或窗口无效')
+                active.block(path, 'the referenced rule or window is invalid')
             else:
                 return True
         else:
             return True
+    _mark_invalid(active, path, raw)
+    return False
+
+
+def _mark_invalid(active: 'DiagnosticCollection', path: str, raw: object) -> None:
+    """记下坏节点的名称，供依赖判断阻断而不是再报“未知别名”。
+
+    参数: active (DiagnosticCollection): 当前集合；path (str): 节点路径；raw (object): 节点原声明。
+    返回: None。异常: 无。来源记在invalid_sources，信号与派生记在invalid_names，其余有名称的节点记在invalid_nodes。
+    """
     if path.startswith('$.sources['):
         import re
         index = re.match(r'\$\.sources\[(\d+)\]', path)
@@ -286,7 +321,6 @@ def usable_node(path, raw=None):
     elif type(raw) is dict and type(raw.get('name')) is str:
         names = active.invalid_names if path.startswith(('$.signals[', '$.derived.')) else active.invalid_nodes
         names.add(raw['name'])
-    return False
 
 
 def collect_node_error(error, path, raw):
@@ -301,6 +335,11 @@ def collect_node_error(error, path, raw):
             names.add(raw['name'])
         return
     active.add(error)
+    # 错误报在节点之外（例如信号要按DBC解码而来源没写dbc_by_channel，报在来源位置，FRAME-CONVERT-01）时，
+    # 节点同样不可用：直接记下名称；报在节点之内的照旧由usable_node判断并记下。
+    if not (error.path == path or error.path.startswith(path + '.') or error.path.startswith(path + '[')):
+        _mark_invalid(active, path, raw)
+        return
     usable_node(path, raw)
 
 
@@ -324,7 +363,7 @@ def require_expression_dependencies(text, path, derived):
             return
         bad = names & active.invalid_names
         if bad:
-            raise PlanValidationError(path, '依赖的信号或派生项无效：' + ', '.join(sorted(bad)), 'blocked_dependency')
+            raise PlanValidationError(path, 'a signal or derived item this depends on is invalid: ' + ', '.join(sorted(bad)), 'blocked_dependency')
         for name in names - visited:
             visited.add(name)
             if name in definitions:

@@ -30,13 +30,13 @@ class RecordSequences:
         try:
             _reserve_owned_ram(self,65536+32*_metadata_bytes(plan.sequences),'_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self,error,'record_sequences_cleanup_owner','在线配对构造')
+            _cleanup_owner(self,error,'record_sequences_cleanup_owner','live pairing setup')
             raise
 
     def _open(self):
         """拒绝失败实例。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._failed:
-            raise ResultClosedError('在线配对已关闭或失败')
+            raise ResultClosedError('Live pairing is closed or failed')
 
     def _entry(self,time_ns):
         """先付费再建立一组。参数: 实际时间。返回: 可变组。异常: 预算原错。"""
@@ -85,7 +85,7 @@ class RecordSequences:
                 detector.end_ns=end
             if final and not detector._ended:
                 if detector._last_time is not None and end<=detector._last_time:
-                    raise ValueError('配对末组已提交，不能回退观测范围')
+                    raise ValueError('The last pairing group was committed; the data range cannot go back')
                 detector.end_ns=end
                 self._entry(end)
 
@@ -99,7 +99,7 @@ class RecordSequences:
             return
         entry=self._entry(tick.time_ns)
         if rule in entry[0]:
-            raise ValueError('配对收到重复规则时间组')
+            raise ValueError('Pairing got a repeated rule time group')
         cost=8192+16*_metadata_bytes(events)
         _reserve_owned_ram(self,cost,'_queue_cost')
         entry[2]+=cost
@@ -165,7 +165,7 @@ class RecordSequences:
             results=detector.push((SequenceTick(condition,starts,responses),),
                 advances=None if step is None else (advance,))
         except MemoryError as error:
-            raise BudgetExceededError('配对等待候选超过限制：'+spec.sequence_id) from error
+            raise BudgetExceededError('Too many requests waiting for a pair: '+spec.sequence_id) from error
         released=0
         for result in results:
             self._consumer(result)
@@ -196,7 +196,7 @@ class RecordSequences:
                 entry=None
                 _release_owned_ram(self,cost,'_queue_cost')
             if before is None and any(not active[4] for active in self._active.values()):
-                raise ValueError('配对尚未收到实际终点')
+                raise ValueError('Pairing has not got the real end')
         except BaseException as error:
             self._failed=True
             error.record_sequences_cleanup_owner=self

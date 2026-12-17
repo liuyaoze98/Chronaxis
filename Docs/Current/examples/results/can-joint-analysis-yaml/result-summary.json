@@ -17,8 +17,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "can_asc_example",
       "entity_id": "can_asc_example",
@@ -28,9 +28,9 @@
   "result_messages": [],
   "files": [
     {
-      "path": "会话结果.csv",
-      "bytes": 64,
-      "sha256": "3b3c14066aa9cb9ad14b0042f5d088c83178b3b383efb2901112d9a5bd7af670",
+      "path": "session_results.csv",
+      "bytes": 57,
+      "sha256": "26b9b59e088963d30f139018f6ff2432cbbaa348aebb709dd2fda29ec3c4cb94",
       "rows": 1
     }
   ]

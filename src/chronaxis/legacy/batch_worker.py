@@ -50,7 +50,7 @@ def _requested_fields(fields, decode_ids):
         projected = {}
         for field in fields:
             if field.frame_id not in decode_ids:
-                raise ValueError('所需字段的报文ID必须属于固定解码集合')
+                raise ValueError('Frame IDs of the needed fields must be in the fixed decode set')
             projected.setdefault(field.frame_id, {})[field.signal] = None
         return projected
     finally:
@@ -71,7 +71,7 @@ def _project_values(values, names):
         if not names:
             return {}
         if not isinstance(values, Mapping):
-            raise TypeError('解码记录需要LegacyRawFrame与数值Mapping')
+            raise TypeError('A decoded record needs a LegacyRawFrame and a mapping of values')
         projected = {}
         for name in names:
             try:
@@ -101,7 +101,7 @@ def _encode_fresh_packet(packet):
         payload = json.dumps(packet, ensure_ascii=False, allow_nan=False, sort_keys=True,
             separators=(',', ':')).encode('utf-8')
         if len(payload) > MAX_WIRE_BYTES:
-            raise ValueError('wire包超过65536字节')
+            raise ValueError('A packet is larger than 65536 bytes')
         return payload
     finally:
         # 调用方可保留取消的traceback，本层不再借用记录树或编码缓冲。
@@ -116,15 +116,15 @@ def _limits(packet, frames_returned):
     """
     worker._exact(packet, ('op', 'request_id', 'rows', 'bytes', 'frame_ids'))
     if type(packet['request_id']) is not int or packet['request_id'] != frames_returned:
-        raise ValueError('批次许可必须按原帧序号连续')
+        raise ValueError('Batch permits must follow the frame numbers without gaps')
     rows, size, ids = packet['rows'], packet['bytes'], packet['frame_ids']
     if (type(rows) is not int or not 1 <= rows <= MAX_BATCH_ROWS
             or type(size) is not int or not MIN_BATCH_BYTES <= size <= MAX_BATCH_BYTES):
-        raise ValueError('批次许可条数或字节上限非法')
+        raise ValueError('Invalid batch permit count or byte limit')
     if ids is not None and (type(ids) is not list or len(ids) > 4096
             or any(type(value) is not int or not 0 <= value <= 0x1fffffff for value in ids)
             or len(set(ids)) != len(ids)):
-        raise ValueError('解码后保留ID必须是无重复29位整数列表或None')
+        raise ValueError('IDs kept after decoding must be a list of unique 29-bit integers, or None')
     return rows, size, None if ids is None else frozenset(ids)
 
 
@@ -158,20 +158,20 @@ def batch_worker_main(connection, *, decode_frame_ids=None, input_check='full', 
         if (type(paths) is not tuple or not 1 <= len(paths) <= 4096
                 or any(type(p) is not str or not p or len(p) > 4096 for p in paths)
                 or paths[0] != str(request.input_path)):
-            raise ValueError('连续文件声明须与INIT首路径一致')
+            raise ValueError('The joined file setting must match the first INIT path')
         input_index = 0
         envelope_size = FILE_HEADER.size if len(paths) > 1 else 0
         if (input_check not in ('auto', 'full') or time_scope not in ('none', 'selected', 'source')
                 or input_check == 'full' and time_scope != 'source'
                 or input_check == 'auto' and decode_frame_ids is None):
-            raise ValueError('输入检查与时间范围必须匹配固定按需解码策略')
+            raise ValueError('The input check and time scope must match the fixed on-demand decode policy')
         if decode_frame_ids is not None:
             # 策略来自启动实参，不能由后续PULL更改；无策略时保持原INIT和执行先后。
             if (type(decode_frame_ids) is not tuple or len(decode_frame_ids) > 4096
                     or any(type(value) is not int or not 0 <= value <= 0x1fffffff
                            for value in decode_frame_ids)
                     or len(set(decode_frame_ids)) != len(decode_frame_ids)):
-                raise ValueError('按需解码ID必须是无重复29位整数tuple')
+                raise ValueError('On-demand decode IDs must be a tuple of unique 29-bit integers')
             decode_ids = frozenset(decode_frame_ids)
             projected_fields = _requested_fields(request.fields, decode_ids)
         phase = 'dependencies'
@@ -196,7 +196,7 @@ def batch_worker_main(connection, *, decode_frame_ids=None, input_check='full', 
             fields = worker._field_metadata(db, request.fields)
         # 长度表只在新政策且字段确有需求时建立，旧调用不增加DBC查询。
         if (input_paths is not None or decode_policy != 'legacy') and os.path.isdir(paths[0]):
-            raise ValueError('新原始报文入口需要文件，不能隐式扫描目录')
+            raise ValueError('The raw frame input needs files; folders are not scanned')
         iterator = worker._iter_blf(paths[0])
         versions = {'python': platform.python_version(), 'python-can': metadata.version('python-can'),
                     'cantools': metadata.version('cantools'), 'natsort': metadata.version('natsort')}
@@ -228,14 +228,14 @@ def batch_worker_main(connection, *, decode_frame_ids=None, input_check='full', 
                     'frames_returned': frames_returned, 'parse_calls': parse_calls})
                 continue
             if packet.get('op') != 'pull_batch':
-                raise ValueError('未知批次控制操作')
+                raise ValueError('Unknown batch control operation')
             rows, byte_limit, selected = _limits(packet, frames_returned)
             byte_limit -= envelope_size
             if byte_limit < MIN_BATCH_BYTES:
-                raise ValueError('连续批次字节许可不足')
+                raise ValueError('The joined batch byte permit is too small')
             if (input_check == 'auto' and time_scope == 'source'
                     and byte_limit < MIN_BATCH_BYTES+DEMAND_HEADER.size-HEADER.size):
-                raise ValueError('全来源按需批次字节许可不足以容纳一条最大记录')
+                raise ValueError('The byte permit of a whole-source on-demand batch cannot hold one largest record')
             request_id = frames_returned
             pulls_received += 1
             timestamps, encoded = [], []
@@ -249,7 +249,7 @@ def batch_worker_main(connection, *, decode_frame_ids=None, input_check='full', 
                 if iterator is None:
                     input_index += 1
                     if os.path.isdir(paths[input_index]):
-                        raise ValueError('连续原始报文需要文件，不能隐式扫描目录')
+                        raise ValueError('Joined raw frames need files; folders are not scanned')
                     iterator = worker._iter_blf(paths[input_index])
                 try:
                     msg = next(iterator)
@@ -279,7 +279,7 @@ def batch_worker_main(connection, *, decode_frame_ids=None, input_check='full', 
                     if time_scope == 'source':
                         timestamp = msg.timestamp if native else frame.timestamp
                         if type(timestamp) is not float or not isfinite(timestamp):
-                            raise ValueError('原报文timestamp需要有限float秒')
+                            raise ValueError('The frame timestamp must be finite float seconds')
                         timestamps.append(timestamp)
                         encoded_size += 8
                     if not retained and not needed:
@@ -345,7 +345,7 @@ def batch_worker_main(connection, *, decode_frame_ids=None, input_check='full', 
                 phase = 'batch'
                 timestamp = msg.timestamp
                 if type(timestamp) is not float or not isfinite(timestamp):
-                    raise ValueError('原报文timestamp需要有限float秒')
+                    raise ValueError('The frame timestamp must be finite float seconds')
                 timestamps.append(timestamp)
                 encoded_size += 8
                 retained = selected is None or msg.arbitration_id in selected
@@ -393,13 +393,13 @@ def batch_worker_main(connection, *, decode_frame_ids=None, input_check='full', 
                     failure = cleanup
                     worker._report_error(connection, cleanup, 'generator_close', request_id)
                 else:
-                    failure.add_note('旧生成器关闭附加失败: ' + type(cleanup).__name__)
+                    failure.add_note('Closing the legacy generator also failed: ' + type(cleanup).__name__)
         try:
             connection.close()
         except BaseException as cleanup:
             if failure is None:
                 failure = cleanup
             else:
-                failure.add_note('旧CAN子连接关闭附加失败: ' + type(cleanup).__name__)
+                failure.add_note('Closing the legacy CAN child connection also failed: ' + type(cleanup).__name__)
     if failure is not None:
         raise SystemExit(1)

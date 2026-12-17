@@ -151,7 +151,7 @@ class ASCRangeTests(unittest.TestCase):
             （否则导出全部帧）；resampling为重采样声明或None；tuning为进程数上限等参数，原样交给直接导出。
         返回: [(帧文件字节, 清单dict)]，按范围先后。异常: 引擎的异常。
         """
-        spec = FrameExportSpec(target)
+        spec = FrameExportSpec(target, split=False, name='frames')
         if session is not None:
             ranges = [DirectRange.whole_session(session, explicit, self.place())]
         else:
@@ -297,7 +297,7 @@ class ASCRangeTests(unittest.TestCase):
         for seek in (False, True):
             with self.assertRaises(CANTextError) as caught:
                 self.export([broken], 'concatenate', 'asc', inside, seek=seek)
-            self.assertIn('ASC来源时间回退', str(caught.exception))
+            self.assertIn('Time goes backwards in the ASC source', str(caught.exception))
             self.assertEqual(caught.exception.line_number, 5 + position + 1, seek)
         with self.assertRaises(CANTextError):
             self.export([broken], 'concatenate', 'asc', outside, seek=False)
@@ -311,7 +311,7 @@ class ASCRangeTests(unittest.TestCase):
                 self.export(files, 'concatenate', 'asc', outside, seek=seek)
             messages.append(str(caught.exception))
         self.assertEqual(messages[0], messages[1])
-        self.assertIn('回退', messages[0])
+        self.assertIn('backwards', messages[0])
 
 
 if __name__ == '__main__':

@@ -30,11 +30,11 @@ def require_text(value: str, field: str) -> str:
     # 来源身份不能由任意对象的str猜测。
     if not isinstance(value, str):
         # 精确指出哪个模型字段类型错误。
-        raise TypeError(f"{field}必须为字符串")
+        raise TypeError(f"{field} must be a string")
     # 全空白不是可定位的来源标识；正常文本不作归一化。
     if not value.strip():
         # 缺项不能用空名字继续分析。
-        raise ValueError(f"{field}不能为空或全空白")
+        raise ValueError(f"{field} cannot be empty or only spaces")
     # 返回原文本以保留字段定位身份。
     return value
 
@@ -51,7 +51,7 @@ def require_identifier(value: str, field: str) -> str:
     # fullmatch不允许点号、空格、非ASCII或尾随其他字符。
     if IDENTIFIER_PATTERN.fullmatch(text) is None or keyword.iskeyword(text) or text in RESERVED_NAMES:
         # 不自动把点号替换为下划线；保留名按首版契约拒绝。
-        raise ValueError(f"{field}须为非关键字/保留名的ASCII简单标识符")
+        raise ValueError(f"{field} must be a simple ASCII name that is not a keyword or reserved name")
     # 名称只做校验，不改变不同大小写的身份。
     return text
 
@@ -66,13 +66,13 @@ def require_sequence(value: int) -> int:
     # True不能被当作来源序号1。
     if isinstance(value, bool) or not isinstance(value, Integral):
         # 非整数不靠截断转换修补。
-        raise TypeError("sequence必须为非布尔整数")
+        raise TypeError("sequence must be an integer, not bool")
     # 不损失位值地归一到Python整数。
     result = int(value)
     # 来源序号非负，不自动重编号负输入。
     if result < 0:
         # 错误序号不能作为合法样本身份。
-        raise ValueError("sequence必须非负")
+        raise ValueError("sequence must not be negative")
     # 返回不可变精确身份。
     return result
 
@@ -91,4 +91,4 @@ def require_scalar(value: int | float | bool | str | None) -> None:
     # 精确类型避免自定义数值子类或容器携带可变状态。
     if type(value) not in SCALAR_TYPES:
         # 数组标量不能未经适配校验就伪装成逻辑输入。
-        raise TypeError("逻辑值仅接受原生int/float/bool/str/None")
+        raise TypeError("Logic values only accept int/float/bool/str/None")

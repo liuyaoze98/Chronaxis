@@ -39,12 +39,12 @@ class LegacyDisjunction:
         """
         # 不按truthiness或str隐式转换选桶，避免配置拼错后悄悄进入另一种策略。
         if type(self.signal) is not str or type(self.bucket) is not str or type(self.value_policy) is not str:
-            raise TypeError('disjunction别名、桶和value_policy需要原生str')
+            raise TypeError('disjunction name, bucket and value_policy must be str')
         require_identifier(self.signal, 'disjunction.signal')
         if self.bucket not in ('positive', 'negative'):
-            raise ValueError('disjunction.bucket仅支持positive或negative')
+            raise ValueError('disjunction.bucket must be positive or negative')
         if self.value_policy != 'raw_decoded-v1':
-            raise ValueError('disjunction.value_policy仅支持raw_decoded-v1')
+            raise ValueError('disjunction.value_policy must be raw_decoded-v1')
 
 
 @dataclass(frozen=True)
@@ -68,12 +68,12 @@ class LegacyDisjunctionTrace:
         """
         # 选择器必须已由共享模型校验，字段全文保留，不从别名反猜原字典键。
         if type(self.selection) is not LegacyDisjunction or type(self.field) is not str:
-            raise TypeError('disjunction追溯需要LegacyDisjunction及原生field文本')
+            raise TypeError('A disjunction trace needs a LegacyDisjunction and field text')
         require_text(self.field, 'disjunction.field')
         # None不代表零或无效浮点；数值原类型限定，拒绝str、enum和NumPy scalar。
         if self.raw_value is not None and type(self.raw_value) not in (int, float, bool):
-            raise TypeError('disjunction原值需要原生int/float/bool或明确缺失None')
+            raise TypeError('A disjunction value must be int, float or bool, or None when missing')
         if not isinstance(self.source_ref, SourceRef):
-            raise TypeError('disjunction追溯需要SourceRef')
+            raise TypeError('A disjunction trace needs a SourceRef')
         if self.source_ref.field != self.field:
-            raise ValueError('disjunction原field与来源引用不一致')
+            raise ValueError('The disjunction field does not match the source reference')

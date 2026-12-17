@@ -17,10 +17,10 @@ _SYNTAX = {ast.Add: 'add', ast.Sub: 'sub', ast.Mult: 'mul', ast.Div: 'div'}
 def _float(value):
     """转换有限且可精确转双精度的数值；拒绝 bool 和非有限值。"""
     if type(value) not in (int, float):
-        raise ValueError('需要物理解码后的数值')
+        raise ValueError('needs decoded physical values')
     result = float(value)
     if not math.isfinite(result) or result != value:
-        raise ValueError('非有限数值或整数转 float64 丢失精度')
+        raise ValueError('a non-finite value, or an integer that loses precision as float64')
     return result
 
 
@@ -29,10 +29,10 @@ def _typed(value, dtype):
     if dtype == 'float64':
         return _float(value)
     if dtype not in _LIMITS or type(value) not in (int, float):
-        raise ValueError('需要已声明的数值类型')
+        raise ValueError('needs a declared numeric type')
     low, high = _LIMITS[dtype]
     if not low <= value <= high or type(value) is float and not value.is_integer():
-        raise ValueError(f'{dtype} 溢出或小数精度丢失')
+        raise ValueError(f'{dtype} overflow or loss of decimal precision')
     return int(value)
 
 
@@ -42,7 +42,7 @@ def _number_type(value):
         _float(value)
         return 'float64'
     if type(value) is not int:
-        raise ValueError('常量必须为数值')
+        raise ValueError('A constant must be a number')
     dtype = 'uint64' if value > _LIMITS['int64'][1] else 'int64'
     _typed(value, dtype)
     return dtype
@@ -54,7 +54,7 @@ def _affine(value, scale, offset, dtype):
         value, scale, offset = _float(value), _float(scale), _float(offset)
     total = value * scale + offset
     if total == 0 and offset == 0 and value != 0 and scale != 0:
-        raise ValueError('单位换算下溢')
+        raise ValueError('Unit conversion underflow')
     return _typed(total, dtype)
 
 
@@ -62,7 +62,7 @@ def encode_program(node):
     """将公共 ExprNode 的数值子集编码为普通 dict。其他操作准备时即拒绝。"""
     op = node.operator
     if op not in {*_BINARY, 'name', 'const', 'abs', 'neg', 'to_float', 'unit_convert'}:
-        raise ValueError(f'fast 不支持表达式操作 {op}')
+        raise ValueError(f'fast does not support the expression operation {op}')
     result = {'op': op, 'dtype': node.dtype.value}
     if op == 'name':
         result['name'] = node.name
@@ -78,10 +78,10 @@ def encode_program(node):
 def _syntax(text, signals, parameters):
     """将受限的原尺度公式转换为节点；不解析属性、容器或任意函数。"""
     if type(text) is not str or not 0 < len(text) <= 4096:
-        raise ValueError('逐帧公式必须是非空且不超过4096字符的文本')
+        raise ValueError('A per-frame formula must be non-empty text of at most 4096 characters')
     tree = ast.parse(text, mode='eval')
     if sum(1 for _ in ast.walk(tree)) > 512:
-        raise ValueError('逐帧公式过长')
+        raise ValueError('The per-frame formula is too long')
 
     def literal(value):
         return dict(op='const', dtype=_number_type(value), value=value)
@@ -93,7 +93,7 @@ def _syntax(text, signals, parameters):
             if node.id in parameters:
                 return literal(parameters[node.id])
             if node.id not in signals:
-                raise ValueError(f'未知信号或参数 {node.id}')
+                raise ValueError(f'Unknown signal or parameter {node.id}')
             return dict(op='name', name=node.id, dtype=signals[node.id]['dtype'])
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             if isinstance(node.op, ast.USub) and isinstance(node.operand, ast.Constant) and type(node.operand.value) in (int,float):
@@ -108,24 +108,24 @@ def _syntax(text, signals, parameters):
             op = _SYNTAX[type(node.op)]
             dtype = 'float64' if op == 'div' or 'float64' in (left['dtype'],right['dtype']) else left['dtype']
             return dict(op=op, dtype=dtype, args=[left, right])
-        raise ValueError('fast 公式仅支持数值、名称、加减乘除、正负号和 abs')
+        raise ValueError('fast formulas only support numbers, names, + - * /, signs and abs')
     return visit(tree.body)
 
 
 def _bind(node, signals, depth=0):
     """在准备阶段创建标量运算函数，运行时只传当帧的解码字典。"""
     if depth > 128 or type(node) is not dict:
-        raise ValueError('无效或过深的逐帧数值指令')
+        raise ValueError('Invalid or too deeply nested per-frame instruction')
     op, dtype = node['op'], node['dtype']
     if dtype not in ('float64', 'int64', 'uint64'):
-        raise ValueError('逐帧累计需要数值输出')
+        raise ValueError('A per-frame total needs a numeric output')
     if op == 'const':
         constant = _typed(node['value'], dtype)
         return lambda values: constant
     if op == 'name':
         signal = signals[node['name']]
         if dtype != signal['dtype']:
-            raise ValueError('指令中的信号类型与声明不符')
+            raise ValueError('A signal type in the instruction does not match its declaration')
         key = signal['signal']
         scale, offset = signal.get('scale', 1), signal.get('offset', 0)
         _number_type(scale)
@@ -153,7 +153,7 @@ def _bind(node, signals, depth=0):
             _number_type(scale)
             _number_type(offset)
             return lambda values: _affine(child(values), scale, offset, dtype)
-    raise ValueError(f'无效的数值指令 {op}')
+    raise ValueError(f'Invalid instruction {op}')
 
 
 class _Accumulator:
@@ -210,7 +210,7 @@ class _Metric(_Accumulator):
         if spec.get('direction') is not None:
             direction = spec['direction']
             if direction['bucket'] not in ('positive','negative'):
-                raise ValueError('方向桶需要 positive 或 negative')
+                raise ValueError('The direction bucket must be positive or negative')
             self.direction = (direction['signal'], direction['bucket'] == 'positive')
 
     def _invalid(self, decoded):
@@ -265,7 +265,7 @@ def prepare_metric(spec):
     """创建一个计算项的求值/累计状态。参数为简单声明字典；拒绝冲突别名和未知指令。"""
     signals, parameters = spec['signals'], spec.get('parameters', {})
     if signals.keys() & parameters.keys():
-        raise ValueError('参数与信号名称冲突')
+        raise ValueError('A parameter has the same name as a signal')
     natural = _syntax(spec['expr'], signals, parameters)
     return _Metric(spec, _bind(spec.get('program', natural), signals))
 
@@ -279,7 +279,7 @@ def _prepare_program_metric(spec):
     """
     signals = spec['signals']
     if signals.keys() & spec.get('parameters', {}).keys():
-        raise ValueError('参数与信号名称冲突')
+        raise ValueError('A parameter has the same name as a signal')
     return _Metric(spec, _bind(spec['program'], signals))
 
 
@@ -291,7 +291,7 @@ def _check_program_spec(spec):
     """
     signals, parameters = spec['signals'], spec.get('parameters', {})
     if signals.keys() & parameters.keys():
-        raise ValueError('参数与信号名称冲突')
+        raise ValueError('A parameter has the same name as a signal')
     natural = _syntax(spec['expr'], signals, parameters)
     checked = dict(spec, program=spec.get('program', natural))
     _prepare_program_metric(checked)

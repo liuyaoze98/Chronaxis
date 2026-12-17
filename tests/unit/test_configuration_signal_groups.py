@@ -76,9 +76,9 @@ class ConfigurationSignalGroupsTests(unittest.TestCase):
         from chronaxis.configuration.explanation import explanation_text
         plan=AnalysisPlan.from_dict(raw)
         text=explanation_text(plan,explain_analysis_plan(plan))
-        self.assertIn('doubled = voltage * 2；单位 V',text)
+        self.assertIn('doubled = voltage * 2; unit V',text)
         state_line=next(line for line in text.splitlines() if 'state ←' in line)
-        self.assertIn('（配置指定）',state_line)
+        self.assertIn(' (set in config)',state_line)
 
     def test_import_group_origins_and_duplicate_location(self):
         """导入组保持子信号的真实文件位置；重复名称在原声明处报错。"""

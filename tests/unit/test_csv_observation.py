@@ -262,7 +262,7 @@ class CSVObservationTests(unittest.TestCase):
                          ('ns,v\n0,1\n', ''), ('ns,v\n0,1\n', 'ns,v\nnot_time,3\n')):
             adapter, request, budget, baseline = self.fixture(size=1, contents=contents)
             read = self.read(adapter, request)
-            with self.assertRaisesRegex(SourceReadError, 'signal_csv读取失败') as caught:
+            with self.assertRaisesRegex(SourceReadError, 'signal_csv reading failed') as caught:
                 self.consume(read)
             self.assertIsNotNone(caught.exception.__cause__)
             self.assertTrue(read.failed)
@@ -606,7 +606,7 @@ class CSVObservationTests(unittest.TestCase):
                 if kind == 'bad_time':
                     self.assertIsInstance(primary, ValueError)
                     self.assertIs(actual.__cause__, primary)
-                    self.assertIn('非法十进制时间文本', str(primary))
+                    self.assertIn('Invalid decimal time text', str(primary))
                 else:
                     self.assertIs(primary, cancel)
                     self.assertIs(actual, cancel)

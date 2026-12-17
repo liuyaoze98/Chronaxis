@@ -47,7 +47,7 @@ class ConfigurationGroupsTests(unittest.TestCase):
         self.assertEqual(plan.calculations[0].scope,'event:high')
         raw['calculations'][0]['scope']={'window':'around'}
         self.assertEqual(AnalysisPlan.from_dict(raw).calculations[0].scope,'segment:around')
-        raw['outputs']={'can_frames':dict(scope={'windows':'all'}),
+        raw['outputs']={'can_frames':dict(scope={'windows':'all'}, name='frames'),
                         'signal_csv':dict(scope={'window':'around'})}
         converted=normalize_configuration(raw)
         self.assertEqual(converted['outputs']['can_frames']['scope'],'segments')
@@ -110,15 +110,15 @@ class ConfigurationGroupsTests(unittest.TestCase):
 
     def test_export_timezone_uses_same_public_spelling(self):
         """原帧导出的固定时区与来源同用timezone，内部仍传分钟，不改变实际日期。"""
-        raw=config();raw['outputs']={'can_frames':{'timezone':'+08:00'}}
+        raw=config();raw['outputs']={'can_frames':{'timezone':'+08:00', 'name': 'frames'}}
         converted=normalize_configuration(raw)
         self.assertEqual(converted['outputs']['can_frames']['timezone_offset_minutes'],480)
         self.assertEqual(public_configuration(converted),raw)
         raw['outputs']['can_frames']['timezone']='UTC'
         self.assertEqual(normalize_configuration(raw)['outputs']['can_frames']['timezone_offset_minutes'],0)
-        raw['outputs']['can_frames']={'timezone_offset_minutes':480}
+        raw['outputs']['can_frames']={'timezone_offset_minutes':480, 'name': 'frames'}
         with self.assertRaises(PlanValidationError):normalize_configuration(raw)
-        raw['outputs']['can_frames']={'timezone':'+00:60'}
+        raw['outputs']['can_frames']={'timezone':'+00:60', 'name': 'frames'}
         with self.assertRaises(PlanValidationError):normalize_configuration(raw)
 
     def test_public_preset_fragment_merges_without_internal_adapter(self):

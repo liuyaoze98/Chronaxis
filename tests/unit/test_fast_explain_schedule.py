@@ -18,6 +18,10 @@ EXAMPLES = ROOT / 'Docs/Current/examples'
 HEADER = 'date Mon Jan 01 00:00:00.000 2024\nbase hex timestamps absolute\ninternal events logged\n'
 
 
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
 class FastExplainScheduleTests(unittest.TestCase):
     """每份合成文件贡献400J；比较解释上限、实际子进程和最终能量。"""
 
@@ -43,7 +47,7 @@ class FastExplainScheduleTests(unittest.TestCase):
                 for merge in ('concatenate', 'time_order'):
                     with self.subTest(files=files, requested=requested, merge=merge):
                         raw = deepcopy(self.raw)
-                        raw['sources'][0].update(paths=self.inputs[:files], file_merge=merge)
+                        raw['sources'][0].update(paths=self.inputs[:files], file_merge=CONFIG_MERGE[merge])
                         raw['execution'] = {'process_count': requested}
                         path = self.folder / 'plan.json'
                         path.write_text(json.dumps(raw), encoding='utf8')

@@ -57,7 +57,7 @@ def _identity(value) -> str:
         # 字符串类型标记避免与整数文本同一身份。
         return "s" + value
     # 只允许本模块明确构造的身份值。
-    raise TypeError("绑定身份含未声明结构")
+    raise TypeError("The binding identity has an undeclared structure")
 
 
 def _source_identity(source: SourceSpec) -> str:
@@ -138,10 +138,10 @@ class SignalDefinition:
         if self.code_dtype is not None:
             from .enum_codes import validate_code_dtype
             if self.config_version != 4 or self.dtype is not SignalDType.ENUM:
-                raise ValueError('code_dtype 仅适用于 v4 枚举信号')
+                raise ValueError('code_dtype only applies to v4 enum signals')
             validate_code_dtype(self.code_dtype, self.choices)
         if type(self.capture_code) is not bool or self.capture_code and self.code_dtype is None:
-            raise ValueError('保留原始枚举码需声明 code_dtype')
+            raise ValueError('Keeping the raw enum codes needs code_dtype')
         # 别名和来源都服从简单名称，不接受属性路径。
         require_identifier(self.name, "signal.name")
         # 当前会话显式定位来源，不能继承上次任务。
@@ -151,13 +151,13 @@ class SignalDefinition:
         # dtype不是字符串占位，也不从值推断。
         if not isinstance(self.dtype, SignalDType):
             # 未解析的配置不能冒充typed定义。
-            raise TypeError("signal.dtype必须为SignalDType")
+            raise TypeError("signal.dtype must be a SignalDType")
         # 原始声明类型仅用于证明单位换算引起的提升，低层调用不猜缺省来源类型。
         if self.input_dtype is not None:
             if not isinstance(self.input_dtype, SignalDType):
-                raise TypeError("input_dtype必须为SignalDType或None")
+                raise TypeError("input_dtype must be a SignalDType or None")
             if self.config_version != 4 or converted_dtype(self.input_dtype, self.scale, self.offset) is not self.dtype:
-                raise ValueError("input_dtype与已确定的单位转换类型不一致")
+                raise ValueError("input_dtype does not match the unit conversion type")
         # 目标单位必填，未知标签可以显式未校验。
         require_text(self.unit, "signal.unit")
         # 默认表示没有额外单位变化，不补DBC信息。
@@ -167,7 +167,7 @@ class SignalDefinition:
                         require_int64_ns(self.valid_for_ns, "valid_for_ns"))
         if valid_for_ns is not None and valid_for_ns <= 0:
             # 错误工程声明执行前失败。
-            raise ValueError("valid_for_ns必须大于0")
+            raise ValueError("valid_for_ns must be more than 0")
         # 转换系数拒绝bool、非有限和任意对象。
         require_number(self.scale, "signal.scale")
         # 偏移同样在配置入口校验。
@@ -175,7 +175,7 @@ class SignalDefinition:
         # 方向因子只支持明确不变或反转。
         if type(self.direction_factor) is not int or self.direction_factor not in (-1, 1):
             # 不接受truthiness或任意工程倍率作为方向。
-            raise ValueError("direction_factor必须为1或-1")
+            raise ValueError("direction_factor must be 1 or -1")
         # 可选领域/版本/位置只保存非空原字符串，不建立全局目录。
         for key in ("semantic_id", "semantic_contract_version", "mapping_version", "sign_convention",
                     "measurement_location", "input_sign_convention"):
@@ -188,36 +188,36 @@ class SignalDefinition:
         # 契约版本没有语义声明时不能独立伪装为绑定证明。
         if self.semantic_contract_version is not None and self.semantic_id is None:
             # 版本须关联可选语义身份。
-            raise ValueError("semantic_contract_version需要semantic_id")
+            raise ValueError("semantic_contract_version needs semantic_id")
         # 明示反转同时保留原/目标方向，不从负scale猜测业务。
         if self.direction_factor == -1 and (self.input_sign_convention is None or self.sign_convention is None):
             # 缺少方向证据的反转不能用于契约校验。
-            raise ValueError("方向反转必须声明转换前和转换后方向")
+            raise ValueError("Flipping the direction needs the direction before and after the conversion")
         # 只接受向后保持及明确的同时间策略，行为由状态模块实现。
         if self.sample_policy != "backward_hold" or self.same_time_policy not in ("error", "last_by_sequence"):
             # 不接受插值/未实现策略作为已支持声明。
-            raise ValueError("首版仅支持backward_hold及error/last_by_sequence")
+            raise ValueError("Only backward_hold with error/last_by_sequence is supported")
         # 固定不可变容器，避免后续外部修改映射或无效值。
         if not isinstance(self.choices, tuple) or not isinstance(self.invalid_values, tuple):
             # 不隐式接受可变dict/list。
-            raise TypeError("choices/invalid_values必须为tuple")
+            raise TypeError("choices and invalid_values must be tuples")
         # 输入无效值保留类型，不让bool自动等同整数编码。
         for value in self.invalid_values:
             # 无效原标量可含NaN，数值层另行标记NONFINITE。
             require_scalar(value)
         # 无效区间只接受有限数值端点的二元tuple且下界不大于上界；bool不是数值端点。
         if not isinstance(self.invalid_ranges, tuple):
-            raise TypeError("invalid_ranges必须为tuple")
+            raise TypeError("invalid_ranges must be a tuple")
         for item in self.invalid_ranges:
             if (not isinstance(item, tuple) or len(item) != 2
                     or any(type(end) not in (int, float) or type(end) is float and end != end or end in (float('inf'), float('-inf'))
                            for end in item) or item[0] > item[1]):
-                raise ValueError("invalid_ranges各项须为有限数值(下界, 上界)且下界不大于上界")
+                raise ValueError("Each invalid_ranges item must be finite numbers (low, high) with low not above high")
         # 取值表（FIX-STATE-01）每项须为(数值, 非空文字)；它只影响文字换数值，不改变解码与质量判断。
         if not isinstance(self.state_labels, tuple) or any(
                 not isinstance(item, tuple) or len(item) != 2 or type(item[0]) not in (int, float) or type(item[1]) is not str
                 for item in self.state_labels):
-            raise TypeError("state_labels须为(数值, 文字)二元tuple组成的tuple")
+            raise TypeError("state_labels must be a tuple of (number, text) pairs")
         # 编码身份类型化，避免Python的True==1掩盖冲突。
         keys = set()
         # 每条映射都需明确原编码和目标标签。
@@ -225,19 +225,19 @@ class SignalDefinition:
             # tuple配对之外的结构不可定位。
             if not isinstance(choice, tuple) or len(choice) != 2:
                 # 配置层不能传入半个声明。
-                raise TypeError("choices各项必须为二元tuple")
+                raise TypeError("Each choices item must be a pair")
             # 明示映射两端，不按顺序自动编号。
             code, label = choice
             # 原编码只接可精确比较的固定类型。
             if type(code) not in (int, bool, str):
                 # 浮点/容器不能作为首版枚举编码。
-                raise TypeError("choices原编码仅支持int/bool/str")
+                raise TypeError("choices codes must be int, bool or str")
             # 类型加值构成明确原编码身份。
             key = (type(code), code)
             # 重复编码无法唯一定位业务标签。
             if key in keys:
                 # 不取第一条或最后一条隐式覆盖。
-                raise ValueError("choices原编码重复")
+                raise ValueError("Duplicate choices code")
             # 当前声明中的唯一编码在局部集合登记。
             keys.add(key)
             # enum目标是公开逻辑标签，不允许数值别名。
@@ -248,28 +248,28 @@ class SignalDefinition:
                 # 任意数值truthiness不属于声明布尔映射。
                 if type(label) is not bool:
                     # 1不是合法目标True。
-                    raise TypeError("bool choices目标必须为bool")
+                    raise TypeError("bool choices must map to bool")
             else:
                 # 数值信号的编码可作为数值处理，不套业务标签映射。
-                raise ValueError("choices仅用于enum或bool")
+                raise ValueError("choices is only for enum or bool")
         # enum必须有明确编码/标签域，不接任意字符串。
         if self.dtype is SignalDType.ENUM and not self.choices:
             # 空域不是可执行枚举声明。
-            raise ValueError("enum需要非空choices")
+            raise ValueError("enum needs non-empty choices")
         # 标签可由多个编码指向同一含义，域按第一次出现顺序稳定保留。
         if self.dtype in (SignalDType.BOOL, SignalDType.ENUM) and (self.scale != 1 or self.offset != 0):
             # 不对逻辑值施加数值缩放。
-            raise ValueError("bool/enum不能声明数值转换")
+            raise ValueError("bool and enum cannot have a numeric conversion")
         # 范围只支持转换后数值，两个端点都要明确。
         if self.valid_range is not None:
             # 不接列表或不完整端点。
             if not isinstance(self.valid_range, tuple) or len(self.valid_range) != 2:
                 # 配置结构必须完整。
-                raise TypeError("valid_range必须为二元tuple")
+                raise TypeError("valid_range must be a pair")
             # 逻辑bool/enum不得以数值区间验证业务含义。
             if self.dtype in (SignalDType.BOOL, SignalDType.ENUM):
                 # 使用choices声明逻辑域。
-                raise ValueError("bool/enum不能使用数值valid_range")
+                raise ValueError("bool and enum cannot use a numeric valid_range")
             # 范围端点原生有限，保留整数精度。
             lower = require_number(self.valid_range[0], "valid_range.lower")
             # 上限与下限采用相同入口。
@@ -277,7 +277,7 @@ class SignalDefinition:
             # 不自动交换反向范围。
             if upper < lower:
                 # 声明冲突须执行前拒绝。
-                raise ValueError("valid_range上限必须不小于下限")
+                raise ValueError("The valid_range upper limit must not be below the lower limit")
         # 已知单位校验关系，未知单位明确保留状态。
         status = validate_conversion_v4(input_unit, self.unit, self.scale, self.offset, self.direction_factor)
         # v4整数转换中的1.0等整数系数规范为int，保留安全定宽整数计算路径。
@@ -355,7 +355,7 @@ class SynchronizationEvidence:
         # 目标分析时基也必须通过模型构造门槛。
         if not isinstance(self.analysis_timebase, TimebaseSpec):
             # 字典或字符串不提供完整公共起点身份。
-            raise TypeError("analysis_timebase必须为TimebaseSpec")
+            raise TypeError("analysis_timebase must be a TimebaseSpec")
 
 
 @dataclass(frozen=True)
@@ -388,7 +388,7 @@ class SignalBindings:
         if not isinstance(self.session, SessionSpec) or not all(isinstance(item, tuple) for item in
                 (self.signals, self.derived_names, self.synchronization)):
             # 不隐式解析自由配置或无限迭代器。
-            raise TypeError("绑定需要SessionSpec及tuple声明")
+            raise TypeError("Bindings need a SessionSpec and tuple declarations")
         # 来源名唯一性已由SessionSpec构造证明。
         sources = {source.name: source for source in self.session.sources}
         # 名称集合局部于当前计划，signals/derived不能各自重复。
@@ -398,31 +398,31 @@ class SignalBindings:
             # 每项必须通过完整SignalDefinition校验。
             if not isinstance(definition, SignalDefinition):
                 # 类名或dict占位不属于真实定义。
-                raise TypeError("signals必须包含SignalDefinition")
+                raise TypeError("signals must hold SignalDefinition values")
             # 实际内存绑定没有待查询DBC，不允许未确定的有效期进入对齐内核。
             if definition.valid_for_ns is None:
-                raise ValueError(f"{definition.name}有效期尚未确定；请提供period或valid_for")
+                raise ValueError(f"{definition.name}: the expire time is not known yet; give period or valid_for")
             # 重复别名不能解析为唯一原字段。
             if definition.name in names:
                 # 不自动加后缀或取第一项。
-                raise ValueError(f"signal别名重复：{definition.name}")
+                raise ValueError(f"Duplicate signal name: {definition.name}")
             # 登记唯一别名供派生名称冲突检查。
             names.add(definition.name)
             # 来源必须在本会话存在，不能靠语义名称补齐。
             if definition.source not in sources:
                 # 错误定位在编译前拒绝。
-                raise ValueError(f"{definition.name}来源不存在：{definition.source}")
+                raise ValueError(f"{definition.name}: source does not exist: {definition.source}")
             # memory字段必须已在实际行中暴露，不猜列或读旧DBC。
             if not any(definition.field in row.values for row in sources[definition.source].rows):
                 # 空来源没有已声明字段schema，不能声称字段可解析。
-                raise ValueError(f"{definition.name}原字段不存在：{definition.field}")
+                raise ValueError(f"{definition.name}: source field does not exist: {definition.field}")
         # 所有定义属于同一不可变版本；空绑定也可显式选择4。
         object.__setattr__(self, "config_version", binding_version(self.signals, self.config_version))
         validate_lookups(self.lookups, self.config_version)
         if self.extensions is not None:
             from ..extensions import ExtensionRegistry
             if type(self.extensions) is not ExtensionRegistry or self.config_version != 4:
-                raise ValueError('extensions需要版本4及宿主ExtensionRegistry')
+                raise ValueError('extensions need version 4 and a host ExtensionRegistry')
         # 派生声明也遵守同一简单别名规则。
         for name in self.derived_names:
             # 包括关键字及首版函数名冲突。
@@ -430,7 +430,7 @@ class SignalBindings:
             # signals和derived统一校验，未生成表达式也不能隐藏同名。
             if name in names:
                 # 不修改用户声明名称。
-                raise ValueError(f"signals/derived名称冲突：{name}")
+                raise ValueError(f"signals and derived have the same name: {name}")
             # 保留派生名称登记事实，供后续表达式层接线。
             names.add(name)
         # 同步证据也只能一个来源一个明确目标。
@@ -440,15 +440,15 @@ class SignalBindings:
             # 保留typed证据结构，不接自由字典。
             if not isinstance(evidence, SynchronizationEvidence):
                 # 不能以名称声明冒充完整同步依据。
-                raise TypeError("synchronization需要SynchronizationEvidence")
+                raise TypeError("synchronization needs SynchronizationEvidence")
             # 不存在/重复来源证据都是配置错误。
             if evidence.source not in sources or evidence.source in evidence_names:
                 # 不默认选第一条同步说明。
-                raise ValueError("同步证据来源不存在或重复")
+                raise ValueError("A synchronization source does not exist or is repeated")
             # 所有校准声明必须进入当前会话分析基准。
             if evidence.analysis_timebase != self.session.timebase:
                 # 不接受指向其他会话时基的旧映射。
-                raise ValueError("同步证据目标与会话分析时基不一致")
+                raise ValueError("The synchronization target does not match the session time base")
             # 记录该来源已有明确证据。
             evidence_names.add(evidence.source)
         # 完整实际输入身份避免跨任务同名不同数据误复用执行缓存。
@@ -483,7 +483,7 @@ class SignalBindings:
                 # 不返回其他任务中同名定义。
                 return definition
         # 未注册名字不能推断为字段或领域语义。
-        raise ValueError(f"未知信号别名：{name}；可用：{', '.join(item.name for item in self.signals)}")
+        raise ValueError(f"Unknown signal name: {name}; available: {', '.join(item.name for item in self.signals)}")
 
     def source_ref(self, name: str) -> SourceRef:
         """给出当前会话下解析后的完整memory字段引用。
@@ -507,7 +507,7 @@ class SignalBindings:
         # 不接会被调用者更改的依赖容器。
         if not isinstance(names, tuple):
             # 编译器需显式给出当前节点依赖。
-            raise TypeError("联合依赖names必须为tuple")
+            raise TypeError("Joint input names must be a tuple")
         # 同一来源多个信号不会制造额外同步要求。
         used = {self.resolve(name).source for name in names}
         # 单来源可在自己坐标上独立分析。
@@ -530,4 +530,4 @@ class SignalBindings:
             # 仅offset数值或各自首点0不证明公共起点。
             if not same:
                 # 错误列出缺项来源，调用者可补核实声明或独立分析。
-                raise ValueError(f"联合依赖缺少同步依据：{source.name}；需要公共起点或固定offset核实证据")
+                raise ValueError(f"Joint inputs have no synchronization basis: {source.name}; they need a common start or a checked fixed offset")

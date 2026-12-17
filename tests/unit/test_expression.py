@@ -159,7 +159,7 @@ class ExpressionTests(unittest.TestCase):
                     # AST仅解析/白名单，没有eval。
                     compile_expression(text, bindings)
         # 点号错误具体提供禁止原因/位置/合法别名。
-        with self.assertRaisesRegex(ValueError, '行1列1.*ast.Attribute.*current'):
+        with self.assertRaisesRegex(ValueError, 'line 1 column 1.*dotted attribute.*current'):
             # 保留point syntax，不静默改name。
             compile_expression('battery.current > 5', bindings)
 
@@ -311,7 +311,7 @@ class ExpressionTests(unittest.TestCase):
             # 不以已声明名称冒充有实现。
             compile_expression('current>5', bindings)
         # 两个节点互相引用，完整路径可定位。
-        with self.assertRaisesRegex(ValueError, '循环依赖.*power.*twice.*power'):
+        with self.assertRaisesRegex(ValueError, 'in a loop.*power.*twice.*power'):
             # 单次编译不继承上次成功节点cache。
             compile_expression('current>5', bindings, derived=(replace(derived[0], expr='twice'), derived[1]))
         # 未被root使用的坏派生仍整体校验。

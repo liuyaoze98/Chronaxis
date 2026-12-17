@@ -24,7 +24,7 @@ class RecordPointBuffer:
     def _require_open(self):
         """失败/清理/关闭后拒绝读取与推进。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('记录流统计已关闭、失败或正在清理')
+            raise ResultClosedError('Record stream statistics are closed, failed or being cleaned up')
 
     def consume(self, rows, *, conditions=None, condition_valid_until_ns=None, actual_value_updates=None):
         """接收已按所选驱动求值的有限点，不先截掉窗口两侧记录。
@@ -38,38 +38,38 @@ class RecordPointBuffer:
         """
         self._require_open()
         if self._finished:
-            raise ResultClosedError('记录流统计已结束，不能继续追加')
+            raise ResultClosedError('Record stream statistics have ended; nothing more can be appended')
         item = value = None
         try:
             if type(rows) is not tuple or len(rows) > self._limit + 1:
-                raise ValueError('驱动点需要不超批上限的tuple')
+                raise ValueError('Driver points must be a tuple within the batch limit')
             if actual_value_updates is not None and (type(actual_value_updates) is not tuple
                     or len(actual_value_updates)!=len(rows) or any(type(flag) is not bool for flag in actual_value_updates)):
-                raise ValueError('真实更新标志需要同长bool tuple')
+                raise ValueError('Real update flags must be a bool tuple of the same length')
             if self._conditioned:
                 if type(conditions) is not tuple or len(conditions) != len(rows):
-                    raise ValueError('条件统计需要同长BOOL条件tuple')
+                    raise ValueError('Condition statistics need a BOOL condition tuple of the same length')
                 if condition_valid_until_ns is not None and (type(condition_valid_until_ns) is not tuple
                         or len(condition_valid_until_ns) != len(rows)):
-                    raise ValueError('条件截止需要同长tuple')
+                    raise ValueError('Condition ends must be a tuple of the same length')
             elif conditions is not None or condition_valid_until_ns is not None:
-                raise ValueError('无条件统计不能隐式接入条件')
+                raise ValueError('Statistics without a condition cannot take a condition')
             for index, item in enumerate(rows):
                 if type(item) is not tuple or len(item) not in (2, 3):
-                    raise TypeError('驱动点需要时间、数值及可选实际有效截止')
+                    raise TypeError('A driver point needs a time, a value and an optional end of validity')
                 time, value = item[:2]
                 deadline = item[2] if len(item) == 3 else None
                 if deadline is not None:
                     deadline = require_int64_ns(deadline, 'record_calculation.valid_until_ns')
                 time = require_int64_ns(time, 'record_calculation.time_ns')
                 if not isinstance(value, ScalarValue) or value.dtype is not self._dtype:
-                    raise TypeError('驱动点数值与声明dtype不同')
+                    raise TypeError('The driver point value differs from the declared dtype')
                 if self._last_time is not None and time <= self._last_time:
-                    raise ValueError('驱动点必须严格递增；同刻更新应先按既有政策归组')
+                    raise ValueError('Driver points must be strictly increasing; group same-time updates first by the existing policy')
                 condition = conditions[index] if self._conditioned else None
                 condition_deadline = None if condition_valid_until_ns is None else condition_valid_until_ns[index]
                 if self._conditioned and (not isinstance(condition, ScalarValue) or condition.dtype is not D.BOOL):
-                    raise TypeError('统计选择条件需要BOOL ScalarValue')
+                    raise TypeError('The statistics selection condition must be a BOOL ScalarValue')
                 if condition_deadline is not None:
                     condition_deadline = require_int64_ns(condition_deadline, 'record_calculation.condition_valid_until_ns')
                 # 只保计算必需的冻结数值与实际时间，不留下原消息或来源对象。
@@ -92,14 +92,14 @@ class RecordPointBuffer:
         返回: None。异常: 时间非递增、预算/取消；任何错误后与consume相同地标记失败。
         """
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('记录流统计已关闭、失败或正在清理')
+            raise ResultClosedError('Record stream statistics are closed, failed or being cleaned up')
         if self._finished:
-            raise ResultClosedError('记录流统计已结束，不能继续追加')
+            raise ResultClosedError('Record stream statistics have ended; nothing more can be appended')
         try:
             if self._conditioned:
-                raise ValueError('无条件统计不能隐式接入条件')
+                raise ValueError('Statistics without a condition cannot take a condition')
             if self._last_time is not None and time <= self._last_time:
-                raise ValueError('驱动点必须严格递增；同刻更新应先按既有政策归组')
+                raise ValueError('Driver points must be strictly increasing; group same-time updates first by the existing policy')
             self._rows.append((time, value, deadline, None, None))
             self._last_time = time
             if len(self._rows) == self._limit + 1:
@@ -137,11 +137,11 @@ class RecordPointBuffer:
         """
         self._require_open()
         if self._finished:
-            raise ResultClosedError('记录流统计已结束，不能继续追加')
+            raise ResultClosedError('Record stream statistics have ended; nothing more can be appended')
         primary = None
         try:
             if not self.accepts_columns or (condition is not None) != self._conditioned:
-                raise ValueError('本统计不支持按列入口，或条件与构造不一致')
+                raise ValueError('These statistics do not support column input, or the condition does not match the setup')
             if len(self._rows) > 1:
                 # 逐点入口留下了多个待结算点：先按原方式结算，只剩共享的左端点。
                 self._flush()
@@ -151,13 +151,13 @@ class RecordPointBuffer:
                 return
             if (self._last_time is not None and int(times[0]) <= self._last_time
                     or count > 1 and not bool((times[1:] > times[:-1]).all())):
-                raise ValueError('驱动点必须严格递增；同刻更新应先按既有政策归组')
+                raise ValueError('Driver points must be strictly increasing; group same-time updates first by the existing policy')
             if last[0] != int(times[-1]):
-                raise ValueError('按列入口的末点须是本批最后一个驱动点')
+                raise ValueError('The last point of column input must be the last driver point of the batch')
             if self._rows and (self._rows[-1][1].partial
                                or self._rows[-1][3] is not None and self._rows[-1][3].partial):
                 # 部分值只由变换产生，按列驱动不处理带变换的计划；遇到时明确拒绝，不悄悄漏掉“部分”标记。
-                raise ValueError('按列入口不接在带部分标记的驱动点之后')
+                raise ValueError('Column input cannot follow a driver point with a partial mark')
             _reserve_owned_ram(self, 65536 + (count + 1) * 256, '_workspace_cost')
             columns = [times, list(value), None if condition is None else list(condition)]
             if self._rows:
@@ -171,7 +171,7 @@ class RecordPointBuffer:
             moments = columns[0]
             if len(moments) >= 2:
                 if int(moments[-1]) - int(moments[0]) >= 1 << 53:
-                    raise ValueError('按列入口要求一批的时间跨度小于2的53次方纳秒')
+                    raise ValueError('Column input needs the time span of a batch to be under 2^53 nanoseconds')
                 self._accept_columns(moments, columns[1], columns[2])
             self._rows[:] = [last]
             self._last_time = last[0]
@@ -187,7 +187,7 @@ class RecordPointBuffer:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('记录流统计按列入口临时费用释放失败：' + type(cleanup).__name__)
+                primary.add_note('Releasing the temporary column input budget of record stream statistics failed: ' + type(cleanup).__name__)
 
     def expire_at(self, time_ns, *, condition=False):
         """依赖中途失效时截断最后待结算驱动点，不新增驱动点或补计周期。
@@ -197,13 +197,13 @@ class RecordPointBuffer:
         """
         self._require_open()
         if self._finished:
-            raise ResultClosedError('记录流统计已结束，不能修改有效截止')
+            raise ResultClosedError('Record stream statistics have ended; the end of validity cannot change')
         try:
             if type(condition) is not bool or condition and not self._conditioned:
-                raise ValueError('条件失效通知只能用于条件统计')
+                raise ValueError('A condition expiry notice only applies to condition statistics')
             time = require_int64_ns(time_ns, 'record_calculation.expire_at')
             if self._last_time is not None and time < self._last_time:
-                raise ValueError('失效通知不能回退到已处理驱动点之前')
+                raise ValueError('An expiry notice cannot go back before driver points already handled')
             if self._rows:
                 index = 4 if condition else 2
                 previous = self._rows[-1]

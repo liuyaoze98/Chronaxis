@@ -50,36 +50,36 @@ class TimeCalculationFacts:
         # 原请求和dtype必须符合时间统计的支持范围。
         require_time_config(self.spec, self.input_unit, self.dtype, None, 4096)
         if self.actual_window is not None and not isinstance(self.actual_window, Interval):
-            raise TypeError('时间事实实际范围需要Interval或None')
+            raise TypeError('The time fact actual range must be an Interval or None')
         span = 0 if self.actual_window is None else self.actual_window.end_ns - self.actual_window.start_ns
         if self.actual_window is not None and (self.actual_window.start_ns < self.spec.window.start_ns
                                                or self.actual_window.end_ns > self.spec.window.end_ns):
-            raise ValueError('时间事实范围超出原请求')
+            raise ValueError('The time fact range is outside the request')
         # 纳秒与计数保持原生整数，布尔不能作为时长进入账本。
         if (any(type(value) is not int for value in (self.value_valid_duration_ns,
                 self.selected_duration_ns, self.valid_sample_count))
                 or not 0 <= self.selected_duration_ns <= self.value_valid_duration_ns <= span
                 or not 0 <= self.valid_sample_count <= self.selected_duration_ns):
-            raise ValueError('时间事实有效时长、选择或样本计数矛盾')
+            raise ValueError('Time fact valid duration, selection or sample count disagree')
         if self.spec.operation != 'duration' and self.selected_duration_ns != self.value_valid_duration_ns:
-            raise ValueError('无条件数值的选择时长必须等于有效时长')
+            raise ValueError('Without a condition, the selected duration must equal the valid duration')
         # 有效与未知必须完整划分正区间，不接受重复、越界或无序诊断。
         if type(self.value_unknown_ranges) is not tuple:
-            raise TypeError('时间事实未知范围需要tuple')
+            raise TypeError('Time fact unknown ranges must be a tuple')
         cursor = self.actual_window.start_ns if self.actual_window is not None else 0
         unknown = 0
         for item in self.value_unknown_ranges:
             if (not isinstance(item, Interval) or item.start_ns < cursor or item.start_ns >= item.end_ns
                     or self.actual_window is None or item.end_ns > self.actual_window.end_ns):
-                raise ValueError('时间事实未知范围无序、重叠或越界')
+                raise ValueError('Time fact unknown ranges are out of order, overlap or are out of range')
             cursor, unknown = item.end_ns, unknown + item.end_ns - item.start_ns
         if type(self.ranges_retained) is not bool or not self.ranges_retained and self.value_unknown_ranges:
-            raise ValueError('精简时间事实不能携带未知范围')
+            raise ValueError('Compact time facts cannot carry unknown ranges')
         if self.ranges_retained and unknown + self.value_valid_duration_ns != span:
-            raise ValueError('时间事实未完整划分有效和未知时长')
+            raise ValueError('Time facts do not split the time fully into valid and unknown')
         # 原因、来源与身份不能由自由文字或路径占位替代。
         if not isinstance(self.quality, Q) or type(self.source_refs) is not tuple or any(not isinstance(ref, SourceRef) for ref in self.source_refs):
-            raise TypeError('时间事实需要typed质量和完整来源tuple')
+            raise TypeError('Time facts need a typed quality and a full source tuple')
         require_text(self.binding_identity, 'time.binding_identity')
 
 
@@ -106,16 +106,16 @@ class TimeReductionResult:
         # 精确整数无需float检查；bool与非有限浮点均不是有效统计输出。
         if self.value is not None and (type(self.value) not in (int, float)
                 or type(self.value) is float and not isfinite(self.value)):
-            raise ValueError('时间归约值需要有限int/float或None')
+            raise ValueError('A time reduction value must be a finite int/float or None')
         if (type(self.calculation_failed) is not bool or not isinstance(self.quality, Q)
                 or type(self.valid_term_count) is not int or self.valid_term_count < 0):
-            raise TypeError('时间归约状态、质量和项数类型错误')
+            raise TypeError('Wrong time reduction status, quality or count type')
         # 数值故障须有明确证据，成功项不可无值，也不能混入数值故障原因。
         if self.calculation_failed:
             if self.value is not None or self.quality == Q.NONE or self.valid_term_count == 0:
-                raise ValueError('时间计算故障需要有效项、None和质量原因')
+                raise ValueError('A time calculation fault needs valid items, None and a quality reason')
         elif self.quality != Q.NONE or ((self.valid_term_count == 0) != (self.value is None)):
-            raise ValueError('时间成功数值、项数或质量矛盾')
+            raise ValueError('A successful time value, count or quality disagree')
 
 
 @dataclass(frozen=True)
@@ -141,24 +141,24 @@ def require_time_config(spec, input_unit, dtype, selected_duration_ns, partial_l
     """
     # 样本统计及条件选择有独立接口，不由时间统计配置承载。
     if not isinstance(spec, CalculationDefinition) or spec.operation not in ('min_time', 'max_time', 'time_weighted_mean', 'duration', *TIME_MOMENTS):
-        raise TypeError('有限时间归约仅支持明确无条件时间算子')
+        raise TypeError('Bounded time reduction only supports explicit time operations without a condition')
     allowed = (D.BOOL,) if spec.operation == 'duration' else (D.INT64, D.UINT64, D.FLOAT64)
     if not isinstance(dtype, D) or dtype not in allowed:
-        raise ValueError('时间算子与dtype不匹配')
+        raise ValueError('The time operation does not match the dtype')
     require_text(input_unit, 'time.input_unit')
     require_partial_limit(partial_limit)
     require_record_step(step_ns, ())
     if step_ns is not None and selected_duration_ns is not None:
-        raise ValueError('周期均值不能使用实际纳秒时长作分母')
+        raise ValueError('A period mean cannot divide by the actual nanosecond duration')
     if selected_weight_seconds is not None and (
             step_ns is None or spec.operation != 'time_weighted_mean'
             or type(selected_weight_seconds) is not float
             or not isfinite(selected_weight_seconds) or selected_weight_seconds <= 0):
-        raise ValueError('仅周期均值第二遍接受有限正float权重秒数')
+        raise ValueError('Only the second pass of a period mean accepts a finite positive float weight in seconds')
     # None明确表示均值第一遍；第二遍分母须正且可由安全int64时长表示。
     if selected_duration_ns is not None and (spec.operation != 'time_weighted_mean' or type(selected_duration_ns) is not int
             or not 0 < selected_duration_ns <= 2 ** 63 - 1):
-        raise ValueError('仅时间均值第二遍接受正原生int64整窗有效时长')
+        raise ValueError('Only the second pass of a time mean accepts a positive int64 whole-window valid duration')
     return calculation_conversion(spec, input_unit)
 
 
@@ -170,12 +170,12 @@ def require_time_series(series, spec, input_unit, dtype):
     """
     # 只接受真实模型及无条件列，不自动转dtype、换单位或处理缺失结构。
     if not isinstance(series, CalculationSeries):
-        raise TypeError('时间归约需要CalculationSeries')
+        raise TypeError('Time reduction needs a CalculationSeries')
     if series.conditions is not None or series.unit != input_unit or series.values[0].dtype is not dtype:
-        raise ValueError('时间归约只接受同单位同dtype的无条件输入')
+        raise ValueError('Time reduction only accepts input with one unit and one dtype, without a condition')
     left, right = max(spec.window.start_ns, series.observation.start_ns), min(spec.window.end_ns, series.observation.end_ns)
     if right - left > 2 ** 63 - 1:
-        raise OverflowError('时间统计正交集时长超过int64')
+        raise OverflowError('The time statistics span is larger than int64')
     return Interval(left, right) if left <= right else None
 
 
@@ -188,4 +188,4 @@ def require_time_options(series, step_ns, valid_until_ns, retain_unknown_ranges)
     require_record_step(step_ns, series.actual_value_updates)
     require_valid_until(series.times_ns, valid_until_ns)
     if type(retain_unknown_ranges) is not bool:
-        raise TypeError('未知范围保留开关需要bool')
+        raise TypeError('The keep-unknown-ranges switch must be bool')

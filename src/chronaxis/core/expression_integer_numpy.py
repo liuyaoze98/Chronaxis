@@ -56,5 +56,5 @@ def integer_numpy(node, args):
         selected = quality == 0
         result[selected] = source[selected].astype(result.dtype)
     else:
-        raise ValueError('未登记的整数操作')
+        raise ValueError('Unregistered integer operation')
     return _output(node.dtype, result, quality)

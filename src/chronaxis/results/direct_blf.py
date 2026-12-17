@@ -77,7 +77,7 @@ class BLFFileScanner:
         返回: None。异常: DirectExportUnsupported为原读取器不能打开或确定时间（含absolute读取缺日期）；TypeError为spec类型不对。
         """
         if type(spec) is not BLFSpec:
-            raise TypeError('BLFFileScanner需要BLFSpec')
+            raise TypeError('BLFFileScanner needs a BLFSpec')
         self.spec, self._budget, self._want_columns = spec, budget, want_columns
         self._chunk_bytes, self._check_cancel, self._pool = int(chunk_bytes), check_cancel, pool
         self._held_cost = self._chunk_cost = 0
@@ -138,7 +138,7 @@ class BLFFileScanner:
             with self.spec.path.open('rb') as stream:
                 head = stream.read(_FILE_HEADER.size)
                 if len(head) < _FILE_HEADER.size or head[:4] != b'LOGG':
-                    raise DirectExportUnsupported('不是BLF文件')
+                    raise DirectExportUnsupported('Not a BLF file')
                 stream.seek(_FILE_HEADER.unpack(head)[1])
                 tail, blobs, pending = b'', [], 0
                 while True:
@@ -148,17 +148,17 @@ class BLFFileScanner:
                     if not base:
                         break
                     if len(base) < _OBJECT_BASE.size or base[:4] != b'LOBJ':
-                        raise DirectExportUnsupported('BLF文件层不是完整的对象头')
+                        raise DirectExportUnsupported('The BLF file layer is not a complete object header')
                     _, _, _, size, kind = _OBJECT_BASE.unpack(base)
                     body = stream.read(size - _OBJECT_BASE.size)
                     stream.read(size % 4)
                     if kind != _TYPE_CONTAINER:
                         continue
                     if len(body) < size - _OBJECT_BASE.size or len(body) < _CONTAINER.size:
-                        raise DirectExportUnsupported('BLF容器不完整')
+                        raise DirectExportUnsupported('Incomplete BLF container')
                     method, declared = _CONTAINER.unpack_from(body)
                     if method not in (0, 2):
-                        raise DirectExportUnsupported('BLF容器的压缩方式不认识')
+                        raise DirectExportUnsupported('Unknown BLF container compression')
                     blobs.append((method, body[_CONTAINER.size:]))
                     pending += declared if method else len(body) - _CONTAINER.size
                     if pending >= self._chunk_bytes:
@@ -177,7 +177,7 @@ class BLFFileScanner:
             plain = iter(list(self._pool.map(zlib.decompress, packed)) if self._pool is not None and len(packed) > 1
                          else [zlib.decompress(data) for data in packed])
         except zlib.error as error:
-            raise DirectExportUnsupported('BLF容器解压失败') from error
+            raise DirectExportUnsupported('Failed to decompress a BLF container') from error
         return [next(plain) if method == 2 else data for method, data in blobs]
 
     def _walk(self, tail, blobs, state, final):
@@ -196,13 +196,13 @@ class BLFFileScanner:
             if found < 0:
                 if position + 8 > total:
                     break
-                raise DirectExportUnsupported('BLF对象流里找不到下一个对象')
+                raise DirectExportUnsupported('The next object cannot be found in the BLF object stream')
             position = found
             if found + _OBJECT_BASE.size > total:
                 break
             _, _, version, size, kind = _OBJECT_BASE.unpack_from(data, found)
             if size < _OBJECT_BASE.size:
-                raise DirectExportUnsupported('BLF对象长度异常')
+                raise DirectExportUnsupported('Wrong BLF object length')
             if found + size > total:
                 break
             # 连续的同类型同长度对象：后面每隔stride字节的16字节基本头与当前的完全相同，就整批认下。
@@ -220,12 +220,12 @@ class BLFFileScanner:
                 continue  # 不是报文对象，或对象头版本不认识：与读取库一样跳过。
             header_size = _HEADER_BYTES[version]
             if size < header_size + entry[1]:
-                raise DirectExportUnsupported('BLF报文对象比它的类型应有的长度短')
+                raise DirectExportUnsupported('A BLF frame object is shorter than its type needs')
             unit = _strided(data, found + 16, stride, count, '<u4')
             stamp = _strided(data, found + 24, stride, count, '<u8')
             stamp = np.where(unit == 1, stamp * np.uint64(10000), stamp)
             if (stamp >= np.uint64(2**53)).any():
-                raise DirectExportUnsupported('BLF对象时间超出直接导出的换算范围')
+                raise DirectExportUnsupported('A BLF object time is out of the range direct export can convert')
             stamps.append(stamp.astype(np.int64))
             starts.append(found + np.arange(count, dtype=np.int64) * stride)
             lengths.append(np.full(count, size, dtype=np.int64))
@@ -263,7 +263,7 @@ class BLFFileScanner:
         previous[1:] = stamp[:-1]
         backward = np.flatnonzero(stamp < previous)
         if backward.size:
-            raise CANTextError(self.spec.path, None, f'原记录{self.frames + int(backward[0])}时间回退')
+            raise CANTextError(self.spec.path, None, f'Time goes backwards at record {self.frames + int(backward[0])}')
         state['last'] = int(stamp[-1])
         self.frames += int(stamp.size)
         batch = FrameBatch(stamp, np.concatenate(kinds), buffer=np.frombuffer(data, dtype=np.uint8),
@@ -291,19 +291,22 @@ def _library_frames(objects):
         with can.BLFReader(io.BytesIO(header + container)) as reader:
             frames = [_frame(message) for message in reader]
     except Exception as error:
-        raise DirectExportUnsupported('读取库不能解释BLF里的特殊报文对象') from error
+        raise DirectExportUnsupported('The reader library cannot read a special frame object in the BLF file') from error
     if len(frames) != len(objects):
-        raise DirectExportUnsupported('BLF特殊报文对象的个数与读取库解释的不符')
+        raise DirectExportUnsupported('The number of special BLF frame objects differs from what the reader library read')
     return frames
 
 
-def rewrite_blf_objects(buffer, start, length, stamp_ns):
-    """把选中的报文对象复制出来，只改时间。
+def rewrite_blf_objects(buffer, start, length, stamp_ns, channel=None):
+    """把选中的报文对象复制出来，只改时间（给了channel时另改通道）。
 
     参数: buffer为来源对象流的字节（不修改）；start、length为各对象的起点与长度（int64）；
-        stamp_ns为各对象要写的时间（非负int64纳秒，距输出文件头的开始时刻）。
+        stamp_ns为各对象要写的时间（非负int64纳秒，距输出文件头的开始时刻）；
+        channel为None，或各对象要写的通道号（int64，从1起；CHANNEL-MERGE-01给文件改通道号时传入）。
     返回: (uint8数组，各对象首尾相接，长度不是4的倍数的对象后面按格式补对齐字节；各对象连同对齐字节的长度)。异常: 无。
     每个对象开头起第16字节的时间单位标志改为2（纳秒），第24字节起的8字节时间改为新值；对象类型与其余字节原样保留。
+    给了channel时，对象内容开头的通道字段（紧接在对象头之后，头长见基本头第4、5字节）改为新值：64字节CAN FD对象（类型101）
+    占1个字节，其余四种报文对象（类型1、86、73、100）占2个字节（小端）。调用方已保证新通道号不超过255（ChannelMap的上限）。
     """
     rows = gather_rows(buffer, start, length)
     position = np.cumsum(length) - length
@@ -315,6 +318,14 @@ def rewrite_blf_objects(buffer, start, length, stamp_ns):
     if position.size:
         rows[position[:, None] + np.arange(16, 20)] = np.array([2, 0, 0, 0], dtype=np.uint8)
         rows[position[:, None] + np.arange(24, 32)] = stamp_ns.astype('<u8').view(np.uint8).reshape(-1, 8)
+        if channel is not None:
+            # 对象头长在基本头第4、5字节（版本1为32、版本2为40）；对象类型在第12至15字节。通道紧接在对象头之后。
+            header = rows[position + 4].astype(np.int64) | (rows[position + 5].astype(np.int64) << 8)
+            kind = rows[position + 12].astype(np.int64) | (rows[position + 13].astype(np.int64) << 8)
+            at = position + header
+            rows[at] = (channel & 0xFF).astype(np.uint8)
+            wide = kind != 101
+            rows[at[wide] + 1] = ((channel[wide] >> 8) & 0xFF).astype(np.uint8)
     return rows, length
 
 
@@ -327,9 +338,9 @@ def _special_object(frame, stamp_ns):
     错误帧写成类型73（只保留通道、DLC、ID与前8个数据字节），CAN FD帧写成类型100。
     """
     if type(frame.channel) is not int or not 0 <= frame.channel < 65535:
-        raise ValueError('BLF需要0至65534的明确整数通道，避免写库隐式改通道')
+        raise ValueError('BLF needs an explicit integer channel from 0 to 65534, so the writer does not change channels silently')
     if frame.is_rx is None:
-        raise DirectExportUnsupported('特殊帧收发方向未知')
+        raise DirectExportUnsupported('A special frame has an unknown direction')
     identifier = frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0)
     # 与写库相同的长度到DLC换算：不超过8时原样，超过时取能装下的最小CAN FD长度档。
     code = frame.dlc if frame.dlc <= 8 else next((index for index, size in enumerate(_FD_SIZES) if size >= frame.dlc), 15)
@@ -340,7 +351,7 @@ def _special_object(frame, stamp_ns):
         marks = 1 | (2 if frame.bitrate_switch else 0) | (4 if frame.error_state_indicator else 0)
         kind, body = 100, _FD_BODY.pack(frame.channel + 1, flags, code, identifier, 0, 0, marks, len(frame.data), frame.data)
     else:
-        raise DirectExportUnsupported('不是错误帧或CAN FD帧的特殊帧不能逐帧写成BLF对象')
+        raise DirectExportUnsupported('A special frame that is not an error frame or CAN FD frame cannot be written as a BLF object')
     return _OBJECT_BASE.pack(b'LOBJ', 32, 1, 32 + len(body), kind) + _OBJECT_TIME.pack(2, 0, 0, stamp_ns) + body
 
 
@@ -357,10 +368,10 @@ def build_blf_objects(columns, kind, stamp_ns):
     special = kind > KIND_REMOTE
     plain = ~special
     if (columns.flags[plain] & FLAG_REMOTE_NO_DLC).any():
-        raise ValueError('远程帧未提供DLC，不能无损导出BLF；请导出ASC或提供含明确DLC的输入')
+        raise ValueError('A remote frame has no DLC, so it cannot be exported to BLF without loss; export ASC instead, or give input with an explicit DLC')
     channel = columns.channel[plain]
     if channel.size and (int(channel.min()) < 1 or int(channel.max()) > 65535):
-        raise ValueError('BLF需要0至65534的明确整数通道，避免写库隐式改通道')
+        raise ValueError('BLF needs an explicit integer channel from 0 to 65534, so the writer does not change channels silently')
     objects = np.zeros(count, dtype=_MESSAGE)
     objects['signature'], objects['header_size'], objects['header_version'] = b'LOBJ', 32, 1
     objects['object_size'], objects['object_type'], objects['time_flags'] = 48, 1, 2
@@ -376,7 +387,7 @@ def build_blf_objects(columns, kind, stamp_ns):
     if not special.any():
         return objects.view(np.uint8).reshape(-1), length, 0
     if columns.special is None or any(frame is None for frame in columns.special[special]):
-        raise DirectExportUnsupported('特殊帧没有原帧可用，不能写成BLF对象')
+        raise DirectExportUnsupported('A special frame has no original frame, so it cannot be written as a BLF object')
     # 特殊帧：从整批对象里去掉，逐帧生成后插回各自的位置。
     rows = np.flatnonzero(special)
     stream = objects[plain].view(np.uint8).reshape(-1)

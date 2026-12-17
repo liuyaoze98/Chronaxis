@@ -73,7 +73,7 @@ class ConfigurationConvertTests(unittest.TestCase):
             wrong=deepcopy(raw);wrong[key]=value;bad=source.with_name('bad.json');bad.write_text(json.dumps(wrong),encoding='utf-8')
             with self.assertRaises(ValueError):convert_configuration(bad,source.parent/'never.yaml')
             self.assertFalse((source.parent/'never.yaml').exists())
-        with self.assertRaisesRegex(ValueError,'相对路径'):convert_configuration(source,self.root/'moved.json')
+        with self.assertRaisesRegex(ValueError,'relative paths'):convert_configuration(source,self.root/'moved.json')
         self.assertFalse((self.root/'moved.json').exists())
         before=source.read_bytes()
         with self.assertRaises(FileExistsError):convert_configuration(source,source)

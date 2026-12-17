@@ -49,7 +49,7 @@ class WindowDeltaSpec
 |`monotonic`|bool|否|False|rise非降、fall非升、any二者任一。|
 |`coverage_policy`|str|否|'full'|样本兼容口径不在本核心隐式启用。|
 
-源码：[`src/chronaxis/core/window_delta.py:16`](../../../src/chronaxis/core/window_delta.py#L16)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/window_delta.py:16`](../../../src/chronaxis/core/window_delta.py#L16)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-WindowDeltaSpec-__post_init__"></a>
 ### `WindowDeltaSpec.__post_init__`
@@ -77,9 +77,9 @@ WindowDeltaSpec.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `ValueError`：window_delta窗口须为正，方向须为rise/fall/any。- `TypeError`：monotonic需bool，threshold需数值且不能为bool。- `ValueError`：threshold须为非负有限数值。- `ValueError`：当前window_delta仅支持full覆盖政策。
+- `ValueError`：`The window_delta window must be positive and the direction rise, fall or any` - `TypeError`：`monotonic must be bool, and threshold a number that is not bool` - `ValueError`：`threshold must be a non-negative finite number` - `ValueError`：`window_delta only supports the full coverage policy`
 
-源码：[`src/chronaxis/core/window_delta.py:25`](../../../src/chronaxis/core/window_delta.py#L25)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/window_delta.py:25`](../../../src/chronaxis/core/window_delta.py#L25)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DeltaSpan"></a>
 ## `DeltaSpan`
@@ -105,7 +105,7 @@ class DeltaSpan
 |`partial`|bool|否|False|本段连续取值是否依赖覆盖不全的变换结果。|
 |`point_partial`|bool|否|False|此段起点单独采用的点值是否只具有部分覆盖，与段内连续值分别记录。|
 
-源码：[`src/chronaxis/core/window_delta.py:42`](../../../src/chronaxis/core/window_delta.py#L42)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/window_delta.py:42`](../../../src/chronaxis/core/window_delta.py#L42)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DeltaSpan-__post_init__"></a>
 ### `DeltaSpan.__post_init__`
@@ -133,9 +133,9 @@ DeltaSpan.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `ValueError`：DeltaSpan终点不得早于起点。- `TypeError`：DeltaSpan质量需QualityFlag。- `TypeError`：DeltaSpan点质量需QualityFlag。- `ValueError`：没有数值必须注明未知原因。- `TypeError`：DeltaSpan值需原生int/float或None。
+- `ValueError`：`The DeltaSpan end cannot be earlier than its start` - `TypeError`：`DeltaSpan quality must be a QualityFlag` - `TypeError`：`DeltaSpan point quality must be a QualityFlag` - `ValueError`：`Without a value, the reason must be given` - `TypeError`：`A DeltaSpan value must be int, float or None`
 
-源码：[`src/chronaxis/core/window_delta.py:57`](../../../src/chronaxis/core/window_delta.py#L57)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/window_delta.py:57`](../../../src/chronaxis/core/window_delta.py#L57)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-WindowDeltaResult"></a>
 ## `WindowDeltaResult`
@@ -162,7 +162,7 @@ class WindowDeltaResult
 |`coverage`|float|是|无|已知时间/完整窗口时长。|
 |`monotonic`|bool &#124; None|是|无|对应方向是否单调。|
 
-源码：[`src/chronaxis/core/window_delta.py:80`](../../../src/chronaxis/core/window_delta.py#L80)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/window_delta.py:80`](../../../src/chronaxis/core/window_delta.py#L80)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-validate_delta_input"></a>
 ## `validate_delta_input`
@@ -192,6 +192,6 @@ validate_delta_input(spec, spans, time_ns, dtype)
 
 本函数直接报告的具体错误：
 
-- `TypeError`：窗口需要WindowDeltaSpec及DeltaSpan tuple。- `TypeError`：window_delta只支持数值信号。- `TypeError`：窗口输入需DeltaSpan。- `ValueError`：窗口片段必须严格有序且不重叠。- `ValueError`：有效float64输入须为有限原生float。- `TypeError`：有效整数信号不能隐式转浮点。- `ValueError`：有效数值超出声明dtype。
+- `TypeError`：`The window needs a WindowDeltaSpec and a tuple of DeltaSpan` - `TypeError`：`window_delta only supports numeric signals` - `TypeError`：`Window input must be DeltaSpan` - `ValueError`：`Window parts must be in order and not overlap` - `ValueError`：`Valid float64 input must be a finite float` - `TypeError`：`A valid integer signal is not turned into a float` - `ValueError`：`A valid value is outside the declared dtype`
 
-源码：[`src/chronaxis/core/window_delta.py:97`](../../../src/chronaxis/core/window_delta.py#L97)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/window_delta.py:97`](../../../src/chronaxis/core/window_delta.py#L97)（行号对应 Chronaxis 0.5.0 源码）。

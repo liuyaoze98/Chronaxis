@@ -87,7 +87,7 @@ class CANRawRunnerTests(unittest.TestCase):
             config['windows'] = [dict(name='activity', rule='active', anchor='point',
                 pre='0s', post='1s', merge='none')]
         config['outputs'] = dict(tables='jsonl' if backend == 'reference' else 'csv',
-            manifest='json', can_frames=dict(source='bus', format='blf', scope='segments', source_time_reference='epoch'))
+            manifest='json', can_frames=dict(source='bus', format='blf', scope='segments', source_time_reference='epoch', split=False, name='frames'))
         config['diagnostics']['retain_work'] = True
         (work / 'plan.json').write_text(json.dumps(current_fixture(config), ensure_ascii=False), encoding='utf-8')
         # 真值保原浮点秒、完整公开flags/channel/dlc/data；不把此独立读取算作生产扫描。
@@ -365,7 +365,7 @@ class CANRawRunnerTests(unittest.TestCase):
         self.assertIsNone(observed['reads'][0]._raw)
         self.assertEqual(observed['raw_reads'], [])
         self.assertIsInstance(caught.exception.__cause__, ValueError)
-        self.assertIn('共同时间基准', str(caught.exception.__cause__))
+        self.assertIn('common time base', str(caught.exception.__cause__))
         owner = caught.exception.runner_cleanup_owner
         owner.close()
         self.assertTrue(owner.closed)
@@ -388,7 +388,7 @@ class CANRawRunnerTests(unittest.TestCase):
         with self.forbid_original_processes(), self.assertRaises(AnalysisError) as caught:
             result.write(destination)
         self.assertIsInstance(caught.exception.__cause__, ResultFormatError)
-        self.assertIn('摘要', str(caught.exception.__cause__))
+        self.assertIn('digest', str(caught.exception.__cause__))
         self.assertIs(caught.exception.analysis_result_cleanup_owner, result)
         self.assertEqual(result.status, 'output_failed')
         self.assert_no_completed(work, destination)

@@ -22,7 +22,7 @@ class CANTextError(ValueError):
         """
         # 消息包含定位和失败原因，消费者无需从整段输入猜测出错记录。
         self.path, self.line_number, self.reason = Path(path), line_number, reason
-        position = str(line_number) if line_number is not None else '二进制记录'
+        position = str(line_number) if line_number is not None else 'binary record'
         super().__init__(f'{self.path}:{position}: {reason}')
 
 
@@ -50,25 +50,25 @@ class RawCANRecord:
         """
         # 类型保持明确，不能用bool充当序号，也不把扩展帧标志从ID猜出。
         if type(self.frame) is not LegacyRawFrame or not isinstance(self.path, Path):
-            raise TypeError('文本CAN记录需要原帧快照和Path')
+            raise TypeError('A text CAN record needs a frame snapshot and a Path')
         require_int64_ns(self.time_ns)
         if self.source_time_ns is not None:
             require_int64_ns(self.source_time_ns)
         # 日期参照只与导出时钟一起出现，避免没有记录时钟却声称带日期。
         if self.clock_anchor_ns is not None:
             if self.source_time_ns is None:
-                raise ValueError('日期参照需要同时提供导出时钟')
+                raise ValueError('A date reference needs the export clock too')
             require_int64_ns(self.clock_anchor_ns)
         if ((self.line_number is None and self.parser_version != 'blf-v1')
                 or self.line_number is not None and (type(self.line_number) is not int or self.line_number < 1)
                 or type(self.sequence) is not int or self.sequence < 0):
-            raise ValueError('文本CAN位置需要正物理行和非负序号')
+            raise ValueError('A text CAN location needs a positive line and a non-negative record number')
         if (self.raw_time is not None and (type(self.raw_time) is not str or not self.raw_time)
                 or type(self.parser_version) is not str or not self.parser_version
                 or type(self.time_quantized) is not bool):
-            raise ValueError('文本CAN记录需要时间原文、版本和量化标志')
+            raise ValueError('A text CAN record needs the time text, a version and a quantization flag')
         if self.dlc_code is not None and (type(self.dlc_code) is not int or not 0 <= self.dlc_code <= 15):
-            raise ValueError('DLC编码需0到15或None')
+            raise ValueError('The DLC code must be 0 to 15 or None')
 
 
 def _raw_record_from_validated_fields(frame, time_ns, path, line_number, sequence, raw_time, parser_version,

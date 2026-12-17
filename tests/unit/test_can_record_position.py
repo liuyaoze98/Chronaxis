@@ -44,7 +44,7 @@ class CANRecordPositionTests(unittest.TestCase):
             item.values = ()
         with self.assertRaises(TypeError):
             item.values[0] = ('changed', 1)
-        with self.assertRaisesRegex(ValueError, '规范'):
+        with self.assertRaisesRegex(ValueError, 'standard JSON'):
             replace(item, values=((' '+item.values[0][0], 1),))
 
     def test_structural_corruption_is_not_accepted_by_reindex(self):
@@ -58,7 +58,7 @@ class CANRecordPositionTests(unittest.TestCase):
                 _with_position(item, 0, 1)
         item = self.decoded()
         object.__setattr__(item, 'values', item.values+item.values)
-        with self.assertRaisesRegex(ValueError, '重复'):
+        with self.assertRaisesRegex(ValueError, 'Duplicate'):
             _with_position(item, 0, 1)
 
     def test_disk_packet_key_tamper_rejected_before_heap_delivery(self):
@@ -69,7 +69,7 @@ class CANRecordPositionTests(unittest.TestCase):
         for integrity in (False, True):
             cursor = fixtures.CANDiskProtocolTests().cursor([packet], integrity=integrity)
             try:
-                with self.subTest(integrity=integrity), self.assertRaisesRegex(ValueError, '规范'):
+                with self.subTest(integrity=integrity), self.assertRaisesRegex(ValueError, 'standard JSON'):
                     cursor._push(0)
                 self.assertFalse(cursor._heap)
             finally:

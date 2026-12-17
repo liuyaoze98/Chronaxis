@@ -1,7 +1,7 @@
 {
   "edition": "Current",
-  "baseline": "965d364495599d862a5bffda3e275cd7d48de3ce",
-  "updated_at": "2026-12-14T17:32:50+08:00",
+  "baseline": "f19c888ccff57e0995d1aa0f27a124ccba037e25",
+  "updated_at": "2026-12-17T11:26:04+08:00",
   "device_label": "school",
-  "task": "FIX-EXPORT-03"
+  "task": "RELEASE-050-01"
 }

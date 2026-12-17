@@ -117,7 +117,7 @@ class StabilityTests(unittest.TestCase):
         for value in (-1,True,1.5,2**63):
             with self.assertRaises((ValueError,TypeError,OverflowError)):
                 StabilitySpec(value,0)
-        with self.assertRaisesRegex(ValueError,'同时成立'):
+        with self.assertRaisesRegex(ValueError,'both hold at once'):
             self.detector().push((tick(0,T.TRUE),),(tick(0,T.TRUE),))
         with self.assertRaises(ValueError):
             self.detector().push((tick(0,T.TRUE),),(tick(0,T.FALSE),tick(1,T.FALSE)))

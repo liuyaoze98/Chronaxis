@@ -109,7 +109,7 @@ print(json.dumps({'version': value, 'module': sys.modules['chronaxis._version'].
             old = parent / 'chronaxis-0.0.1.dist-info'
             old.mkdir()
             (old / 'METADATA').write_text('Metadata-Version: 2.1\nName: chronaxis\nVersion: 0.0.1\n', encoding='utf8')
-            self.assertIn('构建版本', self.probe(parent, root, failure=True)['error'])
+            self.assertIn('build version', self.probe(parent, root, failure=True)['error'])
 
     def test_installed_target_named_src_does_not_require_repository(self):
         """安装目标恰好名为src时，包内生成版本仍有效，不要求额外项目根文件。"""

@@ -1,27 +1,27 @@
 %YAML 1.2
 ---
-config_version: 4                # 声明分析文件采用的字段结构版本；新分析填写整数4
-dataset:                         # 设置本次分析名称及可选的对象、会话和时间范围
-  name: signal_export_example    # 命名本次分析数据集；名称写入结果身份字段
-sources:                         # 列出输入来源；每项规定数据位置、格式和时间解释方式
-  - path: data/power.asc         # 指定单个输入文件；相对路径从本配置文件所在目录计算
-    dbc_by_channel:              # 为每个CAN通道指定解码用DBC文件；键是通道编号的字符串
-      '1': data/teaching.dbc     # 为这个通道指定DBC文件；路径相对当前配置文件，通道键须为字符串
-signals:                         # 把输入字段定义为有名称、类型、单位和有效期的分析信号
-  - name: power                  # 给分析信号取名称；后续表达式和计算通过此名称引用它
-    field:                       # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
-      frame_id: '0x200'          # 选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
-      signal: Power              # 填写DBC中的信号名称，大小写须一致
-calculations:                    # 列出希望获得的统计或积分结果，每项独立选择范围和算法
-  - name: energy                 # 为这项计算结果取唯一名称；结果表用它区分计算项
-    operation: integral          # 选择计算方法；本例将有效数值乘持续时间后累计，例如功率乘秒得到能量
-    expr: power                  # 指定参与计算的数值或信号表达式；引用前面已定义的信号
-outputs:                         # 选择额外导出的数据及格式；默认结果表由运行入口提供
-  signal_csv:                    # 配置额外的信号CSV导出；null表示不启用这项额外输出
-    signals: [power]             # 选择要导出的分析信号名；来自前面的信号定义
-    resampling:                  # 设置独立信号输出网格；不修改分析时的信号历史和积分
-      continuous: [power]        # 列出可线性插值的分析信号名；仅选择物理上允许中间值的连续量
-      period: 500ms              # 指定信号导出网格间隔；依据输出采样需求填写
-      max_gap: 3s                # 限制用于插值的相邻记录间隔；按允许缺测程度选择
-execution:                       # 设置本次分析的并行处理方式
-  process_count: 4               # 最多4个文件工作进程；实际并行数不超过输入文件数
+config_version: 4                # Field structure version of the analysis file; write the integer 4 for a new analysis
+dataset:                         # Analysis name, plus optional entity, session and time range
+  name: signal_export_example    # Name of this analysis dataset; it goes into the result identity fields
+sources:                         # Input sources; each gives the data location, format and how times are read
+  - path: data/power.asc         # One input file; a relative path starts from this config file's folder
+    dbc_by_channel:              # DBC file used to decode each CAN channel; the key is the channel number as a string
+      '1': data/teaching.dbc     # DBC file for this channel; the path is relative to this config file, and the channel key must be a string
+signals:                         # Turns input fields into signals with a name, type, unit and expire time
+  - name: power                  # Signal name; expressions and calculations below use this name
+    field:                       # Raw field in the source: the column header for CSV; channel, frame ID and DBC signal name for CAN
+      frame_id: '0x200'          # Frame ID that carries the signal, from the DBC; an integer or a hex/decimal string
+      signal: Power              # Signal name in the DBC, with the same upper and lower case
+calculations:                    # Statistics or integrals you want; each item chooses its own scope and method
+  - name: energy                 # Unique name of this calculation; the result tables use it to tell calculations apart
+    operation: integral          # Calculation method; here valid values are multiplied by their duration and added up, for example power times seconds gives energy
+    expr: power                  # Value or signal expression to calculate; uses signals defined above
+outputs:                         # Extra data to export and its format; the default result tables come from the run command
+  signal_csv:                    # Extra signal CSV export; null turns it off
+    signals: [power]             # Signals to export; names from the signal definitions above
+    resampling:                  # Separate output grid for signals; it does not change the signal history or integrals of the analysis
+      continuous: [power]        # Signals that can be linearly interpolated; choose only continuous values where in-between values make physical sense
+      period: 500ms              # Grid spacing for the signal export; set it for the output sampling you need
+      max_gap: 3s                # Largest gap between records used for interpolation; set it for how much missing data you accept
+execution:                       # How this analysis runs in parallel
+  process_count: 4               # Up to 4 worker processes for files; never more than the number of input files

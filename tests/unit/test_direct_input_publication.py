@@ -105,7 +105,7 @@ class RequestedFieldMetadataTests(unittest.TestCase):
         for value in (None, False, 1, b'all_values-v1', 'requested', 'unknown'):
             with self.subTest(policy=value), self.assertRaises((TypeError, ValueError)):
                 source(decoded_values_policy=value)
-        with self.assertRaisesRegex(ValueError, 'all解码'):
+        with self.assertRaisesRegex(ValueError, 'Decode scope all'):
             source(decoded_values_policy='requested_fields-v1')
         valid = source(decode_scope='requested', decode_frame_ids=(256,),
             decoded_values_policy='requested_fields-v1', unit_checks=(CANUnitCheck('power', 'W', 'W', 'verified'),))

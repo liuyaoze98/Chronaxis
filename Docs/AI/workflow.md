@@ -9,6 +9,7 @@
 |先解释再运行|validate_analysis_plan / explain_analysis_plan；AnalysisRunner.run|解释看到依赖、时间需求和预算，并非已经读取了那么多数据。run 在真实输入上计算，返回 AnalysisResult。|
 |读取或交付|在 AnalysisResult 上流式迭代，并在结束或提前退出时关游标；write 发布到可复用结果目录，每次使用统一时间文件名，最后关闭结果|关联键和质量以各结果行类型为准，空值不等于零。发布失败不能报告已交付。|
 |独立批量|load_batch_plan、run_batch 或 python -m chronaxis batch run|每个子任务独立；正常返回仍要读各项状态。不是把一个有状态会话切成多任务。|
+|转换报文文件|python -m chronaxis can convert（或 convert_can_files）；不写分析配置、不需要DBC|按源文件分开写出（默认）、合成一个文件、截取时间段，或用--id、--exclude-id、--channel只要部分报文；几个文件在时间上怎么接用--file-merge（默认merge_by_time，分卷交界要首尾接上时move_to_follow）；分通道录制的文件（例如两台记录仪各录一路、都记成通道1）用--merge加--channel-map B.blf=2合成一个文件，有几个通道的文件逐个写B.blf:1=3，两台记录仪的时钟差已知时用--time-shift B.blf=-0.35s，先用inspect看两份文件的通道；输出文件名由用户给（--name必填），不覆盖已有文件。转换记录是给人看的文本；要读结果时加--json，读其中的details。要分析时仍用分析配置。|
 
 Python版本兼容不等于操作系统支持。实际启动受管工作进程时，Linux进程清理需要Python的pidfd接口和Linux6.9引入的进程组信号能力；发布需要libc的renameat2、文件系统支持RENAME_NOREPLACE，且移动在同一文件系统内。本轮核验环境为x86_64 Docker、WSL2内核6.18.54.1、glibc2.41、Python3.12.15及overlayfs；其他文件系统、架构、原生Linux宿主及macOS不在这一环境的覆盖范围。静态校验及不启动受管工作进程的内联计算不要求pidfd能力，独立批量任务的上限为1也可能启动工作进程。保留程序给出的能力限制；合成例值不能证明真实业务输入、性能或其他平台的结果。
 
@@ -44,7 +45,7 @@ Python版本兼容不等于操作系统支持。实际启动受管工作进程�
 
 先依据现有材料区分同一记录分卷与独立试验、每条目标消息是否有全部公式输入，以及每条应计固定时长的工程依据。高性能积分器按同帧逐报文累计；满足这些条件的ASC/BLF任务可查`FAST_MESSAGE_ENERGY`；同模板独立文件总计查`FAST_TEMPLATE_TOTAL`。只有材料不足且会影响结果时才询问。fast当前不接受原始报文CSV、多路复用报文（multiplex）或容器帧。如果业务要求用实际帧间隔积分、跨ID取前一电压、持续判定或完整贡献明细，选择通用run。
 
-用`python -m chronaxis fast validate`核对fast配置；通用validate通过不能证明fast支持该计划。运行后终端JSON直接给出数值：`fast run`的`results`、`fast batch`每个文件的`jobs[].results`（`input_identity`为该文件）及`--total`时的`totals`；本次文件路径见`files`或各任务的`manifest_path`。DBC没给单位的信号（`inspect`显示`unit_missing`）用于fast时，在signals中写`unit: '1'`和`conversion: {input_unit: '1'}`。正/负桶使用用户换算前的DBC解码值；方向为负时，入桶公式若也为负，结果保留符号。匹配报文先计算公式再判断方向，缺值、除零或溢出会使本文件失败，不能靠方向筛选跳过这些错误。
+用`python -m chronaxis fast validate`核对fast配置；通用validate通过不能证明fast支持该计划。运行时加`--format json`，终端JSON直接给出数值：`fast run`的`results`、`fast batch`每个文件的`jobs[].results`（`input_identity`为该文件）及`--total`时的`totals`；本次文件路径见`files`或各任务的`manifest_path`。DBC没给单位的信号（`inspect`显示`unit_missing`）用于fast时，在signals中写`unit: '1'`和`conversion: {input_unit: '1'}`。正/负桶使用用户换算前的DBC解码值；方向为负时，入桶公式若也为负，结果保留符号。匹配报文先计算公式再判断方向，缺值、除零或溢出会使本文件失败，不能靠方向筛选跳过这些错误。
 
 结果要逐项看：没有可累计目标时值为空，reason 区分空文件 `empty_file`、没有目标帧 `no_target_frames` 和目标全在指定范围外 `no_target_in_domain`；有有效目标但该方向桶未选中是0及`no_selected_direction`。批量总计只有显式`--total`才生成，且仅支持同模板、相同DBC及计算含义的独立文件。一个成员缺少某指标时，该指标总计为空，其他具备完整成员值的指标仍可完整汇总。失败、取消或未运行的成员不能算作完整总量；读取逐任务状态和每项总计状态，不能只看进程退出码。
 

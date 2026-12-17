@@ -55,7 +55,7 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`process_count`|int|No|1|Effective limit on file worker processes for this run, a positive integer that already includes command-line or Python overrides. It is a limit, not the number of workers that started.|
 |`worker_process_count`|int|No|0|Number of file worker processes that actually started and completed reading or calculation, between 0 and `process_count`; 0 means everything ran in the main process.|
 |`selection_origins`|tuple[tuple[str, str], ...]|No|()|Duration rules referenced by event-scoped calculations, each as a (rule name, onset or confirmed) tuple giving the actual start of statistics; empty when no such rule exists. In the manifest it is written as an object from rule name to origin.|
-|`file_merge_notes`|tuple[str, ...]|No|()|Sentences describing the joining chosen by file_merge: auto in this run and any per-file offsets added for relative-time ASC volumes; an empty tuple when there is nothing to report.|
+|`file_merge_notes`|tuple[str, ...]|No|()|Notes and warnings on how the files were joined in time in this run: why they were read in order when file_merge was left out, how far move_to_follow moved each file, per-file offsets added for relative-time ASC volumes, and so on, one sentence each; an empty tuple when there is nothing to report.|
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -111,6 +111,6 @@ Return type: dict。
 
 ## Source locations
 
-- [`src/chronaxis/results/manifest.py:29`](../../../../src/chronaxis/results/manifest.py#L29) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/manifest.py:223`](../../../../src/chronaxis/results/manifest.py#L223) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/manifest.py:235`](../../../../src/chronaxis/results/manifest.py#L235) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/manifest.py:29`](../../../../src/chronaxis/results/manifest.py#L29) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/manifest.py:223`](../../../../src/chronaxis/results/manifest.py#L223) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/manifest.py:235`](../../../../src/chronaxis/results/manifest.py#L235) — line number in the Chronaxis 0.5.0 source.

@@ -68,7 +68,7 @@ class RecordScopeCalculations:
                     budget,path,expression.root.dtype,condition is not None,sample_updates=key in sample_keys,
                     labels=expression.root.labels)
         except BaseException as error:
-            _cleanup_owner(self,error,'record_scope_calculations_cleanup_owner','事件指标构造')
+            _cleanup_owner(self,error,'record_scope_calculations_cleanup_owner','event calculation setup')
             raise
 
     def _new(self,factory,recovery,*args,**kwargs):
@@ -82,7 +82,7 @@ class RecordScopeCalculations:
     def _open(self):
         """拒绝已失败/关闭的执行。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._failed:
-            raise ResultClosedError('事件指标已关闭或失败')
+            raise ResultClosedError('Event calculations are closed or failed')
 
     def observe_group(self):
         """完整组已原子提交，更新各必要表达式一次。参数: 无。返回: None。异常: 求值/写入/预算原错。"""
@@ -98,7 +98,7 @@ class RecordScopeCalculations:
                 history.expire_at(condition.invalidated_at,condition=True)
             if row is not None:
                 if condition is not None and (selected is None or selected[0]!=row[0]):
-                    raise ValueError('事件值和条件必须共用驱动')
+                    raise ValueError('Event values and conditions must share one driver')
                 actual=history._sample_updates and value.actual_update_at(row[0])
                 history.append(row,selected,actual_update=actual)
         self._flush()

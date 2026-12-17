@@ -33,6 +33,7 @@ from .summary import (SummaryCalculationRow, SummaryEventRow, SummarySequenceRow
                       summary_fields, SUMMARY_MODELS, SUMMARY_COLUMNS)
 from .owned_directory import directory_identity, remove_owned_directory
 from .spool import ResultSpool, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from .budget import _close_file_handle
 
 
 def _json(value) -> str:
@@ -76,7 +77,7 @@ class _DigestOutput:
         encoded=None
         try:
             count=self.stream.write(payload)
-            if count!=len(payload): raise OSError('结果写入不完整')
+            if count!=len(payload): raise OSError('The result was not written completely')
             encoded=payload.encode('utf-8') if isinstance(payload,str) else payload
             self.digest.update(encoded);self.size+=len(encoded)
             return count
@@ -112,7 +113,7 @@ class _RowIterator:
         self._payload = None
         if table not in owner.spool.tables:
             if table not in SUMMARY_COLUMNS:
-                raise ValueError('未注册结果表')
+                raise ValueError('Unknown result table')
             # 未配置legacy是实际无文件的空游标；不登记FD、不申请读槽，但保close接口。
             self.closed = True
             return
@@ -124,7 +125,7 @@ class _RowIterator:
             self.handle = owner.spool.files[table].open('rb', buffering=8192)
             self._handle_closed = False
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'row_iterator_cleanup_owner', '结果读取器构造')
+            _cleanup_owner(self, exc, 'row_iterator_cleanup_owner', 'result reader setup')
             raise
 
     def __iter__(self):
@@ -146,7 +147,7 @@ class _RowIterator:
             raise StopIteration
         # 真实关闭失败或读槽未抵销时禁止继续借出半关闭输入。
         if self._closing:
-            raise ResultClosedError('结果读取器正在清理')
+            raise ResultClosedError('The result reader is being cleaned up')
         try:
             payload = self.handle.readline(self.max_row_bytes + 1)
             if not payload:
@@ -154,10 +155,10 @@ class _RowIterator:
                 raise StopIteration
             if (len(payload) > self.max_row_bytes or len(payload) > self.owner.spool.max_row_bytes
                     or not payload.endswith(b'\n')):
-                raise ResultFormatError('结果行超限或未完整结束')
+                raise ResultFormatError('A result row is too long or not complete')
             row = decode_row(payload, self.max_row_bytes)
             if row_table(row) != self.table:
-                raise ResultFormatError('结果暂存表与行类型不一致')
+                raise ResultFormatError('The temporary result table does not match the row type')
             self._payload = payload
             return row
         except BaseException as exc:
@@ -166,7 +167,7 @@ class _RowIterator:
             try:
                 self.close()
             except BaseException as cleanup:
-                exc.add_note(f'结果读取器异常清理附加失败: {type(cleanup).__name__}')
+                exc.add_note(f'Cleaning up the result reader after an error also failed: {type(cleanup).__name__}')
                 if not self.closed:
                     exc.row_iterator_cleanup_owner = self
             raise
@@ -187,7 +188,7 @@ class _RowIterator:
             # FD尚未关完时保留handle及读槽；关闭后抛取消也根据真实handle.closed记录状态。
             if self.handle is not None and not self._handle_closed:
                 try:
-                    self.handle.close()
+                    _close_file_handle(self.handle)
                 finally:
                     if self.handle.closed:
                         self._handle_closed = True
@@ -222,19 +223,19 @@ class AnalysisResult:
         """
         if (not isinstance(spool, ResultSpool) or spool.state != 'analysis_complete'
                 or spool._closed or spool._closing):
-            raise AnalysisError('AnalysisResult需要已封口且未关闭的暂存')
+            raise AnalysisError('AnalysisResult needs sealed temporary files that are still open')
         if not isinstance(metadata, RunMetadata) or table_format not in ('csv', 'jsonl', 'readable_csv'):
-            raise ValueError('结果需RunMetadata和csv/jsonl/readable_csv格式')
+            raise ValueError('A result needs RunMetadata and the format csv, jsonl or readable_csv')
         if owned_work is not None:
             if ((type(owned_work) is not tuple) or (len(owned_work) != 2) or (Path(owned_work[0]).resolve() != spool.path.resolve().parent) or (directory_identity(owned_work[0]) != owned_work[1])):
-                raise ValueError('结果只能接管同次新会话登记的spool直接父目录')
+                raise ValueError('A result can only take over the spool parent folder registered by the same new session')
         if (set(spool.tables) - set(SUMMARY_COLUMNS) or spool._summary_row_count != sum(spool.counts.values())
                 or spool._directory_identity is None):
-            raise ValueError('当前结果只接受已登记的精简表及对应行，不能混入旧完整结果')
+            raise ValueError('A result only accepts registered compact tables and their rows, not old full results')
         if artifact_exports is not None and (type(artifact_exports) is not ArtifactExportStore
                 or artifact_exports._budget is not spool.budget or artifact_exports.closed or artifact_exports.state!='sealed'
                 or artifact_exports.session_id not in (set(metadata.session_ids))):
-            raise ValueError('新导出仓需同预算、同会话且封口')
+            raise ValueError('The export store needs the same budget and session, and must be sealed')
         # 校验通过后才接管spool；首次预约前安装全部清理字段，已付费用从0开始。
         self.spool, self.metadata, self.table_format = spool, metadata, table_format
         self._work_removed = (metadata.retain_work)
@@ -264,15 +265,15 @@ class AnalysisResult:
             self._write_state(self.manifest_path, self.status)
         except BaseException as exc:
             spool._fail(exc)
-            _cleanup_owner(self, exc, 'analysis_result_cleanup_owner', '结果对象构造')
+            _cleanup_owner(self, exc, 'analysis_result_cleanup_owner', 'result object setup')
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
             # 保持原非取消异常包装；未返回owner同时挂在外层，调用方无需猜测异常链。
-            error = AnalysisError('结果内部清单写入失败')
+            error = AnalysisError('Failed to write the internal result manifest')
             recovery = getattr(exc, 'analysis_result_cleanup_owner', None)
             if recovery is not None:
                 error.analysis_result_cleanup_owner = recovery
-                error.add_note('释放恢复后调用analysis_result_cleanup_owner.close()')
+                error.add_note('After freeing resources, call analysis_result_cleanup_owner.close()')
             raise error from exc
 
     def _require_open(self) -> None:
@@ -281,7 +282,7 @@ class AnalysisResult:
         参数: 无。返回: None。异常: ResultClosedError。
         """
         if self._closed or self._closing or self.spool._closed or self.spool._closing:
-            raise ResultClosedError('AnalysisResult已关闭或正在清理')
+            raise ResultClosedError('AnalysisResult is closed or being cleaned up')
 
     def _manifest(self, status: str, outputs=(), coverage=None) -> dict:
         """构造有界清单副本，分开分析状态与发布状态。
@@ -349,7 +350,7 @@ class AnalysisResult:
                 return
             payload = (_json(self._manifest(status)) + '\n').encode('utf-8')
             if len(payload) > self.spool.max_row_bytes:
-                raise BudgetExceededError('运行清单超过有限元数据大小')
+                raise BudgetExceededError('The run manifest is larger than the metadata size limit')
             with path.open('xb', buffering=0) as handle:
                 self.spool._write_bytes(handle, payload)
         finally:
@@ -398,7 +399,7 @@ class AnalysisResult:
         """
         self._require_open()
         if self._contributions_omitted:
-            raise ContributionsUnavailableError('本次未生成贡献明细；请将outputs.contributions设为full后重新运行')
+            raise ContributionsUnavailableError('This run did not write contributions; set outputs.contributions to full and run again')
         return _RowIterator(self, 'contributions')
 
     def iter_aggregations(self) -> Iterator['SummaryAggregationRow']:
@@ -416,7 +417,7 @@ class AnalysisResult:
             迭代期间可能因暂存损坏报告ResultFormatError，或传播OSError及预算错误。"""
         self._require_open()
         if 'input_trace' not in self.spool.tables:
-            raise AnalysisError('本次未生成输入追溯；请设置diagnostics.trace后重新运行')
+            raise AnalysisError('This run did not write an input trace; set diagnostics.trace and run again')
         return _RowIterator(self,'input_trace')
 
     @property
@@ -481,7 +482,7 @@ class AnalysisResult:
                         quality_handle.write(_json(quality_record) + '\n')
                     count += 1
             if count != self.spool.counts[table]:
-                raise ResultFormatError('输出表行数与分析暂存不一致')
+                raise ResultFormatError('The output table row count does not match the temporary analysis files')
             return digest_output.info(destination.name) if digest_output is not None else None
         except BaseException as exc:
             failure = exc
@@ -494,7 +495,7 @@ class AnalysisResult:
             except BaseException as cleanup:
                 if failure is None:
                     raise
-                failure.add_note(f'发布表读取器清理附加失败: {type(cleanup).__name__}')
+                failure.add_note(f'Cleaning up the published table reader also failed: {type(cleanup).__name__}')
 
     def _file_info(self, path: Path) -> dict:
         """以固定读取块计算新输出哈希，不保留全文件内容。
@@ -542,7 +543,7 @@ class AnalysisResult:
                 if getattr(exc, 'winerror', None) not in (5, 32):
                     raise
                 if attempt == len(delays):
-                    exc.add_note('Windows输出安装六次均被拒绝；已等待0.77秒，保留临时目录供诊断')
+                    exc.add_note('Windows refused to move the output into place six times; waited 0.77 s; the temporary folder is kept for diagnosis')
                     raise
                 time.sleep(delays[attempt])
 
@@ -563,7 +564,7 @@ class AnalysisResult:
         try:
             destination = Path(output_dir).absolute()
             if (not self.metadata.retain_work) and (destination.resolve().is_relative_to(Path(self._owned_work[0]).resolve())):
-                raise ValueError('发布目录不能放在关闭后删除的本次私有工作目录内')
+                raise ValueError('The output folder cannot be inside this run\'s private work folder, which is deleted on close')
             from .publication import PublicationNames, output_root
             destination = output_root(destination)
             # 转换/CSV/质量/hash临时对象也计入账本，不只计算读取数组。
@@ -631,7 +632,7 @@ class AnalysisResult:
                 try:
                     publication.close()
                 except BaseException as cleanup:
-                    exc.add_note('输出命名锁释放失败：' + str(cleanup))
+                    exc.add_note('Failed to release the output name lock: ' + str(cleanup))
             published_manifest = manifest if publication is not None and publication.completed else None
             if published_manifest is not None:
                 exc.completed_manifest = published_manifest
@@ -642,7 +643,7 @@ class AnalysisResult:
                 except BaseException as cleanup:
                     self._closing = True
                     exc.analysis_result_cleanup_owner = self
-                    exc.add_note('可读关联索引关闭失败：' + type(cleanup).__name__)
+                    exc.add_note('Failed to close the readable link index: ' + type(cleanup).__name__)
             raw_failure = False
             raw_failure=raw_failure or (self._artifact_exports is not None and
                 getattr(exc,'artifact_export_store_cleanup_owner',None) is self._artifact_exports)
@@ -661,7 +662,7 @@ class AnalysisResult:
                 except BaseException as cleanup:
                     self._closing = True
                     exc.analysis_result_cleanup_owner = self
-                    exc.add_note('输出临时目录清理失败，可重试close：'+type(cleanup).__name__)
+                    exc.add_note('Failed to clean up the temporary output folder; close can be retried: '+type(cleanup).__name__)
             elif temporary is not None:
                 marker = temporary / 'run_manifest.json'
                 try:
@@ -673,17 +674,17 @@ class AnalysisResult:
                 except BaseException as diagnostic:
                     # 诊断写入失败不替换发布原错；原磁盘失败限制及incomplete目录保持。
                     if not isinstance(diagnostic, OSError):
-                        exc.add_note(f'发布临时诊断附加失败: {type(diagnostic).__name__}')
+                        exc.add_note(f'Saving the publish diagnostics also failed: {type(diagnostic).__name__}')
             try:
                 path = self.spool.path / f'output_failure-{self._failure_count:06d}.json'
                 self._write_state(path, self.status)
                 self.manifest_path = (None if (not (self.metadata.detailed_diagnostics or self.metadata.retain_work)) else path)
             except BaseException as diagnostic:
                 if not isinstance(diagnostic, (OSError, BudgetExceededError)):
-                    exc.add_note(f'发布状态诊断附加失败: {type(diagnostic).__name__}')
+                    exc.add_note(f'Saving the publish status diagnostics also failed: {type(diagnostic).__name__}')
             if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                 raise
-            error = AnalysisError(f'结果发布失败，状态{self.status}')
+            error = AnalysisError(f'Failed to publish the results, status {self.status}')
             if published_manifest is not None:
                 error.completed_manifest = published_manifest
             if raw_failure or self._pending_output_cleanup is not None or self._readable_writer is not None:
@@ -704,7 +705,7 @@ class AnalysisResult:
                     target.analysis_result_cleanup_owner = self
                 if failure is None:
                     raise
-                failure.add_note(f'发布workspace清理附加失败: {type(cleanup).__name__}')
+                failure.add_note(f'Cleaning up the publish workspace also failed: {type(cleanup).__name__}')
 
     def close(self) -> None:
         """关闭活跃游标并释放资源；默认清理本次自有暂存，保留原始输入与已发布结果。
@@ -724,7 +725,7 @@ class AnalysisResult:
                 if error is None:
                     error = exc
                 else:
-                    error.add_note(f'其他结果读取器关闭失败: {type(exc).__name__}')
+                    error.add_note(f'Closing another result reader failed: {type(exc).__name__}')
         if error is not None:
             # 原首错和关闭顺序不变，最高结果仍保留失败的真实游标供恢复。
             error.analysis_result_cleanup_owner = self
@@ -737,7 +738,7 @@ class AnalysisResult:
             if self._artifact_exports is not None:
                 self._artifact_exports.close()
                 if not self._artifact_exports.closed:
-                    raise AnalysisError('新导出仓没有真实关闭')
+                    raise AnalysisError('The export store did not really close')
             _release_owned_ram(self, self._writer_cost, '_writer_cost')
             _release_owned_ram(self, self._metadata_cost, '_metadata_cost')
             self.spool.close()
@@ -777,7 +778,7 @@ class AnalysisResult:
             if exc_value is None:
                 raise
             # 原上下文异常优先，但持续关闭失败仍说明实际恢复入口。
-            exc_value.add_note(f'结果上下文清理附加失败: {type(cleanup).__name__}')
+            exc_value.add_note(f'Cleaning up the result context also failed: {type(cleanup).__name__}')
             if not self._closed:
                 exc_value.analysis_result_cleanup_owner = self
         return False

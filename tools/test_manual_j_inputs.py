@@ -106,7 +106,7 @@ class ManualInputContractTests(unittest.TestCase):
         """参数: 无。返回: None。异常: 普通信号语义版本依赖不符时失败。"""
         document = load_configuration(EXAMPLES/'input-memory-minimal.yaml').data
         document['signals'][0]['semantic_contract_version']='2'
-        with self.assertRaisesRegex(ValueError,'semantic_contract_version需要semantic_id'):
+        with self.assertRaisesRegex(ValueError,'semantic_contract_version needs semantic_id'):
             AnalysisPlan.from_dict(document,base_dir=EXAMPLES)
         document['signals'][0]['semantic_id']='example.power'
         self.assertIsNotNone(AnalysisPlan.from_dict(document,base_dir=EXAMPLES))

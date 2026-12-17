@@ -28,7 +28,7 @@ The root sections below are siblings. For example, `signals` is not nested insid
 | `calculations` | Ordinary calculations selected by `operation`, with an expression or condition and an optional scope. |
 | `message_calculations` | Calculations performed for individual matching messages. They have different interval semantics from ordinary time integration. |
 | `intervals` | Shared calculation-interval choice; defaults to actual intervals. A local `interval` overrides the shared choice. |
-| `outputs` | Defaults to readable Chinese CSV tables and a manifest. CSV/JSONL can be selected explicitly. Contribution details, signal exports, and raw CAN exports are off unless requested. |
+| `outputs` | Defaults to readable CSV tables and a manifest. CSV/JSONL can be selected explicitly. Contribution details, signal exports, and raw CAN exports are off unless requested. |
 | `execution` | File-reading worker count, calculation implementation, resource limits, and handling of incomplete data; every field can be omitted. See [Execution settings](execution.md). |
 | `diagnostics` | Optional diagnostics; all switches default to false. Enable them only for troubleshooting; see [Diagnostics](execution.md#diagnostics). |
 | `metadata` | Optional notes, default `{}`. `device_label` accepts any nonblank string and defaults to `pending` for both analysis and exports; other notes do not affect computation. See [Execution settings](execution.md). |

@@ -116,7 +116,7 @@ class SameFrameIntegralTests(unittest.TestCase):
         owner.finish(300_000_000)
         self.assertEqual(integral.finish().value, 1380.)
         self.close_zero(owner, integral, budget)
-        for sequence, value, text in ((1, 401., '同信号同时间冲突'), (0, 400., '原sequence重复')):
+        for sequence, value, text in ((1, 401., 'Same signal, same time, different values'), (0, 400., 'Duplicate sequence')):
             owner, integral, budget = self.owners()
             owner.consume(self.update(0, 0))
             with self.assertRaisesRegex(ValueError, text):

@@ -112,7 +112,7 @@ class GenericCleanupTests(unittest.TestCase):
                             owner.finish()
                     self.assertIs(caught.exception, primary)
                     self.assertIs(primary.quantile_cleanup_owner, owner)
-                    self.assertTrue(any('释放失败' in n for n in primary.__notes__))
+                    self.assertTrue(any('sort space failed' in n for n in primary.__notes__))
                     self.assertEqual(owner._sort_cost == 0, after)
                     self.assertEqual(budget.ram_bytes, self.EXTERNAL + owner._held_cost)
                     owner.close(); owner.close()

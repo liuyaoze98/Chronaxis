@@ -27,6 +27,8 @@ Find an entry point by task. Each linked object page gives its full constructor 
 | `chronaxis.RunMetadata` | [RunMetadata](public-api/RunMetadata.md#api-RunMetadata): Stores run identity, actual backend, time interpretation, session boundaries, and compatibility limitations. |
 | `chronaxis.AnalysisError` | [AnalysisError](public-api/AnalysisError.md#api-AnalysisError): Signals an analysis or result-publication failure. The exception alone does not guarantee that old output was rolled back. |
 | `chronaxis.ResultClosedError` | [ResultClosedError](public-api/ResultClosedError.md#api-ResultClosedError): Signals that the result has been closed and can no longer create iterators, be read, or be published. |
+| `chronaxis.convert_can_files` | [convert_can_files](public-api/convert_can_files.md#api-convert_can_files): Converts ASC, BLF or raw CAN CSV to ASC, BLF or frame CSV, optionally cutting time ranges or keeping only some frames by message ID or channel; no analysis, no DBC; the same as `chronaxis can convert`, see [Converting log files](frame-convert.md). |
+| `chronaxis.ConvertResult` | [ConvertResult](public-api/ConvertResult.md#api-ConvertResult): Returned by `convert_can_files`: the written files, the path of the text conversion record, how the files were joined, and the record content `details`. |
 
 <a id="批量任务"></a>
 ## Batch execution

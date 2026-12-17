@@ -43,5 +43,5 @@ def math_numpy(name, args):
         for arg in args[1:]:
             np.copyto(out, arg.values, where=valid & compare(arg.values, out))
     else:
-        raise ValueError('未注册的逐点数值函数')
+        raise ValueError('Unregistered point-wise number function')
     return _output(value.dtype, out, quality)

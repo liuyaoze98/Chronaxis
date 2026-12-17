@@ -40,4 +40,4 @@ PlanValidationError为类型、重复别名、未知角色、缺项、候选歧�
 
 返回类型：tuple[[RoleBinding](../reference/chronaxis.planning.preset_models.md#api-RoleBinding), ...]。
 
-源码：[`src/chronaxis/presets.py:199`](../../../src/chronaxis/presets.py#L199)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:199`](../../../src/chronaxis/presets.py#L199)（行号对应 Chronaxis 0.5.0 源码）。

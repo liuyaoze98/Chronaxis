@@ -100,8 +100,8 @@ class DtypeOptionalTests(unittest.TestCase):
     def test_memory_values_that_cannot_decide_dtype(self):
         """内存字段含文字，或真假值与数字混在同一字段：报错位置是该信号的dtype，并说明怎样声明。"""
         calculations = [dict(name='n', operation='sample_count', expr='count')]
-        for rows, word in (([dict(count=1, state='idle'), dict(count=2, state='run')], '含文字'),
-                           ([dict(count=1, state=True), dict(count=2, state=3)], '同时含真假值与数字')):
+        for rows, word in (([dict(count=1, state='idle'), dict(count=2, state='run')], 'has text'),
+                           ([dict(count=1, state=True), dict(count=2, state=3)], 'has both true/false values and numbers')):
             with self.subTest(word=word):
                 raw = memory_config({'count': {}, 'state': {}}, calculations, rows=rows)
                 with self.assertRaises(PlanValidationError) as caught:

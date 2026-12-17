@@ -33,7 +33,7 @@ class RecordAlarmDuration:
             if step_ns is not None:
                 self._sum=(ReferenceIntegralSum if backend=='reference' else NumpyIntegralSum)(4096)
         except BaseException as error:
-            _cleanup_owner(self,error,'record_alarm_cleanup_owner','报警时长构造')
+            _cleanup_owner(self,error,'record_alarm_cleanup_owner','alarm duration setup')
             raise
 
     def consume(self,time_ns,state,driver=False):
@@ -42,10 +42,10 @@ class RecordAlarmDuration:
         参数: 实际时间、已确认报警三态、是否真实驱动更新。返回: None。异常: 顺序/数值/关闭错误。
         """
         if self._closed or self._finished:
-            raise ResultClosedError('报警累计已结束')
+            raise ResultClosedError('The alarm total has finished')
         if self._last is not None:
             if time_ns<self._last:
-                raise ValueError('报警累计时间不能回退')
+                raise ValueError('The alarm total time cannot go backwards')
             length=max(0,min(time_ns,self._window.end_ns)-max(self._last,self._window.start_ns))
             known=length if self._state is not T.UNKNOWN else 0
             active=length if self._state is T.TRUE else 0
@@ -87,13 +87,13 @@ class RecordAlarmDuration:
         参数: 无。返回: (可核实报警秒数或None,状态)。异常: 求和失败/关闭错误。
         """
         if self._closed:
-            raise ResultClosedError('报警累计已关闭')
+            raise ResultClosedError('The alarm total is closed')
         if self._sum is None:
             active=self._active_ns/1e9
         else:
             result=self._sum.finish('s')
             if result.calculation_failed:
-                raise AnalysisError('报警累计数值溢出')
+                raise AnalysisError('The alarm total overflowed')
             active=0. if result.value is None else result.value
         status=('no_observation' if not self._observed else 'indeterminate' if not self._known
                 else 'partial' if self._known<self._observed else 'complete')

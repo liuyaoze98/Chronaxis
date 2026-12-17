@@ -654,7 +654,7 @@ class _Normalizer:
         if mode == 'column' and self._backend == 'numpy':
             return self._numpy(column, count)
         if mode != 'reference':
-            raise AnalysisError('按列驱动只接受参考后端直接归一化的信号或NumPy后端的数值列')
+            raise AnalysisError('Column driving only accepts signals normalized by the reference backend or number columns of the NumPy backend')
         definition = self._definition
         if not hasattr(column, 'dtype') or not self._plain:
             return self._slow(column, count)
@@ -988,7 +988,7 @@ class ColumnSession:
     def _require_open(self):
         """拒绝关闭或失败后的使用。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._failed:
-            raise ResultClosedError('按列驱动已关闭或失败')
+            raise ResultClosedError('Column driving is closed or failed')
 
     def receive(self, chunk, projection):
         """接收读取器交来的一段列块，整理成各信号的更新并归一化后暂存，等本轮读取返回再处理。
@@ -1032,7 +1032,7 @@ class ColumnSession:
                     continue
                 times = np.asarray(column.time_ns, dtype=np.int64)
                 if self._series_last is not None and int(times[0]) <= self._series_last:
-                    raise ValueError('来源在已交付同刻组之后又返回旧样本')
+                    raise ValueError('A source returned an older sample after a same-time group was delivered')
                 _reserve_owned_ram(self, 512 + 48 * count, '_series_cost')
                 values = np.asarray(column.values).astype(self._dtypes[column.name], copy=False)
                 valid = np.asarray(column.valid, dtype=bool)
@@ -1231,7 +1231,7 @@ class ColumnSession:
             selected[definition.name] = (definition, ref, mode, groups, rows_sequences, valid, quality, values)
         if conflict is not None:
             # 最早的冲突时刻、其中按名称排序最靠前的信号，与原循环先遇到的那条报错相同。
-            raise ValueError(f'同信号同时间冲突：{conflict[1]}@{conflict[0]}ns')
+            raise ValueError(f'Same signal, same time, different values: {conflict[1]}@{conflict[0]}ns')
         if not used.any():
             return
         index_of_group = np.cumsum(used) - 1
@@ -1431,7 +1431,7 @@ class ColumnSession:
         """
         rows = value['rows']
         if condition is not None and not np.array_equal(rows, condition['rows']):
-            raise ValueError('事件值和条件必须共用驱动')
+            raise ValueError('Event values and conditions must share one driver')
         total = len(value['expired'])
         bounds = np.concatenate(([0], rows + 1))
         if history._layout is None:
@@ -2231,7 +2231,7 @@ class ColumnSession:
         """
         rows = value['rows']
         if condition is not None and not np.array_equal(rows, condition['rows']):
-            raise AnalysisError('值和条件未按同一驱动组求值')
+            raise AnalysisError('The value and condition were not evaluated in the same driver groups')
         total = len(value['expired'])
         # 每个驱动点之后、下一个驱动点（含）之前的失效时刻取最小；第0段是首个驱动点（含）之前的通知。
         bounds = np.concatenate(([0], rows + 1))

@@ -11,7 +11,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from ..legacy.worker import _frame
-from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner, _close_file_handle
 from ..timebase.conversion import convert_time, checked_add_ns, require_int64_ns, INT64_MAX
 from .file_boundaries import boundary_message
 from .raw_can import RawCANRecord, CANTextError
@@ -29,14 +29,14 @@ class BLFSpec:
     def __post_init__(self):
         """核对静态路径、偏移、时区与开始时刻，不打开输入。失败抛类型或范围错误。"""
         if not isinstance(self.path, Path) or self.path.suffix.lower() != '.blf':
-            raise ValueError('BLFSpec需要.blf文件Path')
+            raise ValueError('BLFSpec needs the Path of a .blf file')
         for value in (self.offset_ns, self.file_offset_ns) + (() if self.start_ns is None else (self.start_ns,)):
             if type(value) is not int:
-                raise TypeError('BLF偏移与开始时刻需要整数纳秒')
+                raise TypeError('The BLF offset and start time must be integer nanoseconds')
             require_int64_ns(value)
         zone = self.timezone_offset_minutes
         if zone is not None and (type(zone) is not int or not -1439 <= zone <= 1439):
-            raise ValueError('BLF时区偏移需-1439到1439整数分钟')
+            raise ValueError('The BLF time zone offset must be whole minutes from -1439 to 1439')
 
 
 class BLFRead:
@@ -53,11 +53,11 @@ class BLFRead:
         返回: 未读首帧的owner。异常: 配置、文件头、预算或取消原错；失败不泄漏自有文件。
         """
         if type(spec) is not BLFSpec:
-            raise TypeError('BLFRead需要BLFSpec')
+            raise TypeError('BLFRead needs a BLFSpec')
         self.spec, self._budget, self._check_cancel = spec, budget, check_cancel
         self._retain_source_time = retain_source_time
         if type(frame_only) is not bool or type(binary_time) is not bool:
-            raise TypeError('BLF内部帧投影与时间转换选项需要bool')
+            raise TypeError('The BLF frame projection and time conversion options must be bool')
         # fast借同次原消息，保留自己的选择、时间及长度检查顺序。
         self._frame_only = frame_only
         self._binary_time = binary_time
@@ -68,7 +68,7 @@ class BLFRead:
         self._time_check_all=time_check_all
         self._time_scope=time_scope
         if time_scope not in ('source','selected','none') or time_scope!='source' and not self._projection_only:
-            raise ValueError('按需BLF时间范围必须配合明确的目标帧投影')
+            raise ValueError('An on-demand BLF time scope needs an explicit target frame projection')
         self.first_order_ns=None
         # 投影路径的首末时间和顺序比较点先按原始浮点秒保存，读取时才换算成纳秒。
         # 精确换算对浮点秒单调不减、固定偏移保持顺序，所以浮点的最小/最大值换算后
@@ -107,7 +107,7 @@ class BLFRead:
             if limit>0:
                 self._safe_lo,self._safe_hi=-limit,limit
         except BaseException as error:
-            _cleanup_owner(self,error,'blf_read_cleanup_owner','混合来源BLF构造')
+            _cleanup_owner(self,error,'blf_read_cleanup_owner','mixed-source BLF setup')
             raise
 
     def _configure_clock(self) -> None:
@@ -130,7 +130,7 @@ class BLFRead:
             calendar = 0
             self.anchor_ns = exact
         if spec.timezone_offset_minutes is not None and self.anchor_ns is None:
-            raise CANTextError(spec.path, None, 'BLF文件头没有有效日期，不能按absolute读取；可在paths项为该文件写start给出开始时刻')
+            raise CANTextError(spec.path, None, 'The BLF file header has no valid date, so it cannot be read as absolute; write start for the file in its paths item to give the start time')
         self.anchor_has_fraction = self.anchor_ns is not None and self.anchor_ns % 10**9 != 0
         # 分析平移：absolute=offset+start平移-时区；relative沿用offset。
         shift = spec.offset_ns
@@ -155,7 +155,7 @@ class BLFRead:
             return CANTextError(self.spec.path, None, boundary_message(Decimal(f'{self.last_order_ns}e-9'),
                 Decimal(f'{mapped}e-9'), relative=False, name=self.spec.path.name, current_anchor=self.anchor_ns,
                 first_anchor=self.anchor_ns, current_fraction=self.anchor_has_fraction))
-        return CANTextError(self.spec.path, None, f'原记录{sequence}时间回退')
+        return CANTextError(self.spec.path, None, f'Time goes backwards at record {sequence}')
 
     @property
     def closed(self):
@@ -289,7 +289,7 @@ class BLFRead:
             self.close()
             raise
         except BaseException as error:
-            _cleanup_owner(self,error,'blf_read_cleanup_owner','混合来源BLF读取')
+            _cleanup_owner(self,error,'blf_read_cleanup_owner','mixed-source BLF reading')
             raise
 
     def close(self):
@@ -302,7 +302,7 @@ class BLFRead:
             self._reader.stop()
             self._reader = None
         if self._file is not None:
-            self._file.close()
+            _close_file_handle(self._file)
             self._file = None
         if self._fixed_cost: _release_owned_ram(self,self._fixed_cost,'_fixed_cost')
         self._closed = True

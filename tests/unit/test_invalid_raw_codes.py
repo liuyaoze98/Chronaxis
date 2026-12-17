@@ -120,9 +120,9 @@ class InvalidRawCodeTests(unittest.TestCase):
         """写四舍五入值、原始码、超范围值或类型不对的值时，编译报错并给出正确写法。"""
         cases = (
             (self.config(dict(invalid_values=[1038.3])), ('1038.3000000000002', 'invalid_raw_codes: [16383]')),
-            (self.config(dict(invalid_values=[16383])), ('原始码', 'invalid_raw_codes: [16383]', '1038.3000000000002')),
-            (self.config(dict(invalid_values=[5000.5])), ('超出', '1038.3000000000002')),
-            (self.config(flag=dict(invalid_values=[255.0])), ('类型不同', '写成255')),
+            (self.config(dict(invalid_values=[16383])), ('raw code', 'invalid_raw_codes: [16383]', '1038.3000000000002')),
+            (self.config(dict(invalid_values=[5000.5])), ('outside', '1038.3000000000002')),
+            (self.config(flag=dict(invalid_values=[255.0])), ('different type', 'write 255')),
         )
         for config, fragments in cases:
             with self.subTest(fragments=fragments):
@@ -133,8 +133,8 @@ class InvalidRawCodeTests(unittest.TestCase):
 
     def test_raw_code_declaration_errors(self):
         """原始码超出位长、IEEE浮点信号写原始码、原始码不是整数时报错。"""
-        self.assertIn('超出信号Cur的14位无符号范围0～16383', self.error_text(self.config(dict(invalid_raw_codes=[20000]))))
-        self.assertIn('IEEE浮点数', self.error_text(self.config(temperature=dict(invalid_raw_codes=[0]))))
+        self.assertIn('is outside the 14-bit unsigned range 0~16383 of signal Cur', self.error_text(self.config(dict(invalid_raw_codes=[20000]))))
+        self.assertIn('IEEE float', self.error_text(self.config(temperature=dict(invalid_raw_codes=[0]))))
         self.assertIn('invalid_raw_codes', self.error_text(self.config(dict(invalid_raw_codes=[16383.0]))))
 
     def test_signal_group_members_accept_raw_codes(self):
@@ -164,7 +164,7 @@ class InvalidRawCodeTests(unittest.TestCase):
                                     valid_for='2s', invalid_raw_codes=[1])],
                       calculations=[dict(name='peak', operation='sample_maximum', expr='current', unit='A')])
         text = self.error_text(config)
-        self.assertIn('invalid_raw_codes只适用于由DBC解码的CAN信号', text)
+        self.assertIn('invalid_raw_codes only applies to CAN signals decoded with a DBC', text)
         # 去掉新字段后同一配置能编译，证明上面的报错只来自invalid_raw_codes。
         del config['signals'][0]['invalid_raw_codes']
         AnalysisPlan.from_dict(config)

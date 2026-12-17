@@ -28,6 +28,7 @@ from ..sources.signal_csv import SignalCSVSourceAdapter
 from ..sources.protocol import SourceReadError
 from ..results.errors import BudgetExceededError, ResultClosedError
 from ..results.spool import _cleanup_owner, _reserve_owned_ram, _release_owned_ram
+from ..results.budget import _close_file_handle
 from .csv_reader import _CSVResources, _PhysicalLines, _CSVRecords
 from .history import _metadata_bytes
 
@@ -60,18 +61,18 @@ class CSVObservation:
         require_identifier(self.session_id, 'csv_observation.session_id')
         require_text(self.read_identity, 'csv_observation.read_identity')
         if not isinstance(self.request, ReadRequest) or self.request.session_id != self.session_id:
-            raise ValueError('CSV观测须保留实际会话的原ReadRequest')
+            raise ValueError('CSV data must keep the ReadRequest of the session')
         if type(self.row_count) is not int or self.row_count < 0 or self.source_eof is not True:
-            raise ValueError('CSV观测须为非负原生行数及完整来源EOF')
+            raise ValueError('CSV data needs a non-negative row count and a complete source end of file')
         # 空输入没有可猜测的0或请求范围；非空同刻原行允许首末相等。
         if self.row_count == 0:
             if self.first_ns is not None or self.last_ns is not None:
-                raise ValueError('空CSV观测的首末时间须均为None')
+                raise ValueError('Empty CSV data must have None as first and last time')
         else:
             require_int64_ns(self.first_ns, 'csv_observation.first_ns')
             require_int64_ns(self.last_ns, 'csv_observation.last_ns')
             if self.first_ns > self.last_ns:
-                raise ValueError('CSV观测首末时间不能回退')
+                raise ValueError('CSV data first and last times cannot go backwards')
 
 
 class CSVObservationRead:
@@ -91,7 +92,7 @@ class CSVObservationRead:
         # 局部导入只作实际入口核对，避免模块载入时与预算来源形成循环。
         from .csv_reader import BudgetedSignalCSVSourceAdapter
         if not isinstance(owner, BudgetedSignalCSVSourceAdapter) or not isinstance(request, ReadRequest):
-            raise TypeError('CSV观测读取需实际预算CSV来源及ReadRequest')
+            raise TypeError('Reading CSV data needs a budgeted CSV source and a ReadRequest')
         owner._ensure_open()
         # 首次预算回调前安装所有责任槽；事实保留必要身份，不依赖adapter随后仍有spec。
         self._owner, self._budget, self._request = owner, owner.budget, request
@@ -111,7 +112,7 @@ class CSVObservationRead:
             # 构造失败保留原预算/配置错误，清理失败不能丢失最高真实请求责任。
             self._failed = True
             self._adopt_cleanup(exc)
-            _cleanup_owner(self, exc, 'csv_observation_read_cleanup_owner', 'CSV观测读取构造')
+            _cleanup_owner(self, exc, 'csv_observation_read_cleanup_owner', 'CSV data reader setup')
             raise
 
     @property
@@ -146,7 +147,7 @@ class CSVObservationRead:
         """
         # 不查询借用adapter，正常完成事实可在adapter关闭以后继续读取。
         if self._closed or self._closing or self._failed or not self._exhausted or self._observation is None:
-            raise ResultClosedError('CSV观测读取尚未正常完成或已关闭')
+            raise ResultClosedError('Reading CSV data has not finished normally or is closed')
         return self._observation
 
     def _read_resources(self):
@@ -191,7 +192,7 @@ class CSVObservationRead:
         except BaseException as cleanup:
             if primary is None or isinstance(primary, GeneratorExit):
                 raise
-            primary.add_note(f'CSV观测文件关闭附加失败: {type(cleanup).__name__}')
+            primary.add_note(f'Closing the CSV data file also failed: {type(cleanup).__name__}')
         finally:
             if handle.closed:
                 self._handle = None
@@ -204,14 +205,14 @@ class CSVObservationRead:
         # 文件仍未关闭则保留其预算检查器，不能提前释放读取固定槽后丢失真实FD责任。
         if self._handle is not None:
             if primary is None:
-                raise SourceReadError('CSV观测文件尚未成功关闭')
+                raise SourceReadError('The CSV data file has not closed')
             return
         try:
             self._resources.close()
         except BaseException as cleanup:
             if primary is None or isinstance(primary, GeneratorExit):
                 raise
-            primary.add_note(f'CSV观测资源关闭附加失败: {type(cleanup).__name__}')
+            primary.add_note(f'Closing CSV data resources also failed: {type(cleanup).__name__}')
 
     def _end_file(self, resources, primary):
         """清理单文件表头及行费用，保留现场正在传播的读取或关闭主异常。
@@ -227,7 +228,7 @@ class CSVObservationRead:
         except BaseException as cleanup:
             if primary is None or isinstance(primary, GeneratorExit):
                 raise
-            primary.add_note(f'CSV观测单文件资源清理附加失败: {type(cleanup).__name__}')
+            primary.add_note(f'Cleaning up resources of one CSV data file also failed: {type(cleanup).__name__}')
 
     def _accept_candidate(self, first, last, count):
         """仅接收原生成器最终协议成功后的候选，不在此声明完成。
@@ -260,7 +261,7 @@ class CSVObservationRead:
         """
         # 完成后的重复next在独立检查后返回StopIteration，不再依赖借用adapter。
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('CSV观测读取已关闭、正在清理或推进失败')
+            raise ResultClosedError('Reading CSV data is closed, being cleaned up or failed')
 
     def __next__(self):
         """转交原batch，真正StopIteration并成功清理后才安装完成事实。
@@ -280,7 +281,7 @@ class CSVObservationRead:
                 # EOF批交付后的生成器finally已真正成功返回，再确认全部自有读取资源关闭。
                 self._close_request()
                 if self._candidate is None:
-                    raise ValueError('CSV观测缺少实际完整EOF候选')
+                    raise ValueError('CSV data has no real complete end of file')
                 first, last, count = self._candidate
                 self._observation = CSVObservation(self._source, self._session_id, self._request,
                     self._identity, first, last, count, True)
@@ -293,7 +294,7 @@ class CSVObservationRead:
             self._failed = True
             self._adopt_cleanup(exc)
             exc.csv_observation_read_cleanup_owner = self
-            exc.add_note('恢复后调用csv_observation_read_cleanup_owner.close()')
+            exc.add_note('After freeing resources, call csv_observation_read_cleanup_owner.close()')
             raise
         raise StopIteration
 
@@ -316,12 +317,12 @@ class CSVObservationRead:
         # 生成器关闭失败后仍尝试唯一真实文件，成功才丢句柄；不关闭其他请求文件。
         if self._handle is not None:
             try:
-                self._handle.close()
+                _close_file_handle(self._handle)
             except BaseException as exc:
                 if failure is None:
                     failure = exc
                 else:
-                    failure.add_note(f'CSV观测残留文件关闭附加失败: {type(exc).__name__}')
+                    failure.add_note(f'Closing a leftover CSV data file also failed: {type(exc).__name__}')
             finally:
                 if self._handle.closed:
                     self._owner.handles.discard(self._handle)
@@ -333,7 +334,7 @@ class CSVObservationRead:
                 if failure is None:
                     failure = exc
                 else:
-                    failure.add_note(f'CSV观测残留资源关闭附加失败: {type(exc).__name__}')
+                    failure.add_note(f'Closing leftover CSV data resources also failed: {type(exc).__name__}')
             else:
                 self._resources = None
         # 原错仍需报告，即使后续尝试清了资源也不能把首次清理失败伪装成正常耗尽。
@@ -377,7 +378,7 @@ class _ObservationCSVResources(_CSVResources):
         try:
             super().__init__(owner)
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'csv_observation_resources_cleanup_owner', 'CSV观测资源构造')
+            _cleanup_owner(self, exc, 'csv_observation_resources_cleanup_owner', 'CSV data resource setup')
             raise
 
     def _sync(self, key):
@@ -426,7 +427,7 @@ class _ObservationCSVResources(_CSVResources):
         # 真实数组和当前行交接只变本资源责任槽，总_held_cost始终不变。
         source_slot, target_slot = '_' + source + '_cost', '_' + target + '_cost'
         if amount < 0 or amount > getattr(self, source_slot):
-            raise ValueError('CSV观测资源交接超出原用途余额')
+            raise ValueError('Handing over CSV data resources goes beyond what is left for that use')
         setattr(self, source_slot, getattr(self, source_slot) - amount)
         setattr(self, target_slot, getattr(self, target_slot) + amount)
         self._sync(source)
@@ -488,7 +489,7 @@ class _ObservationPhysicalLines(_PhysicalLines):
         budget = self.resources.budget
         capacity = (budget.memory_budget_bytes - budget.ram_bytes - 8192) // 16 - 1
         if capacity <= 0:
-            raise BudgetExceededError('CSV物理行/引用记录累积超出剩余RAM估算')
+            raise BudgetExceededError('CSV lines and quoted records are larger than the remaining RAM estimate')
         amount = 8192 + (capacity + 1) * 16
         first_line = not self.resources._reading_cost
         self.resources._add('reading', amount)
@@ -498,7 +499,7 @@ class _ObservationPhysicalLines(_PhysicalLines):
             try:
                 self.resources._release_amount('reading', amount)
             except BaseException as cleanup:
-                exc.add_note(f'CSV观测物理行清理附加失败: {type(cleanup).__name__}')
+                exc.add_note(f'Cleaning up CSV data lines also failed: {type(cleanup).__name__}')
             raise
         # 原文本已受全容量预算覆盖，释放多余部分失败也不会丢失已保留的读取费用。
         retained = self._retained_line_bytes(text, first_line)
@@ -507,7 +508,7 @@ class _ObservationPhysicalLines(_PhysicalLines):
         else:
             self.resources._release_amount('reading', amount - retained)
         if len(text) > capacity:
-            raise BudgetExceededError('CSV物理行超过剩余RAM允许长度，未解析截断行')
+            raise BudgetExceededError('A CSV line is longer than the remaining RAM allows; the line was not read in part')
         if not text:
             raise StopIteration
         return text

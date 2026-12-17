@@ -41,7 +41,7 @@ group_id是调用者已经划分的实体/分析组，实例之间不共享候�
         异常: TypeError/ValueError/OverflowError表示非法身份、范围或类型。
         """
         if type(self.record_clock) is not bool:
-            raise TypeError('record_clock需要bool')
+            raise TypeError('record_clock must be bool')
         # 规则名称沿用简单标识符，数据集/会话/分组保留完整文本身份。
         for field in ('rule_id', 'start_rule_id', 'response_rule_id'):
             require_identifier(getattr(self, field), field)
@@ -51,7 +51,7 @@ group_id是调用者已经划分的实体/分析组，实例之间不共享候�
         minimum = require_int64_ns(self.min_delay_ns, 'min_delay_ns')
         maximum = require_int64_ns(self.max_delay_ns, 'max_delay_ns')
         if not 0 <= minimum <= maximum:
-            raise ValueError('需要0 <= min_delay_ns <= max_delay_ns')
+            raise ValueError('needs 0 <= min_delay_ns <= max_delay_ns')
         object.__setattr__(self, 'min_delay_ns', minimum)
         object.__setattr__(self, 'max_delay_ns', maximum)
 
@@ -64,10 +64,10 @@ group_id是调用者已经划分的实体/分析组，实例之间不共享候�
         """
         # Event自身已验证边界与来源归属，这里验证配对规则的范围。
         if not isinstance(event, Event) or type(response) is not bool:
-            raise TypeError('需要Event及bool角色')
+            raise TypeError('needs an Event and a bool role')
         expected = self.response_rule_id if response else self.start_rule_id
         if (event.rule.dataset_id, event.rule.session_id, event.rule.rule_id) != (self.dataset_id, self.session_id, expected):
-            raise ValueError('顺序事件的数据集、会话或规则不匹配')
+            raise ValueError('The dataset, session or rule of a sequence event does not match')
 
 
 @dataclass(frozen=True)
@@ -92,17 +92,17 @@ condition.state描述此刻之后的连续区间，point_state描述此刻本身
         """
         # 输入必须使用已校验的时间证据；每个事件按确认时刻参与顺序判断。
         if not isinstance(self.condition, ConditionTick):
-            raise TypeError('condition需要ConditionTick')
+            raise TypeError('condition must be a ConditionTick')
         for events in (self.starts, self.responses):
             if not isinstance(events, tuple) or any(not isinstance(event, Event) for event in events):
-                raise TypeError('同刻事件需要Event tuple')
+                raise TypeError('Same-time events must be a tuple of Event')
             if any(event.confirmed_ns != self.condition.time_ns for event in events):
-                raise ValueError('事件确认时间与同刻组不同')
+                raise ValueError('The event confirmation time differs from its same-time group')
             if len({event.event_id for event in events}) != len(events):
-                raise ValueError('同一角色内事件ID重复')
+                raise ValueError('Duplicate event ID within one role')
         # 真实B不能同时被描述为响应条件无法判断，FALSE边沿则仍是已知证据。
         if self.responses and self.condition.point_state is Truth.UNKNOWN:
-            raise ValueError('响应事件缺少已知的点观测证据')
+            raise ValueError('A response event has no known point data')
 
 
 @dataclass(frozen=True)
@@ -133,13 +133,13 @@ indeterminate表示等待中缺观测或提前结束。observation_quality保留
         # 结果保留强类型规则/原事件，范围检查与输入相同。
         require_text(self.result_id, 'result_id')
         if not isinstance(self.rule, SequenceRule) or not isinstance(self.observation_quality, Q):
-            raise TypeError('结果需要SequenceRule及QualityFlag')
+            raise TypeError('A result needs a SequenceRule and a QualityFlag')
         self.rule.check_event(self.request, response=False)
         decided = require_int64_ns(self.decided_ns, 'decided_ns')
         object.__setattr__(self, 'decided_ns', decided)
         deadline = None if self.rule.record_clock else checked_add_ns(self.request.confirmed_ns, self.rule.max_delay_ns)
         if decided < self.request.confirmed_ns or deadline is not None and decided > deadline:
-            raise ValueError('决定时刻超出请求等待范围')
+            raise ValueError('The decision time is outside the request wait range')
         # 匹配必须在闭区间内；非匹配没有可用延迟值，不能用0冒充。
         if self.status == 'matched':
             self.rule.check_event(self.response, response=True)
@@ -148,13 +148,13 @@ indeterminate表示等待中缺观测或提前结束。observation_quality保留
             if (decided != self.response.confirmed_ns
                     or not self.rule.record_clock and delay != decided-int(self.request.confirmed_ns)
                     or not self.rule.min_delay_ns <= delay <= self.rule.max_delay_ns):
-                raise ValueError('匹配时间或延迟与规则不符')
+                raise ValueError('The match time or delay does not fit the rule')
         elif self.status in ('no_response', 'indeterminate'):
             if self.response is not None or self.delay_ns is not None:
-                raise ValueError('未匹配结果不能包含响应或延迟')
+                raise ValueError('An unmatched result cannot have a response or delay')
             if self.status == 'no_response' and (deadline is not None and decided != deadline or self.observation_quality != Q.NONE):
-                raise ValueError('no_response需要完整、已知的等待区间')
+                raise ValueError('no_response needs a complete, known wait range')
             if self.status == 'indeterminate' and self.observation_quality == Q.NONE:
-                raise ValueError('indeterminate必须说明缺失观测原因')
+                raise ValueError('indeterminate needs the reason for the missing data')
         else:
-            raise ValueError('未知顺序结果状态')
+            raise ValueError('Unknown sequence result status')

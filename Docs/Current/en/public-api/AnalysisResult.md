@@ -47,7 +47,7 @@ AnalysisResult.__init__(spool: ResultSpool, metadata: RunMetadata, table_format:
 |---|---|---|---|---|
 |`spool`|[ResultSpool](../../reference/chronaxis.results.spool.md#api-ResultSpool)|Yes|No default|Positional or keyword. Takes ownership of an internally finalized and sorted ResultSpool, then becomes responsible for releasing it. Ordinary callers obtain the result through AnalysisRunner.run(...) instead of constructing staging.|
 |`metadata`|[RunMetadata](RunMetadata.md#api-RunMetadata)|Yes|No default|Positional or keyword. This run's configuration, actual input, calculation mode, and observations, written into the published manifest.|
-|`table_format`|str|No|'csv'|Positional or keyword. "readable_csv" writes Chinese readable tables; "csv" preserves exchange CSV fields; "jsonl" writes complete JSON records per line. This low-level constructor defaults to csv; AnalysisRunner follows the plan default readable_csv.|
+|`table_format`|str|No|'csv'|Positional or keyword. "readable_csv" writes readable tables; "csv" preserves exchange CSV fields; "jsonl" writes complete JSON records per line. This low-level constructor defaults to csv; AnalysisRunner follows the plan default readable_csv.|
 |`artifact_exports`|[ArtifactExportStore](../../reference/chronaxis.results.artifact_exports.md#api-ArtifactExportStore) &#124; None|No|None|Keyword-only. Optional store for signal-table and frame export files. The result owns closure after successful transfer.|
 |`owned_work`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), tuple] &#124; None|No|None|Keyword-only. Private root path and creation-time directory identity; must be the spool's direct parent. None transfers only the spool directory.|
 
@@ -426,19 +426,19 @@ On a normal with exit, close failures propagate. If the block already raised an 
 
 ## Source locations
 
-- [`src/chronaxis/results/result.py:202`](../../../../src/chronaxis/results/result.py#L202) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:212`](../../../../src/chronaxis/results/result.py#L212) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:334`](../../../../src/chronaxis/results/result.py#L334) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:359`](../../../../src/chronaxis/results/result.py#L359) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:367`](../../../../src/chronaxis/results/result.py#L367) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:375`](../../../../src/chronaxis/results/result.py#L375) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:383`](../../../../src/chronaxis/results/result.py#L383) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:392`](../../../../src/chronaxis/results/result.py#L392) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:404`](../../../../src/chronaxis/results/result.py#L404) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:408`](../../../../src/chronaxis/results/result.py#L408) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:413`](../../../../src/chronaxis/results/result.py#L413) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:423`](../../../../src/chronaxis/results/result.py#L423) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:549`](../../../../src/chronaxis/results/result.py#L549) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:709`](../../../../src/chronaxis/results/result.py#L709) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:760`](../../../../src/chronaxis/results/result.py#L760) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/results/result.py:768`](../../../../src/chronaxis/results/result.py#L768) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/results/result.py:203`](../../../../src/chronaxis/results/result.py#L203) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:213`](../../../../src/chronaxis/results/result.py#L213) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:335`](../../../../src/chronaxis/results/result.py#L335) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:360`](../../../../src/chronaxis/results/result.py#L360) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:368`](../../../../src/chronaxis/results/result.py#L368) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:376`](../../../../src/chronaxis/results/result.py#L376) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:384`](../../../../src/chronaxis/results/result.py#L384) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:393`](../../../../src/chronaxis/results/result.py#L393) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:405`](../../../../src/chronaxis/results/result.py#L405) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:409`](../../../../src/chronaxis/results/result.py#L409) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:414`](../../../../src/chronaxis/results/result.py#L414) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:424`](../../../../src/chronaxis/results/result.py#L424) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:550`](../../../../src/chronaxis/results/result.py#L550) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:710`](../../../../src/chronaxis/results/result.py#L710) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:761`](../../../../src/chronaxis/results/result.py#L761) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/result.py:769`](../../../../src/chronaxis/results/result.py#L769) — line number in the Chronaxis 0.5.0 source.

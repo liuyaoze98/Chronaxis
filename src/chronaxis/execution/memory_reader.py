@@ -40,7 +40,7 @@ _uninstalled_read保构造或登记未返回的真实请求；_closing先拒绝�
             memory_source_cleanup_owner，恢复后从该真实owner重试close。
         """
         if not isinstance(budget, ResourceBudget) or not isinstance(source, SourceSpec) or type(signals) is not tuple or any(not isinstance(item, SignalDefinition) for item in signals):
-            raise TypeError('预算内存来源需要账本/SourceSpec/typed信号tuple')
+            raise TypeError('A budgeted memory source needs a ledger, a SourceSpec and a typed signal tuple')
         # 所有保留输入和固定描述保守计数，未知对象不参与任意序列化。
         cost = 16384 + _metadata_bytes((source, session_id, signals)) * 16
         self.budget = self._budget = budget
@@ -64,7 +64,7 @@ _uninstalled_read保构造或登记未返回的真实请求；_closing先拒绝�
                         if type(value) is str:
                             self.info[item.name][1] = max(self.info[item.name][1], len(value))
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'memory_source_cleanup_owner', '预算内存来源构造')
+            _cleanup_owner(self, exc, 'memory_source_cleanup_owner', 'budgeted memory source setup')
             raise
 
     def _ensure_open(self) -> None:
@@ -73,7 +73,7 @@ _uninstalled_read保构造或登记未返回的真实请求；_closing先拒绝�
         参数: 无。返回: None。异常: SourceClosedError为已关闭。
         """
         if self.closed or self._closing:
-            raise SourceClosedError('预算内存来源已关闭或正在清理')
+            raise SourceClosedError('The budgeted memory source is closed or being cleaned up')
 
     def describe(self) -> SourceDescription:
         """直接返回原适配器静态描述，不提升来源能力或观测证据状态。
@@ -91,7 +91,7 @@ _uninstalled_read保构造或登记未返回的真实请求；_closing先拒绝�
         """
         self._ensure_open()
         if not isinstance(request, ReadRequest) or request.session_id != self._adapter.session_id or any(name not in self.info for name in request.signal_names):
-            raise ValueError('预算内存来源请求会话/投影错误')
+            raise ValueError('Wrong session or projection in a budgeted memory source request')
         total = sum(self.info[name][0] for name in request.signal_names)
         size = min(total, request.batch_rows)
         max_chars = max((self.info[name][1] for name in request.signal_names), default=0)
@@ -113,7 +113,7 @@ _uninstalled_read保构造或登记未返回的真实请求；_closing先拒绝�
         """
         cost = self._request_cost(request)
         if self._uninstalled_read is not None:
-            raise SourceClosedError('预算内存来源尚有未返回请求待清理')
+            raise SourceClosedError('The budgeted memory source still has requests to clean up')
         try:
             iterator = _BudgetedBatches(self, request, cost)
         except BaseException as exc:
@@ -125,7 +125,7 @@ _uninstalled_read保构造或登记未返回的真实请求；_closing先拒绝�
             self.active.add(iterator)
         except BaseException as exc:
             # add可能在登记前或后抛错；只关当前read，原注册错误不被close取消替代。
-            _cleanup_owner(iterator, exc, 'memory_read_cleanup_owner', '预算内存请求登记')
+            _cleanup_owner(iterator, exc, 'memory_read_cleanup_owner', 'budgeted memory request registration')
             raise
         self._uninstalled_read = None
         return iterator
@@ -154,7 +154,7 @@ _uninstalled_read保构造或登记未返回的真实请求；_closing先拒绝�
                     if first_error is None:
                         first_error = exc
                     else:
-                        first_error.add_note(f'其他内存请求关闭失败: {type(exc).__name__}')
+                        first_error.add_note(f'Closing another memory request failed: {type(exc).__name__}')
             if first_error is not None:
                 raise first_error
             if self._adapter is not None:
@@ -189,7 +189,7 @@ class _BudgetedBatches:
             _reserve_owned_ram(self, cost, 'cost')
             self.iterator = owner._adapter.iter_batches(request)
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'memory_read_cleanup_owner', '预算内存请求构造')
+            _cleanup_owner(self, exc, 'memory_read_cleanup_owner', 'budgeted memory request setup')
             raise
 
     def __iter__(self) -> '_BudgetedBatches':
@@ -208,7 +208,7 @@ class _BudgetedBatches:
         if self.closed:
             raise StopIteration
         if self._closing:
-            raise SourceClosedError('预算内存请求正在清理')
+            raise SourceClosedError('The budgeted memory request is being cleaned up')
         try:
             self.current = next(self.iterator)
             return self.current
@@ -217,7 +217,7 @@ class _BudgetedBatches:
             self.close()
             raise
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'memory_read_cleanup_owner', '预算内存请求推进')
+            _cleanup_owner(self, exc, 'memory_read_cleanup_owner', 'budgeted memory request step')
             raise
 
     def close(self) -> None:

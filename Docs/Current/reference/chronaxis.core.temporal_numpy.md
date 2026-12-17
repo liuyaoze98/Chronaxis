@@ -68,7 +68,7 @@ TickColumns(times, states, quality, points, point_quality, diagnostic, actual, o
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('times', 'states', 'quality', 'points', 'point_quality', 'diagnostic', 'actual', 'observation_end', 'terminal', 'actual_unknown', 'combined')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/core/temporal_numpy.py:28`](../../../src/chronaxis/core/temporal_numpy.py#L28)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:28`](../../../src/chronaxis/core/temporal_numpy.py#L28)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-TickColumns-__init__"></a>
 ### `TickColumns.__init__`
@@ -102,7 +102,7 @@ None。
 
 无；结构检查在require中进行。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:38`](../../../src/chronaxis/core/temporal_numpy.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:38`](../../../src/chronaxis/core/temporal_numpy.py#L38)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-TickColumns-from_ticks"></a>
 ### `TickColumns.from_ticks`
@@ -129,7 +129,7 @@ TickColumns。
 
 分配错误。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:55`](../../../src/chronaxis/core/temporal_numpy.py#L55)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:55`](../../../src/chronaxis/core/temporal_numpy.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-TickColumns-__len__"></a>
 ### `TickColumns.__len__`
@@ -155,7 +155,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:68`](../../../src/chronaxis/core/temporal_numpy.py#L68)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:68`](../../../src/chronaxis/core/temporal_numpy.py#L68)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-TickColumns-to_ticks"></a>
 ### `TickColumns.to_ticks`
@@ -181,7 +181,7 @@ tuple[ConditionTick, ...]；每个对象照常经过ConditionTick自身的构造
 
 列内容不合ConditionTick约定时的TypeError或ValueError；原因位超出已知组合时IndexError。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:72`](../../../src/chronaxis/core/temporal_numpy.py#L72)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:72`](../../../src/chronaxis/core/temporal_numpy.py#L72)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-TickColumns-require"></a>
 ### `TickColumns.require`
@@ -209,7 +209,7 @@ None。
 
 TypeError为列的类型或形状不符；ValueError为状态与原因矛盾、时间重复回退、超出检测域、终点标志与域终点不符或终点之后继续输入。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:89`](../../../src/chronaxis/core/temporal_numpy.py#L89)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:89`](../../../src/chronaxis/core/temporal_numpy.py#L89)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector"></a>
 ## `NumpyTemporalDetector`
@@ -228,7 +228,7 @@ NumpyTemporalDetector(rule, start_ns, end_ns, source_refs=(), *, record_clock=Fa
 ```
 
 
-源码：[`src/chronaxis/core/temporal_numpy.py:124`](../../../src/chronaxis/core/temporal_numpy.py#L124)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:124`](../../../src/chronaxis/core/temporal_numpy.py#L124)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-__init__"></a>
 ### `NumpyTemporalDetector.__init__`
@@ -257,7 +257,7 @@ None，没有共享参考实例或全局缓存。
 
 规则/范围/来源结构错误传播。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:135`](../../../src/chronaxis/core/temporal_numpy.py#L135)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:135`](../../../src/chronaxis/core/temporal_numpy.py#L135)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-next_deadline_ns"></a>
 ### `NumpyTemporalDetector.next_deadline_ns`
@@ -285,7 +285,7 @@ NumpyTemporalDetector.next_deadline_ns
 
 无主动异常。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:161`](../../../src/chronaxis/core/temporal_numpy.py#L161)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:161`](../../../src/chronaxis/core/temporal_numpy.py#L161)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-_duration"></a>
 ### `NumpyTemporalDetector._duration`
@@ -317,7 +317,7 @@ MemoryError: 数组分配失败；不会丢弃输入继续计算。
 
 会话终点不创建新区间；达到门槛的已结束区间输出事件，未结束区间只保存状态。输入会话跨度已证明可表示，数组时长及域内确认时间安全。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:177`](../../../src/chronaxis/core/temporal_numpy.py#L177)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:177`](../../../src/chronaxis/core/temporal_numpy.py#L177)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-_edges"></a>
 ### `NumpyTemporalDetector._edges`
@@ -349,7 +349,7 @@ MemoryError: 数组分配失败。
 
 纯计时器及观测结束不产生边沿；UNKNOWN不能当作FALSE。emit_initial仅允许首次已知TRUE的实际更新产生初始化点。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:298`](../../../src/chronaxis/core/temporal_numpy.py#L298)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:298`](../../../src/chronaxis/core/temporal_numpy.py#L298)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-push"></a>
 ### `NumpyTemporalDetector.push`
@@ -377,9 +377,9 @@ ValueError为finish后/回退/边界；布局模型错误传播。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：检测器已finish。
+- `ValueError`：`The detector has finished`
 
-源码：[`src/chronaxis/core/temporal_numpy.py:357`](../../../src/chronaxis/core/temporal_numpy.py#L357)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:357`](../../../src/chronaxis/core/temporal_numpy.py#L357)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-push_columns"></a>
 ### `NumpyTemporalDetector.push_columns`
@@ -404,7 +404,7 @@ NumpyTemporalDetector.push_columns(columns)
 
 TypeError为列的类型不符或检测器按记录周期推进；ValueError为finish后、时间回退、边界或状态与原因矛盾；事件模型错误传播。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:379`](../../../src/chronaxis/core/temporal_numpy.py#L379)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:379`](../../../src/chronaxis/core/temporal_numpy.py#L379)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-_advance"></a>
 ### `NumpyTemporalDetector._advance`
@@ -430,7 +430,7 @@ NumpyTemporalDetector._advance(columns, advances)
 
 事件模型或分配错误。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:396`](../../../src/chronaxis/core/temporal_numpy.py#L396)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:396`](../../../src/chronaxis/core/temporal_numpy.py#L396)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-drain_events"></a>
 ### `NumpyTemporalDetector.drain_events`
@@ -460,7 +460,7 @@ MemoryError为tuple构造失败；失败时输出列表保持原内容。
 
 成功只清空events，候选/确认/诊断/前态/抑制及生命周期均不变。
 
-源码：[`src/chronaxis/core/temporal_numpy.py:420`](../../../src/chronaxis/core/temporal_numpy.py#L420)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:420`](../../../src/chronaxis/core/temporal_numpy.py#L420)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTemporalDetector-finish"></a>
 ### `NumpyTemporalDetector.finish`
@@ -488,9 +488,9 @@ ValueError为缺terminal或重复finish。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：finish需真正terminal且不能重复。
+- `ValueError`：`finish needs a real terminal and cannot be repeated`
 
-源码：[`src/chronaxis/core/temporal_numpy.py:433`](../../../src/chronaxis/core/temporal_numpy.py#L433)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:433`](../../../src/chronaxis/core/temporal_numpy.py#L433)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-detect_numpy"></a>
 ## `detect_numpy`
@@ -519,6 +519,6 @@ TypeError/ValueError为配置/批大小/模型，检测错误传播。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：detect需timeline及正int batch_rows。
+- `TypeError`：`detect needs a timeline and a positive int batch_rows`
 
-源码：[`src/chronaxis/core/temporal_numpy.py:450`](../../../src/chronaxis/core/temporal_numpy.py#L450)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/temporal_numpy.py:450`](../../../src/chronaxis/core/temporal_numpy.py#L450)（行号对应 Chronaxis 0.5.0 源码）。

@@ -315,7 +315,7 @@ class ColumnRuleTests(unittest.TestCase):
         for rule_id, expected_ticks in old['ticks'].items():
             self.assertEqual(len(new['ticks'][rule_id]), len(expected_ticks), '条件点个数不同：' + rule_id)
             for tick, expected in zip(new['ticks'][rule_id], expected_ticks):
-                self.assertEqual(tick, expected, rule_id + '的条件点不同，各项依次为' + '、'.join(FIELDS))
+                self.assertEqual(tick, expected, rule_id + '的条件点不同，各项依次为' + ', '.join(FIELDS))
         self.assertTrue(old['ticks'] or old['calls'] or not old['events'])
         # 逐点对象收到的调用：内容与先后都要相同。
         self.assertEqual(len(new['calls']), len(old['calls']), '逐点对象收到的调用次数不同')
@@ -500,7 +500,7 @@ class ColumnRuleTests(unittest.TestCase):
                     self.run_plan(raw, columns=columns)
                 texts.append(str(caught.exception))
             self.assertEqual(texts[0], texts[1])
-            self.assertIn('同信号同时间冲突', texts[0])
+            self.assertIn('Same signal, same time, different values', texts[0])
             self.compare(self.config([self.source(frames)], duration_rule('current > 5'), backend=backend,
                                      policy='last_by_sequence'))
 

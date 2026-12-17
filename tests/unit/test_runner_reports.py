@@ -144,9 +144,9 @@ class RunnerReportTests(unittest.TestCase):
                 for key in ('legacy_profiles', 'legacy_sum'):
                     self.assertEqual(validation.capability_status[key], 'unavailable')
                 # 已有来源/单位未验警告和预算声明必须保留，不把ready当实测证明。
-                self.assertTrue(any('请求domain不证明实际观测范围' in warning for warning in validation.warnings))
-                self.assertTrue(any('c：单位关系unverified' in warning for warning in validation.warnings))
-                self.assertTrue(any('实际RAM峰值' in warning for warning in validation.warnings))
+                self.assertTrue(any('the requested domain does not prove the real data range' in warning for warning in validation.warnings))
+                self.assertTrue(any('c: unit relation unverified' in warning for warning in validation.warnings))
+                self.assertTrue(any('peak RAM' in warning for warning in validation.warnings))
                 self.assertFalse(any('完整AnalysisRunner及输入历史预算尚未接线' in warning for warning in validation.warnings))
                 if kind == 'csv':
                     self.assertTrue(any('metadata_status=declared' in warning for warning in validation.warnings))

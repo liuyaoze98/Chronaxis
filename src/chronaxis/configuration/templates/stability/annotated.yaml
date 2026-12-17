@@ -1,39 +1,39 @@
 %YAML 1.2
 ---
-config_version: 4                         # 声明分析文件采用的字段结构版本；新分析填写整数4
-dataset:                                  # 设置本次分析名称及可选的对象、会话和时间范围
-  name: stability_example                 # 命名本次分析数据集；名称写入结果身份字段
-sources:                                  # 列出输入来源；每项规定数据位置、格式和时间解释方式
-  - path: data/stability.asc              # 指定单个输入文件；相对路径从本配置文件所在目录计算
-    dbc_by_channel:                       # 为每个CAN通道指定解码用DBC文件；键是通道编号的字符串
-      '1': data/teaching.dbc              # 为这个通道指定DBC文件；路径相对当前配置文件，通道键须为字符串
-signals:                                  # 把输入字段定义为有名称、类型、单位和有效期的分析信号
-  - name: temperature                     # 给分析信号取名称；后续表达式和计算通过此名称引用它
-    field:                                # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
-      frame_id: '0x205'                   # 选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
-      signal: Temperature                 # 填写DBC中的信号名称，大小写须一致
-rules:                                    # 列出识别活动或瞬间变化的规则；每项产生有独立ID的事件
-  - name: hysteresis_alarm                # 为规则取唯一名称；窗口rule和计算scope通过此名选择它的事件
-    rule_type: hysteresis                 # 选择活动或变化识别算法；本例分别用进入和退出条件判断活动，避免一个阈值附近反复切换
-    enter_condition: temperature >= 80    # 设置进入活动的条件；与退出条件分别判断
-    exit_condition: temperature <= 75     # 设置退出活动的条件；按恢复要求填写
-  - name: debounced_alarm                 # 为规则取唯一名称；窗口rule和计算scope通过此名选择它的事件
-    rule_type: debounce                   # 选择活动或变化识别算法；本例进入和退出条件各需保持指定时长才确认状态变化
-    condition: temperature >= 80          # 填写由已定义信号组成的真假条件；按要检测的业务情况设置
-    enter_delay: 1s                       # 设置进入条件需连续成立的等待时间；0s表示不额外等待
-    exit_delay: 1s                        # 设置退出条件需连续成立的等待时间；0s表示不额外等待
-calculations:                             # 列出希望获得的统计或积分结果，每项独立选择范围和算法
-  - name: hysteresis_alarm_average        # 为这项计算结果取唯一名称；结果表用它区分计算项
-    scope:                                # 选择计算范围；session整段会话，{rule: 名称}逐事件，{window: 名称}逐片段
-      rule: hysteresis_alarm              # 按指定规则的每次事件分别计算；填写前面rules中的name
-    operation: time_weighted_mean         # 选择计算方法；本例按有效值持续时长加权求平均
-    expr: temperature                     # 指定参与计算的数值或信号表达式；引用前面已定义的信号
-    unit: degC                            # 以摄氏度报告报警期间的平均温度，与上面的温度阈值一致
-  - name: debounced_alarm_average         # 为这项计算结果取唯一名称；结果表用它区分计算项
-    scope:                                # 选择计算范围；session整段会话，{rule: 名称}逐事件，{window: 名称}逐片段
-      rule: debounced_alarm               # 按指定规则的每次事件分别计算；填写前面rules中的name
-    operation: time_weighted_mean         # 选择计算方法；本例按有效值持续时长加权求平均
-    expr: temperature                     # 指定参与计算的数值或信号表达式；引用前面已定义的信号
-    unit: degC                            # 以摄氏度报告报警期间的平均温度，与上面的温度阈值一致
-execution:                                # 设置本次分析的并行处理方式
-  process_count: 4                        # 最多4个文件工作进程；实际并行数不超过输入文件数
+config_version: 4                         # Field structure version of the analysis file; write the integer 4 for a new analysis
+dataset:                                  # Analysis name, plus optional entity, session and time range
+  name: stability_example                 # Name of this analysis dataset; it goes into the result identity fields
+sources:                                  # Input sources; each gives the data location, format and how times are read
+  - path: data/stability.asc              # One input file; a relative path starts from this config file's folder
+    dbc_by_channel:                       # DBC file used to decode each CAN channel; the key is the channel number as a string
+      '1': data/teaching.dbc              # DBC file for this channel; the path is relative to this config file, and the channel key must be a string
+signals:                                  # Turns input fields into signals with a name, type, unit and expire time
+  - name: temperature                     # Signal name; expressions and calculations below use this name
+    field:                                # Raw field in the source: the column header for CSV; channel, frame ID and DBC signal name for CAN
+      frame_id: '0x205'                   # Frame ID that carries the signal, from the DBC; an integer or a hex/decimal string
+      signal: Temperature                 # Signal name in the DBC, with the same upper and lower case
+rules:                                    # Rules that find activities or instant changes; each one produces events with their own IDs
+  - name: hysteresis_alarm                # Unique rule name; a window's rule and a calculation's scope use it to pick its events
+    rule_type: hysteresis                 # How activities or changes are found; here separate enter and exit conditions stop it from switching back and forth around one threshold
+    enter_condition: temperature >= 80    # Condition to enter the activity; checked separately from the exit condition
+    exit_condition: temperature <= 75     # Condition to exit the activity; set it for what counts as recovered
+  - name: debounced_alarm                 # Unique rule name; a window's rule and a calculation's scope use it to pick its events
+    rule_type: debounce                   # How activities or changes are found; here the enter and exit conditions must each hold for a set time before a change is confirmed
+    condition: temperature >= 80          # True/false condition made of signals defined above; set it for the situation you want to detect
+    enter_delay: 1s                       # How long the enter condition must hold before entering; 0s means no extra wait
+    exit_delay: 1s                        # How long the exit condition must hold before exiting; 0s means no extra wait
+calculations:                             # Statistics or integrals you want; each item chooses its own scope and method
+  - name: hysteresis_alarm_average        # Unique name of this calculation; the result tables use it to tell calculations apart
+    scope:                                # Calculation scope: session for the whole session, {rule: NAME} per event, {window: NAME} per window
+      rule: hysteresis_alarm              # Calculate once per event of this rule; write a name from rules above
+    operation: time_weighted_mean         # Calculation method; here the average is weighted by how long each valid value lasts
+    expr: temperature                     # Value or signal expression to calculate; uses signals defined above
+    unit: degC                            # Reports the average temperature during the alarm in degrees Celsius, the same unit as the thresholds above
+  - name: debounced_alarm_average         # Unique name of this calculation; the result tables use it to tell calculations apart
+    scope:                                # Calculation scope: session for the whole session, {rule: NAME} per event, {window: NAME} per window
+      rule: debounced_alarm               # Calculate once per event of this rule; write a name from rules above
+    operation: time_weighted_mean         # Calculation method; here the average is weighted by how long each valid value lasts
+    expr: temperature                     # Value or signal expression to calculate; uses signals defined above
+    unit: degC                            # Reports the average temperature during the alarm in degrees Celsius, the same unit as the thresholds above
+execution:                                # How this analysis runs in parallel
+  process_count: 4                        # Up to 4 worker processes for files; never more than the number of input files

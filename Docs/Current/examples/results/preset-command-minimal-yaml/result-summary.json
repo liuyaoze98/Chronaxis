@@ -33,8 +33,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "preset_example",
       "entity_id": "preset_example",
@@ -42,20 +42,20 @@
     }
   },
   "result_messages": [
-    "demo_preset_request：已找到满足要求的事件（1个）",
-    "demo_preset_response：已找到满足要求的事件（1个）"
+    "demo_preset_request: events found (1)",
+    "demo_preset_response: events found (1)"
   ],
   "files": [
     {
-      "path": "事件结果.csv",
-      "bytes": 183,
-      "sha256": "f5f6c1962837d9ae2d1963c397c782b330aa192a4b977e3221c031bdbf81c972",
+      "path": "event_results.csv",
+      "bytes": 138,
+      "sha256": "4b0d59a54cd9e34a685c42f2dd869f99770eb5fd7db0c58c2d0d8fb5c9dad42e",
       "rows": 2
     },
     {
-      "path": "配对结果.csv",
-      "bytes": 143,
-      "sha256": "5cf3cd596c62eaa4a622a6efc166c7574cdd5b231f0943f6144d57615c5af911",
+      "path": "pair_results.csv",
+      "bytes": 131,
+      "sha256": "5dc0b7c045682383c8fc391ba439619a0d4190233586248873428375a19f7a6f",
       "rows": 1
     }
   ]

@@ -30,7 +30,7 @@ class HostedSampleReduction:
             self._host=HostedReduction(descriptor,backend,budget)
         except BaseException as error:
             self._host=getattr(error,'extension_cleanup_owner',self._host)
-            _cleanup_owner(self,error,'hosted_sample_cleanup_owner','宿主样本归约')
+            _cleanup_owner(self,error,'hosted_sample_cleanup_owner','host sample reduction')
             raise
 
     def push(self,series):

@@ -174,7 +174,7 @@ class ASCOfficialTimeTests(unittest.TestCase):
         """计时行之后再改date或在无日期记录后出现块日期都报错。参数: 无。返回: None。异常: 断言失败。"""
         with self.assertRaises(CANTextError):
             self.read(f'base hex timestamps absolute\n0.0 Start of measurement\ndate Fri Oct 23 02:05:40 pm 2026\n0.5 {FRAME}\n')
-        with self.assertRaisesRegex(CANTextError, '无日期的记录之后'):
+        with self.assertRaisesRegex(CANTextError, 'after records without a date'):
             self.read(f'base hex timestamps absolute\n0.5 {FRAME}\nBegin Triggerblock Fri Oct 23 02:05:40 pm 2026\n1.0 {FRAME}\n')
 
     def test_spec_rejects_invalid_time_options(self):

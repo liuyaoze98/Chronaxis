@@ -25,7 +25,7 @@ execution:          # 设置本次分析的运行方式
 
 ## 完整最小例与执行扩展
 
-[calculation-minimal.yaml](examples/calculation-minimal.yaml)读取随册的一个 ASC 文件，并用 teaching.dbc 解码功率，得到30J。配置保留基础上限 `process_count: 4`；本例是单 ASC 文件且使用默认 `file_merge: concatenate`，读取和分析都在当前进程内完成，不创建文件工作进程。这一说明仅针对本例的输入和文件组织方式。
+[calculation-minimal.yaml](examples/calculation-minimal.yaml)读取随册的一个 ASC 文件，并用 teaching.dbc 解码功率，得到30J。配置保留基础上限 `process_count: 4`；本例是单 ASC 文件（单个文件不写`file_merge`时直接按先后读），读取和分析都在当前进程内完成，不创建文件工作进程。这一说明仅针对本例的输入和文件组织方式。
 
 [execution-diagnostics.yaml](examples/execution-diagnostics.yaml)使用相同 ASC／DBC，改为reference计算、每批1个样本、结果缓冲1行，并开启输入追溯；数值仍为30J，同时可读取input_trace。小批次用于观察分批行为，不是大文件性能推荐值。
 
@@ -88,7 +88,7 @@ execution本身可以省略。填写时使用根级映射，例如`execution: {b
 
 例如[最小积分配置](examples/calculation-minimal.yaml)的`explain.selected_backend`为`reference`。给原`calculations`的energy项增加`condition: power > 0`，仍选择`reference`。另复制原配置，把该计算项替换为`name: average_power`、`operation: sample_mean`、`expr: power`，则选择`numpy`，结果单位由功率信号推导为W；如果保留了另行填写的积分结果单位J，须删除该`unit`或改成W。使用`python -m chronaxis explain 配置路径 --format json`查看选择和原因。这里选择的是普通运行器的数值后端，不会自动改用独立fast入口。
 
-积分符合一定条件时，程序还会自动把一部分积分工作交给文件工作进程并行完成：按文件顺序接续（`concatenate`）时计算文件内的积分面积，按时间归并（`time_order`）时把各文件同一时刻的报文整理成组。这项优化由程序自行判断，不需要也不能手动开关，积分的含义不变；条件见本页末尾的[附录：并行积分路径何时生效](#integral-path-conditions)，排查性能时再阅读。
+积分符合一定条件时，程序还会自动把一部分积分工作交给文件工作进程并行完成：按先后读（`strict_validation`、`move_to_follow`，或不写`file_merge`时按先后读的情况）时计算文件内的积分面积，按时间排（`merge_by_time`）时把各文件同一时刻的报文整理成组。这项优化由程序自行判断，不需要也不能手动开关，积分的含义不变；条件见本页末尾的[附录：并行积分路径何时生效](#integral-path-conditions)，排查性能时再阅读。
 
 两种实际计算实现遵守相同的单位、有效期和缺失数据规则。更换backend不应把4000J变成另一种业务含义；但不能因此承诺所有任务的速度相同，或者numpy一定更快。
 
@@ -254,10 +254,10 @@ metadata:               # 保存说明性信息；字段不会自动校准数据
 
 符合上述条件的任务，若只有一个 ASC／BLF 来源、至少两个文件，还会自动把一部分工作交给文件工作进程，无需再加开关：
 
-- 按文件顺序接续（`file_merge: concatenate`，或`auto`选中它）且`process_count`大于`1`：工作进程读取、解码、求表达式并计算文件内的积分面积；主进程处理文件交界，并按原始顺序累计面积。
-- 按时间归并（`file_merge: time_order`，或`auto`选中它；`process_count`为`1`也适用）：工作进程读取、解码，并把本文件同一时刻的目标报文整理成一组；主进程等全部文件读完后，按时间和文件顺序合并各文件的组，再按与原路径相同的规则求值和累计。
+- 按先后读（`file_merge: strict_validation`、`move_to_follow`，或不写时按先后读）且`process_count`大于`1`：工作进程读取、解码、求表达式并计算文件内的积分面积；主进程处理文件交界，并按原始顺序累计面积。
+- 按时间排（`file_merge: merge_by_time`，或不写时按时间排；`process_count`为`1`也适用）：工作进程读取、解码，并把本文件同一时刻的目标报文整理成一组；主进程等全部文件读完后，按时间和文件顺序合并各文件的组，再按与原路径相同的规则求值和累计。
 
-两种方式都要求`auto`，不带查表声明，也未请求积分以外的计算或导出（走直接导出的原帧导出除外）；结果与原路径相同。原始报文 CSV、单文件，以及`concatenate`下进程上限为`1`的任务继续使用原路径。
+两种方式都要求`auto`，不带查表声明，也未请求积分以外的计算或导出（走直接导出的原帧导出除外）；结果与原路径相同。原始报文 CSV、单文件，以及按先后读且进程上限为`1`的任务继续使用原路径。
 
 这条并行积分路径会在读取首帧前核对预算，不合适时沿用原来的读取和计算方式。原路径也放不下，或读取开始后发生预算、数据或进程错误时，仍停止并报告；不会重扫数据来换一种算法。文件工作进程共用当前内存预算，不能按进程数分别重复分配。
 

@@ -69,7 +69,7 @@ from ..core.models import Interval
 from ..core.validation import require_identifier
 from ..legacy.records import MAX_WIRE_BYTES, encode_packet, decode_packet
 from ..timebase.conversion import INT64_MAX, require_int64_ns
-from .budget import ResourceBudget
+from .budget import ResourceBudget, _close_file_handle
 from .errors import ResultClosedError, ResultFormatError
 from .spool import _cleanup_owner, _reserve_owned_ram, _release_owned_ram
 ```
@@ -101,7 +101,7 @@ _integer(value, name, maximum=INT64_MAX)
 
 TypeError/ValueError为类型或范围错误；不截断、不转换。
 
-源码：[`src/chronaxis/results/raw_exports.py:40`](../../../src/chronaxis/results/raw_exports.py#L40)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:40`](../../../src/chronaxis/results/raw_exports.py#L40)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_text"></a>
 ## `_text`
@@ -128,7 +128,7 @@ _text(value, name, *, identifier=False)
 
 TypeError/ValueError为非原生str、空白、控制字符、过长或名称非法。
 
-源码：[`src/chronaxis/results/raw_exports.py:53`](../../../src/chronaxis/results/raw_exports.py#L53)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:53`](../../../src/chronaxis/results/raw_exports.py#L53)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_interval"></a>
 ## `_interval`
@@ -154,7 +154,7 @@ _interval(value, name)
 
 TypeError/ValueError/OverflowError为类型、顺序或整数范围非法。
 
-源码：[`src/chronaxis/results/raw_exports.py:68`](../../../src/chronaxis/results/raw_exports.py#L68)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:68`](../../../src/chronaxis/results/raw_exports.py#L68)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_packet"></a>
 ## `_packet`
@@ -179,7 +179,7 @@ _packet(record)
 
 内部模型属性错误传播；调用者另核整包64KiB上限。
 
-源码：[`src/chronaxis/results/raw_exports.py:86`](../../../src/chronaxis/results/raw_exports.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:86`](../../../src/chronaxis/results/raw_exports.py#L86)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportRecord"></a>
 ## `RawExportRecord`
@@ -208,7 +208,7 @@ class RawExportRecord
 |`status`|str|是|无|`exported`表示已生成报文文件；`empty_range`表示选定时间范围为空；`no_observation`表示没有能支持该范围的来源观测。后两者不能当成成功导出了一个非空日志。|
 |`device_label`|str|是|无|本条产生设备标签，与store严格一致。|
 
-源码：[`src/chronaxis/results/raw_exports.py:100`](../../../src/chronaxis/results/raw_exports.py#L100)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:100`](../../../src/chronaxis/results/raw_exports.py#L100)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportRecord-__post_init__"></a>
 ### `RawExportRecord.__post_init__`
@@ -236,9 +236,9 @@ TypeError/ValueError/OverflowError为非法事实；不打开、stat或创建文
 
 本函数直接报告的具体错误：
 
-- `ValueError`：原始导出状态非法。- `ValueError`：原始导出索引行超过64KiB。- `ValueError`：raw_export.actual必须落在原requested内。- `ValueError`：exported需正长实际范围。- `ValueError`：原始导出文件名必须对应当前连续索引。- `ValueError`：原始导出SHA需64位十六进制。- `ValueError`：无观测/零范围必须保原actual且不得带文件、SHA或帧字节数。
+- `ValueError`：`Invalid raw export status` - `ValueError`：`A raw export index line is longer than 64 KiB` - `ValueError`：`raw_export.actual must be inside requested` - `ValueError`：`exported needs a positive actual range` - `ValueError`：`The raw export file name must match the current index` - `ValueError`：`The raw export SHA must be 64 hex digits` - `ValueError`：`No data or a zero range must keep actual and cannot have a file, SHA or frame byte count`
 
-源码：[`src/chronaxis/results/raw_exports.py:117`](../../../src/chronaxis/results/raw_exports.py#L117)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:117`](../../../src/chronaxis/results/raw_exports.py#L117)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_decode"></a>
 ## `_decode`
@@ -265,9 +265,9 @@ ResultFormatError保留底层结构/类型/时间校验原因；取消原样传�
 
 本函数直接报告的具体错误：
 
-- `ValueError`：原始导出索引字段缺失或多余。- `ValueError`：索引范围必须精确含start_ns/end_ns。- `TypeError`：索引范围端点必须为原生int。
+- `ValueError`：`Raw export index fields are missing or extra` - `ValueError`：`The index range must contain exactly start_ns and end_ns` - `TypeError`：`Index range end points must be int`
 
-源码：[`src/chronaxis/results/raw_exports.py:151`](../../../src/chronaxis/results/raw_exports.py#L151)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:151`](../../../src/chronaxis/results/raw_exports.py#L151)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_write_all"></a>
 ## `_write_all`
@@ -295,9 +295,9 @@ _write_all(handle, payload)
 
 本函数直接报告的具体错误：
 
-- `OSError`：原始导出文件写入未正确推进。
+- `OSError`：`The raw export file write made no progress`
 
-源码：[`src/chronaxis/results/raw_exports.py:175`](../../../src/chronaxis/results/raw_exports.py#L175)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:175`](../../../src/chronaxis/results/raw_exports.py#L175)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore"></a>
 ## `RawExportStore`
@@ -317,7 +317,7 @@ RawExportStore(budget, work_dir, source, session_id, device_label='pending')
 |---|---|---|---|---|
 |`format`|str|类成员，不作为构造参数填写|'blf'|原始导出格式，由现有导出合同确定；决定文件编码，不表示分析结果表格式。|
 
-源码：[`src/chronaxis/results/raw_exports.py:189`](../../../src/chronaxis/results/raw_exports.py#L189)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:189`](../../../src/chronaxis/results/raw_exports.py#L189)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-__init__"></a>
 ### `RawExportStore.__init__`
@@ -348,9 +348,9 @@ building仓。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：原始导出仓需ResourceBudget及显式新目录。- `ValueError`：原始导出工作路径超过有界能力。
+- `TypeError`：`The raw export store needs a ResourceBudget and an explicit new folder` - `ValueError`：`The raw export work path is too long`
 
-源码：[`src/chronaxis/results/raw_exports.py:198`](../../../src/chronaxis/results/raw_exports.py#L198)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:198`](../../../src/chronaxis/results/raw_exports.py#L198)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-closed"></a>
 ### `RawExportStore.closed`
@@ -378,7 +378,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无，FD或费用未清不为True。
 
-源码：[`src/chronaxis/results/raw_exports.py:238`](../../../src/chronaxis/results/raw_exports.py#L238)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:238`](../../../src/chronaxis/results/raw_exports.py#L238)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-spool_bytes"></a>
 ### `RawExportStore.spool_bytes`
@@ -406,7 +406,7 @@ int。
 
 无，不含BLF或发布副本。
 
-源码：[`src/chronaxis/results/raw_exports.py:243`](../../../src/chronaxis/results/raw_exports.py#L243)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:243`](../../../src/chronaxis/results/raw_exports.py#L243)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-_require"></a>
 ### `RawExportStore._require`
@@ -433,9 +433,9 @@ ResultClosedError/RuntimeError。
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：原始导出仓已关闭或正在清理。
+- `ResultClosedError`：`The raw export store is closed or being cleaned up`
 
-源码：[`src/chronaxis/results/raw_exports.py:247`](../../../src/chronaxis/results/raw_exports.py#L247)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:247`](../../../src/chronaxis/results/raw_exports.py#L247)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-_fail"></a>
 ### `RawExportStore._fail`
@@ -460,7 +460,7 @@ RawExportStore._fail(exc)
 
 清理错误不替代原exc。
 
-源码：[`src/chronaxis/results/raw_exports.py:257`](../../../src/chronaxis/results/raw_exports.py#L257)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:257`](../../../src/chronaxis/results/raw_exports.py#L257)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-next_path"></a>
 ### `RawExportStore.next_path`
@@ -486,7 +486,7 @@ RawExportStore.next_path()
 
 状态错误或索引超过12位能力；原writer由调用方独立持有和关闭。
 
-源码：[`src/chronaxis/results/raw_exports.py:266`](../../../src/chronaxis/results/raw_exports.py#L266)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:266`](../../../src/chronaxis/results/raw_exports.py#L266)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-_relation"></a>
 ### `RawExportStore._relation`
@@ -514,9 +514,9 @@ TypeError/ValueError。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：原始导出仓仅接受RawExportRecord。- `ValueError`：原始导出记录索引/来源/会话/设备不属于本仓。
+- `TypeError`：`The raw export store only accepts RawExportRecord` - `ValueError`：`The raw export record index, source, session or device does not belong to this store`
 
-源码：[`src/chronaxis/results/raw_exports.py:276`](../../../src/chronaxis/results/raw_exports.py#L276)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:276`](../../../src/chronaxis/results/raw_exports.py#L276)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-_close_fd"></a>
 ### `RawExportStore._close_fd`
@@ -541,7 +541,7 @@ RawExportStore._close_fd(slot)
 
 原close/取消，持续失败可重试。
 
-源码：[`src/chronaxis/results/raw_exports.py:287`](../../../src/chronaxis/results/raw_exports.py#L287)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:287`](../../../src/chronaxis/results/raw_exports.py#L287)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-_file"></a>
 ### `RawExportStore._file`
@@ -569,9 +569,9 @@ RawExportStore._file(record, destination=None)
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：原始导出仓有未完成文件资源待清理。
+- `ResultClosedError`：`The raw export store has unfinished file resources to clean up`
 
-源码：[`src/chronaxis/results/raw_exports.py:300`](../../../src/chronaxis/results/raw_exports.py#L300)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:300`](../../../src/chronaxis/results/raw_exports.py#L300)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-_check_copy"></a>
 ### `RawExportStore._check_copy`
@@ -600,9 +600,9 @@ RawExportStore._check_copy(path, expected_bytes, expected_sha)
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：发布文件回读需空输入槽和已预约IO空间。- `ResultFormatError`：发布文件字节数或SHA与封口事实不符。- `ResultFormatError`：发布文件字节数超过封口事实。
+- `ResultClosedError`：`Reading back a published file needs a free input slot and reserved IO space` - `ResultFormatError`：`A published file byte count or SHA differs from when it was sealed` - `ResultFormatError`：`A published file has more bytes than when it was sealed`
 
-源码：[`src/chronaxis/results/raw_exports.py:345`](../../../src/chronaxis/results/raw_exports.py#L345)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:345`](../../../src/chronaxis/results/raw_exports.py#L345)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-append"></a>
 ### `RawExportStore.append`
@@ -627,7 +627,7 @@ RawExportStore.append(record)
 
 原归属/预算/文件/编码/取消；开始后的失败poison，原BLF费用不重复预约。
 
-源码：[`src/chronaxis/results/raw_exports.py:368`](../../../src/chronaxis/results/raw_exports.py#L368)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:368`](../../../src/chronaxis/results/raw_exports.py#L368)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-seal"></a>
 ### `RawExportStore.seal`
@@ -653,7 +653,7 @@ RawExportStore.seal()
 
 原flush/close/取消，失败不能冒充sealed。
 
-源码：[`src/chronaxis/results/raw_exports.py:398`](../../../src/chronaxis/results/raw_exports.py#L398)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:398`](../../../src/chronaxis/results/raw_exports.py#L398)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-iter_records"></a>
 ### `RawExportStore.iter_records`
@@ -681,9 +681,9 @@ RawExportStore.iter_records()
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：原始导出仓有未返回reader待清理。
+- `ResultClosedError`：`The raw export store has a reader to clean up`
 
-源码：[`src/chronaxis/results/raw_exports.py:412`](../../../src/chronaxis/results/raw_exports.py#L412)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:412`](../../../src/chronaxis/results/raw_exports.py#L412)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-copy_to"></a>
 ### `RawExportStore.copy_to`
@@ -708,7 +708,7 @@ RawExportStore.copy_to(destination)
 
 原路径/预算/IO/取消或完整性错误；输出失败保本次FD责任及部分文件，不覆盖已有工件或关闭sealed输入；入口先恢复上次复制，持续关闭失败时不得覆盖旧槽或创建下个目标。
 
-源码：[`src/chronaxis/results/raw_exports.py:428`](../../../src/chronaxis/results/raw_exports.py#L428)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:428`](../../../src/chronaxis/results/raw_exports.py#L428)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-recover_copy"></a>
 ### `RawExportStore.recover_copy`
@@ -734,7 +734,7 @@ None；copy_to入口会自动调用，调用方也可显式恢复。
 
 原FD/reader/费用关闭错误或状态错误；持续失败保最高store与原槽，不把整个输入仓置关闭中，不覆盖上次复制尚未释放的资源。
 
-源码：[`src/chronaxis/results/raw_exports.py:488`](../../../src/chronaxis/results/raw_exports.py#L488)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:488`](../../../src/chronaxis/results/raw_exports.py#L488)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-_close_copy_resources"></a>
 ### `RawExportStore._close_copy_resources`
@@ -760,7 +760,7 @@ None；不操作固定费、原索引writer或其他独立reader。
 
 首个真实关闭/抵销错误，副错记note；最高store保存未完成实际槽。
 
-源码：[`src/chronaxis/results/raw_exports.py:498`](../../../src/chronaxis/results/raw_exports.py#L498)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:498`](../../../src/chronaxis/results/raw_exports.py#L498)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RawExportStore-close"></a>
 ### `RawExportStore.close`
@@ -786,7 +786,7 @@ None，完成后幂等。
 
 首个真实关闭/抵销错误，副错记note；持续故障保原槽/最高owner，不能从共用的资源用量记录总额倒推或多扣费用。
 
-源码：[`src/chronaxis/results/raw_exports.py:535`](../../../src/chronaxis/results/raw_exports.py#L535)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:535`](../../../src/chronaxis/results/raw_exports.py#L535)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_RawExportReader"></a>
 ## `_RawExportReader`
@@ -800,7 +800,7 @@ _RawExportReader(owner, *, copy=False)
 ```
 
 
-源码：[`src/chronaxis/results/raw_exports.py:588`](../../../src/chronaxis/results/raw_exports.py#L588)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:588`](../../../src/chronaxis/results/raw_exports.py#L588)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_RawExportReader-__init__"></a>
 ### `_RawExportReader.__init__`
@@ -826,7 +826,7 @@ _RawExportReader.__init__(owner, *, copy=False)
 
 原预算/打开/登记/取消；真实父槽始终保未返回self。
 
-源码：[`src/chronaxis/results/raw_exports.py:594`](../../../src/chronaxis/results/raw_exports.py#L594)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:594`](../../../src/chronaxis/results/raw_exports.py#L594)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_RawExportReader-__iter__"></a>
 ### `_RawExportReader.__iter__`
@@ -852,7 +852,7 @@ _RawExportReader.__iter__()
 
 无，不重新开文件。
 
-源码：[`src/chronaxis/results/raw_exports.py:622`](../../../src/chronaxis/results/raw_exports.py#L622)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:622`](../../../src/chronaxis/results/raw_exports.py#L622)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_RawExportReader-__next__"></a>
 ### `_RawExportReader.__next__`
@@ -880,9 +880,9 @@ RawExportRecord。
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：原始导出reader正在清理。- `ResultFormatError`：原始导出索引EOF数量或SHA不匹配。- `ResultFormatError`：原始导出索引行超限或缺完整换行。- `ResultFormatError`：原始导出索引出现额外后缀。- `ResultFormatError`：原始导出索引归属或序号非法。
+- `ResultClosedError`：`The raw export reader is being cleaned up` - `ResultFormatError`：`Raw export index count or SHA does not match at the end of the file` - `ResultFormatError`：`A raw export index line is too long or has no line break` - `ResultFormatError`：`The raw export index has extra content at the end` - `ResultFormatError`：`Invalid raw export index owner or number`
 
-源码：[`src/chronaxis/results/raw_exports.py:626`](../../../src/chronaxis/results/raw_exports.py#L626)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:626`](../../../src/chronaxis/results/raw_exports.py#L626)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_RawExportReader-close"></a>
 ### `_RawExportReader.close`
@@ -908,4 +908,4 @@ _RawExportReader.close()
 
 原close/预算/取消；最高store仍持本实例。
 
-源码：[`src/chronaxis/results/raw_exports.py:667`](../../../src/chronaxis/results/raw_exports.py#L667)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/raw_exports.py:667`](../../../src/chronaxis/results/raw_exports.py#L667)（行号对应 Chronaxis 0.5.0 源码）。

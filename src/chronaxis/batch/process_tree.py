@@ -42,7 +42,7 @@ class ProcessTree:
             self._register_linux(pid, registration, process)
             return
         if os.name != 'nt':
-            raise NotImplementedError('进程树管理需要Windows或Linux 6.9及以上')
+            raise NotImplementedError('Process tree management needs Windows, or Linux 6.9 or later')
         api = ctypes.WinDLL('kernel32', use_last_error=True)
         api.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
         api.CreateJobObjectW.restype = wintypes.HANDLE
@@ -71,7 +71,7 @@ class ProcessTree:
             # 登记成功后只关本次借助的进程句柄，保留作业句柄直到工作池结束。
             self._close_process_handle()
         except BaseException as error:
-            _cleanup_owner(self, error, 'process_tree_cleanup_owner', 'Windows进程树构造')
+            _cleanup_owner(self, error, 'process_tree_cleanup_owner', 'Windows process tree setup')
             raise
 
     def _register_linux(self, pid, registration, process):
@@ -87,29 +87,29 @@ class ProcessTree:
         self._process = process
         try:
             if registration is None or process is None or type(pid) is not int or (pid != process.pid) or (pid <= 0):
-                raise ValueError('Linux进程树只能登记本次启动握手对应的Process')
+                raise ValueError('A Linux process tree can only register the Process of this start handshake')
             registration.close_child()
             expected = b'READY' + registration.token + pid.to_bytes(8, 'big') + pid.to_bytes(8, 'big')
             if registration.receive(process) != expected or pid == os.getpgrp():
-                raise ValueError('工作进程组READY身份不匹配')
+                raise ValueError('The worker process group READY identity does not match')
             # 只打开临时fd；收到打开之后的ACK以前不能向该fd发送组信号。
             self._fd = os.pidfd_open(pid)
             registration.parent.send_bytes(b'PROBE' + registration.token)
             if registration.receive(process) != b'ACK' + registration.token:
-                raise ValueError('工作进程组ACK身份不匹配')
+                raise ValueError('The worker process group ACK identity does not match')
             if os.getpgid(pid) != pid or pid == os.getpgrp():
-                raise ValueError('实际工作进程未建立独立进程组')
+                raise ValueError('The worker process did not create its own process group')
             try:
                 signal.pidfd_send_signal(self._fd, 0, None, 4)
             except OSError as error:
                 if error.errno in (22, 38):
-                    raise NotImplementedError('并行任务需要Linux 6.9及以上的pidfd进程组信号') from error
+                    raise NotImplementedError('Parallel jobs need pidfd process group signals from Linux 6.9 or later') from error
                 raise
             # ACK证明原worker仍活着，实际组身份和内核能力通过后才授予业务执行。
             self._confirmed = True
             registration.parent.send_bytes(b'GO' + registration.token)
         except BaseException as error:
-            _cleanup_owner(self, error, 'process_tree_cleanup_owner', 'Linux进程树登记')
+            _cleanup_owner(self, error, 'process_tree_cleanup_owner', 'Linux process tree registration')
             raise
 
     def _close_linux(self):
@@ -133,7 +133,7 @@ class ProcessTree:
             if process is not None and (not getattr(process, '_closed', False)):
                 process.join(timeout=5)
                 if process.is_alive():
-                    raise TimeoutError('进程树组长尚未退出')
+                    raise TimeoutError('The process tree leader has not exited yet')
             deadline = monotonic() + 5
             while True:
                 try:
@@ -141,7 +141,7 @@ class ProcessTree:
                 except ProcessLookupError:
                     break
                 if monotonic() >= deadline:
-                    raise TimeoutError('进程组尚未全部退出，保留清理责任')
+                    raise TimeoutError('Not all of the process group has exited; it is kept for cleanup')
                 sleep(0.01)
         # 组已不存在；Linux close可能先释放编号再报错，因此只调用一次。
         descriptor = self._fd
@@ -184,5 +184,5 @@ class ProcessTree:
         self._closed = not self._handle and not self._process_handle
         if errors:
             for error in errors[1:]:
-                errors[0].add_note('Windows进程树另有句柄关闭失败: ' + type(error).__name__)
+                errors[0].add_note('Closing another Windows process tree handle failed: ' + type(error).__name__)
             raise errors[0]

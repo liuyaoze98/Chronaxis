@@ -4,7 +4,7 @@ dataset:                                     # 设置本次分析名称及可选
   name: charge_session                       # 命名本次分析数据集；名称写入结果身份字段
 sources:                                     # 列出输入来源；每项规定数据位置、格式和时间解释方式
   - paths: [data/run2.asc, data/run10.asc]   # 同一会话的分卷；列表顺序就是拼接顺序，路径相对本配置
-    file_merge: concatenate                  # 按列表顺序处理；time_order按目标报文时间归并
+    file_merge: strict_validation            # 按列表顺序处理；merge_by_time按目标报文时间归并
     dbc_by_channel:                          # 为每个CAN通道指定解码用DBC文件；键是通道编号的字符串
       '1': data/power.dbc                    # 为这个通道指定DBC文件；路径相对当前配置文件，通道键须为字符串
 signals:                                     # 把输入字段定义为有名称、类型、单位和有效期的分析信号

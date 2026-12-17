@@ -93,7 +93,7 @@ class ASCSourceTests(unittest.TestCase):
         self.assertEqual([r.frame.is_rx for r in records], [True, False, True, False, True, False])
         self.assertEqual(records[0].frame.data, b'\x02\x00')
         # 方向以外的文字仍报原错误，不猜测方向。
-        with self.assertRaisesRegex(CANTextError, 'ASC方向需要Rx或Tx'):
+        with self.assertRaisesRegex(CANTextError, 'The ASC direction must be Rx or Tx'):
             self.read('0 1 218 xx d 1 02\n')
 
     def test_fd_error_keeps_transmit_direction(self):
@@ -109,7 +109,7 @@ class ASCSourceTests(unittest.TestCase):
                             header='date Thu Jan 01 08:00:00 AM 1970\nbase hex timestamps absolute\n',
                             time_reference='epoch', timezone_offset_minutes=480, offset_ns=2)
         self.assertEqual(records[0].time_ns, 3)
-        with self.assertRaisesRegex(ValueError, '时区'):
+        with self.assertRaisesRegex(ValueError, 'time zone'):
             ASCSpec(self.root / 'none.asc', time_reference='epoch')
 
     def test_trigger_blocks_keep_continuity(self):
@@ -133,7 +133,7 @@ class ASCSourceTests(unittest.TestCase):
                             header='base hex timestamps relative\n')
         self.assertEqual([(r.time_ns, r.time_quantized) for r in records], [(0, True), (1, False)])
         # 小于1ns的回退也应拒绝，不能因为舍入成同一坐标就掩盖乱序。
-        with self.assertRaisesRegex(CANTextError, '回退'):
+        with self.assertRaisesRegex(CANTextError, 'backwards'):
             self.read('0.0000000012 1 123 Rx d 0\n0.0000000011 1 123 Rx d 0\n')
 
     def test_invalid_rows_fail_at_physical_line_without_prefix_replay(self):
@@ -167,7 +167,7 @@ class ASCSourceTests(unittest.TestCase):
             self.assertEqual(self.budget.ram_bytes, 0)
         spec = self.fixture('')
         spec.path.write_bytes(b'base hex timestamps absolute\n\xff\n')
-        with self.assertRaisesRegex(CANTextError, '编码') as caught:
+        with self.assertRaisesRegex(CANTextError, 'encoding') as caught:
             list(ASCRead(spec, self.budget))
         self.assertEqual(caught.exception.line_number, 2)
         self.assertEqual(self.budget.ram_bytes, 0)

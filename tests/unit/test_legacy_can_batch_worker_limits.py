@@ -281,7 +281,7 @@ class LegacyBatchWorkerLimitTests(unittest.TestCase):
         with patch.object(batch_worker, 'MAX_WIRE_BYTES', len(expected)):
             self.assertEqual(batch_worker._encode_fresh_packet(packet), expected)
         with patch.object(batch_worker, 'MAX_WIRE_BYTES', len(expected) - 1):
-            with self.assertRaisesRegex(ValueError, '^wire包超过65536字节$'):
+            with self.assertRaisesRegex(ValueError, '^A packet is larger than 65536 bytes$'):
                 batch_worker._encode_fresh_packet(packet)
 
     def test_fresh_encoding_cancellation_clears_own_traceback_references(self):

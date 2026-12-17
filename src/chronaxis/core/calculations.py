@@ -71,7 +71,7 @@ class CalculationDefinition:
         require_identifier(self.calculation_id, 'calculation_id')
         # 版本是计划身份，不从单位文字猜测或修改全局默认。
         if type(self.config_version) is not int or self.config_version != 4:
-            raise ValueError('CalculationDefinition仅支持config_version=4')
+            raise ValueError('CalculationDefinition only supports config_version=4')
         # 未实现算子不能仅声明名就称支持。
         supported = ('integral', 'sample_minimum', 'sample_maximum', 'sample_mean', 'min_time', 'max_time',
                      'time_weighted_mean', 'duration', 'select')
@@ -79,22 +79,22 @@ class CalculationDefinition:
         if self.operation in SAMPLE_QUANTILES:
             quantile_probability(self.operation,self.q)
         elif self.q is not None:
-            raise ValueError('q仅适用于sample_quantile')
+            raise ValueError('q only applies to sample_quantile')
         object.__setattr__(self, 'ddof', moment_ddof(self.operation, self.ddof))
         if self.operation not in supported or not isinstance(self.window, Interval):
             # 只有已接线口径才接受，不开放模糊mean或线性模型。
-            raise ValueError('指标需明确已实现算子及Interval')
+            raise ValueError('A calculation needs a supported operation and an Interval')
         # 部分政策必须显式受支持，不默认猜UNKNOWN处理。
         if self.partial_policy not in ('report', 'strict') or self.scope not in ('session', 'event', 'segment'):
             # 原窗口scope不会随片段合并改变。
-            raise ValueError('未知partial_policy或scope')
+            raise ValueError('Unknown partial_policy or scope')
         # 非空单位文本保留大小写。
         if self.output_unit is not None:
             # 没有静默常量映射或工程方向推断。
             require_text(self.output_unit, 'output_unit')
         # 覆盖门槛仅判断质量，bool不能借整数继承关系进入比例。
         if type(self.minimum_coverage) not in (int, float) or not 0 <= self.minimum_coverage <= 1 or not isfinite(self.minimum_coverage):
-            raise ValueError('minimum_coverage需0—1有限数值')
+            raise ValueError('minimum_coverage must be a finite number from 0 to 1')
 
 
 @dataclass(frozen=True)
@@ -130,26 +130,26 @@ class CalculationSeries:
         # 输入是已明确分析域和冻结列，不排序或补观测。
         if not isinstance(self.observation, Interval) or not isinstance(self.times_ns, tuple) or not self.times_ns:
             # 没有观测也必须明确零域和边界。
-            raise TypeError('CalculationSeries需Interval及非空tuple时间轴')
+            raise TypeError('CalculationSeries needs an Interval and a non-empty tuple time axis')
         # 同长typed输入不能broadcast/truncate。
         if not isinstance(self.values, tuple) or not isinstance(self.actual_value_updates, tuple) or len(self.values) != len(self.times_ns) or len(self.actual_value_updates) != len(self.times_ns):
             # 存储错不降为UNKNOWN。
-            raise ValueError('指标时间/值/actual列必须同长tuple')
+            raise ValueError('Calculation time, value and actual columns must be tuples of the same length')
         # 类型由算子门槛检查，BOOL/ENUM不会隐式形成面积。
         if any(not isinstance(value, ScalarValue) for value in self.values):
             # 无类型对象不能冒充含完整质量的逻辑值。
-            raise TypeError('指标输入需typed ScalarValue')
+            raise TypeError('Calculation inputs must be typed ScalarValue')
         # 整列不隐式把整数提升为float。
         if any(value.dtype is not self.values[0].dtype for value in self.values) or any(type(flag) is not bool for flag in self.actual_value_updates):
             # 原定义dtype与实际更新布尔协议严格一致。
-            raise TypeError('指标dtype需相同且actual需bool')
+            raise TypeError('Calculation dtypes must match and actual must be bool')
         # ENUM行流需同一标签域，不混合不同字典的相同编码。
         if any(value.labels != self.values[0].labels for value in self.values):
-            raise ValueError('指标枚举标签域必须相同')
+            raise ValueError('Calculation enum labels must be the same')
         # 当前连续域首末完整，不猜缺失外部边界。
         if self.times_ns[0] != self.observation.start_ns or self.times_ns[-1] != self.observation.end_ns:
             # 请求范围另裁剪，不修改观测域。
-            raise ValueError('指标轴首末必须完整覆盖声明观测域')
+            raise ValueError('The calculation axis must cover the declared data range from start to end')
         # 静态时间协议逐组校验，不承担数值归约。
         for index, time in enumerate(self.times_ns):
             # 相邻差可由已验证Interval跨度保证安全。
@@ -157,13 +157,13 @@ class CalculationSeries:
             # 同时刻原子组只提交一次，不能按顺序采样两次。
             if index and time <= self.times_ns[index-1]:
                 # 无默默排序或同刻去重。
-                raise ValueError('指标完整时间组必须严格递增')
+                raise ValueError('Complete calculation time groups must be strictly increasing')
         # 条件已知FALSE和未知分别typed保存。
         if self.conditions is not None:
             # 未知选择不能以空数组代替。
             if not isinstance(self.conditions, tuple) or len(self.conditions) != len(self.times_ns) or any(not isinstance(value, ScalarValue) or value.dtype is not D.BOOL for value in self.conditions):
                 # 错结构属于配置错误，不是全FALSE。
-                raise TypeError('条件需同长tuple BOOL ScalarValue')
+                raise TypeError('Conditions must be a tuple of BOOL ScalarValue of the same length')
         # 省略诊断只用原质量元数据，不检测或推算面积。
         if not self.diagnostics:
             # 可决定known逻辑仍需来源质量时由调用者传完整diagnostics。
@@ -171,7 +171,7 @@ class CalculationSeries:
         # 每组原因必须是合法typed组合。
         if not isinstance(self.diagnostics, tuple) or len(self.diagnostics) != len(self.times_ns) or any(not isinstance(q, Q) for q in self.diagnostics):
             # 不丢掉未识别质量位。
-            raise TypeError('诊断需同长tuple QualityFlag')
+            raise TypeError('Diagnostics must be a tuple of QualityFlag of the same length')
         # 单位与绑定身份是元数据，不是通用领域目录。
         require_text(self.unit, 'calculation.unit')
         # 当前计划可追溯，不用语法文本代替绑定。
@@ -179,7 +179,7 @@ class CalculationSeries:
         # 来源定位必须typed且完整保留。
         if not isinstance(self.source_refs, tuple) or any(not isinstance(ref, SourceRef) for ref in self.source_refs):
             # 无类型路径不可冒充实际信号来源。
-            raise TypeError('source_refs需tuple SourceRef')
+            raise TypeError('source_refs must be a tuple of SourceRef')
 
 
 @dataclass(frozen=True)
@@ -224,18 +224,18 @@ class CalculationResult:
         # 结果必须保留真实请求模型，scope与政策不会被重写。
         if not isinstance(self.spec, CalculationDefinition) or not isinstance(self.quality, Q):
             # 必须使用规定的指标定义和质量标记类型。
-            raise TypeError('指标结果需CalculationDefinition及QualityFlag')
+            raise TypeError('A calculation result needs a CalculationDefinition and a QualityFlag')
         # null与正常有限数值分开，bool不当统计值。
         if self.value is not None and (type(self.value) not in (int, float) or type(self.value) is float and not isfinite(self.value)):
             # 不接受NaN/Inf作为可用结果。
-            raise ValueError('指标结果需有限原生数值或None')
+            raise ValueError('A calculation result must be a finite number or None')
         # 结果分类只使用已实现政策状态。
         if self.status not in ('complete', 'partial', 'indeterminate'):
             # 不以自由字符串掩盖未知完成状态。
-            raise ValueError('未知指标status')
+            raise ValueError('Unknown calculation status')
         # 最低覆盖率只给质量判断，不强制删除可核实report结果。
         if self.coverage_status not in ('sufficient', 'indeterminate'):
-            raise ValueError('未知coverage_status')
+            raise ValueError('Unknown coverage_status')
         # 文本元数据不能空或任意对象化。
         require_text(self.reason, 'calculation.reason')
         # 输出单位保留明确数学含义。
@@ -245,35 +245,35 @@ class CalculationResult:
         # 无观测交集为None，零域不能补周期。
         if self.actual_window is not None and not isinstance(self.actual_window, Interval):
             # 原请求与实际观测必须有typed范围。
-            raise TypeError('actual_window需Interval或None')
+            raise TypeError('actual_window must be an Interval or None')
         # 所有时长/计数是非负原生整数。
         durations = (self.window_duration_ns, self.value_valid_duration_ns, self.condition_known_duration_ns, self.selected_duration_ns, self.valid_sample_count)
         # 不把浮点秒数塞进ns字段。
         if any(type(value) is not int or value < 0 for value in durations):
             # 布尔计数也不允许。
-            raise TypeError('指标时长及计数需非负原生int')
+            raise TypeError('Calculation durations and counts must be non-negative int values')
         # 覆盖不能超过实际观测范围。
         if self.value_valid_duration_ns > self.window_duration_ns or self.condition_known_duration_ns > self.window_duration_ns or self.selected_duration_ns > min(self.value_valid_duration_ns, self.condition_known_duration_ns):
             # 不自动裁剪不可信结果。
-            raise ValueError('指标覆盖时长不一致')
+            raise ValueError('Calculation coverage durations do not match')
         # 实际区间长度必须等于保存的观测窗口时长。
         if self.window_duration_ns != (0 if self.actual_window is None else self.actual_window.end_ns-self.actual_window.start_ns):
             # 没有观测不能声称正覆盖。
-            raise ValueError('actual_window与window_duration矛盾')
+            raise ValueError('actual_window and window_duration disagree')
         # 比例为有限0—1或明确零分母null。
         for coverage in (self.value_coverage, self.condition_coverage, self.requested_coverage):
             # 不用NaN代表零分母。
             if coverage is not None and (type(coverage) is not float or not isfinite(coverage) or not 0 <= coverage <= 1):
                 # 正常JSON结果可无歧义表达。
-                raise ValueError('coverage需0—1有限float或None')
+                raise ValueError('coverage must be a finite float from 0 to 1, or None')
         # 诊断范围与来源必须保持冻结typed结构。
         if any(not isinstance(ranges, tuple) or any(not isinstance(interval, Interval) for interval in ranges) for ranges in (self.value_unknown_ranges, self.condition_unknown_ranges)):
             # 未知不以自由字符串或被吞空数组代替。
-            raise TypeError('未知范围需tuple Interval')
+            raise TypeError('Unknown ranges must be a tuple of Interval')
         # 原字段身份不可被自由路径文本冒充。
         if not isinstance(self.source_refs, tuple) or any(not isinstance(ref, SourceRef) for ref in self.source_refs):
             # 不从另一个运行全局对象继承来源。
-            raise TypeError('结果来源需tuple SourceRef')
+            raise TypeError('Result sources must be a tuple of SourceRef')
 
 
 @dataclass(frozen=True)
@@ -298,10 +298,10 @@ class CalculationConversion:
         # 精确整数可超过float范围；其数值可用性由目标dtype及仿射核判断。
         require_text(self.unit, 'calculation_conversion.unit')
         if type(self.version) is not int or self.version != 4:
-            raise ValueError('单位转换版本必须为4')
+            raise ValueError('The unit conversion version must be 4')
         if any(type(item) not in (int, float) or type(item) is float and not isfinite(item)
                for item in (self.factor, self.offset)) or self.factor <= 0:
-            raise ValueError('单位倍率须为正，倍率与偏移须为有限数值')
+            raise ValueError('The unit factor must be positive, and factor and offset must be finite')
 
     def dtype(self, input_dtype):
         """在执行前确定输出类型，不根据某条样本是否整除改变类型。
@@ -314,7 +314,7 @@ class CalculationConversion:
         if self.factor == 1 and self.offset == 0:
             return input_dtype
         if input_dtype not in (D.INT64, D.UINT64, D.FLOAT64):
-            raise ValueError('BOOL/ENUM不支持数值单位换算')
+            raise ValueError('BOOL and ENUM do not support numeric unit conversion')
         if input_dtype is D.FLOAT64:
             return D.FLOAT64
         return input_dtype if type(self.factor) is int and type(self.offset) is int else D.FLOAT64
@@ -329,17 +329,17 @@ def calculation_conversion(spec, input_unit):
     """
     # 只接受已验证的当前计算定义，不为旧版本选择另一套单位解释。
     if not isinstance(spec, CalculationDefinition):
-        raise TypeError('单位换算需要CalculationDefinition')
+        raise TypeError('Unit conversion needs a CalculationDefinition')
     # 注册表只在编译边界使用，运行不为每个样本创建单位对象。
     from .unit_registry import resolve_unit, canonical_unit, conversion, multiply, output_label
     if spec.operation == 'sample_count':
         # 计数没有输入物理量纲，不允许把个数换成工程单位。
         if spec.output_unit not in (None, '1'):
-            raise ValueError('样本计数的输出单位只能是1')
+            raise ValueError('The output unit of a sample count can only be 1')
         return CalculationConversion('1', 1, version=4)
     if spec.operation == 'duration':
         if input_unit != '1' or spec.output_unit not in (None, 's'):
-            raise ValueError('duration需无量纲BOOL输入及s输出')
+            raise ValueError('duration needs a BOOL input without a unit and an output in s')
         return CalculationConversion('s', 1, version=4)
     source = resolve_unit(input_unit)
     if spec.operation in MOMENTS:
@@ -348,7 +348,7 @@ def calculation_conversion(spec, input_unit):
         # 不通过相同未知标签推断新的物理关系；保持原保守单位处理。
         unit = input_unit + '*s' if spec.operation == 'integral' else input_unit
         if spec.output_unit not in (None, unit):
-            raise ValueError(f'未知单位不能转换：{unit}→{spec.output_unit}')
+            raise ValueError(f'An unknown unit cannot be converted: {unit}→{spec.output_unit}')
         return CalculationConversion(unit, 1, version=4)
     if spec.operation == 'integral':
         # degC*s必须先明确改用绝对尺度，不能给面积最后只加273.15。
@@ -356,15 +356,15 @@ def calculation_conversion(spec, input_unit):
     target = resolve_unit(spec.output_unit) if spec.output_unit is not None else (
         source if spec.operation in MOMENTS else canonical_unit(source))
     if target is None:
-        raise ValueError(f'指标目标单位未登记：{spec.output_unit}')
+        raise ValueError(f'The calculation target unit is not registered: {spec.output_unit}')
     scale, shift = conversion(source, target)
     if spec.operation in MOMENTS and shift:
-        raise ValueError('方差、标准差和RMS输出不允许偏移换算')
+        raise ValueError('Variance, standard deviation and RMS outputs cannot use a conversion with an offset')
     # 整数比例与偏移保留整数，防止2**53以上的整数极值无故转float。
     factor = int(scale.factor) if scale.pi_power == 0 and scale.factor.denominator == 1 else scale.to_float()
     offset = int(shift) if shift.denominator == 1 else float(shift)
     if spec.operation == 'integral' and offset:
-        raise ValueError('积分结果不支持带偏移的单位转换')
+        raise ValueError('Integral results do not support unit conversion with an offset')
     if spec.operation == 'integral' or spec.operation in MOMENTS:
         # 浮点归约的目标倍率必须可以表示；显式目标只转换一次。
         factor = scale.to_float()
@@ -383,7 +383,7 @@ def calculation_unit(spec, input_unit):
     # 均值/极值/select使用完整描述符；旧二元消费者不能忽略摄氏偏移。
     result = calculation_conversion(spec, input_unit)
     if result.offset:
-        raise ValueError('该单位转换含偏移，请使用calculation_conversion')
+        raise ValueError('This unit conversion has an offset; use calculation_conversion')
     return result.unit, float(result.factor)
 
 

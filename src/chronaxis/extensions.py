@@ -39,9 +39,9 @@ class ValueSpec:
     def __post_init__(self):
         """核对宿主声明的类型与尺度。参数: 无。返回: None。异常: ValueError为非法端口。"""
         if not isinstance(self.dtype,D) or self.dtype is D.ENUM or resolve_unit(self.unit) is None:
-            raise ValueError('扩展端口须声明数值或BOOL类型及已登记单位')
+            raise ValueError('Extension ports must declare a numeric or BOOL type and a registered unit')
         if self.dtype is D.BOOL and self.unit != '1':
-            raise ValueError('扩展BOOL端口的单位必须为1')
+            raise ValueError('The unit of an extension BOOL port must be 1')
 
 
 class _BackendSpec:
@@ -50,10 +50,10 @@ class _BackendSpec:
     def require_backend(self, backend):
         """取得请求后端自身的实现。参数: backend为reference或numpy。返回: 回调。异常: 缺实现报ValueError。"""
         if backend not in ('reference','numpy'):
-            raise ValueError('扩展后端须为reference或numpy')
+            raise ValueError('The extension backend must be reference or numpy')
         implementation = self.reference if backend == 'reference' else self.numpy
         if implementation is None:
-            raise ValueError(f'扩展 {self.name} {self.version} 不支持后端 {backend}')
+            raise ValueError(f'Extension {self.name} {self.version} does not support the backend {backend}')
         return implementation
 
     def _check(self, inputs):
@@ -61,12 +61,12 @@ class _BackendSpec:
         require_identifier(self.name,'extension.name')
         require_text(self.version,'extension.version')
         if self.name in _BUILTINS:
-            raise ValueError(f'扩展名称与内置能力冲突：{self.name}')
+            raise ValueError(f'The extension name clashes with a built-in feature: {self.name}')
         if type(inputs) is not tuple or not inputs or any(type(p) is not ValueSpec for p in (*inputs,self.output)):
-            raise TypeError('扩展需要非空固定输入及明确的ValueSpec输出')
+            raise TypeError('An extension needs non-empty fixed inputs and a ValueSpec output')
         if self.reference is None and self.numpy is None or any(
                 f is not None and not callable(f) for f in (self.reference,self.numpy)):
-            raise ValueError('扩展至少需要一个可调用的后端实现')
+            raise ValueError('An extension needs at least one callable backend')
 
 
 @dataclass(frozen=True)
@@ -108,9 +108,9 @@ class ReductionSpec(_BackendSpec):
         """参数: 无。返回: None。异常: 资源/合并能力或端口不合规时拒绝。"""
         self._check((self.input,))
         if type(self.state_bytes) is not int or self.state_bytes < 0 or type(self.mergeable) is not bool:
-            raise ValueError('归约需要非负state_bytes和布尔mergeable')
+            raise ValueError('A reduction needs non-negative state_bytes and a bool mergeable')
         if self.input.dtype is D.BOOL or self.output.dtype is D.BOOL:
-            raise ValueError('标量样本归约需要数值输入和输出')
+            raise ValueError('A scalar sample reduction needs numeric input and output')
 
 
 @dataclass(frozen=True)
@@ -136,11 +136,11 @@ class TransformSpec(_BackendSpec):
         self._check((self.input,))
         if (type(self.state_bytes) is not int or self.state_bytes < 0 or type(self.history_ns) is not int
                 or not 0 < self.history_ns < 1 << 63 or self.input.dtype is D.BOOL or self.output.dtype is D.BOOL):
-            raise ValueError('网格扩展需要数值端口、非负state_bytes及正int64历史时长')
+            raise ValueError('A grid extension needs numeric ports, non-negative state_bytes and a positive int64 history length')
         if (type(self.interval_modes) is not tuple or not self.interval_modes
                 or any(m not in ('actual','fixed','dbc') for m in self.interval_modes)
                 or len(set(self.interval_modes)) != len(self.interval_modes)):
-            raise ValueError('时序扩展的interval_modes须明确列出互不重复的actual、fixed或dbc')
+            raise ValueError('A time-series extension must list interval_modes from actual, fixed or dbc without repeats')
 
 
 @dataclass(frozen=True,eq=False,init=False)
@@ -157,11 +157,11 @@ class ExtensionRegistry:
         for kind,entries,typ in (('functions',functions,FunctionSpec),('reductions',reductions,ReductionSpec),
                                  ('transforms',transforms,TransformSpec)):
             if type(entries) is not tuple or any(type(spec) is not typ for spec in entries):
-                raise TypeError(f'{kind}需要对应描述符的tuple')
+                raise TypeError(f'{kind} must be a tuple of matching descriptors')
             by_name = {}
             for spec in entries:
                 if spec.name in names:
-                    raise ValueError(f'重复的扩展名称：{spec.name}')
+                    raise ValueError(f'Duplicate extension name: {spec.name}')
                 by_name[spec.name] = spec
                 names.add(spec.name)
                 ports = spec.inputs if kind == 'functions' else (spec.input,)

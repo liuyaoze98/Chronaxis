@@ -1,6 +1,6 @@
 """拥有本次新增导出目录及有界索引，发布时只复制并核对实际文件。
 
-每个导出至多16个普通文件；片段数量增长只增加磁盘索引，不积累路径列表。
+每个导出默认至多16个普通文件（按源文件分开写出的报文导出为源文件数加1，EXPORT-SPLIT-01）；片段数量增长只增加磁盘索引，不积累路径列表。
 仅请求完整性诊断时保存摘要；复制沿必要读取计算，普通运行核文件身份与大小。
 """
 
@@ -19,10 +19,12 @@ from .raw_exports import _write_all
 class ArtifactExportStore:
     """保存一次会话的信号/报文导出及独立清单，不借用原数据reader。"""
 
-    def __init__(self,budget,path,session_id,device_label,*,integrity=True):
-        """创建独占目录及索引。参数: 预算/path/会话/设备。返回: owner。异常: 配置/IO/预算错。
+    def __init__(self,budget,path,session_id,device_label,*,integrity=True,row_bytes: int = 65536):
+        """创建独占目录及索引。参数: 预算/path/会话/设备；row_bytes为索引每行（一份导出的登记）的字节上限，
+        默认64 KiB；按源文件分开写出时一份导出可有上千个文件，由调用方按文件数放大（EXPORT-SPLIT-01）。
+        返回: owner。异常: 配置/IO/预算错。
         """
-        if type(integrity) is not bool: raise TypeError('integrity必须为bool')
+        if type(integrity) is not bool: raise TypeError('integrity must be bool')
         self._integrity=integrity; self.index_info=None
         self._budget=budget; self.path=Path(path); self.session_id=session_id; self.device_label=device_label
         self._held_cost=self._fixed_cost=0; self._sort=None; self._input=self._output=self._index=self._cursor=None
@@ -34,11 +36,11 @@ class ArtifactExportStore:
             _reserve_owned_ram(self,524288,'_fixed_cost')
             self.path.mkdir(parents=True,exist_ok=False)
             try:
-                self._sort=FrameSort(self.path/'inventory',budget,integrity=integrity)
+                self._sort=FrameSort(self.path/'inventory',budget,integrity=integrity,row_bytes=row_bytes)
             except BaseException as error:
                 self._sort=getattr(error,'frame_sort_cleanup_owner',None); raise
         except BaseException as error:
-            _cleanup_owner(self,error,'artifact_export_store_cleanup_owner','导出索引构造'); raise
+            _cleanup_owner(self,error,'artifact_export_store_cleanup_owner','export index setup'); raise
 
     @property
     def closed(self):
@@ -56,7 +58,7 @@ class ArtifactExportStore:
         """提供当前导出独占子目录。参数: 无。返回: Path。异常: 非building。
         """
         if self._closed or self.state!='building':
-            raise ResultClosedError('导出索引不能新增')
+            raise ResultClosedError('No more entries can be added to the export index')
         return self.path/f'export-{self.count:08d}'
 
     def reserve(self):
@@ -80,7 +82,7 @@ class ArtifactExportStore:
         """取得普通文件的替换/修改标识。参数: Path。返回: 四整数tuple。异常: 链接/非普通文件/IO。"""
         info=path.lstat()
         if path.is_symlink() or not stat.S_ISREG(info.st_mode):
-            raise ResultFormatError('导出内容必须为普通文件')
+            raise ResultFormatError('Exported content must be a regular file')
         return (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns)
 
     def _file(self,path,destination=None,expected=None,identity=None):
@@ -88,19 +90,19 @@ class ArtifactExportStore:
         block = None
         try:
             if self._input is not None or self._output is not None:
-                raise ResultClosedError('导出文件还有未清理句柄')
+                raise ResultClosedError('An exported file still has an open handle')
             before=self._identity(path)
             # 摘要模式会核实际内容，允许修复为原字节后重试；普通模式没有内容依据，仍拒身份变化。
             if identity is not None and tuple(identity)!=before and not self._integrity:
-                raise ResultFormatError('导出文件已被替换或修改')
+                raise ResultFormatError('An exported file was replaced or changed')
             if expected is not None and before[2]!=expected[0]:
-                raise ResultFormatError('导出文件大小与登记不同')
+                raise ResultFormatError('An exported file size differs from the record')
             if destination is None and not self._integrity:
                 return before[2],None
             self._input=path.open('rb',buffering=0)
             opened=os.fstat(self._input.fileno())
             if (opened.st_dev,opened.st_ino,opened.st_size,opened.st_mtime_ns)!=before:
-                raise ResultFormatError('导出文件在打开时变化')
+                raise ResultFormatError('An exported file changed while it was being opened')
             if destination is not None:
                 self._output=destination.open('xb',buffering=0)
             digest=sha256() if self._integrity else None; count=0
@@ -108,15 +110,15 @@ class ArtifactExportStore:
                 block=self._input.read(65536)
                 if not block: break
                 count+=len(block)
-                if count>before[2]: raise ResultFormatError('导出文件超过登记大小')
+                if count>before[2]: raise ResultFormatError('An exported file is larger than recorded')
                 if digest is not None: digest.update(block)
                 if self._output is not None:
                     self._budget.reserve_spool(len(block)); _write_all(self._output,block)
             value=None if digest is None else digest.hexdigest()
             if count!=before[2] or self._identity(path)!=before:
-                raise ResultFormatError('导出文件在读取时变化')
+                raise ResultFormatError('An exported file changed while it was being read')
             if expected is not None and expected[1] is not None and value!=expected[1]:
-                raise ResultFormatError('导出文件内容与登记摘要不同')
+                raise ResultFormatError('An exported file content differs from the recorded digest')
             self._close_slot('_output'); self._close_slot('_input')
             # 写成功和真实close已确认；不再把新目标整份回读一次。
             return count,value
@@ -124,41 +126,47 @@ class ArtifactExportStore:
             # 文件槽仍由本对象的可重试关闭负责；这里只清异常帧内的当前复制块。
             block = None
 
-    def append(self,export_type,scope,interval,*,segment_id=None,completed_files=None,index=None):
-        """登记刚生成目录中有限文件的实际身份。参数: 类型/范围/区间/片段ID；index为reserve()预留的序号，省略时取下一个序号。
+    def append(self,export_type,scope,interval,*,segment_id=None,completed_files=None,index=None,max_files: int = 16,
+               ascii_names: bool = True):
+        """登记刚生成目录中有限文件的实际身份。参数: 类型/范围/区间/片段ID；index为reserve()预留的序号，省略时取下一个序号；
+        max_files为目录里最多的文件数（默认16）；ascii_names为True时只认ASCII文件名（本程序自己起的固定名字）。
+        按源文件分开写出的报文导出（EXPORT-SPLIT-01）给源文件数加1并允许非ASCII文件名，因为输出名取自源文件名。
         返回: None。异常: 文件/索引错；index不是已预留的序号为ValueError。
         """
+        if type(max_files) is not int or max_files<1 or type(ascii_names) is not bool:
+            raise ValueError('The export file limit must be a positive integer, and ascii_names must be bool')
         if index is None:
             path=self.next_path(); number=self.count
         else:
             self.next_path()
-            if type(index) is not int or index not in self._reserved: raise ValueError('导出序号未预留')
+            if type(index) is not int or index not in self._reserved: raise ValueError('Export index was not reserved')
             path=self.path/f'export-{index:08d}'; number=index
         files=[]
         # 内部writer交出的有限事实避免登记时再次扫描；旧调用未交事实则按原开关读取。
         supplied=None if completed_files is None else {item['name']:item for item in completed_files}
-        if supplied is not None and len(supplied)>16: raise ValueError('导出文件事实超过上限')
+        if supplied is not None and len(supplied)>max_files: raise ValueError('Too many export file entries')
         try:
             if export_type not in ('signal_csv','can_frames') or scope not in ('session','segments'):
-                raise ValueError('导出种类或范围错误')
+                raise ValueError('Invalid export kind or range')
             for entry in path.iterdir():
-                if len(files)>=16 or not entry.is_file() or entry.is_symlink() or not entry.name.isascii():
-                    raise ValueError('导出目录只允许至多16个普通文件')
+                if (len(files)>=max_files or not entry.is_file() or entry.is_symlink()
+                        or ascii_names and not entry.name.isascii()):
+                    raise ValueError(f'An export folder allows at most {max_files} regular files')
                 identity=self._identity(entry)
                 if supplied is None:
                     size,digest=self._file(entry,identity=identity)
                 else:
                     fact=supplied.pop(entry.name,None)
                     if fact is None or fact['bytes']!=identity[2]:
-                        raise ResultFormatError('导出文件与writer事实不符')
+                        raise ResultFormatError('Exported files do not match what the writer reported')
                     size,digest=fact['bytes'],fact.get('sha256') if self._integrity else None
                     if self._integrity and (type(digest) is not str or len(digest)!=64):
-                        raise ResultFormatError('请求摘要但writer没有提供')
+                        raise ResultFormatError('A digest was requested but the writer did not give one')
                 files.append(dict(name=entry.name,bytes=size,_identity=identity,
                     **({} if digest is None else {'sha256':digest})))
-            if supplied: raise ResultFormatError('writer登记的文件缺失')
+            if supplied: raise ResultFormatError('A file reported by the writer is missing')
             if not any(f['name']=='manifest.json' for f in files):
-                raise ValueError('导出缺完成清单')
+                raise ValueError('The export has no completion manifest')
             self._sort.append((number,),dict(index=number,export_type=export_type,scope=scope,segment_id=segment_id,
                 interval=None if interval is None else [interval.start_ns,interval.end_ns],
                 directory=path.name,files=sorted(files,key=lambda f:f['name']),device_label=self.device_label))
@@ -171,14 +179,14 @@ class ArtifactExportStore:
         """封口目录索引后才允许移交。参数: 无。返回: None。异常: 状态/排序IO错。
         """
         self.next_path()
-        if self._reserved: raise ResultClosedError('有预留的导出序号尚未登记')
+        if self._reserved: raise ResultClosedError('A reserved export index was not used')
         self._sort.seal(); self.state='sealed'
 
     def copy_to(self,destination):
         """逐目录复制到新发布位置，按请求在同次读取核摘要。参数: 新结果根。返回: exports.jsonl路径。异常: IO/完整性错。
         """
         if self._closed or self.state!='sealed' or self._cursor is not None or self._index is not None:
-            raise ResultClosedError('导出索引未封口或有发布资源待恢复')
+            raise ResultClosedError('The export index is not sealed, or publish resources still need recovery')
         root=Path(destination)/'exports'; root.mkdir(exist_ok=False)
         index=Path(destination)/'exports.jsonl'
         index_digest=sha256() if self._integrity else None; index_bytes=0
@@ -189,14 +197,14 @@ class ArtifactExportStore:
             count=0
             for key,sequence,record in self._cursor:
                 if key!=[count] and key!=(count,):
-                    raise ResultFormatError('导出索引序号不连续')
+                    raise ResultFormatError('Export index numbers are not continuous')
                 if record['directory']!=f'export-{count:08d}':
-                    raise ResultFormatError('导出索引目录错误')
+                    raise ResultFormatError('Wrong folder in the export index')
                 target=root/record['directory']; target.mkdir(exist_ok=False)
                 for entry in record['files']:
                     name=entry['name']
                     if Path(name).name!=name or '/' in name or '\\' in name or ':' in name:
-                        raise ResultFormatError('导出索引包含不安全文件名')
+                        raise ResultFormatError('The export index has an unsafe file name')
                     self._file(self.path/record['directory']/name,target/name,
                         (entry['bytes'],entry.get('sha256')),entry['_identity'])
                     # 修改标识仅用于当前文件生命周期，不逐文件发布另一套证明。
@@ -206,7 +214,7 @@ class ArtifactExportStore:
                 if index_digest is not None: index_digest.update(payload)
                 index_bytes+=len(payload)
             if count!=self.count:
-                raise ResultFormatError('导出索引数量不符')
+                raise ResultFormatError('Export index count does not match')
             self._close_slot('_cursor'); self._close_slot('_index')
             self.index_info=dict(name=index.name,bytes=index_bytes,
                 **({} if index_digest is None else {'sha256':index_digest.hexdigest()}))
@@ -216,7 +224,7 @@ class ArtifactExportStore:
             try:
                 self.recover_copy()
             except BaseException as cleanup:
-                error.add_note('导出复制清理失败: '+type(cleanup).__name__)
+                error.add_note('Failed to clean up the export copy: '+type(cleanup).__name__)
             raise
 
     def recover_copy(self):

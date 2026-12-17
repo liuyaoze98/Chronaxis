@@ -58,7 +58,7 @@ class ConfigurationMixedCANTests(unittest.TestCase):
         with AnalysisRunner().run(plan,work_dir=self.root/'offsets') as result:
             self.assertEqual(next(result.iter_calculations()).value,4.)
         source['paths'].reverse()
-        with self.assertRaisesRegex(Exception,'回退'):
+        with self.assertRaisesRegex(Exception,'backwards'):
             with AnalysisRunner().run(AnalysisPlan.from_dict(self.raw),work_dir=self.root/'reverse'):pass
 
     def test_cross_format_hysteresis_and_fixed_interval(self):
@@ -90,7 +90,7 @@ class ConfigurationMixedCANTests(unittest.TestCase):
         """请求追溯时保留BLF记录序号，不伪造物理行；原帧可经共同出口导出。"""
         self.raw['diagnostics']={'trace':True,'integrity':True}
         # ASC无日期行、行首是自1970年起秒数，BLF文件头带日期；epoch声明两者同一记录时钟轴后一起写出。
-        self.raw['outputs']={'can_frames':{'format':'asc','output_offset':'-1700000000s','source_time_reference':'epoch'}}
+        self.raw['outputs']={'can_frames':{'format':'asc','output_offset':'-1700000000s','source_time_reference':'epoch','split':False, 'name': 'frames'}}
         with AnalysisRunner().run(AnalysisPlan.from_dict(self.raw),work_dir=self.root/'trace') as result:
             self.assertEqual(next(result.iter_calculations()).value,4.)
             rows=tuple(result.iter_input_trace())

@@ -4,7 +4,7 @@
 
 本页覆盖76份可运行YAML（含2份批量清单）和2份JSON配置。两份教学基础配置及一份公共定义不独立运行，单列在末尾。
 
-命令以`examples`为当前目录，结果目录可复用，每次输出增加时间文件名。普通例默认中文可读CSV，时间列为精确秒、同区间指标合并，各指标分别显示状态和说明。显式csv/jsonl交换格式及原帧/信号导出仍采用各自约定；空单元格不是零。
+命令以`examples`为当前目录，结果目录可复用，每次输出增加时间文件名。普通例默认输出可读CSV（文件名、列名与状态文字为英文），时间列为精确秒、同区间指标合并，各指标分别显示状态（`名称 status`）和说明（`名称 note`）。显式csv/jsonl交换格式及原帧/信号导出仍采用各自约定；空单元格不是零。
 
 每例的`result-summary.json`从真实运行清单摘取状态、表行数、适用的业务概况和阈值预设摘要；完整运行会另生成`run_manifest_<时间后缀>.json`。教学快照去掉命名时间，保留稳定下载名；这不代表新运行使用固定文件名。教程结果不复制其中的随机运行编号、绝对路径或资源峰值。明确请求贡献、追溯或导出的例子保留相应小文件，普通例不额外开启这些功能。
 
@@ -104,17 +104,17 @@ chronaxis run activity.yaml --output result-activity-yaml
 
 [本次状态与表清单](examples/results/activity-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/activity-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/activity-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | event_energy（J） | event_energy：状态 | event_energy：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | event_energy (J) | event_energy status | event_energy note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | hot | 1 | 3 | 6 | 正常结束 | — | 50.0 | 完整 | — | 1 |
+| 1 | hot | 1 | 3 | 6 | ended | — | 50.0 | complete | — | 1 |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/activity-yaml/窗口结果.csv)（1行）**
+**window_results：[下载完整 window_results.csv](examples/results/activity-yaml/window_results.csv)（1行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 | context_energy（J） | context_energy：状态 | context_energy：说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note | context_energy (J) | context_energy status | context_energy note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | hot_context | 0 | 7 | 完整 | 1 | — | 70.0 | 完整 | — |
+| 1 | hot_context | 0 | 7 | complete | 1 | — | 70.0 | complete | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -132,11 +132,11 @@ chronaxis run analysis-imports.yaml --output result-analysis-imports-yaml
 
 [本次状态与表清单](examples/results/analysis-imports-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/analysis-imports-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/analysis-imports-yaml/session_results.csv)（1行）**
 
-| double_energy（J） | double_energy：状态 | double_energy：说明 | energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| double_energy (J) | double_energy status | double_energy note | energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 76.0 | 完整 | — | 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 76.0 | complete | — | 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -154,11 +154,11 @@ chronaxis run analysis.json --output result-analysis-json
 
 [本次状态与表清单](examples/results/analysis-json/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/analysis-json/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/analysis-json/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -176,11 +176,11 @@ chronaxis run analysis.yaml --output result-analysis-yaml
 
 [本次状态与表清单](examples/results/analysis-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/analysis-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/analysis-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -202,11 +202,11 @@ chronaxis batch run batch-extended.yaml --output result-batch-extended-yaml
 
 [本次状态与表清单](examples/results/batch-extended-yaml/job_1/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/batch-extended-yaml/job_1/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/batch-extended-yaml/job_1/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -214,11 +214,11 @@ chronaxis batch run batch-extended.yaml --output result-batch-extended-yaml
 
 [本次状态与表清单](examples/results/batch-extended-yaml/job_2/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/batch-extended-yaml/job_2/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/batch-extended-yaml/job_2/session_results.csv)（1行）**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -240,11 +240,11 @@ chronaxis batch run batch-minimal.yaml --output result-batch-minimal-yaml
 
 [本次状态与表清单](examples/results/batch-minimal-yaml/job_1/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/batch-minimal-yaml/job_1/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/batch-minimal-yaml/job_1/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -262,11 +262,11 @@ chronaxis run calculation-minimal.yaml --output result-calculation-minimal-yaml
 
 [本次状态与表清单](examples/results/calculation-minimal-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/calculation-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/calculation-minimal-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 30.0 | 完整 | — |
+| 30.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -284,19 +284,19 @@ chronaxis run calculation-operations.yaml --output result-calculation-operations
 
 [本次状态与表清单](examples/results/calculation-operations-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/calculation-operations-yaml/会话结果.csv)（1行）**
+**selection_results：[下载完整 selection_results.csv](examples/results/calculation-operations-yaml/selection_results.csv)（3行）**
 
-| duration（s） | duration：状态 | duration：说明 | energy_Wh（Wh） | energy_Wh：状态 | energy_Wh：说明 | integral（J） | integral：状态 | integral：说明 | max_time（W） | max_time：状态 | max_time：说明 | min_time（W） | min_time：状态 | min_time：说明 | sample_maximum（W） | sample_maximum：状态 | sample_maximum：说明 | sample_mean（W） | sample_mean：状态 | sample_mean：说明 | sample_minimum（W） | sample_minimum：状态 | sample_minimum：说明 | time_weighted_mean（W） | time_weighted_mean：状态 | time_weighted_mean：说明 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 3.0 | 完整 | — | 0.008333333333333333 | 完整 | — | 30.0 | 完整 | — | 10.0 | 完整 | — | 0.0 | 完整 | — | 10.0 | 完整 | — | 3.3333333333333335 | 完整 | — | 0.0 | 完整 | — | 6.0 | 完整 | — |
-
-**选择结果：[下载完整 选择结果.csv](examples/results/calculation-operations-yaml/选择结果.csv)（3行）**
-
-| 计算项 | 统计范围 | 所属区间 | 时间（s） | 值 | 单位 | 数值状态 | 选择状态 | 说明 |
+| Calculation | Scope | Event no. | Time (s) | Value | Unit | Value status | Selection status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| select | 会话 | — | 0 | 0.0 | W | 有效 | 满足条件 | — |
-| select | 会话 | — | 1 | 10.0 | W | 有效 | 满足条件 | — |
-| select | 会话 | — | 4 | 0.0 | W | 有效 | 满足条件 | — |
+| select | session | — | 0 | 0.0 | W | valid | condition met | — |
+| select | session | — | 1 | 10.0 | W | valid | condition met | — |
+| select | session | — | 4 | 0.0 | W | valid | condition met | — |
+
+**session_results：[下载完整 session_results.csv](examples/results/calculation-operations-yaml/session_results.csv)（1行）**
+
+| duration (s) | duration status | duration note | energy_Wh (Wh) | energy_Wh status | energy_Wh note | integral (J) | integral status | integral note | max_time (W) | max_time status | max_time note | min_time (W) | min_time status | min_time note | sample_maximum (W) | sample_maximum status | sample_maximum note | sample_mean (W) | sample_mean status | sample_mean note | sample_minimum (W) | sample_minimum status | sample_minimum note | time_weighted_mean (W) | time_weighted_mean status | time_weighted_mean note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3.0 | complete | — | 0.008333333333333333 | complete | — | 30.0 | complete | — | 10.0 | complete | — | 0.0 | complete | — | 10.0 | complete | — | 3.3333333333333335 | complete | — | 0.0 | complete | — | 6.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -314,11 +314,11 @@ chronaxis run can-joint-analysis.yaml --output result-can-joint-analysis-yaml
 
 [本次状态与表清单](examples/results/can-joint-analysis-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/can-joint-analysis-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/can-joint-analysis-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 26.0 | 完整 | — |
+| 26.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -336,11 +336,11 @@ chronaxis run conditional-energy.yaml --output result-conditional-energy-yaml
 
 [本次状态与表清单](examples/results/conditional-energy-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/conditional-energy-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/conditional-energy-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | energy_kwh（kWh） | energy_kwh：状态 | energy_kwh：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | energy_kwh (kWh) | energy_kwh status | energy_kwh note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | eligible | 61 | 122 | 正常结束 | — | 0.06777777777777777 | 完整 | — | 61 |
+| 1 | eligible | 61 | 122 | ended | — | 0.06777777777777777 | complete | — | 61 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -354,15 +354,15 @@ chronaxis run conditional-energy.yaml --output result-conditional-energy-yaml
 chronaxis run continuous-parallel.yaml --output result-continuous-parallel-yaml
 ```
 
-为什么得到这些结果：同一会话保持跨文件状态，2/4/8/10W分别保持1/2/1/2秒，能量38J；time_order例还产生[0,6)秒的一段活动，1秒确认。
+为什么得到这些结果：同一会话保持跨文件状态，2/4/8/10W分别保持1/2/1/2秒，能量38J；merge_by_time例还产生[0,6)秒的一段活动，1秒确认。
 
 [本次状态与表清单](examples/results/continuous-parallel-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/continuous-parallel-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/continuous-parallel-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -376,21 +376,21 @@ chronaxis run continuous-parallel.yaml --output result-continuous-parallel-yaml
 chronaxis run continuous-time-order.yaml --output result-continuous-time-order-yaml
 ```
 
-为什么得到这些结果：同一会话保持跨文件状态，2/4/8/10W分别保持1/2/1/2秒，能量38J；time_order例还产生[0,6)秒的一段活动，1秒确认。
+为什么得到这些结果：同一会话保持跨文件状态，2/4/8/10W分别保持1/2/1/2秒，能量38J；merge_by_time例还产生[0,6)秒的一段活动，1秒确认。
 
 [本次状态与表清单](examples/results/continuous-time-order-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/continuous-time-order-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/continuous-time-order-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | active | 0 | 1 | 6 | 观测结束，活动尚未确认结束 | 数据缺失 |
+| 1 | active | 0 | 1 | 6 | still active when the data ended | missing |
 
-**会话结果：[下载完整 会话结果.csv](examples/results/continuous-time-order-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/continuous-time-order-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -425,17 +425,17 @@ chronaxis run dual-grid.yaml --output result-dual-grid-yaml
 
 表内共12行，此处显示前8行；下载文件包含全部行。
 
-[下载 exports/export-00000001/frames.asc](examples/results/dual-grid-yaml/exports/export-00000001/frames.asc)（203字节）。
+[下载 exports/export-00000001/joint.asc](examples/results/dual-grid-yaml/exports/export-00000001/joint.asc)（203字节）。
 
 [导出说明 exports/export-00000001/manifest.json](examples/results/dual-grid-yaml/exports/export-00000001/manifest.json)：frames=5，generated=5，passthrough=0，skipped_grid_points=1。
 
-[下载 exports.jsonl](examples/results/dual-grid-yaml/exports.jsonl)（522字节）。
+[下载 exports.jsonl](examples/results/dual-grid-yaml/exports.jsonl)（521字节）。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/dual-grid-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/dual-grid-yaml/session_results.csv)（1行）**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -487,23 +487,23 @@ chronaxis run execution-comparison.json --output result-execution-comparison-jso
 chronaxis run execution-diagnostics.yaml --output result-execution-diagnostics-yaml
 ```
 
-为什么得到这些结果：功率10W保持3秒，仍为30J。此例显式开启diagnostics.trace，所以同时提供逐条所需输入的输入追溯.csv；普通例不产生这张表。小批次用于展示执行设置，不改变计算。
+为什么得到这些结果：功率10W保持3秒，仍为30J。此例显式开启diagnostics.trace，所以同时提供逐条所需输入的输入追溯表input_trace.csv；普通例不产生这张表。小批次用于展示执行设置，不改变计算。
 
 [本次状态与表清单](examples/results/execution-diagnostics-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/execution-diagnostics-yaml/会话结果.csv)（1行）**
+**输入追溯：[下载完整 input_trace.csv](examples/results/execution-diagnostics-yaml/input_trace.csv)（3行）**
 
-| energy（J） | energy：状态 | energy：说明 |
-| --- | --- | --- |
-| 30.0 | 完整 | — |
-
-**输入追溯：[下载完整 输入追溯.csv](examples/results/execution-diagnostics-yaml/输入追溯.csv)（3行）**
-
-| 来源 | 原记录序号 | 时间（s） | 记录类型 | 输入位置 | 字段值 | 说明 |
+| Source | Record no. | Time (s) | Record type | Input location | Field value | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| source_1 | 1 | 0 | 解码报文 | can:0:256:0:0 | {"Power":0.0} | — |
-| source_1 | 2 | 1 | 解码报文 | can:0:256:0:0 | {"Power":10.0} | — |
-| source_1 | 3 | 4 | 解码报文 | can:0:256:0:0 | {"Power":0.0} | — |
+| source_1 | 1 | 0 | decoded frame | can:0:256:0:0 | {"Power":0.0} | — |
+| source_1 | 2 | 1 | decoded frame | can:0:256:0:0 | {"Power":10.0} | — |
+| source_1 | 3 | 4 | decoded frame | can:0:256:0:0 | {"Power":0.0} | — |
+
+**session_results：[下载完整 session_results.csv](examples/results/execution-diagnostics-yaml/session_results.csv)（1行）**
+
+| energy (J) | energy status | energy note |
+| --- | --- | --- |
+| 30.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -521,11 +521,11 @@ chronaxis run execution-report.yaml --output result-execution-report-yaml
 
 [本次状态与表清单](examples/results/execution-report-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/execution-report-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/execution-report-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 32000.0 | 部分有效 | 仅统计有效部分（有效覆盖66.66%） |
+| 32000.0 | partial | only the valid part counted (valid coverage 66.66%) |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -543,11 +543,11 @@ chronaxis run execution-strict.yaml --output result-execution-strict-yaml
 
 [本次状态与表清单](examples/results/execution-strict-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/execution-strict-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/execution-strict-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| — | 无法确定 | 有效数据不足（有效覆盖66.66%） |
+| — | indeterminate | not enough valid data (valid coverage 66.66%) |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -565,34 +565,34 @@ chronaxis run export-can-all-windows.yaml --output result-export-can-all-windows
 
 [本次状态与表清单](examples/results/export-can-all-windows-yaml/result-summary.json)：`completed`。
 
-[下载 exports/export-00000000/frames.asc](examples/results/export-can-all-windows-yaml/exports/export-00000000/frames.asc)（87字节）。
+**event_results：[下载完整 event_results.csv](examples/results/export-can-all-windows-yaml/event_results.csv)（1行）**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | high | 1 | 1 | 2 | ended | — |
+
+[下载 exports/export-00000000/active_1.asc](examples/results/export-can-all-windows-yaml/exports/export-00000000/active_1.asc)（87字节）。
 
 [导出说明 exports/export-00000000/manifest.json](examples/results/export-can-all-windows-yaml/exports/export-00000000/manifest.json)：frames=1，generated=0，passthrough=1，skipped_grid_points=0。
 
-[下载 exports/export-00000001/frames.asc](examples/results/export-can-all-windows-yaml/exports/export-00000001/frames.asc)（116字节）。
+[下载 exports/export-00000001/before_1.asc](examples/results/export-can-all-windows-yaml/exports/export-00000001/before_1.asc)（116字节）。
 
 [导出说明 exports/export-00000001/manifest.json](examples/results/export-can-all-windows-yaml/exports/export-00000001/manifest.json)：frames=2，generated=0，passthrough=2，skipped_grid_points=0。
 
-[下载 exports.jsonl](examples/results/export-can-all-windows-yaml/exports.jsonl)（652字节）。
+[下载 exports.jsonl](examples/results/export-can-all-windows-yaml/exports.jsonl)（656字节）。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/export-can-all-windows-yaml/事件结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/export-can-all-windows-yaml/session_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | high | 1 | 1 | 2 | 正常结束 | — |
-
-**会话结果：[下载完整 会话结果.csv](examples/results/export-can-all-windows-yaml/会话结果.csv)（1行）**
-
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/export-can-all-windows-yaml/窗口结果.csv)（2行）**
+**window_results：[下载完整 window_results.csv](examples/results/export-can-all-windows-yaml/window_results.csv)（2行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | active | 1 | 2 | 完整 | 1 | — |
-| 2 | before | 0 | 2 | 完整 | 1 | — |
+| 1 | active | 1 | 2 | complete | 1 | — |
+| 2 | before | 0 | 2 | complete | 1 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -610,17 +610,17 @@ chronaxis run export-can-grid.yaml --output result-export-can-grid-yaml
 
 [本次状态与表清单](examples/results/export-can-grid-yaml/result-summary.json)：`completed`。
 
-[下载 exports/export-00000000/frames.asc](examples/results/export-can-grid-yaml/exports/export-00000000/frames.asc)（203字节）。
+[下载 exports/export-00000000/joint.asc](examples/results/export-can-grid-yaml/exports/export-00000000/joint.asc)（203字节）。
 
 [导出说明 exports/export-00000000/manifest.json](examples/results/export-can-grid-yaml/exports/export-00000000/manifest.json)：frames=5，generated=5，passthrough=0，skipped_grid_points=1。
 
-[下载 exports.jsonl](examples/results/export-can-grid-yaml/exports.jsonl)（260字节）。
+[下载 exports.jsonl](examples/results/export-can-grid-yaml/exports.jsonl)（259字节）。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/export-can-grid-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/export-can-grid-yaml/session_results.csv)（1行）**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -638,17 +638,17 @@ chronaxis run export-can-minimal.yaml --output result-export-can-minimal-yaml
 
 [本次状态与表清单](examples/results/export-can-minimal-yaml/result-summary.json)：`completed`。
 
-[下载 exports/export-00000000/frames.asc](examples/results/export-can-minimal-yaml/exports/export-00000000/frames.asc)（174字节）。
+[下载 exports/export-00000000/joint.asc](examples/results/export-can-minimal-yaml/exports/export-00000000/joint.asc)（174字节）。
 
 [导出说明 exports/export-00000000/manifest.json](examples/results/export-can-minimal-yaml/exports/export-00000000/manifest.json)：frames=4，generated=0，passthrough=4，skipped_grid_points=0。
 
-[下载 exports.jsonl](examples/results/export-can-minimal-yaml/exports.jsonl)（259字节）。
+[下载 exports.jsonl](examples/results/export-can-minimal-yaml/exports.jsonl)（258字节）。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/export-can-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/export-can-minimal-yaml/session_results.csv)（1行）**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -685,11 +685,11 @@ chronaxis run export-signal-grid.yaml --output result-export-signal-grid-yaml
 
 [下载 exports.jsonl](examples/results/export-signal-grid-yaml/exports.jsonl)（262字节）。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/export-signal-grid-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/export-signal-grid-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -720,11 +720,11 @@ chronaxis run export-signal-minimal.yaml --output result-export-signal-minimal-y
 
 [下载 exports.jsonl](examples/results/export-signal-minimal-yaml/exports.jsonl)（261字节）。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/export-signal-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/export-signal-minimal-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -742,11 +742,11 @@ chronaxis run expression-extended.yaml --output result-expression-extended-yaml
 
 [本次状态与表清单](examples/results/expression-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/expression-extended-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/expression-extended-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | energy（J） | energy：状态 | energy：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | energy (J) | energy status | energy note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | working | 0 | 4 | 观测结束，活动尚未确认结束 | 数据缺失 | 16000.0 | 完整 | — | 0 |
+| 1 | working | 0 | 4 | still active when the data ended | missing | 16000.0 | complete | — | 0 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -764,11 +764,11 @@ chronaxis run expression-minimal.yaml --output result-expression-minimal-yaml
 
 [本次状态与表清单](examples/results/expression-minimal-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/expression-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/expression-minimal-yaml/session_results.csv)（1行）**
 
-| maximum_power（W） | maximum_power：状态 | maximum_power：说明 |
+| maximum_power (W) | maximum_power status | maximum_power note |
 | --- | --- | --- |
-| 4000.0 | 完整 | — |
+| 4000.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -786,11 +786,11 @@ chronaxis run input-asc-minimal.yaml --output result-input-asc-minimal-yaml
 
 [本次状态与表清单](examples/results/input-asc-minimal-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/input-asc-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/input-asc-minimal-yaml/session_results.csv)（1行）**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -808,11 +808,11 @@ chronaxis run input-can-directory.yaml --output result-input-can-directory-yaml
 
 [本次状态与表清单](examples/results/input-can-directory-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/input-can-directory-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/input-can-directory-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -830,11 +830,11 @@ chronaxis run input-csv-minimal.yaml --output result-input-csv-minimal-yaml
 
 [本次状态与表清单](examples/results/input-csv-minimal-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/input-csv-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/input-csv-minimal-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -852,11 +852,11 @@ chronaxis run input-csv-offset.yaml --output result-input-csv-offset-yaml
 
 [本次状态与表清单](examples/results/input-csv-offset-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/input-csv-offset-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/input-csv-offset-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -874,11 +874,11 @@ chronaxis run input-memory-minimal.yaml --output result-input-memory-minimal-yam
 
 [本次状态与表清单](examples/results/input-memory-minimal-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/input-memory-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/input-memory-minimal-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 6.0 | 完整 | — |
+| 6.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -896,11 +896,11 @@ chronaxis run input-raw-csv-mapping.yaml --output result-input-raw-csv-mapping-y
 
 [本次状态与表清单](examples/results/input-raw-csv-mapping-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/input-raw-csv-mapping-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/input-raw-csv-mapping-yaml/session_results.csv)（1行）**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -918,11 +918,11 @@ chronaxis run input-raw-csv-minimal.yaml --output result-input-raw-csv-minimal-y
 
 [本次状态与表清单](examples/results/input-raw-csv-minimal-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/input-raw-csv-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/input-raw-csv-minimal-yaml/session_results.csv)（1行）**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -940,11 +940,11 @@ chronaxis run interval-actual.yaml --output result-interval-actual-yaml
 
 [本次状态与表清单](examples/results/interval-actual-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/interval-actual-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/interval-actual-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 1200.0 | 完整 | — |
+| 1200.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -962,11 +962,11 @@ chronaxis run interval-fixed.yaml --output result-interval-fixed-yaml
 
 [本次状态与表清单](examples/results/interval-fixed-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/interval-fixed-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/interval-fixed-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 800.0 | 完整 | — |
+| 800.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -984,11 +984,11 @@ chronaxis run lookup-power.yaml --output result-lookup-power-yaml
 
 [本次状态与表清单](examples/results/lookup-power-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/lookup-power-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/lookup-power-yaml/session_results.csv)（1行）**
 
-| rated_power（W） | rated_power：状态 | rated_power：说明 |
+| rated_power (W) | rated_power status | rated_power note |
 | --- | --- | --- |
-| 16.666666666666668 | 完整 | — |
+| 16.666666666666668 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1006,22 +1006,22 @@ chronaxis run message-directions.yaml --output result-message-directions-yaml
 
 [本次状态与表清单](examples/results/message-directions-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/message-directions-yaml/会话结果.csv)（1行）**
+**逐消息贡献：[下载完整 contributions.csv](examples/results/message-directions-yaml/contributions.csv)（6行）**
 
-| negative_energy（J） | negative_energy：状态 | negative_energy：说明 | positive_energy（J） | positive_energy：状态 | positive_energy：说明 |
+| Calculation | Source | Record no. | Evaluation no. | Contribution | Note |
 | --- | --- | --- | --- | --- | --- |
-| 400.0 | 完整 | — | 400.0 | 完整 | — |
+| negative_energy | source_1 | 0 | 0 | — | condition not met, skipped |
+| negative_energy | source_1 | 1 | 1 | 400.0 | counted |
+| negative_energy | source_1 | 2 | 2 | — | condition not met, skipped |
+| positive_energy | source_1 | 0 | 0 | 400.0 | counted |
+| positive_energy | source_1 | 1 | 1 | — | condition not met, skipped |
+| positive_energy | source_1 | 2 | 2 | — | condition not met, skipped |
 
-**贡献明细：[下载完整 贡献明细.csv](examples/results/message-directions-yaml/贡献明细.csv)（6行）**
+**session_results：[下载完整 session_results.csv](examples/results/message-directions-yaml/session_results.csv)（1行）**
 
-| 计算项 | 来源 | 原记录序号 | 求值序号 | 贡献值 | 说明 |
+| negative_energy (J) | negative_energy status | negative_energy note | positive_energy (J) | positive_energy status | positive_energy note |
 | --- | --- | --- | --- | --- | --- |
-| negative_energy | source_1 | 0 | 0 | — | 不满足条件，已跳过 |
-| negative_energy | source_1 | 1 | 1 | 400.0 | 已计入 |
-| negative_energy | source_1 | 2 | 2 | — | 不满足条件，已跳过 |
-| positive_energy | source_1 | 0 | 0 | 400.0 | 已计入 |
-| positive_energy | source_1 | 1 | 1 | — | 不满足条件，已跳过 |
-| positive_energy | source_1 | 2 | 2 | — | 不满足条件，已跳过 |
+| 400.0 | complete | — | 400.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1039,19 +1039,19 @@ chronaxis run message-energy.yaml --output result-message-energy-yaml
 
 [本次状态与表清单](examples/results/message-energy-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/message-energy-yaml/会话结果.csv)（1行）**
+**逐消息贡献：[下载完整 contributions.csv](examples/results/message-energy-yaml/contributions.csv)（3行）**
 
-| energy（J） | energy：状态 | energy：说明 |
-| --- | --- | --- |
-| 800.0 | 部分有效 | 输入仅部分有效；数据缺失 |
-
-**贡献明细：[下载完整 贡献明细.csv](examples/results/message-energy-yaml/贡献明细.csv)（3行）**
-
-| 计算项 | 来源 | 原记录序号 | 求值序号 | 贡献值 | 说明 |
+| Calculation | Source | Record no. | Evaluation no. | Contribution | Note |
 | --- | --- | --- | --- | --- | --- |
-| energy | source_1 | 0 | 0 | 400.0 | 已计入 |
-| energy | source_1 | 1 | 1 | 400.0 | 已计入 |
-| energy | source_1 | 2 | 2 | — | 缺少计算输入；数据缺失 |
+| energy | source_1 | 0 | 0 | 400.0 | counted |
+| energy | source_1 | 1 | 1 | 400.0 | counted |
+| energy | source_1 | 2 | 2 | — | input missing; missing |
+
+**session_results：[下载完整 session_results.csv](examples/results/message-energy-yaml/session_results.csv)（1行）**
+
+| energy (J) | energy status | energy note |
+| --- | --- | --- |
+| 800.0 | partial | input only partly valid; missing |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1069,11 +1069,11 @@ chronaxis run message-minimal.yaml --output result-message-minimal-yaml
 
 [本次状态与表清单](examples/results/message-minimal-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/message-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/message-minimal-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 800.0 | 完整 | — |
+| 800.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1091,32 +1091,32 @@ chronaxis run power-statistics.yaml --output result-power-statistics-yaml
 
 [本次状态与表清单](examples/results/power-statistics-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/power-statistics-yaml/事件结果.csv)（4行）**
+**aggregation_results：[下载完整 aggregation_results.csv](examples/results/power-statistics-yaml/aggregation_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | load_mean（W） | load_mean：状态 | load_mean：说明 | 统计开始（s） |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | load_start | 1 | 1 | — | 瞬时事件 | — | — | 无此项结果 | — | — |
-| 2 | load_start | 5 | 5 | — | 瞬时事件 | — | — | 无此项结果 | — | — |
-| 3 | loaded | 1 | 1 | 4 | 正常结束 | — | 10.0 | 完整 | — | 1 |
-| 4 | loaded | 5 | 5 | 7 | 正常结束 | — | 20.0 | 完整 | — | 5 |
-
-**会话结果：[下载完整 会话结果.csv](examples/results/power-statistics-yaml/会话结果.csv)（1行）**
-
-| cycles（1） | cycles：状态 | cycles：说明 | held_rms（W） | held_rms：状态 | held_rms：说明 | held_spread（W） | held_spread：状态 | held_spread：说明 | held_variance（W^2） | held_variance：状态 | held_variance：说明 | loads（1） | loads：状态 | loads：说明 | reading_median（W） | reading_median：状态 | reading_median：说明 | reading_p95（W） | reading_p95：状态 | reading_p95：说明 | reading_rms（W） | reading_rms：状态 | reading_rms：说明 | reading_spread（W） | reading_spread：状态 | reading_spread：说明 | reading_variance（W^2） | reading_variance：状态 | reading_variance：说明 | readings（1） | readings：状态 | readings：说明 | starts（1） | starts：状态 | starts：说明 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 完整 | — | 11.055415967851332 | 完整 | — | 7.85674201318386 | 完整 | — | 61.72839506172837 | 完整 | — | 2 | 完整 | — | 0.0 | 完整 | — | 18.0 | 完整 | — | 10.0 | 完整 | — | 8.000000000000002 | 完整 | — | 80.00000000000004 | 完整 | — | 5 | 完整 | — | 2 | 完整 | — |
-
-**窗口结果：[下载完整 窗口结果.csv](examples/results/power-statistics-yaml/窗口结果.csv)（1行）**
-
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | test_cycle | 1 | 8.5 | 完整 | 3、4 | — |
-
-**聚合结果：[下载完整 聚合结果.csv](examples/results/power-statistics-yaml/聚合结果.csv)（1行）**
-
-| 聚合项 | 分组 | 结果 | 单位 | 状态 | 原因 | 候选数 | 参与数 | 定义排除数 | 质量排除数 | 参与的部分值 | 匹配 | 确认超时 | 观测不足 | 未决 | 已完整发现总体 | 质量说明 |
+| Aggregation | Group | Result | Unit | Status | Reason | Candidates | Used | Excluded by definition | Excluded by quality | Partial values used | Matched | Timed out | Not enough data | Pending | All found | Quality note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| load_mean_p95 | {"session_id":"power_bench"} | 19.5 | W | 完整 | 正常 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
+| load_mean_p95 | {"session_id":"power_bench"} | 19.5 | W | complete | ok | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
+
+**event_results：[下载完整 event_results.csv](examples/results/power-statistics-yaml/event_results.csv)（4行）**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | load_mean (W) | load_mean status | load_mean note | Statistics start (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | load_start | 1 | 1 | — | instant | — | — | not applicable | — | — |
+| 2 | load_start | 5 | 5 | — | instant | — | — | not applicable | — | — |
+| 3 | loaded | 1 | 1 | 4 | ended | — | 10.0 | complete | — | 1 |
+| 4 | loaded | 5 | 5 | 7 | ended | — | 20.0 | complete | — | 5 |
+
+**session_results：[下载完整 session_results.csv](examples/results/power-statistics-yaml/session_results.csv)（1行）**
+
+| cycles (1) | cycles status | cycles note | held_rms (W) | held_rms status | held_rms note | held_spread (W) | held_spread status | held_spread note | held_variance (W^2) | held_variance status | held_variance note | loads (1) | loads status | loads note | reading_median (W) | reading_median status | reading_median note | reading_p95 (W) | reading_p95 status | reading_p95 note | reading_rms (W) | reading_rms status | reading_rms note | reading_spread (W) | reading_spread status | reading_spread note | reading_variance (W^2) | reading_variance status | reading_variance note | readings (1) | readings status | readings note | starts (1) | starts status | starts note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | complete | — | 11.055415967851332 | complete | — | 7.85674201318386 | complete | — | 61.72839506172837 | complete | — | 2 | complete | — | 0.0 | complete | — | 18.0 | complete | — | 10.0 | complete | — | 8.000000000000002 | complete | — | 80.00000000000004 | complete | — | 5 | complete | — | 2 | complete | — |
+
+**window_results：[下载完整 window_results.csv](examples/results/power-statistics-yaml/window_results.csv)（1行）**
+
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | test_cycle | 1 | 8.5 | complete | 3, 4 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1134,18 +1134,18 @@ chronaxis run preset-charge-energy.yaml --output result-preset-charge-energy-yam
 
 [本次状态与表清单](examples/results/preset-charge-energy-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-charge-energy-yaml/事件结果.csv)（1行）**
+**aggregation_results：[下载完整 aggregation_results.csv](examples/results/preset-charge-energy-yaml/aggregation_results.csv)（2行）**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | demo_preset_energy（kWh） | demo_preset_energy：状态 | demo_preset_energy：说明 | 统计开始（s） |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 0.0022222222222222222 | 完整 | — | 1 |
-
-**聚合结果：[下载完整 聚合结果.csv](examples/results/preset-charge-energy-yaml/聚合结果.csv)（2行）**
-
-| 聚合项 | 分组 | 结果 | 单位 | 状态 | 原因 | 候选数 | 参与数 | 定义排除数 | 质量排除数 | 参与的部分值 | 匹配 | 确认超时 | 观测不足 | 未决 | 已完整发现总体 | 质量说明 |
+| Aggregation | Group | Result | Unit | Status | Reason | Candidates | Used | Excluded by definition | Excluded by quality | Partial values used | Matched | Timed out | Not enough data | Pending | All found | Quality note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| demo_preset_charge_total | {} | 0.005555555555555556 | Ah | 完整 | 正常 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
-| demo_preset_energy_total | {} | 0.0022222222222222222 | kWh | 完整 | 正常 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
+| demo_preset_charge_total | {} | 0.005555555555555556 | Ah | complete | ok | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
+| demo_preset_energy_total | {} | 0.0022222222222222222 | kWh | complete | ok | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
+
+**event_results：[下载完整 event_results.csv](examples/results/preset-charge-energy-yaml/event_results.csv)（1行）**
+
+| Event no. | Rule | Start (s) | End (s) | Status | Note | demo_preset_charge (Ah) | demo_preset_charge status | demo_preset_charge note | demo_preset_energy (kWh) | demo_preset_energy status | demo_preset_energy note | Statistics start (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | demo_preset_activity | 1 | 3 | ended | — | 0.005555555555555556 | complete | — | 0.0022222222222222222 | complete | — | 1 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1163,11 +1163,11 @@ chronaxis run preset-charge-minimal.yaml --output result-preset-charge-minimal-y
 
 [本次状态与表清单](examples/results/preset-charge-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-charge-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/preset-charge-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | demo_preset_charge (Ah) | demo_preset_charge status | demo_preset_charge note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 1 |
+| 1 | demo_preset_activity | 1 | 3 | ended | — | 0.005555555555555556 | complete | — | 1 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1181,22 +1181,22 @@ chronaxis run preset-charge-minimal.yaml --output result-preset-charge-minimal-y
 chronaxis run preset-command-automatic.yaml --output result-preset-command-automatic-yaml
 ```
 
-为什么得到这些结果：开始边沿与响应边沿相差1秒，在配置允许的等待范围内，因此匹配成功且delay_ns=1000000000。本例按配置中的请求与响应规则配对，查看配对结果.csv的配对状态和延迟（s）。
+为什么得到这些结果：开始边沿与响应边沿相差1秒，在配置允许的等待范围内，因此匹配成功且delay_ns=1000000000。本例按配置中的请求与响应规则配对，查看配对结果表pair_results.csv的`Status`（配对状态）和`Delay (s)`（延迟）。
 
 [本次状态与表清单](examples/results/preset-command-automatic-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-command-automatic-yaml/事件结果.csv)（2行）**
+**event_results：[下载完整 event_results.csv](examples/results/preset-command-automatic-yaml/event_results.csv)（2行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_request | 1 | 1 | — | 瞬时事件 | — |
-| 2 | demo_preset_response | 2 | 2 | — | 瞬时事件 | — |
+| 1 | demo_preset_request | 1 | 1 | — | instant | — |
+| 2 | demo_preset_response | 2 | 2 | — | instant | — |
 
-**配对结果：[下载完整 配对结果.csv](examples/results/preset-command-automatic-yaml/配对结果.csv)（1行）**
+**pair_results：[下载完整 pair_results.csv](examples/results/preset-command-automatic-yaml/pair_results.csv)（1行）**
 
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_pair | 1 | 2 | 2 | 1 | 已响应 | — |
+| 1 | demo_preset_pair | 1 | 2 | 2 | 1 | responded | — |
 
 本次没有窗口结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1210,22 +1210,22 @@ chronaxis run preset-command-automatic.yaml --output result-preset-command-autom
 chronaxis run preset-command-minimal.yaml --output result-preset-command-minimal-yaml
 ```
 
-为什么得到这些结果：开始边沿与响应边沿相差1秒，在配置允许的等待范围内，因此匹配成功且delay_ns=1000000000。本例按配置中的请求与响应规则配对，查看配对结果.csv的配对状态和延迟（s）。
+为什么得到这些结果：开始边沿与响应边沿相差1秒，在配置允许的等待范围内，因此匹配成功且delay_ns=1000000000。本例按配置中的请求与响应规则配对，查看配对结果表pair_results.csv的`Status`（配对状态）和`Delay (s)`（延迟）。
 
 [本次状态与表清单](examples/results/preset-command-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-command-minimal-yaml/事件结果.csv)（2行）**
+**event_results：[下载完整 event_results.csv](examples/results/preset-command-minimal-yaml/event_results.csv)（2行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_request | 1 | 1 | — | 瞬时事件 | — |
-| 2 | demo_preset_response | 2 | 2 | — | 瞬时事件 | — |
+| 1 | demo_preset_request | 1 | 1 | — | instant | — |
+| 2 | demo_preset_response | 2 | 2 | — | instant | — |
 
-**配对结果：[下载完整 配对结果.csv](examples/results/preset-command-minimal-yaml/配对结果.csv)（1行）**
+**pair_results：[下载完整 pair_results.csv](examples/results/preset-command-minimal-yaml/pair_results.csv)（1行）**
 
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_pair | 1 | 2 | 2 | 1 | 已响应 | — |
+| 1 | demo_preset_pair | 1 | 2 | 2 | 1 | responded | — |
 
 本次没有窗口结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1243,17 +1243,17 @@ chronaxis run preset-fault-context.yaml --output result-preset-fault-context-yam
 
 [本次状态与表清单](examples/results/preset-fault-context-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-fault-context-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/preset-fault-context-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_alarm | 1 | 1 | — | 瞬时事件 | — |
+| 1 | demo_preset_alarm | 1 | 1 | — | instant | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/preset-fault-context-yaml/窗口结果.csv)（1行）**
+**window_results：[下载完整 window_results.csv](examples/results/preset-fault-context-yaml/window_results.csv)（1行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_context | 0 | 3 | 完整 | 1 | — |
+| 1 | demo_preset_context | 0 | 3 | complete | 1 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1271,17 +1271,17 @@ chronaxis run preset-fault-minimal.yaml --output result-preset-fault-minimal-yam
 
 [本次状态与表清单](examples/results/preset-fault-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-fault-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/preset-fault-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_alarm | 1 | 1 | — | 瞬时事件 | — |
+| 1 | demo_preset_alarm | 1 | 1 | — | instant | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/preset-fault-minimal-yaml/窗口结果.csv)（1行）**
+**window_results：[下载完整 window_results.csv](examples/results/preset-fault-minimal-yaml/window_results.csv)（1行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_context | 1 | 2 | 完整 | 1 | — |
+| 1 | demo_preset_context | 1 | 2 | complete | 1 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1305,11 +1305,11 @@ chronaxis run preset-threshold-delay.yaml --output result-preset-threshold-delay
 |---|---|---|
 |demo_preset|2.0|partial|
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-threshold-delay-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/preset-threshold-delay-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_duration（s） | demo_preset_duration：状态 | demo_preset_duration：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | demo_preset_duration (s) | demo_preset_duration status | demo_preset_duration note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1.5 | 1.5 | 3.5 | 正常结束 | — | 2.0 | 完整 | — | 1.5 |
+| 1 | demo_preset_activity | 1.5 | 1.5 | 3.5 | ended | — | 2.0 | complete | — | 1.5 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1333,11 +1333,11 @@ chronaxis run preset-threshold-minimal.yaml --output result-preset-threshold-min
 |---|---|---|
 |demo_preset|2.0|complete|
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-threshold-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/preset-threshold-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_duration（s） | demo_preset_duration：状态 | demo_preset_duration：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | demo_preset_duration (s) | demo_preset_duration status | demo_preset_duration note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 1 | 3 | 正常结束 | — | 2.0 | 完整 | — | 1 |
+| 1 | demo_preset_activity | 1 | 1 | 3 | ended | — | 2.0 | complete | — | 1 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1361,11 +1361,11 @@ chronaxis run preset-threshold-partial.yaml --output result-preset-threshold-par
 |---|---|---|
 |demo_preset|2.0|partial|
 
-**事件结果：[下载完整 事件结果.csv](examples/results/preset-threshold-partial-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/preset-threshold-partial-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_duration（s） | demo_preset_duration：状态 | demo_preset_duration：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | demo_preset_duration (s) | demo_preset_duration status | demo_preset_duration note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 1 | 3 | 正常结束 | — | 2.0 | 完整 | — | 1 |
+| 1 | demo_preset_activity | 1 | 1 | 3 | ended | — | 2.0 | complete | — | 1 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1383,11 +1383,11 @@ chronaxis run quality.yaml --output result-quality-yaml
 
 [本次状态与表清单](examples/results/quality-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/quality-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/quality-yaml/session_results.csv)（1行）**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 20.0 | 部分有效 | 仅统计有效部分（有效覆盖50.00%）；数据过期；数值超出允许范围 |
+| 20.0 | partial | only the valid part counted (valid coverage 50.00%); expired; out of range |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1405,11 +1405,11 @@ chronaxis run rule-condition_duration-extended.yaml --output result-rule-conditi
 
 [本次状态与表清单](examples/results/rule-condition_duration-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-condition_duration-extended-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-condition_duration-extended-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | energy（J） | energy：状态 | energy：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | energy (J) | energy status | energy note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 6 | 正常结束 | — | 30.0 | 完整 | — | 3 |
+| 1 | detected | 1 | 6 | ended | — | 30.0 | complete | — | 3 |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1427,11 +1427,11 @@ chronaxis run rule-condition_duration-minimal.yaml --output result-rule-conditio
 
 [本次状态与表清单](examples/results/rule-condition_duration-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-condition_duration-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-condition_duration-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 3 | 6 | 正常结束 | — |
+| 1 | detected | 1 | 3 | 6 | ended | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1449,11 +1449,11 @@ chronaxis run rule-debounce-extended.yaml --output result-rule-debounce-extended
 
 [本次状态与表清单](examples/results/rule-debounce-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-debounce-extended-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-debounce-extended-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 3 | 3 | 8 | 正常结束 | — |
+| 1 | detected | 3 | 3 | 8 | ended | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1471,11 +1471,11 @@ chronaxis run rule-debounce-minimal.yaml --output result-rule-debounce-minimal-y
 
 [本次状态与表清单](examples/results/rule-debounce-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-debounce-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-debounce-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | 5 | 正常结束 | — |
+| 1 | detected | 1 | 1 | 5 | ended | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1493,17 +1493,17 @@ chronaxis run rule-falling_edge-extended.yaml --output result-rule-falling_edge-
 
 [本次状态与表清单](examples/results/rule-falling_edge-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-falling_edge-extended-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-falling_edge-extended-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 5 | 5 | — | 瞬时事件 | — |
+| 1 | detected | 5 | 5 | — | instant | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/rule-falling_edge-extended-yaml/窗口结果.csv)（1行）**
+**window_results：[下载完整 window_results.csv](examples/results/rule-falling_edge-extended-yaml/window_results.csv)（1行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 | energy（J） | energy：状态 | energy：说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note | energy (J) | energy status | energy note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 5 | 6 | 完整 | 1 | — | 10.0 | 完整 | — |
+| 1 | context | 5 | 6 | complete | 1 | — | 10.0 | complete | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1521,11 +1521,11 @@ chronaxis run rule-falling_edge-minimal.yaml --output result-rule-falling_edge-m
 
 [本次状态与表清单](examples/results/rule-falling_edge-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-falling_edge-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-falling_edge-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 5 | 5 | — | 瞬时事件 | — |
+| 1 | detected | 5 | 5 | — | instant | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1543,11 +1543,11 @@ chronaxis run rule-hysteresis-extended.yaml --output result-rule-hysteresis-exte
 
 [本次状态与表清单](examples/results/rule-hysteresis-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-hysteresis-extended-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-hysteresis-extended-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 2 | 2 | 7 | 正常结束 | — |
+| 1 | detected | 2 | 2 | 7 | ended | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1565,11 +1565,11 @@ chronaxis run rule-hysteresis-minimal.yaml --output result-rule-hysteresis-minim
 
 [本次状态与表清单](examples/results/rule-hysteresis-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-hysteresis-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-hysteresis-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | 6 | 正常结束 | — |
+| 1 | detected | 1 | 1 | 6 | ended | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1587,17 +1587,17 @@ chronaxis run rule-rising_edge-extended.yaml --output result-rule-rising_edge-ex
 
 [本次状态与表清单](examples/results/rule-rising_edge-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-rising_edge-extended-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-rising_edge-extended-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | — | 瞬时事件 | — |
+| 1 | detected | 1 | 1 | — | instant | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/rule-rising_edge-extended-yaml/窗口结果.csv)（1行）**
+**window_results：[下载完整 window_results.csv](examples/results/rule-rising_edge-extended-yaml/window_results.csv)（1行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 | energy（J） | energy：状态 | energy：说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note | energy (J) | energy status | energy note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 2 | 完整 | 1 | — | 10.0 | 完整 | — |
+| 1 | context | 1 | 2 | complete | 1 | — | 10.0 | complete | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1615,11 +1615,11 @@ chronaxis run rule-rising_edge-minimal.yaml --output result-rule-rising_edge-min
 
 [本次状态与表清单](examples/results/rule-rising_edge-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-rising_edge-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-rising_edge-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | — | 瞬时事件 | — |
+| 1 | detected | 1 | 1 | — | instant | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1637,11 +1637,11 @@ chronaxis run rule-start_end-extended.yaml --output result-rule-start_end-extend
 
 [本次状态与表清单](examples/results/rule-start_end-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-start_end-extended-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-start_end-extended-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | 3 | 超时结束 | — |
+| 1 | detected | 1 | 1 | 3 | timed out | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1659,11 +1659,11 @@ chronaxis run rule-start_end-minimal.yaml --output result-rule-start_end-minimal
 
 [本次状态与表清单](examples/results/rule-start_end-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-start_end-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-start_end-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | 5 | 正常结束 | — |
+| 1 | detected | 1 | 1 | 5 | ended | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1681,19 +1681,19 @@ chronaxis run rule-start_only-extended.yaml --output result-rule-start_only-exte
 
 [本次状态与表清单](examples/results/rule-start_only-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-start_only-extended-yaml/事件结果.csv)（2行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-start_only-extended-yaml/event_results.csv)（2行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | — | 瞬时事件 | — |
-| 2 | detected | 6 | 6 | — | 瞬时事件 | — |
+| 1 | detected | 1 | 1 | — | instant | — |
+| 2 | detected | 6 | 6 | — | instant | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/rule-start_only-extended-yaml/窗口结果.csv)（2行）**
+**window_results：[下载完整 window_results.csv](examples/results/rule-start_only-extended-yaml/window_results.csv)（2行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 6 | 完整 | 1 | — |
-| 2 | context | 6 | 11 | 完整 | 2 | — |
+| 1 | context | 1 | 6 | complete | 1 | — |
+| 2 | context | 6 | 11 | complete | 2 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1711,12 +1711,12 @@ chronaxis run rule-start_only-minimal.yaml --output result-rule-start_only-minim
 
 [本次状态与表清单](examples/results/rule-start_only-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-start_only-minimal-yaml/事件结果.csv)（2行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-start_only-minimal-yaml/event_results.csv)（2行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | — | 瞬时事件 | — |
-| 2 | detected | 6 | 6 | — | 瞬时事件 | — |
+| 1 | detected | 1 | 1 | — | instant | — |
+| 2 | detected | 6 | 6 | — | instant | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1734,12 +1734,12 @@ chronaxis run rule-window_delta-extended.yaml --output result-rule-window_delta-
 
 [本次状态与表清单](examples/results/rule-window_delta-extended-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-window_delta-extended-yaml/事件结果.csv)（2行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-window_delta-extended-yaml/event_results.csv)（2行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 4 | 4 | — | 瞬时事件 | — |
-| 2 | detected | 12 | 12 | — | 瞬时事件 | — |
+| 1 | detected | 4 | 4 | — | instant | — |
+| 2 | detected | 12 | 12 | — | instant | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1757,11 +1757,11 @@ chronaxis run rule-window_delta-minimal.yaml --output result-rule-window_delta-m
 
 [本次状态与表清单](examples/results/rule-window_delta-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/rule-window_delta-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/rule-window_delta-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 12 | 12 | — | 瞬时事件 | — |
+| 1 | detected | 12 | 12 | — | instant | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1775,22 +1775,22 @@ chronaxis run rule-window_delta-minimal.yaml --output result-rule-window_delta-m
 chronaxis run sequence-minimal.yaml --output result-sequence-minimal-yaml
 ```
 
-为什么得到这些结果：开始边沿与响应边沿相差1秒，在配置允许的等待范围内，因此匹配成功且delay_ns=1000000000。本例按配置中的请求与响应规则配对，查看配对结果.csv的配对状态和延迟（s）。
+为什么得到这些结果：开始边沿与响应边沿相差1秒，在配置允许的等待范围内，因此匹配成功且delay_ns=1000000000。本例按配置中的请求与响应规则配对，查看配对结果表pair_results.csv的`Status`（配对状态）和`Delay (s)`（延迟）。
 
 [本次状态与表清单](examples/results/sequence-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/sequence-minimal-yaml/事件结果.csv)（2行）**
+**event_results：[下载完整 event_results.csv](examples/results/sequence-minimal-yaml/event_results.csv)（2行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 2 | response_edge | 2 | 2 | — | 瞬时事件 | — |
+| 1 | request_edge | 1 | 1 | — | instant | — |
+| 2 | response_edge | 2 | 2 | — | instant | — |
 
-**配对结果：[下载完整 配对结果.csv](examples/results/sequence-minimal-yaml/配对结果.csv)（1行）**
+**pair_results：[下载完整 pair_results.csv](examples/results/sequence-minimal-yaml/pair_results.csv)（1行）**
 
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 1 | 2 | 2 | 1 | 已响应 | — |
+| 1 | pair | 1 | 2 | 2 | 1 | responded | — |
 
 本次没有窗口结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1808,22 +1808,22 @@ chronaxis run sequence-outcomes.yaml --output result-sequence-outcomes-yaml
 
 [本次状态与表清单](examples/results/sequence-outcomes-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/sequence-outcomes-yaml/事件结果.csv)（4行）**
+**event_results：[下载完整 event_results.csv](examples/results/sequence-outcomes-yaml/event_results.csv)（4行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 2 | request_edge | 3 | 3 | — | 瞬时事件 | — |
-| 3 | request_edge | 6 | 6 | — | 瞬时事件 | — |
-| 4 | response_edge | 2 | 2 | — | 瞬时事件 | — |
+| 1 | request_edge | 1 | 1 | — | instant | — |
+| 2 | request_edge | 3 | 3 | — | instant | — |
+| 3 | request_edge | 6 | 6 | — | instant | — |
+| 4 | response_edge | 2 | 2 | — | instant | — |
 
-**配对结果：[下载完整 配对结果.csv](examples/results/sequence-outcomes-yaml/配对结果.csv)（3行）**
+**pair_results：[下载完整 pair_results.csv](examples/results/sequence-outcomes-yaml/pair_results.csv)（3行）**
 
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 1 | 4 | 2 | 1 | 已响应 | — |
-| 2 | pair | 2 | — | 5 | — | 时限内未响应 | — |
-| 3 | pair | 3 | — | 8 | — | 无法确定 | 数值超出允许范围 |
+| 1 | pair | 1 | 4 | 2 | 1 | responded | — |
+| 2 | pair | 2 | — | 5 | — | no response in time | — |
+| 3 | pair | 3 | — | 8 | — | indeterminate | out of range |
 
 本次没有窗口结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1841,11 +1841,11 @@ chronaxis run signal-bool-minimal.yaml --output result-signal-bool-minimal-yaml
 
 [本次状态与表清单](examples/results/signal-bool-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/signal-bool-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/signal-bool-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | activated | 0.1 | 0.1 | — | 瞬时事件 | — |
+| 1 | activated | 0.1 | 0.1 | — | instant | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1863,11 +1863,11 @@ chronaxis run signal-enum-minimal.yaml --output result-signal-enum-minimal-yaml
 
 [本次状态与表清单](examples/results/signal-enum-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/signal-enum-minimal-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/signal-enum-minimal-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | activated | 0.1 | 0.1 | — | 瞬时事件 | — |
+| 1 | activated | 0.1 | 0.1 | — | instant | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1885,11 +1885,11 @@ chronaxis run signal-number-conversion.yaml --output result-signal-number-conver
 
 [本次状态与表清单](examples/results/signal-number-conversion-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/signal-number-conversion-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/signal-number-conversion-yaml/session_results.csv)（1行）**
 
-| maximum_current（A） | maximum_current：状态 | maximum_current：说明 |
+| maximum_current (A) | maximum_current status | maximum_current note |
 | --- | --- | --- |
-| 7.0 | 完整 | — |
+| 7.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1907,11 +1907,11 @@ chronaxis run signal-number-minimal.yaml --output result-signal-number-minimal-y
 
 [本次状态与表清单](examples/results/signal-number-minimal-yaml/result-summary.json)：`completed`。
 
-**会话结果：[下载完整 会话结果.csv](examples/results/signal-number-minimal-yaml/会话结果.csv)（1行）**
+**session_results：[下载完整 session_results.csv](examples/results/signal-number-minimal-yaml/session_results.csv)（1行）**
 
-| maximum_current（mA） | maximum_current：状态 | maximum_current：说明 |
+| maximum_current (mA) | maximum_current status | maximum_current note |
 | --- | --- | --- |
-| 7000.0 | 完整 | — |
+| 7000.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1929,11 +1929,11 @@ chronaxis run signal-state-combined.yaml --output result-signal-state-combined-y
 
 [本次状态与表清单](examples/results/signal-state-combined-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/signal-state-combined-yaml/事件结果.csv)（1行）**
+**event_results：[下载完整 event_results.csv](examples/results/signal-state-combined-yaml/event_results.csv)（1行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | enabled_running | 0.1 | 0.1 | — | 瞬时事件 | — |
+| 1 | enabled_running | 0.1 | 0.1 | — | instant | — |
 
 本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1947,25 +1947,25 @@ chronaxis run signal-state-combined.yaml --output result-signal-state-combined-y
 chronaxis run start-end.yaml --output result-start-end-yaml
 ```
 
-为什么得到这些结果：三段活动分别是[0,2)、[4,9)、[11,14)秒，对无量纲value取时间加权均值：(10×2)/2=10、(40×2+60×3)/5=52、(110×3)/3=110，单位均为1。第二段因timeout=5s结束。默认事件结果.csv在同一行给出开始/确认/结束时间及cycle_mean，不需手工拼表；显式交换格式的关联见[结果表实例ID](results.md#用实例id关联三张结果表)。
+为什么得到这些结果：三段活动分别是[0,2)、[4,9)、[11,14)秒，对无量纲value取时间加权均值：(10×2)/2=10、(40×2+60×3)/5=52、(110×3)/3=110，单位均为1。第二段因timeout=5s结束。默认事件结果表event_results.csv在同一行给出开始/确认/结束时间（`Start (s)`、`Confirmed (s)`、`End (s)`）及cycle_mean，不需手工拼表；显式交换格式的关联见[结果表实例ID](results.md#用实例id关联三张结果表)。
 
 [本次状态与表清单](examples/results/start-end-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/start-end-yaml/事件结果.csv)（3行）**
+**event_results：[下载完整 event_results.csv](examples/results/start-end-yaml/event_results.csv)（3行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | cycle_mean（1） | cycle_mean：状态 | cycle_mean：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | cycle_mean (1) | cycle_mean status | cycle_mean note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | cycle | 0 | 0 | 2 | 正常结束 | — | 10.0 | 完整 | — | 0 |
-| 2 | cycle | 4 | 4 | 9 | 超时结束 | — | 52.0 | 完整 | — | 4 |
-| 3 | cycle | 11 | 11 | 14 | 正常结束 | — | 110.0 | 完整 | — | 11 |
+| 1 | cycle | 0 | 0 | 2 | ended | — | 10.0 | complete | — | 0 |
+| 2 | cycle | 4 | 4 | 9 | timed out | — | 52.0 | complete | — | 4 |
+| 3 | cycle | 11 | 11 | 14 | ended | — | 110.0 | complete | — | 11 |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/start-end-yaml/窗口结果.csv)（3行）**
+**window_results：[下载完整 window_results.csv](examples/results/start-end-yaml/window_results.csv)（3行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | cycle_window | 0 | 2 | 完整 | 1 | — |
-| 2 | cycle_window | 4 | 9 | 完整 | 2 | — |
-| 3 | cycle_window | 11 | 14 | 完整 | 3 | — |
+| 1 | cycle_window | 0 | 2 | complete | 1 | — |
+| 2 | cycle_window | 4 | 9 | complete | 2 | — |
+| 3 | cycle_window | 11 | 14 | complete | 3 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -1983,27 +1983,27 @@ chronaxis run timing-actual.yaml --output result-timing-actual-yaml
 
 [本次状态与表清单](examples/results/timing-actual-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/timing-actual-yaml/事件结果.csv)（5行）**
+**event_results：[下载完整 event_results.csv](examples/results/timing-actual-yaml/event_results.csv)（5行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | change | 4 | 4 | — | 瞬时事件 | — |
-| 2 | change | 6 | 6 | — | 瞬时事件 | — |
-| 3 | hot | 1 | 2.5 | 6 | 正常结束 | — |
-| 4 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 5 | response_edge | 3 | 3 | — | 瞬时事件 | — |
+| 1 | change | 4 | 4 | — | instant | — |
+| 2 | change | 6 | 6 | — | instant | — |
+| 3 | hot | 1 | 2.5 | 6 | ended | — |
+| 4 | request_edge | 1 | 1 | — | instant | — |
+| 5 | response_edge | 3 | 3 | — | instant | — |
 
-**会话结果：[下载完整 会话结果.csv](examples/results/timing-actual-yaml/会话结果.csv)（1行）**
+**pair_results：[下载完整 pair_results.csv](examples/results/timing-actual-yaml/pair_results.csv)（1行）**
 
-| hot_duration（s） | hot_duration：状态 | hot_duration：说明 |
-| --- | --- | --- |
-| 5.0 | 完整 | — |
-
-**配对结果：[下载完整 配对结果.csv](examples/results/timing-actual-yaml/配对结果.csv)（1行）**
-
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 4 | 5 | 3 | 2 | 已响应 | — |
+| 1 | pair | 4 | 5 | 3 | 2 | responded | — |
+
+**session_results：[下载完整 session_results.csv](examples/results/timing-actual-yaml/session_results.csv)（1行）**
+
+| hot_duration (s) | hot_duration status | hot_duration note |
+| --- | --- | --- |
+| 5.0 | complete | — |
 
 本次没有窗口结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -2021,26 +2021,26 @@ chronaxis run timing-dbc.yaml --output result-timing-dbc-yaml
 
 [本次状态与表清单](examples/results/timing-dbc-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/timing-dbc-yaml/事件结果.csv)（4行）**
+**event_results：[下载完整 event_results.csv](examples/results/timing-dbc-yaml/event_results.csv)（4行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | change | 7 | 7 | — | 瞬时事件 | — |
-| 2 | hot | 1 | 6 | 6 | 正常结束 | — |
-| 3 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 4 | response_edge | 3 | 3 | — | 瞬时事件 | — |
+| 1 | change | 7 | 7 | — | instant | — |
+| 2 | hot | 1 | 6 | 6 | ended | — |
+| 3 | request_edge | 1 | 1 | — | instant | — |
+| 4 | response_edge | 3 | 3 | — | instant | — |
 
-**会话结果：[下载完整 会话结果.csv](examples/results/timing-dbc-yaml/会话结果.csv)（1行）**
+**pair_results：[下载完整 pair_results.csv](examples/results/timing-dbc-yaml/pair_results.csv)（1行）**
 
-| hot_duration（s） | hot_duration：状态 | hot_duration：说明 |
-| --- | --- | --- |
-| 2.0 | 完整 | — |
-
-**配对结果：[下载完整 配对结果.csv](examples/results/timing-dbc-yaml/配对结果.csv)（1行）**
-
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 3 | 4 | 3 | 1 | 已响应 | — |
+| 1 | pair | 3 | 4 | 3 | 1 | responded | — |
+
+**session_results：[下载完整 session_results.csv](examples/results/timing-dbc-yaml/session_results.csv)（1行）**
+
+| hot_duration (s) | hot_duration status | hot_duration note |
+| --- | --- | --- |
+| 2.0 | complete | — |
 
 本次没有窗口结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -2058,26 +2058,26 @@ chronaxis run timing-fixed.yaml --output result-timing-fixed-yaml
 
 [本次状态与表清单](examples/results/timing-fixed-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/timing-fixed-yaml/事件结果.csv)（4行）**
+**event_results：[下载完整 event_results.csv](examples/results/timing-fixed-yaml/event_results.csv)（4行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | change | 7 | 7 | — | 瞬时事件 | — |
-| 2 | hot | 1 | 6 | 6 | 正常结束 | — |
-| 3 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 4 | response_edge | 3 | 3 | — | 瞬时事件 | — |
+| 1 | change | 7 | 7 | — | instant | — |
+| 2 | hot | 1 | 6 | 6 | ended | — |
+| 3 | request_edge | 1 | 1 | — | instant | — |
+| 4 | response_edge | 3 | 3 | — | instant | — |
 
-**会话结果：[下载完整 会话结果.csv](examples/results/timing-fixed-yaml/会话结果.csv)（1行）**
+**pair_results：[下载完整 pair_results.csv](examples/results/timing-fixed-yaml/pair_results.csv)（1行）**
 
-| hot_duration（s） | hot_duration：状态 | hot_duration：说明 |
-| --- | --- | --- |
-| 2.0 | 完整 | — |
-
-**配对结果：[下载完整 配对结果.csv](examples/results/timing-fixed-yaml/配对结果.csv)（1行）**
-
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 3 | 4 | 3 | 1 | 已响应 | — |
+| 1 | pair | 3 | 4 | 3 | 1 | responded | — |
+
+**session_results：[下载完整 session_results.csv](examples/results/timing-fixed-yaml/session_results.csv)（1行）**
+
+| hot_duration (s) | hot_duration status | hot_duration note |
+| --- | --- | --- |
+| 2.0 | complete | — |
 
 本次没有窗口结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -2095,19 +2095,19 @@ chronaxis run window-exit-delay.yaml --output result-window-exit-delay-yaml
 
 [本次状态与表清单](examples/results/window-exit-delay-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/window-exit-delay-yaml/事件结果.csv)（3行）**
+**event_results：[下载完整 event_results.csv](examples/results/window-exit-delay-yaml/event_results.csv)（3行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pressed | 1 | 1 | 2 | 正常结束 | — |
-| 2 | pressed | 3 | 3 | 4 | 正常结束 | — |
-| 3 | pressed | 6 | 6 | 7 | 正常结束 | — |
+| 1 | pressed | 1 | 1 | 2 | ended | — |
+| 2 | pressed | 3 | 3 | 4 | ended | — |
+| 3 | pressed | 6 | 6 | 7 | ended | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/window-exit-delay-yaml/窗口结果.csv)（1行）**
+**window_results：[下载完整 window_results.csv](examples/results/window-exit-delay-yaml/window_results.csv)（1行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 9 | 完整 | 1、2、3 | — |
+| 1 | context | 1 | 9 | complete | 1, 2, 3 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -2125,19 +2125,19 @@ chronaxis run window-merged.yaml --output result-window-merged-yaml
 
 [本次状态与表清单](examples/results/window-merged-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/window-merged-yaml/事件结果.csv)（3行）**
+**event_results：[下载完整 event_results.csv](examples/results/window-merged-yaml/event_results.csv)（3行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pressed | 1 | 1 | — | 瞬时事件 | — |
-| 2 | pressed | 3 | 3 | — | 瞬时事件 | — |
-| 3 | pressed | 6 | 6 | — | 瞬时事件 | — |
+| 1 | pressed | 1 | 1 | — | instant | — |
+| 2 | pressed | 3 | 3 | — | instant | — |
+| 3 | pressed | 6 | 6 | — | instant | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/window-merged-yaml/窗口结果.csv)（1行）**
+**window_results：[下载完整 window_results.csv](examples/results/window-merged-yaml/window_results.csv)（1行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 9 | 完整 | 1、2、3 | — |
+| 1 | context | 1 | 9 | complete | 1, 2, 3 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
@@ -2155,21 +2155,21 @@ chronaxis run window-minimal.yaml --output result-window-minimal-yaml
 
 [本次状态与表清单](examples/results/window-minimal-yaml/result-summary.json)：`completed`。
 
-**事件结果：[下载完整 事件结果.csv](examples/results/window-minimal-yaml/事件结果.csv)（3行）**
+**event_results：[下载完整 event_results.csv](examples/results/window-minimal-yaml/event_results.csv)（3行）**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pressed | 1 | 1 | — | 瞬时事件 | — |
-| 2 | pressed | 3 | 3 | — | 瞬时事件 | — |
-| 3 | pressed | 6 | 6 | — | 瞬时事件 | — |
+| 1 | pressed | 1 | 1 | — | instant | — |
+| 2 | pressed | 3 | 3 | — | instant | — |
+| 3 | pressed | 6 | 6 | — | instant | — |
 
-**窗口结果：[下载完整 窗口结果.csv](examples/results/window-minimal-yaml/窗口结果.csv)（3行）**
+**window_results：[下载完整 window_results.csv](examples/results/window-minimal-yaml/window_results.csv)（3行）**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 4 | 完整 | 1 | — |
-| 2 | context | 3 | 6 | 完整 | 2 | — |
-| 3 | context | 6 | 9 | 完整 | 3 | — |
+| 1 | context | 1 | 4 | complete | 1 | — |
+| 2 | context | 3 | 6 | complete | 2 | — |
+| 3 | context | 6 | 9 | complete | 3 | — |
 
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 

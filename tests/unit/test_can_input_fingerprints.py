@@ -79,7 +79,7 @@ class CANDefaultBatchSelectionTests(unittest.TestCase):
             self.assertEqual(len(set(costs['requested'])), 1)
             requested = LegacyCANSpec('bus', root / 'absent.blf', root / 'absent.dbc', 0,
                 TimebaseSpec('clock', TimeType.RELATIVE, 'synthetic'))
-            with self.assertRaisesRegex(ValueError, 'batch_read不能为False'):
+            with self.assertRaisesRegex(ValueError, 'batch_read cannot be False'):
                 can_reader.BudgetedLegacyCANSourceAdapter(budget, requested, 'session', (),
                     work_dir=root / 'rejected', batch_read=False)
             self.assertEqual(budget.ram_bytes, 333)

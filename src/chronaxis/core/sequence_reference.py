@@ -39,7 +39,7 @@ class SequenceDetector:
         """
         # 会话范围和容量在任何状态分配前校验。
         if not isinstance(rule, SequenceRule) or type(max_pending) is not int or max_pending <= 0:
-            raise TypeError('需要SequenceRule及正int max_pending')
+            raise TypeError('needs a SequenceRule and a positive int max_pending')
         domain = Interval(start_ns, end_ns)
         self.rule, self.start_ns, self.end_ns = rule, domain.start_ns, domain.end_ns
         self.max_pending = max_pending
@@ -148,7 +148,7 @@ class SequenceDetector:
         self._advance(time)
         # 同刻A必须先收齐，B的输入顺序不能影响零延迟匹配。
         if len(self._pending) + len(tick.starts) > self.max_pending:
-            raise MemoryError('sequence待响应请求超过max_pending')
+            raise MemoryError('More sequence requests waiting for a response than max_pending')
         for event in sorted(tick.starts, key=lambda item: item.event_id):
             self._pending.append((event, tuple(self._counts), clock + self.rule.max_delay_ns
                 if self.rule.record_clock else checked_add_ns(time, self.rule.max_delay_ns)))
@@ -182,10 +182,10 @@ class SequenceDetector:
         """
         # 失败或finish后的实例不允许继续使用，避免部分状态拼成另一个任务。
         if self._failed or self._finished:
-            raise ValueError('sequence实例已失败或finish')
+            raise ValueError('The sequence instance has failed or finished')
         try:
             if not isinstance(ticks, tuple) or any(not isinstance(tick, SequenceTick) for tick in ticks):
-                raise TypeError('push需要SequenceTick tuple')
+                raise TypeError('push needs a tuple of SequenceTick')
             require_batch(tuple(tick.condition for tick in ticks), self.start_ns, self.end_ns, self._last_time, self._ended)
             from .temporal_clock import require_clock_advances
             require_clock_advances(tuple(t.condition for t in ticks), advances, self.rule.record_clock, self._last_time)
@@ -216,7 +216,7 @@ class SequenceDetector:
         """
         # 与批尾区分，只有terminal之后可以声明消费完成。
         if self._failed or self._finished or not self._ended:
-            raise ValueError('finish需要完整terminal且实例未关闭')
+            raise ValueError('finish needs a complete terminal and an open instance')
         self._finished = True
 
 
@@ -232,25 +232,25 @@ def pair_sequence(rule: SequenceRule, starts: tuple[Event, ...], responses: tupl
     """
     # 完整轴定义了可判断区间，来源范围不允许继承其他会话。
     if not isinstance(timeline, ConditionTimeline) or type(batch_rows) is not int or batch_rows <= 0:
-        raise TypeError('需要ConditionTimeline及正int batch_rows')
+        raise TypeError('needs a ConditionTimeline and a positive int batch_rows')
     detector = SequenceDetector(rule, timeline.start_ns, timeline.end_ns, max_pending=max_pending)
     if any(ref.session_id != rule.session_id for ref in timeline.source_refs):
-        raise ValueError('响应观测来源不属于当前会话')
+        raise ValueError('The response data source does not belong to the current session')
     groups = ({}, {})
     for events, group, response in ((starts, groups[0], False), (responses, groups[1], True)):
         if not isinstance(events, tuple):
-            raise TypeError('完整事件输入需要tuple')
+            raise TypeError('Complete event input must be a tuple')
         seen = set()
         for event in events:
             rule.check_event(event, response=response)
             if event.event_id in seen:
-                raise ValueError('同一角色内事件ID重复')
+                raise ValueError('Duplicate event ID within one role')
             seen.add(event.event_id)
             group.setdefault(event.confirmed_ns, []).append(event)
     # 事件时刻必须有明确条件点证据，不由本入口伪造TTL、点状态或EOF。
     times = {tick.time_ns for tick in timeline.ticks}
     if any(time not in times for group in groups for time in group):
-        raise ValueError('事件确认时刻不在响应条件时间轴中')
+        raise ValueError('The event confirmation time is not on the response condition time axis')
     results = []
     for offset in range(0, len(timeline.ticks), batch_rows):
         ticks = tuple(SequenceTick(tick, tuple(groups[0].get(tick.time_ns, ())), tuple(groups[1].get(tick.time_ns, ())))

@@ -62,7 +62,7 @@ class PointPacketTests(unittest.TestCase):
         values = (ScalarValue(-0., D.FLOAT64), ScalarValue(2**64 - 1, D.UINT64), ScalarValue(None, D.INT64, False, Q.MISSING))
         later = (number(float.fromhex('0x1.0000000000001p+0')), ScalarValue(1, D.UINT64), ScalarValue(-3, D.INT64))
         multi = SameTimeGroupSummary(10, 0, 2, 3, values, later, (None, 2, 1))
-        deferred = DeferredPointError(11, ValueError, '同一报文绑定匹配多种实际帧，请补充 is_fd')
+        deferred = DeferredPointError(11, ValueError, 'One frame binding matches several frame types; add is_fd')
         events = (single(5, values), multi, deferred)
         for identity in (None, (False, True)):
             with self.subTest(identity=identity):
@@ -85,7 +85,7 @@ class PointPacketTests(unittest.TestCase):
         packet = bytearray(encode_points(2, 9, (single(5, (number(1.),)),), False, facts((False, False))))
         packet[len(empty)] = 9  # 事件区紧接在事件数之后；把首个事件的标记改成未知值。
         packet = bytes(packet)
-        with self.assertRaisesRegex(IntegralBlockError, '标记'):
+        with self.assertRaisesRegex(IntegralBlockError, 'event tag'):
             decode_points(packet)
         self.assertEqual(decode_points_prefix(packet), (2, 9, False, facts((False, False))))
 
@@ -115,12 +115,12 @@ class PointPacketTests(unittest.TestCase):
             with self.subTest(event=type(event).__name__):
                 with self.assertRaises(IntegralBlockError):
                     encode_points(0, 0, (event,), False, facts())
-        with self.assertRaisesRegex(IntegralBlockError, '帧型'):
+        with self.assertRaisesRegex(IntegralBlockError, 'frame type'):
             encode_points(0, 0, (), False, facts((False, 1)))
         empty = encode_points(0, 0, (), False, facts())
         packet = bytearray(encode_points(0, 0, (DeferredPointError(5, ValueError, 'x'),), False, facts()))
         packet[len(empty) + 4] = 7  # 事件标记1字节+时间整数3字节之后是错误类型序号。
-        with self.assertRaisesRegex(IntegralBlockError, '错误类型'):
+        with self.assertRaisesRegex(IntegralBlockError, 'error type'):
             decode_points(bytes(packet))
 
     def test_point_cost_covers_actual_encoding(self):
@@ -143,7 +143,7 @@ class PointPacketTests(unittest.TestCase):
         self.assertNotIn('mode', restore_task(task))
         for bad in ('area', None, 1):
             with self.subTest(mode=bad):
-                with self.assertRaisesRegex(ValueError, '模式'):
+                with self.assertRaisesRegex(ValueError, 'task mode'):
                     task_mode(dict(task, mode=bad))
         missing = dict(task)
         missing.pop('mode')
@@ -242,7 +242,7 @@ class FileGroupPointsTests(unittest.TestCase):
         events = self.feed_all(owner, definitions, ((0, 1., 2.), (0, 1., 2.), (5, 1., 2., dict(fd=True)), (7, 1., 2.)))
         group, error = events
         self.assertEqual((group.time_ns, group.count), (0, 2))
-        self.assertEqual(error, DeferredPointError(5, ValueError, '同一报文绑定匹配多种实际帧，请补充 is_fd'))
+        self.assertEqual(error, DeferredPointError(5, ValueError, 'One frame binding matches several frame types; add is_fd'))
         self.assertTrue(owner.stopped)
         self.assertEqual(owner.frame_identity, (False, False))
         owner, _, definitions = self.owner(dbc_fd=True)
@@ -415,7 +415,7 @@ class WorkerPointsModeTests(unittest.TestCase):
         error = messages[-1]
         self.assertEqual(error[3:5], ('read', 'CANTextError'))
         # 坏行在第22行（表头1行+20帧之后）；文本只含原错误，不附加说明。
-        self.assertTrue(error[5].endswith('bad.asc:22: ASC时间需要非负十进制秒'))
+        self.assertTrue(error[5].endswith('bad.asc:22: ASC times must be non-negative decimal seconds'))
         self.assertNotIn('\n', error[5])
         self.assertEqual(budget.ram_bytes, 0)
 

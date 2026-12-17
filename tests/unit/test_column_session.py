@@ -88,6 +88,10 @@ def ordered(*groups):
     return tuple(sorted((item for group in groups for item in group), key=lambda item: item[0]))
 
 
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
 class ColumnSessionTests(unittest.TestCase):
     """按列驱动与逐组循环的完整结果相同；不适用的计划保持逐组循环。"""
 
@@ -120,7 +124,7 @@ class ColumnSessionTests(unittest.TestCase):
         if batch_rows is not None:
             execution['batch_rows'] = batch_rows
         return dict(config_version=4, dataset=dataset,
-            sources=[dict(name='bus', paths=deepcopy(files), file_merge=merge, dbc_by_channel={'1': str(self.h.dbc)})],
+            sources=[dict(name='bus', paths=deepcopy(files), file_merge=CONFIG_MERGE[merge], dbc_by_channel={'1': str(self.h.dbc)})],
             signals=[dict(name=name, source='bus', dtype='float64', valid_for=ttl, same_time_policy=policy,
                           field=dict(frame_id=frame, signal=signal), **(extras or {}).get(name, {}))
                      for name, frame, signal in SIGNALS],
@@ -255,7 +259,7 @@ class ColumnSessionTests(unittest.TestCase):
         with patch.object(module, 'COLUMN_SESSION', False):
             old = self.h.failure(self.config(other, processes=2))
         self.assertEqual(message, old)
-        self.assertIn('同信号同时间冲突', message)
+        self.assertIn('Same signal, same time, different values', message)
 
     def test_sparse_and_empty_inputs(self):
         """没有目标报文、只有一条目标报文、只有非驱动报文：两条路径相同。"""

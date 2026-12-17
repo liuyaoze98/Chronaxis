@@ -42,23 +42,23 @@ class IntegralFacts:
         """
         # 原请求和实际交集需真实类型；覆盖计数的上界由实际纳秒跨度决定。
         if not isinstance(self.spec, CalculationDefinition) or self.spec.operation != 'integral':
-            raise TypeError('积分项事实需要integral CalculationDefinition')
+            raise TypeError('Integral term facts need an integral CalculationDefinition')
         if self.actual_window is not None and not isinstance(self.actual_window, Interval):
-            raise TypeError('积分项实际范围需要Interval或None')
+            raise TypeError('The integral term actual range must be an Interval or None')
         duration = 0 if self.actual_window is None else self.actual_window.end_ns - self.actual_window.start_ns
         # 原生非负整数与真实时长上界，不把bool或浮点秒当ns。
         if (type(self.value_valid_duration_ns) is not int or not 0 <= self.value_valid_duration_ns <= duration
                 or type(self.valid_sample_count) is not int or self.valid_sample_count < 0):
-            raise ValueError('积分项覆盖或样本数不合法')
+            raise ValueError('Invalid integral term coverage or sample count')
         # 未知范围是正区间，不能越过当前实际窗口或凭空建立观测。
         if (type(self.value_unknown_ranges) is not tuple
                 or any(not isinstance(item, Interval) or item.start_ns >= item.end_ns
                        or self.actual_window is None or item.start_ns < self.actual_window.start_ns
                        or item.end_ns > self.actual_window.end_ns for item in self.value_unknown_ranges)):
-            raise ValueError('积分项未知范围必须位于实际窗口')
+            raise ValueError('Integral term unknown ranges must be inside the actual window')
         # 保留typed质量和完整来源子类，不把任意文字当来源事实。
         if not isinstance(self.quality, Q) or type(self.source_refs) is not tuple or any(not isinstance(item, SourceRef) for item in self.source_refs):
-            raise TypeError('积分项需要typed质量与完整来源tuple')
+            raise TypeError('Integral terms need a typed quality and a full source tuple')
         # 来源文字不作为绑定证明，保留上层已验证身份和单位。
         require_text(self.input_unit, 'integral.input_unit')
         require_text(self.binding_identity, 'integral.binding_identity')
@@ -79,20 +79,20 @@ class ReferenceIntegralTerms:
         """
         # 面积/掩码必须同长冻结；有效与未知都不允许非有限存储。
         if type(self.areas) is not tuple or type(self.valid) is not tuple or len(self.areas) != len(self.valid) or not isinstance(self.facts, IntegralFacts):
-            raise TypeError('参考积分项需要同长tuple及IntegralFacts')
+            raise TypeError('Reference integral terms need tuples of the same length and IntegralFacts')
         if any(type(value) is not float or not isfinite(value) or type(keep) is not bool
                or not keep and value != 0 for value, keep in zip(self.areas, self.valid)):
-            raise ValueError('参考积分面积需有限float，未知使用掩码及0存储')
+            raise ValueError('Reference integral areas must be finite floats; unknown values use the mask and store 0')
 
 
 def require_valid_until(times, valid_until_ns):
     """校验有限块的必要有效截止列。参数: 时间tuple/可选截止tuple。返回: None。异常: 类型/长度/范围错误。"""
     if valid_until_ns is not None:
         if type(valid_until_ns) is not tuple or len(valid_until_ns) != len(times):
-            raise TypeError('有效截止需要与驱动点同长的tuple')
+            raise TypeError('Validity ends must be a tuple of the same length as the driver points')
         for deadline in valid_until_ns:
             if deadline is not None and (type(deadline) is not int or not -(1 << 63) <= deadline < (1 << 63)):
-                raise ValueError('有效截止需要int64实际时间或None')
+                raise ValueError('A validity end must be an int64 time or None')
 
 
 def require_integral_terms(series, spec, *, step_ns=None, valid_until_ns=None):
@@ -109,11 +109,11 @@ def require_integral_terms(series, spec, *, step_ns=None, valid_until_ns=None):
     # 截止仅用于当前块的必要有效性计算；None沿用原无额外截止路径。
     require_valid_until(series.times_ns, valid_until_ns)
     if spec.operation != 'integral' or series.conditions is not None:
-        raise ValueError('当前积分项只支持无选择条件的integral')
+        raise ValueError('Integral terms only support integral without a selection condition')
     # 预先验证最终单位配置，但本层不把返回因子应用到每块。
     calculation_unit(spec, series.unit)
     # 只防守正交集跨度，不以绝对坐标转浮点，也不延长原观测。
     left = max(spec.window.start_ns, series.observation.start_ns)
     right = min(spec.window.end_ns, series.observation.end_ns)
     if right - left > 2 ** 63 - 1:
-        raise OverflowError('积分区间时长不能超过正int64')
+        raise OverflowError('An integral range cannot be longer than the positive int64 range')

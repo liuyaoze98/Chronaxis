@@ -76,19 +76,19 @@ def require_context(compiled, context, bindings):
     if (not isinstance(compiled, CompiledExpression) or not isinstance(bindings, (SignalBindings, DecodedBindings, MessageBindings))
             or not isinstance(compiled.bindings, (SignalBindings, DecodedBindings, MessageBindings)) or not isinstance(context, Mapping)):
         # 不把接口配置错吞为UNKNOWN。
-        raise TypeError('执行需要CompiledExpression/context及真实普通或消息绑定')
+        raise TypeError('Running needs a CompiledExpression, a context and real normal or frame bindings')
     # 相同结构名称不证明输入数据/转换/TTL相同。
     if (compiled.bindings.identity != bindings.identity or
             getattr(compiled.bindings,'extensions',None) is not getattr(bindings,'extensions',None)):
         # 必须重新编译真实当前绑定。
-        raise ValueError('可执行表达式与当前输入绑定身份不同')
+        raise ValueError('The compiled expression has a different binding identity from the inputs')
     # 普通解码核实际投影，消息绑定核单来源依赖；两者均拒绝静态声明冒充运行域。
     if isinstance(bindings, (DecodedBindings, MessageBindings)):
         bindings.require_synchronized(compiled.dependencies)
     # 禁止缺列/错误列映射/隐式全局取值。
     if set(context) != set(compiled.dependencies):
         # 常量表达式context为空，不猜未提供信号。
-        raise ValueError('context必须精确提供表达式dependencies')
+        raise ValueError('context must give exactly the expression dependencies')
 
 
 def _logic(operator, values):
@@ -268,13 +268,13 @@ def evaluate_reference(compiled: CompiledExpression, context: Mapping, bindings:
         # 只有typed标量可执行，不把裸float当信号。
         if not isinstance(value, ScalarValue) or value.dtype is not definition.dtype:
             # 输入类型冲突不是样本缺失。
-            raise TypeError('context值与当前signal dtype不一致')
+            raise TypeError('A context value does not match the signal dtype')
         # enum域需与真实映射一致。
         labels = tuple(dict.fromkeys(item for _, item in definition.choices)) if definition.dtype is D.ENUM else ()
         # 不让不同任务同名code域串入。
         if value.labels != labels:
             # 命名一致不证明语义域一致。
-            raise ValueError('context enum域与绑定不同')
+            raise ValueError('The context enum values differ from the bindings')
     # 每个时间点都创建新缓存，避免沿用上个时间点的信号值。
     return _evaluate(compiled.root, context, {})
 
@@ -295,7 +295,7 @@ def evaluate_memory_reference(compiled: CompiledExpression, times: tuple[int, ..
     """
     # 纯常量也须明确拒绝解码绑定，不能借空依赖意外进入memory快捷路径。
     if not isinstance(compiled, CompiledExpression) or not isinstance(compiled.bindings, SignalBindings):
-        raise TypeError('memory快捷求值需要真实SignalBindings的CompiledExpression')
+        raise TypeError('Quick memory evaluation needs a CompiledExpression with real SignalBindings')
     # 仅材料化当前实际依赖，不改变旧链筛选或扫描次数。
     histories = memory_histories(compiled, compiled.dependencies, memory_series_reference)
     # 参考保持与数组查询实现独立。
@@ -307,7 +307,7 @@ def evaluate_memory_reference(compiled: CompiledExpression, times: tuple[int, ..
         # 不能将自由序列或int truthiness解释成合法时间轴。
         if not isinstance(times, tuple) or type(point) is not bool:
             # 同参考保持输入结构要求。
-            raise TypeError('times需tuple且point需bool')
+            raise TypeError('times must be a tuple and point bool')
         # 每个坐标仍必须合法定宽且不回退。
         for index, time in enumerate(times):
             # 精确整数时间不经float转换。
@@ -315,7 +315,7 @@ def evaluate_memory_reference(compiled: CompiledExpression, times: tuple[int, ..
             # 不排序用户输入掩盖异常。
             if index and time < times[index-1]:
                 # 空依赖也不是时间回退豁免。
-                raise ValueError('时间轴回退')
+                raise ValueError('The time axis goes backwards')
     # 当前点只使用已对齐的真实结果，invalid原值保留。
     results = []
     # 标量参考允许逐时间解释，不冒充数组化。

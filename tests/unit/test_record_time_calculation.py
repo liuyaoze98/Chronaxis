@@ -137,7 +137,7 @@ class RecordTimeCalculationTests(unittest.TestCase):
         owner, budget = self.owner(size=1, window=Interval(0, 2))
         owner.consume((self.row(0, 1.), self.row(1, 2.)))
         owner._file.truncate(5)
-        with self.assertRaisesRegex(ValueError, '不完整'):
+        with self.assertRaisesRegex(ValueError, 'incomplete'):
             owner.finish()
         with self.assertRaises(ResultClosedError):
             owner.finish()
@@ -196,14 +196,14 @@ class RecordTimeCalculationTests(unittest.TestCase):
                 owner.consume((self.row(0, 1.), self.row(1, 2.)))
                 owner._file.seek(0)
                 owner._file.write(owner._codec.pack(1., weight))
-                with self.assertRaisesRegex(ValueError, '有限数值和正权重'):
+                with self.assertRaisesRegex(ValueError, 'finite values and positive weights'):
                     owner.finish()
                 owner.close()
                 self.assertEqual(budget.ram_bytes, 0)
             owner, _ = self.owner(backend=backend, size=1, window=Interval(0, 1))
             owner.consume((self.row(0, 1.), self.row(1, 2.)))
             owner._file.write(b'x')
-            with self.assertRaisesRegex(ValueError, '未登记数据'):
+            with self.assertRaisesRegex(ValueError, 'unregistered data'):
                 owner.finish()
 
 

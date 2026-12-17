@@ -26,7 +26,7 @@ class TransformSpan:
 def first_grid(start, origin, step):
     """找不早于起点的首个原点网格。参数: 三个整数ns。返回: 整数ns。异常: 步长非正。"""
     if step <= 0:
-        raise ValueError('网格步长须为正')
+        raise ValueError('The grid step must be positive')
     return origin + ((start-origin+step-1)//step)*step
 
 
@@ -43,7 +43,7 @@ class TransformWindow:
     def append(self,span):
         """记录已确定的真实区间。参数: TransformSpan。返回: 无。异常: 端点不连续或预算不足。"""
         if span.end<=span.start or self.spans and span.start!=self.spans[-1].end:
-            raise ValueError('变换历史必须由连续正区间组成')
+            raise ValueError('Transform history must be made of continuous positive ranges')
         _reserve_owned_ram(self,1024,'_span_cost')
         self.spans.append(span)
         self.weight+=self._weight(span)

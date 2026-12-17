@@ -42,7 +42,7 @@ class CANBindingContractTests(unittest.TestCase):
             for value in (None, 0, 'false'):
                 with self.subTest(flag=flag, value=value), self.assertRaises(TypeError):
                     field_from_dict(dict(raw, **{flag: value}))
-        with self.assertRaisesRegex(ValueError, 'message参数已删除'):
+        with self.assertRaisesRegex(ValueError, 'message was removed'):
             field_from_dict(dict(raw, message='Pack'))
 
     def test_yaml_id_lexical_contract(self):
@@ -61,6 +61,6 @@ class CANBindingContractTests(unittest.TestCase):
                            0, 'Voltage', 256, True, False, 0, 0.0, False)
         self.assertIs(ref.is_extended, True)
         restricted = LegacyCANField(0, 'Voltage', 256, False)
-        with self.assertRaisesRegex(ValueError, '实际帧与绑定'):
+        with self.assertRaisesRegex(ValueError, 'frame does not match the binding'):
             CANSourceRef('session', 'bus', restricted.key, 'synthetic.blf', PROFILE_ID,
                          0, 'Voltage', 256, True, False, 0, 0.0, False)

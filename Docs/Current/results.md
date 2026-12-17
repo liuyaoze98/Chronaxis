@@ -2,40 +2,40 @@
 
 ## 默认输出：直接看区间和数值
 
-普通配置不用填写outputs。运行后先打开中文命名的CSV：同一事件或窗口的计算结果已经放在同一行，不必手动关联ID，也不用把纳秒换算成秒。文件是UTF-8带BOM编码，方便Windows表格软件识别中文；原始数值没有为了显示而舍入。
+普通配置不用填写outputs。运行后先打开可读CSV（文件名、列名和状态文字都是英文，下面逐一说明）：同一事件或窗口的计算结果已经放在同一行，不必手动关联ID，也不用把纳秒换算成秒。文件是UTF-8带BOM编码，方便Windows表格软件识别规则名、信号名等可能含中文的用户名称；原始数值没有为了显示而舍入。
 
 想先看输出长什么样，请打开[示例运行结果与解析](example-results.md)：每个完整配置都能找到运行命令、实际结果表和数值解释。本页用于查字段含义，配置文件和运行后的结果文件是两种不同结构。
 
 例如[连续条件能量示例](conditional-energy.md)只产生一段合格区间：
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | energy_kwh（kWh） | energy_kwh：状态 | energy_kwh：说明 | 统计开始（s） |
-|---|---|---|---|---|---|---|---|---|
-| 1 | eligible | 61 | 122 | 正常结束 | 0.06777777777777777 | 完整 | | 61 |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | energy_kwh (kWh) | energy_kwh status | energy_kwh note | Statistics start (s) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | eligible | 61 | 122 | ended | | 0.06777777777777777 | complete | | 61 |
 
-直接读作：第1段活动从61秒开始，到122秒结束，能量为0.06777777777777777kWh，计算完整。区间是左闭右开[61,122)。末列“统计开始（s）”是指标实际从哪里开始统计，由规则的`selection_origin`决定，没有事件指标的行留空。普通整事件积分不额外显示确认时刻；独立事件、窗口、配对或其他计算有此用途时才显示“确认时间（s）”。起止时间仍是实际时间，未额外计算持续时间。
+直接读作：第1段活动（`Event no.`，区间编号）从61秒开始（`Start (s)`），到122秒结束（`End (s)`），区间状态`ended`表示正常结束；能量为0.06777777777777777kWh，状态`complete`表示计算完整。区间是左闭右开[61,122)。`Note`是区间的说明，正常结束时为空。末列`Statistics start (s)`（统计开始）是指标实际从哪里开始统计，由规则的`selection_origin`决定，没有事件指标的行留空。普通整事件积分不额外显示确认时刻；独立事件、窗口、配对或其他计算有此用途时才显示`Confirmed (s)`（确认时间）。起止时间仍是实际时间，未额外计算持续时间。
 
 | 实际请求的结果 | 默认文件 | 读法 |
 |---|---|---|
-| 整个会话的统计 | 会话结果.csv | 同会话多项统计合并一行；各项有自己的单位、状态和说明。 |
-| 事件及事件内统计 | 事件结果.csv | 起止、规则和区间编号只出现一次，各指标横向排列。 |
-| 窗口及窗口内统计 | 窗口结果.csv | “父事件区间”对应事件表编号；多个编号表示多个父事件。 |
-| 请求与响应 | 配对结果.csv | 请求/响应编号对应事件表；判定时间和延迟单位都是秒。 |
-| select明细 | 选择结果.csv | 每次更新的值、单位、有效性及满足/未知状态。 |
-| v4 结果聚合 | 聚合结果.csv | 一行对应一个组，列出数值、单位、候选数、参与数及排除原因。文件名带本次运行的时间后缀。 |
-| 明确请求贡献或输入追溯 | 贡献明细.csv、输入追溯.csv | 保留所需定位和原因，普通任务不产生。 |
+| 整个会话的统计 | `session_results.csv`（会话结果） | 同会话多项统计合并一行；各项有自己的单位列`名称 (单位)`、状态列`名称 status`和说明列`名称 note`。 |
+| 事件及事件内统计 | `event_results.csv`（事件结果） | 起止、规则和区间编号只出现一次，各指标横向排列。 |
+| 窗口及窗口内统计 | `window_results.csv`（窗口结果） | `Window no.`是窗口编号；`Event no.`对应事件表的区间编号，多个编号表示多个父事件。 |
+| 请求与响应 | `pair_results.csv`（配对结果） | `Request event no.`、`Response event no.`对应事件表的区间编号；判定时间和延迟单位都是秒。 |
+| select明细 | `selection_results.csv`（选择结果） | 每次更新的值、单位、有效性及满足/未知状态。 |
+| v4 结果聚合 | `aggregation_results.csv`（聚合结果） | 一行对应一个组，列出数值、单位、候选数、参与数及排除原因。文件名带本次运行的时间后缀。 |
+| 明确请求贡献或输入追溯 | `contributions.csv`（贡献明细）、`input_trace.csv`（输入追溯） | 保留所需定位和原因，普通任务不产生。 |
 
-共同的数据集、对象和会话名称只在本次运行清单的presentation.common_identity保存；出现多个值时，对应身份列才加入表中。区间编号只在本次输出内有效，不能用来跨次运行关联。信号CSV及ASC/BLF原帧导出保持各自的数据格式，不使用这套中文结果表结构。
+共同的数据集、对象和会话名称只在本次运行清单的presentation.common_identity保存；出现多个值时，对应身份列才加入表中。区间编号只在本次输出内有效，不能用来跨次运行关联。信号CSV及ASC/BLF原帧导出保持各自的数据格式，不使用这套结果表结构。
 
 时间列用精确十进制秒，例如922.346858001，不丢纳秒精度。时间保留分析原点，既不从首个结果重新归零，也不猜测日期或时区。绝对时间坐标仍按实际数值显示，不能把没有日期的信息解释成某天的钟表时间。
 
-每项指标分别看状态：“完整”表示本项计算完整；“部分有效”只包含能计算的部分；“无法确定”表示不能给出可用数值。空单元格不等于0。“数据中断”与“观测结束，活动尚未确认结束”是不同的区间状态。说明列将缺失、过期、解码失败等质量位翻译成文字；空说明不证明输入在现实中绝对正确。
+每项指标分别看状态列：`complete`（完整）表示本项计算完整；`partial`（部分有效）只包含能计算的部分；`indeterminate`（无法确定）表示不能给出可用数值。空单元格不等于0。区间状态`data interrupted`（数据中断）与`still active when the data ended`（观测结束，活动尚未确认结束）是不同的情况；其余区间状态为`ended`（正常结束）、`timed out`（超时结束）和点事件的`instant`。说明列把缺失（`missing`）、过期（`expired`）、解码失败（`decode failed`）等质量位写成文字；空说明不证明输入在现实中绝对正确。
 
-没有事件时保留空表和清单中的result_messages，例如“条件曾成立，但持续时间不满足要求”；不会补一行能量0。全局存在条件未知可以与某个已输出区间的完整计算并存。多个指标中一项缺失，不会把其他项一起标为完整或失败。
+没有事件时保留空表和清单中的result_messages，例如`the condition held, but not long enough`（条件曾成立，但持续时间不满足要求）；不会补一行能量0。全局存在条件未知可以与某个已输出区间的完整计算并存。多个指标中一项缺失，不会把其他项一起标为完整或失败。
 
 <a id="v4-aggregations"></a>
 ## 聚合结果怎样读
 
-[结果聚合](aggregations.md)说明配置、来源与分组。默认“聚合结果”表逐行提供名称、分组、数值、单位、状态、原因及候选／参与／排除数。候选数＝参与数＋定义排除数＋质量排除数；这些是行数，不是时间覆盖率。
+[结果聚合](aggregations.md)说明配置、来源与分组。默认的聚合结果表`aggregation_results.csv`逐行提供名称、分组、数值、单位、状态、原因及候选／参与／排除数。候选数＝参与数＋定义排除数＋质量排除数；这些是行数，不是时间覆盖率。
 
 `included_partial_count`是参与数中允许纳入的部分值数量。配对结果另有matched_count、timeout_count、insufficient_observation_count、pending_count，分别表示成功、确认超时、观测不足和未决请求。discovery_complete说明是否有足够观测确认所有候选均被识别。例如条件中断期间可能漏掉事件，此值就不能等同于“已有数值完整”。
 
@@ -54,7 +54,7 @@ outputs:       # 只在程序需要原交换字段时增加这段
 
 可读表由已计算的结果整理而成，不重读原始日志；整理会多花少量导出时间，结果很多时请按实际规模估计。
 
-以下字段说明用于显式csv/jsonl与类型化API；普通可读表用上面的中文列。
+以下字段说明用于显式csv/jsonl与类型化API；普通可读表用上面的英文可读列。
 
 普通计算的一行直接包含calculation_id、operation、scope、value、unit、status、reason和quality，以及数据集、实体、会话、父事件/片段和序号。可直接通过row.value等属性读取，完整字段见下表关联的结果模型。
 
@@ -84,9 +84,9 @@ outputs:       # 只在程序需要原交换字段时增加这段
 
 ```text
 results/
-  会话结果_20261103_091500_123456.csv
+  session_results_20261103_091500_123456.csv
   run_manifest_20261103_091500_123456.json
-  会话结果_20261103_092000_654321.csv
+  session_results_20261103_092000_654321.csv
   run_manifest_20261103_092000_654321.json
 ```
 
@@ -96,7 +96,7 @@ results/
 
 CLI完成摘要的manifest、API返回的OutputManifest.manifest_path指向本次实际清单；从清单outputs读取本次表文件。不要拼固定run_manifest.json，也不要在同目录内随意挑一个同类CSV或“最新文件”。同一AnalysisResult在关闭前可再次write到同一目录或其他目录，无需重读输入。显式work_dir仍须为新目录，与可复用的最终结果目录不同。
 
-本章表格中的事件结果.csv、会话结果.csv等是文件用途名称；实际运行均在扩展名前增加时间后缀。随手册保存的教学结果保留生成时的文件名，下载链接不代表新运行使用固定文件名。
+本章表格中的`event_results.csv`、`session_results.csv`等是文件用途名称；实际运行均在扩展名前增加时间后缀。随手册保存的教学结果保留生成时的文件名，下载链接不代表新运行使用固定文件名。
 
 ## 缺失不是零
 
@@ -172,9 +172,9 @@ print(names)             # ['MISSING', 'STALE']
 
 | 结果 | 判断字段与含义 | 模型 |
 |---|---|---|
-| 普通/逐消息汇总计算 | status=complete/partial/indeterminate：完整、部分可用、无法确定；reason说明原因。reason为partial_coverage（仅统计有效部分）或insufficient_coverage（有效数据不足）时另有coverage：有效且条件已知的时长占统计范围的比例，0—1；可读结果表的“说明”列写成“仅统计有效部分（有效覆盖99.95%）”，csv/jsonl交换表只在出现这类行时多一列coverage，运行清单analysis_outcome.calculations.lowest_coverage给出最低一项 | [SummaryCalculationRow](reference/chronaxis.results.summary.md#api-SummaryCalculationRow) |
+| 普通/逐消息汇总计算 | status=complete/partial/indeterminate：完整、部分可用、无法确定，可读结果表照写这三个词；reason说明原因。reason为partial_coverage（仅统计有效部分）或insufficient_coverage（有效数据不足）时另有coverage：有效且条件已知的时长占统计范围的比例，0—1；可读结果表的说明列写成`only the valid part counted (valid coverage 99.95%)`（仅统计有效部分，有效覆盖99.95%），csv/jsonl交换表只在出现这类行时多一列coverage，运行清单analysis_outcome.calculations.lowest_coverage给出最低一项 | [SummaryCalculationRow](reference/chronaxis.results.summary.md#api-SummaryCalculationRow) |
 | 有覆盖门槛的计算 | 还含coverage_status=sufficient/indeterminate，表示门槛判定；不是数值覆盖率 | [SummaryCoverageCalculationRow](reference/chronaxis.results.summary.md#api-SummaryCoverageCalculationRow) |
-| 事件 | status=point为点事件；closed正常结束；interrupted因未知中断；truncated观测结束；timeout超时。trigger是触发类型，事件没有reason列 | [SummaryEventRow](reference/chronaxis.results.summary.md#api-SummaryEventRow) |
+| 事件 | status=point为点事件；closed正常结束；interrupted因未知中断；truncated观测结束；timeout超时。可读结果表依次写成`instant`、`ended`、`data interrupted`、`still active when the data ended`、`timed out`。trigger是触发类型，事件没有reason列 | [SummaryEventRow](reference/chronaxis.results.summary.md#api-SummaryEventRow) |
 | 窗口片段 | status=complete/partial/empty；empty没有实际起止范围；没有reason列 | [SummarySegmentRow](reference/chronaxis.results.summary.md#api-SummarySegmentRow) |
 | 请求响应 | status=matched/no_response/indeterminate；没有reason列，结合quality及关联事件 | [SummarySequenceRow](reference/chronaxis.results.summary.md#api-SummarySequenceRow) |
 | 样本选择 | valid说明值是否有效；selection=true/unknown说明选择条件；没有status/reason列 | [SummarySelectionRow](reference/chronaxis.results.summary.md#api-SummarySelectionRow) |

@@ -489,7 +489,7 @@ class LegacyMessageStoreTests(unittest.TestCase):
                 with self.assertRaises(ResultFormatError) as caught:
                     tuple(reader)
                 if case == 'legal_tail':
-                    self.assertRegex(str(caught.exception), '摘要|SHA')
+                    self.assertRegex(str(caught.exception), 'digest|SHA')
                 self.assertFalse(reader.verified_eof)
                 self.recovered(caught.exception, owner)
                 owner.close()

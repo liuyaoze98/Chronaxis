@@ -18,7 +18,7 @@ def _linux_rename():
     try:
         function = ctypes.CDLL(None, use_errno=True).renameat2
     except AttributeError as error:
-        raise NotImplementedError('Linux发布需要libc renameat2，不退回覆盖式rename') from error
+        raise NotImplementedError('Publishing on Linux needs libc renameat2; an overwriting rename is not used instead') from error
     function.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
     function.restype = ctypes.c_int
     return function
@@ -35,7 +35,7 @@ def require_publication_platform():
     if sys.platform.startswith('linux'):
         _linux_rename()
         return
-    raise NotImplementedError('不覆盖发布目前支持Windows与提供renameat2的Linux')
+    raise NotImplementedError('Publishing without overwriting works on Windows and on Linux with renameat2')
 
 class _DirectoryHandles:
     """短暂持有本次移动的两个父目录fd；遵循Linux关闭后不重试同一编号。"""
@@ -71,7 +71,7 @@ class _DirectoryHandles:
         setattr(self, name, descriptor)
         actual = os.fstat(descriptor)
         if (before.st_dev, before.st_ino) != (actual.st_dev, actual.st_ino):
-            raise OSError('发布父目录身份已变化')
+            raise OSError('The identity of the output parent folder changed')
         return descriptor
 
     def close(self):
@@ -94,7 +94,7 @@ class _DirectoryHandles:
                 errors.append(error)
         if errors:
             for error in errors[1:]:
-                errors[0].add_note('另一发布目录fd关闭失败: ' + type(error).__name__)
+                errors[0].add_note('Failed to close the other output folder handle: ' + type(error).__name__)
             raise errors[0]
 
 def move_no_replace(source, target):
@@ -119,11 +119,10 @@ def move_no_replace(source, target):
             code = ctypes.get_errno()
             error = OSError(code, os.strerror(code), str(target))
             if code in (errno.ENOSYS, errno.EOPNOTSUPP):
-                raise NotImplementedError('当前Linux内核或文件系统不支持不覆盖发布') from error
+                raise NotImplementedError('This Linux kernel or file system does not support publishing without overwriting') from error
             if code == errno.EINVAL:
                 # EINVAL也可能来自无效路径组合，不能一律说文件系统不支持，更不能覆盖重试。
-                raise OSError(code, '不覆盖发布被拒绝：可能是文件系统不支持RENAME_NOREPLACE，'
-                              '也可能是源/目标路径组合或调用参数无效；请检查路径和文件系统能力',
+                raise OSError(code, 'Publishing without overwriting was refused: the file system may not support RENAME_NOREPLACE, or the source and target paths or call arguments are invalid; check the paths and the file system',
                               str(target)) from error
             raise error
         # fd仍指向原目录；路径若已被替换，拒绝把新路径当作本次结果归属。
@@ -131,9 +130,9 @@ def move_no_replace(source, target):
             actual = os.fstat(descriptor)
             current = path.stat(follow_symlinks=False)
             if (actual.st_dev, actual.st_ino) != (current.st_dev, current.st_ino):
-                raise OSError('发布期间父目录被替换，保留未知对象')
+                raise OSError('The parent folder was replaced during publishing; the unknown object is kept')
     except BaseException as error:
-        _cleanup_owner(handles, error, 'publication_move_cleanup_owner', '发布目录句柄')
+        _cleanup_owner(handles, error, 'publication_move_cleanup_owner', 'output folder handles')
         raise
     else:
         handles.close()

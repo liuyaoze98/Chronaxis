@@ -51,7 +51,7 @@ class BatchJob:
         """检查声明而不读文件。参数: 无。返回: None。异常: 名称或计划类型错误。"""
         require_identifier(self.job_id, 'job_id')
         if not isinstance(self.plan, (AnalysisPlan, Path)):
-            raise TypeError('BatchJob.plan需要AnalysisPlan或Path')
+            raise TypeError('BatchJob.plan must be an AnalysisPlan or a Path')
 
 
 @dataclass(frozen=True)
@@ -66,15 +66,15 @@ class BatchPlan:
     def __post_init__(self):
         """检查冻结声明。参数: 无。返回: None。异常: 类型、范围或重复任务错误；无I/O。"""
         if type(self.jobs) is not tuple or any(not isinstance(j, BatchJob) for j in self.jobs):
-            raise TypeError('jobs需要BatchJob tuple')
+            raise TypeError('jobs must be a tuple of BatchJob')
         if len({j.job_id.casefold() for j in self.jobs}) != len(self.jobs):
-            raise ValueError('批量job_id不能重复或仅大小写不同')
+            raise ValueError('batch job_id values must be unique, also ignoring case')
         if type(self.process_count) is not int or self.process_count < 1:
-            raise ValueError('process_count需要正原生int')
+            raise ValueError('process_count must be a positive int')
         if type(self.fail_fast) is not bool:
-            raise TypeError('fail_fast需要bool')
+            raise TypeError('fail_fast must be bool')
         if self.backend is not None and (type(self.backend) is not str or self.backend not in ('reference', 'numpy', 'auto')):
-            raise ValueError('backend需要auto、reference、numpy或null')
+            raise ValueError('backend must be auto, reference, numpy or null')
 
     @classmethod
     def from_dict(cls, config, *, base_dir=None):
@@ -96,31 +96,31 @@ class BatchPlan:
                     continue
                 name = job.get('name', f'job_{index+1}').casefold()
                 if name in names:
-                    diagnostics.add(PlanValidationError(path+'.name', '任务名称不能重复或仅大小写不同',
-                        'duplicate_id', hint='为每个独立任务指定唯一name'))
+                    diagnostics.add(PlanValidationError(path+'.name', 'job names must be unique, also ignoring case',
+                        'duplicate_id', hint='give each independent job a unique name'))
                 names.add(name)
         # 批量自身结构一次报告；jobs子计划仍在工作进程启动时才加载。
         diagnostics.finish()
         if type(config) is dict and ('workers' in config or 'max_workers' in config):
-            raise PlanValidationError('$.process_count', '请使用process_count设置分析工作进程数；workers/max_workers不再接受')
+            raise PlanValidationError('$.process_count', 'set the number of analysis worker processes with process_count; workers/max_workers are no longer accepted')
         raw = object_at(config, '$', ('batch_version',), ('jobs', 'template', 'inputs', 'source', 'process_count', 'fail_fast', 'backend'))
         choice_at(raw['batch_version'],(1,),'$.batch_version')
         base, jobs = Path.cwd() if base_dir is None else Path(base_dir).absolute(), []
         if 'template' in raw:
             if 'jobs' in raw or 'inputs' not in raw:
-                raise PlanValidationError('$','template需要inputs且不能同时提供jobs')
+                raise PlanValidationError('$','template needs inputs and cannot be used with jobs')
             from .templates import template_jobs
             jobs=template_jobs(raw,base)
         elif 'jobs' not in raw or 'inputs' in raw or 'source' in raw:
-            raise PlanValidationError('$','需要jobs，或template与inputs')
+            raise PlanValidationError('$','needs jobs, or template and inputs')
         names=set()
         for index, value in enumerate(array_at(raw.get('jobs', []), '$.jobs')):
             path = '$.jobs[' + str(index) + ']'
             item = object_at(value, path, ('plan',), ('name',))
             job_id = text_at(item.get('name',f'job_{index+1}'), path + '.name', identifier=True)
             if job_id.casefold() in names:
-                raise PlanValidationError(path+'.name','任务名称不能重复或仅大小写不同','duplicate_id',
-                    hint='为每个独立任务指定唯一name')
+                raise PlanValidationError(path+'.name','job names must be unique, also ignoring case','duplicate_id',
+                    hint='give each independent job a unique name')
             names.add(job_id.casefold())
             target = Path(text_at(item['plan'], path + '.plan'))
             if not target.is_absolute():
@@ -158,9 +158,9 @@ class BatchJobResult:
     def __post_init__(self):
         """拒绝伪成功状态。参数: 无。返回: None。异常: 非法状态或成功缺少事实。"""
         if self.status not in ('completed', 'failed', 'cancelled'):
-            raise ValueError('批量任务状态无效')
+            raise ValueError('Invalid batch job status')
         if self.status == 'completed' and (self.output_dir is None or self.run_id is None):
-            raise ValueError('completed需要实际发布目录及运行身份')
+            raise ValueError('completed needs the real output folder and run identity')
 
     def to_dict(self) -> dict:
         """生成可保存的事实。参数: 无。返回: JSON对象。异常: 无；不序列化资源对象。"""
@@ -225,6 +225,6 @@ class BatchReport:
                     if first is None:
                         first = error
                     else:
-                        first.add_note('其他批量任务清理失败：' + str(error))
+                        first.add_note('Cleaning up another batch job failed: ' + str(error))
         if first is not None:
             raise first

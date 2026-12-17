@@ -43,7 +43,7 @@ def _unsupported(path: str, message: str, hint: str | None = None) -> PlanValida
     返回: PlanValidationError，代码固定unsupported_fast。异常: 无。
     """
     # 没有专门修法的能力限制仍沿用原通用提示。
-    return PlanValidationError(path, message, 'unsupported_fast', hint=hint or '修改配置或使用通用 chronaxis run')
+    return PlanValidationError(path, message, 'unsupported_fast', hint=hint or 'change the config, or use the general chronaxis run')
 
 
 def _unit_fix(name: str, signal: str, definition: 'SignalDefinition') -> _FastFix:
@@ -52,16 +52,16 @@ def _unit_fix(name: str, signal: str, definition: 'SignalDefinition') -> _FastFi
     参数: name为分析别名；signal为DBC信号名；definition为已解析SignalDefinition。
     返回: _FastFix；原因含实际unit与输入单位。异常: 无（由调用者抛出）。
     """
-    detail = f'（单位 {definition.unit}，输入单位 {definition.input_unit}）'
+    detail = f' (unit {definition.unit}, input unit {definition.input_unit})'
     # DBC没有单位时公共补全写unknown；这是最常见原因，修法需要同时写目标单位和输入单位。
     if 'unknown' in (definition.unit, definition.input_unit):
-        return _FastFix(name + ' 未验证单位或换算' + detail,
-                        f"DBC 没有给信号 {signal} 单位。fast 只接受单位已核实的信号：无量纲信号（如方向、模式、计数）"
-                        f"在 signals 的 {name} 下写 unit: '1' 和 conversion: {{input_unit: '1'}}；"
-                        "有物理单位时写实际 unit，并把 conversion.input_unit 写成解码值的单位")
+        return _FastFix(name + ': unit or conversion not verified' + detail,
+                        f"the DBC gives signal {signal} no unit. fast only accepts signals with checked units: for a signal without a unit (such as a direction, mode or count) "
+                        f"write unit: '1' and conversion: {{input_unit: '1'}} under {name} in signals; "
+                        "for a physical unit write the real unit, and set conversion.input_unit to the unit of the decoded values")
     # 其余情况是单位文本不在登记表中，程序不能猜测其倍率。
-    return _FastFix(name + ' 未验证单位或换算' + detail,
-                    '单位写法不在已登记单位中，fast 无法核实换算。改用手册单位表中的写法，或改用通用 chronaxis run')
+    return _FastFix(name + ': unit or conversion not verified' + detail,
+                    'the unit is not a registered unit, so fast cannot check the conversion; write it as in the manual\'s unit table, or use the general chronaxis run')
 
 
 def _capabilities(raw):
@@ -70,7 +70,7 @@ def _capabilities(raw):
     for key in ('derived', 'lookups', 'rules', 'windows', 'sequences', 'calculations', 'presets',
                 'aggregations', 'transforms', 'intervals', 'preset_bindings'):
         if raw.get(key):
-            errors.append(_unsupported('$.' + key, 'fast 只执行当前帧数值公式'))
+            errors.append(_unsupported('$.' + key, 'fast only runs per-frame number formulas'))
     for key in ('execution', 'diagnostics'):
         group = raw.get(key)
         if isinstance(group, dict):
@@ -79,35 +79,35 @@ def _capabilities(raw):
                     continue
                 if key == 'diagnostics' and value is False:
                     continue
-                errors.append(_unsupported(f'$.{key}.{field}', 'fast 不执行该资源或诊断策略'))
+                errors.append(_unsupported(f'$.{key}.{field}', 'fast does not run this resource or diagnostics setting'))
     outputs = raw.get('outputs')
     if isinstance(outputs, dict):
         for key in ('signal_csv', 'can_frames'):
             if outputs.get(key) is not None:
-                errors.append(_unsupported('$.outputs.' + key, 'fast 只发布指标汇总'))
+                errors.append(_unsupported('$.outputs.' + key, 'fast only publishes calculation totals'))
         if outputs.get('contributions', 'none') != 'none':
-            errors.append(_unsupported('$.outputs.contributions', 'fast 不生成逐帧明细'))
+            errors.append(_unsupported('$.outputs.contributions', 'fast does not write per-frame details'))
     sources = raw.get('sources')
     if isinstance(sources, list):
         if len(sources) != 1:
-            errors.append(_unsupported('$.sources', '当前 fast 任务须有一个来源'))
+            errors.append(_unsupported('$.sources', 'a fast job needs one source'))
         for i, src in enumerate(sources):
             if not isinstance(src, dict):
                 continue
             if 'legacy_profile' in src:
-                errors.append(_unsupported(f'$.sources[{i}].legacy_profile', '显式锁定的 reader 与 fast 冲突'))
+                errors.append(_unsupported(f'$.sources[{i}].legacy_profile', 'the reader setting conflicts with fast'))
             reader = src.get('reader')
             if isinstance(reader, dict):
                 for key, value in reader.items():
                     if (key,value) not in (('input_check','auto'), ('decode_scope','requested'), ('decode_policy','strict')):
-                        errors.append(_unsupported(f'$.sources[{i}].reader.{key}', 'fast 仅支持按需读取与严格长度检查'))
+                        errors.append(_unsupported(f'$.sources[{i}].reader.{key}', 'fast only supports on-demand reading with strict length checks'))
     metrics = raw.get('message_calculations')
     if not metrics:
-        errors.append(_unsupported('$.message_calculations', '至少需要一项逐消息累计'))
+        errors.append(_unsupported('$.message_calculations', 'needs at least one per-message total'))
     elif isinstance(metrics, list):
         for i, item in enumerate(metrics):
             if isinstance(item, dict) and 'profile' in item:
-                errors.append(_unsupported(f'$.message_calculations[{i}].profile', '显式锁定的解码器与 fast 冲突'))
+                errors.append(_unsupported(f'$.message_calculations[{i}].profile', 'the decoder setting conflicts with fast'))
     return errors
 
 
@@ -119,9 +119,9 @@ def _source(plan):
     source, = plan.sources
     cfg = source.config
     if source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf'):
-        raise _unsupported('$.sources[0]', 'fast只读取ASC/BLF')
+        raise _unsupported('$.sources[0]', 'fast only reads ASC/BLF')
     if cfg.decode_policy != 'strict':
-        raise _unsupported('$.sources[0].reader', 'fast要求严格帧长')
+        raise _unsupported('$.sources[0].reader', 'fast needs strict frame lengths')
     inputs = []
     if isinstance(cfg, LegacyCANSpec):
         # BLF时区随读取规格传给工作进程，由读取器按文件头确定实际分析平移。
@@ -136,7 +136,7 @@ def _source(plan):
                 inputs.append(dict(path=str(item.path), offset_ns=item.offset_ns,
                                    blf_options={k:v for k,v in asdict(item).items() if k != 'path'}))
     if not inputs:
-        raise _unsupported('$.sources[0].paths', 'fast需要至少一个输入文件')
+        raise _unsupported('$.sources[0].paths', 'fast needs at least one input file')
     domain = plan.dataset.domain
     return dict(**inputs[0], inputs=inputs, dbc=str(cfg.dbc_path), channel=cfg.channel + 1,
                 domain_ns=[domain.start_ns, domain.end_ns] if domain else None,
@@ -150,7 +150,7 @@ def _flag(selector, fields, name):
     """合并同一公式中每个信号和选择器的身份限制；显式矛盾不可合并。"""
     flags = {getattr(v,name) for v in (selector,*fields)} - {None}
     if len(flags) > 1:
-        raise ValueError('同一帧公式的 ' + name + ' 互相冲突')
+        raise ValueError('The ' + name + ' of formulas on the same frame conflict')
     return next(iter(flags), None)
 
 
@@ -163,7 +163,7 @@ def _metric(plan, item, database):
     for name in sorted(required):
         definition = plan.bindings.resolve(name)
         if definition.dtype.value not in ('int64','uint64','float64'):
-            raise ValueError(name + ' 需要数值类型')
+            raise ValueError(name + ' needs a numeric type')
         # 先取得DBC信号名，未核实单位的报错才能指出具体信号和写法；拒绝条件不变。
         field = can_field_from_key(definition.field)
         if definition.unit_status != 'verified':
@@ -188,17 +188,17 @@ def _metric(plan, item, database):
     fd = _flag(selector, fields.values(), 'is_fd')
     messages = dbc_candidates(database, selector.frame_id, [v.signal for v in fields.values()], extended, fd)
     if len(messages) != 1:
-        raise ValueError('DBC 候选不唯一，请补充扩展帧或 FD 标志')
+        raise ValueError('More than one DBC candidate; add the extended or FD flag')
     message, = messages
     if message.is_container or message.is_multiplexed():
-        raise ValueError('fast 首版不支持 container 或 multiplex 报文')
+        raise ValueError('fast does not support container or multiplex messages')
     for name, field in fields.items():
         unit = message.get_signal_by_name(field.signal).unit
         declared = plan.bindings.resolve(name).input_unit
         if unit and unit != declared:
             # 两个单位都列出，避免用户再去翻DBC；仍拒绝，不替用户选哪一个。
-            raise _FastFix(f'{name} 的 DBC 单位 {unit} 与声明的输入单位 {declared} 不符',
-                           f'删去 signals 中 {name} 的 conversion.input_unit 由 DBC 提供，或把它改为 {unit}')
+            raise _FastFix(f'{name}: the DBC unit {unit} differs from the declared input unit {declared}',
+                           f'delete conversion.input_unit of {name} in signals to use the DBC unit, or change it to {unit}')
     direction = item.disjunction
     spec = dict(name=item.calculation_id,frame_id=selector.frame_id,is_extended=message.is_extended_frame,
                 is_fd=fd,expr=item.expr.text,unit=item.unit,signals=signals,
@@ -215,8 +215,8 @@ def _metric(plan, item, database):
         holds = [plan.bindings.resolve(name).valid_for_ns for name in sorted(required)]
         missing = [name for name, value in zip(sorted(required), holds) if value is None and default is None]
         if missing:
-            raise _FastFix(f'{item.interval_parameter}写actual需要有效期，但{"、".join(missing)}没有valid_for/period，DBC报文也没有周期',
-                           f'在signals中为{"、".join(missing)}写valid_for（例如 valid_for: 30ms），或改用固定时长参数')
+            raise _FastFix(f'{item.interval_parameter} set to actual needs an expire time, but {", ".join(missing)} has no valid_for/period and the DBC frame has no period',
+                           f'write valid_for for {", ".join(missing)} in signals (for example valid_for: 30ms), or use a fixed duration parameter')
         holds = [default if value is None else value for value in holds]
         spec['interval'] = dict(parameter=item.interval_parameter, max_hold_ns=min(holds))
     # 公共编译器已检查原式；只绑定已编码指令，避免第二套文本语法重新解释同一公式。
@@ -233,7 +233,7 @@ def _compile_plan(plan, with_database):
         before = sha256(Path(result['dbc']).read_bytes()).hexdigest()
         database = load_dbc(result['dbc'])
         if sha256(Path(result['dbc']).read_bytes()).hexdigest() != before:
-            raise ValueError('编译期间DBC内容变化')
+            raise ValueError('The DBC changed while compiling')
         result['_dbc_digest'] = before
     except (OSError, ValueError, cantools.database.errors.Error) as exc:
         raise PlanValidationError('$.sources[0].dbc_by_channel', str(exc)) from exc
@@ -248,7 +248,7 @@ def _compile_plan(plan, with_database):
                 key = (metric['frame_id'], metric['is_extended'], actual_fd)
                 decoder = None if actual_fd and not message.is_fd else message
                 if bindings.setdefault(key,decoder) is not decoder:
-                    raise ValueError(f'ID {key[0]:#x} 在同一实际帧型中对应多个 DBC 定义')
+                    raise ValueError(f'ID {key[0]:#x} matches several DBC definitions for one frame type')
             metrics.append(metric)
         except (TypeError, ValueError, OverflowError) as exc:
             # 有具体修法的拒绝带上自身提示；其他能力限制沿用通用提示。
@@ -280,7 +280,7 @@ def compile_template_plan(plan, *, template_path=None, _with_database=False):
             input_path = source.get('path', source.get('paths', ''))
             for diagnostic in exc.diagnostics:
                 diagnostic.source = str(template_path)
-                diagnostic.hint = f'模板输入 {input_path}。' + (diagnostic.hint or '')
+                diagnostic.hint = f'template input {input_path}. ' + (diagnostic.hint or '')
                 diagnostic.refresh_text()
             exc.source = str(template_path)
             exc.refresh_text()
@@ -301,7 +301,7 @@ def compile_config(path, *, _with_database=False):
         raise configuration_error(exc) from exc
     try:
         if not isinstance(doc.data,dict):
-            raise _unsupported('$', '需要单任务分析配置')
+            raise _unsupported('$', 'needs a single-job analysis config')
         errors = _capabilities(doc.data)
         if errors:
             raise PlanValidationError.from_diagnostics(errors)

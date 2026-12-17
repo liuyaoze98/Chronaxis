@@ -24,7 +24,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from .._control_wire import ControlProtocolError
-from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner, _close_file_handle
 from ..sources.protocol import SourceReadError
 from .file_group_points import file_points_cost, file_points_minimum_cost
 from .history import _metadata_bytes
@@ -58,7 +58,7 @@ class ParallelPointPool(ParallelIntegralPool):
         异常: 非法数量时ValueError；不创建进程或修改预算。
         """
         if any(type(value) is not int or value < 1 for value in (process_count, file_count)):
-            raise ValueError('组点进程数和文件数需要正整数')
+            raise ValueError('The group point process and file counts must be positive integers')
         worker = _TASK_BASE_COST + file_points_minimum_cost(signal_count)
         return _TASK_BASE_COST + min(process_count, file_count) * worker
 
@@ -102,10 +102,10 @@ class ParallelPointPool(ParallelIntegralPool):
         from ..sources.can_spec import can_field_from_key
         previous = self.file_facts.get(index)
         if previous is not None and (facts['count'] < previous['count'] or facts['decode_calls'] < previous['decode_calls']):
-            raise ControlProtocolError('组点文件计数回退')
+            raise ControlProtocolError('The group point file count goes backwards')
         if (previous is not None and previous['frame_identity'] is not None
                 and facts['frame_identity'] != previous['frame_identity']):
-            raise ControlProtocolError('组点文件的实际帧型改变')
+            raise ControlProtocolError('The frame type of the group point file changed')
         self.file_facts[index] = facts
         self.count += facts['count'] - (0 if previous is None else previous['count'])
         self.decode_calls += facts['decode_calls'] - (0 if previous is None else previous['decode_calls'])
@@ -128,7 +128,7 @@ class ParallelPointPool(ParallelIntegralPool):
         slot['packet'] = None
         file_index, number, eof, facts = decode_points_prefix(raw)
         if file_index != index or number != slot['number']:
-            raise ControlProtocolError('组点包内身份或块号不符')
+            raise ControlProtocolError('The group point package identity or block number does not match')
         slot['number'] += 1
         self._accept_point_facts(index, facts)
         started = perf_counter()
@@ -154,8 +154,8 @@ class ParallelPointPool(ParallelIntegralPool):
                 continue
             process.join(0.5)
             if process.exitcode is not None:
-                return SourceReadError(f"积分工作进程意外退出：{self.spec.inputs[slot['file']].path}，"
-                                       f"退出码{process.exitcode}")
+                return SourceReadError(f"The integral worker process stopped unexpectedly: {self.spec.inputs[slot['file']].path}, "
+                                       f"exit code {process.exitcode}")
         return error
 
     def spool_all(self, spool):
@@ -167,7 +167,7 @@ class ParallelPointPool(ParallelIntegralPool):
             任何失败都清理本池的进程与费用（附parallel_integral_pool_cleanup_owner）。
         """
         if self._closed or not self._configured or self._iterating:
-            raise ValueError('组点读取段只能在配置完成后执行一次')
+            raise ValueError('The group point read step can only run once after setup')
         self._iterating = True
         started = perf_counter()
         failures, done = {}, set()
@@ -215,12 +215,12 @@ class ParallelPointPool(ParallelIntegralPool):
         except (BrokenPipeError, EOFError, ConnectionError) as error:
             # 工作进程崩溃时管道先断开；报出哪个文件的进程以什么退出码结束，而不是裸管道错误。
             failure = self._exit_error(error)
-            _cleanup_owner(self, failure, 'parallel_integral_pool_cleanup_owner', '组点读取段')
+            _cleanup_owner(self, failure, 'parallel_integral_pool_cleanup_owner', 'group point read step')
             if failure is error:
                 raise
             raise failure from error
         except BaseException as error:
-            _cleanup_owner(self, error, 'parallel_integral_pool_cleanup_owner', '组点读取段')
+            _cleanup_owner(self, error, 'parallel_integral_pool_cleanup_owner', 'group point read step')
             raise
         finally:
             self.timings['read_spool_seconds'] += perf_counter() - started
@@ -251,13 +251,13 @@ class PointSpool:
         self.bytes_written = 0
         try:
             if type(file_count) is not int or file_count < 1:
-                raise ValueError('组点暂存需要正整数文件数')
+                raise ValueError('The group point store needs a positive file count')
             self._file_count = file_count
             root = Path(work_dir) / ('group-merge-' + uuid4().hex)
             root.mkdir(parents=True, exist_ok=False)
             self._root = root
         except BaseException as error:
-            _cleanup_owner(self, error, 'point_spool_cleanup_owner', '组点暂存构造')
+            _cleanup_owner(self, error, 'point_spool_cleanup_owner', 'group point store setup')
             raise
 
     def append(self, index, packet):
@@ -269,7 +269,7 @@ class PointSpool:
         P5G1自带8字节包头分帧，不另存长度；开启integrity时在包头后写SHA-256。
         """
         if self._closed or self._readers:
-            raise ValueError('组点暂存已关闭或已开始读回')
+            raise ValueError('The group point store is closed or already being read back')
         handle = self._writers.get(index)
         if handle is None:
             path = self._root / f'{index}.points'
@@ -291,12 +291,12 @@ class PointSpool:
         异常: 某文件没有任何暂存包时SourceReadError；预算不足时BudgetExceededError；打开失败时OSError。
         """
         for handle in self._writers.values():
-            handle.close()
+            _close_file_handle(handle)
         self._writers.clear()
         _reserve_owned_ram(self, self._file_count * BLOCK_RAM, '_merge_cost')
         for index in range(self._file_count):
             if index not in self._paths:
-                raise SourceReadError('组点暂存缺少文件：' + str(index))
+                raise SourceReadError('The group point store has no file: ' + str(index))
             self._readers[index] = self._paths[index].open('rb')
             self._numbers[index] = 0
             self._eof[index] = False
@@ -313,27 +313,27 @@ class PointSpool:
         header = handle.read(8)
         if not header:
             if not self._eof[index]:
-                raise SourceReadError('组点暂存缺少文件EOF')
+                raise SourceReadError('The group point store has no file end')
             return None
         if self._eof[index]:
-            raise SourceReadError('组点暂存在EOF后仍有数据')
+            raise SourceReadError('The group point store has data after the file end')
         if len(header) != 8:
-            raise SourceReadError('组点暂存长度头截断')
+            raise SourceReadError('The group point store length header is cut short')
         magic, size = struct.unpack('!4sI', header)
         if magic != b'P5G1' or not 0 < size <= WIRE_LIMIT - 8:
-            raise SourceReadError('组点暂存数据块版本或长度非法')
+            raise SourceReadError('Invalid group point store block version or length')
         expected = handle.read(32) if self._integrity else None
         body = handle.read(size)
         if len(body) != size:
-            raise SourceReadError('组点暂存数据块截断')
+            raise SourceReadError('A group point store block is cut short')
         packet = header + body
         body = None
         if expected is not None and sha256(packet).digest() != expected:
-            raise SourceReadError('组点暂存完整性校验失败')
+            raise SourceReadError('The group point store integrity check failed')
         # 归并读回是事件唯一一次完整解码（A2-6）。
         decoded = decode_points(packet)
         if decoded.file_index != index or decoded.number != self._numbers[index]:
-            raise SourceReadError('组点暂存块序号或文件身份不符')
+            raise SourceReadError('The group point store block number or file identity does not match')
         self._numbers[index] += 1
         self._eof[index] = decoded.eof
         return decoded
@@ -348,7 +348,7 @@ class PointSpool:
             return
         for group in (self._writers, self._readers):
             for handle in group.values():
-                handle.close()
+                _close_file_handle(handle)
             group.clear()
         for index in list(self._paths):
             self._paths[index].unlink(missing_ok=True)

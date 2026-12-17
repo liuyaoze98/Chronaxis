@@ -371,7 +371,7 @@ class MessageCalculationPlanningTests(unittest.TestCase):
                 config['message_calculations'][0].pop('message_policy')
             error = self.assert_invalid(config, code='capability_unavailable')
             self.assertTrue(error.path.endswith('.cache_policy'))
-            self.assertIn('尚未接线', error.message)
+            self.assertIn('not wired yet', error.message)
             self.assertIn('current_message-v1', error.message)
         # 其他已支持来源也不能因legacy通用核心存在就冒充公共CAN消息生产者。
         memory = legacy_config()

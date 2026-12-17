@@ -338,7 +338,7 @@ class CSVDefaultRecoveryTests(unittest.TestCase):
             with self.assertRaises(SourceReadError) as caught:
                 next(owner)
         self.assertIsInstance(caught.exception.__cause__, ValueError)
-        self.assertIn('非法数值文本', str(caught.exception.__cause__))
+        self.assertIn('invalid number text', str(caught.exception.__cause__))
         self.assertIs(getattr(caught.exception, 'csv_request_cleanup_owner', None), owner)
         self.assertFalse(files[0].closed)
         files[0].armed = False

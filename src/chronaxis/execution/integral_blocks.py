@@ -63,7 +63,7 @@ def _restore_interval(value):
     """恢复可空范围。参数: value为两元素list或None。返回: Interval或None。异常: 结构错误时ValueError，原时间类型或范围错误继续传播。"""
     from ..core.models import Interval
     if value is None:return None
-    if type(value) is not list or len(value)!=2:raise ValueError('积分请求范围结构非法')
+    if type(value) is not list or len(value)!=2:raise ValueError('Invalid integral request range')
     return Interval(*value)
 
 
@@ -80,12 +80,12 @@ def pack_task(definitions, expressions, specs, binding, session_id, *, derived=(
     异常: 非支持绑定、声明不一致、块上限或模式非法时ValueError；原模型展开错误继续传播。
     """
     from ..core.declarations import DeclarationBindings
-    if not expressions or len(expressions)!=len(specs):raise ValueError('积分表达式与指标数量不符')
+    if not expressions or len(expressions)!=len(specs):raise ValueError('The number of integral expressions does not match the calculations')
     bindings=expressions[0].bindings
     if (type(bindings) is not DeclarationBindings or bindings.extensions is not None
             or bindings.lookups or bindings.temporal_inputs
             or any(item.bindings!=bindings for item in expressions)):
-        raise ValueError('并行积分需要共同的简单声明绑定')
+        raise ValueError('Parallel integration needs shared simple bindings')
     sources=[dict(name=item.name,timebase=_timebase(item.timebase),input_identity=item.input_identity,
                   offset_ns=item.offset_ns) for item in bindings.sources]
     sync=[dict(source=item.source,analysis_timebase=_timebase(item.analysis_timebase),evidence=item.evidence)
@@ -108,31 +108,31 @@ def check_task(task):
     """核冻结任务外形及数量，拒绝额外指令。参数: 固定dict。返回: None。异常: ValueError。"""
     keys(task,_TASK)
     for name in ('definitions','expressions','specs','derived'):
-        if type(task[name]) is not list or len(task[name])>4096:raise ValueError('积分任务列表非法：'+name)
+        if type(task[name]) is not list or len(task[name])>4096:raise ValueError('Invalid integral task list: '+name)
     if not task['definitions'] or not task['expressions'] or len(task['specs'])!=len(task['expressions']):
-        raise ValueError('积分任务为空或指标数量不符')
+        raise ValueError('The integral task is empty or the calculation count does not match')
     if type(task['batch_intervals']) is not int or not 1<=task['batch_intervals']<=64:
-        raise ValueError('积分块区间数需要1至64')
+        raise ValueError('An integral block needs 1 to 64 ranges')
     # 间隔只能是null或int64范围内正整数；不接受浮点、布尔或零，防止工作进程按错误间隔算面积。
     step=task['step_ns']
     if step is not None and (type(step) is not int or not 0<step<=(1<<63)-1):
-        raise ValueError('积分任务间隔需要null或int64范围内正整数纳秒')
+        raise ValueError('The integral task interval must be null or positive integer nanoseconds in the int64 range')
     # 模式决定工作进程构造面积生成器还是组点生成器；缺省或未知值不能静默当作面积模式。
     if type(task['mode']) is not str or task['mode'] not in TASK_MODES:
-        raise ValueError('积分任务模式需要terms或points')
-    if type(task['session_id']) is not str:raise ValueError('积分会话需要文本')
+        raise ValueError('The integral task mode must be terms or points')
+    if type(task['session_id']) is not str:raise ValueError('The integral session must be text')
     keys(task['binding'],_BINDING)
     keys(task['bindings'],('session_id','timebase','domain','sources','signals','derived_names',
                            'synchronization','config_version','identity'))
     for name in ('sources','signals','derived_names','synchronization'):
         value=task['bindings'][name]
-        if type(value) is not list or len(value)>4096:raise ValueError('积分绑定列表非法')
+        if type(value) is not list or len(value)>4096:raise ValueError('Invalid integral binding list')
     for value in task['expressions']:
         keys(value,('text','unit'))
-        if any(type(item) is not str for item in value.values()):raise ValueError('积分表达式需要文本')
+        if any(type(item) is not str for item in value.values()):raise ValueError('Integral expressions must be text')
     for value in task['specs']:
         keys(value,(*_SPECS,'window'))
-        if value['operation']!='integral' or value['scope']!='session':raise ValueError('积分任务仅支持会话积分')
+        if value['operation']!='integral' or value['scope']!='session':raise ValueError('Integral tasks only support session integrals')
     for value in task['derived']:keys(value,('name','expr','unit'))
 
 
@@ -163,7 +163,7 @@ def restore_task(task):
         tuple(sources),tuple(restore_signal(item) for item in data['signals']),tuple(data['derived_names']),tuple(sync),
         config_version=data['config_version'])
     if bindings.identity!=data['identity'] or bindings.session_id!=task['session_id']:
-        raise ValueError('积分工作进程声明身份不符')
+        raise ValueError('The integral worker process declaration identity does not match')
     derived=tuple(DerivedDefinition(**item) for item in task['derived'])
     expressions=tuple(validate_expression(item['text'],bindings,derived=derived,unit=item['unit']) for item in task['expressions'])
     specs=tuple(CalculationDefinition(**{name:item[name] for name in _SPECS},window=_restore_interval(item['window']))
@@ -212,7 +212,7 @@ def event_cost(event):
     if type(event) in (FileIntegralHead,FileIntegralTail):
         group=event.group
         return _group_cost(len(group.first_values)) if group is not None else (3,512)
-    raise IntegralBlockError('未知积分块事件')
+    raise IntegralBlockError('Unknown integral block event')
 
 
 def _group_cost(count):
@@ -276,7 +276,7 @@ class _Writer:
         self.body=bytearray()
     def add(self,value):
         """追加片段前核上限。参数: bytes。返回: None。异常: IntegralBlockError。"""
-        if len(self.body)+len(value)+8>WIRE_LIMIT:raise IntegralBlockError('积分块超过512KiB')
+        if len(self.body)+len(value)+8>WIRE_LIMIT:raise IntegralBlockError('An integral block is larger than 512 KiB')
         self.body.extend(value)
     def byte(self,value):
         """写uint8。参数: int。返回: None。异常: 范围或包长错误。"""
@@ -287,15 +287,15 @@ class _Writer:
     def integer(self,value):
         """无损写有界整数。参数: int或None。返回: None。异常: 类型或长度错误。"""
         if value is None:self.byte(0);return
-        if type(value) is not int:raise IntegralBlockError('积分整数类型错误')
+        if type(value) is not int:raise IntegralBlockError('Wrong integral integer type')
         width=max(1,(abs(value).bit_length()+7)//8)
-        if width>16:raise IntegralBlockError('积分整数超过128位')
+        if width>16:raise IntegralBlockError('An integral integer has more than 128 bits')
         self.byte(1 if value>=0 else 2);self.byte(width);self.add(abs(value).to_bytes(width,'big'))
     def decimal(self,value):
         """写精确时间元组。参数: 有限Decimal或None。返回: None。异常: 类型/包长错误。"""
         self.byte(value is not None)
         if value is not None:
-            if type(value) is not Decimal or not value.is_finite():raise IntegralBlockError('积分顺序时间必须有限Decimal')
+            if type(value) is not Decimal or not value.is_finite():raise IntegralBlockError('Integral order times must be finite Decimal values')
             sign,digits,exponent=value.as_tuple()
             self.byte(sign);self.integer(exponent);self.count(len(digits));self.add(bytes(digits))
 
@@ -306,55 +306,55 @@ class _Reader:
         """核包头。参数: packet为bytes；magic为期望的4字节协议标志，默认面积包P5I1。
         返回: None，构造解码器。异常: 格式、标志或长度错误时IntegralBlockError。
         """
-        if type(packet) is not bytes or not 8<=len(packet)<=WIRE_LIMIT:raise IntegralBlockError('积分块长度非法')
+        if type(packet) is not bytes or not 8<=len(packet)<=WIRE_LIMIT:raise IntegralBlockError('Invalid integral block length')
         found,size=_HEAD.unpack_from(packet)
         # 面积包与组点包标志不同，两种解码器互不接受对方的包，避免按错误格式展开。
-        if found!=magic or size!=len(packet)-8:raise IntegralBlockError('积分块版本或长度不符')
+        if found!=magic or size!=len(packet)-8:raise IntegralBlockError('The integral block version or length does not match')
         self.data=packet;self.position=8;self.expansion=0
     def take(self,size):
         """读取有限片段。参数: 非负int。返回: bytes。异常: 截断错误。"""
-        if size<0 or self.position+size>len(self.data):raise IntegralBlockError('积分块被截断')
+        if size<0 or self.position+size>len(self.data):raise IntegralBlockError('The integral block is cut off')
         start=self.position;self.position+=size;return self.data[start:self.position]
     def charge(self,size):
         """核模型展开费用。参数: size为非负int字节数。返回: None。异常: 超过MODEL_LIMIT时IntegralBlockError。"""
         self.expansion+=size
-        if self.expansion>MODEL_LIMIT:raise IntegralBlockError('积分块模型展开超过4MiB')
+        if self.expansion>MODEL_LIMIT:raise IntegralBlockError('The expanded integral block is larger than 4 MiB')
     def byte(self):
         """读取uint8。参数: 无。返回: int。异常: 截断。"""
         return self.take(1)[0]
     def boolean(self):
         """读取精确bool。参数: 无。返回: bool。异常: 非0/1标志。"""
         value=self.byte()
-        if value not in (0,1):raise IntegralBlockError('积分布尔标志非法')
+        if value not in (0,1):raise IntegralBlockError('Invalid integral bool flag')
         return bool(value)
     def count(self,maximum=4096):
         """读取受限数量。参数: 最大条数。返回: int。异常: 超限或截断。"""
         value=_U32.unpack(self.take(4))[0]
-        if value>maximum or value>len(self.data)-self.position:raise IntegralBlockError('积分块数量非法')
+        if value>maximum or value>len(self.data)-self.position:raise IntegralBlockError('Invalid integral block count')
         return value
     def integer(self):
         """恢复整数或None。参数: 无。返回: int|None。异常: 标记/长度错误。"""
         sign=self.byte()
         if sign==0:return None
         width=self.byte()
-        if sign not in (1,2) or not 1<=width<=16:raise IntegralBlockError('积分整数编码非法')
+        if sign not in (1,2) or not 1<=width<=16:raise IntegralBlockError('Invalid integral integer encoding')
         value=int.from_bytes(self.take(width),'big')
         return value if sign==1 else -value
     def decimal(self):
         """恢复精确时间。参数: 无。返回: Decimal|None。异常: 数字或指数错误。"""
         if not self.boolean():return None
         sign=self.byte();exponent=self.integer();count=self.count(WIRE_LIMIT)
-        if sign not in (0,1) or type(exponent) is not int or count<1:raise IntegralBlockError('积分时间结构非法')
+        if sign not in (0,1) or type(exponent) is not int or count<1:raise IntegralBlockError('Invalid integral time structure')
         self.charge(256+16*count)
         digits=tuple(self.take(count))
-        if any(digit>9 for digit in digits):raise IntegralBlockError('积分时间数字非法')
+        if any(digit>9 for digit in digits):raise IntegralBlockError('Invalid integral time digits')
         return Decimal((sign,digits,exponent))
 
 
 def _write_scalar(writer,value):
     """写规范数值。参数: 编码器、ScalarValue。返回: None。异常: 非支持值类型。"""
     from ..core.types import SignalDType as D
-    if value.labels or value.code is not None or value.partial:raise IntegralBlockError('积分边界不能含扩展标量')
+    if value.labels or value.code is not None or value.partial:raise IntegralBlockError('Integral boundaries cannot hold extension scalars')
     writer.byte((D.INT64,D.UINT64,D.FLOAT64).index(value.dtype));writer.byte(value.valid);writer.integer(int(value.quality))
     writer.byte(value.value is not None)
     if value.value is not None:
@@ -367,7 +367,7 @@ def _read_scalar(reader):
     from ..core.numeric import ScalarValue
     from ..core.types import SignalDType as D, QualityFlag as Q
     index=reader.byte()
-    if index>2:raise IntegralBlockError('积分边界dtype非法')
+    if index>2:raise IntegralBlockError('Invalid integral boundary dtype')
     dtype=(D.INT64,D.UINT64,D.FLOAT64)[index]
     valid=reader.boolean();quality=reader.integer();present=reader.boolean()
     value=(_F64.unpack(reader.take(8))[0] if dtype is D.FLOAT64 else reader.integer()) if present else None
@@ -411,7 +411,7 @@ def encode_packet(file_index,number,events,eof,facts):
             writer.byte(1);writer.integer(event.left_ns);writer.integer(event.right_ns);writer.byte(event.right_closed);writer.count(len(event.columns))
             for column in event.columns:
                 writer.count(len(column.areas))
-                if len(column.areas)!=len(column.valid):raise IntegralBlockError('积分面积与掩码长度不同')
+                if len(column.areas)!=len(column.valid):raise IntegralBlockError('Integral areas and masks have different lengths')
                 for value in column.areas:writer.add(_F64.pack(value))
                 writer.add(bytes(column.valid))
                 for value in (column.covered_ns,column.valid_ns,int(column.quality)):writer.integer(value)
@@ -421,7 +421,7 @@ def encode_packet(file_index,number,events,eof,facts):
             writer.byte(event.same_as_head)
         elif type(event) is FileIntegralFrontier:
             writer.byte(3);writer.integer(event.time_ns)
-        else:raise IntegralBlockError('未知积分块事件')
+        else:raise IntegralBlockError('Unknown integral block event')
     _write_facts(writer,facts)
     return _HEAD.pack(b'P5I1',len(writer.body))+writer.body
 
@@ -437,7 +437,7 @@ def decode_packet(packet):
     from ..core.types import QualityFlag as Q
     from .file_integral_terms import FileIntegralHead, IntegralTermsChunk, FileIntegralTail, IntegralColumnTerms, FileIntegralFrontier
     reader=_Reader(packet);index=reader.integer();number=reader.integer();eof=reader.boolean()
-    if any(type(value) is not int or value<0 for value in (index,number)):raise IntegralBlockError('积分文件或块号非法')
+    if any(type(value) is not int or value<0 for value in (index,number)):raise IntegralBlockError('Invalid integral file or block number')
     events=[]
     for _ in range(reader.count(MAX_EVENTS)):
         kind=reader.byte()
@@ -449,16 +449,16 @@ def decode_packet(packet):
                 areas=tuple(_F64.unpack(reader.take(8))[0] for _ in range(size))
                 valid=tuple(reader.boolean() for _ in range(size))
                 covered=reader.integer();valid_ns=reader.integer();quality=reader.integer()
-                if any(not isfinite(value) for value in areas):raise IntegralBlockError('积分面积需要有限float64')
+                if any(not isfinite(value) for value in areas):raise IntegralBlockError('Integral areas must be finite float64')
                 columns.append(IntegralColumnTerms(areas,valid,covered,valid_ns,Q(quality)))
             events.append(IntegralTermsChunk(left,right,tuple(columns),right_closed))
         elif kind==2:
             group=_read_group(reader) if reader.boolean() else None
             events.append(FileIntegralTail(group,reader.boolean()))
         elif kind==3:events.append(FileIntegralFrontier(reader.integer()))
-        else:raise IntegralBlockError('积分事件标记非法')
+        else:raise IntegralBlockError('Invalid integral event tag')
     facts=_read_facts(reader)
-    if reader.position!=len(packet):raise IntegralBlockError('积分块含尾随内容')
+    if reader.position!=len(packet):raise IntegralBlockError('The integral block has trailing content')
     return IntegralPacket(index,number,tuple(events),eof,facts)
 
 
@@ -490,7 +490,7 @@ def point_cost(event):
     if type(event) is DeferredPointError:
         size=len(event.message.encode('utf-8'))
         return 24+size,512+4*size
-    raise IntegralBlockError('未知组点事件')
+    raise IntegralBlockError('Unknown group point event')
 
 
 def point_facts_cost(facts, cache):
@@ -518,11 +518,11 @@ def _write_facts(writer,facts):
     if identity is None:writer.byte(0)
     else:
         if type(identity) is not tuple or len(identity)!=2 or any(type(item) is not bool for item in identity):
-            raise IntegralBlockError('积分帧型需要两个bool')
+            raise IntegralBlockError('The integral frame type needs two bool values')
         writer.byte(1);writer.byte(identity[0]);writer.byte(identity[1])
     # 文件日期参照（None表示没有日期）及其是否写到秒以下。
     if facts['anchor_ns'] is not None and type(facts['anchor_ns']) is not int or type(facts['anchor_fraction']) is not bool:
-        raise IntegralBlockError('积分文件日期参照非法')
+        raise IntegralBlockError('Invalid integral file date reference')
     writer.integer(facts['anchor_ns']);writer.byte(facts['anchor_fraction'])
 
 
@@ -540,15 +540,15 @@ def _read_facts(reader):
     facts['frame_identity']=(reader.boolean(),reader.boolean()) if reader.boolean() else None
     facts['anchor_ns'],facts['anchor_fraction']=reader.integer(),reader.boolean()
     if facts['anchor_ns'] is not None and not -(1<<63)<=facts['anchor_ns']<(1<<63):
-        raise IntegralBlockError('积分文件日期参照越界')
+        raise IntegralBlockError('The integral file date reference is out of range')
     if any(type(facts[name]) is not int or facts[name]<0 for name in ('count','decode_calls')):
-        raise IntegralBlockError('积分文件计数非法')
+        raise IntegralBlockError('Invalid integral file count')
     return facts
 
 
 def _check_point_time(value):
     """核组点时间。参数: value为已解码或待编码的时间。返回: None。异常: 不是int64整数时IntegralBlockError。"""
-    if type(value) is not int or not -(1<<63)<=value<(1<<63):raise IntegralBlockError('组点时间需要int64纳秒')
+    if type(value) is not int or not -(1<<63)<=value<(1<<63):raise IntegralBlockError('Group point times must be int64 nanoseconds')
 
 
 def _check_point_group(group):
@@ -562,15 +562,15 @@ def _check_point_group(group):
     _check_point_time(group.time_ns)
     count=group.count
     if type(count) is not int or count<1 or group.first_sequence!=0 or group.last_sequence!=count-1:
-        raise IntegralBlockError('组点帧数或组内位置非法')
+        raise IntegralBlockError('Invalid group point frame count or position')
     size=len(group.first_values)
     if size>4096 or len(group.last_values)!=size or len(group.first_conflicts)!=size:
-        raise IntegralBlockError('组点信号数不一致')
+        raise IntegralBlockError('Group point signal counts do not match')
     if count==1:
         if group.first_values!=group.last_values or any(value is not None for value in group.first_conflicts):
-            raise IntegralBlockError('单帧组点不能有不同末值或冲突')
+            raise IntegralBlockError('A single-frame group point cannot have different last values or conflicts')
     elif any(value is not None and (type(value) is not int or not 1<=value<count) for value in group.first_conflicts):
-        raise IntegralBlockError('组点冲突位置非法')
+        raise IntegralBlockError('Invalid group point conflict position')
 
 
 def encode_points(file_index,number,events,eof,facts):
@@ -584,7 +584,7 @@ def encode_points(file_index,number,events,eof,facts):
     """
     from .file_group_points import DeferredPointError
     from .file_integral_terms import SameTimeGroupSummary
-    if len(events)>MAX_POINTS:raise IntegralBlockError('组点包超过2048个事件')
+    if len(events)>MAX_POINTS:raise IntegralBlockError('A group point packet has more than 2048 events')
     writer=_Writer();writer.integer(file_index);writer.integer(number);writer.byte(eof)
     _write_facts(writer,facts)
     writer.count(len(events))
@@ -604,11 +604,11 @@ def encode_points(file_index,number,events,eof,facts):
             _check_point_time(event.time_ns)
             # 类型按固定序号编码，不传类名；只接受四种内建类型本身，不接受子类。
             kind=next((index for index,item in enumerate(DEFERRED_KINDS) if event.kind is item),None)
-            if kind is None:raise IntegralBlockError('延迟错误类型不受支持')
+            if kind is None:raise IntegralBlockError('Unsupported deferred error type')
             encoded=event.message.encode('utf-8')
-            if len(encoded)>POINT_MESSAGE_LIMIT:raise IntegralBlockError('延迟错误原文超过256KiB')
+            if len(encoded)>POINT_MESSAGE_LIMIT:raise IntegralBlockError('The deferred error text is larger than 256 KiB')
             writer.byte(2);writer.integer(event.time_ns);writer.byte(kind);writer.count(len(encoded));writer.add(encoded)
-        else:raise IntegralBlockError('未知组点事件')
+        else:raise IntegralBlockError('Unknown group point event')
     return _HEAD.pack(b'P5G1',len(writer.body))+writer.body
 
 
@@ -621,7 +621,7 @@ def decode_points_prefix(packet):
     事件部分的合法性留到decode_points在归并读回时检查，本函数不代替它。
     """
     reader=_Reader(packet,b'P5G1');index=reader.integer();number=reader.integer();eof=reader.boolean()
-    if any(type(value) is not int or value<0 for value in (index,number)):raise IntegralBlockError('组点文件或块号非法')
+    if any(type(value) is not int or value<0 for value in (index,number)):raise IntegralBlockError('Invalid group point file or block number')
     return index,number,eof,_read_facts(reader)
 
 
@@ -636,7 +636,7 @@ def decode_points(packet):
     from .file_group_points import DeferredPointError
     from .file_integral_terms import SameTimeGroupSummary
     reader=_Reader(packet,b'P5G1');index=reader.integer();number=reader.integer();eof=reader.boolean()
-    if any(type(value) is not int or value<0 for value in (index,number)):raise IntegralBlockError('组点文件或块号非法')
+    if any(type(value) is not int or value<0 for value in (index,number)):raise IntegralBlockError('Invalid group point file or block number')
     facts=_read_facts(reader)
     events=[]
     for _ in range(reader.count(MAX_POINTS)):
@@ -644,7 +644,7 @@ def decode_points(packet):
         if kind in (0,1):
             time=reader.integer();_check_point_time(time)
             frames=1 if kind==0 else reader.integer()
-            if kind==1 and (type(frames) is not int or frames<2):raise IntegralBlockError('多帧组点帧数非法')
+            if kind==1 and (type(frames) is not int or frames<2):raise IntegralBlockError('Invalid frame count of a multi-frame group point')
             size=reader.count()
             # 先按信号数付组结构费用，每个数值另由_read_scalar付384字节。
             reader.charge(512+64*size)
@@ -655,14 +655,14 @@ def decode_points(packet):
                 last=tuple(_read_scalar(reader) for _ in range(size))
                 conflicts=tuple(reader.integer() for _ in range(size))
                 if any(value is not None and not 1<=value<frames for value in conflicts):
-                    raise IntegralBlockError('组点冲突位置非法')
+                    raise IntegralBlockError('Invalid group point conflict position')
             events.append(SameTimeGroupSummary(time,0,frames-1,frames,first,last,conflicts))
         elif kind==2:
             time=reader.integer();_check_point_time(time)
             position=reader.byte();size=reader.count(POINT_MESSAGE_LIMIT)
-            if position>=len(DEFERRED_KINDS):raise IntegralBlockError('延迟错误类型非法')
+            if position>=len(DEFERRED_KINDS):raise IntegralBlockError('Invalid deferred error type')
             reader.charge(512+4*size)
             events.append(DeferredPointError(time,DEFERRED_KINDS[position],reader.take(size).decode('utf-8')))
-        else:raise IntegralBlockError('组点事件标记非法')
-    if reader.position!=len(packet):raise IntegralBlockError('组点块含尾随内容')
+        else:raise IntegralBlockError('Invalid group point event tag')
+    if reader.position!=len(packet):raise IntegralBlockError('The group point block has trailing content')
     return PointPacket(index,number,tuple(events),eof,facts)

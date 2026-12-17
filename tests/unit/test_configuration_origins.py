@@ -38,7 +38,7 @@ class ConfigurationOriginsTests(unittest.TestCase):
         error=caught.exception
         self.assertEqual((error.source,error.path,error.location.line,error.location.column),
                          (str(fragment),'$.signals[0].valid_for',7,16))
-        self.assertEqual(error.object_name,'信号 power')
+        self.assertEqual(error.object_name,'signal power')
         self.assertEqual(error.value_preview,'"0s"')
         command=self.command('validate',path,'--format','json')
         self.assertEqual(command.returncode,2)
@@ -55,7 +55,7 @@ class ConfigurationOriginsTests(unittest.TestCase):
         self.assertEqual(error.path,'$.signals[0].valid_for')
         self.assertEqual(error.source,str(path))
         self.assertEqual(error.location,original.location_for(('signals',0,'valid_for')))
-        self.assertEqual(error.object_name,'信号 local')
+        self.assertEqual(error.object_name,'signal local')
 
     def test_missing_imported_field_and_bad_derived_point_to_real_declaration(self):
         """缺字段回指所属对象，派生表达式错误保原名称路径。参数: 无。返回: None。异常: 断言。
@@ -67,7 +67,7 @@ class ConfigurationOriginsTests(unittest.TestCase):
         with self.assertRaises(PlanValidationError) as caught:load_analysis_plan(path)
         self.assertEqual(caught.exception.source,str(fragment))
         self.assertEqual(caught.exception.path,'$.signals[0].unit')
-        self.assertEqual(caught.exception.value_preview,'未提供')
+        self.assertEqual(caught.exception.value_preview,'not given')
         self.write('shared/signals.json',{'signals':self.config['signals'],
                    'derived':{'broken':{'expr':'power + missing','unit':'W'}}})
         with self.assertRaises(PlanValidationError) as caught:load_analysis_plan(path)

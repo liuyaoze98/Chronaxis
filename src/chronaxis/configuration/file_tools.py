@@ -16,10 +16,10 @@ def configuration_type(data):
     from ..planning.checks import PlanValidationError
     versions={'config_version':('analysis',(4,)),'batch_version':('batch',(1,))}
     present=[key for key in versions if type(data) is dict and key in data]
-    if len(present)!=1:raise PlanValidationError('$','需要且只能有一种配置版本字段','invalid_version')
+    if len(present)!=1:raise PlanValidationError('$','needs exactly one config version field','invalid_version')
     key=present[0];name,version=versions[key]
     if type(data[key]) is not int or data[key] not in version:
-        raise PlanValidationError('$.'+key,'仅接受当前版本'+'或'.join(map(str, version))+'，不转换旧结构','invalid_version')
+        raise PlanValidationError('$.'+key,'only the current version '+' or '.join(map(str, version))+' is accepted; old layouts are not converted','invalid_version')
     return name
 
 
@@ -90,16 +90,16 @@ def serialize_configuration(data, format):
         yaml.sort_base_mapping_type_on_output=False
         yaml.representer.ignore_aliases=lambda value:True
         stream=StringIO();yaml.dump(data,stream);text=stream.getvalue()
-    else:raise ValueError('输出格式仅支持json或yaml')
+    else:raise ValueError('The output format must be json or yaml')
     if not same_native_value(data,parse_configuration(text,format=format).data):
-        raise ValueError('格式转换不能保持原配置类型、顺序和值；未写文件')
+        raise ValueError('The format conversion cannot keep the config types, order and values; no file written')
     return text
 
 
 def output_format(path):
     """由扩展名选择格式。参数: Path。返回: json/yaml。异常: ValueError。"""
     suffix=path.suffix.lower()
-    if suffix not in ('.json','.yaml','.yml'):raise ValueError('新文件需要.json、.yaml或.yml扩展名')
+    if suffix not in ('.json','.yaml','.yml'):raise ValueError('The new file must end with .json, .yaml or .yml')
     return 'json' if suffix=='.json' else 'yaml'
 
 
@@ -114,9 +114,9 @@ def write_new_configuration(path, text):
         with stream:stream.write(text);stream.flush()
     except BaseException as error:
         try:stream.close()
-        except OSError as cleanup:error.add_note('未能关闭部分配置 '+str(target)+': '+str(cleanup))
+        except OSError as cleanup:error.add_note('Failed to close the partial config '+str(target)+': '+str(cleanup))
         try:target.unlink()
-        except OSError as cleanup:error.add_note('未能清理部分配置 '+str(target)+': '+str(cleanup))
+        except OSError as cleanup:error.add_note('Failed to clean up the partial config '+str(target)+': '+str(cleanup))
         raise
     return target
 
@@ -129,6 +129,6 @@ def convert_configuration(source, output):
     source=Path(source).absolute();target=Path(output).absolute()
     document=load_configuration(source);name=validate_document(document,source.parent)
     if source.parent!=target.parent and any(not Path(owner[key]).is_absolute() for owner,key in path_fields(document.data,name)):
-        raise ValueError('配置含相对路径，convert只能写入同目录；跨目录请用config resolve --output重新定位')
+        raise ValueError('The config has relative paths, so convert can only write to the same folder; to write elsewhere use config resolve --output')
     text=serialize_configuration(document.data,output_format(target))
     return write_new_configuration(target,text)

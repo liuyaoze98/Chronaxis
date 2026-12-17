@@ -60,8 +60,8 @@ class PartialCoverageTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             _, manifest, out = self.run_plan(config(), folder)
             text = '\n'.join(path.read_text(encoding='utf-8-sig') for path in out.glob('*.csv'))
-            self.assertIn('仅统计有效部分（有效覆盖80.00%）', text)
-            self.assertTrue(any('最低有效覆盖80.00%' in item for item in manifest.get('result_messages', [])))
+            self.assertIn('only the valid part counted (valid coverage 80.00%)', text)
+            self.assertTrue(any('lowest valid coverage 80.00%' in item for item in manifest.get('result_messages', [])))
         with TemporaryDirectory() as folder:
             _, _, out = self.run_plan(config(tables='csv'), folder)
             table = next(path for path in out.glob('*.csv') if 'calculation' in path.name)

@@ -25,21 +25,21 @@ class ExtensionResources:
             if fixed:
                 _reserve_owned_ram(self,fixed,'_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self,error,'extension_cleanup_owner','扩展状态预约')
+            _cleanup_owner(self,error,'extension_cleanup_owner','extension state reservation')
             raise
 
     def reserve(self, amount):
         """参数: 即将分配的非负字节数。返回: None。异常: 预算超额、取消或已关闭。"""
         if self._closed or self._closing:
-            raise ResultClosedError('扩展资源已关闭')
+            raise ResultClosedError('Extension resources are closed')
         _reserve_owned_ram(self,amount,'_dynamic_cost')
 
     def release(self, amount):
         """参数: 本回调已预付的动态字节数。返回: None。异常: 不允许退其他所有者或固定额度。"""
         if self._closed or self._closing:
-            raise ResultClosedError('扩展资源已关闭')
+            raise ResultClosedError('Extension resources are closed')
         if type(amount) is not int or amount < 0 or amount > self._dynamic_cost:
-            raise ValueError('扩展只能归还自己实际申请的动态费用')
+            raise ValueError('An extension can only release the budget it reserved itself')
         _release_owned_ram(self,amount,'_dynamic_cost')
 
     def close(self,cancelled=False):
@@ -57,7 +57,7 @@ class ExtensionResources:
 def _check_scalar(value, port):
     """验证回调输出模型。参数: value与静态输出端口。返回: 原ScalarValue。异常: 类型错误。"""
     if not isinstance(value,ScalarValue) or value.dtype is not port.dtype:
-        raise TypeError('宿主扩展返回的ScalarValue与声明dtype不符')
+        raise TypeError('The ScalarValue returned by the host extension does not match the declared dtype')
     return value
 
 
@@ -65,11 +65,11 @@ def _check_values(values, port, backend):
     """验证已选样本的布局和类型。参数: 输入、静态端口及后端。返回: 个数。异常: 布局或质量异常。"""
     if backend == 'reference':
         if type(values) is not tuple or any(not _check_scalar(v,port).valid for v in values):
-            raise ValueError('标量归约/网格扩展只接已选有效样本tuple')
+            raise ValueError('Scalar reduction and grid extensions only take a tuple of selected valid samples')
         return len(values)
     from .core.numeric_numpy import NumericArray
     if not isinstance(values,NumericArray) or values.dtype is not port.dtype or not values.valid.all():
-        raise ValueError('数组归约/网格扩展只接已选有效的同型NumericArray')
+        raise ValueError('Array reduction and grid extensions only take selected valid NumericArray values of one type')
     return len(values.values)
 
 
@@ -80,7 +80,7 @@ def point_call(spec, backend, args):
     返回: ScalarValue或NumericArray。异常: 能力、结构、回调、取消或额度错误原样传播。
     """
     if type(spec) is not FunctionSpec or len(args) != len(spec.inputs):
-        raise ValueError('逐点扩展实参与声明不同')
+        raise ValueError('The point-wise extension arguments differ from the declaration')
     implementation = spec.require_backend(backend)
     resources = ExtensionResources(None)
     try:
@@ -98,7 +98,7 @@ def point_call(spec, backend, args):
             size = len(args[0].values)
             if any(not isinstance(v,NumericArray) or v.dtype is not p.dtype or len(v.values) != size
                    for v,p in zip(args,spec.inputs)):
-                raise TypeError('数组逐点扩展的输入dtype或行数错误')
+                raise TypeError('Wrong input dtype or row count for an array point-wise extension')
             quality = np.zeros(size,dtype=np.uint16)
             for value in args:
                 quality |= value.quality
@@ -110,7 +110,7 @@ def point_call(spec, backend, args):
                 operands = args if valid_count == size else tuple(v.take(selected) for v in args)
                 column = implementation(operands,resources)
                 if not isinstance(column,NumericArray) or column.dtype is not spec.output.dtype or len(column.values) != valid_count:
-                    raise TypeError('数组逐点扩展返回的dtype或行数错误')
+                    raise TypeError('An array point-wise extension returned the wrong dtype or row count')
                 out[selected] = column.values
                 quality[selected] = column.quality
             # 结果含扩展函数返回的值，按外部数据走公开构造的完整逐值检查。
@@ -118,7 +118,7 @@ def point_call(spec, backend, args):
         resources.close()
         return result
     except BaseException as error:
-        _cleanup_owner(resources,error,'extension_cleanup_owner','逐点扩展')
+        _cleanup_owner(resources,error,'extension_cleanup_owner','point-wise extension')
         raise
 
 
@@ -135,19 +135,19 @@ class _HostedState:
         try:
             self.state = factory(self.resources)
             if any(not callable(getattr(self.state,m,None)) for m in (*methods,'cancel','close')):
-                raise TypeError(f'扩展 {spec.name} 的工厂状态缺少协议方法')
+                raise TypeError(f'Extension {spec.name} factory state is missing protocol methods')
         except BaseException as error:
             self._failed = True
             # 不合格状态也尽量归还可关闭的宿主资源，不能因缺cancel遗失预算。
             if not callable(getattr(self.state,'close',None)):
                 self.state = None
-            _cleanup_owner(self,error,'extension_cleanup_owner','宿主扩展构造')
+            _cleanup_owner(self,error,'extension_cleanup_owner','host extension setup')
             raise
 
     def _require_open(self):
         """参数: 无。返回: None。异常: 拒绝使用已失败或已关闭状态。"""
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('宿主扩展已经失败或关闭')
+            raise ResultClosedError('The host extension already failed or closed')
 
     def close(self,cancelled=False):
         """通知取消、关闭状态、归还费用。参数: cancelled为上游取消。返回: None。异常: 原清理错误可重试。"""
@@ -172,7 +172,7 @@ class HostedReduction(_HostedState):
     def __init__(self,spec,backend,budget):
         """参数: ReductionSpec、声明后端和共享账本。返回: owner。异常: 工厂、预算或能力错。"""
         if type(spec) is not ReductionSpec:
-            raise TypeError('归约需要ReductionSpec')
+            raise TypeError('A reduction needs a ReductionSpec')
         self._result = None
         super().__init__(spec,backend,budget,('consume','finalize','merge') if spec.mergeable else ('consume','finalize'))
 
@@ -180,7 +180,7 @@ class HostedReduction(_HostedState):
         """参数: 本块已选真实有效值。返回: None。异常: 错类型、已结束或回调/预算失败。"""
         self._require_open()
         if self._result is not None:
-            raise ResultClosedError('宿主归约已结算')
+            raise ResultClosedError('The host reduction is already finished')
         try:
             if _check_values(values,self.spec.input,self.backend):
                 self.state.consume(values)
@@ -193,10 +193,10 @@ class HostedReduction(_HostedState):
         self._require_open()
         if (not self.spec.mergeable or not isinstance(other,HostedReduction) or other is self
                 or other.spec is not self.spec or other.backend != self.backend):
-            raise ValueError('只能合并明确支持且描述/后端相同的不同归约状态')
+            raise ValueError('Only different reduction states that support merging and have the same description and backend can be merged')
         other._require_open()
         if self._result is not None or other._result is not None:
-            raise ResultClosedError('已结算归约不能合并')
+            raise ResultClosedError('A finished reduction cannot be merged')
         try:
             self.state.merge(other.state)
         except BaseException:
@@ -221,7 +221,7 @@ class HostedTransform(_HostedState):
     def __init__(self,spec,backend,budget):
         """参数: TransformSpec、后端和共享账本。返回: owner。异常: 工厂、预算或能力错。"""
         if type(spec) is not TransformSpec:
-            raise TypeError('时序扩展需要TransformSpec')
+            raise TypeError('A time-series extension needs a TransformSpec')
         self._last = None
         super().__init__(spec,backend,budget,('advance',))
 
@@ -230,20 +230,20 @@ class HostedTransform(_HostedState):
         self._require_open()
         if (type(time_ns) is not int or self._last is not None and time_ns <= self._last
                 or type(window_ns) is not int or not 0 < window_ns <= self.spec.history_ns):
-            raise ValueError('时序扩展需要递增网格及声明历史内的窗口')
+            raise ValueError('A time-series extension needs an increasing grid and windows within the declared history')
         try:
             if len(weights_ns) != _check_values(values,self.spec.input,self.backend):
-                raise ValueError('时序扩展的有效区间权重与值长度不同')
+                raise ValueError('Time-series extension weights and values have different lengths')
             if self.backend == 'reference':
                 from fractions import Fraction
                 if type(weights_ns) is not tuple or any(type(w) not in (int,Fraction) or w <= 0 for w in weights_ns):
-                    raise ValueError('参考时序权重须为正int/Fraction纳秒tuple')
+                    raise ValueError('Reference time-series weights must be a tuple of positive int or Fraction nanoseconds')
             else:
                 import numpy as np
                 if (type(weights_ns) is not np.ndarray or weights_ns.ndim != 1
                         or weights_ns.dtype not in (np.dtype('int64'),np.dtype('float64'))
                         or np.any(weights_ns <= 0) or not np.isfinite(weights_ns).all()):
-                    raise ValueError('数组时序权重须为正的一维有限int64/float64纳秒列')
+                    raise ValueError('Array time-series weights must be a 1-D column of positive finite int64/float64 nanoseconds')
             result = _check_scalar(self.state.advance(time_ns,window_ns,values,weights_ns),self.spec.output)
             self._last = time_ns
             return result

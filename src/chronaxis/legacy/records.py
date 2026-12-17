@@ -40,12 +40,12 @@ def normalize_frame_id(value):
         elif fullmatch(r'0[bB][01]+', value):
             value = int(value[2:], 2)
         else:
-            raise ValueError('frame_id需要十进制整数、0x十六进制或0b二进制')
+            raise ValueError('frame_id must be a decimal integer, 0x hex or 0b binary')
     elif type(value) is not int:
-        raise TypeError('frame_id需要整数或进制文本，不接受bool或浮点数')
+        raise TypeError('frame_id must be an integer or number text, not bool or float')
     # 范围只证明是合法CAN数值；小ID仍可能是扩展帧，不在这里猜类型。
     if not 0 <= value <= 0x1FFFFFFF:
-        raise ValueError('frame_id超出CAN范围0至0x1FFFFFFF')
+        raise ValueError('frame_id is outside the CAN range 0 to 0x1FFFFFFF')
     return value
 
 
@@ -125,9 +125,9 @@ def _integer(value, name, minimum=0, maximum=None):
     返回: 原int。异常: TypeError为非int，ValueError为超范围；无转换或I/O。
     """
     if type(value) is not int:
-        raise TypeError(name + '需要原生int')
+        raise TypeError(name + ' must be an int')
     if value < minimum or maximum is not None and value > maximum:
-        raise ValueError(name + '超出允许范围')
+        raise ValueError(name + ' is out of range')
     return value
 
 
@@ -138,9 +138,9 @@ def _text(value, name):
     异常: TypeError/ValueError为类型、空文本或超过单包字符上限；不改大小写/空格。
     """
     if type(value) is not str:
-        raise TypeError(name + '需要原生str')
+        raise TypeError(name + ' must be a str')
     if not value or len(value) > MAX_WIRE_BYTES:
-        raise ValueError(name + '为空或过长')
+        raise ValueError(name + ' is empty or too long')
     return value
 
 
@@ -151,9 +151,9 @@ def _shape(value, names, name):
     返回: 原dict。异常: TypeError/ValueError为容器或字段不符。
     """
     if type(value) is not dict:
-        raise TypeError(name + '需要dict')
+        raise TypeError(name + ' must be a dict')
     if len(value) != len(names) or any(key not in names for key in value):
-        raise ValueError(name + '字段缺失或多余')
+        raise ValueError(name + ' has missing or extra fields')
     return value
 
 
@@ -180,21 +180,21 @@ class LegacyRawFrame:
         参数: 无。返回: None。异常: TypeError/ValueError为非法字段或超过CAN最大payload。
         """
         if type(self.timestamp) is not float or not isfinite(self.timestamp):
-            raise ValueError('原报文timestamp需要有限float秒')
+            raise ValueError('The frame timestamp must be finite float seconds')
         _integer(self.arbitration_id, 'arbitration_id', maximum=0x1FFFFFFF)
         _integer(self.dlc, 'dlc', maximum=64)
         if type(self.data) is not bytes or len(self.data) > 64:
-            raise ValueError('原报文data需要不超过64字节的bytes')
+            raise ValueError('Frame data must be bytes of at most 64 bytes')
         if self.channel is not None and type(self.channel) not in (int, str):
-            raise TypeError('原报文channel需要int/str/None')
+            raise TypeError('The frame channel must be int, str or None')
         if type(self.channel) is str and len(self.channel) > MAX_WIRE_BYTES:
-            raise ValueError('原报文channel文本过长')
+            raise ValueError('The frame channel text is too long')
         if self.is_rx is not None and type(self.is_rx) is not bool:
-            raise TypeError('is_rx需要bool或未知None')
+            raise TypeError('is_rx must be bool, or None when unknown')
         for name in ('is_extended_id', 'is_remote_frame', 'is_error_frame', 'is_fd',
                 'bitrate_switch', 'error_state_indicator'):
             if type(getattr(self, name)) is not bool:
-                raise TypeError(name + '需要bool')
+                raise TypeError(name + ' must be bool')
 
 
 def _raw_frame_from_validated_fields(timestamp, arbitration_id, is_extended_id, is_remote_frame, is_error_frame,
@@ -237,7 +237,7 @@ class LegacyDecodedFrame:
         """
         _integer(self.sequence, 'sequence')
         if type(self.frame) is not LegacyRawFrame or not isinstance(self.values, Mapping):
-            raise TypeError('解码记录需要LegacyRawFrame与数值Mapping')
+            raise TypeError('A decoded record needs a LegacyRawFrame and a mapping of values')
         # ITEM外壳也属于64KiB能力；先完整预检，再复制有界映射，避免大Mapping先复制后拒绝。
         base = _wire_tree({'op': 'item', 'request_id': self.sequence,
             'record': {'sequence': self.sequence, 'frame': frame_to_dict(self.frame), 'values': {}}})
@@ -269,7 +269,7 @@ class StoredRawFrame:
         _integer(self.sequence, 'sequence')
         _integer(self.time_ns, 'time_ns', -(1 << 63), (1 << 63) - 1)
         if type(self.frame) is not LegacyRawFrame:
-            raise TypeError('原始暂存需要LegacyRawFrame')
+            raise TypeError('Raw temporary storage needs a LegacyRawFrame')
 
 
 @dataclass(frozen=True)
@@ -291,9 +291,9 @@ class LegacyCANField:
         object.__setattr__(self, 'frame_id', normalize_frame_id(self.frame_id))
         _text(self.signal, 'field.signal')
         if any(value is not None and type(value) is not bool for value in (self.is_extended, self.is_fd)):
-            raise TypeError('字段is_extended/is_fd需要bool或省略')
+            raise TypeError('is_extended/is_fd must be bool or left out')
         if self.is_extended is False and self.frame_id > 0x7FF:
-            raise ValueError('标准帧frame_id不能超过0x7FF')
+            raise ValueError('A standard frame_id cannot be above 0x7FF')
 
     @property
     def key(self):
@@ -318,24 +318,24 @@ class LegacyCANRequest:
         参数: 无。返回: None。异常: TypeError/ValueError为路径类型或重复定位错误。
         """
         if not isinstance(self.input_path, Path) or not isinstance(self.dbc_path, Path):
-            raise TypeError('原CAN请求路径需要Path')
+            raise TypeError('The CAN request path must be a Path')
         if type(self.fields) is not tuple:
-            raise TypeError('原CAN请求fields需要LegacyCANField tuple')
+            raise TypeError('The CAN request fields must be a tuple of LegacyCANField')
         if len(self.fields) > MAX_WIRE_BYTES // 2:
-            raise ValueError('原CAN定位数量超过wire能力')
+            raise ValueError('Too many CAN locations to send')
         if any(type(item) is not LegacyCANField for item in self.fields):
-            raise TypeError('原CAN请求fields需要LegacyCANField tuple')
+            raise TypeError('The CAN request fields must be a tuple of LegacyCANField')
         # 路径和字段集先累计INIT字节，再创建重复键集合；不为任意大fields复制全部key。
         for path in (self.input_path, self.dbc_path):
             if sum(len(part) for part in path.parts) > MAX_WIRE_BYTES:
-                raise ValueError('原CAN路径超过wire能力')
+                raise ValueError('The CAN path is too long to send')
         used = _wire_tree({'op': 'init', 'version': 1, 'path': str(self.input_path),
             'dbc_path': str(self.dbc_path), 'fields': []})
         for index, field in enumerate(self.fields):
             separator = 1 if index else 0
             used += separator + _wire_tree(field_to_dict(field), remaining=MAX_WIRE_BYTES - used - separator)
         if len({item.key for item in self.fields}) != len(self.fields):
-            raise ValueError('原CAN请求完整定位重复')
+            raise ValueError('Duplicate CAN location in the request')
 
     @property
     def profile(self):
@@ -350,7 +350,7 @@ def frame_to_dict(frame):
     参数: frame为LegacyRawFrame。返回: 新dict。异常: TypeError为非法模型。
     """
     if type(frame) is not LegacyRawFrame:
-        raise TypeError('需要LegacyRawFrame')
+        raise TypeError('needs a LegacyRawFrame')
     return {**{name: getattr(frame, name) for name in _RAW_FIELDS}, 'data_hex': frame.data.hex()}
 
 
@@ -363,7 +363,7 @@ def frame_from_dict(value):
     _shape(value, (*_RAW_FIELDS, 'data_hex'), 'raw frame')
     text = value['data_hex']
     if type(text) is not str or len(text) > 128 or len(text) % 2 or any(char not in '0123456789abcdefABCDEF' for char in text):
-        raise ValueError('data_hex需要不超过64字节的完整hex')
+        raise ValueError('data_hex must be complete hex of at most 64 bytes')
     return LegacyRawFrame(**{name: value[name] for name in _RAW_FIELDS}, data=bytes.fromhex(text))
 
 
@@ -374,7 +374,7 @@ def _value_to_wire(value):
     异常: TypeError为未支持值；不按数值truthiness丢弃False或0。
     """
     if type(value) not in (int, float, bool):
-        raise TypeError('解码wire值仅支持数值或bool')
+        raise TypeError('A decoded value to send must be a number or bool')
     if type(value) is float and not isfinite(value):
         return {'diagnostic_float': 'nan' if isnan(value) else 'inf' if value > 0 else '-inf'}
     return value
@@ -389,10 +389,10 @@ def _value_from_wire(value):
     if type(value) is dict:
         _shape(value, ('diagnostic_float',), 'decoded diagnostic')
         if value['diagnostic_float'] not in ('nan', 'inf', '-inf'):
-            raise ValueError('未知非有限解码标签')
+            raise ValueError('Unknown non-finite decode label')
         return float(value['diagnostic_float'])
     if type(value) not in (int, float, bool) or type(value) is float and not isfinite(value):
-        raise TypeError('解码wire值非法或非有限标签缺失')
+        raise TypeError('Invalid decoded value, or a missing non-finite label')
     return value
 
 
@@ -403,7 +403,7 @@ def decoded_to_dict(record):
     异常: TypeError为非法模型；原值编码错误传播。
     """
     if type(record) is not LegacyDecodedFrame:
-        raise TypeError('需要LegacyDecodedFrame')
+        raise TypeError('needs a LegacyDecodedFrame')
     return {'sequence': record.sequence, 'frame': frame_to_dict(record.frame),
         'values': {name: _value_to_wire(value) for name, value in record.values.items()}}
 
@@ -416,7 +416,7 @@ def decoded_from_dict(value):
     """
     _shape(value, ('sequence', 'frame', 'values'), 'decoded frame')
     if type(value['values']) is not dict:
-        raise TypeError('decoded values需要dict')
+        raise TypeError('decoded values must be a dict')
     # direct helper调用也不能绕过decode_packet，在新values字典复制前核原JSON树上限。
     _wire_tree(value)
     return LegacyDecodedFrame(value['sequence'], frame_from_dict(value['frame']),
@@ -442,7 +442,7 @@ def _decoded_from_checked_dict(value):
     try:
         _shape(value, ('sequence', 'frame', 'values'), 'decoded frame')
         if type(value['values']) is not dict:
-            raise TypeError('decoded values需要dict')
+            raise TypeError('decoded values must be a dict')
         # 原构造表达式先取sequence，再构造frame及转换全部values；sequence的类型
         # 检查在这三项求值之后，不能因合并步骤改变同时存在多个错误时的优先级。
         sequence = value['sequence']
@@ -450,7 +450,7 @@ def _decoded_from_checked_dict(value):
         values = {name: _value_from_wire(item) for name, item in value['values'].items()}
         _integer(sequence, 'sequence')
         if type(frame) is not LegacyRawFrame:
-            raise TypeError('解码记录需要LegacyRawFrame与数值Mapping')
+            raise TypeError('A decoded record needs a LegacyRawFrame and a mapping of values')
         # 原decoded包在64KiB内，不等于加ITEM外壳后仍在限额内。此处frame及序号
         # 已完成原检查，values也已在本层转换；只在完整保守上界成立时省精确计长。
         # Unicode/非有限诊断/大整数/近限额沿原公式和错误先后，不凭wire成功放行。
@@ -559,7 +559,7 @@ def field_to_dict(field):
     参数: field为LegacyCANField。返回: 固定dict。异常: TypeError为非法模型。
     """
     if type(field) is not LegacyCANField:
-        raise TypeError('需要LegacyCANField')
+        raise TypeError('needs a LegacyCANField')
     return {name: getattr(field, name) for name in _LOCATOR_FIELDS if getattr(field, name) is not None}
 
 
@@ -570,13 +570,13 @@ def field_from_dict(value):
     """
     # 省略与显式null区分；旧message不能静默忽略，避免误以为它仍约束匹配。
     if type(value) is not dict:
-        raise TypeError('CAN field需要dict')
+        raise TypeError('A CAN field must be a dict')
     if 'message' in value:
-        raise ValueError('message参数已删除；请删除message，保留signal并用frame_id定位')
+        raise ValueError('message was removed; delete message, keep signal and locate the frame with frame_id')
     if set(value) - set(_LOCATOR_FIELDS) or not {'channel', 'signal', 'frame_id'} <= set(value):
-        raise ValueError('CAN field需要channel、frame_id、signal；仅可附加is_extended/is_fd')
+        raise ValueError('A CAN field needs channel, frame_id and signal; only is_extended/is_fd can be added')
     if any(name in value and type(value[name]) is not bool for name in ('is_extended', 'is_fd')):
-        raise TypeError('is_extended/is_fd填写时必须为bool，不能为null')
+        raise TypeError('is_extended/is_fd must be true or false, not null')
     return LegacyCANField(**value)
 
 
@@ -588,7 +588,7 @@ def _scalar_size(value, remaining):
     """
     if type(value) is str:
         if len(value) + 2 > remaining:
-            raise ValueError('wire文本超过单包上限')
+            raise ValueError('The text to send is larger than one packet')
         # 可打印ASCII中只需排除引号和反斜杠，其他字符一字节且不转义，另计两端引号。
         # 控制字符、DEL、Unicode及转义文本保留原编码路径，不重写JSON转义/UTF-8规则。
         if value.isascii() and value.isprintable() and '"' not in value and '\\' not in value:
@@ -601,19 +601,19 @@ def _scalar_size(value, remaining):
         size = 4 if value else 5  # JSON原样写true/false，不能按整数1/0的长度计算。
     elif type(value) is int:
         if value.bit_length() > MAX_WIRE_BYTES * 4:
-            raise ValueError('wire整数超过单包能力')
+            raise ValueError('The integer to send is too large for one packet')
         # 原生int的十进制表示与JSON一致，保符号及Python本身的超长整数转换限制。
         size = len(str(value))
     elif type(value) is float:
         if not isfinite(value):
-            raise ValueError('wire非有限数值必须显式标签')
+            raise ValueError('A non-finite number to send needs a label')
         # 标准库JSON对有限原生float使用其repr，包含指数及-0.0；全为ASCII。
         # 此处只计长度，最终输出仍由JSON编码器产生，非有限值继续由上方拒绝。
         size = len(repr(value))
     else:
-        raise TypeError('wire标量类型不受支持')
+        raise TypeError('Unsupported scalar type to send')
     if size > remaining:
-        raise ValueError('wire包超过65536字节')
+        raise ValueError('A packet is larger than 65536 bytes')
     return size
 
 
@@ -635,7 +635,7 @@ def _decoded_values_size(values, remaining):
     返回: 精确值字典长度。异常: 类型/限额错误，尚未创建values副本。
     """
     if len(values) > remaining // 4:
-        raise ValueError('解码信号数量超过64KiB wire能力')
+        raise ValueError('Too many decoded signals to send in 64 KiB')
     used = 2
     for index, (name, value) in enumerate(values.items()):
         separator = 1 if index else 0
@@ -650,24 +650,24 @@ def _wire_tree(value, depth=0, remaining=MAX_WIRE_BYTES):
     返回: 紧凑UTF-8 JSON精确长度。异常: TypeError/ValueError为类型/深度/总量；无任意类构建。
     """
     if depth > 16 or remaining < 0:
-        raise ValueError('wire嵌套或累计大小超过上限')
+        raise ValueError('The data to send is nested too deeply or too large')
     if value is None or type(value) in (bool, int, float, str):
         return _scalar_size(value, remaining)
     if type(value) not in (dict, list):
-        raise TypeError('wire仅接JSON结构，不接任意对象')
+        raise TypeError('Only JSON structures can be sent, not other objects')
     if len(value) > remaining // 2:
-        raise ValueError('wire容器超过单包上限')
+        raise ValueError('A container to send is larger than one packet')
     used = 2
     if type(value) is dict:
         for index, (name, item) in enumerate(value.items()):
             if type(name) is not str:
-                raise TypeError('wire字典键需要str')
+                raise TypeError('Keys of a dict to send must be str')
             used += 1 if index else 0
             # 键已确认为原生str，直接计数；仍先执行原递归入口的深度/剩余守卫。
             # 守卫顺序及错误消息不变，不能因省去类型分流而放过第17层或负剩余额度。
             key_remaining = remaining - used
             if depth + 1 > 16 or key_remaining < 0:
-                raise ValueError('wire嵌套或累计大小超过上限')
+                raise ValueError('The data to send is nested too deeply or too large')
             used += _scalar_size(name, key_remaining)
             used += 1
             used += _wire_tree(item, depth + 1, remaining - used)
@@ -676,7 +676,7 @@ def _wire_tree(value, depth=0, remaining=MAX_WIRE_BYTES):
             used += 1 if index else 0
             used += _wire_tree(item, depth + 1, remaining - used)
     if used > remaining:
-        raise ValueError('wire包超过65536字节')
+        raise ValueError('A packet is larger than 65536 bytes')
     return used
 
 
@@ -687,14 +687,14 @@ def encode_packet(value):
     异常: TypeError/ValueError为类型/非有限/深度/字节上限或JSON编码失败。
     """
     if type(value) is not dict:
-        raise TypeError('wire包根需要dict')
+        raise TypeError('The root of a packet must be a dict')
     _wire_tree(value)
     # 树预检已限制整包精确长度；一次编码避免逐JSON片段调用Python循环和UTF-8转换。
     # 保留原排序、紧凑格式和严格UTF-8，并再次核对实际字节，不依赖尺寸预检独自守边界。
     result = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True,
         separators=(',', ':')).encode('utf-8')
     if len(result) > MAX_WIRE_BYTES:
-        raise ValueError('wire包超过65536字节')
+        raise ValueError('A packet is larger than 65536 bytes')
     return result
 
 
@@ -706,7 +706,7 @@ def _unique_object(pairs):
     result = {}
     for name, value in pairs:
         if name in result:
-            raise ValueError('wire存在重复JSON键')
+            raise ValueError('A packet has a duplicate JSON key')
         result[name] = value
     return result
 
@@ -716,7 +716,7 @@ def _reject_constant(value):
 
     参数: value为解析器常量文本。返回: 无。异常: ValueError总是抛出。
     """
-    raise ValueError('wire非法JSON数值: ' + value)
+    raise ValueError('Invalid JSON number in a packet: ' + value)
 
 
 def decode_packet(payload):
@@ -726,9 +726,9 @@ def decode_packet(payload):
     异常: TypeError/ValueError/UnicodeError为类型、大小、格式或结构非法。
     """
     if type(payload) is not bytes or not payload or len(payload) > MAX_WIRE_BYTES:
-        raise ValueError('wire包需要1至65536字节的bytes')
+        raise ValueError('A packet must be bytes of 1 to 65536 bytes')
     value = json.loads(payload.decode('utf-8'), object_pairs_hook=_unique_object, parse_constant=_reject_constant)
     if type(value) is not dict:
-        raise TypeError('wire包根需要dict')
+        raise TypeError('The root of a packet must be a dict')
     _wire_tree(value)
     return value

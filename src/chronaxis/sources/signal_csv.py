@@ -93,15 +93,15 @@ class SignalCSVSourceAdapter:
         # 原始报文CSV不能只有后缀就自动接到此接口。
         if not isinstance(spec, SignalCSVSpec) or not isinstance(signals, tuple) or backend not in ('reference', 'numpy'):
             # 所有输入都先显式解析，未知后端拒绝。
-            raise TypeError('signal_csv需要typed spec/signals和明确backend')
+            raise TypeError('signal_csv needs a typed spec, signals and a backend')
         # 会话身份不从文件名或旧缓存继承。
         require_identifier(session_id, 'csv.session_id')
         # 当前来源全部定义必须唯一，其他来源不能借用表列。
         if any(not isinstance(item, SignalDefinition) or item.source != spec.name for item in signals) or len({item.name for item in signals}) != len(signals):
             # 不能取第一个名称冲突或静默跳过他源定义。
-            raise ValueError(f'{spec.name}:CSV绑定来源/别名冲突')
+            raise ValueError(f'{spec.name}: CSV bindings have conflicting sources or names')
         if type(retain_original) is not bool or not set(clock_only)<={item.name for item in signals}:
-            raise ValueError('纯时钟字段必须是当前投影，原值保留需要bool')
+            raise ValueError('A clock-only field must be in the current projection, and keeping original values must be bool')
         self._clock_only,self._retain_original=frozenset(clock_only),retain_original
         self._compact_refs={item.name:SourceRef(session_id,spec.name,item.field) for item in signals} if not retain_original else {}
         # 静态choices文本表只映射已解码值，不涉及DBC消息绑定缓存。
@@ -116,7 +116,7 @@ class SignalCSVSourceAdapter:
             # int1与str1在CSV中不可区分，不能自动挑第一个。
             if len({text for text, _ in pairs}) != len(pairs) or any(text in spec.missing_values for text, _ in pairs):
                 # 也不能同时把一个文本声明为正常码和缺失标识。
-                raise ValueError(f'{spec.name}:{definition.name}:CSV choices文本歧义/缺失冲突')
+                raise ValueError(f'{spec.name}:{definition.name}: CSV choices text is ambiguous or conflicts with missing values')
             # 保存配置解析结果，不共享任何随时间变化的信号值。
             choices[definition.name] = dict(pairs)
         # 已解析输入与当前后端明确固定。
@@ -134,7 +134,7 @@ class SignalCSVSourceAdapter:
         # 不能在close后自动重新打开输入延续任务。
         if self.closed:
             # 同步入口直接报告，而不是等下次next。
-            raise SourceClosedError(f'{self.spec.name}:source已关闭')
+            raise SourceClosedError(f'{self.spec.name}: the source is closed')
 
     def describe(self) -> SourceDescription:
         """返回CSV配置描述，保留尚未读取的表头和观测范围状态。
@@ -158,8 +158,8 @@ class SignalCSVSourceAdapter:
                                                              'timezone': None if self.spec.timezone is None else str(self.spec.timezone)})
         # 正常/错误行诊断来自本parser，raw报文能力明确不支持。
         return SourceDescription(self.spec.name, fields, self.spec.timebase.timebase_id, None, None,
-                                 SourceCapabilities(True, False, True, False, ('CSV文件/物理行/原文本/时间量化',),
-                                                    ('未读取前表头/观测范围仅声明', 'signal_csv缺失标记为明确MISSING，不用于旧filter未更新工件')), metadata_status='declared')
+                                 SourceCapabilities(True, False, True, False, ('CSV file, line, text and time quantization',),
+                                                    ('before reading, the header and data range are only declared', 'signal_csv marks missing values as MISSING; not used for old filter artifacts')), metadata_status='declared')
 
     def iter_batches(self, request: ReadRequest) -> Iterator[SignalBatch]:
         """创建读取请求生成器，第一次迭代时才打开文件。
@@ -193,7 +193,7 @@ class SignalCSVSourceAdapter:
         # 本实例只接受ReadRequest，且请求会话必须与构造时一致。
         if not isinstance(request, ReadRequest) or request.session_id != self.session_id:
             # 相同时间数值也不证明会话身份相同。
-            raise ValueError(f'{self.spec.name}:CSV请求会话错误')
+            raise ValueError(f'{self.spec.name}: wrong session in the CSV request')
         # 在打开文件之前拒绝未知请求列。
         validator = BatchValidator(self.describe(), request)
         # wrapper负责清理活动登记，不通过反射查找generator。
@@ -260,7 +260,7 @@ class SignalCSVSourceAdapter:
             # 非空字符串和整数1不能靠truthiness变正常True。
             if text not in ('true', 'false'):
                 # 任意其他布尔编码必须显式choices。
-                raise ValueError(f'{definition.name}:bool文本须为true/false或显式choices')
+                raise ValueError(f'{definition.name}: bool text must be true/false or use choices')
             # 两个已声明文本保留真正False，不当缺失。
             return text == 'true'
         # 字符串原码的enum/布尔不把未声明文本猜成数值编码。
@@ -270,14 +270,14 @@ class SignalCSVSourceAdapter:
         # 有限文本长度限制解析本身，长输入不能构造无界整数。
         if len(text) > 4096:
             # 4096字符上限用于约束数值解析资源，与信号业务阈值无关。
-            raise ValueError(f'{definition.name}:数值文本超过4096字符解析限额')
+            raise ValueError(f'{definition.name}: number text is longer than the 4096-character limit')
         # Decimal保留整型有效位；无穷/NaN作为无效观测原值后续诊断。
         try:
             # 文本转换不经过float秒或先损失大整数位值。
             number = Decimal(text)
         except InvalidOperation as error:
             # 错误列语法带别名，外层增加文件/物理行。
-            raise ValueError(f'{definition.name}:非法数值文本') from error
+            raise ValueError(f'{definition.name}: invalid number text') from error
         # 非有限值不是正常0，由质量核明确NONFINITE。
         if not number.is_finite():
             # 原CSV cell仍在CSVSourceRef保存，诊断不能丢原文。
@@ -287,7 +287,7 @@ class SignalCSVSourceAdapter:
             # 极大指数不能导致无界int分配。
             if number and number.adjusted() >= 4096:
                 # 超解析资源直接失败，不生成wrap后的正常样本。
-                raise ValueError(f'{definition.name}:整数展开超过4096位解析限额')
+                raise ValueError(f'{definition.name}: the integer has more than 4096 digits')
             # 原输入是否超64位由独立归一化核附OVERFLOW。
             return int(number)
         # 声明float64的小数按正常binary64表示，原文本定位保留。
@@ -295,11 +295,11 @@ class SignalCSVSourceAdapter:
         # 整型目标仍可显式转换精确小数（如0.5*2），但不可先损失原输入。
         if definition.dtype in (SignalDType.INT64, SignalDType.UINT64) and Decimal.from_float(result) != number:
             # 防止大整数加小数先舍成另一整数后被误标valid。
-            raise ValueError(f'{definition.name}:整型转换前小数不能被float64精确表示')
+            raise ValueError(f'{definition.name}: the decimal cannot be held exactly by float64 before integer conversion')
         # 非零小数不可因float下溢变成有效零。
         if result == 0 and number:
             # 不默默补0或放宽normalizer契约。
-            raise ValueError(f'{definition.name}:float64解析下溢，不能当有效0')
+            raise ValueError(f'{definition.name}: float64 underflow; it is not taken as a valid 0')
         # 后续有限性/类型/范围/转换由当前显式归一化政策统一处理。
         return result
 
@@ -325,7 +325,7 @@ class SignalCSVSourceAdapter:
                 # 外层包装来源信息，不能吞掉正常关闭错误。
                 raise
             # 错误链保留最初解析/读取异常，附加清理证据。
-            primary.add_note(f'{self.spec.name}:文件关闭同时失败：{cleanup}')
+            primary.add_note(f'{self.spec.name}: closing the file also failed: {cleanup}')
         finally:
             # 即使关闭报错也不让实例无界保留引用。
             self.handles.discard(handle)
@@ -409,8 +409,8 @@ class SignalCSVSourceAdapter:
                     # 中间空名、仅空白的名字和重名仍拒绝；已声明但未请求的字段也必须能够定位。
                     if header is None or any(not name.strip() for name in header) or len(set(header)) != len(header) or self.spec.time_column not in header or any(item.field not in header for item in self.signals):
                         # 不凭字段下标猜含义或把缺列当全UNKNOWN。
-                        hint = '；文件含BOM时请将reader.encoding设为utf-8-sig' if header and header[0].startswith('\ufeff') else ''
-                        raise ValueError('CSV表头缺失/重名/声明字段无法定位' + hint)
+                        hint = '; if the file has a BOM, set reader.encoding to utf-8-sig' if header and header[0].startswith('\ufeff') else ''
+                        raise ValueError('The CSV header is missing, has duplicate names, or a declared field is not in it' + hint)
                     # 静态列索引只作用已解码表，不是DBC绑定缓存。
                     indexes = {name: position for position, name in enumerate(header)}
                     # 每文件实际逐行读取，没有第二次输入扫描。
@@ -424,9 +424,9 @@ class SignalCSVSourceAdapter:
                         # 允许省去表尾匿名空单元格；有名列不能缺失，也不能多出表头未声明的列。
                         if not named_width <= len(cells) <= header_width:
                             # 原cell错误明确报当前文件/行。
-                            raise ValueError('CSV行列数与表头不同')
+                            raise ValueError('A CSV row has a different number of columns from the header')
                         if any(value != '' for value in cells[named_width:]):
-                            raise ValueError('CSV尾部匿名列包含非空数据，需要填写列名')
+                            raise ValueError('A nameless column at the end of the CSV has data; give it a name')
                         # 关闭可中止当前源，不继续读取后续数据。
                         self._ensure_open()
                         # 时间先精确转换，Date必须明确offset或source_timezone。
@@ -438,7 +438,7 @@ class SignalCSVSourceAdapter:
                         # 跨文件回退也拒绝，不重排旧输入以掩盖错误。
                         if previous is not None and time < previous:
                             # 单文件EOF不能允许时间重置。
-                            raise ValueError('来源时间回退（含连续文件边界）')
+                            raise ValueError('Time goes backwards in the source (also between files)')
                         # 必须经过转换、offset和顺序检查，空投影与缺失值原行仍算观测。
                         if first is None and (observation_sink is not None or
                                 resource_sink is not None and resource_sink.observe_bounds):
@@ -529,7 +529,7 @@ class SignalCSVSourceAdapter:
             # csv.reader在取下一record时也会抛错，line应反映已消费物理行。
             line = reader.line_num if reader is not None else line
             # 保留最初cause/关闭附注，位置绝不使用当前机器时间代替。
-            raise SourceReadError(f'{self.spec.name}:{path}:{line}:signal_csv读取失败：{error}') from error
+            raise SourceReadError(f'{self.spec.name}:{path}:{line}: signal_csv reading failed: {error}') from error
         finally:
             # 释放有限原记录，已返回owned输出不受影响。
             pending.clear()
@@ -597,7 +597,7 @@ class SignalCSVSourceAdapter:
                     failure = error
                 else:
                     # 保留所有清理失败但最终只抛一个带来源的错误链。
-                    failure.add_note(f'其他CSV请求关闭失败：{error}')
+                    failure.add_note(f'Closing another CSV request failed: {error}')
         # 残留句柄也尝试关闭，不依赖生成器已经启动。
         for handle in tuple(self.handles):
             # _close_handle用相同根因保护政策。
@@ -614,4 +614,4 @@ class SignalCSVSourceAdapter:
         # 若任一资源清理失败，明确报告错误，不能声称清理成功。
         if failure is not None:
             # 将清理失败交给调用方，后续执行器须据此判断整体任务状态。
-            raise SourceReadError(f'{self.spec.name}:signal_csv关闭失败') from failure
+            raise SourceReadError(f'{self.spec.name}: signal_csv closing failed') from failure

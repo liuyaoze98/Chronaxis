@@ -28,10 +28,10 @@ def _require_sha256(value: str, name: str) -> None:
     """
     # 明确拒绝隐式str转换，保留工厂生成的规范摘要。
     if type(value) is not str:
-        raise TypeError(f'{name}需要原生SHA-256字符串')
+        raise TypeError(f'{name} must be a SHA-256 string')
     # 固定字符域同时拒绝大写、空白、换行和非十六进制字符。
     if len(value) != 64 or any(character not in '0123456789abcdef' for character in value):
-        raise ValueError(f'{name}需要64位小写十六进制SHA-256')
+        raise ValueError(f'{name} must be a 64-digit lowercase hex SHA-256')
 
 
 @dataclass(frozen=True)
@@ -74,24 +74,24 @@ class DecodedSourceEvidence:
             _require_sha256(value, f'decoded.{name}')
         # bool不是计数；最终EOF至少对应一条实际进度记录。
         if type(self.sample_count) is not int or self.sample_count < 0:
-            raise ValueError('decoded.sample_count需要非负原生int')
+            raise ValueError('decoded.sample_count must be a non-negative int')
         if type(self.progress_count) is not int or self.progress_count < 1:
-            raise ValueError('decoded.progress_count需要至少为1的原生int')
+            raise ValueError('decoded.progress_count must be an int of at least 1')
         # 冻结投影顺序，不隐式消除重复或接受可变列表。
         if type(self.projected_aliases) is not tuple:
-            raise TypeError('decoded.projected_aliases需要tuple')
+            raise TypeError('decoded.projected_aliases must be a tuple')
         for alias in self.projected_aliases:
             require_identifier(alias, 'decoded.projected_alias')
         if len(set(self.projected_aliases)) != len(self.projected_aliases):
-            raise ValueError('decoded.projected_aliases不能重复')
+            raise ValueError('decoded.projected_aliases cannot repeat')
         # 单个已知端点独立检查；不凭请求域或投影首样本推断未知端点。
         start = None if self.observation_start_ns is None else require_int64_ns(self.observation_start_ns, 'decoded.observation_start_ns')
         end = None if self.observation_end_ns is None else require_int64_ns(self.observation_end_ns, 'decoded.observation_end_ns')
         if start is not None and end is not None and end < start:
-            raise ValueError('decoded来源观测终点早于起点')
+            raise ValueError('The decoded source data end is earlier than its start')
         # 普通批次结束不能升级为可执行证据，只接真正全源耗尽的明确bool。
         if type(self.source_eof) is not bool or not self.source_eof:
-            raise ValueError('decoded证据需要真正whole-source EOF=True')
+            raise ValueError('Decoded evidence needs a real whole-source EOF=True')
         # 身份编码只接原生标量，整数规范保留精确坐标，不改变端点含义。
         object.__setattr__(self, 'observation_start_ns', start)
         object.__setattr__(self, 'observation_end_ns', end)
@@ -122,22 +122,22 @@ class DecodedBindings:
         # 只接明确类型，声明或自由dict不能自行冒充实际来源证据。
         if (not isinstance(self.declarations, DeclarationBindings) or type(self.sources) is not tuple
                 or any(not isinstance(item, DecodedSourceEvidence) for item in self.sources)):
-            raise TypeError('解码绑定需要DeclarationBindings和DecodedSourceEvidence tuple')
+            raise TypeError('Decoded bindings need DeclarationBindings and a tuple of DecodedSourceEvidence')
         names = {item.source for item in self.sources}
         if len(names) != len(self.sources) or names != {item.name for item in self.declarations.sources}:
-            raise ValueError('解码证据来源必须唯一且与声明完全对应')
+            raise ValueError('Decoded evidence sources must be unique and match the declarations')
         for evidence in self.sources:
             # 来源事实不能跨会话借用，即使字段/摘要文本相同也不接受。
             if evidence.session_id != self.declarations.session_id:
-                raise ValueError('解码证据会话与当前声明不一致')
+                raise ValueError('The decoded evidence session does not match the declaration')
             aliases = {item.name for item in self.declarations.signals if item.source == evidence.source}
             if not set(evidence.projected_aliases).issubset(aliases):
-                raise ValueError('解码投影包含其他来源或未声明别名')
+                raise ValueError('The decoded projection has other sources or undeclared names')
         # 完整证据保留来源/请求/历史摘要、原范围、全源计数和实际投影；不只哈希配置。
         # 运行绑定继承配置规则，不因实际来源替换而重设版本。
         version = self.declarations.config_version
         if self.config_version is not None and require_config_version(self.config_version) != version:
-            raise ValueError('运行绑定config_version与声明不一致')
+            raise ValueError('The run binding config_version does not match the declaration')
         object.__setattr__(self, 'config_version', version)
         payload = ('decoded-binding-v1', self.declarations.identity,
                    tuple((item.source, item.session_id, item.description_sha256, item.request_sha256,
@@ -204,11 +204,11 @@ class DecodedBindings:
         """
         # 可变/无限依赖容器不能绕过冻结编译协议。
         if type(names) is not tuple:
-            raise TypeError('解码联合依赖names必须为tuple')
+            raise TypeError('Decoded joint input names must be a tuple')
         evidence_by_source = {item.source: item for item in self.sources}
         for name in names:
             definition = self.resolve(name)
             if name not in evidence_by_source[definition.source].projected_aliases:
-                raise ValueError(f'运行依赖未在实际解码投影中：{name}')
+                raise ValueError(f'A run input is not in the decoded projection: {name}')
         # offset数值或同名时基不替代原有核实同步依据；不另立宽松政策。
         self.declarations.require_synchronized(names)

@@ -33,7 +33,7 @@ def restore_job(packet):
         return BatchJob(packet['job_id'], Path(packet['path']))
     plan = AnalysisPlan.from_dict(packet['config'], base_dir=packet['base_dir'])
     if plan.identity != packet['identity']:
-        raise ValueError('跨进程重建后的计划身份不一致')
+        raise ValueError('The plan identity changed after rebuilding it in another process')
     return BatchJob(packet['job_id'], plan)
 
 
@@ -76,7 +76,7 @@ class ProcessWorker:
         except BaseException as error:
             # 未成功返回的工作进程不参与握手；树或管道持续关闭失败仍保留真实owner。
             self._pipe_lost = True
-            _cleanup_owner(self, error, 'batch_worker_cleanup_owner', '批量工作进程构造')
+            _cleanup_owner(self, error, 'batch_worker_cleanup_owner', 'batch worker process setup')
             raise
 
     def submit(self, job, directory, backend):
@@ -111,18 +111,18 @@ class ProcessWorker:
         except (EOFError, OSError) as error:
             if isinstance(error, (EOFError, BrokenPipeError)):
                 self._pipe_lost = True
-            raise ChildProcessError('分析工作进程管道已断开，PID=' + str(self.pid)) from error
+            raise ChildProcessError('The analysis worker process pipe is broken, PID=' + str(self.pid)) from error
 
     def receive(self):
         """取结果并挂远程恢复句柄。参数: 无。返回: BatchJobResult。异常: 进程死亡或协议错误。"""
         try:
             # Windows 同伴退出时，探测或随后的读取都可能先报告断管。
             if not self.connection.poll():
-                raise ChildProcessError('分析工作进程异常退出，PID=' + str(self.pid))
+                raise ChildProcessError('The analysis worker process exited with an error, PID=' + str(self.pid))
             message = self.connection.recv()
         except (EOFError, BrokenPipeError) as error:
             self._pipe_lost = True
-            raise ChildProcessError('分析工作进程断开，PID=' + str(self.pid)) from error
+            raise ChildProcessError('The analysis worker process disconnected, PID=' + str(self.pid)) from error
         if len(message) == 4 and getattr(self,'fast_cancel',None) is not None:
             kind, result, self.pending, self.fast_rows = message
         else:
@@ -131,7 +131,7 @@ class ProcessWorker:
             result = BatchJobResult(**result)
             kind = 'result'
         if kind != 'result' or not isinstance(result, BatchJobResult):
-            raise RuntimeError('批量工作进程返回无效结果')
+            raise RuntimeError('The batch worker process returned an invalid result')
         return replace(result, recovery=CleanupHandle(self) if self.pending else None)
 
     def close(self):
@@ -152,10 +152,10 @@ class ProcessWorker:
                         self.connection.send(('cleanup',))
                         if self.tree is not None and getattr(self.tree,'_linux',False) is True and not self.connection.poll(5):
                             self._pipe_lost=True
-                            raise TimeoutError('等待工作进程清理回复超时；保留进程树关闭责任')
+                            raise TimeoutError('Timed out waiting for the worker process cleanup reply; the process tree is kept for closing')
                         kind, detail = self.connection.recv()
                         if kind != 'cleaned':
-                            raise RuntimeError('工作进程资源尚未关闭：' + '; '.join(detail))
+                            raise RuntimeError('Worker process resources are not closed yet: ' + '; '.join(detail))
                         self.pending = False
                     self.connection.send(('close',))
                     self._stop_requested = True
@@ -174,13 +174,13 @@ class ProcessWorker:
                     self._stop_requested = True
                 process.join(timeout=5)
                 if process.is_alive():
-                    raise TimeoutError('等待断管工作进程退出超时，PID=' + str(self.pid))
+                    raise TimeoutError('Timed out waiting for the worker process with a broken pipe to exit, PID=' + str(self.pid))
             else:
                 if self.tree is not None and getattr(self.tree,'_linux',False) is True:
                     process.join(timeout=5)
                     if process.is_alive():
                         self.tree.close();self.tree=None
-                        raise TimeoutError('工作进程未按关闭协议退出')
+                        raise TimeoutError('The worker process did not exit by the close protocol')
                 else:process.join()
         if self.tree is not None:
             self.tree.close()

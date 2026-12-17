@@ -85,7 +85,7 @@ def _close_file(reader, terms, primary=None):
         try:owner.close()
         except BaseException as error:
             if primary is None:primary=error
-            else:primary.add_note('积分文件清理失败：'+type(error).__name__)
+            else:primary.add_note('Cleaning up the integral file failed: '+type(error).__name__)
     return primary
 
 
@@ -130,11 +130,11 @@ def read_events(reader, terms, compatibility):
         failure=error
         try:append(terms.drain_prefix_on_error())
         except BaseException as finish_error:
-            failure.add_note('积分错误前缀终结失败：'+type(finish_error).__name__)
+            failure.add_note('Finishing the integral part before the error failed: '+type(finish_error).__name__)
     try:facts=_facts(reader,terms,compatibility)
     except BaseException as error:
         if failure is None:raise
-        failure.add_note('积分错误事实整理失败：'+type(error).__name__)
+        failure.add_note('Collecting integral error facts failed: '+type(error).__name__)
     return tuple(events),eof,failure,phase,facts
 
 
@@ -154,14 +154,14 @@ def take_events(items, last_facts, *, points=False):
         size,expanded=cost_of(event)
         facts_wire,facts_model=facts_cost_of(last_facts if index==len(items)-1 else event_facts,fact_costs)
         if size+facts_wire>WIRE_LIMIT or expanded+facts_model>MODEL_LIMIT:
-            raise ValueError('积分单事件超过预付块空间')
+            raise ValueError('One integral event is larger than the reserved block space')
         if count>=maximum or wire+size+facts_wire>WIRE_LIMIT or model+expanded+facts_model>MODEL_LIMIT:break
         wire+=size;model+=expanded;count+=1
     chosen=items[:count];remaining=items[count:]
     facts=chosen[-1][1] if remaining else last_facts
     if not items:
         facts_wire,facts_model=facts_cost_of(facts,fact_costs)
-        if facts_wire>WIRE_LIMIT or facts_model>MODEL_LIMIT:raise ValueError('积分事实超过预付块空间')
+        if facts_wire>WIRE_LIMIT or facts_model>MODEL_LIMIT:raise ValueError('Integral facts are larger than the reserved block space')
     return tuple(item[0] for item in chosen),remaining,facts
 
 
@@ -173,7 +173,7 @@ def worker_main(control, data):
     异常: control类型或通道族不符时TypeError；运行数据错误按阶段发回父进程，
         与父进程通信的EOFError、BrokenPipeError或OSError导致退出；最终未能清理的资源错误原样抛出。
     """
-    if type(control) is not ControlChannel or control.family!='integral':raise TypeError('积分工作进程需要固定控制端点')
+    if type(control) is not ControlChannel or control.family!='integral':raise TypeError('The integral worker process needs a fixed control end')
     signal.signal(signal.SIGINT,signal.SIG_IGN)
     reader=terms=budget=None;index=number=0;pending_error=None;workspace=False
     points=False  # 当前文件的任务模式；terms关闭后仍用它选择包格式和错误文本。
@@ -187,9 +187,9 @@ def worker_main(control, data):
             phase='read' if command[0]=='file' else 'compute'
             try:
                 if command[0]=='file':
-                    if reader is not None or terms is not None or workspace:raise ValueError('积分槽尚未关闭上一文件')
+                    if reader is not None or terms is not None or workspace:raise ValueError('The integral slot has not closed the previous file')
                     _,index,spec,signals,options,limit,context,*declared=command
-                    if context is not None:raise ValueError('并行积分不接受原帧捕获上下文')
+                    if context is not None:raise ValueError('Parallel integration does not accept a raw frame capture context')
                     number=0;pending_error=None;pending_events=();pending_facts=None;pending_eof=False;compatibility={}
                     # 文件命令带模式时，READY前的错误也按该模式报告（points不附notes）；缺省时等configure决定。
                     file_mode=declared[0] if declared else None
@@ -201,36 +201,36 @@ def worker_main(control, data):
                     continue
                 if command[0]=='configure':
                     if command[1]!=index or reader is None or terms is not None or pending_error is not None:
-                        raise ValueError('积分数值任务的文件或状态不符')
+                        raise ValueError('The file or state of the integral task does not match')
                     from .file_integral_terms import FileIntegralTerms
                     from .file_group_points import FileGroupPoints
-                    if command[3]<budget.memory_budget_bytes:raise ValueError('积分工作预算不能缩减已预约份额')
+                    if command[3]<budget.memory_budget_bytes:raise ValueError('The integral worker budget cannot shrink a reserved share')
                     budget.memory_budget_bytes=command[3]
                     # 任务模式决定构造面积生成器还是组点生成器；两者接收同一组重建参数。
                     mode=task_mode(command[2])
-                    if file_mode is not None and mode!=file_mode:raise ValueError('积分任务模式与文件命令不符')
+                    if file_mode is not None and mode!=file_mode:raise ValueError('The integral task mode does not match the file command')
                     points=mode=='points'
                     terms=(FileGroupPoints if points else FileIntegralTerms)(budget,**restore_task(command[2]))
                     continue
                 if command[0]=='budget':
                     if reader is None or terms is not None or command[1]<budget.memory_budget_bytes:
-                        raise ValueError('积分预算安装时机或金额非法')
+                        raise ValueError('Invalid time or amount for the integral budget')
                     budget.memory_budget_bytes=command[1];control.maximum=command[1]
                     continue
-                if command[0]!='next':raise ValueError('积分工作进程收到未知命令')
+                if command[0]!='next':raise ValueError('The integral worker process got an unknown command')
                 if pending_error is not None and not pending_events:
                     pending_error=_close_file(reader,terms,pending_error);reader=terms=None
                     # 前缀已经交付；先撤销所有引用，再退其工作区。清理错不能取代数据主错。
                     pending_facts=packet_facts=packet=events=None;compatibility.clear()
                     if workspace:
                         try:budget.release_ram(BLOCK_RAM);workspace=False
-                        except BaseException as cleanup:pending_error.add_note('积分块退款失败：'+type(cleanup).__name__)
+                        except BaseException as cleanup:pending_error.add_note('Returning integral block memory failed: '+type(cleanup).__name__)
                     control.send(('error',index,number,pending_phase,type(pending_error).__name__,_error_text(pending_error,not points)))
                     pending_error=None
                     continue
                 started=perf_counter()
                 if not pending_events:
-                    if reader is None or terms is None:raise ValueError('积分文件尚未准备数值任务')
+                    if reader is None or terms is None:raise ValueError('The integral file has no task ready')
                     pending_events,pending_eof,pending_error,pending_phase,pending_facts=read_events(reader,terms,compatibility)
                     if pending_eof or pending_error is not None:
                         original=pending_error
@@ -254,19 +254,19 @@ def worker_main(control, data):
                     phase='cleanup'
                     # 成功确认必须晚于最后数据包发送和实际持有费用释放。
                     if workspace:budget.release_ram(BLOCK_RAM);workspace=False
-                    if budget.ram_bytes:raise RuntimeError('积分文件结束后仍有未释放预算')
+                    if budget.ram_bytes:raise RuntimeError('Budget is still held after the integral file ended')
                     control.send(('finished',index,number))
             except (EOFError,BrokenPipeError):raise
             except BaseException as error:
                 # 已有读取/计算主错时，前缀编码或退款失败只能补充说明，不能换掉主错。
                 primary=pending_error if pending_error is not None else error
-                if primary is not error:primary.add_note('积分错误前缀交付失败：'+type(error).__name__)
+                if primary is not error:primary.add_note('Delivering the integral part before the error failed: '+type(error).__name__)
                 reported_phase=pending_phase if pending_error is not None else phase
                 failure=_close_file(reader,terms,primary);reader=terms=None
                 pending_events=();pending_facts=packet_facts=packet=events=None;compatibility.clear()
                 if workspace:
                     try:budget.release_ram(BLOCK_RAM);workspace=False
-                    except BaseException as cleanup:failure.add_note('积分块退款失败：'+type(cleanup).__name__)
+                    except BaseException as cleanup:failure.add_note('Returning integral block memory failed: '+type(cleanup).__name__)
                 control.send(('error',index,number,reported_phase,type(failure).__name__,_error_text(failure,not points)))
                 pending_error=None
     except (EOFError,BrokenPipeError,OSError):
@@ -278,7 +278,7 @@ def worker_main(control, data):
             try:budget.release_ram(BLOCK_RAM);workspace=False
             except BaseException as cleanup:
                 if failure is None:failure=cleanup
-                else:failure.add_note('积分块最终退款失败：'+type(cleanup).__name__)
+                else:failure.add_note('Final return of integral block memory failed: '+type(cleanup).__name__)
         try:control.close()
         finally:data.close()
         if failure is not None:raise failure

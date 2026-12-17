@@ -320,7 +320,7 @@ class ControlFixedShapeTests(unittest.TestCase):
         worker.send(('error','ValueError','错误'*200000))
         reply=parent.recv()
         self.assertEqual(reply[0],'error')
-        self.assertIn('诊断已截断',reply[2])
+        self.assertIn('diagnostic cut off',reply[2])
         self.assertLess(worker.last_payload_bytes,CHUNK)
         pipe,parent,worker=ControlCodecTests().channels('batch',None)
         worker.send(('cleanup_failed',tuple('关闭失败'*10000 for _ in range(20))))

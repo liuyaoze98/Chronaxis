@@ -46,40 +46,40 @@ class SummaryCalculationRow:
         参数: 无。返回: None。异常: TypeError/ValueError为字段或组合错误。
         """
         if type(self.sequence) is not int or self.sequence < 0:
-            raise ValueError('精简指标序号需要非负原生int')
+            raise ValueError('Compact metric index must be a non-negative int')
         for name in ('dataset_id', 'entity_id', 'session_id', 'calculation_id'):
             require_identifier(getattr(self, name), 'summary.'+name)
         if type(self) is not SummaryHostedCalculationRow and self.operation not in ('integral', 'duration', 'min_time', 'max_time', 'time_weighted_mean',
                            'sample_minimum', 'sample_maximum', 'sample_mean', 'legacy_sum', *COUNT_OPERATIONS, *MOMENTS, *SAMPLE_QUANTILES):
-            raise ValueError('精简指标不支持该算子')
+            raise ValueError('Compact metrics do not support this operator')
         # 即使外部重新读取结果行，计数也必须是无量纲定宽整数，且对象归属整次会话。
         if self.operation in COUNT_OPERATIONS and (self.unit != '1' or self.value is not None
                 and (type(self.value) is not int or not 0 <= self.value < 1 << 64)):
-            raise ValueError('计数结果需要单位1及可用的uint64整数或None')
+            raise ValueError('A count result needs unit 1 and a uint64 integer or None')
         if self.operation in OBJECT_COUNTS and self.scope != 'session':
-            raise ValueError('对象计数结果必须属于session')
+            raise ValueError('An entity count result must belong to the session')
         if self.scope not in ('session', 'event', 'segment'):
-            raise ValueError('精简指标scope无效')
+            raise ValueError('Invalid compact metric scope')
         if self.scope == 'session':
             if self.parent_id is not None:
-                raise ValueError('会话指标不能声明父事件或片段')
+                raise ValueError('A session metric cannot have a parent event or window')
         else:
             require_text(self.parent_id, 'summary.parent_id')
         if self.value is not None and (type(self.value) not in (int, float)
                 or type(self.value) is float and not isfinite(self.value)):
-            raise ValueError('精简指标值需要有限数值或None')
+            raise ValueError('Compact metric value must be a finite number or None')
         require_text(self.unit, 'summary.unit')
         require_text(self.reason, 'summary.reason')
         if self.status not in ('complete', 'partial', 'indeterminate'):
-            raise ValueError('精简指标status无效')
+            raise ValueError('Invalid compact metric status')
         if self.status == 'indeterminate' and self.value is not None:
-            raise ValueError('无法确定的指标不能含可用数值')
+            raise ValueError('An indeterminate metric cannot have a usable value')
         if not isinstance(self.quality, Q):
-            raise TypeError('精简指标质量需要QualityFlag')
+            raise TypeError('Compact metric quality must be a QualityFlag')
         # 覆盖率只说明“部分有效/有效数据不足”差多少，完整结果不带。
         if self.coverage is not None and (type(self.coverage) is not float or not 0.0 <= self.coverage <= 1.0
                                           or self.status == 'complete'):
-            raise ValueError('有效覆盖率需要0—1的float，且只用于非完整结果')
+            raise ValueError('Valid coverage must be a float from 0 to 1, used only for results that are not complete')
 
 
 SUMMARY_FIELDS = ('sequence', 'dataset_id', 'entity_id', 'session_id', 'calculation_id', 'operation',
@@ -99,7 +99,7 @@ class SummaryHostedCalculationRow(SummaryCalculationRow):
         require_identifier(self.operation,'summary.hosted_operation')
         require_text(self.extension_version,'summary.extension_version')
         if self.coverage_status not in (None,'sufficient','indeterminate'):
-            raise ValueError('宿主归约覆盖判定无效')
+            raise ValueError('Invalid host reduction coverage status')
 
 
 @dataclass(frozen=True)
@@ -112,17 +112,17 @@ class SummaryCoverageCalculationRow(SummaryCalculationRow):
         """保留数值政策与覆盖门槛两个不同事实。参数: 无。返回: None。异常: 非法判定。"""
         super().__post_init__()
         if self.coverage_status not in ('sufficient','indeterminate'):
-            raise ValueError('覆盖门槛判定无效')
+            raise ValueError('Invalid coverage threshold status')
 
 
 def _require_row_identity(row):
     """核精简事件和配对的公共身份。参数: 冻结行。返回: None。异常: 类型或字段错误。"""
     if type(row.sequence) is not int or row.sequence < 0:
-        raise ValueError('精简结果序号需要非负原生int')
+        raise ValueError('Compact result index must be a non-negative int')
     for name in ('dataset_id','entity_id','session_id','rule_id'):
         require_identifier(getattr(row,name),'summary.'+name)
     if not isinstance(row.quality,Q):
-        raise TypeError('精简结果质量需要QualityFlag')
+        raise TypeError('Compact result quality must be a QualityFlag')
 
 
 @dataclass(frozen=True)
@@ -149,16 +149,16 @@ class SummaryEventRow:
         start=require_int64_ns(self.start_ns,'start_ns')
         confirmed=require_int64_ns(self.confirmed_ns,'confirmed_ns')
         if confirmed < start:
-            raise ValueError('确认不能早于开始')
+            raise ValueError('Confirmation cannot be earlier than the start')
         if self.status == 'point':
             if self.end_ns is not None or start != confirmed:
-                raise ValueError('点事件没有活动结束时间')
+                raise ValueError('An instant event has no activity end time')
         elif self.status in ('closed','interrupted','truncated','timeout'):
             end=require_int64_ns(self.end_ns,'end_ns')
             if not start < end or confirmed > end:
-                raise ValueError('活动实际端点顺序无效')
+                raise ValueError('Invalid order of activity end points')
         else:
-            raise ValueError('精简事件状态无效')
+            raise ValueError('Invalid compact event status')
         require_text(self.trigger,'trigger')
 
 
@@ -188,16 +188,16 @@ class SummarySequenceRow:
         if self.status == 'matched':
             require_text(self.response_id,'response_id')
             if require_int64_ns(self.delay_ns,'delay_ns') < 0:
-                raise ValueError('配对延迟不能为负')
+                raise ValueError('Pair delay cannot be negative')
         elif self.status in ('no_response','indeterminate'):
             if self.response_id is not None or self.delay_ns is not None:
-                raise ValueError('未匹配结果不能伪造响应和延迟')
+                raise ValueError('An unmatched result cannot have a response or delay')
             if self.status == 'indeterminate' and self.quality == Q.NONE:
-                raise ValueError('未知配对必须说明质量原因')
+                raise ValueError('An unknown pair must give a quality reason')
             if self.status == 'no_response' and self.quality != Q.NONE:
-                raise ValueError('缺失观测不能声明确定未响应')
+                raise ValueError('Missing data cannot be reported as a definite no response')
         else:
-            raise ValueError('精简配对状态无效')
+            raise ValueError('Invalid compact pair status')
 
 
 @dataclass(frozen=True)
@@ -218,24 +218,24 @@ class SummarySegmentRow:
     def __post_init__(self):
         """检查实际范围和必需父关联。参数: 无。返回: None。异常: 字段/组合错误。"""
         if type(self.sequence) is not int or self.sequence<0:
-            raise ValueError('片段sequence需非负原生int')
+            raise ValueError('Window sequence must be a non-negative int')
         for name in ('dataset_id','entity_id','session_id','window_id'):
             require_identifier(getattr(self,name),name)
         require_text(self.segment_id,'segment_id')
         if not isinstance(self.quality,Q) or type(self.parent_event_ids) is not tuple or not self.parent_event_ids:
-            raise TypeError('片段需质量及非空父ID tuple')
+            raise TypeError('A window needs quality and a non-empty tuple of parent IDs')
         if len(set(self.parent_event_ids))!=len(self.parent_event_ids):
-            raise ValueError('片段父ID不能重复')
+            raise ValueError('Window parent IDs cannot repeat')
         for parent in self.parent_event_ids:
             require_text(parent,'parent_event_id')
         if self.status=='empty':
             if self.start_ns is not None or self.end_ns is not None:
-                raise ValueError('空片段不能伪造实际范围')
+                raise ValueError('An empty window cannot have an actual range')
         elif self.status in ('complete','partial'):
             if require_int64_ns(self.start_ns)>=require_int64_ns(self.end_ns):
-                raise ValueError('片段需要正实际范围')
+                raise ValueError('A window needs a positive actual range')
         else:
-            raise ValueError('片段状态错误')
+            raise ValueError('Invalid window status')
 
 
 SUMMARY_EVENT_FIELDS = ('sequence','dataset_id','entity_id','session_id','rule_id','event_id',
@@ -266,16 +266,16 @@ class SummaryContributionRow:
         """核定位及贡献/跳过互斥。参数: 无。返回: None。异常: 类型或字段错误。"""
         for name in ('sequence','original_sequence','evaluation_index'):
             if type(getattr(self,name)) is not int or getattr(self,name)<0:
-                raise ValueError('贡献定位需非负原生整数')
+                raise ValueError('Contribution location must be non-negative int values')
         for name in ('dataset_id','entity_id','session_id','calculation_id','source'):
             require_identifier(getattr(self,name),name)
         if not isinstance(self.quality,Q):
-            raise TypeError('贡献质量需QualityFlag')
+            raise TypeError('Contribution quality must be a QualityFlag')
         if self.value is None:
             if self.reason not in ('missing_input','condition_false','evaluation_error','nonfinite_input'):
-                raise ValueError('跳过贡献需要明确原因')
+                raise ValueError('A skipped contribution needs a reason')
         elif type(self.value) is not float or not isfinite(self.value) or self.reason!='contributed':
-            raise ValueError('有效贡献需要有限float及contributed状态')
+            raise ValueError('A valid contribution needs a finite float and the contributed status')
 
 
 SUMMARY_MODELS[SummaryContributionRow]=('contributions',('sequence','dataset_id','entity_id','session_id',
@@ -298,23 +298,23 @@ class SummaryInputRow:
     def __post_init__(self):
         """核定位与有限JSON标量，拒绝任意嵌套模型。参数: 无。返回: None。异常: 字段/格式错误。"""
         for name in ('sequence','original_sequence'):
-            if type(getattr(self,name)) is not int or getattr(self,name)<0:raise ValueError('追溯序号需非负int')
+            if type(getattr(self,name)) is not int or getattr(self,name)<0:raise ValueError('Trace index must be a non-negative int')
         for name in ('dataset_id','entity_id','session_id','source'):require_identifier(getattr(self,name),name)
         if self.time_ns is not None:require_int64_ns(self.time_ns)
         if self.record_type not in ('decoded_message','signal_sample','signal_clock') or not isinstance(self.quality,Q):
-            raise ValueError('追溯类型/质量无效')
+            raise ValueError('Invalid trace type or quality')
         require_text(self.locator,'trace.locator')
-        if type(self.values_json) is not str:raise TypeError('追溯值需JSON文本')
+        if type(self.values_json) is not str:raise TypeError('Trace values must be JSON text')
         values=json.loads(self.values_json)
-        if type(values) is not dict:raise ValueError('追溯值需字段对象')
+        if type(values) is not dict:raise ValueError('Trace values must be an object of fields')
         for name,value in values.items():
             require_text(name,'trace.field')
             if type(value) is dict:
                 if set(value)!= {'nonfinite'} or value['nonfinite'] not in ('nan','inf','-inf'):
-                    raise ValueError('追溯只允许明确非有限值标签')
+                    raise ValueError('A trace only allows explicit non-finite labels')
             elif value is not None and (type(value) not in (str,int,float,bool)
                     or type(value) is float and not isfinite(value)):
-                raise ValueError('追溯字段需有限标量或明确非有限标签')
+                raise ValueError('Trace fields must be finite scalars or explicit non-finite labels')
 
 
 SUMMARY_MODELS[SummaryInputRow]=('input_trace',('sequence','dataset_id','entity_id','session_id',
@@ -339,25 +339,25 @@ class SummarySelectionRow:
 
     def __post_init__(self):
         """核选择行身份和值类型。参数: 无。返回: None。异常: 类型/结构错误。"""
-        if type(self.sequence) is not int or self.sequence<0:raise ValueError('选择序号需要非负int')
+        if type(self.sequence) is not int or self.sequence<0:raise ValueError('Selection index must be a non-negative int')
         for name in ('dataset_id','entity_id','session_id','calculation_id'):require_identifier(getattr(self,name),name)
-        if self.scope not in ('session','event','segment'):raise ValueError('选择范围类型无效')
+        if self.scope not in ('session','event','segment'):raise ValueError('Invalid selection scope')
         if self.scope=='session':
-            if self.parent_id is not None:raise ValueError('会话选择不能声明父对象')
+            if self.parent_id is not None:raise ValueError('A session selection cannot have a parent')
         else:require_text(self.parent_id,'selection.parent_id')
         require_int64_ns(self.time_ns);require_text(self.unit,'selection.unit')
         kinds={'float64':float,'int64':int,'uint64':int,'bool':bool,'enum':str}
         if self.dtype not in kinds or type(self.valid) is not bool or not isinstance(self.quality,Q):
-            raise TypeError('选择类型/有效性/质量错误')
+            raise TypeError('Invalid selection type, validity or quality')
         if self.selection not in ('true','unknown') or self.selection=='unknown' and self.quality==Q.NONE:
-            raise ValueError('选择仅支持TRUE或有质量原因的UNKNOWN')
+            raise ValueError('A selection only supports TRUE, or UNKNOWN with a quality reason')
         if self.valid:
             if type(self.value) is not kinds[self.dtype] or type(self.value) is float and not isfinite(self.value):
-                raise ValueError('选择有效值与dtype不符')
+                raise ValueError('Selected valid value does not match the dtype')
             if self.dtype=='int64' and not -(1<<63)<=self.value<(1<<63) or self.dtype=='uint64' and not 0<=self.value<(1<<64):
-                raise ValueError('选择整数超出dtype')
+                raise ValueError('Selected integer is out of the dtype range')
         elif self.value is not None or self.quality==Q.NONE:
-            raise ValueError('选择无效值必须为空并保留质量原因')
+            raise ValueError('An invalid selected value must be empty and keep its quality reason')
 
 
 SUMMARY_MODELS[SummarySelectionRow]=('selections',('sequence','dataset_id','entity_id','session_id','calculation_id',
@@ -390,7 +390,7 @@ def summary_fields(row):
     """
     try:
         if type(row) not in SUMMARY_MODELS:
-            raise TypeError('精简字段需要SummaryCalculationRow')
+            raise TypeError('Compact fields need a SummaryCalculationRow')
         result = {name: getattr(row, name) for name in row_layout(row)[1]}
         result['quality'] = int(row.quality)
         return result

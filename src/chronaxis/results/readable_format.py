@@ -6,32 +6,32 @@
 
 # 系统词汇集中维护；业务名称、表达式和普通结果数值不翻译或舍入。
 STATES = {
-    'complete': '完整', 'partial': '部分有效', 'indeterminate': '无法确定',
-    'closed': '正常结束', 'interrupted': '数据中断',
-    'truncated': '观测结束，活动尚未确认结束', 'timeout': '超时结束',
-    'point': '瞬时事件', 'empty': '空窗口', 'matched': '已响应',
-    'no_response': '时限内未响应', 'true': '满足条件', 'unknown': '条件未知',
+    'complete': 'complete', 'partial': 'partial', 'indeterminate': 'indeterminate',
+    'closed': 'ended', 'interrupted': 'data interrupted',
+    'truncated': 'still active when the data ended', 'timeout': 'timed out',
+    'point': 'instant', 'empty': 'empty window', 'matched': 'responded',
+    'no_response': 'no response in time', 'true': 'condition met', 'unknown': 'condition unknown',
 }
 REASONS = {
-    'ok': '', 'partial_coverage': '仅统计有效部分', 'partial_input': '输入仅部分有效',
-    'insufficient_coverage': '有效数据不足', 'no_observation': '没有所需观测数据',
-    'zero_length_window': '统计范围长度为零', 'calculation_failed': '计算失败',
-    'empty_selection': '条件已知，未选中数据', 'unknown_selection': '无法确定选中哪些数据',
-    'no_samples': '没有可用样本', 'no_valid_selected_data': '选中范围内没有有效数据',
-    'insufficient_samples': '有效样本数不足以使用所选自由度',
-    'no_evaluations': '没有参与计算的报文', 'contributed': '已计入',
-    'missing_input': '缺少计算输入', 'condition_false': '不满足条件，已跳过',
-    'evaluation_error': '计算失败，已跳过', 'nonfinite_input': '输入不是有限数，已跳过',
-    'observed': '实际观测', 'estimated': '估计值', 'missing': '数据缺失',
-    'missing_right': '缺少右侧样本', 'sufficient': '满足覆盖率要求',
+    'ok': '', 'partial_coverage': 'only the valid part counted', 'partial_input': 'input only partly valid',
+    'insufficient_coverage': 'not enough valid data', 'no_observation': 'no data',
+    'zero_length_window': 'zero-length range', 'calculation_failed': 'calculation failed',
+    'empty_selection': 'condition known, no data selected', 'unknown_selection': 'cannot tell which data were selected',
+    'no_samples': 'no usable samples', 'no_valid_selected_data': 'no valid data in the selected range',
+    'insufficient_samples': 'too few valid samples for the chosen degrees of freedom',
+    'no_evaluations': 'no frames used', 'contributed': 'counted',
+    'missing_input': 'input missing', 'condition_false': 'condition not met, skipped',
+    'evaluation_error': 'calculation failed, skipped', 'nonfinite_input': 'input not a finite number, skipped',
+    'observed': 'observed', 'estimated': 'estimated', 'missing': 'missing',
+    'missing_right': 'no sample after', 'sufficient': 'coverage met',
 }
-QUALITY = ((1, '数据缺失'), (2, '数据过期'), (4, '解码失败'), (8, '非有限值'),
-           (16, '数值超出允许范围'), (32, '估计值'), (64, '数值溢出'),
-           (128, '精度损失'), (256, '计算定义域错误'))
+QUALITY = ((1, 'missing'), (2, 'expired'), (4, 'decode failed'), (8, 'not a finite number'),
+           (16, 'out of range'), (32, 'estimated'), (64, 'overflow'),
+           (128, 'precision loss'), (256, 'math domain error'))
 OUTCOMES = {
-    'no_observation': '没有所需观测数据', 'insufficient_data': '数据不足，无法确定是否发生事件',
-    'events_found': '已找到满足要求的事件', 'duration_not_met': '条件曾成立，但持续时间不满足要求',
-    'condition_not_met': '观测范围内条件未成立', 'no_event': '没有产生事件',
+    'no_observation': 'no data', 'insufficient_data': 'not enough data to tell whether an event happened',
+    'events_found': 'events found', 'duration_not_met': 'the condition held, but not long enough',
+    'condition_not_met': 'the condition never held in the data', 'no_event': 'no event',
 }
 
 
@@ -44,7 +44,7 @@ def seconds(value):
     if value is None:
         return ''
     if type(value) is not int:
-        raise TypeError('可读时间需要整数纳秒')
+        raise TypeError('Readable time must be integer nanoseconds')
     # 负时间使用绝对值拆分，避免Python负整数除法改变小数部分。
     whole, fraction = divmod(abs(value), 1_000_000_000)
     text = str(whole) + (('.' + f'{fraction:09d}'.rstrip('0')) if fraction else '')
@@ -54,14 +54,14 @@ def seconds(value):
 def quality_text(value):
     """翻译已设置质量位，0不声称数据绝对正确。
 
-    参数: value为质量整数。返回: 中文原因，以分号分隔；0为空。
+    参数: value为质量整数。返回: 英文原因，以分号分隔；0为空。
     异常: 类型错误传播；未知位明确保留提示，不能静默丢失。
     """
     parts = [text for mask, text in QUALITY if int(value) & mask]
     remainder = int(value) & ~sum(mask for mask, _ in QUALITY)
     if remainder:
-        parts.append(f'未识别质量标记{remainder}')
-    return '；'.join(parts)
+        parts.append(f'unknown quality flags {remainder}')
+    return '; '.join(parts)
 
 
 def percent_text(ratio):
@@ -73,16 +73,16 @@ def percent_text(ratio):
 def explanation(row):
     """合并一项结果的必要原因和质量，不把普通ok当作诊断。
 
-    参数: row为已校验平坦字段。返回: 中文说明。异常: 缺失字段错误传播。
+    参数: row为已校验平坦字段。返回: 英文说明。异常: 缺失字段错误传播。
     """
     reason = row.get('reason', '')
     parts = [REASONS.get(reason, reason), quality_text(row['quality'])]
     # 部分有效结果写出有效覆盖率（FIX-RIGID-02/A1）；向下截到0.01%，不把99.996%写成100%。
     if row.get('coverage') not in (None, ''):
-        parts[0] += '（有效覆盖' + percent_text(row['coverage']) + '）'
+        parts[0] += ' (valid coverage ' + percent_text(row['coverage']) + ')'
     if row.get('coverage_status') == 'indeterminate':
-        parts.append('未达到要求的覆盖率')
-    return '；'.join(dict.fromkeys(part for part in parts if part))
+        parts.append('coverage below the required level')
+    return '; '.join(dict.fromkeys(part for part in parts if part))
 
 
 def outcome_messages(outcome):
@@ -95,14 +95,14 @@ def outcome_messages(outcome):
         return []
     messages = []
     for item in outcome.rules:
-        text = f'{item.rule_id}：{OUTCOMES[item.status]}（{item.event_count}个）'
+        text = f'{item.rule_id}: {OUTCOMES[item.status]} ({item.event_count})'
         if item.has_unknown:
-            text += '；其他观测中存在条件未知，不据此否定已输出区间的计算状态'
+            text += '; the condition was unknown elsewhere in the data, which does not change the status of the events written'
         if item.unobserved_signals:
-            text += '；未观测到：' + '、'.join(item.unobserved_signals)
+            text += '; no data for: ' + ', '.join(item.unobserved_signals)
         messages.append(text)
     # 部分有效结果的最低有效覆盖率（FIX-RIGID-02/A1）。
     if outcome.lowest_coverage is not None:
-        messages.append(f'计算结果：{outcome.partial}项部分有效，最低有效覆盖{percent_text(outcome.lowest_coverage)}；状态规则不变，'
-                        '覆盖率指有效且条件已知的时长占统计范围的比例')
+        messages.append(f'Calculations: {outcome.partial} partial, lowest valid coverage {percent_text(outcome.lowest_coverage)}; '
+                        'status rules are unchanged. Coverage is the share of the range where data are valid and the condition is known')
     return messages

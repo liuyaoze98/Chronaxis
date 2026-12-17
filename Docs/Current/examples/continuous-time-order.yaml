@@ -5,7 +5,7 @@ sources:                                     # 列出输入来源；本例只有
   - paths:                                   # 指定参与归并的文件；列表位置用于同刻记录排序
       - data/can/session/interleaved1.asc    # 本来源的第一个分卷
       - data/can/session/interleaved2.asc    # 同一会话的下一个分卷
-    file_merge: time_order                   # 按实际记录时间归并各文件；不平移时间或删除同刻记录
+    file_merge: merge_by_time                # 按记录时间排各文件的报文；不平移时间、不删除同刻记录
     dbc_by_channel:                          # 指定各通道解释报文字节所需的DBC
       '1': data/can/teaching.dbc             # 通道1使用此相对路径的DBC
 signals:                                     # 定义计算可以引用的信号

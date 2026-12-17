@@ -35,7 +35,7 @@ def build_segments_numpy(events, spec, observation, *, bounds=None, compact=Fals
     extension = spec.exit_delay_ns if spec.merge == 'exit_delay' else spec.post_ns
     if bounds is None:
         if np.any(onsets < np.int64(INT64_MIN + spec.pre_ns)) or np.any(endings > np.int64(INT64_MAX - extension)):
-            raise TimeOverflowError('窗口请求扩展超出int64纳秒')
+            raise TimeOverflowError('The window request extension is outside the int64 nanosecond range')
         starts = np.subtract(onsets, np.int64(spec.pre_ns))
         ends = np.add(endings, np.int64(extension))
         left_clip=right_clip=np.zeros(len(events),dtype=bool)

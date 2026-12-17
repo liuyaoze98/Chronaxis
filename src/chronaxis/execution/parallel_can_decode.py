@@ -25,7 +25,7 @@ import numpy as np
 
 from .can_block_codec import decode_block, decode_block_prefix, decode_metadata
 from .can_columns import decode_chunk, decode_chunk_prefix, merge_time_order
-from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner, _close_file_handle
 from ..sources.models import freeze_metadata
 from ..sources.protocol import SourceReadError
 from .history import _metadata_bytes
@@ -48,7 +48,7 @@ def _with_position(record, input_index, sequence):
     """
     from ..sources.text_can_decode import DecodedCANRecord
     if type(record) is not DecodedCANRecord:
-        raise TypeError('CAN重编号需要本次已核解码记录')
+        raise TypeError('CAN renumbering needs checked decoded records of this run')
     keys = None
     try:
         keys = {pair[0] for pair in record.values}
@@ -78,7 +78,7 @@ class ParallelCANDecodeRead:
         # 列块模式随文件任务告知工作进程；列块不带完整性摘要，两者不能同时开启。
         self._columns=bool(options.get('column_blocks',False))
         if self._columns and self._integrity:
-            raise ValueError('列块模式不支持完整性核对')
+            raise ValueError('Column block mode does not support integrity checks')
         self._packets_cost=0
         self._column_packets=[];self._column_handles={};self._merged=None
         context=self._options.pop('database_context',None)
@@ -106,7 +106,7 @@ class ParallelCANDecodeRead:
             self._metadata_credit=8*declarations
             _reserve_owned_ram(self,1048576+32*declarations, '_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self,error,'text_can_cleanup_owner','并行CAN构造')
+            _cleanup_owner(self,error,'text_can_cleanup_owner','parallel CAN setup')
             raise
 
     @property
@@ -123,7 +123,7 @@ class ParallelCANDecodeRead:
     def metadata(self):
         """返回同次DBC元数据。参数: 无。返回: 冻结映射。异常: 未开始时拒绝。"""
         if self._metadata is None:
-            raise SourceReadError('并行CAN尚未初始化元数据')
+            raise SourceReadError('Parallel CAN has no metadata yet')
         return self._metadata
 
     def _receive(self,slot):
@@ -137,20 +137,20 @@ class ParallelCANDecodeRead:
                     try:
                         message=other['control'].recv()
                     except EOFError as error:
-                        raise SourceReadError('CAN工作进程控制连接提前关闭') from error
+                        raise SourceReadError('The CAN worker process control connection closed early') from error
                     if message[0]=='error':
                         raise SourceReadError(f"{self.spec.inputs[other['file']].path}: {message[1]}: {message[2]}")
                     other['reply']=message
             if slot.get('reply') is not None:
                 break
             if slot['process'].exitcode is not None:
-                raise SourceReadError(f"CAN工作进程意外退出：{self.spec.inputs[slot['file']].path}，退出码{slot['process'].exitcode}")
+                raise SourceReadError(f"A CAN worker process exited unexpectedly: {self.spec.inputs[slot['file']].path}, exit code {slot['process'].exitcode}")
             slot['control'].poll(0.05)
         self.timings['main_wait_seconds']+=perf_counter()-started
         try:
             reply=slot.pop('reply')
         except EOFError as error:
-            raise SourceReadError('CAN工作进程控制连接提前关闭') from error
+            raise SourceReadError('The CAN worker process control connection closed early') from error
         if reply[0]=='error':
             raise SourceReadError(f"{self.spec.inputs[slot['file']].path}: {reply[1]}: {reply[2]}")
         return reply
@@ -159,13 +159,13 @@ class ParallelCANDecodeRead:
         """接收已预付且限定长度的数据。参数: 槽/声明长度。返回: bytes。异常: 断连/协议错。
         """
         if type(size) is not int or not 0<size<=WIRE_LIMIT:
-            raise SourceReadError('CAN数据块声明长度非法')
+            raise SourceReadError('Invalid stated CAN data block length')
         while not slot['data'].poll(0.05):
             if slot['process'].exitcode is not None:
-                raise SourceReadError('CAN工作进程在传输中退出')
+                raise SourceReadError('The CAN worker process exited during a transfer')
         packet=slot['data'].recv_bytes(WIRE_LIMIT)
         if len(packet)!=size:
-            raise SourceReadError('CAN数据块长度不符')
+            raise SourceReadError('CAN data block length does not match')
         self.timings['received_bytes']+=size
         return packet
 
@@ -177,7 +177,7 @@ class ParallelCANDecodeRead:
         slot['control'].send(('file',spec,self.signals,self._options,self._worker_limit,self._frame_context))
         reply=self._receive(slot)
         if reply[0]!='ready' or reply[1]!=slot['process'].pid:
-            raise SourceReadError('CAN工作进程初始化身份不符')
+            raise SourceReadError('The CAN worker process setup identity does not match')
         self._accept_metadata(self._bytes(slot,reply[2]))
         self._file_slots[index]=slot
         # 每槽只许可一个块；许可之前已在父账本支付远端及接收空间。
@@ -215,14 +215,14 @@ class ParallelCANDecodeRead:
                 self._metadata=metadata
                 self._metadata_model_cost=self._ready_model_cost
             elif metadata!=self._metadata:
-                raise SourceReadError('并行文件使用的DBC元数据不一致')
+                raise SourceReadError('Parallel files use different DBC metadata')
         except BaseException as error:
             decoded=metadata=packet=None
             try:
                 persistent=max(0,self._metadata_model_cost-self._metadata_credit)
                 _release_owned_ram(self,self._metadata_extra_cost-persistent,'_metadata_extra_cost')
             except BaseException as cleanup:
-                error.add_note('READY暂存退款失败: '+type(cleanup).__name__)
+                error.add_note('Releasing the READY temporary budget failed: '+type(cleanup).__name__)
             raise
         else:
             decoded=metadata=packet=None
@@ -240,12 +240,14 @@ class ParallelCANDecodeRead:
         """启动有限工作槽，只初始化DBC再授予首块。参数: 无。返回: 元数据。异常: 启动/预算/元数据错。
         """
         if self._closed:
-            raise SourceReadError('并行CAN已关闭')
+            raise SourceReadError('Parallel CAN is closed')
         if self._started:
             return self.metadata
         try:
             # DBC估算与现有文本读取器一致，另计绑定图、单块构造及父接收展开。
-            self._worker_limit=BLOCK_RAM+4*1048576+self.spec.dbc_path.stat().st_size*64+64*_metadata_bytes((self.signals,self._options,self._frame_context))
+            # 没有DBC的来源（FRAME-CONVERT-01）不加载DBC，这部分按0计。
+            dbc_bytes=0 if self.spec.dbc_path is None else self.spec.dbc_path.stat().st_size
+            self._worker_limit=BLOCK_RAM+4*1048576+dbc_bytes*64+64*_metadata_bytes((self.signals,self._options,self._frame_context))
             _reserve_owned_ram(self,self._process_count*(self._worker_limit+BLOCK_RAM),'_workers_cost')
             context=multiprocessing.get_context('spawn')
             for _ in range(self._process_count):
@@ -287,7 +289,7 @@ class ParallelCANDecodeRead:
             self._started=True
             return self.metadata
         except BaseException as error:
-            _cleanup_owner(self,error,'text_can_cleanup_owner','并行CAN启动')
+            _cleanup_owner(self,error,'text_can_cleanup_owner','parallel CAN start')
             raise
 
     def _block(self,index,*,records=True):
@@ -300,22 +302,22 @@ class ParallelCANDecodeRead:
         slot=self._file_slots[index]
         reply=self._receive(slot)
         if reply[0]!='block':
-            raise SourceReadError('CAN数据块控制类型不符')
+            raise SourceReadError('CAN data block control type does not match')
         packet=self._bytes(slot,reply[1])
         sent=self._receive(slot)
         if sent[0]!='sent':
-            raise SourceReadError('CAN数据块缺少发送完成确认')
+            raise SourceReadError('The CAN data block has no send confirmation')
         if records:
             number,records,eof,facts=decode_block(packet)
             if number!=slot['block'] or type(records) is not list or len(records)>64:
-                raise SourceReadError('CAN文件数据块序号或长度不符')
+                raise SourceReadError('CAN file data block number or length does not match')
             self._record_identity(index,records)
         else:
             # 暂存路径不在这里展开记录：块号仍须连续，事实仍立即用于观测范围。
             number,eof,facts=(decode_chunk_prefix if self._columns else decode_block_prefix)(packet)
             records=None
             if number!=slot['block']:
-                raise SourceReadError('CAN文件数据块序号或长度不符')
+                raise SourceReadError('CAN file data block number or length does not match')
         slot['block']+=1
         self.timings['worker_read_seconds']+=reply[2]
         self.timings['worker_serialize_seconds']+=reply[3]
@@ -345,7 +347,7 @@ class ParallelCANDecodeRead:
         expected=self.spec.inputs[index].path
         if any(record.source!=self.spec.name or record.input_index!=0
                 or record.raw.path!=expected or record.sequence!=record.raw.sequence for record in records):
-            raise SourceReadError('CAN数据块来源或原文件身份不符')
+            raise SourceReadError('CAN data block source or file identity does not match')
 
     def _next_task(self,index):
         """完成文件后复用同一工作槽；没有下一文件时保留槽待统一关闭。参数: 文件位置。返回: None。异常: 初始化错。
@@ -372,13 +374,13 @@ class ParallelCANDecodeRead:
                 if process.is_alive():
                     process.terminate();process.join(2)
                     if completed:
-                        failure=SourceReadError('CAN工作进程未正常结束')
+                        failure=SourceReadError('A CAN worker process did not finish normally')
                 if process.is_alive() and slot['tree'] is not None:
                     slot['tree'].close();slot['tree']=None
                 if process.is_alive():
-                    raise SourceReadError('CAN工作进程尚未退出')
+                    raise SourceReadError('A CAN worker process has not exited yet')
                 if completed and process.exitcode!=0:
-                    failure=SourceReadError(f'CAN工作进程退出码不是0：{process.exitcode}')
+                    failure=SourceReadError(f'A CAN worker process exit code is not 0: {process.exitcode}')
             if slot['tree'] is not None:
                 slot['tree'].close();slot['tree']=None
             if process is not None:
@@ -455,28 +457,28 @@ class ParallelCANDecodeRead:
             header=self._handles[index].read(8)
             if not header:
                 if not self._disk_eof[index]:
-                    raise SourceReadError('CAN归并暂存缺少文件EOF')
+                    raise SourceReadError('The CAN merge temporary file has no end of file')
                 self._stream_records[index]=((),0)
                 return
             if self._disk_eof[index]:
-                raise SourceReadError('CAN归并暂存在EOF后仍有数据')
+                raise SourceReadError('The CAN merge temporary file has data after the end of file')
             if len(header)!=8:
-                raise SourceReadError('CAN归并暂存长度头截断')
+                raise SourceReadError('The CAN merge temporary length header is cut off')
             magic,size=struct.unpack('!4sI',header)
             if magic!=b'CND1' or not 0<size<=WIRE_LIMIT-8:
-                raise SourceReadError('CAN归并暂存数据块版本或长度非法')
+                raise SourceReadError('Invalid CAN merge temporary block version or length')
             expected=self._handles[index].read(32) if self._integrity else None
             body=self._handles[index].read(size)
             if len(body)!=size:
-                raise SourceReadError('CAN归并暂存数据块截断')
+                raise SourceReadError('A CAN merge temporary block is cut off')
             packet=header+body
             body=None
             if expected is not None and sha256(packet).digest()!=expected:
-                raise SourceReadError('CAN归并暂存完整性校验失败')
+                raise SourceReadError('The CAN merge temporary file failed its integrity check')
             number,records,eof,_=decode_block(packet)
             # 收包时只核了块号和事实；记录条数和来源身份在这里（唯一一次完整解码）核对。
             if number!=self._disk_blocks[index] or len(records)>64:
-                raise SourceReadError('CAN归并暂存块序号不符')
+                raise SourceReadError('CAN merge temporary block number does not match')
             self._record_identity(index,records)
             self._disk_blocks[index]+=1
             self._disk_eof[index]=eof
@@ -566,7 +568,7 @@ class ParallelCANDecodeRead:
             size=len(packet);packet=None
             _release_owned_ram(self,size,'_packets_cost')
             if found!=number:
-                raise SourceReadError('CAN归并暂存块序号不符')
+                raise SourceReadError('CAN merge temporary block number does not match')
             number+=1
             yield chunk
         handle=self._column_handles.get(index)
@@ -575,23 +577,23 @@ class ParallelCANDecodeRead:
             if not header:
                 break
             if eof:
-                raise SourceReadError('CAN归并暂存在EOF后仍有数据')
+                raise SourceReadError('The CAN merge temporary file has data after the end of file')
             if len(header)!=4:
-                raise SourceReadError('CAN归并暂存长度头截断')
+                raise SourceReadError('The CAN merge temporary length header is cut off')
             size=struct.unpack('!I',header)[0]
             if not 0<size<=WIRE_LIMIT:
-                raise SourceReadError('CAN归并暂存数据块版本或长度非法')
+                raise SourceReadError('Invalid CAN merge temporary block version or length')
             packet=handle.read(size)
             if len(packet)!=size:
-                raise SourceReadError('CAN归并暂存数据块截断')
+                raise SourceReadError('A CAN merge temporary block is cut off')
             found,chunk,eof,_=decode_chunk(packet,source=self.spec.name,path=path)
             packet=None
             if found!=number:
-                raise SourceReadError('CAN归并暂存块序号不符')
+                raise SourceReadError('CAN merge temporary block number does not match')
             number+=1
             yield chunk
         if not eof:
-            raise SourceReadError('CAN归并暂存缺少文件EOF')
+            raise SourceReadError('The CAN merge temporary file has no end of file')
 
     def next_columns(self):
         """列块模式下返回按归并政策排好的下一个列块。
@@ -602,7 +604,7 @@ class ParallelCANDecodeRead:
         按时间归并：序号为输出计数，与逐条模式相同。
         """
         if not self._columns:
-            raise SourceReadError('并行CAN未启用列块模式')
+            raise SourceReadError('Parallel CAN column block mode is not on')
         if self._closed or self._exhausted:
             return None
         try:
@@ -646,7 +648,7 @@ class ParallelCANDecodeRead:
             self.retained_count+=len(chunk)
             return chunk
         except BaseException as error:
-            _cleanup_owner(self,error,'text_can_cleanup_owner','并行CAN读取')
+            _cleanup_owner(self,error,'text_can_cleanup_owner','parallel CAN reading')
             raise
 
     def _check_column_times(self,chunk):
@@ -658,13 +660,13 @@ class ParallelCANDecodeRead:
         times=chunk.times
         if chunk.missing is None:
             if (self._last_time is not None and int(times[0])<self._last_time) or bool(np.any(times[1:]<times[:-1])):
-                raise SourceReadError('CAN归并输出时间回退')
+                raise SourceReadError('Time goes backwards in the merged CAN output')
             self._last_time=int(times[-1])
             return
         for value,absent in zip(times.tolist(),chunk.missing.tolist()):
             current=None if absent else value
             if current is not None and self._last_time is not None and current<self._last_time:
-                raise SourceReadError('CAN归并输出时间回退')
+                raise SourceReadError('Time goes backwards in the merged CAN output')
             self._last_time=current
 
     def __iter__(self):
@@ -689,7 +691,7 @@ class ParallelCANDecodeRead:
         """返回按明确归并政策排序的下一记录。参数: 无。返回: DecodedCANRecord。异常: EOF或读取/预算错。
         """
         if self._columns:
-            raise SourceReadError('列块模式须用next_columns读取')
+            raise SourceReadError('Column block mode must be read with next_columns')
         if self._closed or self._exhausted:
             raise StopIteration
         try:
@@ -728,13 +730,13 @@ class ParallelCANDecodeRead:
                 record=self._records[self._position];self._position+=1
                 result=_with_position(record,self._index,self._offset+record.raw.sequence)
             if result.raw.time_ns is not None and self._last_time is not None and result.raw.time_ns<self._last_time:
-                raise SourceReadError('CAN归并输出时间回退')
+                raise SourceReadError('Time goes backwards in the merged CAN output')
             self._last_time=result.raw.time_ns;self.retained_count+=1
             return result
         except StopIteration:
             raise
         except BaseException as error:
-            _cleanup_owner(self,error,'text_can_cleanup_owner','并行CAN读取')
+            _cleanup_owner(self,error,'text_can_cleanup_owner','parallel CAN reading')
             raise
 
     def close(self):
@@ -752,7 +754,7 @@ class ParallelCANDecodeRead:
         _release_owned_ram(self,self._packets_cost,'_packets_cost')
         self._stop_workers()
         while self._handles:
-            self._handles[-1].close();self._handles.pop()
+            _close_file_handle(self._handles[-1]);self._handles.pop()
         while self._paths:
             self._paths[-1].unlink(missing_ok=True);self._paths.pop()
         if self._root is not None:

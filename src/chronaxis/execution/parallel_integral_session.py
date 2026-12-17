@@ -125,7 +125,7 @@ class ParallelIntegralSession:
         """
         definitions = parallel_integral_inputs(plan)
         if definitions is None:
-            raise ValueError('计划不适用于连续多文件并行积分')
+            raise ValueError('The plan does not fit parallel integration over joined files')
         return 131072 + 4096 * len(plan.calculations) + 32 * _metadata_bytes(definitions)
 
     def __init__(self, plan: AnalysisPlan, budget: ResourceBudget,
@@ -143,7 +143,7 @@ class ParallelIntegralSession:
         self._calculations = []
         self._definitions = parallel_integral_inputs(plan)
         if self._definitions is None:
-            raise ValueError('计划不适用于连续多文件并行积分')
+            raise ValueError('The plan does not fit parallel integration over joined files')
         self.source_name = plan.sources[0].name
         self.metadata = None
         self.frame_format_notices = ()
@@ -155,7 +155,7 @@ class ParallelIntegralSession:
         try:
             _reserve_owned_ram(self, self.fixed_cost(plan), '_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self, error, 'parallel_integral_session_cleanup_owner', '并行积分会话构造')
+            _cleanup_owner(self, error, 'parallel_integral_session_cleanup_owner', 'parallel integral session setup')
             raise
 
     def _new(self, factory, recovery, *args, **kwargs):
@@ -174,7 +174,7 @@ class ParallelIntegralSession:
             False不用于吞掉运行错误。
         """
         if self._closed or self._prepared:
-            raise ResultClosedError('并行积分准备只能执行一次')
+            raise ResultClosedError('Parallel integral setup can only run once')
         from .parallel_integral_pool import ParallelIntegralPool
         from .same_frame_integrals import same_frame_binding, direct_integral_interval, dbc_driver_cycle
         from .signal_validity import resolve_signal_validity
@@ -265,7 +265,7 @@ class ParallelIntegralSession:
         异常: 原始读取、边界、累计或关闭错误；不交付失败前缀。
         """
         if self._closed or not self._prepared or self._started:
-            raise ResultClosedError('并行积分需要准备完成且只能执行一次')
+            raise ResultClosedError('Parallel integration needs setup first and can only run once')
         self._started = True
         cpu = process_time()
         sequence_offset = 0
@@ -282,7 +282,7 @@ class ParallelIntegralSession:
                         identity = self._pool.file_facts[index]['frame_identity']
                         if identity is not None and seen is not None and identity != seen:
                             missing = 'is_extended' if seen[0] != identity[0] else 'is_fd'
-                            raise ValueError('同一报文绑定匹配多种实际帧，请补充 ' + missing)
+                            raise ValueError('One frame binding matches several frame types; add ' + missing)
                         seen = seen or identity
                     started = perf_counter()
                     self._parent.consume(event)
@@ -350,13 +350,13 @@ class ParallelIntegralSession:
             if owner is not None:
                 owner.close()
                 if not getattr(owner, '_closed', False) or getattr(owner, '_held_cost', 0):
-                    raise AnalysisError('并行积分子资源没有完整关闭')
+                    raise AnalysisError('Parallel integral resources did not close fully')
                 setattr(self, slot, None)
         for index, owner in enumerate(self._calculations):
             if owner is not None:
                 owner.close()
                 if not owner._closed or owner._held_cost:
-                    raise AnalysisError('并行积分累计器没有完整关闭')
+                    raise AnalysisError('Parallel integral totals did not close fully')
                 self._calculations[index] = None
         self._calculations.clear()
         self._plan = self._requirements = self._definitions = self.metadata = None

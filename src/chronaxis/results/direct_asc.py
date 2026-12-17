@@ -138,7 +138,7 @@ def _record_batches(owner: 'ASCFileScanner | ASCRecordScanner', first_line: int)
             if record.line_number < first_line:
                 continue
             if record.source_time_ns - record.time_ns != delta or record.clock_anchor_ns != owner.anchor_ns:
-                raise DirectExportUnsupported('ASC文件内的时间换算或日期参照前后不一致')
+                raise DirectExportUnsupported('Time conversion or date reference changes inside the ASC file')
             records.append(record)
             if len(records) >= RECORD_BATCH:
                 yield _records_batch(owner, records)
@@ -344,7 +344,7 @@ def scan_asc_span(path: str, offset: int, length: int, padded: bool, want_column
     stream.seek(offset)
     raw = stream.read(length)
     if len(raw) != length:
-        raise OSError('ASC文件在读取期间变短')
+        raise OSError('The ASC file got shorter while it was being read')
     block = scan_asc_block(raw + b'\r\n' if padded else raw, want_columns)
     block.buffer = None
     return block
@@ -373,9 +373,9 @@ class ASCFileScanner:
             TypeError为spec类型不对；ValueError为给了进程池却没有给进程数；OSError为打不开文件。
         """
         if type(spec) is not ASCSpec:
-            raise TypeError('ASCFileScanner需要ASCSpec')
+            raise TypeError('ASCFileScanner needs an ASCSpec')
         if processes is not None and (type(process_workers) is not int or process_workers < 1):
-            raise ValueError('进程池需要给出进程数')
+            raise ValueError('A process pool needs a process count')
         self.spec, self._budget, self._want_columns = spec, budget, want_columns
         self._block_bytes, self._check_cancel, self._pool = int(block_bytes), check_cancel, pool
         self._processes, self._process_workers = processes, process_workers
@@ -384,7 +384,7 @@ class ASCFileScanner:
         self._codec = codecs.lookup(spec.encoding).name
         # 只整批处理标准布局；统计尾专用入口与Sclicer布局的行写法不同，改为按记录读。
         if self._codec not in _ASCII_COMPATIBLE or spec.parser_version != 'vector-asc-v1':
-            raise ASCLayoutUnsupported('ASC编码或布局不在整批处理的范围内')
+            raise ASCLayoutUnsupported('The ASC encoding or layout cannot be read in blocks')
         self.empty, self.key_base, self.out_base, self.anchor_ns, self.anchor_has_fraction = True, 0, 0, None, False
         self.first_key = self.first_line = None
         self.skipped_bytes = 0  # 按范围读时跳过、没有读入的字节数（累计）。
@@ -410,7 +410,7 @@ class ASCFileScanner:
         """从已确定日期参照的原读取器取本文件的时间常数。参数: reader为ASCRead。返回: None。
         异常: ASCLayoutUnsupported为文件不是十六进制、绝对时间的写法。"""
         if reader._base != 16 or reader._mode != 'absolute':
-            raise ASCLayoutUnsupported('ASC不是base hex timestamps absolute')
+            raise ASCLayoutUnsupported('The ASC file is not base hex timestamps absolute')
         self.key_base = reader._block_ns + self.spec.offset_ns
         self.out_base = reader._block_ns + reader._export_delta
         self.anchor_ns, self.anchor_has_fraction = reader._record_ns, reader.anchor_has_fraction
@@ -440,7 +440,7 @@ class ASCFileScanner:
             if cut == 0:
                 # 这一块里没有换行：行过长由原读取器报错，否则继续往后读。
                 if len(raw) > MAX_ASC_LINE_CHARS * 4:
-                    raise DirectExportUnsupported('ASC行过长')
+                    raise DirectExportUnsupported('An ASC line is too long')
                 carry = raw
                 continue
             carry = raw[cut:]
@@ -539,7 +539,7 @@ class ASCFileScanner:
             while cut == 0:
                 # 这一段里没有换行：行过长交原读取器报错；到了文件末尾就是最后一行没有换行符，补上CR+LF。
                 if len(data) > MAX_ASC_LINE_CHARS * 4:
-                    raise DirectExportUnsupported('ASC行过长')
+                    raise DirectExportUnsupported('An ASC line is too long')
                 more = stream.read(self._block_bytes)
                 if not more:
                     if data:
@@ -662,13 +662,13 @@ class ASCFileScanner:
         try:
             block = future.result()
         except BrokenExecutor as error:
-            raise DirectExportUnsupported('ASC切分进程异常结束') from error
+            raise DirectExportUnsupported('The ASC splitting process ended with an error') from error
         except OSError as error:
             raise DirectExportUnsupported(str(error)) from error
         if raw is not None:
             block.buffer = np.frombuffer(raw, dtype=np.uint8)
             if block.line_end.size and int(block.line_end[-1]) != len(raw) - 1:
-                raise DirectExportUnsupported('ASC文件在读取期间发生了变化')
+                raise DirectExportUnsupported('The ASC file changed while it was being read')
         return block, offset
 
     def frame_line(self, batch: FrameBatch, index: int, ordinal: int) -> int:
@@ -707,11 +707,11 @@ class ASCFileScanner:
             previous = (self.key_base, self.out_base, self.anchor_ns)
             self._adopt(reader)
             if not self.empty and previous != (self.key_base, self.out_base, self.anchor_ns):
-                raise ASCLayoutUnsupported('ASC日期参照前后不一致')
+                raise ASCLayoutUnsupported('The ASC date reference changes inside the file')
             state['resolved'] = True
         elif started and not reader._decided:
             # 新的触发块要等它的首条事件决定参照，整批处理不跟踪；改为按记录读，由原读取器解释。
-            raise ASCLayoutUnsupported('ASC中途出现新的触发块')
+            raise ASCLayoutUnsupported('A new trigger block starts in the middle of the ASC file')
         return record
 
     def _finish(self, reader: ASCRead, state: dict, block: _ASCBlock, origin: int) -> FrameBatch:
@@ -723,7 +723,7 @@ class ASCFileScanner:
         """
         buffer, line_start, line_end = block.buffer, block.line_start, block.line_end
         if line_end.size and int((line_end - line_start).max()) > MAX_ASC_LINE_CHARS:
-            raise DirectExportUnsupported('ASC行过长')
+            raise DirectExportUnsupported('An ASC line is too long')
         raw = buffer.tobytes() if block.slow_index.size > 64 else None
         encoding = self.spec.encoding
         plain = 'utf-8' if self._codec == 'utf-8-sig' else encoding
@@ -740,14 +740,14 @@ class ASCFileScanner:
             try:
                 return data.decode(encoding if marked else plain, errors='strict'), 3 if marked else 0
             except UnicodeError as error:
-                raise DirectExportUnsupported('ASC编码错误') from error
+                raise DirectExportUnsupported('ASC encoding error') from error
 
         def resolve_with_fast():
             """日期参照尚未确定而第一条计时行已整批通过时，仍让原读取器看一遍这一行来确定参照。
             参数: 无。返回: None。异常: DirectExportUnsupported为原读取器报错或看过之后仍没有确定参照。"""
             self._explain(reader, state, decode(first_fast)[0].strip(), state['lines'] + first_fast + 1)
             if not state['resolved']:
-                raise DirectExportUnsupported('ASC首条计时行没有确定日期参照')
+                raise DirectExportUnsupported('The first timed ASC line has no date reference')
 
         for index in block.slow_index.tolist():
             if not state['resolved'] and first_fast is not None and first_fast < index:
@@ -762,14 +762,14 @@ class ASCFileScanner:
             whole, _, fraction = token.partition('.')
             if (not token.isascii() or not _STAMP.fullmatch(token) or len(whole) > 10 or int(whole) > _MAX_SECONDS
                     or len(fraction) > 9):
-                raise ASCLayoutUnsupported('ASC时间文字不在整批处理的范围内')
+                raise ASCLayoutUnsupported('The ASC time text cannot be read in blocks')
             stamp = int(whole) * 1000000000 + (int(fraction.ljust(9, '0')) if fraction else 0)
             timed_index.append(index)
             timed_stamp.append(stamp)
             if record is None:
                 continue
             if record.time_ns != stamp + self.key_base:
-                raise ASCLayoutUnsupported('ASC行时间与原读取器不一致')
+                raise ASCLayoutUnsupported('ASC line time differs from the reader')
             frame = record.frame
             kind = (KIND_ERROR if frame.is_error_frame else KIND_FD if frame.is_fd
                     else KIND_REMOTE if frame.is_remote_frame else KIND_DATA)
@@ -812,11 +812,11 @@ class ASCFileScanner:
                         for begin, end in state['skipped']:
                             stream.seek(begin)
                             line += stream.read(end - begin).count(b'\n')
-                raise CANTextError(self.spec.path, line, 'ASC来源时间回退')
+                raise CANTextError(self.spec.path, line, 'Time goes backwards in the ASC source')
             state['last'] = int(stamps[-1])
             # 行时间加上日期参照后须仍在int64纳秒内；后面整批相加不查越界，这里按最大的一行先核对，越界交原读取器报错。
             if state['last'] + max(self.key_base, self.out_base, 0) > _INT64_MAX or min(self.key_base, self.out_base) < -_INT64_MAX:
-                raise DirectExportUnsupported('ASC时间加日期参照超出int64纳秒')
+                raise DirectExportUnsupported('ASC time plus the date reference is out of the int64 nanosecond range')
         # 组成一批：整批通过的行都是经典数据帧，逐行解释出来的帧按行号插回原来的先后。
         index, stamp, field = block.fast_index, block.fast_stamp, block.fast_field
         kind = np.zeros(index.size, dtype=np.uint8)
@@ -867,7 +867,7 @@ class ASCRecordScanner:
             或第一帧的时间换算与读取器的参照不一致；OSError为打不开文件。
         """
         if type(spec) is not ASCSpec:
-            raise TypeError('ASCRecordScanner需要ASCSpec')
+            raise TypeError('ASCRecordScanner needs an ASCSpec')
         self.spec, self._budget, self._check_cancel = spec, budget, check_cancel
         self._held_cost = self._record_cost = 0
         self.frames = 0  # 已交出的帧数。
@@ -886,7 +886,7 @@ class ASCRecordScanner:
             self.out_base = reader._block_ns + reader._export_delta
             self.anchor_ns, self.anchor_has_fraction = reader._record_ns, reader.anchor_has_fraction
             if record.source_time_ns - record.time_ns != self.out_base - self.key_base or record.clock_anchor_ns != self.anchor_ns:
-                raise DirectExportUnsupported('ASC文件内的时间换算或日期参照前后不一致')
+                raise DirectExportUnsupported('Time conversion or date reference changes inside the ASC file')
             self.empty, self.first_key, self.first_line = False, record.time_ns, record.line_number
         finally:
             reader.close()
@@ -913,14 +913,16 @@ class ASCRecordScanner:
         return int(batch.line[index])
 
 
-def rewrite_asc_lines(buffer, start, length, field, line_ns):
-    """把选中的行复制出来，只把行首的时间改成新的值。
+def rewrite_asc_lines(buffer, start, length, field, line_ns, channel=None):
+    """把选中的行复制出来，只把行首的时间改成新的值（给了channel时另改通道号）。
 
     参数: buffer为来源块的字节（不修改）；start、length为各行的起点与字节数（含行尾换行，int64）；
-        field为各行行首到原时间文字末尾的字节数；line_ns为各行要写的时间（非负int64纳秒）。
-    返回: (新的uint8数组, 各行在其中的起点, 各行字节数)，行与行首尾相接。异常: 无。
+        field为各行行首到原时间文字末尾的字节数；line_ns为各行要写的时间（非负int64纳秒）；
+        channel为None，或各行要写的通道号（int64，从1起；CHANNEL-MERGE-01给文件改通道号时传入）。
+    返回: (新的uint8数组, 各行在其中的起点, 各行字节数)，行与行首尾相接。
+    异常: DirectExportUnsupported为给了channel、却在某行时间后面找不到通道数字。
     新时间右对齐写在原时间字段里（行首的空格也算字段）；写不下时在行首加宽。行尾不是CR+LF的行补上CR，使输出行尾统一。
-    行的其余字节原样保留。
+    给了channel时再改通道数字（见_rewrite_asc_channels）。行的其余字节原样保留。
     """
     rows = gather_rows(buffer, start, length)
     length = length.copy()
@@ -939,6 +941,81 @@ def rewrite_asc_lines(buffer, start, length, field, line_ns):
         position = np.cumsum(length) - length
         field = field + grow
     write_asc_times(rows, position + field, field, line_ns)
+    if channel is not None:
+        rows, position, length = _rewrite_asc_channels(rows, position, length, position + field, channel)
+    return rows, position, length
+
+
+_BLANK_LIMIT = 64  # 时间与通道之间最多跳过的空白字符数；超过时当作找不到通道。
+
+
+def _skip_blank(rows: 'np.ndarray', at: 'np.ndarray', end: 'np.ndarray') -> 'np.ndarray':
+    """把各行的位置移过空格与制表符。
+
+    参数:
+        rows (np.ndarray): 各行首尾相接的uint8数组。
+        at (np.ndarray): 各行当前位置（int64）。
+        end (np.ndarray): 各行末尾的位置（不含，int64）。
+    返回: 新的位置数组（不越过行尾）。异常: 无。
+    """
+    last = rows.size - 1
+    for _ in range(_BLANK_LIMIT):
+        byte = rows[np.minimum(at, last)]
+        blank = (at < end) & ((byte == 32) | (byte == 9))
+        if not blank.any():
+            break
+        at = at + blank
+    return at
+
+
+def _rewrite_asc_channels(rows: 'np.ndarray', position: 'np.ndarray', length: 'np.ndarray', after: 'np.ndarray',
+                          channel: 'np.ndarray') -> tuple:
+    """把各行里的通道数字改成新值，其余字节不动（CHANNEL-MERGE-01）。
+
+    参数:
+        rows (np.ndarray): 各行首尾相接的uint8数组（可原位修改）。
+        position (np.ndarray): 各行在rows里的起点（int64）。
+        length (np.ndarray): 各行的字节数（int64）。
+        after (np.ndarray): 各行时间文字末尾的位置（int64）。
+        channel (np.ndarray): 各行要写的通道号（int64，从1起）。
+    返回: (uint8数组, 各行起点, 各行字节数)；新号位数多时在通道前插入空格，数组变长。
+    异常: DirectExportUnsupported为某行时间后面找不到通道数字。
+    通道的位置: 经典帧、远程帧、错误帧的行是“时间 通道 …”；CAN FD帧的行是“时间 CANFD 通道 …”。
+    写法: 新号右对齐写在原通道数字的位置，位数少时前面补空格，位数多时先在前面插入空格加宽（与改时间的做法相同）。
+    """
+    end = position + length
+    last = rows.size - 1
+    at = _skip_blank(rows, after, end)
+    # CAN FD行：时间后面先是CANFD，跳过它和后面的空白才是通道。
+    fd = np.ones(at.size, dtype=bool)
+    for k, byte in enumerate(b'CANFD'):
+        fd &= (at + k < end) & (rows[np.minimum(at + k, last)] == byte)
+    if fd.any():
+        at = np.where(fd, _skip_blank(rows, at + 5, end), at)
+    stop = at.copy()
+    for _ in range(6):
+        byte = rows[np.minimum(stop, last)]
+        digit = (stop < end) & (byte >= 48) & (byte <= 57)
+        if not digit.any():
+            break
+        stop = stop + digit
+    width = stop - at
+    if (width == 0).any():
+        raise DirectExportUnsupported('an ASC line has no channel number after the time')
+    digits = decimal_digits(channel)
+    grow = np.maximum(digits - width, 0)
+    if grow.any():
+        # 在通道数字前插入空格；之后各行起点依次后移前面各行插入的总数，本行的通道末尾再后移本行插入的个数。
+        rows = np.insert(rows, np.repeat(at, grow), 32)
+        length = length + grow
+        moved = np.cumsum(length) - length
+        shift = moved - position
+        at, stop, width, position = at + shift, stop + shift + grow, width + grow, moved
+    for back in range(1, int(width.max()) + 1):
+        # back为从通道字段末尾往前数的第几个字符：先写个位、十位……，写完的位置补空格。
+        inside = back <= width
+        value, count = channel[inside], digits[inside]
+        rows[stop[inside] - back] = np.where(back <= count, 48 + value // POW10[back - 1] % 10, 32).astype(np.uint8)
     return rows, position, length
 
 
@@ -976,7 +1053,7 @@ def build_asc_lines(columns, kind, line_ns):
     if (line_ns.min() < 0 or (plain & ((channel < 1) | (channel > 65536) | (~extended & (identifier > 0x7ff))
                                        | (code > np.where(remote, 8, 15)))).any()
             or special.any() and (columns.special is None or any(frame is None for frame in columns.special[special]))):
-        raise DirectExportUnsupported('有帧不能整批写成ASC行')
+        raise DirectExportUnsupported('Some frames cannot be written as ASC lines in a block')
     seconds, nanos = np.divmod(line_ns, 1000000000)
     table = np.full((count, _LINE_WIDTH), 32, dtype=np.uint8)
     keep = np.zeros((count, _LINE_WIDTH), dtype=bool)

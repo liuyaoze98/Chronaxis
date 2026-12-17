@@ -41,11 +41,11 @@ chronaxis run analysis.yaml --output can-result
 |---|---|---|---|---|
 |name|字符串|否|source_1、source_2等|给来源取计划内唯一名称。只有一个可用来源时，signals.source也可省略；多个候选时必须明确选择。|
 |source_type|字符串|否|asc_or_blf|默认按扩展名识别ASC/BLF，可混合读取。仅要ASC可填can_asc，仅要BLF可填can_blf；CSV必须明确signal_csv或raw_can_csv，内存必须填memory。|
-|file_merge|字符串|否|auto|控制同一ASC/BLF来源中文件的记录顺序。auto：运行开始时按文件头决定，不交叠按paths顺序接续，BLF交叠不超过1秒或ASC时间可比较时按时间归并，BLF交叠超过1秒报错；concatenate：按paths顺序接续；time_order：要求文件内部所需记录有序，按共同时间稳定归并。不能填null；CSV和memory不支持此字段。进程数单独由execution.process_count控制，见[完整说明](continuous-files.md)。|
+|file_merge|字符串|否|merge_by_time|同一ASC/BLF来源的几个文件在时间上怎么接。merge_by_time：所有报文按记录时间排，文件时间不改，要求文件内部所需记录有序；strict_validation：按paths先后一个接一个读，后一个文件开头比前一个结尾早就报错；move_to_follow：后一个文件整体挪到前一个后面，第一帧在前一个文件最后一帧之后1微秒。不写时按merge_by_time处理，另有细则：单个文件、各文件时间不能相互比较（有ASC没有日期、BLF与ASC混用）时按先后读；多来源、批量任务内、`reader.decode_scope: all`时报错，提示改写strict_validation或move_to_follow。旧取值concatenate、time_order、auto报错并提示新名字。不能填null；CSV和memory不支持此字段。进程数单独由execution.process_count控制。时间轴示意图与完整说明见[文件的时间如何接续](continuous-files.md#file-merge)。|
 |time|对象|否；CSV仍需声明时间单位|relative；CAN/内存单位s|组织时间类型、单位、共享起点和偏移。缺省来源起点相互独立，不自动宣称多个来源同步。|
 |metadata|对象|否|`{}`|记录本来源的说明信息。项目可自行填写键和值，例如采集仪型号；空对象或省略不增加说明。这里的键不会作为额外读取选项执行。|
 |path|路径文本或路径列表|文件来源须与paths二选一|无|可填文件、目录或通配符；与paths使用相同选择规则。通常统一使用paths；memory不填写。|
-|paths|路径文本或路径列表|文件来源须与path二选一|无|可填单文件、目录、通配符或显式列表，展开后为1～4096个文件。每个目录或通配符条目内发现的文件自然排序，显式列表条目保持原顺序，不再将全部条目混排；默认ASC/BLF、显式can_asc和raw_can_csv的每项也可用{path: 文件, offset: 2s}；默认ASC/BLF与can_asc的每项还可写start（见[逐文件开始时刻](#file-start)）。signal_csv与显式can_blf不接受逐文件offset或start。默认按声明顺序接续；重叠文件可明确选择file_merge: time_order，见file_merge项。|
+|paths|路径文本或路径列表|文件来源须与path二选一|无|可填单文件、目录、通配符或显式列表，展开后为1～4096个文件。每个目录或通配符条目内发现的文件自然排序，显式列表条目保持原顺序，不再将全部条目混排；默认ASC/BLF、显式can_asc和raw_can_csv的每项也可用{path: 文件, offset: 2s}；默认ASC/BLF与can_asc的每项还可写start（见[逐文件开始时刻](#file-start)）。signal_csv与显式can_blf不接受逐文件offset或start。多个文件在时间上怎么接见file_merge项，默认按记录时间排（merge_by_time）。|
 
 用load_analysis_plan加载时，相对路径以配置文件所在目录为起点；用AnalysisPlan.from_dict构建时，以传入的base_dir为起点，未传则用当前工作目录。
 
@@ -149,7 +149,7 @@ signals:                       # 分别绑定两个来源的信号
 
 |字段|数据类型|必填|默认值|可填写的值与含义|
 |---|---|---|---|---|
-|dbc_by_channel|对象|是|无|决定每个通道用哪个DBC解码。根据日志显示或采集设备配置确定输入所在通道，配置编号从1开始，键写成无前导零的十进制文本；值是实际DBC路径。例如第一路通道填写{"1":"network.dbc"}，程序自动完成内部编号匹配。当前每个来源使用一个通道及其DBC。|
+|dbc_by_channel|对象|解码信号时必填|无|决定每个通道用哪个DBC解码。根据日志显示或采集设备配置确定输入所在通道，配置编号从1开始，键写成无前导零的十进制文本；值是实际DBC路径。例如第一路通道填写{"1":"network.dbc"}，程序自动完成内部编号匹配。当前每个来源使用一个通道及其DBC。只导出原始报文、不解码信号时（例如只写`outputs.can_frames`）可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样，写了就在`$.sources[i].dbc_by_channel`报错。只为转换报文文件时用[报文文件转换](frame-convert.md)。|
 |reader|对象|原始CSV必填；其他CAN可省略|按格式取默认值|组织读取选项。共同的reader.decode_policy默认strict；文本格式及列布局见[文本输入](text-inputs.md)。reader中的各字段并非每种来源都接受。|
 |reader.input_check|字符串|否|`"auto"`|auto按任务依赖检查时间；full要求完整来源时间顺序。适用于can_blf、can_asc、asc_or_blf和raw_can_csv。普通ASC只检查所需通道/ID的顺序，来源最早/最晚时间仍在同次读取中统计；详见下方检查范围。|
 
@@ -166,7 +166,7 @@ signals:                       # 分别绑定两个来源的信号
 |ASC/BLF混合|按需解码|不接受，必须省略|不接受，必须省略|
 |纯BLF，配置逐文件offsets|按需解码|不接受，必须省略|不接受，必须省略|
 
-“按需解码”是运行行为，不意味着每条读取路径都接受显式`requested`。单一CAN来源的文件并行或`time_order`同样只能按需解码；走文本路径时继续省略此字段，不能为启用并行而加上它。Schema只验证结构；上述依赖实际文件路径的限制由计划加载检查。这里的逐文件`offsets`不同于整个来源的`time.offset`。
+“按需解码”是运行行为，不意味着每条读取路径都接受显式`requested`。单一CAN来源的文件并行或按时间排（`merge_by_time`）同样只能按需解码；走文本路径时继续省略此字段，不能为启用并行而加上它。Schema只验证结构；上述依赖实际文件路径的限制由计划加载检查。这里的逐文件`offsets`不同于整个来源的`time.offset`。
 
 
 |字段（相对于sources[]）|数据类型|必填|默认值|可填写的值与含义|
@@ -206,7 +206,7 @@ reader.decode_policy决定已选数据帧的长度检查与解码失败处理。
 
 上表的解码失败专指cantools的DecodeError。纯BLF串行读取且DBC中该ID只有一个定义时，解码函数的其他普通Exception也会使本条值无效；同ID存在多个定义或采用文件并行时，只将DecodeError按表处理，其他异常继续抛出。长度检查、文本结构、输入时间及I/O错误不因此被忽略。不能把partial理解成忽略所有错误；缺少的短帧字段不补零。
 
-`reader.decode_scope: all`扩大尝试解码的范围，不表示全部报文都通过DBC检查。此选项用于纯BLF串行入口；文件并行与`time_order`要求`requested`。下表说明选择`all`时各类帧的处理：
+`reader.decode_scope: all`扩大尝试解码的范围，不表示全部报文都通过DBC检查。此选项用于纯BLF串行入口；文件并行与按时间排（`merge_by_time`）要求`requested`。下表说明选择`all`时各类帧的处理：
 
 |帧的情况|是否尝试普通信号解码|何时检查DBC载荷长度|解码失败怎样体现|
 |---|---|---|---|
@@ -342,7 +342,7 @@ execution:                 # 设置本次分析的并行处理方式
   process_count: 1         # 本例为CSV、内存或多来源会话，当前仅支持单进程
 ```
 
-在保存配置的目录运行`python -m chronaxis run input-memory-minimal.yaml --output memory-result`。从完成摘要中的清单定位会话结果表，检查`energy（J）`列为6、`energy：状态`为“完整”。若以后加入真假信号，原值可直接写true/false；使用整数0/1时须在该信号声明`dtype: bool`及`choices: [[0, false], [1, true]]`，再在条件中引用它。
+在保存配置的目录运行`python -m chronaxis run input-memory-minimal.yaml --output memory-result`。从完成摘要中的清单定位会话结果表，检查`energy (J)`列为6、`energy status`为`complete`（完整）。若以后加入真假信号，原值可直接写true/false；使用整数0/1时须在该信号声明`dtype: bool`及`choices: [[0, false], [1, true]]`，再在条件中引用它。
 
 下表位于`sources[]`；记录时间的完整路径为`sources[].rows[].time`。
 

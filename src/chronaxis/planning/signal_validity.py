@@ -19,10 +19,10 @@ def triple_period(period_ns, path):
     try:
         # bool不表示一个纳秒；先核周期，再核乘积，保持精确整数运算。
         if type(period_ns) is not int or period_ns <= 0:
-            raise ValueError('信号周期必须是正整数纳秒')
+            raise ValueError('the signal period must be positive integer nanoseconds')
         return require_int64_ns(period_ns * 3, 'valid_for_ns')
     except (TypeError, ValueError, OverflowError) as error:
-        raise PlanValidationError(path, '周期的3倍不能作为有效期：' + str(error)) from error
+        raise PlanValidationError(path, '3 times the period cannot be the expire time: ' + str(error)) from error
 
 
 def declared_valid_for(raw, path, *, dbc_available):
@@ -43,4 +43,4 @@ def declared_valid_for(raw, path, *, dbc_available):
     if dbc_available:
         return None
     raise PlanValidationError(path + '.valid_for',
-        '未填写valid_for且无法取得信号周期；请填写本信号period或valid_for')
+        'valid_for is not set and the signal period is unknown; write period or valid_for for this signal')

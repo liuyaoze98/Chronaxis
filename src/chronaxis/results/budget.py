@@ -5,7 +5,11 @@ RAM申请先校验再分配，释放只能抵销已申请金额；spool保留诊
 AnalysisRunner及执行组件共用账本登记数组nbytes、状态和历史存储费用；它不代表全进程RSS上限。
 三个资源事务helper只围绕直接预算调用登记实际归属，或委托真实owner.close，
 不创建来源、数组或文件。轻量累计器可复用这些协议，无需加载结果编解码和暂存。
+_close_file_handle是各暂存、读取与导出对象共用的文件关闭步骤，使“关闭失败后可再次关闭”
+在Python 3.12至3.15上行为一致（PY314-01，BUG-PY-001）。
 """
+
+from typing import IO
 
 # 明确超限异常，首版不降采样、丢结果或偷改窗口。
 from .errors import BudgetExceededError
@@ -64,10 +68,33 @@ def _cleanup_owner(owner, exc: BaseException, attribute: str, label: str) -> Non
             owner.close()
             break
         except BaseException as cleanup:
-            exc.add_note(f'{label}清理第{attempt + 1}次失败: {type(cleanup).__name__}')
+            exc.add_note(f'{label} cleanup failed (attempt {attempt + 1}): {type(cleanup).__name__}')
     if not (getattr(owner, '_closed', False) or getattr(owner, 'closed', False)):
         setattr(exc, attribute, owner)
-        exc.add_note(f'释放恢复后调用{attribute}.close()')
+        exc.add_note(f'After freeing resources, call {attribute}.close()')
+
+
+def _close_file_handle(handle: IO) -> None:
+    """关闭一个文件对象；带缓冲的文件关完后底层文件仍开着时，直接关闭底层文件。
+
+    参数: handle为调用方持有的文件对象，可以是带缓冲的二进制文件、文本读取文件、临时文件包装或无缓冲FileIO。
+    返回: None。
+    异常: 原close错误或取消（如KeyboardInterrupt）原样传播；句柄仍由调用方持有，可再次调用本函数重试。
+    边界: Python 3.14起，带缓冲的文件在底层文件关闭失败后，再调用close直接返回、不报错，也不再关闭底层文件
+        （3.12、3.13会重新关闭）；临时文件包装在各版本第二次close都不再关闭文件。所以先按对象自己的方式关闭，
+        关完再看底层文件，仍开着就直接关闭它，失败同样抛出，下次调用还会再关。第一次关闭失败时不在同一次调用里
+        补关底层文件，每次调用至多让底层文件关闭一次。已经关好的文件再调用不做任何事。
+        文本写入文件在3.14起重试时，文本层先刷新已释放的缓冲而报ValueError，本函数不处理；产品里没有需要重试
+        关闭的文本写入文件。
+    """
+    # 先走对象自己的关闭：带缓冲的文件先写出缓冲里的数据，再关闭底层文件。
+    handle.close()
+    # 文本文件的底层在buffer.raw，二进制带缓冲文件和临时文件包装在raw；无缓冲FileIO两者都没有，到此结束。
+    layer = getattr(handle, 'buffer', handle)
+    raw = getattr(layer, 'raw', None)
+    # 底层文件仍开着只会出现在此前关闭失败后的重试：直接关闭，失败照样抛出供下次重试。
+    if raw is not None and not raw.closed:
+        raw.close()
 
 
 class ResourceBudget:
@@ -84,9 +111,9 @@ class ResourceBudget:
         # 配置从计划传入也重新校验，不能把None磁盘配额解释为无限物理磁盘。
         for value in (memory_budget_bytes, spool_quota_bytes):
             if value is not None and (type(value) is not int or value <= 0):
-                raise ValueError('资源限额需要正原生int')
+                raise ValueError('Resource limits must be positive int values')
         if memory_budget_bytes is None:
-            raise ValueError('RAM限额不能省略')
+            raise ValueError('The RAM limit cannot be left out')
         self.memory_budget_bytes = memory_budget_bytes
         self.spool_quota_bytes = spool_quota_bytes
         self.ram_bytes = self.peak_ram_bytes = self.spool_bytes = 0
@@ -102,9 +129,9 @@ class ResourceBudget:
         if self.ram_bytes + amount > self.memory_budget_bytes:
             # 前半句保留原始字节数供排查；后半句告诉用户改哪个配置项，不自动放宽或丢数据。
             raise BudgetExceededError(
-                f'新分析层RAM估算超限: {self.ram_bytes}+{amount}>{self.memory_budget_bytes}；'
-                f'当前内存预算{self.memory_budget_bytes / _MIB:.0f}MiB不够这个计划，'
-                f'请在配置的execution.memory_budget_bytes写更大的字节数')
+                f'Estimated analysis RAM exceeds the budget: {self.ram_bytes}+{amount}>{self.memory_budget_bytes}. '
+                f'The memory budget of {self.memory_budget_bytes / _MIB:.0f} MiB is not enough for this plan; '
+                f'write a larger byte count in execution.memory_budget_bytes in the config')
         self.ram_bytes += amount
         self.peak_ram_bytes = max(self.peak_ram_bytes, self.ram_bytes)
 
@@ -116,7 +143,7 @@ class ResourceBudget:
         """
         self._amount(amount)
         if amount > self.ram_bytes:
-            raise ValueError('RAM释放超出当前申请')
+            raise ValueError('Freed more RAM than was reserved')
         self.ram_bytes -= amount
 
     def reserve_spool(self, amount: int) -> None:
@@ -127,7 +154,7 @@ class ResourceBudget:
         """
         self._amount(amount)
         if self.spool_quota_bytes is not None and self.spool_bytes + amount > self.spool_quota_bytes:
-            raise BudgetExceededError('累计磁盘暂存超过spool_quota_bytes')
+            raise BudgetExceededError('Temporary files on disk exceed spool_quota_bytes')
         self.spool_bytes += amount
 
     @staticmethod
@@ -137,7 +164,7 @@ class ResourceBudget:
         参数: amount为申请金额。返回: None。异常: ValueError为非法金额。
         """
         if type(amount) is not int or amount < 0:
-            raise ValueError('资源金额需要非负原生int')
+            raise ValueError('Resource amounts must be non-negative int values')
 
     def snapshot(self) -> dict:
         """返回独立的小型资源快照，不修改计数。

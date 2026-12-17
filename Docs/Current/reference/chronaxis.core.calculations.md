@@ -69,7 +69,7 @@ class CalculationDefinition
 |`ddof`|int &#124; None|否|None|只对方差/标准差有含义。|
 |`q`|int &#124; float &#124; None|否|None|仅sample_quantile显式指定概率。|
 
-源码：[`src/chronaxis/core/calculations.py:39`](../../../src/chronaxis/core/calculations.py#L39)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:39`](../../../src/chronaxis/core/calculations.py#L39)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CalculationDefinition-__post_init__"></a>
 ### `CalculationDefinition.__post_init__`
@@ -97,9 +97,9 @@ TypeError/ValueError为ID/窗口/未知算子或政策。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：指标需明确已实现算子及Interval。- `ValueError`：未知partial_policy或scope。- `ValueError`：minimum_coverage需0—1有限数值。
+- `ValueError`：`A calculation needs a supported operation and an Interval` - `ValueError`：`Unknown partial_policy or scope` - `ValueError`：`minimum_coverage must be a finite number from 0 to 1`
 
-源码：[`src/chronaxis/core/calculations.py:63`](../../../src/chronaxis/core/calculations.py#L63)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:63`](../../../src/chronaxis/core/calculations.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CalculationSeries"></a>
 ## `CalculationSeries`
@@ -124,7 +124,7 @@ class CalculationSeries
 |`binding_identity`|str|否|'explicit-synthetic'|当前输入执行身份/外部合成声明。|
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|否|()|所有实际依赖原字段关联。|
 
-源码：[`src/chronaxis/core/calculations.py:101`](../../../src/chronaxis/core/calculations.py#L101)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:101`](../../../src/chronaxis/core/calculations.py#L101)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CalculationSeries-__post_init__"></a>
 ### `CalculationSeries.__post_init__`
@@ -150,7 +150,7 @@ None；全部检查通过后对象创建成功。省略diagnostics时，会根�
 
 字段类型不对会抛TypeError；时间回退、列长度不一致或首末范围不符会抛ValueError；时间超出int64范围会抛OverflowError。不会自动排序、补值或截短数组。
 
-源码：[`src/chronaxis/core/calculations.py:123`](../../../src/chronaxis/core/calculations.py#L123)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:123`](../../../src/chronaxis/core/calculations.py#L123)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CalculationResult"></a>
 ## `CalculationResult`
@@ -186,7 +186,7 @@ class CalculationResult
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|是|无|用于定位原始数据的来源信息，例如来源名、原字段及对应记录位置。|
 |`coverage_status`|str|否|'sufficient'|sufficient表示三种覆盖比例都达到minimum_coverage；否则为indeterminate。它与status分别记录，不会改变已经算出的部分数值。|
 
-源码：[`src/chronaxis/core/calculations.py:186`](../../../src/chronaxis/core/calculations.py#L186)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:186`](../../../src/chronaxis/core/calculations.py#L186)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CalculationResult-__post_init__"></a>
 ### `CalculationResult.__post_init__`
@@ -212,7 +212,7 @@ None。合法字段保持原样；不会把错误的9秒自动改成8秒，也�
 
 对象/字段类型不符时抛TypeError；数值为NaN/无穷大、状态名称不支持、时长超过窗口、覆盖率不在0—1内或范围长度不一致时抛ValueError。
 
-源码：[`src/chronaxis/core/calculations.py:217`](../../../src/chronaxis/core/calculations.py#L217)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:217`](../../../src/chronaxis/core/calculations.py#L217)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CalculationConversion"></a>
 ## `CalculationConversion`
@@ -235,7 +235,7 @@ class CalculationConversion
 |`offset`|int &#124; float|否|0|绝对温度归约可用；积分输出不允许偏移。|
 |`version`|int|否|4|当前单位规则，旧版本明确拒绝。|
 
-源码：[`src/chronaxis/core/calculations.py:280`](../../../src/chronaxis/core/calculations.py#L280)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:280`](../../../src/chronaxis/core/calculations.py#L280)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CalculationConversion-__post_init__"></a>
 ### `CalculationConversion.__post_init__`
@@ -261,7 +261,7 @@ None。
 
 TypeError/ValueError为文本、类型、有限性或版本错误。
 
-源码：[`src/chronaxis/core/calculations.py:292`](../../../src/chronaxis/core/calculations.py#L292)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:292`](../../../src/chronaxis/core/calculations.py#L292)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CalculationConversion-dtype"></a>
 ### `CalculationConversion.dtype`
@@ -286,7 +286,7 @@ CalculationConversion.dtype(input_dtype)
 
 ValueError为BOOL/ENUM请求数值单位变换。
 
-源码：[`src/chronaxis/core/calculations.py:306`](../../../src/chronaxis/core/calculations.py#L306)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:306`](../../../src/chronaxis/core/calculations.py#L306)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-calculation_conversion"></a>
 ## `calculation_conversion`
@@ -312,7 +312,7 @@ CalculationConversion，数值后端在归约后应用一次；空结果不转�
 
 ValueError为不兼容量种、偏移积分或未知单位转换；TypeError为模型错误。
 
-源码：[`src/chronaxis/core/calculations.py:323`](../../../src/chronaxis/core/calculations.py#L323)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:323`](../../../src/chronaxis/core/calculations.py#L323)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-calculation_unit"></a>
 ## `calculation_unit`
@@ -340,9 +340,9 @@ ValueError: 要求的单位不在同一已知维度，转换未注册或因子�
 
 本函数直接报告的具体错误：
 
-- `ValueError`：指标单位转换非有限。- `ValueError`：duration需无量纲BOOL输入及s输出。
+- `ValueError`：`The calculation unit conversion is not finite` - `ValueError`：`duration needs a BOOL input without a unit and an output in s`
 
-源码：[`src/chronaxis/core/calculations.py:376`](../../../src/chronaxis/core/calculations.py#L376)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:376`](../../../src/chronaxis/core/calculations.py#L376)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-merge_ranges"></a>
 ## `merge_ranges`
@@ -367,7 +367,7 @@ Interval tuple，不修改原活动/条件或填平已知缺口。
 
 模型错误传播，无数值分析副作用。
 
-源码：[`src/chronaxis/core/calculations.py:390`](../../../src/chronaxis/core/calculations.py#L390)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:390`](../../../src/chronaxis/core/calculations.py#L390)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-classify_calculation_value"></a>
 ## `classify_calculation_value`
@@ -400,7 +400,7 @@ classify_calculation_value(spec, value, observed_duration_ns, known_duration_ns,
 
 内部参数错误原样传播；不构造范围或追溯记录。
 
-源码：[`src/chronaxis/core/calculations.py:412`](../../../src/chronaxis/core/calculations.py#L412)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:412`](../../../src/chronaxis/core/calculations.py#L412)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-coverage_ratio"></a>
 ## `coverage_ratio`
@@ -428,7 +428,7 @@ coverage_ratio(spec, reason, known_duration_ns, selected_unknown_duration_ns)
 
 无。未知部分为“请求范围外未观测＋条件未知＋选中但数值未知”，覆盖率＝1－未知部分÷请求时长，即（条件已知时长－选中但数值未知时长）÷请求时长；不改变数值、状态或原因。
 
-源码：[`src/chronaxis/core/calculations.py:466`](../../../src/chronaxis/core/calculations.py#L466)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:466`](../../../src/chronaxis/core/calculations.py#L466)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-classify_coverage"></a>
 ## `classify_coverage`
@@ -456,7 +456,7 @@ sufficient或indeterminate。
 
 无主动异常；内部量由各数值核独立求得，不构造区间明细。
 
-源码：[`src/chronaxis/core/calculations.py:481`](../../../src/chronaxis/core/calculations.py#L481)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:481`](../../../src/chronaxis/core/calculations.py#L481)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-make_calculation_result"></a>
 ## `make_calculation_result`
@@ -499,4 +499,4 @@ CalculationResult，保留覆盖、来源与原因。完整观测且全程FALSE�
 
 先判断零窗口、无观测和计算失败，再处理没有数据满足筛选条件与未知数据；有部分候选值时，report保留并标partial，strict清为None。本函数不计算积分或样本归约，各时长和候选值由调用者独立计算。
 
-源码：[`src/chronaxis/core/calculations.py:493`](../../../src/chronaxis/core/calculations.py#L493)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/calculations.py:493`](../../../src/chronaxis/core/calculations.py#L493)（行号对应 Chronaxis 0.5.0 源码）。

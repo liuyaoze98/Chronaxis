@@ -74,7 +74,7 @@ class ConfigurationImportsTests(unittest.TestCase):
                 raw[section]={'power':'1'} if section=='derived' else [value]
                 with self.assertRaises(PlanValidationError) as caught:load_analysis_plan(self.write('plan.yaml',raw))
                 self.assertEqual(caught.exception.code,'duplicate_definition')
-                self.assertIn('首次声明',caught.exception.hint)
+                self.assertIn('first defined in',caught.exception.hint)
         raw,path=self.split();raw['imports'].append(raw['imports'][0])
         with self.assertRaises(PlanValidationError) as caught:load_analysis_plan(self.write('plan.yaml',raw))
         self.assertEqual(caught.exception.code,'duplicate_definition')

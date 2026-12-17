@@ -160,7 +160,7 @@ signals:                     # 把输入字段定义为有名称、类型、单�
         valid_for: 200ms     # 设置一次有效更新最多沿用多久；依据采样周期和允许数据陈旧程度填写
 ```
 
-实际输出：[计算表](examples/grouped/results/会话结果.csv)、[事件表](examples/grouped/results/事件结果.csv)。
+实际输出：[计算表](examples/grouped/results/session_results.csv)、[事件表](examples/grouped/results/event_results.csv)。
 
 在这三个文件所在目录运行`chronaxis run analysis.yaml --output pack-result`。0、0.1、0.2秒电压分别为40、42、41V，peak_voltage为42V；状态依次为idle、charging、idle，在0.1秒产生一次charging上升沿。0.4秒无关报文只确定来源终点。
 
@@ -270,7 +270,7 @@ DBC的取值表（`VAL_`）把状态码对应到文字，例如[分组示例](#s
 **文字必须与取值表完全相同。** 大小写、空格（包括首尾空格）、全角与半角字符、标点都算在内，程序不做模糊匹配。写成`"Charging"`、`"charging "`或全角的`"ｃｈａｒｇｉｎｇ"`时，检查配置会报错，列出可选文字，并指出取值表中的准确写法，例如：
 
 ```text
-state的取值表中没有文字'Charging'；取值表中写作'charging'（大小写、空格或全角/半角不同），文字须与取值表完全相同；可选：'idle'、'charging'
+state: the value table has no text 'Charging'; the value table writes it as 'charging' (different case, spaces or full-width/half-width characters); the text must match the value table exactly; choose from: 'idle', 'charging'
 ```
 
 最稳妥的做法是从DBC或报错提示中复制文字，不要手敲。GBK或UTF-8编码的中文取值表按还原后的中文比较，例如`"充电中"`。
@@ -282,7 +282,7 @@ state的取值表中没有文字'Charging'；取值表中写作'charging'（大�
 | `state == "1"` | 0（文字“1”对应码0） |
 | `state == 1` | 1 |
 
-带引号的数字文字对应的码不是这个数字时，检查配置和运行输出会逐处提醒，例如“rules[0].condition：state与文字'1'比较时按取值表文字比较：文字'1'对应状态码0，不是状态码1；要比较状态码1时去掉引号，写成state == 1”。取值表里没有这段文字时报错，并提示去掉引号按状态码比较。YAML中充电预设的`mode_value: 2`是状态码，`mode_value: "2"`是文字；`condition: "state == 2"`外层的引号只是YAML语法，表达式里的2仍是数字。
+带引号的数字文字对应的码不是这个数字时，检查配置和运行输出会逐处提醒，例如`rules[0].condition: state compared with text '1' uses the value table text: text '1' is state code 0, not state code 1; to compare state code 1, remove the quotes; write it as state == 1.`（按取值表文字比较时，文字'1'对应状态码0，不是状态码1）。取值表里没有这段文字时报错，并提示去掉引号按状态码比较。YAML中充电预设的`mode_value: 2`是状态码，`mode_value: "2"`是文字；`condition: "state == 2"`外层的引号只是YAML语法，表达式里的2仍是数字。
 
 <a id="signal-conversion"></a>
 ## DBC解码与信号额外换算
@@ -297,7 +297,7 @@ CAN读取器先从位编码取得数值，再执行DBC的factor和offset。CSV�
 | 已知单位A→A，想填scale=2或offset=-2 | 当前公开入口拒绝 | 这两个字段不是任意标定入口 |
 | 已知单位A→A，想填scale=-1反向 | 当前公开入口拒绝 | sign_convention只声明方向，不能改变数值 |
 | 任一单位不在当前单位表 | 有限scale/offset仍按声明执行，单位关系记unverified | 表示程序没有验证单位关系，不代表换算正确 |
-| DBC没有给单位（如方向、模式、计数），分析按无量纲使用 | 填unit='1'和conversion.input_unit='1'，不填scale/offset | 单位关系已核实，fast可以使用该信号。只写unit='1'会报“DBC 没有给信号…单位”；两项都不写时普通分析按unknown标为unverified，fast拒绝 |
+| DBC没有给单位（如方向、模式、计数），分析按无量纲使用 | 填unit='1'和conversion.input_unit='1'，不填scale/offset | 单位关系已核实，fast可以使用该信号。只写unit='1'会报`the DBC gives signal … no unit`（DBC没有给这个信号单位）；两项都不写时普通分析按unknown标为unverified，fast拒绝 |
 
 已登记单位支持电学单位、时间、温度、温差、角度、转速、压力及组合单位，完整规则见[表达式的单位说明](expressions.md)。例如degC→K允许273.15偏移；绝对温度与温差不能互换。
 
@@ -344,12 +344,12 @@ invalid_raw_codes和invalid_values只排除列出的码；valid_range排除范�
 
 例如电流信号14位、倍率0.1、偏移−600，取值表为`0 "-600~"`、`12000 "600"`、`12001 "Reserved~"`、`16382 "Reserved"`、`16383 "Invalid"`。程序排除原始码12001～16381、16382和16383，对应解码值600.1000000000001～1038.3000000000002 A。`-600~`和`600`是数字文字，表示有效范围的两端，不算无效。
 
-被排除的帧是无效更新：不沿用上一条值，不参与计算，相关结果显示“部分有效”。枚举、布尔信号同样处理，例如充电状态`7 "Invalid"`成为未知，而不是一个名为Invalid的状态。[高性能积分器](fast-energy.md)按同样规则排除这些帧，结果显示“部分有效”，排除的帧数写在运行清单的warnings中。
+被排除的帧是无效更新：不沿用上一条值，不参与计算，相关结果显示`partial`（部分有效）。枚举、布尔信号同样处理，例如充电状态`7 "Invalid"`成为未知，而不是一个名为Invalid的状态。[高性能积分器](fast-energy.md)按同样规则排除这些帧，结果显示`partial`，排除的帧数写在运行清单的warnings中。
 
 检查配置（validate）和运行（run）逐信号列出自动排除的码，例如：
 
 ```text
-current：按DBC取值表自动排除原始码12001～16381（Reserved~，解码值600.1000000000001～1038.1000000000001 A）、16382（Reserved，解码值1038.2 A）、16383（Invalid，解码值1038.3000000000002 A）；不需要时在该信号写 dbc_invalid: ignore。
+current: excluded automatically by the DBC value table: raw codes 12001~16381 (Reserved~, decoded value 600.1000000000001~1038.1000000000001 A), 16382 (Reserved, decoded value 1038.2 A), 16383 (Invalid, decoded value 1038.3000000000002 A); if not wanted, write dbc_invalid: ignore for this signal.
 ```
 
 取值表没有标出无效码的信号合并成一行提示；读不到DBC取值表的信号也合并成一行，并给出原因（运行时同样需要这份DBC）。请对照数据规范确认：

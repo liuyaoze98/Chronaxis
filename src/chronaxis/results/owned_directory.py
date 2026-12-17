@@ -11,7 +11,7 @@ def directory_identity(path):
     """
     path = Path(path)
     if path.is_symlink() or path.is_junction() or not path.is_dir():
-        raise ValueError('清理登记只允许实际新建的普通目录')
+        raise ValueError('Only regular folders created by this run can be registered for cleanup')
     stat = path.stat(follow_symlinks=False)
     return path.resolve(), stat.st_dev, stat.st_ino
 
@@ -24,9 +24,9 @@ def remove_owned_directory(path, identity):
     """
     path = Path(path)
     if path.is_symlink() or path.is_junction():
-        raise ValueError('自有目录变成链接，拒绝清理')
+        raise ValueError('A folder owned by this run became a link; cleanup refused')
     if not path.exists():
         return
     if identity is None or directory_identity(path) != identity:
-        raise ValueError('自有目录实际位置或身份已变化，拒绝清理')
+        raise ValueError('The place or identity of a folder owned by this run changed; cleanup refused')
     shutil.rmtree(path)

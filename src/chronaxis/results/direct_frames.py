@@ -121,7 +121,7 @@ def float_seconds_ns(seconds):
     if not seconds.size:
         return result
     if not np.isfinite(seconds).all() or seconds.min() < 0.0 or seconds.max() >= 8589934592.0:
-        raise DirectExportUnsupported('BLF时间超出直接导出的换算范围')
+        raise DirectExportUnsupported('A BLF time is out of the range direct export can convert')
     small = seconds < 2.0
     large = ~small
     if large.any():

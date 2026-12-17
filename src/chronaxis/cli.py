@@ -1,4 +1,4 @@
-"""提供当前配置检查、分析发布、独立批量、高性能积分器及指南/手册定位入口。
+"""提供当前配置检查、分析发布、独立批量、高性能积分器、报文文件转换及指南/手册定位入口。
 
 参数为命令行选项；按命令延迟导入实现，帮助只依赖标准库。
 检查按需读取配置和DBC元数据，运行命令才扫描业务输入并发布结果。
@@ -17,77 +17,87 @@ def _parser() -> argparse.ArgumentParser:
     参数: 无。返回: ArgumentParser，不读取任何配置或来源。
     异常: 原参数构造错误传播；解析时的帮助/坏参数分别SystemExit(0/2)。
     """
-    parser = argparse.ArgumentParser(prog='chronaxis', description='Chronaxis当前配置检查与分析')
+    parser = argparse.ArgumentParser(prog='chronaxis', description='Chronaxis: check and run analysis configurations')
     commands = parser.add_subparsers(dest='command', required=True)
-    fast = commands.add_parser('fast', help='校验、解释或执行单会话同帧累计')
+    fast = commands.add_parser('fast', help='Check, explain or run a single-session same-frame integration')
     actions = fast.add_subparsers(dest='fast_command',required=True)
     for action in ('validate','explain','run'):
         sub = actions.add_parser(action)
         sub.add_argument('config')
-        sub.add_argument('--process-count', type=int, default=None, help='覆盖本次读取、解码和单帧求值工作进程上限')
+        sub.add_argument('--process-count', type=int, default=None, help='Worker process limit for reading, decoding and per-frame evaluation in this run (overrides the config)')
         if action == 'run':
             sub.add_argument('--output',required=True)
-    fast_batch = actions.add_parser('batch',help='并行运行独立文件并发布批量报告')
+            # CAN-TOOLS-01/D3：结束时默认打印文本摘要，json给程序读（内容与原来的一行JSON相同）。
+            sub.add_argument('--format', choices=('text','json'), default='text', help='Summary at the end: text by default, json for programs')
+    fast_batch = actions.add_parser('batch',help='Run independent files in parallel and publish a batch report')
     fast_batch.add_argument('config')
     fast_batch.add_argument('--output',required=True)
-    fast_batch.add_argument('--process-count', type=int, default=None, help='覆盖独立任务工作进程数；不建立嵌套池')
-    fast_batch.add_argument('--total',action='store_true',help='对同一模板内可比指标求总量')
+    fast_batch.add_argument('--process-count', type=int, default=None, help='Number of worker processes for independent jobs (overrides the config); no nested pools')
+    fast_batch.add_argument('--total',action='store_true',help='Add up comparable metrics within one template')
+    fast_batch.add_argument('--format', choices=('text','json'), default='text', help='Summary at the end: text by default, json for programs')
     # AI-PROG-01/B2：写配置前只读概览输入；不写文件，每次调用扫描一遍所给文件。
-    inspect = commands.add_parser('inspect', help='只读概览输入：报文ID、时间范围、DBC信号单位与取值范围')
-    inspect.add_argument('inputs', nargs='+', help='ASC/BLF或已解码信号CSV文件，可写多个')
-    inspect.add_argument('--dbc', action='append', help='DBC路径（解码全部通道）或 通道=DBC路径；可重复')
-    inspect.add_argument('--encoding', default='utf-8-sig', help='CSV编码，默认utf-8-sig')
-    inspect.add_argument('--delimiter', default=',', help='CSV分隔符，默认逗号')
-    inspect.add_argument('--format', choices=('text', 'json'), default='text', help='默认中文文本，json用于程序读取')
-    guide = commands.add_parser('guide', help='显示可直接阅读的AI指南路径')
-    guide.add_argument('--language', choices=('zh', 'en'), default='zh', help='阅读入口语言，默认zh；不写文件')
-    guide.add_argument('--output', help='可选：另存完整双语ZIP；父目录须存在，目标不能已存在')
-    manual = commands.add_parser('manual', help='显示随包Markdown用户手册首页路径')
-    manual.add_argument('--language', choices=('zh', 'en'), default='zh', help='手册语言，默认zh；不写文件')
-    configuration = commands.add_parser('config', help='初始化及检查配置文件')
+    inspect = commands.add_parser('inspect', help='Overview of inputs without changing them: frame IDs, time ranges, DBC signal units and value ranges')
+    inspect.add_argument('inputs', nargs='+', help='ASC/BLF or decoded signal CSV files, folders or wildcards; several allowed. For several ASC/BLF files the joins between volumes are also listed')
+    inspect.add_argument('--dbc', action='append', help='DBC path (decodes all channels) or CHANNEL=DBC path; can repeat')
+    inspect.add_argument('--encoding', default='utf-8-sig', help='CSV encoding, default utf-8-sig')
+    inspect.add_argument('--delimiter', default=',', help='CSV delimiter, default comma')
+    inspect.add_argument('--format', choices=('text', 'json'), default='text', help='text by default, json for programs')
+    # FRAME-CONVERT-01：报文文件工具（转换格式、截取时间段），不分析、不需要DBC；参数定义在can_cli。
+    from .can_cli import add_can_commands
+    add_can_commands(commands)
+    guide = commands.add_parser('guide', help='Show the path of the AI guide')
+    guide.add_argument('--language', choices=('zh', 'en'), default='zh', help='Guide language, default zh; writes no file')
+    guide.add_argument('--output', help='Optional: save the full bilingual ZIP; the parent folder must exist and the target must not')
+    manual = commands.add_parser('manual', help='Show the path of the Markdown user manual in the package')
+    manual.add_argument('--language', choices=('zh', 'en'), default='zh', help='Manual language, default zh; writes no file')
+    configuration = commands.add_parser('config', help='Create and check config files')
     configuration_actions = configuration.add_subparsers(dest='config_command', required=True)
-    initialize = configuration_actions.add_parser('init', help='从合成场景生成完整新目录')
-    initialize.add_argument('scene', nargs='?', help='场景名；用--list查看可选场景')
-    initialize.add_argument('--list', action='store_true', help='列出全部场景，不写文件')
-    initialize.add_argument('--output', help='全新目录；父目录须已存在')
-    initialize.add_argument('--style', choices=('minimal','annotated'), default='annotated', help='默认完整注释版')
-    convert = configuration_actions.add_parser('convert', help='当前JSON/YAML互转，保持类型和值；不保留注释')
-    convert.add_argument('input', help='当前分析或批量配置')
-    convert.add_argument('--output', required=True, help='新.json/.yaml/.yml文件；相对路径配置须写同目录')
-    resolve = configuration_actions.add_parser('resolve', help='展开有效配置，固定绝对路径；可选显示实际默认')
-    resolve.add_argument('input', help='当前分析或批量配置')
-    resolve.add_argument('--output', help='可选全新JSON/YAML文件；省略时输出到终端')
-    resolve.add_argument('--format', choices=('json','yaml'), help='终端默认yaml；文件由扩展名确定')
-    resolve.add_argument('--defaults', action='store_true', help='写出适用的执行、输出、信号与规则等默认值')
+    initialize = configuration_actions.add_parser('init', help='Create a new folder from a sample scenario')
+    initialize.add_argument('scene', nargs='?', help='Scenario name; use --list to see the scenarios')
+    initialize.add_argument('--list', action='store_true', help='List all scenarios; writes no file')
+    initialize.add_argument('--output', help='New folder; its parent folder must exist')
+    initialize.add_argument('--style', choices=('minimal','annotated'), default='annotated', help='default: the fully commented version')
+    convert = configuration_actions.add_parser('convert', help='Convert between JSON and YAML, keeping types and values; comments are not kept')
+    convert.add_argument('input', help='Analysis or batch config')
+    convert.add_argument('--output', required=True, help='New .json/.yaml/.yml file; a config with relative paths must be written to the same folder')
+    resolve = configuration_actions.add_parser('resolve', help='Show the effective config with absolute paths; can also show the defaults in use')
+    resolve.add_argument('input', help='Analysis or batch config')
+    resolve.add_argument('--output', help='Optional new JSON/YAML file; prints to the terminal when left out')
+    resolve.add_argument('--format', choices=('json','yaml'), help='yaml in the terminal by default; for a file the extension decides')
+    resolve.add_argument('--defaults', action='store_true', help='Also write the defaults that apply (execution, outputs, signals, rules and so on)')
     # 来源报告只按请求生成，不混入可重新加载的resolve输出。
-    origins = configuration_actions.add_parser('origins', help='查看定义来自哪个配置文件，不读取业务输入')
-    origins.add_argument('input', help='当前分析或批量配置')
-    origins.add_argument('--fields', action='store_true', help='列所有显式叶字段；默认列来源、信号和派生定义')
-    origins.add_argument('--format', choices=('text','json'), default='text', help='默认中文文本，json用于机器读取')
+    origins = configuration_actions.add_parser('origins', help='Show which config file each definition comes from; input data is not read')
+    origins.add_argument('input', help='Analysis or batch config')
+    origins.add_argument('--fields', action='store_true', help='List every field written in the configs; by default lists sources, signals and derived definitions')
+    origins.add_argument('--format', choices=('text','json'), default='text', help='text by default, json for programs')
     # 静态命令只接受配置和明确后端，不提供输出目录等会误导为已运行的选项。
-    for name, help_text in (('validate', '检查配置、绑定和当前执行能力'),
-                            ('explain', '显示依赖、节点后端与预算声明')):
+    for name, help_text in (('validate', 'Check the config, the bindings and whether it can run'),
+                            ('explain', 'Show dependencies, backends and budgets')):
         check = commands.add_parser(name, help=help_text)
-        check.add_argument('plan', help='分析计划YAML或JSON；来源相对路径按配置文件目录解释')
+        check.add_argument('plan', help='Analysis plan in YAML or JSON; relative source paths are read from the config file folder')
         check.add_argument('--backend', choices=('reference', 'numpy', 'auto'), default=None,
-                           help='显式覆盖本次后端；省略则沿用计划声明')
-        check.add_argument('--process-count', type=int, default=None, help='覆盖本次读取解码进程上限；正整数，省略沿用配置')
+                           help='Backend for this run (overrides the plan); the plan setting is used when left out')
+        check.add_argument('--process-count', type=int, default=None, help='Read and decode process limit for this run (overrides the config); a positive integer; the config value is used when left out')
         check.add_argument('--format', choices=('text','json'), default='text',
-                           help='默认显示易读说明；json用于程序读取')
+                           help='readable text by default, json for programs')
     # 结果目录可复用；文件由本次时间区分，数值与格式仍来自同一个计划。
-    execute = commands.add_parser('run', help='分析计划并发布带时间文件名的结果')
-    execute.add_argument('plan', help='分析计划YAML或JSON')
-    execute.add_argument('--output', required=True, help='结果目录，可重复使用；不覆盖已有文件')
-    execute.add_argument('--work-dir', default=None, help='可选全新工作目录；省略沿AnalysisRunner唯一专用暂存')
+    execute = commands.add_parser('run', help='Run an analysis plan and publish results with time-stamped file names')
+    execute.add_argument('plan', help='Analysis plan in YAML or JSON')
+    execute.add_argument('--output', required=True, help='Result folder; can be reused; existing files are not overwritten')
+    execute.add_argument('--work-dir', default=None, help='Optional new work folder; when left out AnalysisRunner uses its own temporary folder')
     execute.add_argument('--backend', choices=('reference', 'numpy', 'auto'), default=None,
-                         help='显式覆盖本次后端；省略沿用计划声明')
-    execute.add_argument('--process-count', type=int, default=None, help='覆盖本次读取解码进程上限；正整数，省略沿用配置')
-    batch = commands.add_parser('batch', help='独立分析任务批量运行')
+                         help='Backend for this run (overrides the plan); the plan setting is used when left out')
+    execute.add_argument('--process-count', type=int, default=None, help='Read and decode process limit for this run (overrides the config); a positive integer; the config value is used when left out')
+    # CAN-TOOLS-01/D3：结束时默认打印文本摘要；json为原来的一行JSON（含各结果表前20行预览），给程序读。
+    execute.add_argument('--format', choices=('text', 'json'), default='text',
+                         help='Summary at the end: text by default (result files, row counts, exports and notes); json for programs, which also has the first 20 rows of each result table')
+    batch = commands.add_parser('batch', help='Run independent analysis jobs as a batch')
     batch_actions = batch.add_subparsers(dest='batch_command', required=True)
-    batch_run = batch_actions.add_parser('run', help='执行批量YAML或JSON并保存逐任务状态')
-    batch_run.add_argument('plan', help='批量YAML或JSON，各任务计划路径相对此文件目录')
-    batch_run.add_argument('--output', required=True, help='批量结果目录，可重复使用；每批使用独立时间标识')
-    batch_run.add_argument('--process-count', type=int, default=None, help='可选覆盖同时运行数，须为正整数')
+    batch_run = batch_actions.add_parser('run', help='Run a batch YAML or JSON and save the status of each job')
+    batch_run.add_argument('plan', help='Batch YAML or JSON; job plan paths are relative to its folder')
+    batch_run.add_argument('--output', required=True, help='Batch result folder; can be reused; each batch gets its own time stamp')
+    batch_run.add_argument('--process-count', type=int, default=None, help='Optional number of jobs run at the same time; a positive integer')
+    batch_run.add_argument('--format', choices=('text', 'json'), default='text', help='Summary at the end: text by default, json for programs')
     return parser
 
 
@@ -101,7 +111,7 @@ def main(argv=None) -> int:
     副作用: 静态命令只读计划；run分析后发布本次时间文件到可复用目录。
     """
     arguments = _parser().parse_args(argv)
-    operation = {'guide': '资料读取', 'manual': '资料读取'}.get(arguments.command, '计划')
+    operation = {'guide': 'Guide', 'manual': 'Guide'}.get(arguments.command, 'Plan')
     try:
         if arguments.command == 'guide':
             # 默认只定位已经存在的README；显式output才生成独立副本。
@@ -130,24 +140,30 @@ def main(argv=None) -> int:
         if arguments.command == 'batch':
             from .batch.cli import run_batch_cli
             return run_batch_cli(arguments)
+        if arguments.command == 'can':
+            # 报文文件转换：配置错误2、文件或转换失败1，失败时只删除本次自己的文件。
+            from .can_cli import run_can_cli
+            return run_can_cli(arguments)
         # 帮助和参数错误先由argparse结束；只有实际计划命令才加载计划依赖。
         from .analysis_cli import run_static, run_analysis
         return run_analysis(arguments) if arguments.command == 'run' else run_static(arguments)
     except KeyboardInterrupt:
         # 发布器已尝试最小收尾并保恢复owner；CLI退出后系统还会关闭进程持有的FD。
         if arguments.command == 'run':
-            message = '分析已取消；输出可能已发布，请核对目标目录 ' + str(Path(arguments.output).absolute())
+            message = 'Analysis cancelled; output may already be published, check the folder ' + str(Path(arguments.output).absolute())
+        elif arguments.command == 'can':
+            message = 'Conversion cancelled; this run\'s temporary files and moved files were deleted, and files already in the result folder are unchanged: ' + str(Path(arguments.output).absolute())
         elif arguments.command == 'batch':
-            message = '批量操作已取消；请核对各任务结果和批量报告目录 ' + str(Path(arguments.output).absolute())
+            message = 'Batch cancelled; check the job results and the batch report folder ' + str(Path(arguments.output).absolute())
         else:
-            message = '计划操作已取消。'
+            message = 'Plan operation cancelled.'
         print(message, file=sys.stderr)
         return 130
     except NotImplementedError as error:
-        print(operation + '功能不可用：' + str(error), file=sys.stderr)
+        print(operation + ' feature not available: ' + str(error), file=sys.stderr)
         return 1
     except OSError as error:
-        print(operation + '文件操作失败：' + str(error), file=sys.stderr)
+        print(operation + ' file operation failed: ' + str(error), file=sys.stderr)
         return 1
     except ValueError as error:
         if arguments.command in ('run', 'batch'):
@@ -167,5 +183,5 @@ def main(argv=None) -> int:
                     payload['blocked_checks'] = error.blocked_checks
                 print(json.dumps(payload,ensure_ascii=False,allow_nan=False))
                 return 1 if file_error else 2
-        print(operation + ('文件操作失败：' if file_error else '配置错误：') + str(error), file=sys.stderr)
+        print(operation + (' file operation failed: ' if file_error else ' configuration error: ') + str(error), file=sys.stderr)
         return 1 if file_error else 2

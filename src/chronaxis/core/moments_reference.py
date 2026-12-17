@@ -24,7 +24,7 @@ class ReferenceMoments:
             x = Fraction(item)
             weight = Fraction(weights[index]) if weights is not None else Fraction(1)
             if weight <= 0:
-                raise ValueError('二阶统计只接收正权重')
+                raise ValueError('Second-order statistics only accept positive weights')
             self.weight += weight
             if self.operation.endswith('_rms'):
                 self.total += weight * x * x

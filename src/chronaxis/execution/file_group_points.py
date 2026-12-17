@@ -47,7 +47,7 @@ def file_points_minimum_cost(signal_count: int) -> int:
     异常: 信号数非法时ValueError；不构造状态、不读取文件。
     """
     if type(signal_count) is not int or signal_count < 0:
-        raise ValueError('组点信号数需要非负整数')
+        raise ValueError('The group point signal count must be a non-negative integer')
     return 262144 + 8192 + 2048 * signal_count + SAME_FRAME_EVALUATOR_BASE_COST
 
 
@@ -88,7 +88,7 @@ class FileGroupPoints:
         self._binding = binding
         try:
             if len(expressions) != len(specs):
-                raise ValueError('组点任务的表达式与计算项数量不一致')
+                raise ValueError('The group point task has different numbers of expressions and calculations')
             # 自身状态先付费，再由求值器按同一账本付它自己的固定费，不重复计算。
             _reserve_owned_ram(self, file_points_cost(definitions, expressions, derived)
                                - same_frame_evaluator_cost(definitions, expressions, derived), '_fixed_cost')
@@ -105,7 +105,7 @@ class FileGroupPoints:
             self._projection.configure_metadata(tuple(dict(locator=field_to_dict(field),
                 dbc_frames=((binding.extended, binding.dbc_fd),)) for field in fields))
         except BaseException as error:
-            _cleanup_owner(self, error, 'file_group_points_cleanup_owner', '文件组点构造')
+            _cleanup_owner(self, error, 'file_group_points_cleanup_owner', 'file group point setup')
             raise
         finally:
             definitions = expressions = specs = binding = derived = fields = None
@@ -138,7 +138,7 @@ class FileGroupPoints:
     def _require_open(self):
         """拒绝失败、完成或关闭后的推进。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed or self._finished:
-            raise ResultClosedError('文件组点已关闭、失败或完成')
+            raise ResultClosedError('The file group points are closed, failed or finished')
 
     def _defer(self, time_ns, error):
         """把可延迟的错误转成事件并停止交付组点。
@@ -183,11 +183,11 @@ class FileGroupPoints:
             time = update.time_ns
             if type(time) is not int:
                 # time_scope为source时目标记录都有时间；选择条件已保证，这里只防御不可能的输入。
-                raise ValueError('组点需要带时间的目标记录')
+                raise ValueError('Group points need target records with a time')
             current, events = self._current, ()
             if current is not None and time < current.time_ns:
                 # 文件内目标帧时间倒退时读取器已先报错；此处同样不能接受。
-                raise ValueError('同帧积分需要非递减实际时间')
+                raise ValueError('Same-frame integration needs times that do not go backwards')
             if current is not None and time > current.time_ns:
                 events, current = (current,), None
             if current is None:
@@ -231,7 +231,7 @@ class FileGroupPoints:
         异常: 已关闭时ResultClosedError。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('文件组点已关闭')
+            raise ResultClosedError('The file group points are closed')
         self._current = None
         return ()
 

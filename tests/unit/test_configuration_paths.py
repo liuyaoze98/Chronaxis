@@ -107,7 +107,7 @@ class ConfigurationPathsTests(unittest.TestCase):
     def test_directory_limit_reports_instead_of_truncating(self):
         """参数: 无。返回: None。异常: 断言失败；超限必须停止而非只取前几项。"""
         with patch('chronaxis.planning.input_paths.MAX_INPUT_FILES', 2):
-            with self.assertRaisesRegex(PlanValidationError, '超过'):
+            with self.assertRaisesRegex(PlanValidationError, 'more than 4096'):
                 expand_input_paths(dict(paths=str(self.root), source_type='can_asc'), self.root, '$.sources[0]')
 
     def test_public_auto_source_directory_and_resolve(self):

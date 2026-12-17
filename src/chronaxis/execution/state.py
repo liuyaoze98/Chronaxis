@@ -39,7 +39,7 @@ class CommittedUpdates:
         """
         DecodedTimeGroup(self.time_ns, self.updates)
         if len({item.name for item in self.updates}) != len(self.updates) or type(self.conflict_count) is not int or self.conflict_count < 0:
-            raise ValueError('提交结果需唯一别名与非负原生冲突数')
+            raise ValueError('A commit result needs unique names and a non-negative conflict count')
 
 
 def _committed_from_validated_fields(time_ns, updates, conflict_count):
@@ -95,10 +95,10 @@ class LatestSignalState:
         """
         # 没有信号仍需固定付费的时间游标；真实原行/范围由上层证明，不伪造占位信号。
         if not isinstance(budget, ResourceBudget) or type(definitions) is not tuple or any(not isinstance(item, SignalDefinition) for item in definitions):
-            raise TypeError('状态需要账本与SignalDefinition tuple')
+            raise TypeError('The state needs a ledger and a SignalDefinition tuple')
         # 周期须在来源初始化后核实；最新值状态不接受尚待DBC的声明。
         if any(item.valid_for_ns is None for item in definitions):
-            raise ValueError('状态需要已确定的有效期；请先读取DBC周期或提供period/valid_for')
+            raise ValueError('The state needs a known expire time; read the DBC cycle time or give period/valid_for')
         require_identifier(session_id, 'state.session_id')
         # 新增费用映射只借用声明中的名称，自己拥有字典槽、只读代理和整数费用。
         # 固定申请覆盖一份持有映射；apply另外申请新副本，不能把新旧同时存在算成一份。
@@ -109,7 +109,7 @@ class LatestSignalState:
             from .run_session import RunSession
             if (not isinstance(declaration_owner, RunSession) or declaration_owner.closed or declaration_owner._closing
                     or declaration_owner._budget is not budget):
-                raise ValueError('共享声明必须由同一账本中仍开放的运行会话持有')
+                raise ValueError('Shared declarations must be held by an open run session in the same ledger')
             borrowed = declaration_owner._plan.bindings.signals
         # 运行树保证先关子state再释放父声明；不接受数字/布尔标志作为共享证明。
         # 只有与父会话完全相同的声明对象才借用；DBC补全或类型变换产生的新对象照付。
@@ -132,7 +132,7 @@ class LatestSignalState:
             _reserve_owned_ram(self, cost, '_fixed_cost')
             # 同一别名不能隐式选首声明；模型本身已校验别名/策略/单位。
             if len({item.name for item in definitions}) != len(definitions):
-                raise ValueError('状态定义别名重复')
+                raise ValueError('Duplicate name in the state definitions')
             self._definitions = MappingProxyType({item.name: item for item in definitions})
             # ENUM物理下标按声明标签的首次出现顺序，连无效观测也必须携带同一域。
             self._labels = MappingProxyType({item.name: tuple(dict.fromkeys(label for _, label in item.choices))
@@ -144,15 +144,15 @@ class LatestSignalState:
             try:
                 self.close()
             except BaseException as cleanup:
-                exc.add_note(f'状态初始化清理附加失败: {type(cleanup).__name__}')
+                exc.add_note(f'Cleaning up state setup also failed: {type(cleanup).__name__}')
                 if not self._closed:
                     try:
                         self.close()
                     except BaseException as retry:
-                        exc.add_note(f'状态初始化清理重试失败: {type(retry).__name__}')
+                        exc.add_note(f'Retrying state setup cleanup failed: {type(retry).__name__}')
                         if not self._closed:
                             exc.state_cleanup_owner = self
-                            exc.add_note('释放恢复后调用state_cleanup_owner.close()')
+                            exc.add_note('After freeing resources, call state_cleanup_owner.close()')
             raise
 
     @property
@@ -224,7 +224,7 @@ class LatestSignalState:
     def _ensure_open(self) -> None:
         """拒绝关闭后访问。参数: 无。返回: None。异常: ResultClosedError。"""
         if self.closed:
-            raise ResultClosedError('最新信号状态已关闭')
+            raise ResultClosedError('The latest signal state is closed')
 
     def get(self, name: str) -> HistorySample | None:
         """返回当前原样规范观测；无更新是None，无效更新不会回退旧值。
@@ -252,11 +252,11 @@ class LatestSignalState:
         """
         self._ensure_open()
         if self._transaction_delta:
-            raise ResultClosedError('最新信号状态尚有未恢复的事务费用，请先关闭state_cleanup_owner')
+            raise ResultClosedError('The latest signal state still holds commit memory; close state_cleanup_owner first')
         if not isinstance(group, DecodedTimeGroup):
-            raise TypeError('状态只能提交完整DecodedTimeGroup')
+            raise TypeError('The state can only commit a complete DecodedTimeGroup')
         if self.last_time_ns is not None and group.time_ns <= self.last_time_ns:
-            raise ValueError('状态完整组必须严格递增，不能重复提交或回退')
+            raise ValueError('State groups must be strictly increasing and cannot repeat or go back')
         # 先付分组引用、费用索引及固定别名副本，再建立临时容器。
         # 额外每条256覆盖本组id→费用索引；不持有跨组/跨运行的记录缓存。
         work = (4096 + len(self.definitions) * 512 + 512 + len(self.definitions) * 128
@@ -280,21 +280,21 @@ class LatestSignalState:
             for sample in group.samples:
                 definition = self.definitions.get(sample.name)
                 if definition is None:
-                    raise ValueError('完整组包含未声明别名')
+                    raise ValueError('A complete group has an undeclared name')
                 # 完整来源/会话/字段保留，CSV额外定位不能用来冒充其他信号。
                 ref = sample.source_ref
                 if (ref.session_id != self.session_id or ref.source_name != definition.source or ref.field != definition.field
                         or sample.value.dtype is not definition.dtype or sample.unit != definition.unit):
-                    raise ValueError('完整组当前绑定/dtype/单位不匹配')
+                    raise ValueError('The bindings, dtype or unit of a complete group do not match')
                 if definition.dtype is SignalDType.ENUM and sample.value.labels != self._labels[sample.name]:
-                    raise ValueError('完整组ENUM标签域与当前声明不匹配')
+                    raise ValueError('The ENUM labels of a complete group do not match the declaration')
                 if definition.capture_code and sample.value.code is None:
                     from ..core.enum_codes import history_code
                     sample = replace(sample, value=replace(sample.value, code=history_code(definition, sample)))
                 # 一个别名绑定单一来源；不同CSV定位不能为重复原seq提供合法平手。
                 identity = (sample.name, sample.sequence)
                 if identity in identities:
-                    raise ValueError('完整组同别名原sequence重复')
+                    raise ValueError('A complete group repeats a sequence for one name')
                 identities.add(identity)
                 candidates.setdefault(sample.name, []).append(sample)
             selected, conflicts = [], 0
@@ -302,7 +302,7 @@ class LatestSignalState:
                 records = candidates[name]
                 same = all(_same_fact(records[0], item) for item in records)
                 if not same and self.definitions[name].same_time_policy == 'error':
-                    raise ValueError(f'同信号同时间冲突：{name}@{group.time_ns}ns')
+                    raise ValueError(f'Same signal, same time, different values: {name}@{group.time_ns}ns')
                 # 按原来源sequence选择，与组内遍历顺序无关；相同事实不记冲突。
                 selected.append(max(records, key=_sequence))
                 conflicts += 0 if same else len(records) - 1
@@ -336,7 +336,7 @@ class LatestSignalState:
             # 工作申请包含所有新增记录；原未变记录由原持有申请覆盖。
             change = retained - self.retained_cost
             if change > work:
-                raise ValueError('状态内部预估不足，拒绝提交')
+                raise ValueError('The state estimate is too small; the commit is refused')
             # 构造映射、累计整数和整帧均可能分配；必须在安装前完成才能保持失败原子性。
             snapshot = _StateSnapshot(MappingProxyType(latest), group.time_ns, self.conflict_count + conflicts,
                                       retained, self.revision + 1, MappingProxyType(costs), prior)
@@ -367,11 +367,11 @@ class LatestSignalState:
         """
         self._ensure_open()
         if self._transaction_delta:
-            raise ResultClosedError('最新信号状态尚有未恢复的事务费用，请先关闭state_cleanup_owner')
+            raise ResultClosedError('The latest signal state still holds commit memory; close state_cleanup_owner first')
         if type(group_count) is not int or group_count <= 0 or any(name not in self.definitions for name in samples):
-            raise ValueError('整批安装需要正的组数和已声明的别名')
+            raise ValueError('Installing a batch needs a positive group count and declared names')
         if self.last_time_ns is not None and time_ns <= self.last_time_ns:
-            raise ValueError('状态完整组必须严格递增，不能重复提交或回退')
+            raise ValueError('State groups must be strictly increasing and cannot repeat or go back')
         latest, costs = dict(self.latest), dict(self._snapshot.costs)
         retained = self.retained_cost
         for name, sample in samples.items():
@@ -421,10 +421,10 @@ class LatestSignalState:
                 # 后者不增加实际数据，所需余量正是本事务先前释放的量。
                 self._change_budget(-delta)
             except BaseException as cleanup:
-                primary.add_note(f'状态事务恢复第{attempt + 1}次附加失败: {type(cleanup).__name__}')
+                primary.add_note(f'State commit recovery attempt {attempt + 1} also failed: {type(cleanup).__name__}')
         if self._transaction_delta:
             primary.state_cleanup_owner = self
-            primary.add_note('费用恢复后调用state_cleanup_owner.close()')
+            primary.add_note('After freeing memory, call state_cleanup_owner.close()')
 
     def close(self) -> None:
         """丢弃自有声明与最新记录，抵销账本，不删除历史或修改返回对象。

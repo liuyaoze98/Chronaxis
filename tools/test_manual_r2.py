@@ -35,7 +35,7 @@ class ManualR2(unittest.TestCase):
         self.assertEqual(len(AnalysisPlan.from_dict(raw, base_dir=EXAMPLES / 'grouped').signals), 2)
         multi = copy.deepcopy(raw)
         multi['sources'].append(csv_source)
-        with self.assertRaisesRegex(ValueError, '请指定source'):
+        with self.assertRaisesRegex(ValueError, 'set source'):
             AnalysisPlan.from_dict(multi, base_dir=EXAMPLES / 'grouped')
         multi['signals'][0]['source'] = 'bus'
         self.assertEqual(len(AnalysisPlan.from_dict(multi, base_dir=EXAMPLES / 'grouped').signals), 2)
@@ -64,17 +64,17 @@ class ManualR2(unittest.TestCase):
 
     def test_join_shuffled_event_rows(self):
         """故意逆序可读行，均值和所属区间仍在同一行；保留原纳秒真值对照。"""
-        actual = {float(r['cycle_mean（1）']): (int(r['开始时间（s）'])*10**9,
-                                               int(r['结束时间（s）'])*10**9)
-                  for r in reversed(rows('start-end-yaml', '事件结果.csv'))}
+        actual = {float(r['cycle_mean (1)']): (int(r['Start (s)'])*10**9,
+                                               int(r['End (s)'])*10**9)
+                  for r in reversed(rows('start-end-yaml', 'event_results.csv'))}
         self.assertEqual(actual, {10: (0, 2_000_000_000), 52: (4_000_000_000, 9_000_000_000),
                                   110: (11_000_000_000, 14_000_000_000)})
 
     def test_direction_contributions(self):
         """三消息各评估两项；方向0不贡献，端点消息不参加求值。"""
-        actual = {(r['计算项'], int(r['原记录序号'])): (r['说明'], r['贡献值'])
-                  for r in rows('message-directions-yaml', '贡献明细.csv')}
-        expected = {(name, i): ('已计入', '400.0') if i == selected else ('不满足条件，已跳过', '')
+        actual = {(r['Calculation'], int(r['Record no.'])): (r['Note'], r['Contribution'])
+                  for r in rows('message-directions-yaml', 'contributions.csv')}
+        expected = {(name, i): ('counted', '400.0') if i == selected else ('condition not met, skipped', '')
                     for name, selected in [('positive_energy', 0), ('negative_energy', 1)] for i in range(3)}
         self.assertEqual(actual, expected)
 

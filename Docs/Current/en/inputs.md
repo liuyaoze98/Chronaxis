@@ -4,7 +4,7 @@
 
 Root-level `sources` is a list describing where records come from and how to interpret their original times. With one source, omit its name and `signals[].source`. BLF/ASC are detected by extension. After choosing log paths and DBC, configure [signal bindings](signals.md). [dataset](dataset.md) defines analysis identity and the requested range.
 
-For ASC/BLF sources, optional `file_merge` controls record ordering: `auto` (default) decides from the file headers when the run starts; `concatenate` consumes files in declared order; `time_order` validates each file and stably merges a verified shared timeline. It rejects null and is unsupported for CSV/memory. Set `execution.process_count` independently. See [continuous-file multiprocessing](continuous-files.md).
+For ASC/BLF sources, optional `file_merge` decides how the files are joined in time: `merge_by_time` (default) sorts frames by recorded time; `strict_validation` reads files in declared order and stops when time goes back; `move_to_follow` moves each later file after the previous one. It rejects null and is unsupported for CSV/memory. Set `execution.process_count` independently. See [continuous-file multiprocessing](continuous-files.md).
 
 A reader opens the source and interprets its records. `source_type` selects the format: CSV physical-value text is parsed into values; CAN bytes are decoded through a DBC. Signals then name, optionally convert, and validate those values. “Original value” therefore depends on the stage: in a signal declaration it has already been parsed/decoded and is not necessarily the file's original text or bytes.
 
@@ -46,11 +46,11 @@ Paths below are relative to `sources[]`. Thus `sources[].paths` means the `paths
 |---|---|---|---|
 | `name` | Optional string | `source_1`, `source_2`, etc. | Unique plan name. A signal can omit its source only when there is a unique usable source; otherwise choose explicitly. |
 | `source_type` | Optional string | `asc_or_blf` | Detect ASC/BLF by extension, including mixed input. `can_asc` and `can_blf` restrict the format. CSV requires `signal_csv` or `raw_can_csv`; memory requires `memory`. |
-| `file_merge` | Optional string | `auto` | Order files within one ASC/BLF source. `auto` decides from the file headers when the run starts: files that do not overlap are joined in `paths` order, BLF overlaps of at most 1 second and ASC files with comparable times are merged by time, and larger BLF overlaps stop with an error. `concatenate` consumes files in `paths` order; `time_order` stably merges a shared timeline after checking required records within each file. Rejects null; CSV/memory do not support this field. Worker count is set independently by `execution.process_count`. See [continuous-file multiprocessing](continuous-files.md). |
+| `file_merge` | Optional string | `merge_by_time` | How the files of one ASC/BLF source are joined in time. `merge_by_time`: all frames are sorted by recorded time, file times are not changed, and required records within each file must be ordered; `strict_validation`: files are read one after another in `paths` order and a file starting before the previous one ends stops the run; `move_to_follow`: each later file moves as a whole so that its first frame comes 1 microsecond after the previous file's last frame. Left out, it works as `merge_by_time` with details: one file, or file times that cannot be compared (an ASC file without a date, BLF mixed with ASC), are read in order; several sources, inside a batch job, or `reader.decode_scope: all` stop with an error suggesting `strict_validation` or `move_to_follow`. The old values `concatenate`, `time_order` and `auto` stop with an error giving the new name. Rejects null; CSV/memory do not support this field. Worker count is set independently by `execution.process_count`. Timeline diagrams and the full description are in [Choose the file ordering](continuous-files.md#file-merge). |
 | `time` | Optional object; CSV still needs a time unit | Relative; CAN/memory unit s | Groups time type, unit, shared origin, and offset. Source origins are independent by default, not implicitly synchronized. |
 | `metadata` | Optional object | `{}` | Source notes, such as acquisition-device model. Keys follow your project conventions and do not execute as extra reader options. |
 | `path` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, or wildcard with the same selection rules as `paths`. Prefer consistent `paths`; not used for memory. |
-| `paths` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, wildcard, or explicit list that expands to 1–4096 files. Files discovered within each directory or wildcard entry use natural order; explicit list entries preserve order without a later global reorder. Default ASC/BLF, explicit `can_asc`, and `raw_can_csv` also accept `{path: FILE, offset: 2s}` entries; default ASC/BLF and `can_asc` entries can also carry `start` (see [Per-file start time](#file-start)). `signal_csv` and explicit `can_blf` accept neither per-file offsets nor `start`. Files are concatenated by default; overlapping ASC/BLF files may explicitly select `file_merge: time_order`, described above. |
+| `paths` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, wildcard, or explicit list that expands to 1–4096 files. Files discovered within each directory or wildcard entry use natural order; explicit list entries preserve order without a later global reorder. Default ASC/BLF, explicit `can_asc`, and `raw_can_csv` also accept `{path: FILE, offset: 2s}` entries; default ASC/BLF and `can_asc` entries can also carry `start` (see [Per-file start time](#file-start)). `signal_csv` and explicit `can_blf` accept neither per-file offsets nor `start`. How several files are joined in time is set by `file_merge` above; by default they are sorted by recorded time (`merge_by_time`). |
 
 `load_analysis_plan` resolves paths from the declaring configuration file. `AnalysisPlan.from_dict` uses `base_dir`, or the current directory when omitted.
 
@@ -154,7 +154,7 @@ Fields are in `sources[]` and apply to BLF, ASC, and raw-message CSV. `signal_cs
 
 | Field | Type and requirement | Default | Meaning |
 |---|---|---|---|
-| `dbc_by_channel` | Required object | None | Maps decimal channel strings without leading zeros to DBC paths. Identify the input channel from the log display or acquisition-device configuration; configuration channel numbers start at 1. For the first channel, write `{"1":"network.dbc"}`; the program handles internal numbering. Each source currently uses one channel and its DBC. |
+| `dbc_by_channel` | Object, required when decoding signals | None | Maps decimal channel strings without leading zeros to DBC paths. Identify the input channel from the log display or acquisition-device configuration; configuration channel numbers start at 1. For the first channel, write `{"1":"network.dbc"}`; the program handles internal numbering. Each source currently uses one channel and its DBC. It may be omitted when you only export original frames and decode no signals (for example only `outputs.can_frames`); then no signal, message calculation or frame resampling may use this source, otherwise an error is reported at `$.sources[i].dbc_by_channel`. For converting log files only, use [converting log files](frame-convert.md). |
 | `reader` | Object; required for raw CSV, otherwise optional | Format defaults | Reader options. Common `decode_policy` defaults to `strict`. See [text input](text-inputs.md) for layouts; not every format accepts every reader field. |
 | `reader.input_check` | Optional string | `"auto"` | `auto` checks timestamps according to dependencies; `full` requires whole-source time order. Applies to all four CAN source types. Ordinary ASC checks needed channels/IDs while collecting earliest/latest source time during the same read. |
 
@@ -172,7 +172,7 @@ When `source_type` is omitted or is `asc_or_blf`, the expanded file list and per
 | Mixed ASC/BLF | Decode required messages | Rejected; omit the field | Rejected; omit the field |
 | Pure BLF with per-file offsets | Decode required messages | Rejected; omit the field | Rejected; omit the field |
 
-Decoding only required messages is a behavior, not permission to write `requested` on every route. File multiprocessing or `time_order` for one CAN source also requires this behavior; text routes must still omit the field. Do not add it to enable multiprocessing. The Schema checks structure; plan loading checks these restrictions based on actual file paths. Per-file `offsets` are distinct from the whole-source `time.offset`.
+Decoding only required messages is a behavior, not permission to write `requested` on every route. File multiprocessing or sorting by time (`merge_by_time`) for one CAN source also requires this behavior; text routes must still omit the field. Do not add it to enable multiprocessing. The Schema checks structure; plan loading checks these restrictions based on actual file paths. Per-file `offsets` are distinct from the whole-source `time.offset`.
 
 
 | Field relative to `sources[]` | Type and requirement | Default | Meaning |
@@ -214,7 +214,7 @@ These policies apply to selected data frames. Use strict for full-length records
 
 The decoding-failure rows specifically mean cantools DecodeError. In serial pure-BLF decoding with a unique DBC definition for the ID, other ordinary Exceptions from the decoding function also produce invalid values for that message. Duplicate-ID definitions and file-parallel decoding only handle DecodeError this way; other exceptions propagate. Length checks, malformed text, invalid input time, and I/O errors are not bypassed. Partial does not ignore every error or fill missing short-frame fields with zero.
 
-`reader.decode_scope: all` broadens attempted decoding; it does not mean every frame passes DBC checks. This option is available in the serial pure-BLF entry point. File multiprocessing and `time_order` require `requested`. Under `all`, frame categories are handled as follows:
+`reader.decode_scope: all` broadens attempted decoding; it does not mean every frame passes DBC checks. This option is available in the serial pure-BLF entry point. File multiprocessing and sorting by time (`merge_by_time`) require `requested`. Under `all`, frame categories are handled as follows:
 
 | Frame category | Ordinary signal decoding | DBC payload-length check | Decoding failure |
 |---|---|---|---|
@@ -345,7 +345,7 @@ execution:                 # Memory input reads in the current process
   process_count: 1         # Memory plans require this limit
 ```
 
-From the configuration directory run `python -m chronaxis run input-memory-minimal.yaml --output memory-result`. Use the completion manifest to find the session results: `energy（J）` is 6 and `energy：状态` is `完整` (complete). To add a Boolean signal later, use native true/false values; integer 0/1 inputs instead require `dtype: bool` and `choices: [[0, false], [1, true]]` on that signal before referring to it in a condition.
+From the configuration directory run `python -m chronaxis run input-memory-minimal.yaml --output memory-result`. Use the completion manifest to find the session results: `energy (J)` is 6 and `energy status` is `complete`. To add a Boolean signal later, use native true/false values; integer 0/1 inputs instead require `dtype: bool` and `choices: [[0, false], [1, true]]` on that signal before referring to it in a condition.
 
 | Field relative to `sources[]` | Type and requirement | Meaning |
 |---|---|---|

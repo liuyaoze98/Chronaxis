@@ -79,7 +79,7 @@ class RecordConditionalIntegralTermsTests(unittest.TestCase):
             new = compute(series, spec, valid_until_ns=(None,None), condition_valid_until_ns=(None,None))
             self.assertEqual(tuple(old.areas), tuple(new.areas))
             self.assertEqual(old.facts, new.facts)
-            with self.assertRaisesRegex(ValueError, '合成边界'):
+            with self.assertRaisesRegex(ValueError, 'made-up boundaries'):
                 compute(replace(series, actual_value_updates=(False,True)), spec, step_ns=100)
             with self.assertRaises(TypeError):
                 compute(series, spec, valid_until_ns=(None,))

@@ -48,8 +48,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "timing",
       "entity_id": "timing",
@@ -57,28 +57,28 @@
     }
   },
   "result_messages": [
-    "request_edge：已找到满足要求的事件（1个）",
-    "response_edge：已找到满足要求的事件（1个）",
-    "hot：已找到满足要求的事件（1个）",
-    "change：已找到满足要求的事件（2个）；其他观测中存在条件未知，不据此否定已输出区间的计算状态"
+    "request_edge: events found (1)",
+    "response_edge: events found (1)",
+    "hot: events found (1)",
+    "change: events found (2); the condition was unknown elsewhere in the data, which does not change the status of the events written"
   ],
   "files": [
     {
-      "path": "事件结果.csv",
-      "bytes": 256,
-      "sha256": "d932c62a17b85d9c47d5fbd3597260ac9a80fe6a6d1b8d0d47e8bec92b356fa3",
+      "path": "event_results.csv",
+      "bytes": 194,
+      "sha256": "0b62fac7459794d1001976b671363b39d3d8b48a7673f11aa12da077017f423e",
       "rows": 5
     },
     {
-      "path": "会话结果.csv",
-      "bytes": 81,
-      "sha256": "96e29c36142b1eae75aba6d0add43b5834ffd8c7c74a5b2c99017b5a956c5924",
+      "path": "pair_results.csv",
+      "bytes": 119,
+      "sha256": "a010f46962d1832581622eb731fc31e113f5680ad7bdbc708eecaf2ad987a7f0",
       "rows": 1
     },
     {
-      "path": "配对结果.csv",
-      "bytes": 131,
-      "sha256": "fcd5ae5be185ebecdf2d110cc2164f4de79938b52ccbe31e220a4f4187ad7c5b",
+      "path": "session_results.csv",
+      "bytes": 74,
+      "sha256": "b4397b12528acd519170a1a45e48e76944acec99a0a5b56ba7cbc6cecc6d96ab",
       "rows": 1
     }
   ]

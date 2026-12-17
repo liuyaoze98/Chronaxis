@@ -26,8 +26,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "cycles",
       "entity_id": "cycles",
@@ -35,19 +35,19 @@
     }
   },
   "result_messages": [
-    "cycle：已找到满足要求的事件（3个）"
+    "cycle: events found (3)"
   ],
   "files": [
     {
-      "path": "事件结果.csv",
-      "bytes": 313,
-      "sha256": "e3a9ba6bef0efe688f84bd666dec1f468edec7d3fc46496d3c9c07cc1a054d3c",
+      "path": "event_results.csv",
+      "bytes": 259,
+      "sha256": "841359b55989af995343f8b94ae30064f12740691c56f91d669e8d16dbdbf803",
       "rows": 3
     },
     {
-      "path": "窗口结果.csv",
-      "bytes": 192,
-      "sha256": "3d390f5e426018314c96978d13d35199fd5315d0349c37c77628ecb3d3ce767f",
+      "path": "window_results.csv",
+      "bytes": 160,
+      "sha256": "b59d5b6a6ea3f42acab1ced0b0fa70ce11228f8cdd3689b05571bdf89fca5009",
       "rows": 3
     }
   ]

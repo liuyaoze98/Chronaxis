@@ -61,7 +61,7 @@ class DBCCycleTests(unittest.TestCase):
             self.assertEqual(period.call_count,1)
             self.assertEqual([f['cycle_ns'] for f in facts],[100_000_000,100_000_000])
         db.messages.append(Message())
-        with self.assertRaisesRegex(ValueError,'不唯一'):
+        with self.assertRaisesRegex(ValueError,'not unique'):
             _field_metadata(db,(self.field,),cycle_fields=(self.field,))
 
     def test_three_formats_read_same_cycle_without_extra_value_decode(self):
@@ -130,7 +130,7 @@ class DBCCycleTests(unittest.TestCase):
         import cantools
         db=cantools.database.load_file(str(self.dbc))
         wrong=replace(self.field,signal='Wrong')
-        with self.assertRaisesRegex(ValueError,'信号'):_field_metadata(db,(wrong,),cycle_fields=(wrong,))
+        with self.assertRaisesRegex(ValueError,'signal'):_field_metadata(db,(wrong,),cycle_fields=(wrong,))
         other=LegacyCANField(0,'Other',257,False,False)
         with self.assertRaisesRegex(ValueError,'cycle_time'):_field_metadata(db,(other,),cycle_fields=(other,))
 
@@ -173,9 +173,9 @@ class DBCCycleTests(unittest.TestCase):
                 packet=json_value(read.metadata)
                 if bad is None:packet['fields'][0].pop('cycle_ns')
                 else:packet['fields'][0]['cycle_ns']=bad
-                with self.assertRaisesRegex(SourceReadError,'周期'):read._check_ready(packet)
+                with self.assertRaisesRegex(SourceReadError,'period'):read._check_ready(packet)
             packet=json_value(read.metadata);packet['cycle_fields']=[]
-            with self.assertRaisesRegex(SourceReadError,'周期请求'):read._check_ready(packet)
+            with self.assertRaisesRegex(SourceReadError,'period request'):read._check_ready(packet)
         finally:read.close()
         self.assertEqual(self.budget.ram_bytes,0)
 

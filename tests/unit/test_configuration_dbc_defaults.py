@@ -84,7 +84,7 @@ class ConfigurationDBCDefaultsTests(unittest.TestCase):
         """未定义表、浮点码和缩放碰撞均不猜标签或截断数值。"""
         self.raw['signals'][1]['dtype']='enum'
         self.raw['rules']=[]
-        for kwargs,pattern in [({'choices':False},'没有'),({'scale':'0.5'},'浮点'),({'scale':'0'},'重复')]:
+        for kwargs,pattern in [({'choices':False},'no value table'),({'scale':'0.5'},'decimal values'),({'scale':'0'},'Duplicate')]:
             self.write_dbc(**kwargs)
             with self.subTest(kwargs=kwargs),self.assertRaisesRegex(PlanValidationError,pattern):
                 AnalysisPlan.from_dict(self.raw)
@@ -102,7 +102,7 @@ class ConfigurationDBCDefaultsTests(unittest.TestCase):
         """同ID标准/扩展定义单位不同时，不替用户选第一份定义。"""
         self.write_dbc(extra='BO_ 2147483904 Extended: 2 Node\n SG_ Voltage : 0|8@1+ (1,0) [0|255] "A" Node\n')
         self.raw['signals'][0]['dtype']='float64'
-        with self.assertRaisesRegex(PlanValidationError,'unit不同'):AnalysisPlan.from_dict(self.raw)
+        with self.assertRaisesRegex(PlanValidationError,'differ in unit'):AnalysisPlan.from_dict(self.raw)
         self.raw['signals'][0]['field']['is_extended']=False
         self.assertEqual(AnalysisPlan.from_dict(self.raw).signals[0].definition.unit,'V')
 
@@ -114,7 +114,7 @@ class ConfigurationDBCDefaultsTests(unittest.TestCase):
         with patch('cantools.database.load',side_effect=OSError('DBC暂不可读')):
             plan=AnalysisPlan.from_dict(self.raw)
         self.assertEqual([s.definition.dbc_invalid_status for s in plan.signals],['unavailable','unavailable'])
-        self.assertTrue(any(text.startswith('这些信号未能读取DBC取值表，没有做无效码判定：voltage（DBC暂不可读）')
+        self.assertTrue(any(text.startswith('The DBC value tables of these signals could not be read, so invalid codes were not checked: voltage (DBC暂不可读)')
                             for text in validate_analysis_plan(plan).warnings))
 
     def test_resolve_reuses_inference_and_expands_only_when_requested(self):

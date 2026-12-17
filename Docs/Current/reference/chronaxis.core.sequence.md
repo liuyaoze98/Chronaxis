@@ -55,7 +55,7 @@ class SequenceRule
 |`group_id`|str|否|'default'|标识已经划分的分析组；由调用侧提供，例如设备分组名称。默认default；各组独立配对，不从报文ID自动分组。|
 |`record_clock`|bool|否|False|True时delay按所选记录间隔累计，事件坐标仍是实际时间。|
 
-源码：[`src/chronaxis/core/sequence.py:19`](../../../src/chronaxis/core/sequence.py#L19)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/sequence.py:19`](../../../src/chronaxis/core/sequence.py#L19)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SequenceRule-__post_init__"></a>
 ### `SequenceRule.__post_init__`
@@ -83,9 +83,9 @@ TypeError/ValueError/OverflowError表示非法身份、范围或类型。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：需要0 <= min_delay_ns <= max_delay_ns。
+- `ValueError`：`needs 0 <= min_delay_ns <= max_delay_ns`
 
-源码：[`src/chronaxis/core/sequence.py:36`](../../../src/chronaxis/core/sequence.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/sequence.py:36`](../../../src/chronaxis/core/sequence.py#L36)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SequenceRule-check_event"></a>
 ### `SequenceRule.check_event`
@@ -113,9 +113,9 @@ TypeError为类型不符，ValueError为数据集/会话/规则不匹配。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：需要Event及bool角色。- `ValueError`：顺序事件的数据集、会话或规则不匹配。
+- `TypeError`：`needs an Event and a bool role` - `ValueError`：`The dataset, session or rule of a sequence event does not match`
 
-源码：[`src/chronaxis/core/sequence.py:58`](../../../src/chronaxis/core/sequence.py#L58)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/sequence.py:58`](../../../src/chronaxis/core/sequence.py#L58)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SequenceTick"></a>
 ## `SequenceTick`
@@ -138,7 +138,7 @@ class SequenceTick
 |`starts`|tuple[[Event](chronaxis.core.temporal.md#api-Event), ...]|否|()|当前时刻发生的请求Event元组；空元组表示没有请求。|
 |`responses`|tuple[[Event](chronaxis.core.temporal.md#api-Event), ...]|否|()|当前时刻发生的响应Event元组；先收集同一时刻事件，再做配对。|
 
-源码：[`src/chronaxis/core/sequence.py:74`](../../../src/chronaxis/core/sequence.py#L74)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/sequence.py:74`](../../../src/chronaxis/core/sequence.py#L74)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SequenceTick-__post_init__"></a>
 ### `SequenceTick.__post_init__`
@@ -166,9 +166,9 @@ TypeError/ValueError为结构、时间、重复ID或观测矛盾。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：condition需要ConditionTick。- `ValueError`：响应事件缺少已知的点观测证据。- `TypeError`：同一时刻事件需要Event tuple。- `ValueError`：事件确认时间与同一时刻组不同。- `ValueError`：同一角色内事件ID重复。
+- `TypeError`：`condition must be a ConditionTick` - `ValueError`：`A response event has no known point data` - `TypeError`：`Same-time events must be a tuple of Event` - `ValueError`：`The event confirmation time differs from its same-time group` - `ValueError`：`Duplicate event ID within one role`
 
-源码：[`src/chronaxis/core/sequence.py:86`](../../../src/chronaxis/core/sequence.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/sequence.py:86`](../../../src/chronaxis/core/sequence.py#L86)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SequenceResult"></a>
 ## `SequenceResult`
@@ -192,7 +192,7 @@ class SequenceResult
 |`delay_ns`|int &#124; None|是|无|成功时response.confirmed_ns减request.confirmed_ns，单位ns；未匹配时为None，不能当0。|
 |`observation_quality`|QualityFlag|是|无|等待响应期间遇到的全部未知原因；即使最终配对成功，也保留此前缺失或失效的记录。|
 
-源码：[`src/chronaxis/core/sequence.py:109`](../../../src/chronaxis/core/sequence.py#L109)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/sequence.py:109`](../../../src/chronaxis/core/sequence.py#L109)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SequenceResult-__post_init__"></a>
 ### `SequenceResult.__post_init__`
@@ -220,6 +220,6 @@ TypeError/ValueError/OverflowError为身份、时间或状态矛盾。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：结果需要SequenceRule及QualityFlag。- `ValueError`：决定时刻超出请求等待范围。- `ValueError`：匹配时间或延迟与规则不符。- `ValueError`：未知顺序结果状态。- `ValueError`：未匹配结果不能包含响应或延迟。- `ValueError`：no_response需要完整、已知的等待区间。- `ValueError`：indeterminate必须说明缺失观测原因。
+- `TypeError`：`A result needs a SequenceRule and a QualityFlag` - `ValueError`：`The decision time is outside the request wait range` - `ValueError`：`The match time or delay does not fit the rule` - `ValueError`：`Unknown sequence result status` - `ValueError`：`An unmatched result cannot have a response or delay` - `ValueError`：`no_response needs a complete, known wait range` - `ValueError`：`indeterminate needs the reason for the missing data`
 
-源码：[`src/chronaxis/core/sequence.py:126`](../../../src/chronaxis/core/sequence.py#L126)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/sequence.py:126`](../../../src/chronaxis/core/sequence.py#L126)（行号对应 Chronaxis 0.5.0 源码）。

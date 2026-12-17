@@ -29,8 +29,8 @@ PlanValidationError for configuration errors; ValueError for invalid overrides o
 
 ### Execution and resources
 
-Read configuration, DBC and volumes. Workers evaluate individual contributions; the main process accumulates them in order. One worker runs inline; multi-file time_order requires staging. Protect multiprocessing calls with `if __name__ == "__main__":` on Windows. Publish the manifest last.
+Read configuration, DBC and volumes. Workers evaluate individual contributions; the main process accumulates them in order. One worker runs inline; multi-file merge_by_time requires staging. Protect multiprocessing calls with `if __name__ == "__main__":` on Windows. Publish the manifest last.
 
 [High-performance integrator tutorial](../fast-energy.md)
 
-Source: [`src/chronaxis/fast/run.py:68`](../../../../src/chronaxis/fast/run.py#L68) (line number in the Chronaxis 0.4.0 source).
+Source: [`src/chronaxis/fast/run.py:68`](../../../../src/chronaxis/fast/run.py#L68) (line number in the Chronaxis 0.5.0 source).

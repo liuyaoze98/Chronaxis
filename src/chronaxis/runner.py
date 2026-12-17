@@ -38,13 +38,13 @@ class AnalysisRunner:
         # 明确拒绝任意对象和隐藏回退，不能把拼错的后端当成默认NumPy。
         if backend is not None:
             if type(backend) is not str:
-                raise TypeError('AnalysisRunner backend需要auto、reference、numpy或None')
+                raise TypeError('AnalysisRunner backend must be auto, reference, numpy or None')
             if backend not in ('reference', 'numpy', 'auto'):
-                raise ValueError('AnalysisRunner仅支持auto、reference与numpy后端')
+                raise ValueError('AnalysisRunner only supports the auto, reference and numpy backends')
         if extensions is not None:
             from .extensions import ExtensionRegistry
             if type(extensions) is not ExtensionRegistry:
-                raise TypeError('extensions需要宿主建立的ExtensionRegistry')
+                raise TypeError('extensions must be an ExtensionRegistry made by the host')
         self._extensions = extensions
         self._backend = backend
 
@@ -64,12 +64,12 @@ class AnalysisRunner:
             注册对象按身份比较，两个内容相同的注册对象也不能互换；不重新解析配置或复制原输入行。
         """
         if not isinstance(plan, AnalysisPlan) or not isinstance(plan.execution, ExecutionPlan):
-            raise TypeError('AnalysisRunner需要load_analysis_plan或AnalysisPlan.from_dict构建的计划')
+            raise TypeError('AnalysisRunner needs a plan made by load_analysis_plan or AnalysisPlan.from_dict')
         if plan.bindings.extensions is not self._extensions:
-            raise ValueError('AnalysisRunner与AnalysisPlan必须使用同一个宿主注册')
+            raise ValueError('AnalysisRunner and AnalysisPlan must use the same host registry')
         # 来源、绑定及raw_config仍借原对象；后端是本次执行选项，不伪造另一份输入。
         if process_count is not None and (type(process_count) is not int or process_count < 1):
-            raise ValueError('process_count需要大于等于1的整数，不接受bool')
+            raise ValueError('process_count must be an integer of at least 1, not bool')
         # 只复制执行声明，调用者的计划及原始配置保持不变。
         count = plan.execution.process_count if process_count is None else process_count
         backend = plan.execution.backend if self._backend is None else self._backend
@@ -117,14 +117,15 @@ class AnalysisRunner:
         effective = self._effective_plan(plan, process_count)
         validation = validate_analysis_plan(effective)
         if validation.errors or not validation.valid or not validation.execution_ready:
-            raise AnalysisError('计划尚不能执行：' + ('；'.join(validation.errors) or '所需执行路径不可用'))
-        # file_merge: auto与ASC相对时间分卷对齐在静态检查通过后、正式读取前决定，只读文件头（FIX-RIGID-01/B）；计划身份不变。
+            raise AnalysisError('The plan cannot run yet: ' + ('; '.join(validation.errors) or 'the needed execution path is not available'))
+        # file_merge的执行接法、move_to_follow平移与ASC相对时间分卷对齐在静态检查通过后、正式读取前决定（VOLUME-JOIN-01）；
+        # 只读文件开头与结尾；计划身份不变。
         # 选中按时间归并的条件（单来源、非批量工作进程、decode_scope: requested）由选择步骤自己核对。
         from .sources.file_merge_auto import resolve_plan_file_merge
         try:
             effective = resolve_plan_file_merge(effective)
         except ValueError as error:
-            raise AnalysisError('计划尚不能执行：' + str(error)) from error
+            raise AnalysisError('The plan cannot run yet: ' + str(error)) from error
         session = None
         try:
             # 惰性加载保证validate/explain没有实际来源组件的创建或调用。
@@ -141,11 +142,11 @@ class AnalysisRunner:
             if owner is None:
                 owner = session
             if owner is not None:
-                _cleanup_owner(owner, exc, 'runner_cleanup_owner', '公共分析运行')
+                _cleanup_owner(owner, exc, 'runner_cleanup_owner', 'public analysis run')
             # 保留原分析异常与取消类型；其他业务错误通过cause说明最初失败位置。
             if isinstance(exc, (AnalysisError, KeyboardInterrupt, SystemExit)):
                 raise
-            error = AnalysisError('分析运行失败：' + str(exc))
+            error = AnalysisError('Analysis run failed: ' + str(exc))
             recovery = getattr(exc, 'runner_cleanup_owner', None)
             if recovery is not None:
                 error.runner_cleanup_owner = recovery

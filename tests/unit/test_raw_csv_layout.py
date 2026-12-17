@@ -63,7 +63,7 @@ class RawCSVLayoutTests(unittest.TestCase):
                       payload_length=ColumnMapping(column=3),data=ColumnMapping(column=4))
         row = CANCSVLayout(fields,has_header=False).bind_header().map_row(['0','123','1','ff'])
         self.assertEqual(row['frame_id'],'123')
-        with self.assertRaisesRegex(ValueError,'无表头'):
+        with self.assertRaisesRegex(ValueError,'without a header'):
             CANCSVLayout(self.fields(),has_header=False)
         fields['timestamp'] = ColumnMapping(column='3')
         bound = CANCSVLayout(fields).bind_header(['3','ID','长度','数据'])
@@ -161,5 +161,5 @@ class RawCSVLayoutTests(unittest.TestCase):
         bound = CANCSVLayout(self.fields()).bind_header(['时间','ID','长度','数据'])
         entries = list(bound.bindings)
         entries[0] = ('timestamp',ColumnMapping(column=2),0)
-        with self.assertRaisesRegex(ValueError,'矛盾'):
+        with self.assertRaisesRegex(ValueError,'conflicts with'):
             BoundCANCSVLayout(tuple(entries))

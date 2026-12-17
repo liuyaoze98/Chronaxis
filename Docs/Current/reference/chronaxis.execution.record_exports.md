@@ -82,7 +82,7 @@ DirectFrameSource(option, files, file_merge, fallback=None)
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('option', 'files', 'file_merge', 'fallback')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/record_exports.py:36`](../../../src/chronaxis/execution/record_exports.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:36`](../../../src/chronaxis/execution/record_exports.py#L36)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DirectFrameSource-__init__"></a>
 ### `DirectFrameSource.__init__`
@@ -110,7 +110,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/record_exports.py:43`](../../../src/chronaxis/execution/record_exports.py#L43)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:43`](../../../src/chronaxis/execution/record_exports.py#L43)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-direct_frame_source"></a>
 ## `direct_frame_source`
@@ -137,7 +137,7 @@ DirectFrameSource（fallback尚未填写），不适用时为None。
 
 返回类型：[DirectFrameSource](chronaxis.execution.record_exports.md#api-DirectFrameSource) &#124; None。
 
-源码：[`src/chronaxis/execution/record_exports.py:48`](../../../src/chronaxis/execution/record_exports.py#L48)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:48`](../../../src/chronaxis/execution/record_exports.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-split_frame_export"></a>
 ## `split_frame_export`
@@ -163,7 +163,7 @@ None表示原帧导出保持原有路径（或计划没有原帧导出）；否�
 
 原计划校验或需求收集错误；不读任何文件。运行时由RecordSessionCalculations按它把分析与导出分开；explain的静态来源执行声明也按它判断分析部分走哪条读取路径，两处因此看到同一份分析计划。只在分出去不改变分析所见的观测范围时返回分析计划：计划只有一个来源；或去掉导出后没有任何来源需要读取；或被导出的来源去掉导出后仍按整个来源观测时间；或用户显式写了dataset.domain（分析范围不随来源的首末时间变，FIX-EXPORT-03）。其余情况（多个来源、被导出的来源不参与任何计算、又没有写分析范围）保持原有路径：原有路径把被导出来源的首末时间计入了分析范围，分出去会改变其他来源的计算所见的范围。
 
-源码：[`src/chronaxis/execution/record_exports.py:81`](../../../src/chronaxis/execution/record_exports.py#L81)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:81`](../../../src/chronaxis/execution/record_exports.py#L81)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports"></a>
 ## `RecordExports`
@@ -178,7 +178,7 @@ RecordExports(plan, budget, path, cursors, *, direct=None)
 ```
 
 
-源码：[`src/chronaxis/execution/record_exports.py:112`](../../../src/chronaxis/execution/record_exports.py#L112)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:112`](../../../src/chronaxis/execution/record_exports.py#L112)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-__init__"></a>
 ### `RecordExports.__init__`
@@ -207,7 +207,7 @@ owner。
 
 原构造错。
 
-源码：[`src/chronaxis/execution/record_exports.py:118`](../../../src/chronaxis/execution/record_exports.py#L118)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:118`](../../../src/chronaxis/execution/record_exports.py#L118)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-_require_clock"></a>
 ### `RecordExports._require_clock`
@@ -233,7 +233,7 @@ None。
 
 缺同步依据。
 
-源码：[`src/chronaxis/execution/record_exports.py:156`](../../../src/chronaxis/execution/record_exports.py#L156)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:166`](../../../src/chronaxis/execution/record_exports.py#L166)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-_export"></a>
 ### `RecordExports._export`
@@ -241,7 +241,7 @@ None。
 借同次封口原帧写一份所需输出。
 
 ```python
-RecordExports._export(actual, segment_id=None, include_end: bool=False, *, cursor=None, index=None)
+RecordExports._export(actual, segment_id=None, include_end: bool=False, *, cursor=None, index=None, name: 'str | None'=None)
 ```
 
 #### 参数
@@ -253,6 +253,7 @@ RecordExports._export(actual, segment_id=None, include_end: bool=False, *, curso
 |`include_end`|bool|否|False|位置或关键字。include_end为是否包含范围终点的原帧|
 |`cursor`|RecordSourceCursor &#124; None|否|None|仅关键字。保留了原帧并已读完的来源游标；None时取本次分析的来源游标中被导出的那一个。|
 |`index`|int &#124; None|否|None|仅关键字。导出索引里已经预留的序号，写出的目录用这个序号；None时取下一个序号。|
+|`name`|str &#124; None|否|None|仅关键字。name (str &#124; None)为这份导出的文件名（已填好{window}与{n}），None时用写出规格里的名字。|
 
 #### 返回说明
 
@@ -262,7 +263,7 @@ None。
 
 原消费/发布错。
 
-源码：[`src/chronaxis/execution/record_exports.py:186`](../../../src/chronaxis/execution/record_exports.py#L186)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:196`](../../../src/chronaxis/execution/record_exports.py#L196)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-_defer"></a>
 ### `RecordExports._defer`
@@ -270,7 +271,7 @@ None。
 直接导出：记下一份导出的范围并预留它的序号，留到seal()一趟写出。
 
 ```python
-RecordExports._defer(actual, segment_id)
+RecordExports._defer(actual, segment_id, name: 'str | None'=None)
 ```
 
 #### 参数
@@ -279,6 +280,7 @@ RecordExports._defer(actual, segment_id)
 |---|---|---|---|---|
 |`actual`|[Interval](chronaxis.core.models.md#api-Interval) &#124; None|是|无|位置或关键字。片段的实际范围；整会话导出为None，它的范围要等读完才确定。|
 |`segment_id`|str &#124; None|是|无|位置或关键字。这份导出所属的父片段ID；整会话导出为None。|
+|`name`|str &#124; None|否|None|位置或关键字。name (str &#124; None)为这份导出的文件名（已填好{window}与{n}），None时用写出规格里的名字。|
 
 #### 返回说明
 
@@ -288,7 +290,7 @@ None。
 
 预算错误或导出索引已不能新增。
 
-源码：[`src/chronaxis/execution/record_exports.py:232`](../../../src/chronaxis/execution/record_exports.py#L232)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:248`](../../../src/chronaxis/execution/record_exports.py#L248)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-_write_pending"></a>
 ### `RecordExports._write_pending`
@@ -314,7 +316,7 @@ None。
 
 读写、时间规则、预算错误原样传播；失败时直接导出已删除它写出的目录。
 
-源码：[`src/chronaxis/execution/record_exports.py:245`](../../../src/chronaxis/execution/record_exports.py#L245)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:262`](../../../src/chronaxis/execution/record_exports.py#L262)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-_fall_back"></a>
 ### `RecordExports._fall_back`
@@ -340,7 +342,7 @@ None。
 
 原读取、导出错误；游标留在_fallback，由close()关闭。重读只为取得原帧：不解码信号，不影响已经完成的分析结果。
 
-源码：[`src/chronaxis/execution/record_exports.py:289`](../../../src/chronaxis/execution/record_exports.py#L289)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:312`](../../../src/chronaxis/execution/record_exports.py#L312)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-_session_range"></a>
 ### `RecordExports._session_range`
@@ -367,7 +369,7 @@ RecordExports._session_range(cursor)
 
 与session()的规则相同。未限定分析范围时，原有路径的分析范围是各来源观测首末的并集，必然包住本来源的首末，实际范围就是本来源的首末；这里的计划可能没有把本来源计入（分析读取不再为导出观测它），所以直接取首末。
 
-源码：[`src/chronaxis/execution/record_exports.py:309`](../../../src/chronaxis/execution/record_exports.py#L309)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:332`](../../../src/chronaxis/execution/record_exports.py#L332)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-session"></a>
 ### `RecordExports.session`
@@ -393,7 +395,7 @@ None。
 
 原导出错。
 
-源码：[`src/chronaxis/execution/record_exports.py:326`](../../../src/chronaxis/execution/record_exports.py#L326)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:349`](../../../src/chronaxis/execution/record_exports.py#L349)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-segment"></a>
 ### `RecordExports.segment`
@@ -418,7 +420,7 @@ None。
 
 原导出错。
 
-源码：[`src/chronaxis/execution/record_exports.py:343`](../../../src/chronaxis/execution/record_exports.py#L343)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:366`](../../../src/chronaxis/execution/record_exports.py#L366)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-seal"></a>
 ### `RecordExports.seal`
@@ -444,7 +446,7 @@ None。
 
 原导出/封口错。
 
-源码：[`src/chronaxis/execution/record_exports.py:352`](../../../src/chronaxis/execution/record_exports.py#L352)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:379`](../../../src/chronaxis/execution/record_exports.py#L379)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-take_exports"></a>
 ### `RecordExports.take_exports`
@@ -469,7 +471,7 @@ None。
 
 状态错。
 
-源码：[`src/chronaxis/execution/record_exports.py:358`](../../../src/chronaxis/execution/record_exports.py#L358)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:385`](../../../src/chronaxis/execution/record_exports.py#L385)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-closed"></a>
 ### `RecordExports.closed`
@@ -497,7 +499,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_exports.py:369`](../../../src/chronaxis/execution/record_exports.py#L369)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:396`](../../../src/chronaxis/execution/record_exports.py#L396)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordExports-close"></a>
 ### `RecordExports.close`
@@ -523,4 +525,4 @@ None。
 
 原关闭错。
 
-源码：[`src/chronaxis/execution/record_exports.py:373`](../../../src/chronaxis/execution/record_exports.py#L373)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_exports.py:400`](../../../src/chronaxis/execution/record_exports.py#L400)（行号对应 Chronaxis 0.5.0 源码）。

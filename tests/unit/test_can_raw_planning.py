@@ -36,7 +36,7 @@ def raw_config():
     参数: 无。返回: 独立原生JSON字典。异常: 无I/O或产品执行副作用。
     """
     config = can_planning.can_config()
-    config['outputs'] = dict(tables='jsonl', manifest='json', can_frames=dict(source='bus', format='asc'))
+    config['outputs'] = dict(tables='jsonl', manifest='json', can_frames=dict(source='bus', format='asc', name='frames'))
     return config
 
 
@@ -174,7 +174,7 @@ class CANRawPlanningTests(unittest.TestCase):
         configs = [unknown]
         for kind in ('memory', 'signal_csv'):
             config = table_config(kind)
-            config['outputs'] = {'can_frames': {'source': 'bus', 'format': 'blf'}}
+            config['outputs'] = {'can_frames': {'source': 'bus', 'format': 'blf', 'name': 'frames'}}
             configs.append(config)
         for config in configs:
             self.assertTrue(self.validator.is_valid(current_fixture(config)))
@@ -205,8 +205,8 @@ class CANRawPlanningTests(unittest.TestCase):
         # csv自FIX-CSV-01起是合法的导出格式；这里核对的是不认识的格式与非文本值仍被拒绝。
         for format in ('mf4', True, None):
             with self.assertRaises((TypeError, ValueError)):
-                FrameExportSpec(format)
-        self.assertEqual(FrameExportSpec('csv').format, 'csv')
+                FrameExportSpec(format, name='frames')
+        self.assertEqual(FrameExportSpec('csv', name='frames').format, 'csv')
 
     def test_omitted_null_and_formats_preserve_binding_identity(self):
         """省略/null均关闭报文导出；CSV与JSONL只改变表格式，不能改变信号绑定。"""

@@ -81,12 +81,12 @@ def run_examples(output):
         row, = tables[0]
         if name == 'conditional-energy':
             # 先乘J到kWh的换算系数与最后做除法，可相差一个binary64末位。
-            assert abs(float(row['energy_kwh（kWh）'])-expected) <= ulp(expected)
-            assert row['energy_kwh：状态'] == '完整'
-            assert row['开始时间（s）'] == '61' and row['结束时间（s）'] == '122'
+            assert abs(float(row['energy_kwh (kWh)'])-expected) <= ulp(expected)
+            assert row['energy_kwh status'] == 'complete'
+            assert row['Start (s)'] == '61' and row['End (s)'] == '122'
             assert 'parent_id' not in row and 'event_id' not in row
         else:
-            assert float(row['energy（J）']) == expected and row['energy：状态'] == '完整'
+            assert float(row['energy (J)']) == expected and row['energy status'] == 'complete'
     # ASC、BLF、批量子计划与两种连续归并均沿同一条贡献公式。
     fast = (('analysis.yaml', 800.), ('analysis-blf.yaml', 800.), ('batch-analysis.yaml', 800.),
             ('session.yaml', 1200.), ('session-time-order.yaml', 1200.))
@@ -100,9 +100,9 @@ def run_examples(output):
         command(['-m', 'chronaxis', 'fast', 'run', plan, '--output', destination], output, name)
         manifest, tables = published(destination)
         row, = tables[0]
-        assert set(row) == {'计算项', '结果', '单位', '状态', '说明'}
-        assert row['计算项'] == 'energy' and float(row['结果']) == expected
-        assert row['单位'] == 'J' and row['状态'] == '完整' and row['说明'] == ''
+        assert set(row) == {'Calculation', 'Result', 'Unit', 'Status', 'Note'}
+        assert row['Calculation'] == 'energy' and float(row['Result']) == expected
+        assert row['Unit'] == 'J' and row['Status'] == 'complete' and row['Note'] == ''
         counts, = manifest['execution']['calculation_counts']
         assert counts['targets'] == counts['valid'] == counts['selected'] == int(expected/400)
     return len(cases)+len(fast)

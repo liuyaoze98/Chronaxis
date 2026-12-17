@@ -57,37 +57,37 @@ def condition_ticks_reference(times, before, continuous, point, actual_updates,
     # 明确固定tuple协议，不能从任意迭代器隐式收集全量来源。
     columns = (before, continuous, point, actual_updates, invalid_updates, observation_ends, terminals)
     if type(times) is not tuple or any(type(column) is not tuple for column in columns):
-        raise TypeError('参考条件证据需要时间、三视图及四标志tuple')
+        raise TypeError('Reference condition evidence needs times, three views and four flag tuples')
     # 行数必须已经对齐，禁止zip静默截断或广播修补错位证据。
     size = len(times)
     if any(len(column) != size for column in columns):
-        raise ValueError('条件证据各输入长度必须相同')
+        raise ValueError('Condition evidence inputs must have the same length')
     # 时间不接受bool/NumPy标量；直接比较避免极值差分或t-1溢出。
     previous = None
     for time in times:
         if type(time) is not int:
-            raise TypeError('参考条件证据时间需要原生int纳秒')
+            raise TypeError('Reference condition evidence times must be int nanoseconds')
         require_int64_ns(time)
         if previous is not None and time <= previous:
-            raise ValueError('条件证据时间必须严格递增')
+            raise ValueError('Condition evidence times must be strictly increasing')
         previous = time
     # 四种标志不能用整数或字符串真假代替真实证据。
     for column in (actual_updates, invalid_updates, observation_ends, terminals):
         if any(type(value) is not bool for value in column):
-            raise TypeError('参考条件证据标志需要原生bool')
+            raise TypeError('Reference condition evidence flags must be bool')
     # 任一前置terminal都会违反唯一末组契约；普通批次允许完全没有terminal。
     if any(terminals[index] for index in range(max(0, size - 1))):
-        raise ValueError('terminal只能唯一出现在输入末项')
+        raise ValueError('terminal can appear only once, at the last input')
     if any(invalid and not actual for invalid, actual in zip(invalid_updates, actual_updates)):
-        raise ValueError('真实无效更新必须同时有actual_update')
+        raise ValueError('A real invalid update must also have actual_update')
     # Evaluation自身不验证字段，先核对真实标量/诊断协议与BOOL声明再解释值。
     for column in (before, continuous, point):
         for result in column:
             if (not isinstance(result, Evaluation) or not isinstance(result.value, ScalarValue)
                     or not isinstance(result.dependency_quality, Q)):
-                raise TypeError('参考三视图需要typed Evaluation/ScalarValue/QualityFlag')
+                raise TypeError('Reference views need typed Evaluation, ScalarValue and QualityFlag')
             if result.value.dtype is not D.BOOL:
-                raise TypeError('条件证据三视图必须为BOOL，数值不能隐式转bool')
+                raise TypeError('Condition evidence views must be BOOL; numbers are not turned into bool')
     # 参考逐点只使用当前三个结果；不调用数组实现或重新查询历史。
     ticks = []
     for index, time in enumerate(times):
@@ -138,29 +138,29 @@ def condition_ticks_numpy(times, before, continuous, point, actual_updates,
     from .numeric_numpy import NumericArray
     # 轴的物理布局明确，不用asarray/astype隐式转换任意输入。
     if type(times) is not np.ndarray or times.ndim != 1 or times.dtype != np.dtype('int64'):
-        raise TypeError('数组条件证据时间需要一维精确int64 ndarray')
+        raise TypeError('Array condition evidence times must be a 1-D int64 ndarray')
     # 比较相邻坐标而非np.diff，INT64_MIN到INT64_MAX的合法递增不会回绕。
     if np.any(times[1:] <= times[:-1]):
-        raise ValueError('条件证据时间必须严格递增')
+        raise ValueError('Condition evidence times must be strictly increasing')
     # 四标志是同形状bool列；禁止广播或对象数组真值进入因果运算。
     for column in (actual_updates, invalid_updates, observation_ends, terminals):
         if type(column) is not np.ndarray or column.ndim != 1 or column.dtype != np.dtype('bool'):
-            raise TypeError('数组条件证据标志需要一维精确bool ndarray')
+            raise TypeError('Array condition evidence flags must be a 1-D bool ndarray')
         if column.shape != times.shape:
-            raise ValueError('条件证据标志与时间shape必须相同')
+            raise ValueError('Condition evidence flags and times must have the same shape')
     # 终点只能是当前输入末项，真实无效标志必须有同时刻实际更新。
     if np.any(terminals[:-1]):
-        raise ValueError('terminal只能唯一出现在输入末项')
+        raise ValueError('terminal can appear only once, at the last input')
     if np.any(invalid_updates & ~actual_updates):
-        raise ValueError('真实无效更新必须同时有actual_update')
+        raise ValueError('A real invalid update must also have actual_update')
     # 三个静态视图复用已校验模型，仅检查本次BOOL和同轴布局；不复制或重新求值。
     for result in (before, continuous, point):
         if not isinstance(result, ArrayEvaluation) or not isinstance(result.value, NumericArray):
-            raise TypeError('数组三视图需要typed ArrayEvaluation/NumericArray')
+            raise TypeError('Array views need typed ArrayEvaluation and NumericArray')
         if result.value.dtype is not D.BOOL:
-            raise TypeError('条件证据三视图必须为BOOL，数值不能隐式转bool')
+            raise TypeError('Condition evidence views must be BOOL; numbers are not turned into bool')
         if result.value.values.shape != times.shape or result.dependency_quality.shape != times.shape:
-            raise ValueError('条件证据三视图与时间shape必须相同')
+            raise ValueError('Condition evidence views and times must have the same shape')
     # 因果来自实际invalid、更新前known或点结果新增质量位，整列掩码独立于参考。
     causal = (invalid_updates | before.value.valid
               | ((point.value.quality & ~before.value.quality) != 0))

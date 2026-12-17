@@ -68,11 +68,11 @@ class InputRequirements:
         异常: TypeError 为非原生文本；ValueError 为未知来源。
         """
         if type(name) is not str:
-            raise TypeError('需求来源名称必须为原生str')
+            raise TypeError('the source name of a need must be a str')
         for source in self.sources:
             if source.source == name:
                 return source
-        raise ValueError('未知需求来源：' + name)
+        raise ValueError('Unknown source of a need: ' + name)
 
 
 def supports_unbounded_message_summary(plan) -> bool:
@@ -108,7 +108,7 @@ def collect_input_requirements(plan) -> InputRequirements:
     from .plan import AnalysisPlan
 
     if not isinstance(plan, AnalysisPlan):
-        raise TypeError('输入需求需要AnalysisPlan')
+        raise TypeError('input needs require an AnalysisPlan')
     definitions = tuple(item.definition for item in plan.signals)
     names = {item.name for item in definitions}
     virtual = {t.name for t in plan.transforms}
@@ -126,9 +126,9 @@ def collect_input_requirements(plan) -> InputRequirements:
         """
         dependencies = expression.dependencies
         if type(dependencies) is not tuple or any(type(name) is not str for name in dependencies):
-            raise TypeError('表达式依赖必须为原生str tuple')
+            raise TypeError('expression inputs must be a tuple of str')
         if not set(dependencies) <= (names if destination is messages else names|virtual):
-            raise ValueError('表达式依赖包含未声明信号')
+            raise ValueError('an expression uses an undeclared signal')
         destination.update(dependencies)
 
     def add_rule(rule_id):
@@ -138,7 +138,7 @@ def collect_input_requirements(plan) -> InputRequirements:
         异常: ValueError 为未知规则；条件依赖错误沿 add 原样传播。
         """
         if rule_id not in rules:
-            raise ValueError('输入需求引用未知规则：' + str(rule_id))
+            raise ValueError('an input need refers to an unknown rule: ' + str(rule_id))
         for expression in rules[rule_id].expressions:
             add(expression, ordinary)
 
@@ -154,10 +154,10 @@ def collect_input_requirements(plan) -> InputRequirements:
         if calculation.scope != 'session':
             prefix, separator, target = calculation.scope.partition(':')
             if not separator or prefix not in ('event', 'segment'):
-                raise ValueError('输入需求需要合法指标范围')
+                raise ValueError('an input need requires a valid calculation scope')
             if prefix == 'segment':
                 if target not in windows:
-                    raise ValueError('输入需求引用未知窗口：' + target)
+                    raise ValueError('an input need refers to an unknown window: ' + target)
                 target = windows[target].event
             add_rule(target)
     for calculation in plan.message_calculations:
@@ -165,10 +165,10 @@ def collect_input_requirements(plan) -> InputRequirements:
         if calculation.disjunction is not None:
             alias = calculation.disjunction.signal
             if alias not in names:
-                raise ValueError('逐消息方向引用未声明信号')
+                raise ValueError('a per-message direction refers to an undeclared signal')
             messages.add(alias)
         if calculation.source not in sources or sources[calculation.source].source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv'):
-            raise ValueError('逐消息选择器需要本计划CAN来源')
+            raise ValueError('a per-message selector needs a CAN source of this plan')
         selectors[calculation.source].append(calculation.update_message.frame_id)
 
     from .transforms import active_transforms, physical_dependencies
@@ -184,21 +184,21 @@ def collect_input_requirements(plan) -> InputRequirements:
     if plan.outputs.signal_csv is not None:
         exported=set(plan.outputs.signal_csv.spec.signals)
         if not exported<=names:
-            raise ValueError('信号导出引用未定义别名')
+            raise ValueError('the signal export refers to an undefined name')
         ordinary.update(exported)
     active = {t.name for t in transforms}
     clocks = {choice.driver for name, choice in (() if plan.intervals is None else plan.intervals.resolved)
               if choice.driver is not None and (name not in virtual or name in active)}
     constant_observation |= any(not t.physical for t in transforms)
     if not clocks <= names:
-        raise ValueError('间隔驱动引用未声明信号')
+        raise ValueError('an interval driver refers to an undeclared signal')
     required = ordinary | messages | clocks
     # 只有整文件消息总计可完全省时间；显式时间域始终保留筛选所需时间。
     summary_only = supports_unbounded_message_summary(plan)
     if type(plan.dataset.domain_explicit) is not bool:
-        raise TypeError('dataset.domain_explicit需要原生bool')
+        raise TypeError('dataset.domain_explicit must be bool')
     if plan.dataset.domain_explicit != (plan.dataset.domain is not None):
-        raise ValueError('dataset.domain_explicit必须与实际domain声明是否存在一致')
+        raise ValueError('dataset.domain_explicit must match whether domain is set')
     entries = []
     for source in plan.sources:
         selected = tuple(item for item in definitions if item.source == source.name and item.name in required)
@@ -213,37 +213,37 @@ def collect_input_requirements(plan) -> InputRequirements:
             if source.source_type in ('can_blf','can_asc','asc_or_blf','raw_can_csv') else ())
         # 非CAN与混合任务保留原观测契约；完整诊断不随空依赖被裁剪。
         input_check, time_scope = 'auto', 'source'
-        reasons = ('普通分析、混合任务或非CAN来源保留全来源观测时间。',)
+        reasons = ('A normal analysis, a mixed job or a non-CAN source keeps the times of the whole source.',)
         if source.source_type == 'can_blf' and isinstance(source.config, LegacyCANSpec):
             input_check = source.config.input_check
             if type(input_check) is not str or input_check not in ('auto', 'full'):
-                raise ValueError('CAN input_check需要auto或full')
+                raise ValueError('CAN input_check must be auto or full')
             if input_check == 'full' or source.config.decode_scope == 'all':
                 input_check = 'full'
-                reasons = ('显式完整输入检查或all解码保留全部原帧与时间诊断。',)
+                reasons = ('A full input check or decoding all frames keeps every original frame and the time checks.',)
             elif summary_only:
                 time_scope = 'selected' if plan.dataset.domain_explicit else 'none'
-                reasons = (('用户显式配置domain，仅处理所需记录时间以执行时间筛选。',)
+                reasons = (('domain is set, so only the times of the needed records are used for the time filter.',)
                     if plan.dataset.domain_explicit else
-                    ('整文件固定周期当前消息总计无时间消费者，不采集报文时间。',))
+                    ('A whole-file per-message total with a fixed period does not use times, so frame times are not collected.',))
         if source.source_type in ('can_asc','asc_or_blf','raw_can_csv'):
             input_check=source.config.input_check
             if input_check=='full':
-                reasons=('显式完整输入检查保留全部原帧时间顺序检查。',)
+                reasons=('A full input check keeps the time order check of every original frame.',)
         active = True
         raw_needed=frame_output is not None and frame_output.source==source.name
         active=bool(selected or selectors[source.name] or constant_observation or raw_needed)
         if not active:
-            time_scope='none'; reasons=('未被计算、观测或导出引用，不打开来源。',)
+            time_scope='none'; reasons=('Nothing calculates, observes or exports from it, so the source is not opened.',)
         elif source.source_type in ('can_blf','can_asc','asc_or_blf','raw_can_csv') and input_check!='full':
             observed=bool(set(item.name for item in selected)&(ordinary|clocks) or constant_observation or raw_needed)
             time_scope='source' if observed else 'selected' if plan.dataset.domain is not None or source.source_type!='can_blf' else 'none'
-            reasons=(('所需时序计算/导出使用实际来源观测范围。' if observed else
-                '逐消息累计只检查时间筛选所需记录。' if time_scope=='selected' else
-                '整文件逐消息累计无时间消费者，不采时间。'),)
+            reasons=(('The needed calculations and exports use the real data range of the source.' if observed else
+                'Per-message totals check only the records the time filter needs.' if time_scope=='selected' else
+                'A whole-file per-message total does not use times, so they are not collected.'),)
         if (active and source.source_type in ('can_asc','asc_or_blf')
                 and input_check=='auto' and not raw_needed):
-            reasons=('按原顺序读取；仅检查所需通道/ID的时间先后顺序，无关帧不进入计算；观测范围按time_scope所列需求处理。',)
+            reasons=('Read in the original order; only the time order of the needed channels and IDs is checked, and other frames are not used; the data range follows the needs listed in time_scope.',)
         entries.append(SourceInputRequirements(
             source.name, tuple(item.name for item in selected if item.name in ordinary),
             tuple(item.name for item in selected if item.name in messages),

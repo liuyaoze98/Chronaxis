@@ -1,0 +1,4 @@
+﻿Calculation,Scope,Event no.,Time (s),Value,Unit,Value status,Selection status,Note
+select,session,,0,0.0,W,valid,condition met,
+select,session,,1,10.0,W,valid,condition met,
+select,session,,4,0.0,W,valid,condition met,

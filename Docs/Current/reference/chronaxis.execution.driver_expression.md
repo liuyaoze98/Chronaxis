@@ -73,7 +73,7 @@ DriverExpression(static, state, driver, *, backend='numpy', derived=(), observat
 ```
 
 
-源码：[`src/chronaxis/execution/driver_expression.py:33`](../../../src/chronaxis/execution/driver_expression.py#L33)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:33`](../../../src/chronaxis/execution/driver_expression.py#L33)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-__init__"></a>
 ### `DriverExpression.__init__`
@@ -103,7 +103,7 @@ DriverExpression.__init__(static, state, driver, *, backend='numpy', derived=(),
 
 声明不一致、非数值/BOOL表达式、预算或取消错误；构造清理失败提供driver_expression_cleanup_owner重试句柄。
 
-源码：[`src/chronaxis/execution/driver_expression.py:36`](../../../src/chronaxis/execution/driver_expression.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:36`](../../../src/chronaxis/execution/driver_expression.py#L36)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-_require_open"></a>
 ### `DriverExpression._require_open`
@@ -129,7 +129,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/driver_expression.py:112`](../../../src/chronaxis/execution/driver_expression.py#L112)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:112`](../../../src/chronaxis/execution/driver_expression.py#L112)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-_context_at"></a>
 ### `DriverExpression._context_at`
@@ -155,7 +155,7 @@ context及未来到期点。
 
 模型/分配错误。
 
-源码：[`src/chronaxis/execution/driver_expression.py:117`](../../../src/chronaxis/execution/driver_expression.py#L117)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:117`](../../../src/chronaxis/execution/driver_expression.py#L117)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-_evaluate_values"></a>
 ### `DriverExpression._evaluate_values`
@@ -181,7 +181,7 @@ ScalarValue。
 
 原计算/分配错误。
 
-源码：[`src/chronaxis/execution/driver_expression.py:144`](../../../src/chronaxis/execution/driver_expression.py#L144)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:144`](../../../src/chronaxis/execution/driver_expression.py#L144)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-actual_update_at"></a>
 ### `DriverExpression.actual_update_at`
@@ -206,7 +206,7 @@ bool。
 
 状态/预算/后端错误。
 
-源码：[`src/chronaxis/execution/driver_expression.py:173`](../../../src/chronaxis/execution/driver_expression.py#L173)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:173`](../../../src/chronaxis/execution/driver_expression.py#L173)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-active_end_at"></a>
 ### `DriverExpression.active_end_at`
@@ -231,7 +231,7 @@ bool。
 
 状态/预算/后端错误。
 
-源码：[`src/chronaxis/execution/driver_expression.py:177`](../../../src/chronaxis/execution/driver_expression.py#L177)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:177`](../../../src/chronaxis/execution/driver_expression.py#L177)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-actual_unknown_at"></a>
 ### `DriverExpression.actual_unknown_at`
@@ -257,7 +257,7 @@ bool。
 
 状态/求值错误。
 
-源码：[`src/chronaxis/execution/driver_expression.py:181`](../../../src/chronaxis/execution/driver_expression.py#L181)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:181`](../../../src/chronaxis/execution/driver_expression.py#L181)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-_point_evidence"></a>
 ### `DriverExpression._point_evidence`
@@ -284,7 +284,7 @@ bool。
 
 状态、预算及后端求值错误；失败后需要关闭资源。
 
-源码：[`src/chronaxis/execution/driver_expression.py:185`](../../../src/chronaxis/execution/driver_expression.py#L185)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:185`](../../../src/chronaxis/execution/driver_expression.py#L185)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-_output_deadline"></a>
 ### `DriverExpression._output_deadline`
@@ -311,7 +311,7 @@ DriverExpression._output_deadline(time, output, deadlines)
 
 候选边界上的求值错误。
 
-源码：[`src/chronaxis/execution/driver_expression.py:234`](../../../src/chronaxis/execution/driver_expression.py#L234)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:234`](../../../src/chronaxis/execution/driver_expression.py#L234)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-evaluate"></a>
 ### `DriverExpression.evaluate`
@@ -341,7 +341,7 @@ None或(time_ns, ScalarValue,实际有效截止)；None截止表示所有依赖�
 
 必须在每次完整组提交后调用，不能用最新状态补算丢掉的历史组。复用: 同一状态上、同一表达式身份和驱动的另一实例已为本组求值时，直接沿用它的结果及失效时刻。两者从同一状态起点逐组调用、输入完全相同，所以各自的上次值和上次组时间也相同，沿用不改变结果。
 
-源码：[`src/chronaxis/execution/driver_expression.py:249`](../../../src/chronaxis/execution/driver_expression.py#L249)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:249`](../../../src/chronaxis/execution/driver_expression.py#L249)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-_evaluate_group"></a>
 ### `DriverExpression._evaluate_group`
@@ -367,7 +367,7 @@ DriverExpression._evaluate_group()
 
 与evaluate相同；失败后不再交付结果。
 
-源码：[`src/chronaxis/execution/driver_expression.py:280`](../../../src/chronaxis/execution/driver_expression.py#L280)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:280`](../../../src/chronaxis/execution/driver_expression.py#L280)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-invalidated_at"></a>
 ### `DriverExpression.invalidated_at`
@@ -395,7 +395,7 @@ int或None。
 
 关闭/失败。
 
-源码：[`src/chronaxis/execution/driver_expression.py:366`](../../../src/chronaxis/execution/driver_expression.py#L366)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:366`](../../../src/chronaxis/execution/driver_expression.py#L366)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-evaluate_at"></a>
 ### `DriverExpression.evaluate_at`
@@ -422,7 +422,7 @@ DriverExpression.evaluate_at(time_ns, *, continuous=True, unobserved=None)
 
 时间/状态/预算/数值错误；失败后仅可关闭，费用释放失败仍保原责任。
 
-源码：[`src/chronaxis/execution/driver_expression.py:371`](../../../src/chronaxis/execution/driver_expression.py#L371)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:371`](../../../src/chronaxis/execution/driver_expression.py#L371)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-evaluate_point_right"></a>
 ### `DriverExpression.evaluate_point_right`
@@ -449,7 +449,7 @@ where表达式ValueError；其余与evaluate_at相同，失败后仅可关闭。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/driver_expression.py:415`](../../../src/chronaxis/execution/driver_expression.py#L415)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:415`](../../../src/chronaxis/execution/driver_expression.py#L415)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DriverExpression-close"></a>
 ### `DriverExpression.close`
@@ -475,4 +475,4 @@ None。
 
 释放失败可重试。
 
-源码：[`src/chronaxis/execution/driver_expression.py:437`](../../../src/chronaxis/execution/driver_expression.py#L437)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/driver_expression.py:437`](../../../src/chronaxis/execution/driver_expression.py#L437)（行号对应 Chronaxis 0.5.0 源码）。

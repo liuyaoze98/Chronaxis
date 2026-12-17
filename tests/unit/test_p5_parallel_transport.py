@@ -198,7 +198,7 @@ class P5ParallelTransportTests(unittest.TestCase):
         self.assertEqual(result['expressions'],(expression,));self.assertEqual(result['definitions'],(self.definition,))
         self.assertEqual(result['derived'],derived);self.assertIsNone(result['domain'])
         task['bindings']['identity']='bad'
-        with self.assertRaisesRegex(ValueError,'身份不符'):restore_task(task)
+        with self.assertRaisesRegex(ValueError,'identity does not match'):restore_task(task)
 
     def test_task_step_roundtrip_and_rejects_invalid_values(self):
         """固定间隔随任务原样到达工作进程；实际间隔为None；零、负数、浮点、布尔和超界值在重建前拒绝。"""
@@ -210,8 +210,8 @@ class P5ParallelTransportTests(unittest.TestCase):
         for bad in (0,-1,1.5,True,1<<63,'125ms'):
             with self.subTest(step=bad):
                 task=dict(fixed,step_ns=bad)
-                with self.assertRaisesRegex(ValueError,'积分任务间隔'):restore_task(task)
-                with self.assertRaisesRegex(ValueError,'积分任务间隔'):
+                with self.assertRaisesRegex(ValueError,'integral task interval'):restore_task(task)
+                with self.assertRaisesRegex(ValueError,'integral task interval'):
                     pack_task((self.definition,),(self.expression,),(self.specification,),self.binding,'session',
                               step_ns=bad)
         # 旧格式任务缺少间隔字段时不能默认为实际间隔，必须按固定白名单拒绝。
@@ -258,7 +258,7 @@ class P5ParallelTransportTests(unittest.TestCase):
             with self.subTest(broken=broken[:8]):
                 with self.assertRaises(IntegralBlockError):decode_packet(broken)
         event=IntegralTermsChunk(0,1,(IntegralColumnTerms((float('inf'),),(True,),1,1,Q.NONE),))
-        with self.assertRaisesRegex(IntegralBlockError,'有限'):decode_packet(encode_packet(0,0,(event,),False,fixture_facts()))
+        with self.assertRaisesRegex(IntegralBlockError,'finite'):decode_packet(encode_packet(0,0,(event,),False,fixture_facts()))
 
     def test_control_channel_preserves_integral_identity_and_direction(self):
         """真实字节管道传文件级错误的序号，父端不能伪装worker发送结果。"""
@@ -305,7 +305,7 @@ class P5ParallelTransportTests(unittest.TestCase):
         """调用者不能跳过前文件；拒绝后仍可取消并完整清理。"""
         pool,budget=self.pool((self.file('a.asc'),self.file('b.asc',3)))
         pool.prepare_metadata();self.configure(pool)
-        with self.assertRaisesRegex(ValueError,'按原序'):tuple(pool.iter_file(1))
+        with self.assertRaisesRegex(ValueError,'in order'):tuple(pool.iter_file(1))
         self.assertEqual(pool.count,0);self.assert_clean(pool,budget)
 
     def test_close_with_unconsumed_prefetch_releases_resources(self):
@@ -354,7 +354,7 @@ class P5ParallelTransportTests(unittest.TestCase):
         pool,budget=self.pool((self.file('file.asc'),))
         with patch('chronaxis.execution.parallel_integral_pool.worker_main',_close_failure):
             pool.prepare_metadata();self.configure(pool);tuple(pool.iter_file(0))
-            with self.assertRaisesRegex(SourceReadError,'退出码'):pool.close()
+            with self.assertRaisesRegex(SourceReadError,'exit code'):pool.close()
         self.assert_clean(pool,budget)
 
     def test_cancel_while_full_data_packet_is_waiting(self):
@@ -370,7 +370,7 @@ class P5ParallelTransportTests(unittest.TestCase):
         pool,budget=self.pool((self.file('file.asc'),))
         with patch('chronaxis.execution.parallel_integral_pool.worker_main',_bad_protocol):
             pool.prepare_metadata();self.configure(pool)
-            with self.assertRaisesRegex(ControlProtocolError,'序号'):tuple(pool.iter_file(0))
+            with self.assertRaisesRegex(ControlProtocolError,'number'):tuple(pool.iter_file(0))
         self.assert_clean(pool,budget)
 
     def test_cancel_after_successful_reservation_refunds_exact_amount(self):

@@ -119,7 +119,7 @@ class DirectExportFlowTests(unittest.TestCase):
                    sources=[dict(paths=paths, dbc_by_channel={'1': str(self.dbc)})],
                    signals=[dict(name='voltage', field=dict(frame_id=256, signal='Voltage'), dtype='float64', unit='V', valid_for='3s')],
                    calculations=[dict(name='area', operation='integral', expr='voltage')],
-                   outputs=dict(can_frames=dict(format=target)))
+                   outputs=dict(can_frames=dict(format=target, split=False, name='frames')))
         for key, value in changes.items():
             if value is None:
                 raw.pop(key, None)
@@ -361,7 +361,7 @@ class DirectExportFlowTests(unittest.TestCase):
             for target in ('asc', 'blf'):
                 with self.subTest(kind=kind, target=target):
                     raw = self.config(paths, target)
-                    raw['sources'][0]['file_merge'] = 'time_order'
+                    raw['sources'][0]['file_merge'] = 'merge_by_time'
                     # 走直接导出后，分析部分与没有请求导出时走同一条路径（这里是按时间归并的并行读取），
                     # 运行清单里的文件工作进程数随之不同；原有路径因为要保留原帧不走那条路径。
                     self.compare(raw, kept=kind == target, workers=False)
@@ -376,6 +376,37 @@ class DirectExportFlowTests(unittest.TestCase):
                 raw['sources'][0]['time'] = dict(offset=f'-{int(BLF_START)}s')
                 raw['outputs']['can_frames'].update(source_time_reference='epoch')
                 self.compare(raw, kept=True)
+
+    def test_move_to_follow_volumes(self):
+        """两份文件逐帧交错时选file_merge: move_to_follow（VOLUME-JOIN-01）：后一份整体平移接在前一份后面。
+        导出ASC时直接导出与原有导出按本模块的口径对照（结果表、运行清单含平移说明、导出索引与文件）。
+        导出BLF时只对照读回的帧：原有导出经python-can按浮点秒写对象时间，直接导出写精确纳秒；本模块其余用例的时间都是
+        二进制浮点能精确表示的值（0.25秒的倍数），两条路径逐字节相同；平移量带1微秒的间隔，第二份文件的对象时间在
+        原有导出里有几十纳秒的浮点截断（实测47纳秒），读回成python-can的浮点秒后相同。参数: 无。返回: None。异常: 断言失败。"""
+        import can
+        for kind in ('asc', 'blf'):
+            paths = self.paths(kind, gap=1.25)
+            with self.subTest(kind=kind, target='asc'):
+                raw = self.config(paths, 'asc')
+                raw['sources'][0]['file_merge'] = 'move_to_follow'
+                # 平移后按给出的先后接续读取，直接导出与原有导出的运行清单（含文件工作进程数）应完全相同。
+                self.compare(raw, kept=kind == 'asc')
+            with self.subTest(kind=kind, target='blf'):
+                raw = self.config(paths, 'blf')
+                raw['sources'][0]['file_merge'] = 'move_to_follow'
+                frames, notes = [], []
+                for direct in (False, True):
+                    outcome = self.run_once(raw, direct)
+                    self.assertEqual(outcome[0], 'ok', outcome)
+                    tree = self.tree(outcome[1])
+                    name = next(item for item in tree if item.endswith('frames.blf'))
+                    with can.BLFReader(str(tree[name])) as reader:
+                        frames.append([(message.timestamp, message.arbitration_id, message.channel, bytes(message.data))
+                                       for message in reader])
+                    notes.append(json.loads(tree['run_manifest.json'].read_text(encoding='utf-8'))['run']['file_merge_notes'])
+                self.assertEqual(frames[1], frames[0])
+                self.assertEqual(notes[1], notes[0])
+                self.assertTrue(any(note.startswith('move_to_follow: ') for note in notes[0]))
 
     def test_unsupported_content_falls_back(self):
         """直接导出不处理的内容：丢弃已写内容，重读来源走原有导出，发布结果与原有路径逐字节相同。
@@ -443,7 +474,7 @@ class DirectExportFlowTests(unittest.TestCase):
         for target in ('asc', 'blf'):
             with self.subTest(case='time_order', target=target):
                 raw = self.config(mixed, target)
-                raw['sources'][0]['file_merge'] = 'time_order'
+                raw['sources'][0]['file_merge'] = 'merge_by_time'
                 self.compare(raw, kept=target == 'asc', workers=False)
 
     def test_small_memory_budget_falls_back(self):
@@ -492,7 +523,7 @@ class DirectExportFlowTests(unittest.TestCase):
         """取运行清单里随分析读法变的两样：各来源输入诊断的摘要，以及输入追溯表在发布清单里的一项（字节数与摘要）。
         参数: document为manifest()读出的运行清单。返回: (摘要列表, 输入追溯表那一项的列表)。异常: 无。"""
         digests = [item.get('sha256') for item in document['run'].get('input_diagnostics', ())]
-        return digests, [item for item in document.get('outputs', ()) if '追溯' in item.get('name', '')]
+        return digests, [item for item in document.get('outputs', ()) if 'input_trace' in item.get('name', '')]
 
     @staticmethod
     def without_diagnosis(document: dict) -> dict:
@@ -502,7 +533,7 @@ class DirectExportFlowTests(unittest.TestCase):
         for item in document['run'].get('input_diagnostics', ()):
             item.pop('sha256', None)
         for item in document.get('outputs', ()):
-            if '追溯' in item.get('name', '') or item.get('name') == 'exports.jsonl':
+            if 'input_trace' in item.get('name', '') or item.get('name') == 'exports.jsonl':
                 item.pop('bytes', None)
                 item.pop('sha256', None)
         return document
@@ -560,7 +591,7 @@ class DirectExportFlowTests(unittest.TestCase):
                 if kind == 'blf':
                     self.assertEqual(self.diagnosis_facts(after), self.diagnosis_facts(before))
                 self.assertEqual(self.without_diagnosis(after), self.without_diagnosis(before))
-            elif '追溯' in name:
+            elif 'input_trace' in name:
                 self.assertEqual(two.read_bytes(), single[name].read_bytes(), name)
                 if kind == 'blf':
                     self.assertEqual(two.read_bytes(), one.read_bytes(), name)
@@ -581,7 +612,7 @@ class DirectExportFlowTests(unittest.TestCase):
         if diagnostics.get('integrity'):
             self.assert_digests(second)
         if diagnostics.get('trace'):
-            self.assertTrue(any('追溯' in name for name in second))
+            self.assertTrue(any('input_trace' in name for name in second))
         return old, new, alone
 
     def test_diagnostics_use_direct_export(self):
@@ -599,7 +630,7 @@ class DirectExportFlowTests(unittest.TestCase):
                                                              kept=kind == target, kind=kind)
                         if kind == 'asc' and 'trace' in diagnostics:
                             # 已知不同确实出现：ASC来源的输入追溯表与逐帧路径不同（原记录序号的数法不同）。
-                            name = next(item for item in self.tree(old[1]) if '追溯' in item)
+                            name = next(item for item in self.tree(old[1]) if 'input_trace' in item)
                             self.assertNotEqual(self.tree(new[1])[name].read_bytes(), self.tree(old[1])[name].read_bytes())
                     with self.subTest(kind=kind, target=target, diagnostics=diagnostics, windows=True):
                         raw = self.config(paths, target, diagnostics=diagnostics)
@@ -658,20 +689,20 @@ class DirectExportFlowTests(unittest.TestCase):
         rows[1] = rows[1].replace('1.500000', '0.250000')
         inside = [self.asc('e1.asc', rows, '03:59:06.250')]
         for target in ('asc', 'blf'):
-            self.compare(self.config(inside, target), kept=True, expect='error', text='回退')
+            self.compare(self.config(inside, target), kept=True, expect='error', text='backwards')
         # 文件交界回退：按文件顺序接续，第二份文件的第一帧（扩展帧）早于第一份文件的最后一帧，0x100报文本身不回退。
         second = self.asc_rows(1, start=4.0)
         second.insert(0, '   3.200000 2  18FF0001x       Tx   d 3 01 02 03')
         border = [self.asc('e2.asc', self.asc_rows(0)), self.asc('e3.asc', second)]
         for target in ('asc',):
             raw = self.config(border, target)
-            raw['sources'][0]['file_merge'] = 'concatenate'
-            self.compare(raw, kept=True, expect='error', text='回退')
+            raw['sources'][0]['file_merge'] = 'strict_validation'
+            self.compare(raw, kept=True, expect='error', text='backwards')
         # 写出时间规则：不带日期的来源写经过秒数，整体平移为负。
         plain = [self.asc('e4.asc', self.asc_rows(0))]
         raw = self.config(plain, 'asc')
         raw['outputs']['can_frames']['output_offset'] = '-1s'
-        self.compare(raw, kept=True, expect='error', text='写出时间早于ASC日期行')
+        self.compare(raw, kept=True, expect='error', text='Output time is earlier than the ASC date line')
         # BLF来源里标准帧ID超出11位：直接导出不处理，退回后原有导出报错。
         path = self.root / 'e5.blf'
         with self.can.BLFWriter(str(path)) as writer:

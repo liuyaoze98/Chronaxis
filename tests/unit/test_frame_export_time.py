@@ -62,7 +62,7 @@ class FrameExportTimeTests(unittest.TestCase):
                         "    dbc_by_channel:\n      '1': net.dbc\n" + time
                         + 'signals:\n  - name: v\n    field:\n      frame_id: 256\n      signal: Voltage\n'
                         '    dtype: float64\n    valid_for: 10s\ncalculations:\n  - name: area\n    operation: integral\n'
-                        '    expr: v\noutputs:\n  can_frames:\n' + export, encoding='utf-8')
+                        '    expr: v\noutputs:\n  can_frames:\n    name: frames\n' + export, encoding='utf-8')
         with AnalysisRunner().run(load_analysis_plan(path), self.root / f'work-{self.count}') as result:
             published = result.write(self.root / f'out-{self.count}')
         record = json.loads(published_file(published, 'exports.jsonl').read_text(encoding='utf-8').splitlines()[0])
@@ -117,13 +117,13 @@ class FrameExportTimeTests(unittest.TestCase):
         name = self.blf('c.blf', ((WALL) / 10**9,))
         with self.assertRaisesRegex(PlanValidationError, 'capture_date'):
             self.run_export(name, "    format: blf\n    capture_date: '2026-10-23'\n")
-        with self.assertRaisesRegex(AnalysisError, '不能再填capture_date'):
+        with self.assertRaisesRegex(AnalysisError, 'capture_date cannot be written'):
             self.run_export('dated.asc', "    format: asc\n    capture_date: '2026-10-23'\n")
-        with self.assertRaisesRegex(AnalysisError, '有的文件带日期、有的没有'):
+        with self.assertRaisesRegex(AnalysisError, 'Some source files have a date and some do not'):
             self.run_export('[{path: dated.asc, offset: 0s}, {path: part1.asc, offset: 100s}]', '    format: asc\n')
         # 相对时间下按offset接续，但第二个文件的日期比第一个早：写回记录时钟会倒退，拒绝发布。
         (self.root / 'early.asc').write_text(DATED.replace('02:05:40.123 pm', '01:05:40.123 pm'), encoding='utf-8')
-        with self.assertRaisesRegex(AnalysisError, '写出时间倒退'):
+        with self.assertRaisesRegex(AnalysisError, 'Output time goes backwards'):
             self.run_export('[{path: dated.asc, offset: 0s}, {path: early.asc, offset: 10s}]', '    format: asc\n')
 
     def test_undated_files_use_file_offsets_not_source_offset(self):
@@ -149,7 +149,7 @@ class FrameExportTimeTests(unittest.TestCase):
         self.assertEqual((directory / 'frames.asc').read_text(encoding='ascii').splitlines()[0],
                          'date Fri Oct 23 06:05:40.123 am 2026')
         self.assertEqual((manifest['source_timezone_offset_minutes'], manifest['timezone_offset_minutes']), (480, 0))
-        with self.assertRaisesRegex(PlanValidationError, '来源未声明时区'):
+        with self.assertRaisesRegex(PlanValidationError, 'The source has no time zone'):
             self.run_export('dated.asc', '    format: asc\n    timezone: UTC\n')
 
     def test_sub_microsecond_lines_and_empty_export(self):

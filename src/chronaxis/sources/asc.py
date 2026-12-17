@@ -21,7 +21,7 @@ from pathlib import Path
 import re
 
 from ..legacy.records import LegacyRawFrame, _raw_frame_from_validated_fields
-from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner, _close_file_handle
 from ..timebase.conversion import INT64_MAX, INT64_MIN, checked_add_ns, convert_time, require_int64_ns
 from .file_boundaries import boundary_message
 from .raw_can import CANTextError, RawCANRecord, _raw_record_from_validated_fields
@@ -69,25 +69,25 @@ class ASCSpec:
         """
         # 路径只校验类型；是否存在、是否可读在ASCRead创建时验证。
         if not isinstance(self.path, Path) or type(self.encoding) is not str or not self.encoding:
-            raise TypeError('ASC需要Path和明确编码')
+            raise TypeError('ASC needs a Path and an explicit encoding')
         # 单行字节定位只接受换行由单字节LF表示的编码；UTF-16/32另需专门读取协议。
         if codecs.lookup(self.encoding).name not in ('utf-8', 'utf-8-sig', 'ascii', 'gbk', 'cp1252', 'iso8859-1'):
-            raise ValueError('ASC当前只支持UTF-8/ASCII/GBK/CP1252/Latin-1逐行编码')
+            raise ValueError('ASC only supports the line encodings UTF-8, ASCII, GBK, CP1252 and Latin-1')
         if (self.parser_version not in ('vector-asc-v1', 'vector-asc-statistics-v1', 'sclicer-asc-v1')
                 or self.time_reference not in ('relative', 'epoch')):
-            raise ValueError('不支持的ASC解析版本或时间参考')
+            raise ValueError('Unsupported ASC parser version or time reference')
         zone = self.timezone_offset_minutes
         if zone is not None and (type(zone) is not int or not -1439 <= zone <= 1439):
-            raise ValueError('ASC时区偏移需-1439到1439整数分钟')
+            raise ValueError('The ASC time zone offset must be whole minutes from -1439 to 1439')
         if self.time_reference == 'epoch' and zone is None:
-            raise ValueError('ASC日历时间需要显式时区偏移')
+            raise ValueError('ASC calendar time needs an explicit time zone offset')
         # 逐文件偏移和开始时刻都是精确整数纳秒；bool不是合法时间。
         for value in (self.offset_ns, self.file_offset_ns) + (() if self.start_ns is None else (self.start_ns,)):
             if type(value) is not int:
-                raise TypeError('ASC偏移与开始时刻需要整数纳秒')
+                raise TypeError('The ASC offset and start time must be integer nanoseconds')
             require_int64_ns(value)
         if self.trigger_block_time not in ('auto', 'measurement', 'block'):
-            raise ValueError('触发块时间解释只支持auto、measurement或block')
+            raise ValueError('Trigger block time can only be read as auto, measurement or block')
 
 
 def _calendar_ns(text: str) -> tuple[int, bool]:
@@ -103,31 +103,31 @@ def _calendar_ns(text: str) -> tuple[int, bool]:
     # 首项不是月份时按星期跳过；它必须是字母并且后面紧跟月份，避免把损坏日期当作合法。
     if parts and parts[0].lower() not in MONTHS:
         if len(parts) < 2 or not parts[0].isalpha() or parts[1].lower() not in MONTHS:
-            raise ValueError('ASC日期需要可识别的英文或德文月份，例如Oct或Okt')
+            raise ValueError('The ASC date needs an English or German month name, for example Oct or Okt')
         parts = parts[1:]
     if len(parts) not in (4, 5):
-        raise ValueError('ASC日期需要<月> <日> <时:分:秒> [am|pm] <年>')
+        raise ValueError('The ASC date must be <month> <day> <hh:mm:ss> [am|pm] <year>')
     month = MONTHS[parts[0].lower()]
     day_text, clock_text, year_text = parts[1], parts[2], parts[-1]
     meridiem = parts[3].lower() if len(parts) == 5 else None
     clock = _CLOCK_TEXT.fullmatch(clock_text)
     if (clock is None or meridiem not in (None, 'am', 'pm') or not day_text.isdigit() or len(day_text) > 2
             or not year_text.isdigit() or len(year_text) != 4):
-        raise ValueError('ASC日期的日、时刻、am/pm或年份格式无效')
+        raise ValueError('Invalid day, time, am/pm or year in the ASC date')
     hour, minute, second = int(clock[1]), int(clock[2]), int(clock[3])
     # 12小时制的12 am是零点、12 pm是正午；24小时制（德文版和python-can）不写am/pm。
     if meridiem is not None:
         if not 1 <= hour <= 12:
-            raise ValueError('ASC 12小时制日期的小时需为1至12')
+            raise ValueError('The hour of a 12-hour ASC date must be 1 to 12')
         hour = hour % 12 + (12 if meridiem == 'pm' else 0)
     elif hour > 23:
-        raise ValueError('ASC 24小时制日期的小时需为0至23')
+        raise ValueError('The hour of a 24-hour ASC date must be 0 to 23')
     if minute > 59 or second > 59:
-        raise ValueError('ASC日期的分或秒越界（不支持闰秒60）')
+        raise ValueError('Minutes or seconds out of range in the ASC date (leap second 60 is not supported)')
     try:
         days = date(int(year_text), month, int(day_text)).toordinal() - _EPOCH_ORDINAL
     except ValueError as error:
-        raise ValueError('ASC日期不存在') from error
+        raise ValueError('The ASC date does not exist') from error
     fraction = clock[4] or ''
     value = (((days * 24 + hour) * 60 + minute) * 60 + second) * 10**9 + (int(fraction.ljust(9, '0')) if fraction else 0)
     return require_int64_ns(value), bool(fraction)
@@ -149,10 +149,10 @@ def _unsigned(text, base, maximum, label):
     """
     # int本身会接受正号/下划线；协议数值先限定字符，避免宽松解析隐藏坏行。
     if not (_HEX_DIGITS if base == 16 else _DEC_DIGITS).fullmatch(text):
-        raise ValueError(label + '字符或进制错误')
+        raise ValueError(label + ' has a wrong character or number base')
     value = int(text, base)
     if value > maximum:
-        raise ValueError(label + '越界')
+        raise ValueError(label + ' is out of range')
     return value
 
 
@@ -171,14 +171,14 @@ def _status_event(tokens: list[str]) -> bool:
         r'(?:error active|error passive|warning level|busoff|bus off)'
         r'(?: - TxErr: ([0-9]+) RxErr: ([0-9]+))?', ' '.join(tokens), re.IGNORECASE)
     if match is None:
-        raise ValueError('不支持或损坏的ASC总线状态事件，需要chip status及完整的可选TxErr/RxErr计数')
-    channel = _unsigned(match[1], 10, 65536, 'ASC状态事件通道')
+        raise ValueError('Unsupported or damaged ASC bus status event; it needs chip status and complete optional TxErr/RxErr counts')
+    channel = _unsigned(match[1], 10, 65536, 'ASC status event channel')
     if channel == 0:
-        raise ValueError('ASC状态事件通道从1开始')
+        raise ValueError('ASC status event channels start at 1')
     # 诊断计数仅验证为有界非负整数，不把状态行转换成信号样本或保存额外结果。
     if match[2] is not None:
-        _unsigned(match[2], 10, 0xffffffffffffffff, 'ASC发送错误计数')
-        _unsigned(match[3], 10, 0xffffffffffffffff, 'ASC接收错误计数')
+        _unsigned(match[2], 10, 0xffffffffffffffff, 'ASC transmit error count')
+        _unsigned(match[3], 10, 0xffffffffffffffff, 'ASC receive error count')
     return True
 
 
@@ -193,31 +193,31 @@ def _fd_error_diagnostics(tokens: list[str]) -> int:
     # 错误描述含空格；Arb./Data.之后的位置字段结构固定，不能按描述的词数切割。
     phases = [index for index, token in enumerate(tokens) if token in ('Arb.', 'Data.')]
     if len(phases) != 1 or phases[0] < 4:
-        raise ValueError('ASC CAN FD错误帧需要错误描述、flags/code/codeExt及Arb.或Data.阶段')
+        raise ValueError('An ASC CAN FD error frame needs an error description, flags/code/codeExt and an Arb. or Data. phase')
     phase = phases[0]
     for name, value in zip(('flags', 'code', 'codeExt'), tokens[phase - 3:phase]):
-        _unsigned(value, 16, 0xffffffffffffffff, 'ASC CAN FD错误帧' + name)
+        _unsigned(value, 16, 0xffffffffffffffff, 'ASC CAN FD error frame ' + name)
     fields = tokens[phase + 1:]
     if len(fields) < 13:
-        raise ValueError('ASC CAN FD错误帧诊断字段或计时尾不完整')
+        raise ValueError('ASC CAN FD error frame diagnostic fields or timing tail are incomplete')
     position, identifier, brs, esi, dlc, length = fields[:6]
-    _unsigned(position, 10, 0xffffffffffffffff, 'ASC CAN FD错误位置')
+    _unsigned(position, 10, 0xffffffffffffffff, 'ASC CAN FD error position')
     numeric_id = identifier[:-1] if identifier[-1:].lower() == 'x' else identifier
-    _unsigned(numeric_id, 16, 0xffffffff, 'ASC CAN FD诊断ID')
+    _unsigned(numeric_id, 16, 0xffffffff, 'ASC CAN FD diagnostic ID')
     if brs not in ('0', '1') or esi not in ('0', '1'):
-        raise ValueError('ASC CAN FD错误帧BRS/ESI需要0或1')
-    _unsigned(dlc, 16, 15, 'ASC CAN FD诊断DLC')
-    size = _unsigned(length, 10, 64, 'ASC CAN FD诊断载荷长度')
+        raise ValueError('ASC CAN FD error frame BRS/ESI must be 0 or 1')
+    _unsigned(dlc, 16, 15, 'ASC CAN FD diagnostic DLC')
+    size = _unsigned(length, 10, 64, 'ASC CAN FD diagnostic payload length')
     if len(fields) != 6 + size + 7:
-        raise ValueError('ASC CAN FD错误帧载荷数量或七项计时尾不符')
+        raise ValueError('ASC CAN FD error frame payload count or the seven timing fields do not match')
     # 诊断字段固定为十六进制，Position、DataLength和MessageDuration使用十进制。
     for token in fields[6:6 + size]:
-        _unsigned(token, 16, 255, 'ASC CAN FD诊断载荷字节')
+        _unsigned(token, 16, 255, 'ASC CAN FD diagnostic payload byte')
     duration, extended, *timing = fields[6 + size:]
-    _unsigned(duration, 10, 0xffffffffffffffff, 'ASC CAN FD错误帧持续时间')
-    flags = _unsigned(extended, 16, 31, 'ASC CAN FD扩展错误标志')
+    _unsigned(duration, 10, 0xffffffffffffffff, 'ASC CAN FD error frame duration')
+    flags = _unsigned(extended, 16, 31, 'ASC CAN FD extended error flags')
     for token in timing:
-        _unsigned(token, 16, 0xffffffffffffffff, 'ASC CAN FD错误帧CRC或位时序')
+        _unsigned(token, 16, 0xffffffffffffffff, 'ASC CAN FD error frame CRC or bit timing')
     return flags
 
 
@@ -238,12 +238,12 @@ def _error_diagnostics(tokens: list[str], *, fd: bool) -> int | None:
         return
     names = ['Flags', 'CodeExt', 'Code', 'ID', 'DLC', 'Position', 'Length']
     if len(tokens) != 21 or tokens[0::3] != names or tokens[1::3] != ['='] * 7:
-        raise ValueError('ASC错误帧诊断需8位ECC或完整Flags/CodeExt/Code/ID/DLC/Position/Length字段')
+        raise ValueError('ASC error frame diagnostics need an 8-bit ECC or complete Flags/CodeExt/Code/ID/DLC/Position/Length fields')
     # 此诊断格式明确使用0x前缀或十进制数，不跟随数据载荷的base头部。
     for name, value in zip(names, tokens[2::3]):
         hexadecimal = value.startswith(('0x', '0X'))
         _unsigned(value[2:] if hexadecimal else value, 16 if hexadecimal else 10,
-                  0xffffffffffffffff, 'ASC错误帧' + name)
+                  0xffffffffffffffff, 'ASC error frame ' + name)
 
 
 def _frame(tokens, base, seconds):
@@ -253,13 +253,13 @@ def _frame(tokens, base, seconds):
     """
     # CAN FD标准顺序是CANFD 通道 方向 ID；经典CAN是通道 ID 方向 类型。
     if not tokens:
-        raise ValueError('ASC行缺少帧或事件内容')
+        raise ValueError('The ASC line has no frame or event')
     fd = tokens[0] == 'CANFD'
     if fd:
         tokens = tokens[1:]
-    channel = _unsigned(tokens[0], 10, 65536, 'ASC通道')
+    channel = _unsigned(tokens[0], 10, 65536, 'ASC channel')
     if channel == 0:
-        raise ValueError('ASC通道从1开始')
+        raise ValueError('ASC channels start at 1')
     fields = dict(timestamp=seconds, channel=channel - 1, is_fd=fd, is_rx=True,
                   is_extended_id=False, is_remote_frame=False, is_error_frame=False,
                   bitrate_switch=False, error_state_indicator=False, arbitration_id=0, dlc=0, data=b'')
@@ -274,7 +274,7 @@ def _frame(tokens, base, seconds):
     # 错误帧没有载荷，但FD格式仍明确给出方向，必须在提前返回前保存。
     # 方向不区分大小写（BUG-TIME-012：转换工具写小写rx/tx）；其他文字仍报原错误，不猜测方向。
     if direction.lower() not in ('rx', 'tx'):
-        raise ValueError('ASC方向需要Rx或Tx')
+        raise ValueError('The ASC direction must be Rx or Tx')
     fields['is_rx'] = direction.lower() == 'rx'
     if rest[0].lower() == 'errorframe':
         error_flags = _error_diagnostics(rest[1:], fd=fd)
@@ -288,7 +288,7 @@ def _frame(tokens, base, seconds):
     extended = identifier[-1:].lower() == 'x'
     fields['is_extended_id'] = extended
     fields['arbitration_id'] = _unsigned(identifier[:-1] if extended else identifier,
-                                        base, 0x1fffffff if extended else 0x7ff, 'ASC报文ID')
+                                        base, 0x1fffffff if extended else 0x7ff, 'ASC frame ID')
     if fd:
         rest = rest[1:]
         # 标准ASC可在ID后有一个符号名称；它不是载荷，也不从名称推断信号。
@@ -296,44 +296,44 @@ def _frame(tokens, base, seconds):
             rest = rest[1:]
         brs, esi, dlc_text, length_text, *payload = rest
         if brs not in ('0', '1') or esi not in ('0', '1'):
-            raise ValueError('CAN FD BRS/ESI需要0或1')
-        code = _unsigned(dlc_text, base, 15, 'CAN FD DLC编码')
-        length = _unsigned(length_text, 10, 64, 'CAN FD载荷长度')
+            raise ValueError('CAN FD BRS/ESI must be 0 or 1')
+        code = _unsigned(dlc_text, base, 15, 'CAN FD DLC code')
+        length = _unsigned(length_text, 10, 64, 'CAN FD payload length')
         if DLC_LENGTHS[code] != length:
-            raise ValueError('CAN FD DLC编码与实际长度不一致')
+            raise ValueError('The CAN FD DLC code does not match the real length')
         fields.update(bitrate_switch=brs == '1', error_state_indicator=esi == '1')
         # 可省略控制器计时尾；存在时必须是标准8个数值，不吞掉多余payload。
         tail = payload[length:]
         if len(tail) not in (0, 8):
-            raise ValueError('CAN FD载荷或标准附加字段数量错误')
+            raise ValueError('Wrong number of CAN FD payload bytes or standard extra fields')
         for index, token in enumerate(tail):
-            _unsigned(token, 16 if index >= 2 else 10, 0xffffffffffffffff, 'CAN FD附加字段')
+            _unsigned(token, 16 if index >= 2 else 10, 0xffffffffffffffff, 'CAN FD extra field')
         payload = payload[:length]
     else:
         if len(rest) < 3:
-            raise ValueError('经典CAN行缺少ID、方向或d/r类型')
+            raise ValueError('A classic CAN line is missing the ID, direction or d/r type')
         _, _, frame_type, *tail = rest
         if frame_type not in ('d', 'r'):
-            raise ValueError('经典CAN类型需要d或r')
+            raise ValueError('The classic CAN type must be d or r')
         # 远程帧可省略DLC；None保留未知含义。兼容帧的0仅是内存占位，导出须看dlc_code。
         if frame_type == 'r' and not tail:
             fields['is_remote_frame'] = True
             return LegacyRawFrame(**fields), None
         if not tail:
-            raise ValueError('经典CAN数据帧缺少DLC')
+            raise ValueError('A classic CAN data frame has no DLC')
         dlc_text, *payload = tail
         # 经典数据帧的DLC 9–15按CAN标准表示8字节（BUG-ASC-001）：CANoe从BLF导出时会原样写出E、F等编码，
         # 读取BLF同一帧时DLC保留原编码、数据8字节，这里一致。远程帧仍只接受0–8。
-        code = _unsigned(dlc_text, base, 15 if frame_type == 'd' else 8, '经典CAN DLC')
+        code = _unsigned(dlc_text, base, 15 if frame_type == 'd' else 8, 'classic CAN DLC')
         length = min(code, 8)
         fields['is_remote_frame'] = frame_type == 'r'
         if fields['is_remote_frame']:
             length = 0
     if len(payload) != length:
-        raise ValueError('ASC实际载荷与声明长度不一致')
+        raise ValueError('The ASC payload does not match the stated length')
     # 远程帧和经典帧记录原DLC编码（0–8时等于字节数）；CAN FD记录实际字节数。
     fields['dlc'] = code if fields['is_remote_frame'] or not fd else length
-    fields['data'] = bytes(_unsigned(item, base, 255, 'ASC载荷字节') for item in payload)
+    fields['data'] = bytes(_unsigned(item, base, 255, 'ASC payload byte') for item in payload)
     return LegacyRawFrame(**fields), code
 
 
@@ -345,17 +345,17 @@ def _repository_frame(tokens, base, seconds, version):
     不探测后重新读取；同文件可含该版本规定的经典及FD行，未声明变体拒绝。
     """
     if not tokens:
-        raise ValueError('ASC行缺少帧或事件内容')
+        raise ValueError('The ASC line has no frame or event')
     if tokens[0] == 'CANFD':
         if version != 'sclicer-asc-v1':
             return _frame(tokens, base, seconds)
         # Sclicer样例顺序固定为CANFD 通道 ID 方向 BRS ESI d 十进制DLC 十进制长度。
         _, channel, identifier, direction, brs, esi, frame_type, code_text, length, *payload = tokens
         if frame_type != 'd':
-            raise ValueError('sclicer-asc-v1只接受明确的CAN FD数据行')
-        code = _unsigned(code_text, 10, 15, 'Sclicer十进制DLC编码')
-        if len(payload) != _unsigned(length, 10, 64, 'Sclicer载荷长度'):
-            raise ValueError('Sclicer实际载荷与声明长度不一致')
+            raise ValueError('sclicer-asc-v1 only accepts explicit CAN FD data lines')
+        code = _unsigned(code_text, 10, 15, 'Sclicer decimal DLC code')
+        if len(payload) != _unsigned(length, 10, 64, 'Sclicer payload length'):
+            raise ValueError('The Sclicer payload does not match the stated length')
         normalized = ['CANFD', channel, direction, identifier, brs, esi,
                       format(code, 'x') if base == 16 else str(code), length, *payload]
         return _frame(normalized, base, seconds)
@@ -369,12 +369,12 @@ def _repository_frame(tokens, base, seconds, version):
     tail = tokens[position:]
     if (len(tail) != 9 or tail[0::3] != ['Length', 'BitCount', 'ID']
             or tail[1::3] != ['=', '=', '=']):
-        raise ValueError('ASC统计尾需Length = n BitCount = n ID = n')
+        raise ValueError('The ASC statistics tail must be Length = n BitCount = n ID = n')
     for item in tail[2::3]:
-        _unsigned(item, 10, 0xffffffffffffffff, 'ASC统计字段')
+        _unsigned(item, 10, 0xffffffffffffffff, 'ASC statistics field')
     frame, code = _frame(tokens[:position], base, seconds)
     if int(tail[8], 10) != frame.arbitration_id:
-        raise ValueError('ASC统计ID与报文ID不一致')
+        raise ValueError('The ASC statistics ID does not match the frame ID')
     return frame, code
 
 
@@ -392,22 +392,22 @@ class ASCRead:
         返回: 可迭代reader。异常: 类型、预算、打开失败；清理失败附asc_read_cleanup_owner。
         """
         if type(retain_original) is not bool or type(retain_source_time) is not bool:
-            raise TypeError('原文/导出时间选择需要bool')
+            raise TypeError('The original/export time choice must be bool')
         if first_anchor_ns is not None and type(first_anchor_ns) is not int:
-            raise TypeError('首个文件的日期参照需要整数纳秒')
+            raise TypeError('The date reference of the first file must be integer nanoseconds')
         self._first_anchor_ns = first_anchor_ns
         self._retain_original=retain_original
         self._retain_source_time=retain_source_time
         if time_selector is not None and not callable(time_selector):
-            raise TypeError('ASC时间选择器必须可调用')
+            raise TypeError('The ASC time selector must be callable')
         if previous_exact_time is not None and (type(previous_exact_time) is not Decimal
                                                or not previous_exact_time.is_finite()):
-            raise TypeError('ASC前序比较时刻需要有限Decimal秒')
+            raise TypeError('The ASC comparison time must be finite Decimal seconds')
         self._time_selector = time_selector
         if type(spec) is not ASCSpec or not isinstance(budget, ResourceBudget):
-            raise TypeError('ASCRead需要ASCSpec和ResourceBudget')
+            raise TypeError('ASCRead needs an ASCSpec and a ResourceBudget')
         if check_cancel is not None and not callable(check_cancel):
-            raise TypeError('取消检查必须可调用')
+            raise TypeError('The cancel check must be callable')
         # 先安装关闭责任，再预约/打开；构造失败也保留恢复owner。
         self.spec, self._budget, self._check_cancel = spec, budget, check_cancel
         self._file, self._fixed_cost, self._held_cost, self._closed = None, 0, 0, False
@@ -432,7 +432,7 @@ class ASCRead:
             _reserve_owned_ram(self, MAX_ASC_LINE_CHARS * 64 + 8192, '_fixed_cost')
             self._file = spec.path.open('rb')
         except BaseException as error:
-            _cleanup_owner(self, error, 'asc_read_cleanup_owner', 'ASC读取')
+            _cleanup_owner(self, error, 'asc_read_cleanup_owner', 'ASC reading')
             raise
 
     @property
@@ -504,7 +504,7 @@ class ASCRead:
         else:
             # 只有新触发块会重新等待核对；无日期记录之后才出现块日期时前面记录的时刻无法确定。
             if self._measure_ns is None:
-                raise ValueError('ASC在无日期的记录之后才出现触发块日期，无法确定前面记录的时刻')
+                raise ValueError('A trigger block date appears after records without a date, so the times of those records cannot be known')
             measured = self._elapsed + value if self._mode == 'relative' else value
             if mode == 'measurement' or mode == 'auto' and self._measurement_closer(self._measure_ns, pending, measured, value):
                 reference, fraction = self._measure_ns, self.anchor_has_fraction
@@ -515,7 +515,7 @@ class ASCRead:
         record = self.spec.start_ns if reference is None else reference + self._shift_ns
         if self.spec.time_reference == 'epoch':
             if record is None:
-                raise ValueError('日历时间ASC缺少日期头；可在paths项为该文件写start给出开始时刻')
+                raise ValueError('An ASC with calendar time has no date header; write start for the file in its paths item to give the start time')
             block = record - self.spec.timezone_offset_minutes * 60 * 10**9
         else:
             block = 0 if reference is None else reference - self._origin_ns
@@ -537,15 +537,15 @@ class ASCRead:
         if lower.startswith('date '):
             # 已有计时行后再改日期会使前后记录的参照不一致，按原规则拒绝。
             if self.count or self._started:
-                raise ValueError('数据中途不允许重新定义ASC日期')
+                raise ValueError('The ASC date cannot be defined again in the middle of the data')
             self._header_ns, self._header_fraction = _calendar_ns(line.split(None, 1)[1])
             return None
         if lower.startswith('base '):
             if self.count or self._base is not None:
-                raise ValueError('ASC进制只允许在头部定义一次')
+                raise ValueError('The ASC number base can be defined only once, in the header')
             match = re.fullmatch(r'base\s+(hex|dec)\s+timestamps\s+(absolute|relative)', lower)
             if match is None:
-                raise ValueError('ASC头需base hex/dec timestamps absolute/relative')
+                raise ValueError('The ASC header needs base hex/dec timestamps absolute/relative')
             self._base, self._mode = (16 if match[1] == 'hex' else 10), match[2]
             return None
         if lower in ('internal events logged', 'no internal events logged', 'end triggerblock'):
@@ -556,7 +556,7 @@ class ASCRead:
             self._decided = False
             return None
         if self._base is None:
-            raise ValueError('ASC数据前缺少明确base/timestamps头')
+            raise ValueError('The ASC data has no base/timestamps header before it')
         # 常见经典数据行走等价快速路径；任何不完全符合的行返回None，继续原完整解析。
         if self._base == 16 and self._mode == 'absolute' and self._decided and line[0].isdigit():
             record = self._fast_data_line(line)
@@ -564,7 +564,7 @@ class ASCRead:
                 return record
         timestamp, *tokens = line.split()
         if not _TIMESTAMP.fullmatch(timestamp):
-            raise ValueError('ASC时间需要非负十进制秒')
+            raise ValueError('ASC times must be non-negative decimal seconds')
         # relative先精确累加再舍入；逐条先舍入会把两次0.5ns都变成0，丢掉真实的1ns。
         source = anchor = None
         with localcontext() as context:
@@ -678,12 +678,12 @@ class ASCRead:
         if self._time_selector is None or self._time_selector(frame):
             if self._fast_last_ns is not None:
                 if ns < self._fast_last_ns:
-                    raise ValueError('ASC来源时间回退')
+                    raise ValueError('Time goes backwards in the ASC source')
             elif self._last_exact is not None and _seconds_from_ns(ns) < self._last_exact:
                 # 本文件首次检查就早于前序时刻，说明是分卷交界回退，给出按日期的处理建议。
                 if self.first_exact_time is None:
                     raise ValueError(self._boundary_message(_seconds_from_ns(ns)))
-                raise ValueError('ASC来源时间回退')
+                raise ValueError('Time goes backwards in the ASC source')
             if self.first_exact_time is None:
                 self.first_exact_time = _seconds_from_ns(ns)
             self._last_exact, self._fast_last_ns = None, ns
@@ -712,13 +712,13 @@ class ASCRead:
             # 前序时刻只可能来自上一文件时，这是分卷交界回退，单独说明原因与办法。
             if self.first_exact_time is None:
                 raise ValueError(self._boundary_message(shifted))
-            raise ValueError('ASC来源时间回退')
+            raise ValueError('Time goes backwards in the ASC source')
         if self.first_exact_time is None:
             self.first_exact_time = shifted
         self._last_exact = shifted
 
     def _boundary_message(self, current: Decimal) -> str:
-        """组织分卷交界回退说明。参数: current为本文件首个检查时刻（含偏移，早于前序）。返回: 中文说明。异常: 无。"""
+        """组织分卷交界回退说明。参数: current为本文件首个检查时刻（含偏移，早于前序）。返回: 英文说明。异常: 无。"""
         # 已有逐文件偏移（手写或运行开始自动补的，FIX-RIGID-01/B2）时不再建议按日期写offset，只说明整秒日期或顺序问题。
         return boundary_message(self._last_exact, current, relative=self.spec.time_reference == 'relative' and not self.spec.file_offset_ns,
                                 name=self.spec.path.name,
@@ -744,15 +744,15 @@ class ASCRead:
                     raise StopIteration
                 self.line_number += 1
                 if len(raw) > MAX_ASC_LINE_CHARS * 4:
-                    raise CANTextError(self.spec.path, self.line_number, 'ASC行超过65536字节')
+                    raise CANTextError(self.spec.path, self.line_number, 'An ASC line is longer than 65536 bytes')
                 try:
                     encoding = ('utf-8' if self.spec.encoding.lower() == 'utf-8-sig'
                                 and self.line_number != 1 else self.spec.encoding)
                     line = raw.decode(encoding, errors='strict')
                 except UnicodeError as error:
-                    raise CANTextError(self.spec.path, self.line_number, 'ASC编码错误') from error
+                    raise CANTextError(self.spec.path, self.line_number, 'ASC encoding error') from error
                 if len(line) > MAX_ASC_LINE_CHARS:
-                    raise CANTextError(self.spec.path, self.line_number, 'ASC行超过16384字符')
+                    raise CANTextError(self.spec.path, self.line_number, 'An ASC line is longer than 16384 characters')
                 try:
                     record = self._line(line.strip())
                 except (ValueError, IndexError, OverflowError) as error:
@@ -761,7 +761,7 @@ class ASCRead:
                     self.count += 1
                     return record
         except BaseException as error:
-            _cleanup_owner(self, error, 'asc_read_cleanup_owner', 'ASC读取')
+            _cleanup_owner(self, error, 'asc_read_cleanup_owner', 'ASC reading')
             raise
 
     def close(self):
@@ -770,7 +770,7 @@ class ASCRead:
         if self._closed:
             return
         if self._file is not None:
-            self._file.close()
+            _close_file_handle(self._file)
             self._file = None
         if self._fixed_cost:
             _release_owned_ram(self, self._fixed_cost, '_fixed_cost')
@@ -788,5 +788,5 @@ class ASCRead:
         if error is None:
             self.close()
         else:
-            _cleanup_owner(self, error, 'asc_read_cleanup_owner', 'ASC读取')
+            _cleanup_owner(self, error, 'asc_read_cleanup_owner', 'ASC reading')
         return False

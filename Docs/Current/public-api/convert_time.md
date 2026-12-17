@@ -44,4 +44,4 @@ TimeOverflowError: 舍入后的结果超出int64范围。
 
 返回类型：[TimeConversion](TimeConversion.md#api-TimeConversion)。
 
-源码：[`src/chronaxis/timebase/conversion.py:149`](../../../src/chronaxis/timebase/conversion.py#L149)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:149`](../../../src/chronaxis/timebase/conversion.py#L149)（行号对应 Chronaxis 0.5.0 源码）。

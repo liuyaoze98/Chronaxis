@@ -35,7 +35,7 @@ PlanValidationError.__init__(path: str, message: str, code: str='invalid_config'
 |---|---|---|---|---|
 |`path`|str|Yes|No default|Positional or keyword. Actual failing field path, such as `$.signals[0].unit`.|
 |`message`|str|Yes|No default|Positional or keyword. Human-readable violated requirement, such as a positive integer being required. Do not include complete private input data.|
-|`code`|str|No|'invalid_config'|Positional or keyword. Machine-readable category. Classify errors by code rather than matching Chinese message text.|
+|`code`|str|No|'invalid_config'|Positional or keyword. Machine-readable category. Classify errors by code rather than matching message text.|
 |`hint`|str or None|No|None|Keyword-only correction hint, such as valid options/names. Does not modify configuration.|
 |`source`|str or None|No|None|Keyword-only source file or display name, separate from field path. None when unknown.|
 |`location`|ConfigurationLocation or None|No|None|Keyword-only proven original line/column. If unavailable, report only file and field rather than guessing.|
@@ -94,9 +94,9 @@ Construct an aggregate error from a nonempty sequence of individual errors and o
 
 ## Source locations
 
-- [`src/chronaxis/planning/checks.py:26`](../../../../src/chronaxis/planning/checks.py#L26) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/planning/checks.py:32`](../../../../src/chronaxis/planning/checks.py#L32) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/planning/checks.py:58`](../../../../src/chronaxis/planning/checks.py#L58) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/planning/checks.py:78`](../../../../src/chronaxis/planning/checks.py#L78) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/planning/checks.py:86`](../../../../src/chronaxis/planning/checks.py#L86) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/planning/checks.py:91`](../../../../src/chronaxis/planning/checks.py#L91) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/planning/checks.py:26`](../../../../src/chronaxis/planning/checks.py#L26) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/planning/checks.py:32`](../../../../src/chronaxis/planning/checks.py#L32) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/planning/checks.py:58`](../../../../src/chronaxis/planning/checks.py#L58) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/planning/checks.py:78`](../../../../src/chronaxis/planning/checks.py#L78) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/planning/checks.py:86`](../../../../src/chronaxis/planning/checks.py#L86) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/planning/checks.py:91`](../../../../src/chronaxis/planning/checks.py#L91) — line number in the Chronaxis 0.5.0 source.

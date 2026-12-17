@@ -35,7 +35,7 @@ class BatchProcessTests(unittest.TestCase):
         self.assertEqual(restore_job(job_packet(job)).plan.identity, job.plan.identity)
         broken = job_packet(job)
         broken['identity'] = 'bad'
-        with self.assertRaisesRegex(ValueError, '身份'):
+        with self.assertRaisesRegex(ValueError, 'identity'):
             restore_job(broken)
         plan = BatchPlan((job, replace(job, job_id='second')), process_count=1)
         report = run_batch(plan, self.root / 'output', process_count=2)
@@ -83,7 +83,7 @@ class BatchProcessTests(unittest.TestCase):
         worker.connection = Mock(spec=['poll', 'recv'])
         worker.connection.poll.return_value = True
         worker.connection.recv.return_value = ('unexpected', None, False)
-        with self.assertRaisesRegex(RuntimeError, '无效结果'):
+        with self.assertRaisesRegex(RuntimeError, 'invalid result'):
             worker.receive()
 
     def close_worker(self, pending=False):

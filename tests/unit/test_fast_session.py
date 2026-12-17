@@ -57,6 +57,10 @@ def duplicate_offer_worker(control, data, cancel):
     cancel.wait(20)
 
 
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
 class FastSessionTests(unittest.TestCase):
     """从公开配置/API运行多文件，不把独立batch求和当作连续会话验证。"""
 
@@ -80,7 +84,7 @@ class FastSessionTests(unittest.TestCase):
 
     def config(self, merge='concatenate', count=1, quota=None):
         """保存完整配置。参数: 合并/进程/可选配额。返回: 配置路径。异常: IO。"""
-        self.raw['sources'][0]['file_merge'] = merge
+        self.raw['sources'][0]['file_merge'] = CONFIG_MERGE.get(merge, merge)
         self.raw['execution'] = dict(process_count=count)
         if quota is not None:
             self.raw['execution']['spool_quota_bytes'] = quota
@@ -178,7 +182,7 @@ class FastSessionTests(unittest.TestCase):
         rows, _ = self.result(self.config(count=2))
         self.assertEqual(rows[0]['value'], 1600.0)
         for count in (1, 2):
-            with self.assertRaisesRegex(Exception, '时间回退'):
+            with self.assertRaisesRegex(Exception, 'backwards'):
                 self.result(self.config('time_order', count))
 
     def test_cancelled_before_start_does_not_publish(self):
@@ -200,7 +204,7 @@ class FastSessionTests(unittest.TestCase):
             list(decode(payload, 3, 8, 1))
         corrupt = bytearray(payload)
         corrupt[-8] ^= 1
-        with self.assertRaisesRegex(ValueError, '完整性'):
+        with self.assertRaisesRegex(ValueError, 'integrity'):
             list(decode(corrupt, 3, 9, 1))
 
     def test_float_order_through_inline_direct_and_spool(self):
@@ -292,7 +296,7 @@ class FastSessionTests(unittest.TestCase):
             packet = bytearray(original(owner,index,number))
             packet[-1] ^= 1
             return packet
-        with patch.object(FilePool, 'read_spool', corrupt), self.assertRaisesRegex(ValueError, '完整性'):
+        with patch.object(FilePool, 'read_spool', corrupt), self.assertRaisesRegex(ValueError, 'integrity'):
             self.result(self.config('time_order',2))
         spec = compile_config(self.config(count=2))
         spec['memory_budget_bytes'] = 1
@@ -318,7 +322,7 @@ class FastSessionTests(unittest.TestCase):
         self.config(count=2)
         batch = self.folder/'batch.json'
         batch.write_text(json.dumps(dict(batch_version=1,jobs=[dict(plan=config.name)])),encoding='utf8')
-        with self.assertRaisesRegex(ValueError,'内部不能请求多进程'):
+        with self.assertRaisesRegex(ValueError,'cannot ask for several processes'):
             run_batch(batch,self.folder/'batch-output')
         self.assertFalse((self.folder/'batch-output').exists())
 
@@ -333,7 +337,7 @@ class FastSessionTests(unittest.TestCase):
         rows,_ = accumulator.result()
         self.assertEqual(rows[0]['value'],0.0)
         self.assertIsNone(rows[0]['reason'])
-        with self.assertRaisesRegex(ValueError,'跨文件'):
+        with self.assertRaisesRegex(ValueError,'files match several frame types'):
             accumulator.finish_file(dict(facts,kinds=[2]))
 
     def test_dbc_change_and_missing_final_contribution(self):
@@ -341,11 +345,11 @@ class FastSessionTests(unittest.TestCase):
         from chronaxis.fast.session import SessionAccumulator
         spec = compile_config(self.config())
         bad = dict(spec,_dbc_digest='0'*64)
-        with self.assertRaisesRegex(ValueError,'DBC内容变化'):
+        with self.assertRaisesRegex(ValueError,'The DBC changed'):
             run_session(bad)
         accumulator = SessionAccumulator(spec)
         accumulator.finish_file(dict(raw=1,targets=[1],valid=[1],selected=[1],kinds=[1],compatible=[]))
-        with self.assertRaisesRegex(ValueError,'完整且唯一'):
+        with self.assertRaisesRegex(ValueError,'all used exactly once'):
             accumulator.result()
 
     def test_mixed_formats_and_blf_domain_does_not_stop_early(self):

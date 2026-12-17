@@ -62,7 +62,7 @@ class NumpyTimeReduction:
             return None
         result = self._weight_sum.finish('s')
         if result.calculation_failed:
-            raise OverflowError('周期权重累计失败')
+            raise OverflowError('Adding up period weights failed')
         return 0.0 if result.value is None else result.value
 
     @property
@@ -88,9 +88,9 @@ class NumpyTimeReduction:
         actual = require_time_series(series, self._spec, self._input_unit, self._dtype)
         require_time_options(series, self._step_ns, valid_until_ns, retain_unknown_ranges)
         if type(retain_mean_terms) is not bool or retain_mean_terms and (self._spec.operation != 'time_weighted_mean' or self._denominator is not None):
-            raise ValueError('仅均值首遍可请求必要回读项')
+            raise ValueError('Only the first pass of a mean can ask for read-back items')
         if self._identity is not None and self._identity != series.binding_identity:
-            raise ValueError('时间归约不能跨绑定身份累计')
+            raise ValueError('Time reduction cannot add up across binding identities')
         self._identity = series.binding_identity
         # 装箱仅恢复typed列；无效位置0需要显式valid和quality，不能作为正常值。
         column = NumericArray(self._dtype,
@@ -184,10 +184,10 @@ class NumpyTimeReduction:
             return TimeReductionResult(value, self._unit, quality != Q.NONE, quality, self._terms)
         if self._spec.operation == 'time_weighted_mean':
             if self._denominator is None:
-                raise RuntimeError('时间均值第一遍只收事实，不能生成数值')
+                raise RuntimeError('The first pass of a time mean only collects facts and cannot give a value')
             measured = self._selected_duration if self._step_ns is None else self.selected_weight_seconds
             if measured != self._denominator:
-                raise ValueError('时间均值第二遍有效时长与整窗分母不同')
+                raise ValueError('The valid duration in the second pass of a time mean differs from the whole-window denominator')
             if self._numeric_quality != Q.NONE:
                 return TimeReductionResult(None, self._unit, True, self._numeric_quality, self._terms)
             # 数组原序核直接执行一次输出转换；映射冻结结果不再次做数值处理。

@@ -39,7 +39,7 @@ def _relative_path(text):
     """
     path=PurePosixPath(text)
     if not text or not path.parts or '\\' in text or ':' in text or path.is_absolute() or '..' in path.parts:
-        raise ValueError('模板资源必须使用目录内的相对路径')
+        raise ValueError('Template files must use relative paths inside the folder')
     return path
 
 
@@ -50,11 +50,11 @@ def template_files(name,*,style='annotated'):
     两种风格只有注释不同，批量子计划也按同一风格选择。资源不含环境变量或模板执行。
     """
     if style not in ('minimal','annotated'):
-        raise ValueError('模板风格需要minimal或annotated')
+        raise ValueError('The template style must be minimal or annotated')
     root,catalog=_catalog()
     match=next((item for item in catalog['templates'] if item['name']==name),None)
     if match is None:
-        raise ValueError('未知配置场景：'+str(name))
+        raise ValueError('Unknown scenario: '+str(name))
     entries=[dict(source=name+'/'+style+'.yaml',target=match['entrypoint']),*match['files']]
     result=[]
     targets=set()
@@ -62,7 +62,7 @@ def template_files(name,*,style='annotated'):
         source=_relative_path(item['source'].replace('{style}',style))
         target=_relative_path(item['target'])
         if target.as_posix().casefold() in targets:
-            raise ValueError('模板输出路径重复：'+str(target))
+            raise ValueError('Duplicate template output path: '+str(target))
         targets.add(target.as_posix().casefold())
         result.append((target.as_posix(),root.joinpath(*source.parts).read_bytes()))
     return tuple(result)

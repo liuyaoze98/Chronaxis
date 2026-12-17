@@ -57,7 +57,7 @@ def direction_bucket_state(raw, bucket):
     返回: 方向质量及是否选中。异常: TypeError为非原生数值，不接受NumPy标量。
     """
     if raw is not None and type(raw) not in (int, float, bool):
-        raise TypeError('disjunction原值需要原生int/float/bool或明确缺失None')
+        raise TypeError('A disjunction value must be int, float or bool, or None when missing')
     if raw is None:
         return Q.MISSING, False
     if type(raw) is float and not isfinite(raw):

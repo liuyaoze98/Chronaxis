@@ -204,7 +204,7 @@ class DirectExportRuleTests(unittest.TestCase):
         """
         outcomes = []
         for target in formats:
-            spec = FrameExportSpec(target, **options)
+            spec = FrameExportSpec(target, **options, split=False, name='frames')
             old = self.existing(files, merge, spec, selection)
             new = self.direct(files, merge, spec, selection)
             label = (target, merge, options, selection)
@@ -298,11 +298,11 @@ class DirectExportRuleTests(unittest.TestCase):
             self.compare(files, 'time_order', {'source_time_reference': 'relative', 'capture_date': '2026-03-04'}, ALL)
             self.compare(files, 'time_order', {'source_time_reference': 'relative', 'capture_date': '2026-03-04',
                                                'output_offset_ns': 750000000}, ALL)
-            self.compare(files, 'time_order', {'capture_date': '2026-03-04'}, ALL, expect='error', text='不能再填capture_date')
+            self.compare(files, 'time_order', {'capture_date': '2026-03-04'}, ALL, expect='error', text='capture_date cannot be written')
         for files in (self.plain_asc(), self.plain_blf()):
             for merge in ('time_order', 'concatenate'):
                 self.compare(files, merge, {}, ALL, formats=('asc',))
-            self.compare(files, 'time_order', {}, ALL, formats=('blf',), expect='error', text='导出BLF需要capture_date')
+            self.compare(files, 'time_order', {}, ALL, formats=('blf',), expect='error', text='BLF export needs capture_date')
             self.compare(files, 'time_order', {'capture_date': '2026-03-04'}, ALL)
             self.compare(files, 'time_order', {'capture_date': '2026-03-04', 'timezone_offset_minutes': 480,
                                                'output_offset_ns': 250000000}, ALL)
@@ -339,11 +339,11 @@ class DirectExportRuleTests(unittest.TestCase):
         参数: 无。返回: None。异常: 断言失败。"""
         dated = self.asc('m1.asc', self.rows(1), clock='03:59:06.250')
         plain = self.asc('m2.asc', self.rows(2), offset_ns=20 * SECOND, file_offset_ns=20 * SECOND)
-        self.compare((dated, plain), 'time_order', {}, ALL, expect='error', text='有的文件带日期、有的没有')
+        self.compare((dated, plain), 'time_order', {}, ALL, expect='error', text='Some source files have a date and some do not')
         self.compare((dated, plain), 'time_order', {'source_time_reference': 'relative'}, ALL, formats=('asc',), expect='error',
-                     text='有的文件带日期、有的没有')
+                     text='Some source files have a date and some do not')
         # epoch：带日期的文件写出时刻在2026年，不带日期的在1970年之后几十秒，后者排在后面，写出时间倒退。
-        self.compare((dated, plain), 'time_order', {'source_time_reference': 'epoch'}, ALL, expect='error', text='写出时间倒退')
+        self.compare((dated, plain), 'time_order', {'source_time_reference': 'epoch'}, ALL, expect='error', text='Output time goes backwards')
         # 不带日期的文件行时间是日历时间并排在前面：写出时间不减，两种文件一起写出。
         early = self.asc('m3.asc', self.rows(3, start=1700000000.0), offset_ns=-1700000100 * SECOND, file_offset_ns=0)
         self.compare((early, dated), 'time_order', {'source_time_reference': 'epoch'}, ALL)
@@ -352,18 +352,18 @@ class DirectExportRuleTests(unittest.TestCase):
         """写出时间规则的各条报错，两条路径文字相同。参数: 无。返回: None。异常: 断言失败。"""
         plain = self.plain_asc()
         # 不带日期、写经过秒数，整体平移为负：行时间为负。
-        self.compare(plain, 'time_order', {'output_offset_ns': -SECOND}, ALL, formats=('asc',), expect='error', text='写出时间早于ASC日期行')
+        self.compare(plain, 'time_order', {'output_offset_ns': -SECOND}, ALL, formats=('asc',), expect='error', text='Output time is earlier than the ASC date line')
         # BLF文件头不能早于1990年。
-        self.compare(plain, 'time_order', {'capture_date': '1980-05-06'}, ALL, formats=('blf',), expect='error', text='1990年以前')
+        self.compare(plain, 'time_order', {'capture_date': '1980-05-06'}, ALL, formats=('blf',), expect='error', text='before 1990')
         self.compare(plain, 'time_order', {'capture_date': '1980-05-06'}, ALL, formats=('asc',))
-        self.compare(plain, 'time_order', {'source_time_reference': 'epoch'}, ALL, formats=('blf',), expect='error', text='1990年以前')
+        self.compare(plain, 'time_order', {'source_time_reference': 'epoch'}, ALL, formats=('blf',), expect='error', text='before 1990')
         # 第二份文件分析时间接在后面，但导出时钟没有逐文件偏移：写出时间从头再来。
         restart = (self.asc('r1.asc', self.rows(1)), self.asc('r2.asc', self.rows(2), offset_ns=10 * SECOND))
-        self.compare(restart, 'time_order', {'capture_date': '2026-03-04'}, ALL, expect='error', text='写出时间倒退')
-        self.compare(restart, 'concatenate', {}, ALL, formats=('asc',), expect='error', text='写出时间倒退')
+        self.compare(restart, 'time_order', {'capture_date': '2026-03-04'}, ALL, expect='error', text='Output time goes backwards')
+        self.compare(restart, 'concatenate', {}, ALL, formats=('asc',), expect='error', text='Output time goes backwards')
         # 两份带日期的BLF，第二份文件头更早却用逐文件偏移排到后面。
         back = (self.blf('k1.blf', 1), self.blf('k2.blf', 2, start=BLF_START - 60, offset_ns=120 * SECOND, file_offset_ns=120 * SECOND))
-        self.compare(back, 'time_order', {}, ALL, expect='error', text='写出时间倒退')
+        self.compare(back, 'time_order', {}, ALL, expect='error', text='Output time goes backwards')
         # 写出日期超出范围：整体平移加到记录时钟上越界。
         self.compare(self.dated_blf(), 'time_order', {'output_offset_ns': 2**63 - 1}, ALL, expect='error')
 
@@ -371,10 +371,10 @@ class DirectExportRuleTests(unittest.TestCase):
         """目标格式装不下的帧：通道超出BLF范围、远程帧没有DLC时，直接路径报与原有路径相同的错；写ASC不受影响。
         参数: 无。返回: None。异常: 断言失败。"""
         wide = (self.asc('c1.asc', ['   0.500000 65536  123             Rx   d 1 AA'], clock='03:59:06.250'),)
-        self.compare(wide, 'time_order', {}, ALL, formats=('blf',), expect='error', text='BLF需要0至65534的明确整数通道')
+        self.compare(wide, 'time_order', {}, ALL, formats=('blf',), expect='error', text='BLF needs an explicit integer channel from 0 to 65534')
         self.compare(wide, 'time_order', {}, ALL, formats=('asc',))
         bare = (self.asc('c2.asc', ['   0.500000 1  123             Rx   r', '   1.000000 1  124             Rx   d 0'], clock='03:59:06.250'),)
-        self.compare(bare, 'time_order', {}, ALL, formats=('blf',), expect='error', text='远程帧未提供DLC')
+        self.compare(bare, 'time_order', {}, ALL, formats=('blf',), expect='error', text='A remote frame has no DLC')
         self.compare(bare, 'time_order', {}, ALL, formats=('asc',))
         # BLF里标准帧ID超出11位的对象原有导出不写成ASC；直接路径不处理，交回原有路径，由它报错。写BLF不受影响。
         path = self.root / 'c3.blf'

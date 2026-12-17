@@ -26,16 +26,16 @@ def _validate_affine(source_dtype, dtype, scale, offset) -> None:
     # 逻辑值和枚举不能借单位转换隐式进入数值计算。
     numeric_types = (*INTEGER_BOUNDS, SignalDType.FLOAT64)
     if source_dtype not in numeric_types or dtype not in numeric_types:
-        raise TypeError('仿射转换仅接受明确的数值类型')
+        raise TypeError('Affine conversion only accepts explicit numeric types')
     # 系数来自静态编译，坏配置不能伪装为所有样本缺失。
     if any(type(item) not in (int, float) for item in (scale, offset)):
-        raise TypeError('仿射系数必须为原生int或float，不能为bool')
+        raise TypeError('Affine factors must be int or float, not bool')
     if any(type(item) is float and not isfinite(item) for item in (scale, offset)):
-        raise ValueError('仿射系数必须有限')
+        raise ValueError('Affine factors must be finite')
     # 需要小数的转换应在编译时提升，不随样本碰巧整除而改变输出类型。
     if dtype in INTEGER_BOUNDS and (source_dtype not in INTEGER_BOUNDS
                                    or type(scale) is not int or type(offset) is not int):
-        raise ValueError('整型仿射目标需要整数输入及整数系数；请先确定float64提升')
+        raise ValueError('An integer affine target needs integer input and integer factors; decide on float64 first')
 
 
 def affine_reference(value: ScalarValue, scale: int | float, offset: int | float,
@@ -52,7 +52,7 @@ def affine_reference(value: ScalarValue, scale: int | float, offset: int | float
     """
     # 公共入口不接受裸数或逻辑值；静态系数检查先于逐样本运算。
     if not isinstance(value, ScalarValue):
-        raise TypeError('仿射参考转换需要ScalarValue')
+        raise TypeError('Reference affine conversion needs a ScalarValue')
     _validate_affine(value.dtype, dtype, scale, offset)
     # 无效输入不计算，偏移不能把缺失变成一个看似正常的温度。
     if not value.valid:

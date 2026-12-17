@@ -22,17 +22,17 @@ class LegacyFrameSamples:
         try:
             context.require_open()
             if raw_store._budget is not budget or raw_store.state!='sealed':
-                raise ValueError('重建需要同预算已封口原帧仓')
+                raise ValueError('Rebuilding needs a sealed raw frame store with the same budget')
             if message_store is not None and (message_store._budget is not budget or message_store.state!='sealed'
                     or message_store.source_name!=raw_store.source_name or message_store.session_id!=session_id
                     or message_store.read_identity!=read_identity):
-                raise ValueError('原帧与解码仓不是同次读取')
+                raise ValueError('The raw frame store and decoded store are not from the same read')
             _reserve_owned_ram(self,262144,'_fixed_cost')
             self.raw=raw_store.iter_frames()
             if message_store is not None:
                 self.messages=message_store.iter_records(); self.pending=next(self.messages,None)
         except BaseException as error:
-            _cleanup_owner(self,error,'legacy_frame_samples_cleanup_owner','原帧解码连接构造'); raise
+            _cleanup_owner(self,error,'legacy_frame_samples_cleanup_owner','raw frame and decoded link setup'); raise
 
     @property
     def closed(self):
@@ -55,16 +55,16 @@ class LegacyFrameSamples:
             raw=next(self.raw)
         except StopIteration:
             if self.pending is not None or not self.raw.verified_eof or self.messages is not None and not self.messages.verified_eof:
-                raise ResultFormatError('原帧和解码仓没有共同完整结束')
+                raise ResultFormatError('The raw frame store and decoded store do not end together')
             self._ended=True; raise
         decoded=None
         if self.pending is not None:
             item=self.pending
             if item.decoded.sequence<raw.sequence:
-                raise ResultFormatError('解码仓出现无对应原帧记录')
+                raise ResultFormatError('The decoded store has a record with no raw frame')
             if item.decoded.sequence==raw.sequence:
                 if item.time_ns!=raw.time_ns or item.decoded.frame!=raw.frame:
-                    raise ResultFormatError('重建原帧与解码记录内容不符')
+                    raise ResultFormatError('A rebuilt raw frame does not match its decoded record')
                 decoded=item.decoded; self.pending=next(self.messages,None)
         # 与同次读取使用相同候选选择，不把标准与扩展帧的同数值ID混为一条。
         message=self.context.observe(raw.frame)
@@ -73,7 +73,7 @@ class LegacyFrameSamples:
         rule=next((rule for rule in self.context.rules if rule.matches(raw.frame)),None)
         if rule is not None and not raw.frame.is_error_frame and not raw.frame.is_remote_frame:
             if decoded is None or message is None:
-                raise ResultFormatError('已请求重建报文缺同次解码记录')
+                raise ResultFormatError('A requested rebuilt frame has no decoded record from the same read')
             values=tuple((name,decoded.values.get(name)) for name in rule.continuous)
             selectors=tuple(signal for signal in message.signals if signal.is_multiplexer)
             # 未激活分支的复用选择器可以缺席；实际布局只包含本次解码已有的选择器。

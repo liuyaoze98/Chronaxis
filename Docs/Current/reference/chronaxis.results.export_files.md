@@ -12,7 +12,7 @@
 
 |对象|用途|
 |---|---|
-|[`ExportFiles`](#api-ExportFiles)|拥有当前/挂起的有限输出文件、消费游标及可选处理owner，最多16文件。|
+|[`ExportFiles`](#api-ExportFiles)|拥有当前/挂起的有限输出文件、消费游标及可选处理owner，默认最多16文件。|
 |[`ExportFiles.__init__`](#api-ExportFiles-__init__)|预检输出并创建独占临时目录。|
 |[`ExportFiles.closed`](#api-ExportFiles-closed)|返回真实关闭状态。|
 |[`ExportFiles.open_file`](#api-ExportFiles-open_file)|打开一个固定平面文件。|
@@ -32,7 +32,7 @@
 from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
-from .budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from .budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner, _close_file_handle
 from .errors import ResultClosedError, ResultFormatError
 ```
 
@@ -41,14 +41,14 @@ from .errors import ResultClosedError, ResultFormatError
 <a id="api-ExportFiles"></a>
 ## `ExportFiles`
 
-拥有当前/挂起的有限输出文件、消费游标及可选处理owner，最多16文件。
+拥有当前/挂起的有限输出文件、消费游标及可选处理owner，默认最多16文件。
 
 ```python
-ExportFiles(destination, budget, *, integrity=True, timestamped=False)
+ExportFiles(destination, budget, *, integrity=True, timestamped=False, max_files: int=MAX_FILES)
 ```
 
 
-源码：[`src/chronaxis/results/export_files.py:18`](../../../src/chronaxis/results/export_files.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:21`](../../../src/chronaxis/results/export_files.py#L21)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-__init__"></a>
 ### `ExportFiles.__init__`
@@ -56,7 +56,7 @@ ExportFiles(destination, budget, *, integrity=True, timestamped=False)
 预检输出并创建独占临时目录。
 
 ```python
-ExportFiles.__init__(destination, budget, *, integrity=True, timestamped=False)
+ExportFiles.__init__(destination, budget, *, integrity=True, timestamped=False, max_files: int=MAX_FILES)
 ```
 
 #### 参数
@@ -67,6 +67,7 @@ ExportFiles.__init__(destination, budget, *, integrity=True, timestamped=False)
 |`budget`|[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)|是|无|位置或关键字。本次运行共用的ResourceBudget对象，用于检查内存和临时磁盘用量。当前对象在分配前申请额度，用完后归还；同一次运行的组件应使用同一个对象。|
 |`integrity`|bool|否|True|仅关键字。是否执行本对象的额外内容摘要或认证核验；False仍保留结构、类型、预算及必要文件变化检查。|
 |`timestamped`|bool|否|False|仅关键字。内部选择的时间命名模式；默认 False 使用新目录，True 为本次文件分配独占时间后缀，仍不覆盖既有文件。|
+|`max_files`|int|否|MAX_FILES|仅关键字。max_files为目录里最多的文件数（含完成清单），默认16|
 
 #### 返回说明
 
@@ -76,7 +77,7 @@ __init__返回None；使用类名构造时得到已经初始化的对象。后�
 
 参数类型、平台能力、已有目标、资源预算或 I/O 错误向外传播。Windows 使用不覆盖移动；Linux 需要 renameat2，文件系统支持在实际安装时确认。构造失败后尚未释放的资源通过 export_cleanup_owner 保留。
 
-源码：[`src/chronaxis/results/export_files.py:21`](../../../src/chronaxis/results/export_files.py#L21)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:24`](../../../src/chronaxis/results/export_files.py#L24)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-closed"></a>
 ### `ExportFiles.closed`
@@ -104,7 +105,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无。
 
-源码：[`src/chronaxis/results/export_files.py:66`](../../../src/chronaxis/results/export_files.py#L66)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:73`](../../../src/chronaxis/results/export_files.py#L73)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-open_file"></a>
 ### `ExportFiles.open_file`
@@ -131,9 +132,9 @@ ExportFiles.open_file(name)
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：导出已关闭或前一文件未关闭。- `ValueError`：导出文件名或数量非法。- `ValueError`：导出文件重复。
+- `ResultClosedError`：`The export is closed, or the previous file is still open` - `ValueError`：`Invalid export file name or count` - `ValueError`：`Duplicate export file`
 
-源码：[`src/chronaxis/results/export_files.py:71`](../../../src/chronaxis/results/export_files.py#L71)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:78`](../../../src/chronaxis/results/export_files.py#L78)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-select_file"></a>
 ### `ExportFiles.select_file`
@@ -160,9 +161,9 @@ ExportFiles.select_file(name)
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：导出已关闭。
+- `ResultClosedError`：`The export is closed`
 
-源码：[`src/chronaxis/results/export_files.py:86`](../../../src/chronaxis/results/export_files.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:93`](../../../src/chronaxis/results/export_files.py#L93)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-append"></a>
 ### `ExportFiles.append`
@@ -189,9 +190,9 @@ ExportFiles.append(payload)
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：导出文件未打开。- `ResultFormatError`：导出块需要至多64KiB bytes。- `OSError`：导出写入没有合法进展。
+- `ResultClosedError`：`The export file is not open` - `ResultFormatError`：`An export block must be bytes of at most 64 KiB` - `OSError`：`The export write made no progress`
 
-源码：[`src/chronaxis/results/export_files.py:102`](../../../src/chronaxis/results/export_files.py#L102)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:109`](../../../src/chronaxis/results/export_files.py#L109)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-close_file"></a>
 ### `ExportFiles.close_file`
@@ -217,7 +218,7 @@ ExportFiles.close_file()
 
 关闭失败保留句柄供重试。
 
-源码：[`src/chronaxis/results/export_files.py:120`](../../../src/chronaxis/results/export_files.py#L120)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:127`](../../../src/chronaxis/results/export_files.py#L127)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-close_reader"></a>
 ### `ExportFiles.close_reader`
@@ -243,7 +244,7 @@ ExportFiles.close_reader()
 
 原关闭错误，保留游标供重试。
 
-源码：[`src/chronaxis/results/export_files.py:131`](../../../src/chronaxis/results/export_files.py#L131)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:138`](../../../src/chronaxis/results/export_files.py#L138)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-close_files"></a>
 ### `ExportFiles.close_files`
@@ -269,7 +270,7 @@ ExportFiles.close_files()
 
 原关闭错误，未关的仍在owner中。
 
-源码：[`src/chronaxis/results/export_files.py:140`](../../../src/chronaxis/results/export_files.py#L140)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:147`](../../../src/chronaxis/results/export_files.py#L147)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-register_external"></a>
 ### `ExportFiles.register_external`
@@ -298,9 +299,9 @@ ExportFiles.register_external(name)
 
 本函数直接报告的具体错误：
 
-- `ValueError`：外部导出文件名称或状态非法。
+- `ValueError`：`Invalid external export file name or state`
 
-源码：[`src/chronaxis/results/export_files.py:149`](../../../src/chronaxis/results/export_files.py#L149)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:156`](../../../src/chronaxis/results/export_files.py#L156)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-finish"></a>
 ### `ExportFiles.finish`
@@ -325,7 +326,7 @@ ExportFiles.finish(metadata)
 
 序列化/配额/关闭/竞态目标错误；失败保.incomplete目录，不冒报发布成功。
 
-源码：[`src/chronaxis/results/export_files.py:174`](../../../src/chronaxis/results/export_files.py#L174)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:181`](../../../src/chronaxis/results/export_files.py#L181)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-close"></a>
 ### `ExportFiles.close`
@@ -351,7 +352,7 @@ ExportFiles.close()
 
 原关闭/释放错，允许重试。
 
-源码：[`src/chronaxis/results/export_files.py:232`](../../../src/chronaxis/results/export_files.py#L232)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:239`](../../../src/chronaxis/results/export_files.py#L239)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportFiles-_cleanup_failed_output"></a>
 ### `ExportFiles._cleanup_failed_output`
@@ -377,4 +378,4 @@ None。
 
 身份或IO错误，可重试close。
 
-源码：[`src/chronaxis/results/export_files.py:255`](../../../src/chronaxis/results/export_files.py#L255)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/export_files.py:262`](../../../src/chronaxis/results/export_files.py#L262)（行号对应 Chronaxis 0.5.0 源码）。

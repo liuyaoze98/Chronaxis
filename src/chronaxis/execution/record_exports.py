@@ -124,14 +124,18 @@ class RecordExports:
         self._closed=self._failed=self._finished=False
         self._direct=direct
         self._pending=[]
+        # 按窗口导出时每个窗口已有的片段数，用来给文件名里的{n}编号（FRAME-CONVERT-01）。
+        self._window_counts={}
         self.worker_process_count=0  # 退回原有导出时重读来源实际启动的文件工作进程数。
         self._option=plan.outputs.can_frames if direct is None else direct.option
         try:
             _reserve_owned_ram(self,65536,'_fixed_cost')
             # 写成csv只有直接导出这一条路径（FIX-CSV-01）；不适用时在读文件之前就说明，不退到逐帧写出。
             if self._option is not None and self._option.spec.format=='csv' and direct is None:
-                raise ValueError('导出为csv只在直接导出适用时可用：被导出的来源全部是ASC、BLF或原始报文CSV文件，'
-                    '且分出导出后不改变分析所见的范围（多个来源同时读取、又没有写dataset.domain时不适用）；其余情况请导出asc或blf')
+                raise ValueError('Exporting as csv only works when direct export applies: every exported source is an ASC, BLF or raw frame CSV file, and exporting separately does not change the range the analysis sees (this does not hold when several sources are read together without dataset.domain); otherwise export asc or blf')
+            # 按源文件分开写出（split: true）只有直接导出能做；逐帧导出不悄悄合成一个文件（EXPORT-SPLIT-01）。
+            if self._option is not None and self._option.spec.split and direct is None:
+                raise ValueError('Writing one file per source file (split: true) only works when direct export applies: every exported source is an ASC, BLF or raw frame CSV file, and exporting separately does not change the range the analysis sees (this does not hold when several sources are read together without dataset.domain); otherwise remove split or set it to false to export the source files into one file')
             self._require_clock()
             if direct is not None and self._option.resampling is not None:
                 # 直接导出的重采样自己加载DBC并核对规则（分析读取不再为导出加载它）；放在读取来源之前，规则有错尽早报出。
@@ -141,8 +145,14 @@ class RecordExports:
                         cycle_periods=self._option.resampling.period_ns is None,integrity=plan.diagnostics.integrity)
                 except BaseException as error:
                     self._context=getattr(error,'frame_dbc_cleanup_owner',None);raise
+            # 分开写出时一份导出登记源文件数个文件：索引每行按每个文件1 KiB放大（文件名最长128个字符，
+            # 加大小、身份与摘要也不到1 KiB），不少于默认的64 KiB（EXPORT-SPLIT-01）。
+            row_bytes=65536
+            if direct is not None and self._option is not None and self._option.spec.split:
+                row_bytes=max(row_bytes,1024*(len(direct.files)+16))
             try:
-                self._exports=ArtifactExportStore(budget,path,plan.dataset.session_id,plan.metadata.get('device_label','pending'),integrity=plan.diagnostics.integrity)
+                self._exports=ArtifactExportStore(budget,path,plan.dataset.session_id,plan.metadata.get('device_label','pending'),
+                    integrity=plan.diagnostics.integrity,row_bytes=row_bytes)
             except BaseException as error:
                 self._exports=getattr(error,'artifact_export_store_cleanup_owner',None);raise
             if plan.outputs.signal_csv is not None:
@@ -151,7 +161,7 @@ class RecordExports:
                 except BaseException as error:
                     self._signal=getattr(error,'record_signal_export_cleanup_owner',None);raise
         except BaseException as error:
-            _cleanup_owner(self,error,'record_exports_cleanup_owner','记录流原帧导出');raise
+            _cleanup_owner(self,error,'record_exports_cleanup_owner','record stream raw frame export');raise
 
     def _require_clock(self):
         """多来源片段须有可比时钟；单来源不强求映射。参数: 无。返回: None。异常: 缺同步依据。"""
@@ -181,18 +191,19 @@ class RecordExports:
                         keys.add(('dataset',))
                     else:
                         keys.add(('utc',) if clock.time_type.value=='absolute' else ('relative',clock.timebase_id,clock.origin))
-                if len(keys)>1:raise ValueError('导出与片段缺少共同时间基准')
+                if len(keys)>1:raise ValueError('The export and the windows have no common time base')
 
-    def _export(self,actual,segment_id=None,include_end: bool = False,*,cursor=None,index=None):
+    def _export(self,actual,segment_id=None,include_end: bool = False,*,cursor=None,index=None,name: 'str | None' = None):
         """借同次封口原帧写一份所需输出。参数: 实际范围/父片段；include_end为是否包含范围终点的原帧；
-        cursor为保留了原帧的来源游标，省略时取本次分析的来源游标；index为已预留的导出序号，省略时取下一个序号。
+        cursor为保留了原帧的来源游标，省略时取本次分析的来源游标；index为已预留的导出序号，省略时取下一个序号；
+        name (str | None)为这份导出的文件名（已填好{window}与{n}），None时用写出规格里的名字。
         返回: None。异常: 原消费/发布错。"""
         option=self._option
         if cursor is None:
             cursor=next(c for c in self._cursors if c.source_name==option.source)
         store=cursor._raw_store
         if store is None or store.closed or store.state!='sealed':
-            raise ValueError('原帧导出缺少同次封口输入')
+            raise ValueError('The raw frame export has no sealed input from the same read')
         domain=self._plan.dataset.domain or Interval(0,0)
         interval=actual or Interval(domain.start_ns,domain.start_ns)
         destination=self._exports.next_path() if index is None else self._exports.path/f'export-{index:08d}'
@@ -201,7 +212,7 @@ class RecordExports:
                 self._reader=store.iter_frames()
             else:
                 context=cursor._dbc_context
-                if context is None:raise ValueError('报文重采样缺同次编码定义')
+                if context is None:raise ValueError('Frame resampling has no encoding definition from the same read')
                 if cursor.legacy_frame_storage:
                     source=next(s for s in self._plan.sources if s.name==option.source)
                     try:
@@ -219,26 +230,32 @@ class RecordExports:
                     self._rebuild=getattr(error,'frame_rebuild_cleanup_owner',None);raise
                 self._reader=None
             files=[]
+            # 逐帧导出只合成一个文件：用户给的名字（已填窗口名与片段号）加扩展名（FRAME-CONVERT-01）。
+            from ..results.frame_names import fill_name,name_template
+            file_name=fill_name(name_template(name if name is not None else option.spec.name,option.spec.format),option.spec.format)
             export_can_frames(self._rebuild or self._reader,option.spec,interval,destination,self._budget,
                 source=option.source,device_label=self._plan.metadata.get('device_label','pending'),compact=True,
-                integrity=self._plan.diagnostics.integrity,file_consumer=files.extend,include_end=include_end)
+                integrity=self._plan.diagnostics.integrity,file_consumer=files.extend,include_end=include_end,file_name=file_name)
             if self._rebuild is not None:self._rebuild.close();self._rebuild=None
             if self._reader is not None:self._reader.close();self._reader=None
-            self._exports.append('can_frames',option.scope,actual,segment_id=segment_id,completed_files=files,index=index)
+            # 帧文件名由用户给，可以不是ASCII（FRAME-CONVERT-01）。
+            self._exports.append('can_frames',option.scope,actual,segment_id=segment_id,completed_files=files,index=index,
+                ascii_names=False)
         except BaseException as error:
             self._export_owner=getattr(error,'export_cleanup_owner',None)
             self._failed=True;error.record_exports_cleanup_owner=self;raise
 
-    def _defer(self,actual,segment_id):
+    def _defer(self,actual,segment_id,name: 'str | None' = None):
         """直接导出：记下一份导出的范围并预留它的序号，留到seal()一趟写出。
 
-        参数: actual为片段的实际范围，整会话导出为None（范围读完才确定）；segment_id为父片段，整会话为None。
+        参数: actual为片段的实际范围，整会话导出为None（范围读完才确定）；segment_id为父片段，整会话为None；
+            name (str | None)为这份导出的文件名（已填好{window}与{n}），None时用写出规格里的名字。
         返回: None。异常: 预算错误或导出索引已不能新增。
         """
         try:
             _reserve_owned_ram(self,_PENDING_COST,'_pending_cost')
             index,path=self._exports.reserve()
-            self._pending.append((index,path,actual,segment_id))
+            self._pending.append((index,path,actual,segment_id,name))
         except BaseException as error:
             self._failed=True;error.record_exports_cleanup_owner=self;raise
 
@@ -253,9 +270,10 @@ class RecordExports:
             # 范围取分析范围起点处的空区间，与原有导出的_export相同。
             domain=plan.dataset.domain or Interval(0,0)
             if option.scope=='session':
-                ranges=[DirectRange.whole_session(domain,plan.dataset.domain_explicit,path) for _,path,_,_ in pending]
+                ranges=[DirectRange.whole_session(domain,plan.dataset.domain_explicit,path,name=name) for _,path,_,_,name in pending]
             else:
-                ranges=[DirectRange.window(actual or Interval(domain.start_ns,domain.start_ns),path) for _,path,actual,_ in pending]
+                ranges=[DirectRange.window(actual or Interval(domain.start_ns,domain.start_ns),path,name=name)
+                        for _,path,actual,_,name in pending]
             resampling=None
             if option.resampling is not None:
                 from ..sources.can_spec import LegacyCANSpec
@@ -272,15 +290,20 @@ class RecordExports:
             except DirectExportUnsupported as error:
                 # 写成csv没有逐帧路径可退：把直接导出不处理的原因告诉用户。
                 if option.spec.format=='csv':
-                    raise ValueError('导出为csv失败：来源内容不在直接导出支持的范围内（'+str(error)+'）；请改为导出asc或blf') from error
+                    raise ValueError('Exporting as csv failed: the source content is not supported by direct export ('+str(error)+'); export asc or blf instead') from error
+                # 分开写出也没有逐帧路径可退（EXPORT-SPLIT-01，用户选定报错而不是悄悄合成一个文件）。
+                if option.spec.split:
+                    raise ValueError('Writing one file per source file failed: the source content is not supported by direct export ('+str(error)+'); remove split or set it to false to export the source files into one file') from error
                 results=None
             if results is None:
                 self._fall_back()
             else:
-                for (index,_,actual,segment_id),result in zip(pending,results):
+                # 帧文件名由用户给，可以不是ASCII；分开写出的目录里是源文件数个输出文件加清单（FRAME-CONVERT-01）。
+                limits={'max_files':len(self._direct.files)+1} if option.spec.split else {}
+                for (index,_,actual,segment_id,_),result in zip(pending,results):
                     # 片段导出登记片段的实际范围（与观测没有交集时为None，与原有导出相同）；整会话导出登记读完后确定的范围。
                     self._exports.append('can_frames',option.scope,result.actual if option.scope=='session' else actual,
-                        segment_id=segment_id,completed_files=result.files,index=index)
+                        segment_id=segment_id,completed_files=result.files,index=index,ascii_names=False,**limits)
             self._pending=[]
             _release_owned_ram(self,self._pending_cost,'_pending_cost')
         except BaseException as error:
@@ -300,11 +323,11 @@ class RecordExports:
         while cursor.peek() is not None:
             cursor.advance()
         self.worker_process_count=cursor.worker_process_count
-        for index,_,actual,segment_id in self._pending:
+        for index,_,actual,segment_id,name in self._pending:
             include_end=False
             if self._option.scope=='session':
                 actual,include_end=self._session_range(cursor)
-            self._export(actual,segment_id,include_end,cursor=cursor,index=index)
+            self._export(actual,segment_id,include_end,cursor=cursor,index=index,name=name)
 
     def _session_range(self,cursor):
         """退回原有导出时确定整会话导出的实际范围。参数: cursor为读完的来源游标。返回: (实际范围或None, 是否包含终点)。异常: 无。
@@ -344,10 +367,14 @@ class RecordExports:
         """直接接最终片段，不保存第二份片段历史。参数: CompactSegment。返回: None。异常: 原导出错。"""
         if self._signal is not None:self._signal.segment(segment)
         if self._option is not None and self._option.scope=='segments' and (self._option.window is None or segment.window_id==self._option.window):
+            # 文件名里的{window}换成窗口名，{n}换成这个窗口的第几个片段（从1起，按片段交来的先后）；{source}留给直接导出（FRAME-CONVERT-01）。
+            count=self._window_counts.get(segment.window_id,0)+1
+            self._window_counts[segment.window_id]=count
+            name=self._option.spec.name.replace('{window}',segment.window_id).replace('{n}',str(count))
             if self._direct is not None:
-                self._defer(segment.actual,segment.segment_id)
+                self._defer(segment.actual,segment.segment_id,name)
             else:
-                self._export(segment.actual,segment.segment_id)
+                self._export(segment.actual,segment.segment_id,name=name)
 
     def seal(self):
         """全部请求完成后封索引；直接导出在这里一趟写出记下的全部范围。参数: 无。返回: None。异常: 原导出/封口错。"""
@@ -358,7 +385,7 @@ class RecordExports:
     def take_exports(self,receiver):
         """唯一移交已完成结果；失败前责任仍可达。参数: 同预算父owner。返回: None。异常: 状态错。"""
         if not self._finished or self._closed or receiver._budget is not self._budget or receiver._artifact_exports is not None:
-            raise ResultClosedError('原帧输出尚不可移交')
+            raise ResultClosedError('The raw frame output cannot be handed over yet')
         owner=self._exports
         try:
             receiver._artifact_exports=owner

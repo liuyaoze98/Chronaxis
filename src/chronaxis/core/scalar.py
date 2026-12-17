@@ -51,24 +51,24 @@ class ScalarValue:
         # 原诊断也需不可变原生标量。
         require_scalar(self.value)
         if type(self.partial) is not bool or self.partial and not self.valid:
-            raise ValueError('部分结果标志仅用于实际可用的数值')
+            raise ValueError('The partial result flag is only for usable values')
         # dtype和质量都必须是真实已定义枚举。
         if not isinstance(self.dtype, SignalDType) or not isinstance(self.quality, QualityFlag) or type(self.valid) is not bool:
             # 不接受字符串类型名，也不把任意数值按Python真假规则当作valid。
-            raise TypeError("ScalarValue需要typed dtype/quality及bool valid")
+            raise TypeError("ScalarValue needs a typed dtype and quality and a bool valid")
         # 逻辑域只能由明确冻结标签构成。
         if self.code is not None and (self.dtype is not SignalDType.ENUM or not isinstance(self.code, ScalarValue)
                                       or self.code.dtype not in INTEGER_BOUNDS):
-            raise TypeError('只有枚举可附带整数原码')
+            raise TypeError('Only enums can carry integer codes')
         if not isinstance(self.labels, tuple) or (self.dtype is not SignalDType.ENUM and self.labels):
             # 数值不携带隐式业务枚举含义。
-            raise TypeError("labels仅支持enum tuple域")
+            raise TypeError("labels only supports an enum tuple")
         # enum即使invalid也需有合法声明域。
         if self.dtype is SignalDType.ENUM:
             # 空域或重复标签不能证明逻辑值身份。
             if not self.labels or len(set(self.labels)) != len(self.labels):
                 # 不自动猜枚举域。
-                raise ValueError("enum需要非空唯一labels")
+                raise ValueError("enum needs non-empty unique labels")
             # 标签保留完整大小写业务文本。
             for label in self.labels:
                 # 不将标签当作表达式名称。
@@ -76,7 +76,7 @@ class ScalarValue:
         # 有效性不能与禁止质量矛盾。
         if self.valid != (self.quality == QualityFlag.NONE):
             # 无效结果必须携带原因，不能悄悄恢复正常。
-            raise ValueError("valid与基础质量策略矛盾")
+            raise ValueError("valid disagrees with the basic quality policy")
         # invalid诊断无需满足正常输出类型，不参加正常计算。
         if not self.valid:
             # 保留原NaN/None/错误编码及原因。
@@ -87,7 +87,7 @@ class ScalarValue:
         # 不隐式promotion或解析字符串数值。
         if type(self.value) is not expected:
             # 类型冲突是结构错误，归一化层须明确转换。
-            raise TypeError("ScalarValue有效值与dtype不一致")
+            raise TypeError("A valid ScalarValue does not match the dtype")
         # 有效定宽整数不能沿用Python无界结果。
         if self.dtype in INTEGER_BOUNDS:
             # signed/unsigned端点分别校验。
@@ -95,15 +95,15 @@ class ScalarValue:
             # 边界值本身合法，只有超界拒绝。
             if not lower <= self.value <= upper:
                 # 运算内核应先转OVERFLOW无效，不能直接构造正常越界值。
-                raise OverflowError("ScalarValue有效整数超界")
+                raise OverflowError("A valid ScalarValue integer is out of range")
         # 浮点正常值单独检查有限，不能借整数范围掩盖Inf。
         elif self.dtype is SignalDType.FLOAT64 and not isfinite(self.value):
             # float正常路径不接受NaN/Inf。
-            raise ValueError("ScalarValue有效float必须有限")
+            raise ValueError("A valid ScalarValue float must be finite")
         # 枚举正常标签必须确属当前声明域。
         elif self.dtype is SignalDType.ENUM and self.value not in self.labels:
             # 未声明字符串不是正常枚举。
-            raise ValueError("ScalarValue枚举标签不在域内")
+            raise ValueError("A ScalarValue enum label is not among the values")
 
 
 def _scalar_from_validated_fields(value, dtype, valid=True, quality=QualityFlag.NONE,

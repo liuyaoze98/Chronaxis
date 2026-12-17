@@ -30,15 +30,15 @@ class ThresholdDurationMetadata:
         require_identifier(self.preset_id, 'threshold.preset_id')
         require_identifier(self.rule_id, 'threshold.rule_id')
         if (self.observed_start_ns is None) != (self.observed_end_ns is None):
-            raise ValueError('阈值汇总观测端点必须同时存在或同时为空')
+            raise ValueError('Threshold summary data end points must both be set or both be empty')
         if self.observed_start_ns is not None:
             if type(self.observed_start_ns) is not int or type(self.observed_end_ns) is not int:
-                raise TypeError('阈值汇总端点须原生整数纳秒')
+                raise TypeError('Threshold summary end points must be int nanoseconds')
             Interval(self.observed_start_ns, self.observed_end_ns)
         if any(type(value) is not int for value in (self.known_active_duration_ns, self.known_duration_ns)):
-            raise TypeError('阈值汇总时长须原生整数纳秒')
+            raise TypeError('Threshold summary durations must be int nanoseconds')
         if not 0 <= self.known_active_duration_ns <= self.known_duration_ns <= self.observed_duration_ns:
-            raise ValueError('报警/已知时长不得超过实际观测范围')
+            raise ValueError('Alarm and known durations cannot be longer than the data range')
 
     @property
     def observed_duration_ns(self):
@@ -93,11 +93,11 @@ class SummaryThresholdDuration:
         require_identifier(self.preset_id,'preset_id')
         require_identifier(self.rule_id,'rule_id')
         if self.value is not None and (type(self.value) not in (int,float) or not isfinite(self.value) or self.value<0):
-            raise ValueError('报警时长必须为非负有限值或未知')
+            raise ValueError('Alarm duration must be a non-negative finite value or unknown')
         if self.unit!='s' or self.status not in ('no_observation','indeterminate','partial','complete'):
-            raise ValueError('报警汇总单位或状态无效')
+            raise ValueError('Invalid alarm summary unit or status')
         if (self.status in ('no_observation','indeterminate')) != (self.value is None):
-            raise ValueError('无观测/全未知为空，完整或部分累计必须有可核实值')
+            raise ValueError('No data or all unknown gives an empty value; a complete or partial total must have a checkable value')
 
     def to_dict(self):
         """发布一种数值单位，不附重复ns/s或时间范围。参数: 无。返回: dict。异常: 无。"""

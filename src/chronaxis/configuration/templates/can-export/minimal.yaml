@@ -19,5 +19,6 @@ calculations:
 outputs:
   can_frames:
     format: asc
-execution:              # 设置本次分析的并行处理方式
-  process_count: 4      # 最多4个文件工作进程；实际并行数不超过输入文件数
+    name: exported_frames
+execution:              # How this analysis runs in parallel
+  process_count: 4      # Up to 4 worker processes for files; never more than the number of input files

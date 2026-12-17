@@ -32,7 +32,7 @@ class BatchSignalGroups:
             self._refs = {item.name: SourceRef(session_id, item.source, item.field) for item in definitions}
             self._heap = []
         except BaseException as error:
-            _cleanup_owner(self, error, 'batch_groups_cleanup_owner', '解析信号归组')
+            _cleanup_owner(self, error, 'batch_groups_cleanup_owner', 'parsed signal grouping')
             raise
 
     def consume(self, batch):
@@ -41,14 +41,14 @@ class BatchSignalGroups:
         参数: 可信适配器已校验SignalBatch。返回: None。异常: 预算/模型/回退，失败后只清理。
         """
         if self._closed or self._failed or self._finished:
-            raise ResultClosedError('解析信号组已关闭、失败或结束')
+            raise ResultClosedError('The parsed signal groups are closed, failed or finished')
         sample = value = column = None
         try:
             for column in batch.series.values():
                 for index in range(len(column.time_ns)):
                     time = int(column.time_ns[index])
                     if self._last is not None and time <= self._last:
-                        raise ValueError('来源在已交付同刻组之后又返回旧样本')
+                        raise ValueError('A source returned an older sample after a same-time group was delivered')
                     _reserve_owned_ram(self, 8192, '_sample_cost')
                     # 本批列已由适配器校验并由本次运行拥有，不再重复构造校验模型。
                     value = _scalar_from_validated_column(column, index)
@@ -97,12 +97,12 @@ class BatchSignalGroups:
                     self._failed = True
                     if primary is None:
                         raise
-                    primary.add_note('解析同刻组清理失败：'+type(cleanup).__name__)
+                    primary.add_note('Cleaning up parsed same-time groups failed: '+type(cleanup).__name__)
 
     def finish(self):
         """调用方确认真实EOF及关闭后交最后组。参数: 无。返回: None。异常: 失败拒绝完成。"""
         if self._closed or self._failed:
-            raise ResultClosedError('解析信号组不能完成')
+            raise ResultClosedError('The parsed signal groups cannot finish')
         if self._finished:
             return
         try:

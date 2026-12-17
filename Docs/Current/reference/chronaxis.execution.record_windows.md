@@ -39,6 +39,7 @@ from ..results.codec import decode_row
 from ..core.types import QualityFlag as Q
 from ..results.errors import ResultClosedError, ResultFormatError
 from ..results.spool import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import _close_file_handle
 from .history import _metadata_bytes
 ```
 
@@ -54,7 +55,7 @@ RecordWindows(plan, budget, indexes, steps, consumer)
 ```
 
 
-源码：[`src/chronaxis/execution/record_windows.py:21`](../../../src/chronaxis/execution/record_windows.py#L21)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_windows.py:22`](../../../src/chronaxis/execution/record_windows.py#L22)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordWindows-__init__"></a>
 ### `RecordWindows.__init__`
@@ -83,7 +84,7 @@ owner。
 
 原构造错。
 
-源码：[`src/chronaxis/execution/record_windows.py:24`](../../../src/chronaxis/execution/record_windows.py#L24)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_windows.py:25`](../../../src/chronaxis/execution/record_windows.py#L25)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordWindows-_bounds"></a>
 ### `RecordWindows._bounds`
@@ -109,7 +110,7 @@ RecordWindows._bounds(window, event)
 
 原查找错。
 
-源码：[`src/chronaxis/execution/record_windows.py:54`](../../../src/chronaxis/execution/record_windows.py#L54)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_windows.py:55`](../../../src/chronaxis/execution/record_windows.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordWindows-_coverage"></a>
 ### `RecordWindows._coverage`
@@ -136,7 +137,7 @@ RecordWindows._coverage(window, segment, parents)
 
 原时间读取错。actual沿原请求秒数；周期模式按已选记录跨度与请求周期数比较。
 
-源码：[`src/chronaxis/execution/record_windows.py:68`](../../../src/chronaxis/execution/record_windows.py#L68)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_windows.py:69`](../../../src/chronaxis/execution/record_windows.py#L69)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordWindows-_process"></a>
 ### `RecordWindows._process`
@@ -162,7 +163,7 @@ None。
 
 预算/窗口/发布原错，责任保留到close。
 
-源码：[`src/chronaxis/execution/record_windows.py:99`](../../../src/chronaxis/execution/record_windows.py#L99)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_windows.py:100`](../../../src/chronaxis/execution/record_windows.py#L100)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordWindows-finish"></a>
 ### `RecordWindows.finish`
@@ -188,7 +189,7 @@ None。
 
 缺范围/短读/损坏/预算/发布原错。未请求窗口时调用方不创建本对象，空事件不建立额外中间仓。
 
-源码：[`src/chronaxis/execution/record_windows.py:149`](../../../src/chronaxis/execution/record_windows.py#L149)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_windows.py:150`](../../../src/chronaxis/execution/record_windows.py#L150)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordWindows-closed"></a>
 ### `RecordWindows.closed`
@@ -216,7 +217,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_windows.py:222`](../../../src/chronaxis/execution/record_windows.py#L222)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_windows.py:223`](../../../src/chronaxis/execution/record_windows.py#L223)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordWindows-close"></a>
 ### `RecordWindows.close`
@@ -242,4 +243,4 @@ None。
 
 原关闭错，可重试。
 
-源码：[`src/chronaxis/execution/record_windows.py:226`](../../../src/chronaxis/execution/record_windows.py#L226)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_windows.py:227`](../../../src/chronaxis/execution/record_windows.py#L227)（行号对应 Chronaxis 0.5.0 源码）。

@@ -61,7 +61,7 @@ _parameters(spec, signals=())
 
 PlanValidationError为缺项、未知参数、bool伪数值、非有限或错误范围。
 
-源码：[`src/chronaxis/presets.py:26`](../../../src/chronaxis/presets.py#L26)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:26`](../../../src/chronaxis/presets.py#L26)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_condition_parameter"></a>
 ## `_condition_parameter`
@@ -90,7 +90,7 @@ _condition_parameter(spec, raw, key, role, path)
 
 PlanValidationError为同时写了条件和该角色、不是文字或不是合法表达式。名称、类型由计划编译按普通规则检查。
 
-源码：[`src/chronaxis/presets.py:84`](../../../src/chronaxis/presets.py#L84)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:84`](../../../src/chronaxis/presets.py#L84)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_charge_parameters"></a>
 ## `_charge_parameters`
@@ -116,7 +116,7 @@ _charge_parameters(spec, path)
 
 PlanValidationError为未知键、类型或取值错误、没有任何判定条件、mode_value与mode角色不对应，或附加条件不是合法表达式（名称与类型由计划编译继续检查）。省略值：minimum_duration为0s、current_comparison为>、duration_comparison为>=、selection_origin为onset、energy_unit为kWh、compute_energy为“绑定了voltage角色”、compute_charge为true、session_total为false。
 
-源码：[`src/chronaxis/presets.py:106`](../../../src/chronaxis/presets.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:106`](../../../src/chronaxis/presets.py#L106)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_mismatches"></a>
 ## `_mismatches`
@@ -143,7 +143,7 @@ tuple[str, ...]，空表示字段契约通过，不证明真实数据正确。
 
 无主动异常；输入类型由公共解析入口证明。
 
-源码：[`src/chronaxis/presets.py:168`](../../../src/chronaxis/presets.py#L168)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:168`](../../../src/chronaxis/presets.py#L168)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-resolve_preset_roles"></a>
 ## `resolve_preset_roles`
@@ -177,7 +177,7 @@ PlanValidationError为类型、重复别名、未知角色、缺项、候选歧�
 
 返回类型：tuple[[RoleBinding](chronaxis.planning.preset_models.md#api-RoleBinding), ...]。
 
-源码：[`src/chronaxis/presets.py:199`](../../../src/chronaxis/presets.py#L199)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:199`](../../../src/chronaxis/presets.py#L199)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_mode_literals"></a>
 ## `_mode_literals`
@@ -203,7 +203,7 @@ _mode_literals(mode, values)
 
 PlanValidationError为文字不在取值表中（含近似写法提示）、码不在枚举取值表中、对应的码全部按无效处理、枚举码与其他码共用文字，或整数码超出mode信号的整数类型与valid_range。
 
-源码：[`src/chronaxis/presets.py:259`](../../../src/chronaxis/presets.py#L259)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:259`](../../../src/chronaxis/presets.py#L259)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_charge_session"></a>
 ## `_charge_session`
@@ -230,7 +230,7 @@ PlanFragment：按需的充电电流取反与功率派生、一条持续规则�
 
 PlanValidationError为状态码与mode信号不符。条件按“状态码之一 且 充电电流比较门槛 且 (附加条件)”拼接，只用已校验别名、原生有限字面量与语法已检查的附加条件，交计划编译按普通表达式规则检查；充电电流为负的约定用派生“-current”统一成充电为正，再与门槛比较和积分。
 
-源码：[`src/chronaxis/presets.py:292`](../../../src/chronaxis/presets.py#L292)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:292`](../../../src/chronaxis/presets.py#L292)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-build_preset"></a>
 ## `build_preset`
@@ -264,7 +264,7 @@ PlanValidationError为参数/角色契约、模式编码范围及生成ID与信�
 
 返回类型：[PlanFragment](chronaxis.planning.preset_models.md#api-PlanFragment)。
 
-源码：[`src/chronaxis/presets.py:330`](../../../src/chronaxis/presets.py#L330)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:330`](../../../src/chronaxis/presets.py#L330)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-expand_presets"></a>
 ## `expand_presets`
@@ -296,4 +296,4 @@ PlanValidationError为预设/用户结构或生成ID与用户/其他预设重名
 
 仅修改传入的局部derived/rules/windows/calculations/sequences；不修改raw_config快照或来源。
 
-源码：[`src/chronaxis/presets.py:382`](../../../src/chronaxis/presets.py#L382)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/presets.py:382`](../../../src/chronaxis/presets.py#L382)（行号对应 Chronaxis 0.5.0 源码）。

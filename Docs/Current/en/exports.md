@@ -22,11 +22,11 @@ Choose your output directory freely. Existing result directories can be reused: 
 
 | Field | Type | Required | Default | Choices and effect |
 |---|---|---|---|---|
-| `tables` | String | No | `"readable_csv"` | `"readable_csv"` creates readable Chinese tables joining related intervals and metrics; `"csv"` preserves the flat exchange fields; `"jsonl"` writes corresponding summary rows as line-delimited JSON. Select the format appropriate to the receiving tool. |
+| `tables` | String | No | `"readable_csv"` | `"readable_csv"` creates readable tables joining related intervals and metrics; `"csv"` preserves the flat exchange fields; `"jsonl"` writes corresponding summary rows as line-delimited JSON. Select the format appropriate to the receiving tool. |
 | `manifest` | String | No | `"json"` | Run manifest format; use `json` or omit it. The manifest describes this run's inputs, settings, and outputs. |
 | `contributions` | String | No | `"none"` | `"full"` retains each target message's evaluation and skip details. `"none"` accumulates summaries without retaining per-evaluation detail counts. This switch applies to per-message calculations, not ordinary calculations. |
 | `signal_csv` | Object or `null` | No | `null`, disabled | Enable selected original-signal export, optionally with resampling. See [Signal exports](signal-exports.md). |
-| `can_frames` | Object or `null` | No | `null`, disabled | Enable frame export from one CAN source, choosing format and optional reconstruction. See [CAN exports](can-exports.md). |
+| `can_frames` | Object or `null` | No | `null`, disabled | Enable frame export from one CAN source, choosing format and optional reconstruction; at least `format` and the output file name `name` are required. See [CAN exports](can-exports.md). |
 
 BLF, ASC, and raw-message CSV frame exports all use `outputs.can_frames`.
 

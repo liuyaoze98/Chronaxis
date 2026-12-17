@@ -13,16 +13,16 @@ import sqlite3
 from contextlib import contextmanager
 from itertools import chain
 from math import ceil
-from .budget import _reserve_owned_ram, _release_owned_ram
+from .budget import _reserve_owned_ram, _release_owned_ram, _close_file_handle
 from .errors import ResultFormatError
 from .summary import summary_fields
 from .readable_format import STATES, REASONS, seconds, explanation, quality_text
 
 IDENTITY = ('dataset_id', 'entity_id', 'session_id')
-LABELS = ('数据集', '对象', '会话')
-FILES = {'events': '事件结果.csv', 'segments': '窗口结果.csv', 'calculations': '会话结果.csv',
-         'sequences': '配对结果.csv', 'selections': '选择结果.csv', 'aggregations':'聚合结果.csv',
-         'contributions': '贡献明细.csv', 'input_trace': '输入追溯.csv'}
+LABELS = ('Dataset', 'Entity', 'Session')
+FILES = {'events': 'event_results.csv', 'segments': 'window_results.csv', 'calculations': 'session_results.csv',
+         'sequences': 'pair_results.csv', 'selections': 'selection_results.csv', 'aggregations':'aggregation_results.csv',
+         'contributions': 'contributions.csv', 'input_trace': 'input_trace.csv'}
 
 
 def _json(value):
@@ -78,7 +78,7 @@ class ReadableWriter:
         返回: 上下文中的可迭代读者。异常: 读错优先，关闭错附记；恢复owner保留。
         """
         if self._pending_reader is not None:
-            raise RuntimeError('可读结果仍有未关闭的游标，请先重试关闭')
+            raise RuntimeError('Readable results still have an open cursor; retry closing first')
         reader = failure = None
         try:
             reader = (self.connection.execute('SELECT n,payload FROM objects WHERE kind=? ORDER BY n', (table,))
@@ -100,7 +100,7 @@ class ReadableWriter:
                 target.readable_cleanup_owner = self
                 if failure is None:
                     raise
-                failure.add_note('可读结果游标清理附加失败: ' + type(cleanup).__name__)
+                failure.add_note('Cleaning up the readable result cursor also failed: ' + type(cleanup).__name__)
             else:
                 self._pending_reader = None
             finally:
@@ -115,7 +115,7 @@ class ReadableWriter:
         异常: 原写入错误优先；未关闭句柄归writer，关闭可以重试。
         """
         if self._pending_output is not None:
-            raise RuntimeError('可读结果仍有未关闭的输出，请先重试关闭')
+            raise RuntimeError('Readable results still have an open output; retry closing first')
         handle = failure = None
         try:
             handle = path.open('xb')
@@ -127,13 +127,13 @@ class ReadableWriter:
         finally:
             try:
                 if handle is not None:
-                    handle.close()
+                    _close_file_handle(handle)
             except BaseException as cleanup:
                 original = cleanup if failure is None else failure
                 original.readable_cleanup_owner = self
                 if failure is None:
                     raise
-                failure.add_note('可读CSV输出关闭附加失败: ' + type(cleanup).__name__)
+                failure.add_note('Closing the readable CSV output also failed: ' + type(cleanup).__name__)
             finally:
                 if handle is not None and handle.closed:
                     self._pending_output = None
@@ -162,7 +162,7 @@ class ReadableWriter:
                         self.quality_handle.write(_json(diagnostic) + '\n')
                     yield fields
                 if count != self.owner.spool.counts.get(table, 0):
-                    raise ResultFormatError('可读导出行数与暂存不一致')
+                    raise ResultFormatError('The readable export row count does not match the temporary files')
         finally:
             # 生成器结束或出错后，不让本层异常帧保留刚读出的行。
             row = fields = diagnostic = iterator = None
@@ -209,7 +209,7 @@ class ReadableWriter:
                         _reserve_owned_ram(self, 2048 + 64 * (len(name) + len(row['unit'])), '_ram_cost')
                         self.metrics[scope][name] = definition
                     elif self.metrics[scope][name] != definition:
-                        raise ResultFormatError('同名计算的单位或算子不一致')
+                        raise ResultFormatError('Calculations with the same name have different units or operators')
                     self._execute('INSERT INTO metrics VALUES(?,?,?,?,?,?,?)',
                                   (*identity, scope, row['parent_id'] or '', name, payload), len(payload))
                     # session本身也是关联对象；多项指标只建立一次会话结果行。
@@ -240,11 +240,11 @@ class ReadableWriter:
         if identifier is None:
             return ''
         if self.connection is None:
-            raise ResultFormatError('可读输出缺少父结果')
+            raise ResultFormatError('Readable output is missing a parent result')
         found = self.connection.execute('SELECT n FROM objects WHERE kind=? AND d=? AND e=? AND s=? AND id=?',
                                         (kind, *(row[k] for k in IDENTITY), identifier)).fetchone()
         if found is None:
-            raise ResultFormatError(f'可读输出缺少{kind}父结果，不能静默丢失关联')
+            raise ResultFormatError(f'Readable output is missing a {kind} parent result; the link cannot be dropped silently')
         return found[0]
 
     def _metric_columns(self, scope):
@@ -252,7 +252,7 @@ class ReadableWriter:
         columns = []
         for name, (unit, operation) in self.metrics[scope].items():
             # min_time是时间范围内最小值，不是最小时刻；指标单位必须原样保留。
-            columns.extend((f'{name}（{unit}）', f'{name}：状态', f'{name}：说明'))
+            columns.extend((f'{name} ({unit})', f'{name} status', f'{name} note'))
         return columns
 
     def _statistics_start(self, row: dict) -> int:
@@ -272,7 +272,7 @@ class ReadableWriter:
             found = self.connection.execute('SELECT payload FROM metrics WHERE d=? AND e=? AND s=? AND scope=? AND parent=? AND name=?',
                 (*(row[k] for k in IDENTITY), scope, parent or '', name)).fetchone()
             if found is None:
-                values.extend(('', '无此项结果', ''))
+                values.extend(('', 'not applicable', ''))
                 continue
             metric = json.loads(found[0])
             value = metric['value']
@@ -295,11 +295,11 @@ class ReadableWriter:
             if not self.metrics['event']:
                 return values + metrics
             # 没有本事件指标的行（例如同一表中的其他规则）不填统计起点。
-            counted = any(state != '无此项结果' for state in metrics[1::3])
+            counted = any(state != 'not applicable' for state in metrics[1::3])
             return values + metrics + [seconds(self._statistics_start(row)) if counted else '']
         if table == 'segments':
             return [number, row['window_id'], seconds(row['start_ns']), seconds(row['end_ns']),
-                    STATES[row['status']], '、'.join(str(self._number('events', row, p)) for p in row['parent_event_ids']),
+                    STATES[row['status']], ', '.join(str(self._number('events', row, p)) for p in row['parent_event_ids']),
                     quality_text(row['quality'])] + self._metric_values('segment', row, row['segment_id'])
         return [number, row['rule_id'], self._number('events', row, row['request_id']),
                 self._number('events', row, row['response_id']), seconds(row['decided_ns']), seconds(row['delay_ns']),
@@ -332,7 +332,7 @@ class ReadableWriter:
                     writer.writerow(values)
                     payload = buffer.getvalue().encode('utf-8')
                     if handle.write(payload) != len(payload):
-                        raise OSError('可读CSV写入不完整')
+                        raise OSError('The readable CSV was not written completely')
                     size += len(payload)
                     if digest is not None:
                         digest.update(payload)
@@ -356,7 +356,7 @@ class ReadableWriter:
             except BaseException as cleanup:
                 if failure is None:
                     raise
-                failure.add_note('可读CSV缓冲清理附加失败: ' + type(cleanup).__name__)
+                failure.add_note('Cleaning up the readable CSV buffer also failed: ' + type(cleanup).__name__)
             finally:
                 buffer = failure = None
 
@@ -380,7 +380,7 @@ class ReadableWriter:
             except BaseException as cleanup:
                 if failure is None:
                     raise
-                failure.add_note('可读结果行流清理附加失败: ' + type(cleanup).__name__)
+                failure.add_note('Cleaning up the readable result row stream also failed: ' + type(cleanup).__name__)
             finally:
                 rows = failure = columns = None
 
@@ -398,12 +398,12 @@ class ReadableWriter:
         paths = []
         columns = {
             'calculations': self._metric_columns('session'),
-            'events': ['区间', '规则', '开始时间（s）'] + (['确认时间（s）'] if self.confirmation else [])
-                + ['结束时间（s）', '区间状态', '说明'] + self._metric_columns('event')
-                + (['统计开始（s）'] if self.metrics['event'] else []),
-            'segments': ['窗口编号', '窗口', '开始时间（s）', '结束时间（s）', '窗口状态', '父事件区间', '说明']
+            'events': ['Event no.', 'Rule', 'Start (s)'] + (['Confirmed (s)'] if self.confirmation else [])
+                + ['End (s)', 'Status', 'Note'] + self._metric_columns('event')
+                + (['Statistics start (s)'] if self.metrics['event'] else []),
+            'segments': ['Window no.', 'Window', 'Start (s)', 'End (s)', 'Status', 'Event no.', 'Note']
                 + self._metric_columns('segment'),
-            'sequences': ['配对编号', '规则', '请求区间', '响应区间', '判定时间（s）', '延迟（s）', '配对状态', '说明'],
+            'sequences': ['Pair no.', 'Rule', 'Request event no.', 'Response event no.', 'Decided at (s)', 'Delay (s)', 'Status', 'Note'],
         }
         for table in ('events', 'segments', 'calculations', 'sequences'):
             if table not in self.owner.spool.tables:
@@ -413,11 +413,11 @@ class ReadableWriter:
             paths.append(self._write_owned_rows(table, [LABELS[i] for i in self.varying] + columns[table]))
         # 明细无需重排或宽表聚合，直接从原暂存逐行写出，不进入SQLite索引。
         detail_columns = {
-            'aggregations': ['聚合项','分组','结果','单位','状态','原因','候选数','参与数','定义排除数','质量排除数',
-                             '参与的部分值','匹配','确认超时','观测不足','未决','已完整发现总体','质量说明'],
-            'selections': ['计算项', '统计范围', '所属区间', '时间（s）', '值', '单位', '数值状态', '选择状态', '说明'],
-            'contributions': ['计算项', '来源', '原记录序号', '求值序号', '贡献值', '说明'],
-            'input_trace': ['来源', '原记录序号', '时间（s）', '记录类型', '输入位置', '字段值', '说明'],
+            'aggregations': ['Aggregation','Group','Result','Unit','Status','Reason','Candidates','Used','Excluded by definition','Excluded by quality',
+                             'Partial values used','Matched','Timed out','Not enough data','Pending','All found','Quality note'],
+            'selections': ['Calculation', 'Scope', 'Event no.', 'Time (s)', 'Value', 'Unit', 'Value status', 'Selection status', 'Note'],
+            'contributions': ['Calculation', 'Source', 'Record no.', 'Evaluation no.', 'Contribution', 'Note'],
+            'input_trace': ['Source', 'Record no.', 'Time (s)', 'Record type', 'Input location', 'Field value', 'Note'],
         }
         for table, names in detail_columns.items():
             if table in self.owner.spool.tables:
@@ -435,24 +435,24 @@ class ReadableWriter:
             for row in rows:
                 if table == 'aggregations':
                     values=[row['aggregation_id'],_json(dict(zip(row['group_keys'],row['group_values']))),
-                            row['value'],row['unit'],{'complete':'完整','partial':'部分','indeterminate':'不能确定','empty':'确定为空'}[row['status']],
-                            {'ok':'正常','partial_population':'总体不完整','no_observation':'无观测','insufficient_data':'观测不足',
-                             'empty_population':'无参与值','insufficient_count':'样本数不足','numeric_error':'数值不能确定'}[row['reason']],
+                            row['value'],row['unit'],{'complete':'complete','partial':'partial','indeterminate':'indeterminate','empty':'empty'}[row['status']],
+                            {'ok':'ok','partial_population':'not all items found','no_observation':'no data','insufficient_data':'not enough data',
+                             'empty_population':'no values','insufficient_count':'too few samples','numeric_error':'value cannot be determined'}[row['reason']],
                             row['candidate_count'],row['included_count'],row['definition_excluded_count'],row['quality_excluded_count'],
                             row['included_partial_count'],row['matched_count'],row['timeout_count'],row['insufficient_observation_count'],
-                            row['pending_count'],'是' if row['discovery_complete'] else '否',quality_text(row['quality'])]
+                            row['pending_count'],'yes' if row['discovery_complete'] else 'no',quality_text(row['quality'])]
                 elif table == 'selections':
                     scope = row['scope']
                     parent = '' if scope == 'session' else self._number(
                         'events' if scope == 'event' else 'segments', row, row['parent_id'])
-                    values = [row['calculation_id'], {'session': '会话', 'event': '事件', 'segment': '窗口'}[scope],
+                    values = [row['calculation_id'], {'session': 'session', 'event': 'event', 'segment': 'window'}[scope],
                               parent, seconds(row['time_ns']), row['value'], row['unit'],
-                              '有效' if row['valid'] else '无效', STATES[row['selection']], explanation(row)]
+                              'valid' if row['valid'] else 'invalid', STATES[row['selection']], explanation(row)]
                 elif table == 'contributions':
                     values = [row['calculation_id'], row['source'], row['original_sequence'], row['evaluation_index'],
                               row['value'], explanation(row)]
                 else:
-                    kinds = {'decoded_message': '解码报文', 'signal_sample': '信号样本', 'signal_clock': '信号时刻'}
+                    kinds = {'decoded_message': 'decoded frame', 'signal_sample': 'signal sample', 'signal_clock': 'signal time'}
                     values = [row['source'], row['original_sequence'], seconds(row['time_ns']), kinds[row['record_type']],
                               row['locator'], row['values_json'], quality_text(row['quality'])]
                 yield [row[IDENTITY[i]] for i in self.varying] + values
@@ -469,7 +469,7 @@ class ReadableWriter:
             except BaseException as cleanup:
                 if failure is None:
                     raise
-                failure.add_note('可读明细输入清理附加失败: ' + type(cleanup).__name__)
+                failure.add_note('Cleaning up the readable detail input also failed: ' + type(cleanup).__name__)
             finally:
                 rows = row = values = failure = None
 
@@ -495,8 +495,8 @@ class ReadableWriter:
 
         参数: 无。返回: 清单字典。异常: 无。
         """
-        return dict(version=1, time_unit='s', time_coordinates='保留原分析时间坐标，不从零重排，不推断日期或时区',
-                    empty_cell='无数值；请结合本指标状态和说明，不等于0',
+        return dict(version=1, time_unit='s', time_coordinates='Times are the original analysis times: not reset to zero, and no date or time zone is guessed',
+                    empty_cell='No value; read the status and note of this metric. An empty cell is not 0',
                     common_identity={IDENTITY[i]: value for i, value in enumerate(self.owner.spool.identity_summary or ())
                                      if value is not None})
 
@@ -510,7 +510,7 @@ class ReadableWriter:
         if self._pending_output is not None:
             handle = self._pending_output
             try:
-                handle.close()
+                _close_file_handle(handle)
             finally:
                 if handle.closed:
                     self._pending_output = None

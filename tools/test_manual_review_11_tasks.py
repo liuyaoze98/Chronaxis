@@ -29,15 +29,15 @@ def run_examples(output):
         tasks = json.loads((base / 'tasks.json').read_bytes())['tasks']
         for name in ('CONDITION_ENERGY', 'UNITS', 'EXPORT'):
             task = next(row for row in tasks if row['id'] == name)
-            needed = {'CONDITION_ENERGY': ('energy_kwh：说明',),
-                      'UNITS': ('5000', '7000', 'maximum_current：说明'),
+            needed = {'CONDITION_ENERGY': ('energy_kwh note',),
+                      'UNITS': ('5000', '7000', 'maximum_current note'),
                       'EXPORT': ('exports.index_file', 'exports.directory', 'directory', 'manifest.json')}[name]
             assert all(token in task['check'] for token in needed), (language, name, task['check'])
             if name == 'UNITS':
                 assert '2000' not in task['check'], task['check']
             destination = output / (language + '-' + name)
             command = [sys.executable, '-X', 'utf8', '-B', '-m', 'chronaxis', 'run', task['example'],
-                       '--output', str(destination)]
+                       '--output', str(destination), '--format', 'json']
             completed = subprocess.run(command, cwd=base, env=environment, capture_output=True,
                                        encoding='utf8', timeout=120)
             log = output / (language + '-' + name)
@@ -104,7 +104,7 @@ def verify_rejection(output, results):
             with table.open(encoding='utf-8-sig', newline='') as stream:
                 reader = csv.DictReader(stream)
                 fields, rows = reader.fieldnames, list(reader)
-            rows[0]['energy_kwh：说明'] = '缺失数据'
+            rows[0]['energy_kwh note'] = '缺失数据'
             with table.open('w', encoding='utf-8-sig', newline='') as stream:
                 writer = csv.DictWriter(stream, fieldnames=fields)
                 writer.writeheader()

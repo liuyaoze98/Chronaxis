@@ -90,10 +90,10 @@ class RecordTimeReductionTests(unittest.TestCase):
                     kernel(spec, 'W', D.FLOAT64, **kwargs)
             wrong = kernel(spec, 'W', D.FLOAT64, step_ns=1, selected_weight_seconds=3e-9)
             wrong.push(series)
-            with self.assertRaisesRegex(ValueError, '分母不同'):
+            with self.assertRaisesRegex(ValueError, 'differs from the whole-window denominator'):
                 wrong.finish()
             state = kernel(spec, 'W', D.FLOAT64, step_ns=1)
-            with self.assertRaisesRegex(ValueError, '合成边界'):
+            with self.assertRaisesRegex(ValueError, 'made-up boundaries'):
                 state.push(replace(series, actual_value_updates=(True, False, True)))
             self.assertEqual(state.selected_weight_seconds, 0.0)
 

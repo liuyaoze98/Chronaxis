@@ -46,4 +46,4 @@ def math_reference(name, args):
         if value.value > upper.value:
             return upper
         return value
-    raise ValueError('未注册的逐点数值函数')
+    raise ValueError('Unregistered point-wise number function')

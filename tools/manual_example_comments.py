@@ -48,6 +48,15 @@ backend|为批量任务指定计算实现；numpy用数组计算，reference用�
 reader_options|在CAN来源中设置解码处理选项；不是通用执行参数
 reader_options.decode_policy|选择异常CAN帧的处理策略；不同读取路径的允许结果见输入指南的解码策略表
 ''')
+# 报文文件转换的配置文件（FRAME-CONVERT-01）：截取时间段。
+register('', '''
+ranges|转换配置专用：截取的时间段，每项一段；省略时转换全部报文
+''')
+register('ranges[].', '''
+name|段名；截多段时每段都要写，并在outputs.can_frames.name里用{range}
+start|起点（包含）；写法跟文件记录时间一致，省略表示从开头
+end|终点（不含）；不写文件名时沿用起点的文件，省略表示到末尾
+''')
 register('dataset.', '''
 id|为这一组输入取一个可追溯名称；自行命名，结果中保留
 entity|填写被分析的设备、样品或对象编号；来自试验记录
@@ -56,8 +65,15 @@ domain|限定本次分析请求的起止时间；应与来源采用相同时间�
 domain.start|设置分析起点，包含该时刻；按希望分析的范围填写
 domain.end|设置分析终点；连续时长不包含该端点，按希望分析的范围填写
 ''')
+register('sources[].paths[].', '''
+path|指定这个文件的路径；相对路径从本配置文件所在目录计算
+offset|给这个文件的时间加固定偏移；依据时钟校准结果填写
+start|给出这个文件记录开始的当地时刻；替代ASC日期行或BLF文件头
+channel_map|只用于报文文件转换：把这个文件的报文改记为别的通道；整数为全部改记，{"原通道": 新通道}逐个通道改
+time_shift|只用于报文文件转换：把这个文件的报文时间整体挪动；带单位，负数往前挪
+''')
 register('sources[].', '''
-file_merge|选择文件记录组合顺序；concatenate按文件接续，time_order按共同时间稳定归并，不平移或去重
+file_merge|选择文件在时间上怎么接；merge_by_time按记录时间排（默认），strict_validation按先后读，move_to_follow把后一个文件挪到前一个后面
 name|给本来源取计划内唯一名称；下方signals.source引用这个名称
 source_type|选择数据格式；memory内存记录、signal_csv物理量表、can_blf/can_asc/raw_can_csv原始CAN
 path|指定单个输入文件；相对路径从本配置文件所在目录计算
@@ -299,6 +315,12 @@ signal_csv.resampling.continuous|列出可线性插值的分析信号名；仅�
 can_frames|配置原始或重建CAN帧的额外导出；与信号CSV分别设置
 can_frames.source|选择要导出的CAN来源name；不得填写分析信号名
 can_frames.format|选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+can_frames.name|填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
+can_frames.split|是否按源文件分开写出；true每个源文件写一个文件，省略或false合成一个文件
+can_frames.filter|按报文ID或通道只写出一部分报文；省略时写出全部报文
+can_frames.filter.ids|只写出这些报文ID；0x开头按十六进制，范围写成"0x100-0x1FF"
+can_frames.filter.exclude_ids|不写出这些报文ID；与ids同时写时先选后去
+can_frames.filter.channels|只写出这些通道的报文；通道从1起
 can_frames.scope|选择导出的时间范围；session整段会话、{window: 名称}单窗口、{windows: all}全部窗口
 can_frames.capture_date|提供实际采集日期；用于输出文件的日期信息，相对时间输出BLF时需配合timezone及output_offset
 can_frames.timezone_offset_minutes|声明采集日期的时区偏移分钟数；从采集地点时区取得

@@ -54,7 +54,7 @@ python -m chronaxis run power-statistics.yaml --output power-results
 
 **Check the quantiles.** Sort the selected readings to get [0,0,0,10,20]. The zero-based rank is `(N-1)×q`. P95 falls at rank 3.8, 80% of the way from 10 to 20 W, giving 18 W. Supply a finite `q` from 0 through 1 for a quantile. Median fixes the probability at 0.5 and takes no `q`. Endpoints 0 and 1 need only an extreme value. Interior probabilities retain the selected samples and reserve additional sorting space against `execution.memory_budget_bytes`. Insufficient budget raises a resource error. Smaller read batches still contribute to the same population.
 
-Open the timestamped session CSV (`会话结果`) to check these values. In the events CSV (`事件结果`) the mean powers of the two loaded intervals are 10 and 20 W. Taking P95 across those two rows gives **19.5 W**. Each load contributes once, and the aggregation records two candidates and two included values. [Aggregation populations and exclusions](aggregations.md)
+Open the timestamped session CSV (`session_results`) to check these values. In the events CSV (`event_results`) the mean powers of the two loaded intervals are 10 and 20 W. Taking P95 across those two rows gives **19.5 W**. Each load contributes once, and the aggregation records two candidates and two included values. [Aggregation populations and exclusions](aggregations.md)
 
 <a id="配置片段"></a>
 ## Configuration fragment
@@ -176,7 +176,7 @@ The following ratios explain the check; they are not exposed as three fields in 
 - `value_coverage`: proportion of observed time with valid values = 1.0 here.
 - `condition_coverage`: proportion of observed time where the condition is known True or False. With no condition filter, it covers the observed range.
 
-Without a requirement, a partial result still reports an effective coverage (`coverage` in the result row, “有效覆盖” in the readable explanation column): valid time with a known condition divided by the requested time, 8 ÷ 12 in this example, written as “仅统计有效部分（有效覆盖66.66%）” and truncated to 0.01%. It only shows how much is missing and does not change the status: any unknown period keeps the result partial.
+Without a requirement, a partial result still reports an effective coverage (`coverage` in the result row, `valid coverage` in the readable note column): valid time with a known condition divided by the requested time, 8 ÷ 12 in this example, written as `only the valid part counted (valid coverage 66.66%)` and truncated to 0.01%. It only shows how much is missing and does not change the status: any unknown period keeps the result partial.
 
 Valid values throughout the observed eight seconds do not establish coverage of all twelve requested seconds. The 90% requirement fails here. With `partial_policy: report`, the computable 32000 J remains available; with `strict`, no value is returned. Read `coverage_status`, `status` and `reason` together.
 

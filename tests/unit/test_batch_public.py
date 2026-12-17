@@ -53,6 +53,9 @@ class BatchPublicTests(unittest.TestCase):
     def command(self, *arguments):
         """运行真实CLI并保存退出码及输出。参数: CLI文本参数。返回: CompletedProcess。异常: 子进程/文件错误。"""
         # 测试按UTF-8读取输出；显式要求子进程UTF-8输出，不依赖启动终端是否设置PYTHONIOENCODING（BUG-ENV-005）。
+        # 结束摘要默认是文本（CAN-TOOLS-01）；batch run加--format json，测试按JSON读。
+        if tuple(arguments[:2]) == ('batch', 'run') and '--help' not in arguments:
+            arguments = (*arguments, '--format', 'json')
         result = subprocess.run([sys.executable, '-B', '-m', 'chronaxis', *map(str, arguments)],
             cwd=ROOT, env=dict(os.environ,CHRONAXIS_DEVICE_LABEL='home',PYTHONIOENCODING='utf-8'), capture_output=True,
             text=True, encoding='utf-8', timeout=60)
@@ -213,7 +216,7 @@ class BatchPublicTests(unittest.TestCase):
 
         out = io.StringIO()
         with patch('chronaxis.batch.runner._pause', once), redirect_stdout(out), redirect_stderr(io.StringIO()):
-            code = main(['batch','run',str(plan),'--output',str(output),'--process-count','1'])
+            code = main(['batch','run',str(plan),'--output',str(output),'--process-count','1','--format','json'])
         self.assertEqual(code, 130)
         self.assertEqual(json.loads(out.getvalue())['status'], 'cancelled')
         self.assertTrue(published_path(output/'batch_report.json').is_file())
@@ -285,8 +288,8 @@ print('STANDARD_LIBRARY_ONLY_OK')
         for index, expected in enumerate((((0,1.0),(1000000000,5.0)), ((0,2.0),(1000000000,4.0)))):
             for report in (sequential, parallel):
                 job = report.jobs[index]
-                with published_path(job.output_dir/'选择结果.csv').open(encoding='utf-8-sig', newline='') as stream:
-                    values = tuple((int(Decimal(row['时间（s）']) * 10**9),float(row['值'])) for row in csv.DictReader(stream))
+                with published_path(job.output_dir/'selection_results.csv').open(encoding='utf-8-sig', newline='') as stream:
+                    values = tuple((int(Decimal(row['Time (s)']) * 10**9),float(row['Value'])) for row in csv.DictReader(stream))
                 self.assertEqual(values, expected)
                 document = json.loads(published_path(job.output_dir/'run_manifest.json').read_text(encoding='utf-8'))
                 self.assertEqual(document['run']['input_diagnostics'][0]['record_count'], (4,3)[index])

@@ -35,6 +35,7 @@ from dataclasses import dataclass, replace
 from fractions import Fraction
 from math import isfinite
 from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..legacy.decode_policy import stated_payload_length
 from ..legacy.records import normalize_frame_id
 ```
 
@@ -52,7 +53,7 @@ class InvalidCodeResult(ValueError)
 继承关系：ValueError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/results/frame_patch.py:20`](../../../src/chronaxis/results/frame_patch.py#L20)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:21`](../../../src/chronaxis/results/frame_patch.py#L21)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameRebuildRule"></a>
 ## `FrameRebuildRule`
@@ -75,7 +76,7 @@ class FrameRebuildRule
 |`protected`|tuple[str, ...]|否|()|明确禁止插值的DBC信号名，例如 `["Counter","Checksum"]`。这些名称须在DBC中存在，也不能出现在continuous中。|
 |`same_time_policy`|str|否|'error'|`"error"`：同一时刻的多个有效值冲突时，把该点视为无法确定，不任选一个值；`"last_by_sequence"`：按来源序号选择最后一条记录。|
 
-源码：[`src/chronaxis/results/frame_patch.py:25`](../../../src/chronaxis/results/frame_patch.py#L25)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:26`](../../../src/chronaxis/results/frame_patch.py#L26)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameRebuildRule-__post_init__"></a>
 ### `FrameRebuildRule.__post_init__`
@@ -103,9 +104,9 @@ FrameRebuildRule.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `ValueError`：报文重建身份或同一时刻策略非法。- `ValueError`：必须选择连续量，且不能插值保护的计数或校验字段。- `ValueError`：报文重建字段需要唯一非空名称tuple。
+- `ValueError`：`Invalid frame rebuild identity or same-time policy` - `ValueError`：`Choose continuous signals; protected counter or checksum fields cannot be interpolated` - `ValueError`：`Frame rebuild fields must be a tuple of unique non-empty names`
 
-源码：[`src/chronaxis/results/frame_patch.py:36`](../../../src/chronaxis/results/frame_patch.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:37`](../../../src/chronaxis/results/frame_patch.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameRebuildRule-matches"></a>
 ### `FrameRebuildRule.matches`
@@ -130,7 +131,7 @@ FrameRebuildRule.matches(frame)
 
 原模型访问错。
 
-源码：[`src/chronaxis/results/frame_patch.py:53`](../../../src/chronaxis/results/frame_patch.py#L53)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:54`](../../../src/chronaxis/results/frame_patch.py#L54)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DBCFramePatch"></a>
 ## `DBCFramePatch`
@@ -142,7 +143,7 @@ DBCFramePatch(rule, message, budget)
 ```
 
 
-源码：[`src/chronaxis/results/frame_patch.py:61`](../../../src/chronaxis/results/frame_patch.py#L61)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:62`](../../../src/chronaxis/results/frame_patch.py#L62)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DBCFramePatch-__init__"></a>
 ### `DBCFramePatch.__init__`
@@ -171,9 +172,9 @@ patcher。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：需要FrameRebuildRule。- `ValueError`：重建规则与DBC报文身份/载荷不符或为容器报文。
+- `TypeError`：`needs a FrameRebuildRule` - `ValueError`：`The rebuild rule does not match the DBC message ID or payload, or the message is a container message`
 
-源码：[`src/chronaxis/results/frame_patch.py:64`](../../../src/chronaxis/results/frame_patch.py#L64)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:65`](../../../src/chronaxis/results/frame_patch.py#L65)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DBCFramePatch-accept_frame"></a>
 ### `DBCFramePatch.accept_frame`
@@ -202,7 +203,7 @@ ValueError：帧与规则或已选DBC不符，或后续出现另一种实际类�
 
 只记录首次匹配的两个类型标志，后续同型帧不扩大状态。
 
-源码：[`src/chronaxis/results/frame_patch.py:102`](../../../src/chronaxis/results/frame_patch.py#L102)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:103`](../../../src/chronaxis/results/frame_patch.py#L103)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DBCFramePatch-invalid"></a>
 ### `DBCFramePatch.invalid`
@@ -230,7 +231,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/results/frame_patch.py:117`](../../../src/chronaxis/results/frame_patch.py#L117)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:118`](../../../src/chronaxis/results/frame_patch.py#L118)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DBCFramePatch-selected"></a>
 ### `DBCFramePatch.selected`
@@ -257,9 +258,9 @@ DBCFramePatch.selected(layout)
 
 本函数直接报告的具体错误：
 
-- `ValueError`：报文复用布局不合法。- `ValueError`：DBC复用父链非法。
+- `ValueError`：`Invalid message multiplexing layout` - `ValueError`：`Invalid DBC multiplexer parent chain`
 
-源码：[`src/chronaxis/results/frame_patch.py:128`](../../../src/chronaxis/results/frame_patch.py#L128)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:129`](../../../src/chronaxis/results/frame_patch.py#L129)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DBCFramePatch-patch"></a>
 ### `DBCFramePatch.patch`
@@ -290,9 +291,9 @@ DBCFramePatch.patch(base, values, layout, *, exact_values=None, trace=True)
 
 本函数直接报告的具体错误：
 
-- `ValueError`：重建基础帧已关闭、身份或长度不符。- `ValueError`：当前复用布局缺少必须的连续值。- `ValueError`：精确量化目标需要同组Fraction字段。
+- `ValueError`：`The base frame for the rebuild is closed, or its ID or length does not match` - `ValueError`：`The current multiplexing layout is missing a required continuous value` - `ValueError`：`An exact quantization target needs Fraction fields in the same group`
 
-源码：[`src/chronaxis/results/frame_patch.py:151`](../../../src/chronaxis/results/frame_patch.py#L151)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:152`](../../../src/chronaxis/results/frame_patch.py#L152)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DBCFramePatch-close"></a>
 ### `DBCFramePatch.close`
@@ -318,4 +319,4 @@ DBCFramePatch.close()
 
 费用释放错可重试。
 
-源码：[`src/chronaxis/results/frame_patch.py:211`](../../../src/chronaxis/results/frame_patch.py#L211)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/frame_patch.py:213`](../../../src/chronaxis/results/frame_patch.py#L213)（行号对应 Chronaxis 0.5.0 源码）。

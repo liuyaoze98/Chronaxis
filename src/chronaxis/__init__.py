@@ -7,6 +7,7 @@ AnalysisPlan、load_analysis_plan、validate_analysis_plan和explain_analysis_pl
 预设入口校验角色并生成公共声明；结果入口提供有限暂存、流式读取和Windows原子发布。
 AnalysisRunner接收内存信号、独立信号CSV、BLF及显式格式的ASC/原始报文CSV；访问该名称才加载运行包装。
 BatchRunner或run_batch在外层调度独立计划，各任务使用独立状态和结果目录。
+convert_can_files把ASC、BLF或原始报文CSV转换成ASC、BLF或报文CSV，可截取时间段，不分析、不需要DBC。
 BLF沿用sclicer-functions-v1旧读取链；新文本CAN使用can-text-v1独立入口。
 信号表及原帧导出可分别选择原始采样或连续量重采样，配置和边界见当前用户手册的输入与导出章节。
 具体配置和输入限制见当前用户手册。
@@ -27,6 +28,7 @@ __all__ = [
     "AnalysisResult", "OutputManifest", "ExportManifest", "RunMetadata", "AnalysisError", "ResultClosedError",
     "AnalysisRunner",
     "BatchJob", "BatchJobResult", "BatchReport", "BatchRunner", "BatchPlan", "load_batch_plan", "run_batch",
+    "convert_can_files", "ConvertResult",
 ]
 
 
@@ -48,6 +50,10 @@ def __getattr__(name: str):
         # 取得批量入口时才加载模型；普通根包和CLI帮助仍不加载数组或来源。
         from . import batch
         return getattr(batch, name)
+    if name in ('convert_can_files', 'ConvertResult'):
+        # 报文文件转换（FRAME-CONVERT-01）：取得函数本身不读任何文件。
+        from .can_convert import ConvertResult, convert_can_files
+        return {'convert_can_files': convert_can_files, 'ConvertResult': ConvertResult}[name]
     if name == 'AnalysisRunner':
         # 取得类本身不创建session或输入；validate/explain仍只消费冻结计划声明。
         from .runner import AnalysisRunner
@@ -64,7 +70,7 @@ def __getattr__(name: str):
                 'resolve_preset_roles': resolve_preset_roles}[name]
     if name not in ('AnalysisPlan', 'PlanValidationError', 'load_analysis_plan', 'validate_analysis_plan', 'explain_analysis_plan'):
         # Python正常未知模块属性行为，不静默补占位。
-        raise AttributeError(f'chronaxis没有公开属性{name!r}')
+        raise AttributeError(f'chronaxis has no public attribute {name!r}')
     # 只有用户实际访问计划接口时加载数组来源依赖。
     from .planning import AnalysisPlan, PlanValidationError, load_analysis_plan, validate_analysis_plan, explain_analysis_plan
     # 固定映射返回具体能力，不用eval/getattr任意对象或缓存输入绑定。

@@ -96,11 +96,11 @@ class ClassicDLCCSVExportTests(unittest.TestCase):
     def test_csv_errors_keep_original_messages(self):
         """DLC 9–15但不是8字节、DLC 16、远程帧DLC 9、错误帧DLC 9仍报错，类别与修复前相同。"""
         cases = (
-            ([['0.1', '123', PAYLOAD[:7].hex(' '), 'E']], 'data', 'CSV DLC编码与载荷长度不一致'),
-            ([['0.1', '123', (PAYLOAD + b'\x09').hex(' '), 'F']], 'data', 'CSV DLC编码与载荷长度不一致'),
-            ([['0.1', '123', PAYLOAD.hex(' '), '10']], 'data', 'CSV DLC编码'),
-            ([['0.1', '123', '', '9']], 'remote', 'CSV DLC编码'),
-            ([['0.1', '0', '', '9']], 'error', 'CSV DLC编码'),
+            ([['0.1', '123', PAYLOAD[:7].hex(' '), 'E']], 'data', 'The CSV DLC code does not match the payload length'),
+            ([['0.1', '123', (PAYLOAD + b'\x09').hex(' '), 'F']], 'data', 'The CSV DLC code does not match the payload length'),
+            ([['0.1', '123', PAYLOAD.hex(' '), '10']], 'data', 'CSV DLC code'),
+            ([['0.1', '123', '', '9']], 'remote', 'CSV DLC code'),
+            ([['0.1', '0', '', '9']], 'error', 'CSV DLC code'),
         )
         for rows, kind, message in cases:
             with self.subTest(rows=rows, kind=kind), self.assertRaises(CANTextError) as caught:
@@ -129,7 +129,7 @@ class ClassicDLCCSVExportTests(unittest.TestCase):
         返回: (读回的记录列表, 导出的ASC文本)。异常: 导出或读取错误传播。
         """
         interval = Interval(records[0].time_ns, records[-1].time_ns + 1)
-        manifest = export_can_frames(records, FrameExportSpec(), interval, self.root / name, self.budget,
+        manifest = export_can_frames(records, FrameExportSpec(split=False, name='frames'), interval, self.root / name, self.budget,
                                      source='bus', device_label='lab-pc', compact=True)
         with ASCRead(ASCSpec(published_file(manifest, 'frames.asc')), self.budget) as reader:
             result = list(reader)
@@ -167,8 +167,8 @@ class ClassicDLCCSVExportTests(unittest.TestCase):
             with self.subTest(dlc=frame.dlc, size=len(frame.data)):
                 changed = replace(record, frame=frame)
                 destination = self.root / f'bad-{index}'
-                with self.assertRaisesRegex(ValueError, 'ASC经典帧长度不一致'):
-                    export_can_frames([changed], FrameExportSpec(), Interval(0, 10**9), destination, self.budget,
+                with self.assertRaisesRegex(ValueError, 'ASC classic frame length does not match'):
+                    export_can_frames([changed], FrameExportSpec(split=False, name='frames'), Interval(0, 10**9), destination, self.budget,
                                       source='bus', device_label='lab-pc', compact=True)
                 self.assertFalse(destination.exists())
                 self.assertEqual(self.budget.ram_bytes, 0)

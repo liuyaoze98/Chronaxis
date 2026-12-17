@@ -58,11 +58,11 @@ ValueError: 不是一维列数组。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：时间数组必须为无MaskedArray掩码、dtype=int64的ndarray。- `ValueError`：时间数组形状必须为(N,)。
+- `TypeError`：`A time array must be an int64 ndarray without a MaskedArray mask` - `ValueError`：`A time array must have shape (N,)`
 
 返回类型：None。
 
-源码：[`src/chronaxis/timebase/numpy_ops.py:18`](../../../src/chronaxis/timebase/numpy_ops.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/numpy_ops.py:18`](../../../src/chronaxis/timebase/numpy_ops.py#L18)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-shift_times_numpy"></a>
 ## `shift_times_numpy`
@@ -96,7 +96,7 @@ TimeOverflowError: 偏移本身或任一偏移后坐标超出int64范围。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/timebase/numpy_ops.py:39`](../../../src/chronaxis/timebase/numpy_ops.py#L39)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/numpy_ops.py:39`](../../../src/chronaxis/timebase/numpy_ops.py#L39)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-time_deltas_numpy"></a>
 ## `time_deltas_numpy`
@@ -133,4 +133,4 @@ TimeOverflowError: 两端坐标均合法，但相邻跨度超过int64上限。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/timebase/numpy_ops.py:69`](../../../src/chronaxis/timebase/numpy_ops.py#L69)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/numpy_ops.py:69`](../../../src/chronaxis/timebase/numpy_ops.py#L69)（行号对应 Chronaxis 0.5.0 源码）。

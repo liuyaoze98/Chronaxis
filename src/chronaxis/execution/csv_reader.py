@@ -12,7 +12,7 @@ close释放本来源/请求引用和预算，文件保留；不是全进程RSS�
 # 新来源仍使用既有CSV解释和数值归一化，资源模型不依赖旧CAN链。
 from collections.abc import Iterator
 from sys import getsizeof, int_info
-from ..results.budget import ResourceBudget
+from ..results.budget import ResourceBudget, _close_file_handle
 from ..results.errors import BudgetExceededError
 from ..results.spool import _cleanup_owner, _reserve_owned_ram, _release_owned_ram
 from ..sources.signal_csv import SignalCSVSourceAdapter
@@ -65,9 +65,9 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         返回: 新预算CSV来源。异常: 类型/配置/预算失败；持续清理失败附csv_source_cleanup_owner。
         """
         if not isinstance(budget, ResourceBudget) or not isinstance(spec, SignalCSVSpec) or type(signals) is not tuple:
-            raise TypeError('预算CSV需要ResourceBudget/SignalCSVSpec/信号tuple')
+            raise TypeError('A budgeted CSV needs a ResourceBudget, a SignalCSVSpec and a tuple of signals')
         if type(consumer_sample_bytes) is not int or consumer_sample_bytes < 0:
-            raise ValueError('CSV接收方样本费用须为非负整数')
+            raise ValueError('The CSV receiver sample cost must be a non-negative integer')
         self._consumer_sample_bytes = consumer_sample_bytes
         # 路径/元数据和choices固定容器在原适配器构造前保守计数。
         # Path/tzinfo不是结果层可序列化模型；路径计原文本，时区只保留原对象引用。
@@ -88,7 +88,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
             _reserve_owned_ram(self, cost, '_input_cost')
             super().__init__(spec, session_id, signals, backend=backend,clock_only=clock_only,retain_original=retain_original)
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'csv_source_cleanup_owner', '预算CSV来源构造')
+            _cleanup_owner(self, exc, 'csv_source_cleanup_owner', 'budgeted CSV source setup')
             raise
 
     def iter_batches(self, request: ReadRequest, *, observe_bounds=False) -> Iterator[SignalBatch]:
@@ -102,7 +102,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         self._ensure_open()
         # 只限制创建新请求；已有其他活read仍可推进，不能覆盖尚未返回的最高子责任。
         if self._uninstalled_request is not None or self._uninstalled_resources is not None:
-            raise SourceClosedError('预算CSV来源尚有未返回请求或资源待清理')
+            raise SourceClosedError('The budgeted CSV source still has a request or resources to clean up')
         try:
             iterator = _CSVRequest(self, request, observe_bounds=observe_bounds)
             self._uninstalled_request = iterator
@@ -111,7 +111,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         except BaseException as exc:
             iterator = self._uninstalled_request or getattr(exc, 'csv_request_cleanup_owner', None)
             if iterator is not None:
-                _cleanup_owner(iterator, exc, 'csv_request_cleanup_owner', '默认CSV请求登记')
+                _cleanup_owner(iterator, exc, 'csv_request_cleanup_owner', 'default CSV request registration')
                 if iterator.closed or iterator in self._requests:
                     self._uninstalled_request = None
                 else:
@@ -137,7 +137,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         self._ensure_open()
         # 可选观测同样不能越过默认路径遗留的未返回责任，但不改变其他read的开放检查。
         if self._uninstalled_request is not None or self._uninstalled_resources is not None:
-            raise SourceClosedError('预算CSV来源尚有未返回请求或资源待清理')
+            raise SourceClosedError('The budgeted CSV source still has a request or resources to clean up')
         read = CSVObservationRead(self, request)
         try:
             # 每个read按对象登记，同一request可独立同时扫描，不用request值作全局key。
@@ -145,7 +145,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         except BaseException as exc:
             # 未返回的登记失败也不是可恢复推进状态，最高read只保留关闭责任。
             read._failed = True
-            _cleanup_owner(read, exc, 'csv_observation_read_cleanup_owner', 'CSV观测读取登记')
+            _cleanup_owner(read, exc, 'csv_observation_read_cleanup_owner', 'CSV data read registration')
             raise
         return read
 
@@ -155,7 +155,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         参数: 无。返回: None。异常: SourceClosedError为来源已关闭。
         """
         if self.closed or self._closing:
-            raise SourceClosedError('预算CSV来源已关闭')
+            raise SourceClosedError('The budgeted CSV source is closed')
 
     def _read_resources(self, request: ReadRequest) -> '_CSVResources':
         """在原迭代器实际打开文件前建立独立资源检查器。
@@ -165,7 +165,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         """
         # 此入口只管理未被请求owner接管的原资源，禁止覆盖已有未安装检查器。
         if self._uninstalled_resources is not None:
-            raise SourceClosedError('预算CSV来源尚有未返回资源待清理')
+            raise SourceClosedError('The budgeted CSV source still has resources to clean up')
         try:
             resources = _CSVResources(self)
             self._uninstalled_resources = resources
@@ -174,7 +174,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         except BaseException as exc:
             resources = self._uninstalled_resources or getattr(exc, 'csv_resources_cleanup_owner', None)
             if resources is not None:
-                _cleanup_owner(resources, exc, 'csv_resources_cleanup_owner', '默认CSV资源登记')
+                _cleanup_owner(resources, exc, 'csv_resources_cleanup_owner', 'default CSV resource registration')
                 self._uninstalled_resources = None if resources.closed or resources in self._resources else resources
                 if not resources.closed:
                     exc.csv_source_cleanup_owner = self
@@ -188,11 +188,11 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         异常: 无主错或GeneratorExit时原关闭错误传播；其他主错只增加note。
         """
         try:
-            handle.close()
+            _close_file_handle(handle)
         except BaseException as cleanup:
             if primary is None or isinstance(primary, GeneratorExit):
                 raise
-            primary.add_note(f'预算CSV文件关闭附加失败: {type(cleanup).__name__}')
+            primary.add_note(f'Closing the budgeted CSV file also failed: {type(cleanup).__name__}')
         finally:
             if handle.closed:
                 self.handles.discard(handle)
@@ -222,7 +222,7 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
                 if first_error is None:
                     first_error = exc
                 else:
-                    first_error.add_note(f'其他预算CSV请求清理失败: {type(exc).__name__}')
+                    first_error.add_note(f'Cleaning up another budgeted CSV request failed: {type(exc).__name__}')
         # 活请求已经负责其生成器/FD/资源；这里只关闭没有更高请求owner的残留资源。
         requests = tuple(self._requests) + (() if self._uninstalled_request is None else (self._uninstalled_request,))
         for iterator in tuple(self.active):
@@ -281,7 +281,7 @@ class _CSVRequest:
         异常: 原配置、预算、取消或登记错误；持续清理失败附csv_request_cleanup_owner。
         """
         if type(observe_bounds) is not bool:
-            raise TypeError("observe_bounds需要bool")
+            raise TypeError("observe_bounds must be bool")
         self.observe_bounds=observe_bounds
         self.observed_start=self.observed_end=None
         self.owner, self._budget = owner, owner.budget
@@ -294,7 +294,7 @@ class _CSVRequest:
             self.iterator = SignalCSVSourceAdapter._request_batches(owner, request, resource_sink=self)
         except BaseException as exc:
             self._adopt_cleanup(exc)
-            _cleanup_owner(self, exc, 'csv_request_cleanup_owner', '默认CSV请求构造')
+            _cleanup_owner(self, exc, 'csv_request_cleanup_owner', 'default CSV request setup')
             raise
 
     def _adopt_cleanup(self, exc):
@@ -320,7 +320,7 @@ class _CSVRequest:
         """
         # 同一次原生成器只建立一个检查器；失败后的旧责任须先由同owner关闭。
         if self._resources is not None:
-            raise SourceClosedError('默认CSV请求尚有资源待清理')
+            raise SourceClosedError('The default CSV request still has resources to clean up')
         try:
             self._resources = _CSVResources(self.owner)
             self.owner._resources.add(self._resources)
@@ -359,7 +359,7 @@ class _CSVRequest:
         except BaseException as cleanup:
             if primary is None or isinstance(primary, GeneratorExit):
                 raise
-            primary.add_note(f'默认CSV文件费用清理附加失败: {type(cleanup).__name__}')
+            primary.add_note(f'Releasing the default CSV file budget also failed: {type(cleanup).__name__}')
 
     def _close_resources(self, primary):
         """仅在真实FD已关闭后清理本请求检查器，保留原主异常。
@@ -368,14 +368,14 @@ class _CSVRequest:
         """
         if self._handle is not None:
             if primary is None:
-                raise SourceReadError('默认CSV文件尚未成功关闭')
+                raise SourceReadError('The default CSV file was not closed successfully')
             return
         try:
             self._resources.close()
         except BaseException as cleanup:
             if primary is None or isinstance(primary, GeneratorExit):
                 raise
-            primary.add_note(f'默认CSV资源关闭附加失败: {type(cleanup).__name__}')
+            primary.add_note(f'Closing the default CSV resources also failed: {type(cleanup).__name__}')
 
     def __iter__(self):
         """返回自有游标。参数: 无。返回: self。异常: 无。"""
@@ -390,7 +390,7 @@ class _CSVRequest:
         if self.closed:
             raise StopIteration
         if self._closing:
-            raise SourceClosedError('默认CSV请求正在清理')
+            raise SourceClosedError('The default CSV request is being cleaned up')
         # 结束上一批借引用，原生成器及检查器仍持有原费用直到原交接完成。
         self.current = None
         try:
@@ -402,7 +402,7 @@ class _CSVRequest:
             raise
         except BaseException as exc:
             self._adopt_cleanup(exc)
-            _cleanup_owner(self, exc, 'csv_request_cleanup_owner', '默认CSV请求推进')
+            _cleanup_owner(self, exc, 'csv_request_cleanup_owner', 'default CSV request progress')
             raise
 
     def close(self) -> None:
@@ -485,7 +485,7 @@ class _CSVResources:
         except BaseException as exc:
             # 可选观测子类已有同一真实恢复边界，默认构造只处理自己的未返回资源。
             if type(self) is _CSVResources:
-                _cleanup_owner(self, exc, 'csv_resources_cleanup_owner', '默认CSV资源构造')
+                _cleanup_owner(self, exc, 'csv_resources_cleanup_owner', 'default CSV resource setup')
             raise
 
     def _sync(self, key):
@@ -506,7 +506,7 @@ class _CSVResources:
             实际已入账而返回取消时仍保留真实付款槽。
         """
         if self.closed or self._closing:
-            raise SourceClosedError('默认CSV资源已关闭或正在清理')
+            raise SourceClosedError('The default CSV resources are closed or being cleaned up')
         try:
             _reserve_owned_ram(self, amount, '_' + key + '_cost')
         finally:
@@ -529,7 +529,7 @@ class _CSVResources:
         """
         source_slot, target_slot = '_' + source + '_cost', '_' + target + '_cost'
         if amount < 0 or amount > getattr(self, source_slot):
-            raise ValueError('默认CSV费用交接超出原用途余额')
+            raise ValueError('The default CSV budget handover is larger than what is left')
         setattr(self, source_slot, getattr(self, source_slot) - amount)
         setattr(self, target_slot, getattr(self, target_slot) + amount)
         self._sync(source)
@@ -740,7 +740,7 @@ class _PhysicalLines:
         # 16B/字符先覆盖文本与字符缓冲；实际分隔符对应的字段费用在交给 CSV 解析器前另加。
         capacity = (budget.memory_budget_bytes - budget.ram_bytes - 8192) // 16 - 1
         if capacity <= 0:
-            raise BudgetExceededError('CSV物理行/引用记录累积超出剩余RAM估算')
+            raise BudgetExceededError('CSV lines and their references are more than the remaining RAM estimate')
         amount = 8192 + (capacity + 1) * 16
         first_line = not self.resources._reading_cost
         self.resources._add('reading', amount)
@@ -751,7 +751,7 @@ class _PhysicalLines:
             try:
                 self.resources._release_amount('reading', amount)
             except BaseException as cleanup:
-                exc.add_note(f'默认CSV物理行清理附加失败: {type(cleanup).__name__}')
+                exc.add_note(f'Cleaning up the default CSV lines also failed: {type(cleanup).__name__}')
             raise
         retained = self._retained_line_bytes(text, first_line)
         if retained > amount:
@@ -759,7 +759,7 @@ class _PhysicalLines:
         else:
             self.resources._release_amount('reading', amount - retained)
         if len(text) > capacity:
-            raise BudgetExceededError('CSV物理行超过剩余RAM允许长度，未解析截断行')
+            raise BudgetExceededError('A CSV line is longer than the remaining RAM allows; the cut-off line was not read')
         if not text:
             raise StopIteration
         return text

@@ -81,42 +81,42 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
             _worker_target=batch_worker_main if _worker_target is None else _worker_target)
         try:
             if type(prefetch) is not bool:
-                raise TypeError('CAN批次预取开关必须是bool')
+                raise TypeError('The CAN batch prefetch switch must be bool')
             if type(batch_rows) is not int or not 1 <= batch_rows <= MAX_BATCH_ROWS:
-                raise ValueError('批次需要1至4096条原帧上限')
+                raise ValueError('A batch needs a limit of 1 to 4096 frames')
             if type(consumer_headroom_bytes) is not int or consumer_headroom_bytes < 0:
-                raise ValueError('消费批次的后续工作余量必须是非负整数')
+                raise ValueError('The work margin after consuming a batch must be a non-negative integer')
             if frame_ids is not None and (type(frame_ids) is not tuple or len(frame_ids) > 4096
                     or any(type(value) is not int or not 0 <= value <= 0x1fffffff for value in frame_ids)
                     or len(set(frame_ids)) != len(frame_ids)):
-                raise ValueError('解码后保留ID必须是无重复29位整数tuple或None')
+                raise ValueError('IDs kept after decoding must be a tuple of unique 29-bit integers, or None')
             if type(decode_scope) is not str or decode_scope not in ('all', 'requested'):
-                raise ValueError('CAN解码范围需要all或requested')
+                raise ValueError('The CAN decode scope must be all or requested')
             if type(input_check) is not str or input_check not in ('auto', 'full'):
-                raise ValueError('CAN输入检查需要auto/full')
+                raise ValueError('The CAN input check must be auto or full')
             if type(time_scope) is not str or time_scope not in ('source', 'selected', 'none'):
-                raise ValueError('CAN时间范围需要source/selected/none')
+                raise ValueError('The CAN time scope must be source, selected or none')
             if input_check == 'full' and time_scope != 'source':
-                raise ValueError('完整检查必须保留全来源时间')
+                raise ValueError('A full check must keep the times of the whole source')
             if input_check == 'auto' and decode_scope != 'requested':
-                raise ValueError('自动按需检查需要固定requested解码范围')
+                raise ValueError('An automatic on-demand check needs the fixed requested decode scope')
             if decode_scope == 'all':
                 if decode_frame_ids is not None:
-                    raise ValueError('全解码模式不能另设固定解码ID')
+                    raise ValueError('Decoding all frames cannot have a fixed decode ID list')
             else:
                 if (type(decode_frame_ids) is not tuple or len(decode_frame_ids) > 4096
                         or any(type(value) is not int or not 0 <= value <= 0x1fffffff
                                for value in decode_frame_ids)):
-                    raise ValueError('按需解码ID必须是无重复29位整数tuple')
+                    raise ValueError('On-demand decode IDs must be a tuple of unique 29-bit integers')
                 # 独立预付父/子tuple、集合、partial及策略元数据；不挪用消费批次余量。
                 # 每ID 256B覆盖两侧容器槽，8192B覆盖空容器/函数描述；每字段1024B
                 # 另覆盖子侧投影表和构建临时槽，名称借自已付请求，不复制其文本。
                 _reserve_owned_ram(self, 8192 + 256 * len(decode_frame_ids)
                                    + 1024 * len(request.fields), '_decode_policy_cost')
                 if len(set(decode_frame_ids)) != len(decode_frame_ids):
-                    raise ValueError('按需解码ID必须是无重复29位整数tuple')
+                    raise ValueError('On-demand decode IDs must be a tuple of unique 29-bit integers')
                 if any(field.frame_id not in decode_frame_ids for field in request.fields):
-                    raise ValueError('所需字段的报文ID必须属于固定解码集合')
+                    raise ValueError('Frame IDs of the needed fields must be in the fixed decode set')
                 if _worker_target is None:
                     self._worker_target = partial(batch_worker_main, decode_frame_ids=decode_frame_ids,
                         input_check=input_check, time_scope=time_scope)
@@ -130,7 +130,7 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
                         or any(not isinstance(p,Path) or p.suffix.lower() != '.blf'
                                or len(str(p)) > 4096 for p in input_paths)
                         or input_paths[0] != request.input_path):
-                    raise ValueError('连续输入需要原序BLF Path tuple，首路径须与INIT一致')
+                    raise ValueError('Joined input needs a tuple of BLF paths in order, and the first path must match INIT')
             if input_paths is not None or decode_policy != 'legacy' or cycle_fields or metadata_fields:
                 paths = input_paths or (request.input_path,)
                 _reserve_owned_ram(self,16384 + sum(512+len(str(p))*32 for p in paths)
@@ -144,7 +144,7 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
                         input_paths=None if input_paths is None else tuple(str(p) for p in input_paths),
                         decode_policy=decode_policy,cycle_fields=cycle_fields,metadata_fields=metadata_fields)
         except BaseException as exc:
-            self._fail(exc, '批次构造')
+            self._fail(exc, 'batch setup')
 
     def _check_ready(self, packet):
         """默认沿用原v1验证；requested核v3，auto核v4及检查/时间范围。
@@ -160,17 +160,17 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
                     or type(packet.get('base_version')) is not int or packet['base_version'] != base_version
                     or packet.get('input_paths') != expected_paths
                     or packet.get('decode_policy') != self._decode_policy):
-                raise SourceReadError('连续CAN READY文件或解码政策不符')
+                raise SourceReadError('The joined CAN READY files or decode policy do not match')
             if self._cycle_fields:
                 from .records import field_from_dict
                 actual = packet.get('cycle_fields')
                 if type(actual) is not list or tuple(field_from_dict(f) for f in actual) != self._cycle_fields:
-                    raise SourceReadError('CAN READY周期请求与声明不同')
+                    raise SourceReadError('The CAN READY period request differs from the declaration')
             if self._metadata_fields:
                 from .records import field_from_dict
                 actual = packet.get('metadata_fields')
                 if type(actual) is not list or tuple(field_from_dict(f) for f in actual) != self._metadata_fields:
-                    raise SourceReadError('CAN READY字段候选请求与声明不同')
+                    raise SourceReadError('The CAN READY field candidates differ from the declaration')
             packet = dict(packet)
             if self._metadata_fields:
                 packet.pop('metadata_fields')
@@ -191,7 +191,7 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
                 or packet.get('profile') != self._request.profile
                 or type(packet.get('worker_pid')) is not int
                 or packet.get('worker_pid') != self._worker_pid):
-            raise SourceReadError('按需CAN READY身份、版本或实际PID不符')
+            raise SourceReadError('The on-demand CAN READY identity, version or PID does not match')
         ids = packet['decode_frame_ids']
         if (type(packet['decode_scope']) is not str or packet['decode_scope'] != 'requested'
                 or type(ids) is not list or len(ids) != len(self._decode_frame_ids)
@@ -199,10 +199,10 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
                 or tuple(ids) != self._decode_frame_ids
                 or type(packet['decoded_values_policy']) is not str
                 or packet['decoded_values_policy'] != REQUESTED_VALUES_POLICY):
-            raise SourceReadError('按需CAN READY解码策略或固定ID与启动请求不同')
+            raise SourceReadError('The on-demand CAN READY decode policy or fixed IDs differ from the start request')
         if self._input_check == 'auto' and (packet['input_check'] != 'auto'
                 or packet['time_scope'] != self._time_scope):
-            raise SourceReadError('按需CAN READY检查或时间范围与启动请求不同')
+            raise SourceReadError('The on-demand CAN READY check or time scope differs from the start request')
         self._check_ready_metadata(packet)
 
     def _check_ready_metadata(self, packet):
@@ -245,25 +245,25 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
             self._pending_reply = self._connection.recv_bytes(self._batch_limit)
             if self._pending_reply.startswith((BATCH_MAGIC, DEMAND_MAGIC, FILE_MAGIC)):
                 if self._current_cost == 0:
-                    raise SourceReadError('未授予/付费的批次数据')
+                    raise SourceReadError('Batch data that was not granted or paid for')
                 payload = self._pending_reply
                 index, allowance = 0, self._batch_limit
                 if self._file_envelope:
                     if len(payload) < FILE_HEADER.size or not payload.startswith(FILE_MAGIC):
-                        raise SourceReadError('连续CAN缺少文件位置')
+                        raise SourceReadError('The joined CAN data has no file position')
                     _, index = FILE_HEADER.unpack_from(payload)
                     if not self._input_index_accepted <= index < len(self._input_paths):
-                        raise SourceReadError('连续CAN文件位置越界或倒退')
+                        raise SourceReadError('The joined CAN file position is out of range or goes back')
                     payload = payload[FILE_HEADER.size:]
                     allowance -= FILE_HEADER.size
                 elif payload.startswith(FILE_MAGIC):
-                    raise SourceReadError('单文件CAN收到未声明的连续包')
+                    raise SourceReadError('Single-file CAN got an undeclared joined packet')
                 batch, eof = decode_batch(payload, expected_start=self._items_accepted,
                     row_limit=self._batch_rows, byte_limit=allowance, frame_ids=self._frame_ids,
                     time_scope=self._time_scope, input_check=self._input_check)
                 if self._file_envelope:
                     if eof and index != len(self._input_paths)-1:
-                        raise SourceReadError('连续CAN在最后文件前报告EOF')
+                        raise SourceReadError('Joined CAN reported end of file before the last file')
                     batch = replace(batch,input_index=index)
                     self._input_index_accepted = index
                 if self._validated_packet_consumer is not None:
@@ -295,13 +295,13 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
                 self._eof_received = True
                 self.close()
                 if self._exit_code != 0:
-                    raise SourceReadError('旧CAN批次发EOF但没有正常退出')
+                    raise SourceReadError('The legacy CAN batch sent end of file but did not exit normally')
                 self._finished = True
             else:
                 if self._prefetch_packet is not None:
                     packet = self._prefetch_packet
                     if packet['request_id'] != self._items_accepted:
-                        raise SourceReadError('预取许可与实际已消费位置不符')
+                        raise SourceReadError('The prefetch permit does not match the consumed position')
                     self._batch_limit = packet['bytes']
                     # 同一owner的两槽之间移交已付责任，没有新的预算回调或线程。
                     self._current_cost, self._prefetch_cost = self._prefetch_cost, 0
@@ -310,14 +310,14 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
                 else:
                     self._batch_limit = self._available_limit()
                     if self._batch_limit < self._minimum_batch_bytes:
-                        raise BudgetExceededError('CAN批次预算不足以保留一条最大记录及两端工作空间')
+                        raise BudgetExceededError('The CAN batch budget cannot hold one largest record plus working space')
                     _reserve_owned_ram(self, 128*self._batch_limit, '_current_cost')
                     packet = self._new_packet(self._batch_limit)
                     self._pulls_issued += 1
                     self._frames_authorized += self._batch_rows
                     reply = self._exchange(packet)
                 if reply.get('op') != 'batch' or reply.get('request_id') != packet['request_id']:
-                    raise SourceReadError('批次许可未得到对应批次回应')
+                    raise SourceReadError('A batch permit got no matching batch reply')
                 batch = reply['batch']
                 self._batch_eof = reply['eof']
                 self._items_accepted += batch.frame_count
@@ -333,7 +333,7 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
         except BaseException as exc:
             # 清掉本frame对大批对象的额外引用；真正持有关系由父_current负责清理。
             reply = batch = packet = None
-            self._fail(exc, '批次读取')
+            self._fail(exc, 'batch reading')
         finally:
             reply = batch = packet = None
         raise StopIteration
@@ -356,9 +356,9 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
         """
         self._require_open()
         if type(extra_bytes) is not int:
-            raise TypeError('预取额外消费余量必须是原生int')
+            raise TypeError('The extra prefetch margin must be an int')
         if extra_bytes < 0:
-            raise ValueError('预取额外消费余量不能为负数')
+            raise ValueError('The extra prefetch margin cannot be negative')
         self._prefetch_headroom_bytes = extra_bytes
 
     def _available_limit(self, *, additional_headroom=0):
@@ -382,7 +382,7 @@ class LegacyCANBatchRead(LegacyCANProcessRead):
         if self._batch_eof:
             return
         if self._waiting or self._prefetch_packet is not None or self._prefetch_cost:
-            raise SourceReadError('预取已有一个在途请求或费用责任')
+            raise SourceReadError('A prefetch request or budget is already pending')
         limit = self._available_limit(additional_headroom=self._prefetch_headroom_bytes)
         if limit < self._minimum_batch_bytes:
             return

@@ -31,13 +31,13 @@ The project originated from automotive and battery test analysis. Its intended a
 
 ## Installation and environment
 
-This source tree and its documentation correspond to **0.4.0**. Use **Python 3.12 or 3.13**. The commands below use Windows; Linux process and filesystem requirements are described in the [installation guide](Docs/Current/en/installation.md). Interfaces and configuration may still change during 0.x; see the [version policy](Docs/Release/versioning.md) and read the [release notes](Docs/Release/release-notes-0.4.0.en.md) before upgrading.
+This source tree and its documentation correspond to **0.5.0**. Use **Python 3.12 to 3.15** (3.14 and 3.15 tested on Windows only). The commands below use Windows; Linux process and filesystem requirements are described in the [installation guide](Docs/Current/en/installation.md). Interfaces and configuration may still change during 0.x; see the [version policy](Docs/Release/versioning.md) and read the [release notes](Docs/Release/release-notes-0.5.0.en.md) before upgrading.
 
 Create an isolated environment and install this version from PyPI:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.4.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.5.0"
 .\.venv\Scripts\python.exe -m chronaxis --help
 ```
 
@@ -46,7 +46,7 @@ To install from the matching source tree, use `python -m pip install .` in the d
 If you have a wheel for this version, use its actual file path in this installation command instead:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.4.0-py3-none-any.whl"
+.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.5.0-py3-none-any.whl"
 ```
 
 Installation automatically includes the dependencies needed for CAN reading, DBC decoding, and other features. For offline installation, prepare the dependency packages in advance; see the [installation guide](Docs/Current/en/installation.md).
@@ -72,11 +72,11 @@ Keep the source directory structure and run from the repository root:
 
 `result-cli` can be reused; each publication uses timestamped filenames. Command-line paths are relative to the working directory; data paths inside a configuration are relative to that configuration file.
 
-The example produces one qualifying event. The key columns in `result-cli/事件结果_<timestamp>.csv` are shown below; the current readable output uses these Chinese headers:
+The example produces one qualifying event. The key columns in `result-cli/event_results_<timestamp>.csv` are shown below:
 
-| 开始时间（s） / Start | 结束时间（s） / End | energy_kwh（kWh） | energy_kwh：状态 / Status |
+| Start (s) | End (s) | energy_kwh (kWh) | energy_kwh status |
 |---|---|---|---|
-| 61 | 122 | 0.06777777777777777 | 完整 / Complete |
+| 61 | 122 | 0.06777777777777777 | complete |
 
 The first interval lasts exactly 60 seconds and is excluded. The second spans both files and lasts 61 seconds. Its power is 4000 W, giving `4000 × 61 ÷ 3600000` kWh. Integration includes the first 60 seconds of the qualifying interval.
 
@@ -135,7 +135,7 @@ Contributors can start with the [public test commands](Docs/Release/distribution
 
 ## AI tools disclosure
 
-Chronaxis was developed using Codex. Workbuddy and Trae CN were used to test how AI interprets the project's documentation and usage instructions.
+Chronaxis was developed using Codex and Claude (Claude Code). Workbuddy and Trae CN were used to test how AI interprets the project's documentation and usage instructions.
 
 ## License and maintainer
 

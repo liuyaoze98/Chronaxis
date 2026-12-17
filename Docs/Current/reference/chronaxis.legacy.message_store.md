@@ -50,7 +50,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 from ..core.validation import require_identifier, require_text
-from ..results.budget import ResourceBudget, _cleanup_owner, _release_owned_ram, _reserve_owned_ram
+from ..results.budget import ResourceBudget, _cleanup_owner, _release_owned_ram, _reserve_owned_ram, _close_file_handle
 from ..results.errors import ResultClosedError, ResultFormatError
 from ..timebase.conversion import require_int64_ns
 from .records import MAX_WIRE_BYTES, LegacyDecodedFrame, _decoded_from_packet, decoded_to_dict
@@ -84,7 +84,7 @@ None；只清精确chronaxis.legacy.records模块的已结束frame局部引用�
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/message_store.py:43`](../../../src/chronaxis/legacy/message_store.py#L43)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:43`](../../../src/chronaxis/legacy/message_store.py#L43)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-StoredDecodedMessage"></a>
 ## `StoredDecodedMessage`
@@ -107,7 +107,7 @@ class StoredDecodedMessage
 |`time_quantized`|bool|是|无|原转换的量化事实，不由浮点时间猜测。|
 |`decoded`|[LegacyDecodedFrame](chronaxis.legacy.records.md#api-LegacyDecodedFrame)|是|无|一次原yield和parse的完整冻结返回。|
 
-源码：[`src/chronaxis/legacy/message_store.py:64`](../../../src/chronaxis/legacy/message_store.py#L64)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:64`](../../../src/chronaxis/legacy/message_store.py#L64)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-StoredDecodedMessage-__post_init__"></a>
 ### `StoredDecodedMessage.__post_init__`
@@ -135,11 +135,11 @@ TypeError为类型不符；TimeOverflowError为时间超int64。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：time_quantized必须为原生bool。- `TypeError`：decoded必须为LegacyDecodedFrame。
+- `TypeError`：`time_quantized must be bool` - `TypeError`：`decoded must be a LegacyDecodedFrame`
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/message_store.py:76`](../../../src/chronaxis/legacy/message_store.py#L76)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:76`](../../../src/chronaxis/legacy/message_store.py#L76)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_encode_row"></a>
 ## `_encode_row`
@@ -168,7 +168,7 @@ bytes；完整JSON对象加换行，原decoded payload不超过MAX_WIRE_BYTES。
 
 返回类型：bytes。
 
-源码：[`src/chronaxis/legacy/message_store.py:92`](../../../src/chronaxis/legacy/message_store.py#L92)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:92`](../../../src/chronaxis/legacy/message_store.py#L92)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_decode_row"></a>
 ## `_decode_row`
@@ -195,11 +195,11 @@ ResultFormatError为外壳、重复/多余字段、原包或模型不合法；�
 
 本函数直接报告的具体错误：
 
-- `ResultFormatError`：解码仓行缺少完整外层或换行。- `ResultFormatError`：解码仓固定decoded边界缺失或header超限。- `ResultFormatError`：解码仓外壳字段缺失、多余或decoded位置错误。- `ResultFormatError`：解码仓store_version必须为原生整数1。- `ResultFormatError`：解码仓time_quantized必须为原生bool。- `ResultFormatError`：解码仓行结构或原decoded包损坏。
+- `ResultFormatError`：`A decoded store row is missing its outer structure or line break` - `ResultFormatError`：`A decoded store row is missing the decoded boundary, or its header is too long` - `ResultFormatError`：`Decoded store row fields are missing or extra, or decoded is in the wrong place` - `ResultFormatError`：`The decoded store store_version must be the int 1` - `ResultFormatError`：`The decoded store time_quantized must be bool` - `ResultFormatError`：`A decoded store row or its decoded packet is damaged`
 
 返回类型：[StoredDecodedMessage](chronaxis.legacy.message_store.md#api-StoredDecodedMessage)。
 
-源码：[`src/chronaxis/legacy/message_store.py:117`](../../../src/chronaxis/legacy/message_store.py#L117)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:117`](../../../src/chronaxis/legacy/message_store.py#L117)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore"></a>
 ## `DecodedMessageStore`
@@ -215,7 +215,7 @@ DecodedMessageStore(budget, work_dir, source_name, session_id, *, decoder_profil
 ```
 
 
-源码：[`src/chronaxis/legacy/message_store.py:161`](../../../src/chronaxis/legacy/message_store.py#L161)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:161`](../../../src/chronaxis/legacy/message_store.py#L161)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-__init__"></a>
 ### `DecodedMessageStore.__init__`
@@ -248,7 +248,7 @@ building仓；不读取BLF/DBC或证明来源EOF。
 
 类型、路径、预算、文件或取消原错；持续清理失败保最高decoded_message_store_cleanup_owner，恢复后对同一owner.close。
 
-源码：[`src/chronaxis/legacy/message_store.py:169`](../../../src/chronaxis/legacy/message_store.py#L169)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:169`](../../../src/chronaxis/legacy/message_store.py#L169)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-line_limit"></a>
 ### `DecodedMessageStore.line_limit`
@@ -276,7 +276,7 @@ DecodedMessageStore.line_limit
 
 无；文件损坏、未完成写入和外部stat都不会提高此值。
 
-源码：[`src/chronaxis/legacy/message_store.py:231`](../../../src/chronaxis/legacy/message_store.py#L231)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:231`](../../../src/chronaxis/legacy/message_store.py#L231)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-closed"></a>
 ### `DecodedMessageStore.closed`
@@ -304,7 +304,7 @@ bool；
 
 无。
 
-源码：[`src/chronaxis/legacy/message_store.py:240`](../../../src/chronaxis/legacy/message_store.py#L240)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:240`](../../../src/chronaxis/legacy/message_store.py#L240)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-spool_bytes"></a>
 ### `DecodedMessageStore.spool_bytes`
@@ -332,7 +332,7 @@ bytes整数；
 
 无。
 
-源码：[`src/chronaxis/legacy/message_store.py:245`](../../../src/chronaxis/legacy/message_store.py#L245)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:245`](../../../src/chronaxis/legacy/message_store.py#L245)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-_require"></a>
 ### `DecodedMessageStore._require`
@@ -359,9 +359,9 @@ ResultClosedError为关闭中；RuntimeError为状态不匹配。
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：解码仓已关闭或正在清理。
+- `ResultClosedError`：`The decoded store is closed or being cleaned up`
 
-源码：[`src/chronaxis/legacy/message_store.py:249`](../../../src/chronaxis/legacy/message_store.py#L249)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:249`](../../../src/chronaxis/legacy/message_store.py#L249)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-_fail"></a>
 ### `DecodedMessageStore._fail`
@@ -386,7 +386,7 @@ DecodedMessageStore._fail(exc)
 
 清理副错只加notes，不覆盖同一普通错误、KeyboardInterrupt或SystemExit。
 
-源码：[`src/chronaxis/legacy/message_store.py:260`](../../../src/chronaxis/legacy/message_store.py#L260)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:260`](../../../src/chronaxis/legacy/message_store.py#L260)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-_reserve_spool"></a>
 ### `DecodedMessageStore._reserve_spool`
@@ -411,7 +411,7 @@ DecodedMessageStore._reserve_spool(amount)
 
 原配额或取消错误；未入账不增加本owner累计。
 
-源码：[`src/chronaxis/legacy/message_store.py:270`](../../../src/chronaxis/legacy/message_store.py#L270)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:270`](../../../src/chronaxis/legacy/message_store.py#L270)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-_write_pending"></a>
 ### `DecodedMessageStore._write_pending`
@@ -439,9 +439,9 @@ None，全部字节已交真实writer。
 
 本函数直接报告的具体错误：
 
-- `OSError`：解码仓写入未推进或返回非法长度。
+- `OSError`：`Writing the decoded store made no progress or returned an invalid length`
 
-源码：[`src/chronaxis/legacy/message_store.py:283`](../../../src/chronaxis/legacy/message_store.py#L283)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:283`](../../../src/chronaxis/legacy/message_store.py#L283)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-append"></a>
 ### `DecodedMessageStore.append`
@@ -470,9 +470,9 @@ DecodedMessageStore.append(record, time_ns, *, time_quantized)
 
 本函数直接报告的具体错误：
 
-- `TypeError`：解码仓仅接受LegacyDecodedFrame。- `TypeError`：time_quantized必须为原生bool。- `ValueError`：解码仓sequence不满足声明连续/稀疏顺序或time_ns回退。- `ValueError`：解码仓行超过max_row_bytes。
+- `TypeError`：`The decoded store only accepts LegacyDecodedFrame` - `TypeError`：`time_quantized must be bool` - `ValueError`：`The decoded store sequence breaks the declared continuous/sparse order, or time_ns goes backwards` - `ValueError`：`A decoded store row is longer than max_row_bytes`
 
-源码：[`src/chronaxis/legacy/message_store.py:311`](../../../src/chronaxis/legacy/message_store.py#L311)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:311`](../../../src/chronaxis/legacy/message_store.py#L311)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-_close_writer"></a>
 ### `DecodedMessageStore._close_writer`
@@ -498,7 +498,7 @@ DecodedMessageStore._close_writer()
 
 原FD或取消错误；实际closed后抛错也不重关已经完成的handle。
 
-源码：[`src/chronaxis/legacy/message_store.py:349`](../../../src/chronaxis/legacy/message_store.py#L349)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:349`](../../../src/chronaxis/legacy/message_store.py#L349)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-seal"></a>
 ### `DecodedMessageStore.seal`
@@ -524,7 +524,7 @@ None；空仓也可完整封口。
 
 原flush、close、摘要或取消错误；poison后不再读或重试seal。
 
-源码：[`src/chronaxis/legacy/message_store.py:363`](../../../src/chronaxis/legacy/message_store.py#L363)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:363`](../../../src/chronaxis/legacy/message_store.py#L363)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-iter_records"></a>
 ### `DecodedMessageStore.iter_records`
@@ -550,7 +550,7 @@ DecodedMessageStore.iter_records()
 
 状态、预算、打开、登记或取消原错，最高仓owner可恢复全部实际子资源。
 
-源码：[`src/chronaxis/legacy/message_store.py:379`](../../../src/chronaxis/legacy/message_store.py#L379)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:379`](../../../src/chronaxis/legacy/message_store.py#L379)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DecodedMessageStore-close"></a>
 ### `DecodedMessageStore.close`
@@ -576,7 +576,7 @@ None；所有责任闭合才closed=True，重复close幂等。
 
 首个关闭/抵销错误原样传播，其他错误只note；最高owner不变，不关闭借用budget或释放其他owner费用，不删除文件及已交付调用方的记录。
 
-源码：[`src/chronaxis/legacy/message_store.py:394`](../../../src/chronaxis/legacy/message_store.py#L394)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:394`](../../../src/chronaxis/legacy/message_store.py#L394)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_DecodedMessageReader"></a>
 ## `_DecodedMessageReader`
@@ -591,7 +591,7 @@ _DecodedMessageReader(owner)
 ```
 
 
-源码：[`src/chronaxis/legacy/message_store.py:459`](../../../src/chronaxis/legacy/message_store.py#L459)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:459`](../../../src/chronaxis/legacy/message_store.py#L459)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_DecodedMessageReader-__init__"></a>
 ### `_DecodedMessageReader.__init__`
@@ -616,7 +616,7 @@ None；初始化实例状态；父工厂成功返回前一直可从_pending_read
 
 原预算、打开、登记或取消错误，由父工厂保原错并统一清理最高owner。
 
-源码：[`src/chronaxis/legacy/message_store.py:466`](../../../src/chronaxis/legacy/message_store.py#L466)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:466`](../../../src/chronaxis/legacy/message_store.py#L466)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_DecodedMessageReader-__iter__"></a>
 ### `_DecodedMessageReader.__iter__`
@@ -642,7 +642,7 @@ _DecodedMessageReader.__iter__()
 
 无。
 
-源码：[`src/chronaxis/legacy/message_store.py:487`](../../../src/chronaxis/legacy/message_store.py#L487)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:487`](../../../src/chronaxis/legacy/message_store.py#L487)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_DecodedMessageReader-__next__"></a>
 ### `_DecodedMessageReader.__next__`
@@ -668,7 +668,7 @@ StoredDecodedMessage；最后一行交付仍未验证EOF。
 
 StopIteration仅在关闭或真正完成；ResultFormatError为损坏；原IO、预算或取消错误保留并poison父，最高decoded_message_store_cleanup_owner可恢复。
 
-源码：[`src/chronaxis/legacy/message_store.py:491`](../../../src/chronaxis/legacy/message_store.py#L491)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:491`](../../../src/chronaxis/legacy/message_store.py#L491)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_DecodedMessageReader-close"></a>
 ### `_DecodedMessageReader.close`
@@ -694,4 +694,4 @@ None；FD、费用及父登记都成功完成才closed=True。
 
 原FD、抵销、登记或取消错误，最高父owner可达；真实已关闭handle不重关，已抵销费用不重扣，提前close不设置verified_eof。
 
-源码：[`src/chronaxis/legacy/message_store.py:537`](../../../src/chronaxis/legacy/message_store.py#L537)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/message_store.py:537`](../../../src/chronaxis/legacy/message_store.py#L537)（行号对应 Chronaxis 0.5.0 源码）。

@@ -31,4 +31,4 @@ def __getattr__(name):
     if name == 'AnalysisResult':
         from .result import AnalysisResult
         return AnalysisResult
-    raise AttributeError(f'chronaxis.results没有公开属性{name!r}')
+    raise AttributeError(f'chronaxis.results has no public attribute {name!r}')

@@ -63,7 +63,7 @@ class ASCFastContextTests(unittest.TestCase):
                 with self.reader('0.123456788 1 100 Rx d 0\n', previous_exact_time=previous) as reader:
                     list(reader)
             # 前序时刻来自上一文件时按分卷交界说明；回退量在低精度上下文中仍精确。
-            self.assertTrue(caught.exception.reason.startswith('连续文件时间回退0.000000001秒'))
+            self.assertTrue(caught.exception.reason.startswith('Time goes backwards by 0.000000001 s'))
             self.assertEqual(caught.exception.line_number, 2)
             self.assertEqual(reader.count, 0)
             self.assertEqual(reader.last_exact_time, previous)
@@ -84,7 +84,7 @@ class ASCFastContextTests(unittest.TestCase):
                     next(reader)
             self.assertEqual(first.time_ns, 123456789)
             self.assertEqual(caught.exception.line_number, 3)
-            self.assertEqual(caught.exception.reason, 'ASC来源时间回退')
+            self.assertEqual(caught.exception.reason, 'Time goes backwards in the ASC source')
             self.assertEqual(reader.count, 1)
             self.assertEqual(reader.last_exact_time, Decimal('0.123456789'))
             self.assert_released(reader)
@@ -123,8 +123,8 @@ class ASCFastContextTests(unittest.TestCase):
 
     def test_invalid_payload_keeps_time_check_order_and_error_metadata(self):
         """参数: 无。返回: None。异常: 先后校验顺序或失败时的精确边界改变则失败。"""
-        for stamp, reason, expected_last in [('0.9', 'ASC来源时间回退', '1'),
-                                              ('1.1', 'ASC载荷字节字符或进制错误', '1.1')]:
+        for stamp, reason, expected_last in [('0.9', 'Time goes backwards in the ASC source', '1'),
+                                              ('1.1', 'ASC payload byte has a wrong character or number base', '1.1')]:
             with self.subTest(time=stamp):
                 with self.assertRaises(CANTextError) as caught:
                     with self.reader('1 1 100 Rx d 0\n' + stamp + ' 1 100 Rx d 1 GG\n') as reader:

@@ -76,7 +76,7 @@ class WireScalarSizeTests(unittest.TestCase):
                       10**100, -(10**100), 2**2048):
             with self.subTest(value=repr(value)):
                 self.assert_scalar_bytes(value)
-        with self.assertRaisesRegex(ValueError, 'wire整数超过单包能力'):
+        with self.assertRaisesRegex(ValueError, 'The integer to send is too large for one packet'):
             records._scalar_size(1 << (records.MAX_WIRE_BYTES * 4), records.MAX_WIRE_BYTES)
 
     def test_finite_float_values_keep_original_json_format(self):
@@ -102,7 +102,7 @@ class WireScalarSizeTests(unittest.TestCase):
         """
         for value in (float('nan'), float('inf'), -float('inf')):
             with self.subTest(nonfinite=repr(value)):
-                with self.assertRaisesRegex(ValueError, '非有限数值'):
+                with self.assertRaisesRegex(ValueError, 'non-finite number'):
                     records._scalar_size(value, records.MAX_WIRE_BYTES)
         for value in (b'x', [], {}, object(), 1+2j):
             with self.subTest(unsupported=type(value).__name__):
@@ -181,7 +181,7 @@ class WireScalarSizeTests(unittest.TestCase):
                     records.encode_packet(packet)
         for value in (float('nan'), float('inf'), -float('inf')):
             with self.subTest(nonfinite=repr(value)):
-                with self.assertRaisesRegex(ValueError, 'wire非有限数值必须显式标签'):
+                with self.assertRaisesRegex(ValueError, 'A non-finite number to send needs a label'):
                     records.encode_packet({'x': value})
         with self.assertRaises(UnicodeEncodeError):
             records.encode_packet({'x': '\ud800'})
@@ -196,12 +196,12 @@ class WireScalarSizeTests(unittest.TestCase):
         self.assertEqual(records._wire_tree({'x': 0}, depth=15), 7)
         for value, depth in (({}, 17), ({'x': 0}, 16), ({'\ud800': 0}, 16)):
             with self.subTest(value=repr(value), depth=depth):
-                with self.assertRaisesRegex(ValueError, '^wire嵌套或累计大小超过上限$'):
+                with self.assertRaisesRegex(ValueError, '^The data to send is nested too deeply or too large$'):
                     records._wire_tree(value, depth=depth)
         # 非原生键先被类型检查拒绝；不能因它同时处于深度边界而改抛ValueError。
         for name in (1, ('x',), b'x', _WireTextSubclass('x')):
             with self.subTest(key_type=type(name).__name__):
-                with self.assertRaisesRegex(TypeError, '^wire字典键需要str$'):
+                with self.assertRaisesRegex(TypeError, '^Keys of a dict to send must be str$'):
                     records._wire_tree({name: 0}, depth=16)
         with self.assertRaises(UnicodeEncodeError):
             records._wire_tree({'\ud800': 0}, depth=15)
@@ -212,19 +212,19 @@ class WireScalarSizeTests(unittest.TestCase):
         参数: 无。返回: None。异常: 预算拒绝类别/消息变化或容许少一字节令断言失败。
         {'x':0}恰好7字节；5字节时冒号已使值的剩余额度为负，6字节时值本身超限。
         """
-        cases = (({'x': 0}, -1, 'wire嵌套或累计大小超过上限'),
-                 ({'x': 0}, 0, 'wire容器超过单包上限'),
-                 ({'x': 0}, 2, 'wire文本超过单包上限'),
-                 ({'x': 0}, 5, 'wire嵌套或累计大小超过上限'),
-                 ({'x': 0}, 6, 'wire包超过65536字节'),
-                 ({'x': 0, 'y': 0}, 7, 'wire嵌套或累计大小超过上限'))
+        cases = (({'x': 0}, -1, 'The data to send is nested too deeply or too large'),
+                 ({'x': 0}, 0, 'A container to send is larger than one packet'),
+                 ({'x': 0}, 2, 'The text to send is larger than one packet'),
+                 ({'x': 0}, 5, 'The data to send is nested too deeply or too large'),
+                 ({'x': 0}, 6, 'A packet is larger than 65536 bytes'),
+                 ({'x': 0, 'y': 0}, 7, 'The data to send is nested too deeply or too large'))
         for value, remaining, message in cases:
             with self.subTest(value=value, remaining=remaining):
                 with self.assertRaisesRegex(ValueError, '^' + message + '$'):
                     records._wire_tree(value, remaining=remaining)
         self.assertEqual(records._wire_tree({'x': 0}, remaining=7), 7)
         # 第二键类型非法时，仍先报类型错误，而不是逗号使剩余预算变负的错误。
-        with self.assertRaisesRegex(TypeError, '^wire字典键需要str$'):
+        with self.assertRaisesRegex(TypeError, '^Keys of a dict to send must be str$'):
             records._wire_tree({'x': 0, 1: None}, remaining=7)
 
     def test_unicode_and_escaped_keys_keep_exact_packet_limit(self):

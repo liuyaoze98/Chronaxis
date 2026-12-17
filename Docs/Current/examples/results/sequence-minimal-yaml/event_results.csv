@@ -1,0 +1,3 @@
+﻿Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note
+1,request_edge,1,1,,instant,
+2,response_edge,2,2,,instant,

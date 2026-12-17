@@ -28,9 +28,9 @@ class PresetRoleMetadata:
         require_text(self.contract_version, 'preset_role.contract_version')
         # 两种选择方式都先由原构建器完成，不接受未知方式或升级后的物理验证状态。
         if self.resolution not in ('explicit', 'semantic_unique'):
-            raise ValueError('预设角色查找方式需explicit或semantic_unique')
+            raise ValueError('Preset role lookup must be explicit or semantic_unique')
         if self.contract_status != 'checked_against_declared_metadata':
-            raise ValueError('预设角色状态只能说明已检查声明元数据')
+            raise ValueError('Preset role status can only report that the declared metadata was checked')
 
 
 @dataclass(frozen=True)
@@ -46,7 +46,7 @@ class PresetBindingMetadata:
         require_identifier(self.preset_id, 'preset_binding.preset_id')
         require_text(self.preset_type, 'preset_binding.preset_type')
         if type(self.roles) is not tuple or any(type(role) is not PresetRoleMetadata for role in self.roles):
-            raise TypeError('预设清单角色需冻结PresetRoleMetadata tuple')
+            raise TypeError('Preset manifest roles must be a tuple of frozen PresetRoleMetadata')
         # 模型只检查内部结构；运行层另证别名和定义属于本次实际输入。
         if len({role.role for role in self.roles}) != len(self.roles):
-            raise ValueError('预设清单不能重复同一角色')
+            raise ValueError('A preset manifest cannot repeat a role')

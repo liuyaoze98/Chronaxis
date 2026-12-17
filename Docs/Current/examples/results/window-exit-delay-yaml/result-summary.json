@@ -26,8 +26,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "rule_example",
       "entity_id": "rule_example",
@@ -35,19 +35,19 @@
     }
   },
   "result_messages": [
-    "pressed：已找到满足要求的事件（3个）"
+    "pressed: events found (3)"
   ],
   "files": [
     {
-      "path": "事件结果.csv",
-      "bytes": 191,
-      "sha256": "cfd3176b45270e4b3d3450e28f91c0f72901f8889db76a7775df03c565f9fd48",
+      "path": "event_results.csv",
+      "bytes": 135,
+      "sha256": "53238fe63423f5a17d0ce72c7574b6c1a6b7d128591205a9a86de7535e9fd87c",
       "rows": 3
     },
     {
-      "path": "窗口结果.csv",
-      "bytes": 133,
-      "sha256": "63c8b6363d2e01a9337020963c8980c6bc3445160a62f91e279666751c7a2379",
+      "path": "window_results.csv",
+      "bytes": 97,
+      "sha256": "39008540bf67b4b021924753ce9dbb08849f96098143d94ccb1d6fa1adce63ad",
       "rows": 1
     }
   ]

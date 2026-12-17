@@ -18,8 +18,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "partial_energy_report",
       "entity_id": "partial_energy_report",
@@ -27,13 +27,13 @@
     }
   },
   "result_messages": [
-    "计算结果：1项部分有效，最低有效覆盖66.66%；状态规则不变，覆盖率指有效且条件已知的时长占统计范围的比例"
+    "Calculations: 1 partial, lowest valid coverage 66.66%; status rules are unchanged. Coverage is the share of the range where data are valid and the condition is known"
   ],
   "files": [
     {
-      "path": "会话结果.csv",
-      "bytes": 118,
-      "sha256": "d88b0a455d3f2d9a5733c21a3f37e7433215ee54a0fdd531b93e725792d6029d",
+      "path": "session_results.csv",
+      "bytes": 110,
+      "sha256": "4569a814efa2f0be15f22fcefa493ecdade37021ce2063d9de16e20a02cc9d32",
       "rows": 1
     }
   ]

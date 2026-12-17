@@ -45,7 +45,7 @@ class SerialTimeOrderTests(unittest.TestCase):
         返回: dict公开配置。异常: 无。
         """
         raw = self.h.pure_blf_config(files, processes=1)
-        raw['sources'][0]['file_merge'] = 'time_order'
+        raw['sources'][0]['file_merge'] = 'merge_by_time'
         for signal in raw['signals']:
             signal.update(valid_for=ttl, same_time_policy=policy)
         if rules:
@@ -154,8 +154,8 @@ class SerialTimeOrderTests(unittest.TestCase):
         直接导出关掉，使读取器带着导出用的DBC对象读来源（BUG-RESAMPLE-002出错的那条路径）。
         """
         raw = deepcopy(raw)
-        raw['outputs']['can_frames'] = dict(source='bus', format='asc', resampling=dict(
-            period='100ms', max_gap='2s', messages=[dict(channel=1, frame_id='0x100', continuous=['Voltage'])]))
+        raw['outputs']['can_frames'] = dict(source='bus', format='asc', split=False, resampling=dict(
+            period='100ms', max_gap='2s', messages=[dict(channel=1, frame_id='0x100', continuous=['Voltage'])]), name='frames')
         made = []
         original = serial_module.SerialTimeOrderDecodeRead.__init__
 
@@ -177,7 +177,7 @@ class SerialTimeOrderTests(unittest.TestCase):
     def test_resampling_export_with_serial_merge(self):
         """BUG-RESAMPLE-002：纯BLF、按时间归并、读取进程为1时，报文重采样导出能完成，结果与不经过这个读取器时相同。
 
-        构造：一个文件写file_merge: time_order，对照是同一文件按默认的先后接续读取；
+        构造：一个文件写file_merge: merge_by_time，对照是同一文件按先后接续（strict_validation）读取；
         两个时间交叠的文件、process_count为1，对照是process_count为2（走多进程读取，不经过单进程归并读取器）。
         依据：单进程归并与其他读法交出的记录逐条相同，重采样的输入相同，输出应逐字节相同。
         """
@@ -185,7 +185,7 @@ class SerialTimeOrderTests(unittest.TestCase):
         single = [self.h.source_file('blf', tuple(sorted(self.frames(0.0, 9) + self.frames(0.05, 3, step=0.4, identifier=512))))]
         text, manifest, made = self.resampled(self.config(single, rules=False), 'single-serial')
         plain = self.config(single, rules=False)
-        plain['sources'][0]['file_merge'] = 'concatenate'
+        plain['sources'][0]['file_merge'] = 'strict_validation'
         expected, _, other = self.resampled(plain, 'single-plain')
         self.assertEqual((made, other), (1, 0))
         self.assertEqual(text, expected)
@@ -212,7 +212,7 @@ class SerialTimeOrderTests(unittest.TestCase):
         with patch.object(serial_module, 'serial_time_order', lambda *args: False):
             old = self.h.failure(raw)
         self.assertEqual(message, old)
-        self.assertIn('回退', message)
+        self.assertIn('backwards', message)
 
     def test_explain_facts(self):
         """单进程纯BLF时间归并不再声明读取进程和归并暂存；多进程或接续保持原声明。"""
@@ -228,7 +228,7 @@ class SerialTimeOrderTests(unittest.TestCase):
         integral_only = self.config(files, rules=False)
         fact, = source_execution_facts(AnalysisPlan.from_dict(deepcopy(integral_only)))
         self.assertEqual((fact['read_process_limit'], fact['temporary_merge_files']), (1, True))
-        raw['sources'][0]['file_merge'] = 'concatenate'
+        raw['sources'][0]['file_merge'] = 'strict_validation'
         fact, = source_execution_facts(AnalysisPlan.from_dict(deepcopy(raw)))
         self.assertEqual((fact['read_process_limit'], fact['temporary_merge_files']), (0, False))
 

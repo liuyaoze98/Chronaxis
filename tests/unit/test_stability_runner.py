@@ -170,7 +170,7 @@ class StabilityRunnerTests(unittest.TestCase):
             if owner not in budgets:
                 budgets.append(owner)
             return original(owner,amount)
-        with patch.object(ResourceBudget,'reserve_ram',reserve),self.assertRaisesRegex(AnalysisError,'同时成立'):
+        with patch.object(ResourceBudget,'reserve_ram',reserve),self.assertRaisesRegex(AnalysisError,'both hold at once'):
             self.run_config(raw)
         self.assertTrue(budgets)
         self.assertTrue(all(b.ram_bytes==0 for b in budgets))

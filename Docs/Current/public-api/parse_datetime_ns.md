@@ -42,4 +42,4 @@ OverflowError: 转到UTC时超出datetime历法边界。
 
 返回类型：[TimeConversion](TimeConversion.md#api-TimeConversion)。
 
-源码：[`src/chronaxis/timebase/conversion.py:242`](../../../src/chronaxis/timebase/conversion.py#L242)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:242`](../../../src/chronaxis/timebase/conversion.py#L242)（行号对应 Chronaxis 0.5.0 源码）。

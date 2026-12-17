@@ -112,7 +112,7 @@ def _new_output(arguments) -> Path:
         destination = output.resolve()
         # AnalysisRunner会先建立work；若它位于output内部，随后发布必因output已存在而失败。
         if work == destination or destination in work.parents:
-            raise PlanValidationError('$.cli.work_dir', '工作目录不能等于输出目录或位于输出目录内部')
+            raise PlanValidationError('$.cli.work_dir', 'The work folder cannot be the output folder or inside it')
     for path in candidates:
         try:
             # 工作路径必须新建；输出允许已有目录，悬空链接不允许。
@@ -122,7 +122,7 @@ def _new_output(arguments) -> Path:
             continue
         if path == output and path.is_dir() and not path.is_symlink():
             continue
-        raise FileExistsError('工作目录须新建，输出目标须为目录：' + str(path))
+        raise FileExistsError('The work folder must be new, and the output target must be a folder: ' + str(path))
     return output
 
 
@@ -175,13 +175,15 @@ def run_analysis(arguments) -> int:
             text_notes = state_text_messages(plan)
             if text_notes:
                 summary['state_text_messages'] = text_notes
-            # file_merge: auto实际选择与ASC分卷对齐的说明（FIX-RIGID-01/B）。
+            # ASC分卷对齐、move_to_follow平移的说明与警告（FIX-RIGID-01/B、VOLUME-JOIN-01）。
             if result.metadata.file_merge_notes:
                 summary['file_merge_notes'] = list(result.metadata.file_merge_notes)
+            # 各规则与计算状态的说明（英文）：文本摘要总是列出；JSON只在可读结果表时带（与原来相同）。
+            from .results.readable_format import outcome_messages
+            messages = outcome_messages(result.metadata.analysis_outcome)
             if result.table_format == 'readable_csv':
-                from .results.readable_format import outcome_messages
                 summary['result_files'] = [path.name for path in manifest.output_files]
-                summary['result_messages'] = outcome_messages(result.metadata.analysis_outcome)
+                summary['result_messages'] = messages
             # AI-PROG-01/B1：直接给出本次文件绝对路径、导出位置和各结果表前20行，免去再找、再读文件。
             from .results.run_preview import export_entries, published_files, table_preview
             summary['files'] = published_files(manifest)
@@ -202,12 +204,17 @@ def run_analysis(arguments) -> int:
         completed = manifest or next((getattr(item, 'completed_manifest') for item in chain
                                       if getattr(item, 'completed_manifest', None) is not None), None)
         if completed is not None:
-            print('结果已发布，清单：' + str(completed.manifest_path) + '；收尾失败：' + causes, file=sys.stderr)
+            print('Results published. Manifest: ' + str(completed.manifest_path) + '; cleanup failed: ' + causes, file=sys.stderr)
             return 1
         # 目录可能已安装后才发生close错误，非零退出不证明输出被撤销。
-        print('分析或发布失败（输出可能已发布，请核对目标目录 ' + str(output) + '）：' + causes,
+        print('Analysis or publishing failed (output may already be published; check the folder ' + str(output) + '): ' + causes,
               file=sys.stderr)
         return 1
     # 本行在with真实退出之后，不能提前把analysis_complete当成发布和关闭成功。
-    print(json.dumps(summary, ensure_ascii=False, allow_nan=False))
+    # CAN-TOOLS-01/D3：默认打印给人看的文本；--format json打印原来的一行JSON（含预览）给程序读。
+    if getattr(arguments, 'format', 'json') == 'json':
+        print(json.dumps(summary, ensure_ascii=False, allow_nan=False))
+    else:
+        from .summary_text import run_text
+        print(run_text(summary, messages))
     return 0

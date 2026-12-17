@@ -1,0 +1,7 @@
+﻿Calculation,Source,Record no.,Evaluation no.,Contribution,Note
+negative_energy,source_1,0,0,,"condition not met, skipped"
+negative_energy,source_1,1,1,400.0,counted
+negative_energy,source_1,2,2,,"condition not met, skipped"
+positive_energy,source_1,0,0,400.0,counted
+positive_energy,source_1,1,1,,"condition not met, skipped"
+positive_energy,source_1,2,2,,"condition not met, skipped"

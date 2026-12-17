@@ -56,7 +56,7 @@ def record_integral_cost(spec, input_unit, *, batch_intervals=64, partial_limit=
     异常: 批上限或误差项容量不合法时ValueError；静态元数据原错误继续传播。
     """
     if type(batch_intervals) is not int or not 1 <= batch_intervals <= 4096:
-        raise ValueError('记录流区间批上限需要1到4096')
+        raise ValueError('The record stream interval batch limit must be from 1 to 4096')
     limit = require_partial_limit(partial_limit)
     return 65536 + limit * 256 + (batch_intervals + 1) * 1024 + 16 * _metadata_bytes((spec, input_unit))
 
@@ -79,15 +79,15 @@ class RecordIntegral(RecordPointBuffer):
             record_integral_cleanup_owner提供重试入口。
         """
         if not isinstance(budget, ResourceBudget) or not isinstance(spec, CalculationDefinition):
-            raise TypeError('记录流积分需要共享预算和CalculationDefinition')
+            raise TypeError('Record stream integration needs a shared budget and a CalculationDefinition')
         if spec.operation != 'integral':
-            raise ValueError('记录流积分需要integral')
+            raise ValueError('Record stream integration needs integral')
         if backend not in ('reference', 'numpy') or dtype not in (D.INT64, D.UINT64, D.FLOAT64):
-            raise ValueError('记录流积分需要明确后端和数值dtype')
+            raise ValueError('Record stream integration needs an explicit backend and a numeric dtype')
         if type(batch_intervals) is not int or not 1 <= batch_intervals <= 4096:
-            raise ValueError('记录流区间批上限需要1到4096')
+            raise ValueError('The record stream interval batch limit must be from 1 to 4096')
         if type(conditioned) is not bool:
-            raise TypeError('条件选择需要bool')
+            raise TypeError('The condition switch must be bool')
         require_record_step(step_ns, ())
         limit = require_partial_limit(partial_limit)
         self._unit, self._factor = calculation_unit(spec, input_unit)
@@ -114,7 +114,7 @@ class RecordIntegral(RecordPointBuffer):
                 self._compute = (compute_conditional_integral_terms_reference if backend == 'reference'
                                  else compute_conditional_integral_terms_numpy)
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'record_integral_cleanup_owner', '记录流积分')
+            _cleanup_owner(self, exc, 'record_integral_cleanup_owner', 'record stream integration')
             raise
 
     def _flush(self):
@@ -165,7 +165,7 @@ class RecordIntegral(RecordPointBuffer):
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('记录流积分临时费用清理失败：' + type(cleanup).__name__)
+                primary.add_note('Cleaning up record stream integration memory failed: ' + type(cleanup).__name__)
 
     def _accept_terms(self, areas, valid, covered_ns, valid_ns, quality, conditional=None):
         """按原序消费面积及覆盖事实，行缓冲与并行块共用同一累计逻辑。
@@ -199,19 +199,19 @@ class RecordIntegral(RecordPointBuffer):
         """
         self._require_open()
         if self._finished:
-            raise ResultClosedError('记录流积分已完成')
+            raise ResultClosedError('Record stream integration has finished')
         try:
             if (self._rows or self._last_time is not None or self._conditioned
                     or not isinstance(self._sum, ReferenceIntegralSum)):
-                raise ValueError('面积块仅用于无条件reference积分，不能混用点输入')
+                raise ValueError('Area blocks are only for reference integration without a condition and cannot mix with point input')
             # 面积块已含间隔折算；只在调用方与本积分器的间隔一致时接受。
             if step_ns != self._step_ns:
-                raise ValueError('面积块的间隔与积分器不一致')
+                raise ValueError('The area block interval does not match the integrator')
             if (type(areas) is not tuple or type(valid) is not tuple or len(areas) != len(valid)
                     or len(areas) > self._limit or any(type(v) is not bool for v in valid)
                     or type(covered_ns) is not int or type(valid_ns) is not int
                     or not 0 <= valid_ns <= covered_ns or not isinstance(quality, Q)):
-                raise ValueError('积分面积块的长度、覆盖或质量不合法')
+                raise ValueError('Invalid integral area block length, coverage or quality')
             self._accept_terms(areas, valid, covered_ns, valid_ns, quality)
         except BaseException:
             self._failed = True

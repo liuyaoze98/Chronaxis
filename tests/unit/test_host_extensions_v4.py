@@ -136,7 +136,7 @@ class HostExtensionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             builtin_function_specs(3)
         self.assertEqual((catalog['where'].history_ns,catalog['where'].backends),(0,('reference','numpy')))
-        self.assertIn('切换',catalog['where'].updates)
+        self.assertIn('a switch',catalog['where'].updates)
         self.assertEqual(catalog['bit_test'].signature,'bit_test(x,bit)')
         with self.assertRaises((ValueError,TypeError)):
             point_spec([],version='')
@@ -278,5 +278,5 @@ class HostExtensionTests(unittest.TestCase):
                 if mode == 'fixed':
                     restricted = ExtensionRegistry(transforms=(TransformSpec('weighted','2',w,w,Weighted,Weighted,
                         history_ns=10**8,interval_modes=('actual',)),))
-                    with self.assertRaisesRegex(ValueError,'不支持'):
+                    with self.assertRaisesRegex(ValueError,'does not support'):
                         AnalysisPlan.from_dict(raw,base_dir=files.root,extensions=restricted)

@@ -129,7 +129,7 @@ rules:                             # 列出识别活动或瞬间变化的规则�
 
 写了大于0的`minimum_duration`却漏填`duration_comparison`，会在加载配置时报告缺少字段。请按业务要求明确选择`">="`或`">"`；程序不代替用户选择是否包含恰好达到门槛的活动。
 
-不设门槛时（省略`minimum_duration`或写`"0s"`），三项都可以省略：条件一成立就算一段活动，确认时刻就是开始时刻，`onset`与`confirmed`结果相同，所以按`">="`和`"onset"`处理。例如只想按“电流为正”找放电时段并算能量，规则写`name`、`rule_type`、`condition`三行即可。`config resolve --defaults`会写出实际采用的三项值；运行清单与结果表的“统计开始（s）”列照旧记录统计起点。
+不设门槛时（省略`minimum_duration`或写`"0s"`），三项都可以省略：条件一成立就算一段活动，确认时刻就是开始时刻，`onset`与`confirmed`结果相同，所以按`">="`和`"onset"`处理。例如只想按“电流为正”找放电时段并算能量，规则写`name`、`rule_type`、`condition`三行即可。`config resolve --defaults`会写出实际采用的三项值；运行清单与结果表的`Statistics start (s)`（统计开始）列照旧记录统计起点。
 
 ### 严格超过指定时长
 
@@ -185,7 +185,7 @@ calculations:                      # 本例的统计结果
 
 填 `"onset"` 时，计算第1秒到第3秒的数据。填 `"confirmed"` 时，确认和结束都在第3秒，没有可供统计的持续时间；时间计算会返回空值，并说明统计范围长度为0。
 
-已确认的活动遇到条件为假时正常结束；遇到缺值或过期时以“数据中断”结束；日志结束时条件仍成立，则记录为“观测结束，活动是否结束尚不确定”。
+已确认的活动遇到条件为假时正常结束（结果表写`ended`）；遇到缺值或过期时以数据中断结束（`data interrupted`）；日志结束时条件仍成立，则记录为观测结束、活动是否结束尚不确定（`still active when the data ended`）。
 
 <a id="rule-rising_edge"></a>
 ## 上升沿检测：rising_edge

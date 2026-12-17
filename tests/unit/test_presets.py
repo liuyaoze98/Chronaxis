@@ -80,11 +80,11 @@ class PresetContractTests(unittest.TestCase):
         """
         mode, current, voltage, alarm = definitions()
         spec = PresetSpec('charging', 'charge_session', {'mode': 'mode'}, {'mode_value': 1, 'current_min': 5, 'minimum_duration': '1s'})
-        with self.assertRaisesRegex(PlanValidationError, 'current.*缺少'):
+        with self.assertRaisesRegex(PlanValidationError, 'current.*No candidate'):
             build_preset(spec, definitions())
         first = replace(current, semantic_id='battery.current', semantic_contract_version='1')
         second = replace(first, name='other')
-        with self.assertRaisesRegex(PlanValidationError, '歧义.*current.*other'):
+        with self.assertRaisesRegex(PlanValidationError, 'More than one candidate.*current.*other'):
             build_preset(spec, (mode, first, second))
         explicit = replace(spec, role_bindings={'mode': 'mode', 'current': 'other'})
         roles = resolve_preset_roles(explicit, (mode, first, second))
@@ -93,7 +93,7 @@ class PresetContractTests(unittest.TestCase):
         self.assertEqual(resolve_preset_roles(spec, (mode, first))[1].resolution, 'semantic_unique')
         # 字符串大小写及版本不是模糊匹配；不取不满足候选当唯一。
         for candidate in (replace(first, semantic_id='Battery.current'), replace(first, semantic_contract_version='2')):
-            with self.assertRaisesRegex(PlanValidationError, '缺少'):
+            with self.assertRaisesRegex(PlanValidationError, 'No candidate'):
                 build_preset(spec, (mode, candidate))
 
     def test_explicit_cannot_bypass_contract(self):
@@ -121,7 +121,7 @@ class PresetContractTests(unittest.TestCase):
                 """
                 return super().identity()[:-1] + (0,)
         bad = BadQuality(**{key: value for key, value in current.__dict__.items() if key != 'unit_status'})
-        with self.assertRaisesRegex(PlanValidationError, '质量'):
+        with self.assertRaisesRegex(PlanValidationError, 'quality'):
             build_preset(charge_spec(), (mode, bad, voltage))
 
     def test_voltage_only_required_for_energy(self):
@@ -168,7 +168,7 @@ class PresetContractTests(unittest.TestCase):
                 build_preset(spec, definitions())
         # 预设没有版本（PRESET-ONE-01）：四种预设写version都报错。
         for kind in ('charge_session', 'fault_context', 'command_response', 'threshold_excursion'):
-            with self.assertRaisesRegex(PlanValidationError, '预设没有版本'):
+            with self.assertRaisesRegex(PlanValidationError, 'presets have no version'):
                 PresetSpec.from_dict({'name': 'preset', 'preset_type': kind, 'version': '1', 'parameters': {}})
         with self.assertRaises(PlanValidationError):
             PresetSpec('charging', 'charge_session', {'current': 'battery.current'}, {})
@@ -184,9 +184,9 @@ class PresetContractTests(unittest.TestCase):
         异常: 冲突被接受时断言失败。
         """
         signals = definitions()
-        with self.assertRaisesRegex(PlanValidationError, '生成ID冲突'):
+        with self.assertRaisesRegex(PlanValidationError, 'Generated IDs clash'):
             build_preset(charge_spec(compute_energy=True), signals + (replace(signals[1], name='charging_power'),))
-        with self.assertRaisesRegex(PlanValidationError, '重复'):
+        with self.assertRaisesRegex(PlanValidationError, 'Duplicate'):
             build_preset(charge_spec(), signals + (signals[1],))
 
     def test_spec_and_serialization_are_independent(self):
@@ -280,12 +280,12 @@ class PresetIntegrationTests(unittest.TestCase):
             config = self.config()
             config.update(addition)
             before = deepcopy(config)
-            with self.assertRaisesRegex(PlanValidationError, '生成ID冲突'):
+            with self.assertRaisesRegex(PlanValidationError, 'Generated IDs clash'):
                 AnalysisPlan.from_dict(current_fixture(config))
             self.assertEqual(config, before)
         config = self.config()
         config['presets'].append(deepcopy(config['presets'][0]))
-        with self.assertRaisesRegex(PlanValidationError, 'preset id重复'):
+        with self.assertRaisesRegex(PlanValidationError, 'Duplicate preset id'):
             AnalysisPlan.from_dict(current_fixture(config))
 
     def test_two_mappings_backend_results_and_provenance(self):

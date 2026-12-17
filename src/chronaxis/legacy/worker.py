@@ -38,7 +38,7 @@ def _exact(packet, names):
     异常: ValueError为字段缺失或多余。
     """
     if set(packet) != set(names):
-        raise ValueError('旧CAN控制包字段缺失或多余')
+        raise ValueError('Legacy CAN control packet fields are missing or extra')
 
 
 def _request(packet):
@@ -49,14 +49,14 @@ def _request(packet):
     """
     _exact(packet, ('op', 'version', 'path', 'dbc_path', 'fields'))
     if packet['op'] != 'init' or type(packet['version']) is not int or packet['version'] != 1:
-        raise ValueError('旧CAN需要init/version1')
+        raise ValueError('Legacy CAN needs init/version1')
     if type(packet['path']) is not str or type(packet['dbc_path']) is not str or type(packet['fields']) is not list:
-        raise TypeError('旧CAN INIT需要文本路径与fields数组')
+        raise TypeError('Legacy CAN INIT needs a text path and a fields list')
     request = LegacyCANRequest(Path(packet['path']), Path(packet['dbc_path']),
         tuple(field_from_dict(value) for value in packet['fields']))
     # 只做stat和扩展名边界；不额外读取原CAN或预扫消息，不暗换另一种profile。
     if request.input_path.suffix.lower() != '.blf' or not request.input_path.is_file():
-        raise ValueError('首版旧CAN仅支持单个现有BLF文件')
+        raise ValueError('Legacy CAN only supports one existing BLF file')
     if not request.dbc_path.is_file():
         raise FileNotFoundError(request.dbc_path)
     return request
@@ -89,14 +89,14 @@ def _iter_blf(path):
         if reader is None:
             pending=getattr(error,'blf_read_cleanup_owner',None)
             if pending is not None:
-                _cleanup_owner(pending,error,'blf_read_cleanup_owner','协议BLF构造')
+                _cleanup_owner(pending,error,'blf_read_cleanup_owner','protocol BLF setup')
         raise
     finally:
         if reader is not None and not reader.closed:
             if primary is None or isinstance(primary,GeneratorExit):
                 reader.close()
             else:
-                _cleanup_owner(reader,primary,'blf_read_cleanup_owner','协议BLF读取器')
+                _cleanup_owner(reader,primary,'blf_read_cleanup_owner','protocol BLF reader')
 
 
 def _field_metadata(db, fields, *, cycle_fields=()):
@@ -113,7 +113,7 @@ def _field_metadata(db, fields, *, cycle_fields=()):
         from .dbc_cycles import require_cycle_fields, cycle_time_ns
         require_cycle_fields(cycle_fields)
         if not set(cycle_fields).issubset(fields):
-            raise ValueError('周期字段须包含在本次DBC定位中')
+            raise ValueError('Period fields must be among this run\'s DBC locations')
     from .binding import dbc_candidates
     periods = {} if cycle_fields else None
     result = []
@@ -122,11 +122,11 @@ def _field_metadata(db, fields, *, cycle_fields=()):
         candidates = dbc_candidates(db, field.frame_id, (field.signal,), field.is_extended, field.is_fd)
         units = {signal.unit for message in candidates for signal in message.signals if signal.name == field.signal}
         if len(units) != 1:
-            raise ValueError('候选DBC信号单位不同，请补充 is_extended 或 is_fd: ' + field.signal)
+            raise ValueError('The candidate DBC signals have different units; add is_extended or is_fd: ' + field.signal)
         unit = next(iter(units))
         compatible = field.is_fd is False and all(message.is_fd is True for message in candidates)
         if unit is not None and type(unit) is not str:
-            raise TypeError('原DBC公开unit需要文本或None')
+            raise TypeError('The DBC unit must be text or None')
         item = {'locator': field_to_dict(field), 'unit': unit}
         if field.is_extended is None or field.is_fd is None:
             # 父读取器据此跳过同ID但不含所需信号的帧，不伪造一次失效更新。
@@ -145,7 +145,7 @@ def _field_metadata(db, fields, *, cycle_fields=()):
                     periods[identity] = cycle_time_ns(message.cycle_time)
                 values.add(periods[identity])
             if len(values) != 1:
-                raise ValueError('候选DBC周期不同，请补充帧类型、period 或 valid_for: ' + field.signal)
+                raise ValueError('The candidate DBC periods differ; add the frame type, period or valid_for: ' + field.signal)
             item['cycle_ns'] = next(iter(values))
         result.append(item)
     return result
@@ -158,7 +158,7 @@ def _frame(msg):
     异常: 新边界字段校验失败；data仅无损复制为bytes，不改timestamp/DLC/标志。
     """
     if len(msg.data) > 64:
-        raise ValueError('原报文data超过64字节，不能先复制再拒绝')
+        raise ValueError('Frame data is longer than 64 bytes; it is refused before copying')
     return LegacyRawFrame(timestamp=msg.timestamp, arbitration_id=msg.arbitration_id,
         is_extended_id=msg.is_extended_id, is_remote_frame=msg.is_remote_frame,
         is_error_frame=msg.is_error_frame, channel=msg.channel, dlc=msg.dlc, data=bytes(msg.data),
@@ -177,8 +177,8 @@ def _argument_text(value, limit):
     if value is None or type(value) in (bool, float):
         return repr(value)[:limit]
     if type(value) is int:
-        return str(value)[:limit] if value.bit_length() <= 128 else '<超过128位的整数参数>'
-    return '<参数类型:' + type(value).__name__[:64] + '>'
+        return str(value)[:limit] if value.bit_length() <= 128 else '<integer argument over 128 bits>'
+    return '<argument type: ' + type(value).__name__[:64] + '>'
 
 
 def _error_packet(exc, phase, request_id):
@@ -193,7 +193,7 @@ def _error_packet(exc, phase, request_id):
     arguments = exc.args if type(exc.args) is tuple else ()
     message = ', '.join(_argument_text(value, 1024) for value in arguments[:4])
     if not arguments:
-        message = '远端异常无可安全摘要的原生args'
+        message = 'The remote error has no args that can be safely summarised'
     places, current = [], exc.__traceback__
     for _ in range(8):
         if current is None:
@@ -203,15 +203,15 @@ def _error_packet(exc, phase, request_id):
         current = current.tb_next
     trace = '\n'.join(places)
     original_notes = getattr(exc, '__notes__', ())
-    notes = [note[:256] if type(note) is str else '<非文本note>' for note in
+    notes = [note[:256] if type(note) is str else '<non-text note>' for note in
         (original_notes[:8] if type(original_notes) in (tuple, list) else ())]
-    notes.append('远端message仅原args有限摘要；traceback仅有限栈地点，非完整str/trace。')
+    notes.append('The remote message is a short summary of args; the traceback only lists a few stack places, not the full text or trace.')
     limit = 4096
     while True:
         packet = {'op': 'error', 'request_id': request_id, 'phase': phase,
             'error': {'module': type(exc).__module__[:128], 'type': type(exc).__name__[:128],
                 'message': message[:limit], 'traceback': trace[:limit],
-                'notes': [note[:min(limit, 256)] for note in notes] + ['远端诊断有界；可能截断。']}}
+                'notes': [note[:min(limit, 256)] for note in notes] + ['Remote diagnostics are limited and may be cut off.']}}
         try:
             encode_packet(packet)
             return packet
@@ -220,7 +220,7 @@ def _error_packet(exc, phase, request_id):
             if limit <= 64:
                 return {'op': 'error', 'request_id': request_id, 'phase': phase,
                     'error': {'module': type(exc).__module__[:32], 'type': type(exc).__name__[:32],
-                        'message': '远端错误诊断超过wire上限', 'traceback': '', 'notes': ['诊断已截断。']}}
+                        'message': 'The remote error diagnostics are too large to send', 'traceback': '', 'notes': ['Diagnostics were cut off.']}}
             limit //= 2
 
 
@@ -233,7 +233,7 @@ def _report_error(connection, exc, phase, request_id):
     try:
         _send(connection, _error_packet(exc, phase, request_id))
     except BaseException as diagnostic:
-        exc.add_note('旧CAN远端错误报告附加失败: ' + type(diagnostic).__name__)
+        exc.add_note('Reporting the legacy CAN remote error also failed: ' + type(diagnostic).__name__)
 
 
 def worker_main(connection):
@@ -285,16 +285,16 @@ def worker_main(connection):
                 _exact(packet, expected)
                 if 'request_id' in packet and (frames_returned == 0 or type(packet['request_id']) is not int
                         or packet['request_id'] != frames_returned - 1):
-                    raise ValueError('ACK只允许确认最近返回ITEM')
+                    raise ValueError('ACK can only confirm the last returned ITEM')
                 _send(connection, packet)
                 continue
             if operation != 'pull':
-                raise ValueError('未知旧CAN控制操作')
+                raise ValueError('Unknown legacy CAN control operation')
             _exact(packet, ('op', 'request_id'))
             candidate_id = packet['request_id']
             request_id = candidate_id if type(candidate_id) is int and candidate_id >= 0 else None
             if request_id is None or request_id != frames_returned:
-                raise ValueError('PULL许可必须从0严格连续')
+                raise ValueError('PULL permits must count up from 0 without gaps')
             pulls_received += 1
             phase = 'next'
             try:
@@ -327,13 +327,13 @@ def worker_main(connection):
                     failure = cleanup
                     _report_error(connection, cleanup, 'generator_close', request_id)
                 else:
-                    failure.add_note('旧生成器关闭附加失败: ' + type(cleanup).__name__)
+                    failure.add_note('Closing the legacy generator also failed: ' + type(cleanup).__name__)
         try:
             connection.close()
         except BaseException as cleanup:
             if failure is None:
                 failure = cleanup
             else:
-                failure.add_note('旧CAN子连接关闭附加失败: ' + type(cleanup).__name__)
+                failure.add_note('Closing the legacy CAN child connection also failed: ' + type(cleanup).__name__)
     if failure is not None:
         raise SystemExit(1)

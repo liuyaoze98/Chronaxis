@@ -31,13 +31,13 @@ Chronaxis 希望把日志读取、条件筛选和指标计算整理成可复用�
 
 ## 安装与运行环境
 
-本源码及配套资料对应 **0.4.0**。Python 支持 **3.12 和 3.13**；Windows 可直接按下方步骤安装，Linux 的进程与文件系统条件见[安装说明](Docs/Current/installation.md)。0.x 阶段的接口和配置仍可能调整，版本命名见[版本规则](Docs/Release/versioning.md)，从旧版升级前请阅读[本版说明](Docs/Release/release-notes-0.4.0.md)。
+本源码及配套资料对应 **0.5.0**。Python 支持 **3.12 至 3.15**（3.14、3.15 只在 Windows 上测试过）；Windows 可直接按下方步骤安装，Linux 的进程与文件系统条件见[安装说明](Docs/Current/installation.md)。0.x 阶段的接口和配置仍可能调整，版本命名见[版本规则](Docs/Release/versioning.md)，从旧版升级前请阅读[本版说明](Docs/Release/release-notes-0.5.0.md)。
 
 创建独立环境，从 PyPI 安装本版：
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.4.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.5.0"
 .\.venv\Scripts\python.exe -m chronaxis --help
 ```
 
@@ -46,7 +46,7 @@ py -3.12 -m venv .venv
 若取得的是同版 wheel，将上面的安装命令替换为以下命令，并填写实际文件路径：
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.4.0-py3-none-any.whl"
+.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.5.0-py3-none-any.whl"
 ```
 
 安装时会自动安装 CAN 读取、DBC 解码等所需依赖。离线安装请提前准备依赖包，具体方法见[安装说明](Docs/Current/installation.md)。
@@ -72,11 +72,11 @@ py -3.12 -m venv .venv
 
 `result-cli` 可以重复使用，每次文件名自动增加时间后缀。命令行中的路径相对当前工作目录；配置内部的数据路径相对配置文件所在目录。
 
-本例实际运行得到一个合格事件，`result-cli/事件结果_<timestamp>.csv` 中的关键结果为：
+本例实际运行得到一个合格事件，事件结果表 `result-cli/event_results_<timestamp>.csv` 中的关键结果为（结果表的列名和状态文字是英文）：
 
-| 开始时间（s） | 结束时间（s） | energy_kwh（kWh） | energy_kwh：状态 |
+| Start (s) | End (s) | energy_kwh (kWh) | energy_kwh status |
 |---|---|---|---|
-| 61 | 122 | 0.06777777777777777 | 完整 |
+| 61 | 122 | 0.06777777777777777 | complete |
 
 第一段恰好持续 60 秒，不满足“超过”；第二段跨越两个文件，持续 61 秒。该段功率为 4000 W，因此能量为 `4000 × 61 ÷ 3600000` kWh。积分包括合格区间最初的 60 秒。
 
@@ -135,7 +135,7 @@ if __name__ == "__main__":
 
 ## AI 工具声明
 
-本项目使用 Codex 完成开发，并借助 Workbuddy 和 Trae CN 测试 AI 对项目文档及使用方法的理解。
+本项目使用 Codex 和 Claude（Claude Code）完成开发，并借助 Workbuddy 和 Trae CN 测试 AI 对项目文档及使用方法的理解。
 
 ## 许可证与维护者
 

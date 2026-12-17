@@ -81,8 +81,8 @@ chronaxis run activity.yaml --output activity-result
 
 | 输出 | 应核对的事实 |
 |---|---|
-| 事件结果.csv | 一次hot活动：开始1秒、确认3秒、结束6秒；event_energy（J）为50，状态“完整”。 |
-| 窗口结果.csv | 一段hot_context窗口：[0,7)秒，“父事件区间”列为1，即事件结果表中的第1个区间；context_energy（J）为70，状态“完整”。 |
+| `event_results.csv`（事件结果） | 一次hot活动：开始1秒、确认3秒、结束6秒；`event_energy (J)`为50，状态列`event_energy status`为`complete`（完整）。 |
+| `window_results.csv`（窗口结果） | 一段hot_context窗口：[0,7)秒，`Event no.`列为1，即事件结果表中的第1个区间；`context_energy (J)`为70，状态`complete`。 |
 
 10W在活动内保持5秒，因此50J；前后窗口共7秒，因此70J。把hot规则里的`selection_origin: onset`改为`confirmed`（写在rules列表的这一项里，与`minimum_duration`同级）时，活动计算改为[3,6)，得到30J；窗口仍为[0,7)，仍得到70J。只更改这个字段，其他数据与配置保持一致，便于理解差异。
 

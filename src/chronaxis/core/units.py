@@ -13,10 +13,10 @@ def require_number(value: int | float, field: str) -> int | float:
     # bool不能作为工程转换系数或范围端点。
     if type(value) not in (int, float):
         # 配置层负责显式解析，不从任意对象取数值。
-        raise TypeError(f"{field}必须为原生int或float")
+        raise TypeError(f"{field} must be int or float")
     # 无界int本身有限，不能先转float造成伪溢出。
     if type(value) is float and not isfinite(value):
         # 非有限系数会污染全部输入，在执行前拒绝。
-        raise ValueError(f"{field}必须有限")
+        raise ValueError(f"{field} must be finite")
     # 返回原值供精确配置和后续数值层使用。
     return value

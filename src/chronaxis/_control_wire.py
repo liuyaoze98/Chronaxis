@@ -42,7 +42,7 @@ def _pairs(items):
     result = {}
     for key,value in items:
         if key in result:
-            raise ControlProtocolError('控制JSON包含重复键')
+            raise ControlProtocolError('Control JSON has a duplicate key')
         result[key] = value
     return result
 
@@ -69,13 +69,13 @@ def _depth(data):
         elif char in (91,123):
             depth += 1
             if depth > 320:
-                raise ControlProtocolError('控制JSON嵌套超过320层')
+                raise ControlProtocolError('Control JSON is nested more than 320 levels deep')
         elif char in (93,125):
             depth -= 1
             if depth < 0:
-                raise ControlProtocolError('控制JSON容器结构非法')
+                raise ControlProtocolError('Invalid control JSON container structure')
     if quoted or depth:
-        raise ControlProtocolError('控制JSON截断或容器结构非法')
+        raise ControlProtocolError('Control JSON is cut off or has an invalid container structure')
 
 
 def encode_json(value, maximum):
@@ -90,7 +90,7 @@ def encode_json(value, maximum):
     for part in encoder.iterencode(value):
         data = part.encode('ascii')
         if maximum is not None and len(output)+len(data) > maximum:
-            raise ControlProtocolError('控制消息超过本次接收额度')
+            raise ControlProtocolError('The control message is larger than this receive limit')
         output.extend(data)
     return output
 
@@ -110,13 +110,13 @@ def decode_json(data):
         返回: 无，始终抛错。
         异常: ControlProtocolError。
         """
-        raise ControlProtocolError('控制JSON不允许非有限常量')
+        raise ControlProtocolError('Control JSON does not allow non-finite constants')
     try:
         value = json.loads(data,object_pairs_hook=_pairs,parse_constant=constant)
         # JSON 1e999 不走parse_constant，需要核最终数值是否有限。
         return native(value)
     except (UnicodeError,json.JSONDecodeError,RecursionError) as error:
-        raise ControlProtocolError('控制JSON不是完整有效结构') from error
+        raise ControlProtocolError('Control JSON is not a complete valid structure') from error
 
 
 def _integer(value, minimum=0):
@@ -147,7 +147,7 @@ def _check(family, command, args):
     异常: 数量或字段基本类型不符时ControlProtocolError。
     """
     if type(args) not in (tuple,list):
-        raise ControlProtocolError('控制消息参数非法')
+        raise ControlProtocolError('Invalid control message arguments')
     if command in ('next','close','direct','spool','cleanup'):
         valid = len(args)==0
     elif family == 'integral' and command == 'error':
@@ -185,7 +185,7 @@ def _check(family, command, args):
             or command=='cleanup_failed' and len(args)==1 and type(args[0]) in (list,tuple)
                     and all(type(v) is str for v in args[0]))
     if not valid:
-        raise ControlProtocolError('控制命令参数结构不符：'+command)
+        raise ControlProtocolError('Control command argument structure does not match: '+command)
 
 
 def _short(value, maximum):
@@ -203,7 +203,7 @@ def _short(value, maximum):
     while len(encoded)>maximum-100 and prefix:
         prefix = prefix[:max(0,len(prefix)*3//4)]
         encoded = json.dumps(prefix,ensure_ascii=True)
-    return prefix+'…[诊断已截断]'
+    return prefix+'... [diagnostic cut off]'
 
 
 def _diagnostics(family, command, args):
@@ -243,9 +243,9 @@ class ControlChannel:
         异常: 通道、方向或额度错误。
         """
         if family not in _FAMILIES or type(parent) is not bool:
-            raise ValueError('控制通道类型非法')
+            raise ValueError('Invalid control channel type')
         if max_bytes is not None and not _integer(max_bytes,1):
-            raise ValueError('控制接收额度非法')
+            raise ValueError('Invalid control receive limit')
         self._connection, self.family, self.parent = connection,family,parent
         self.maximum = max_bytes
         self.last_payload_bytes = 0
@@ -261,7 +261,7 @@ class ControlChannel:
             return CHUNK
         if self.family != 'batch':
             if self.maximum is None:
-                raise ControlProtocolError('CAN/fast控制通道缺少既有预算上限')
+                raise ControlProtocolError('The CAN/fast control channel has no budget limit')
             return self.maximum
         # 路径任务的合法身份长度不能从短路径推断；不新增父端配置读取或任意阈值。
         # recv仅按实际片增长，不按对端声明的总长预约或预分配。
@@ -276,7 +276,7 @@ class ControlChannel:
         """
         from_parent = self.parent if sending else not self.parent
         if (operation in _PARENT_COMMANDS[self.family]) != from_parent:
-            raise ControlProtocolError('控制命令发送方向非法')
+            raise ControlProtocolError('Invalid control command direction')
 
     def send(self, message):
         """发送一条固定命令。
@@ -286,7 +286,7 @@ class ControlChannel:
         异常: 字段、额度或实际管道写入错误。
         """
         if type(message) not in (tuple,list) or not message or message[0] not in _COMMANDS[self.family]:
-            raise ControlProtocolError('控制命令未知')
+            raise ControlProtocolError('Unknown control command')
         operation = message[0]
         self._direction(operation,sending=True)
         _check(self.family,operation,message[1:])
@@ -321,18 +321,18 @@ class ControlChannel:
         """
         first = self._connection.recv_bytes(CHUNK)
         if len(first)<_HEADER.size:
-            raise ControlProtocolError('控制消息头截断')
+            raise ControlProtocolError('The control message header is cut off')
         magic,family,code,size = _HEADER.unpack_from(first)
         if magic!=b'CCP1' or family!=_FAMILIES[self.family] or code>=len(_COMMANDS[self.family]):
-            raise ControlProtocolError('控制消息版本/通道/命令未知')
+            raise ControlProtocolError('Unknown control message version, channel or command')
         operation = _COMMANDS[self.family][code]
         self._direction(operation,sending=False)
         maximum = self._limit(operation,sending=False)
         if size==0 or maximum is not None and size>maximum:
-            raise ControlProtocolError('控制声明长度超过本次接收额度')
+            raise ControlProtocolError('The declared control length is larger than this receive limit')
         first_size=min(size,CHUNK-_HEADER.size)
         if len(first)!=_HEADER.size+first_size:
-            raise ControlProtocolError('控制首片长度不符')
+            raise ControlProtocolError('The first control chunk length does not match')
         payload = bytearray(memoryview(first)[_HEADER.size:])
         first=None
         try:
@@ -340,7 +340,7 @@ class ControlChannel:
                 expected = min(CHUNK,size-len(payload))
                 packet = self._connection.recv_bytes(expected)
                 if len(packet)!=expected:
-                    raise ControlProtocolError('控制分片截断或长度不符')
+                    raise ControlProtocolError('A control chunk is cut off or its length does not match')
                 payload.extend(packet)
             arguments = decode_json(payload)
             _check(self.family,operation,arguments)

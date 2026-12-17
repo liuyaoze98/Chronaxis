@@ -105,13 +105,13 @@ class BatchValidator:
         # 输入类型先验，不能从样本反推配置。
         if not isinstance(description, SourceDescription) or not isinstance(request, ReadRequest):
             # 描述和请求必须使用规定的类型化模型。
-            raise TypeError('BatchValidator需要typed描述/请求')
+            raise TypeError('BatchValidator needs a typed description and request')
         # catalog按本次绑定别名索引字段，不继承全局来源对象。
         catalog = {item.name: item for item in description.fields}
         # 所有请求必须在已知字段中，能力未知不猜测。
         if any(name not in catalog for name in request.signal_names):
             # 失败指出来源和具体投影。
-            raise ValueError(f'{description.name}:未知signal_names')
+            raise ValueError(f'{description.name}: unknown signal_names')
         # 当前模型与请求不可变，后续只存本次状态。
         self.description, self.request, self.catalog = description, request, catalog
         # watermark是完整组的进度，初始尚未承诺。
@@ -142,19 +142,19 @@ class BatchValidator:
         # 已结束的来源或错误批次类型都不能推进校验状态。
         if not isinstance(batch, SignalBatch) or self.ended:
             # EOF不是普通空batch，不能跨请求复用状态。
-            raise ValueError(f'{self.description.name}:错误批次或EOF后继续')
+            raise ValueError(f'{self.description.name}: a batch after an error or after end of file')
         # 会话/来源与初始化契约完全一致。
         if batch.source != self.description.name or batch.session_id != self.request.session_id:
             # 值相同也不能借用他源/他会话定位。
-            raise ValueError(f'{self.description.name}:批次归属冲突')
+            raise ValueError(f'{self.description.name}: conflicting batch owner')
         # 所有series样本总数限额，而不是仅数不同时间点。
         if batch.sample_count > self.request.batch_rows:
             # 大同时间组应合法分批，不能放行超限。
-            raise ValueError(f'{batch.source}:超过batch_rows样本总数')
+            raise ValueError(f'{batch.source}: more samples than batch_rows')
         # watermark可重复但不能回退或撤销为None。
         if self.watermark_ns is not None and (batch.watermark_ns is None or batch.watermark_ns < self.watermark_ns):
             # 承诺不能因空批或下一文件而reset。
-            raise ValueError(f'{batch.source}:watermark回退')
+            raise ValueError(f'{batch.source}: watermark goes backwards')
         # 在局部副本校验，失败不把坏批写进执行状态。
         pending = {name: (time, set(sequences)) for name, (time, sequences) in self.pending.items()}
         # 最大真实时间按上一批保存，空批不会清空它。
@@ -164,25 +164,25 @@ class BatchValidator:
             # 公共请求不接受额外列，避免绑定泄漏。
             if name not in self.request.signal_names:
                 # 未知列不是忽略后继续的普通数据。
-                raise ValueError(f'{batch.source}:非请求列{name}')
+                raise ValueError(f'{batch.source}: column not requested: {name}')
             # 描述中已经校验字段实际归属。
             definition = self.catalog[name]
             # 输出类型和单位不能在batch间静默改变。
             if column.dtype is not definition.dtype or column.unit != definition.unit or column.labels != definition.metadata.get('labels', ()) or any(ref.field != definition.field.field for ref in column.source_ref):
                 # 表字段与别名分开，不从semantic_id猜定位。
-                raise ValueError(f'{batch.source}:列{name}契约/原定位变化')
+                raise ValueError(f'{batch.source}: column {name} changed its contract or location')
             # 单批数组已经有序；本列首点不能早于上一批任意列的真实末点。
             if len(column.time_ns) and self.last_time_ns is not None and int(column.time_ns[0]) < self.last_time_ns:
                 # 不重排解析结果消除来源内乱序。
-                raise ValueError(f'{batch.source}:跨batch时间回退')
+                raise ValueError(f'{batch.source}: time goes backwards between batches')
             # 已完整的时间组不能再收到同刻更新。
             if len(column.time_ns) and self.watermark_ns is not None and int(column.time_ns[0]) <= self.watermark_ns:
                 # 恰好等于旧进度也被拒绝，因为已承诺该时间及更早的更新完整传送。
-                raise ValueError(f'{batch.source}:样本不晚于已承诺watermark')
+                raise ValueError(f'{batch.source}: a sample is not later than the watermark')
             # 观测边界若有明确事实，真实点可以等于end但不能越界。
             if len(column.time_ns) and ((self.description.observation_start_ns is not None and int(column.time_ns[0]) < self.description.observation_start_ns) or (self.description.observation_end_ns is not None and int(column.time_ns[-1]) > self.description.observation_end_ns)):
                 # domain不同于观测事实，前置保持样本仍可在request.start之前。
-                raise ValueError(f'{batch.source}:样本超出来源观测声明')
+                raise ValueError(f'{batch.source}: a sample is outside the declared data range of the source')
             # 逐样本序号检查用于协议身份去重，不进行数值计算。
             for time_value, sequence_value in zip(column.time_ns, column.sequence):
                 # 只转精确整数，禁止大时间先转float。
@@ -196,7 +196,7 @@ class BatchValidator:
                 # 跨batch重复同一观测必须失败，不重复计入事件/面积。
                 if sequence in sequences:
                     # 不是正常同时间不同原行。
-                    raise ValueError(f'{batch.source}:同组重复sequence/{name}')
+                    raise ValueError(f'{batch.source}: duplicate sequence in a group/{name}')
                 # 仅登记当前组序号，其他列同原行可以各自存在。
                 sequences.add(sequence)
                 # 每列pending独立，异步列不互相覆盖。
@@ -206,11 +206,11 @@ class BatchValidator:
         # 真实末点不能超过已知来源观测终点，即使当前批为空。
         if batch.observed_end_ns is not None and latest is not None and batch.observed_end_ns < latest:
             # 不用更早的终点悄悄截断已传输数据。
-            raise ValueError(f'{batch.source}:observed_end早于真实末点')
+            raise ValueError(f'{batch.source}: observed_end is earlier than the real last point')
         # 静态已声明终点与EOF实际观测必须保持相同事实。
         if batch.source_eof and self.description.observation_end_ns is not None and batch.observed_end_ns != self.description.observation_end_ns:
             # unknown描述不能在这里反向提升为verified。
-            raise ValueError(f'{batch.source}:EOF观测终点与声明冲突')
+            raise ValueError(f'{batch.source}: the end-of-file data end conflicts with the declaration')
         # 完整组以后不能再到达，立即释放其身份集合，不保留历史全量。
         pending = {name: state for name, state in pending.items() if batch.watermark_ns is None or state[0] > batch.watermark_ns}
         # 检查全部成功后才原子替换协议状态。

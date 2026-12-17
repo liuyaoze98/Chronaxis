@@ -16,13 +16,13 @@ def require_can_decode_scope(plan) -> None:
     # typed replace不重新绑定表达式；不能借改dataset静默增删原声明的时间筛选。
     domain = plan.dataset.domain
     if domain is not None and not isinstance(domain, Interval):
-        raise PlanValidationError('$.dataset.domain', '请求时间域需要Interval或整文件None声明')
+        raise PlanValidationError('$.dataset.domain', 'the requested time range must be an Interval or None for whole files')
     if type(plan.dataset.domain_explicit) is not bool:
-        raise PlanValidationError('$.dataset.domain', 'domain_explicit需要原生bool')
+        raise PlanValidationError('$.dataset.domain', 'domain_explicit must be bool')
     if plan.dataset.domain_explicit != (domain is not None):
-        raise PlanValidationError('$.dataset.domain', 'domain_explicit必须与实际domain声明一致')
+        raise PlanValidationError('$.dataset.domain', 'domain_explicit must match the domain setting')
     if plan.bindings.domain != domain:
-        raise PlanValidationError('$.dataset.domain', '请求时间域与原声明绑定不一致，需重新构建计划')
+        raise PlanValidationError('$.dataset.domain', 'the requested time range does not match the declaration; build the plan again')
     # 先核有限静态选项；需要真实来源类型的其他约束仍由原计划校验承担。
     for index, source in enumerate(plan.sources):
         if source.source_type != 'can_blf' or not isinstance(source.config, LegacyCANSpec):
@@ -30,9 +30,9 @@ def require_can_decode_scope(plan) -> None:
         scope = source.config.decode_scope
         path = f'$.sources[{index}].decode_scope'
         if type(scope) is not str or scope not in ('all', 'requested'):
-            raise PlanValidationError(path, '需要all或requested')
+            raise PlanValidationError(path, 'must be all or requested')
         # 同一前置门禁也拒绝绕过dataclass构造器的typed检查范围替换。
         check = source.config.input_check
         if type(check) is not str or check not in ('auto', 'full'):
-            raise PlanValidationError(f'$.sources[{index}].input_check', '需要auto或full')
+            raise PlanValidationError(f'$.sources[{index}].input_check', 'must be auto or full')
         # 实际字段、普通样本、消息触发和原帧导出分别规划；不得因混合任务静默退回all。

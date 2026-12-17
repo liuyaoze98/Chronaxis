@@ -78,18 +78,18 @@ def require_int64_ns(value: int, field: str = "time_ns") -> int:
     # 精确类型判断不会把bool或自定义整数子类当成这一分支。
     if type(value) is int:
         if not INT64_MIN <= value <= INT64_MAX:
-            raise TimeOverflowError(f"{field}超出int64纳秒范围")
+            raise TimeOverflowError(f"{field} is out of the int64 nanosecond range")
         return value
     # bool虽是Python整数子类，时间协议不得把True当1ns。
     if isinstance(value, bool) or not isinstance(value, Integral):
         # 输入类型错误在运算之前定位，不生成正常结果。
-        raise TypeError(f"{field}必须为整数纳秒，不能为布尔或浮点")
+        raise TypeError(f"{field} must be integer nanoseconds, not bool or float")
     # 归一为Python整数只改变容器类型，不损失NumPy整数的位值。
     result = int(value)
     # 两侧边界包含；后续数组运算只能使用此范围内的时间。
     if not INT64_MIN <= result <= INT64_MAX:
         # 不返回wrap或饱和值，超界就是失败。
-        raise TimeOverflowError(f"{field}超出int64纳秒范围")
+        raise TimeOverflowError(f"{field} is out of the int64 nanosecond range")
     # 返回已校验值供时间协议与数组形状校验共享。
     return result
 
@@ -108,7 +108,7 @@ def _decimal_input(value: int | float | str | Decimal) -> tuple[Decimal, str, st
     # 布尔不是时间，提前阻止其走整数路径。
     if isinstance(value, bool):
         # 类型拒绝明确，不采用Python隐式真值判断。
-        raise TypeError("布尔值不能表示时间")
+        raise TypeError("A bool cannot be a time")
     # 文本保留十进制精度，不先解析为浮点。
     if isinstance(value, str):
         # 两端空白不代表精度或单位，数字主体按Decimal解析。
@@ -121,7 +121,7 @@ def _decimal_input(value: int | float | str | Decimal) -> tuple[Decimal, str, st
             number = Decimal(text)
         except InvalidOperation as error:
             # 带明确类型的错误交给计划/来源边界处理。
-            raise ValueError("非法十进制时间文本") from error
+            raise ValueError("Invalid decimal time text") from error
     elif isinstance(value, Integral):
         # 源整数可以比int64大，最终量纲变换后再判范围。
         number, representation, text = Decimal(int(value)), "integer", str(value)
@@ -133,15 +133,15 @@ def _decimal_input(value: int | float | str | Decimal) -> tuple[Decimal, str, st
         number, representation, text = value, "decimal", str(value)
     else:
         # 不接受任意对象隐式转str或float，防止时间含义被猜测。
-        raise TypeError("时间仅接受整数、十进制文本、Decimal或float")
+        raise TypeError("A time must be an integer, decimal text, Decimal or float")
     # 非有限值没有有效时间坐标，不映射为0或极值。
     if not number.is_finite():
         # 同时拒绝NaN、Infinity及已有非有限浮点。
-        raise ValueError("时间必须为有限数值")
+        raise ValueError("A time must be a finite number")
     # 限制数字主体规模，指数另用符号和位数判断，避免构造巨大整数。
     if len(number.as_tuple().digits) > 4096:
         # 明示此入口资源界限，不声称接受任意长度数值文本。
-        raise ValueError("时间超过4096位有效数字限制")
+        raise ValueError("A time has more than 4096 significant digits")
     # 返回解析事实，实际纳秒运算由下一层进行。
     return number, representation, text
 
@@ -167,7 +167,7 @@ def convert_time(value: int | float | str | Decimal, unit: str) -> TimeConversio
     # 单位必须显式属于当前协议，不猜测秒或自动改大小写。
     if not isinstance(unit, str) or unit not in UNIT_EXPONENTS:
         # 错误是配置问题，不是正常未知样本。
-        raise ValueError("时间单位必须为s/ms/us/ns")
+        raise ValueError("The time unit must be s, ms, us or ns")
     # 得到与输入类型对应的精确表示和来源诊断。
     number, representation, text = _decimal_input(value)
     # tuple不做十进制算术，因此不受调用者的精度/舍入模式影响。
@@ -184,7 +184,7 @@ def convert_time(value: int | float | str | Decimal, unit: str) -> TimeConversio
         # int64绝对值至多19位，超过则在分配10次幂前失败。
         if len(digits) + shift > 19:
             # 溢出不通过舍入、截断或wrap绕过。
-            raise TimeOverflowError("单位换算后超出int64纳秒范围")
+            raise TimeOverflowError("Out of the int64 nanosecond range after unit conversion")
         # 仅对可表示数量级进行精确整数乘法。
         magnitude, quantized = coefficient * (10 ** shift), False
     elif -shift > len(digits):
@@ -222,17 +222,17 @@ def parse_duration(text: str) -> TimeConversion:
     # 配置参数须为明确单位字符串，不默认将数字解释为秒。
     if not isinstance(text, str):
         # 错误定位为参数类型，不调用任意对象字符串方法。
-        raise TypeError("持续参数必须为带单位文本")
+        raise TypeError("A duration must be text with a unit")
     # fullmatch禁止余留不明字符或叠加单位。
     match = DURATION_PATTERN.fullmatch(text.strip())
     # 无匹配即缺失或非法数值/单位，不能只解析前缀。
     if match is None:
         # 给出当前真实支持范围，不声明其他配置解析已实现。
-        raise ValueError("持续参数格式应为数值+s/ms/us/ns")
+        raise ValueError("A duration must be a number followed by s, ms, us or ns")
     # 原始负参数在量化前拒绝，防止-0.1ns舍为0后绕过约束。
     if Decimal(match[1]) < 0:
         # 固定持续不能反向，负时间坐标应使用convert_time入口。
-        raise ValueError("持续参数不能为负")
+        raise ValueError("A duration cannot be negative")
     # 仅换算一次，实际元数据仍由精确入口生成。
     result = convert_time(match[1], match[2])
     # 原带单位文本保留，记录它是配置持续而非单独数值字符串。
@@ -257,13 +257,13 @@ def parse_datetime_ns(text: str, source_timezone: tzinfo | None = None) -> TimeC
     # 日期输入必须为完整文本，不从文件名、机器地区或对象repr猜测。
     if not isinstance(text, str):
         # 错误类型在任何时区操作前拒绝。
-        raise TypeError("日期必须为ISO文本")
+        raise TypeError("A date must be ISO text")
     # 固定语法将任意长度秒分数独立保留，datetime仅处理整秒。
     match = DATETIME_PATTERN.fullmatch(text.strip())
     # 完整日期/offset格式不满足时，不能只解析一部分。
     if match is None:
         # 不声明日期-only、闰秒或任意厂商时间语法可用。
-        raise ValueError("日期须为完整ISO年月日时分秒及可选offset")
+        raise ValueError("A date must be a full ISO date and time with an optional offset")
     # 整秒基础与offset由datetime校验历法，分数不被微秒截断。
     base, fraction, offset = match.groups()
     # 标准库会归一化+00:60等偏移；文本分量须先严格拒绝非法范围。
@@ -271,7 +271,7 @@ def parse_datetime_ns(text: str, source_timezone: tzinfo | None = None) -> TimeC
         # 显式±HH:MM两个分量分别校验，不能用合计秒数掩盖非法分钟。
         if int(offset[1:3]) > 23 or int(offset[4:6]) > 59:
             # 时区偏移不是允许自动进位的时长，来源错误必须可见。
-            raise ValueError("ISO offset小时须为00—23、分钟须为00—59")
+            raise ValueError("ISO offset hours must be 00 to 23 and minutes 00 to 59")
     # UTC Z显式变换为等价offset文本，不改变物理时刻。
     whole = datetime.fromisoformat(base + ("+00:00" if offset == "Z" else offset or ""))
     # 只有没有时区偏移的日期输入需要调用者的来源时区。
@@ -279,19 +279,19 @@ def parse_datetime_ns(text: str, source_timezone: tzinfo | None = None) -> TimeC
         # 不用宿主机器时区作为隐式来源事实。
         if not isinstance(source_timezone, tzinfo):
             # 缺项在执行前明确定位。
-            raise ValueError("无offset日期必须声明source_timezone")
+            raise ValueError("A date without an offset needs source_timezone")
         # 同一墙钟时刻采用fold0/1只检查歧义，不静默选择某个重复时刻。
         whole = whole.replace(tzinfo=source_timezone)
         # 不同fold偏移意味着模糊或跳空，来源应改为明确offset。
         if whole.utcoffset() is None or whole.utcoffset() != whole.replace(fold=1).utcoffset():
             # 拒绝无法唯一定位的本地时刻，不制造顺序可靠的假时间。
-            raise ValueError("来源时区下时刻不唯一或不存在，请使用明确offset")
+            raise ValueError("This time is ambiguous or does not exist in the source time zone; give an explicit offset")
         # 往返校验捕获同offset也无法返回原墙钟值的时区映射。
         roundtrip = whole.astimezone(timezone.utc).astimezone(source_timezone)
         # 不存在的墙钟时间不能被时区库规范化后静默接受。
         if roundtrip.replace(tzinfo=None) != whole.replace(tzinfo=None):
             # 保留明确的失败原因，不当作正常数值0。
-            raise ValueError("来源时区下本地时刻不存在")
+            raise ValueError("This local time does not exist in the source time zone")
     # 在UTC整数timedelta域保留天/秒/微秒，不用timestamp浮点方法。
     delta = whole.astimezone(timezone.utc) - UTC_EPOCH
     # 来源tzinfo可含微秒offset；UTC基准保留亚秒，最终范围在加原分数后检查。
@@ -363,7 +363,7 @@ def time_deltas_reference(times: Sequence[int]) -> tuple[int, ...]:
         # 负跨度表示来源乱序，首版明确拒绝而非排序旧输出。
         if right < left:
             # 同时间合法；这里只拒绝严格回退。
-            raise ValueError("时间序列必须非递减")
+            raise ValueError("Times must not go backwards")
         # 大跨符号差值可能超过MAX，先以精确整数取得再校验。
         result.append(require_int64_ns(right - left, "delta_ns"))
     # 返回只读参考结果，空/单点自然无相邻跨度。

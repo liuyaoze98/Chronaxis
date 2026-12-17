@@ -172,7 +172,7 @@ class FloatProgramTests(unittest.TestCase):
         """
         owner,_,budget,_=self.owners();owner.consume(self.update(0,0))
         budget.memory_budget_bytes=budget.ram_bytes
-        with self.assertRaisesRegex(ValueError,'同信号同时间冲突'):
+        with self.assertRaisesRegex(ValueError,'Same signal, same time, different values'):
             owner.consume(self.update(0,1,99.,4.))
 
     def test_normalizer_matches_reference_for_edge_values(self):

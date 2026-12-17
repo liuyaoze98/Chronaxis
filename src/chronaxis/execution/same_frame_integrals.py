@@ -106,7 +106,7 @@ def direct_integral_interval(plan: AnalysisPlan) -> tuple[str, int | None]:
     kinds = {(choices[item.calculation_id].mode, choices[item.calculation_id].step_ns)
              for item in plan.calculations if item.calculation_id in choices}
     if len(kinds) != 1:
-        raise ValueError('直接积分需要全部积分项共用实际间隔、同一个固定间隔或DBC周期')
+        raise ValueError('Direct integration needs all integral terms to use the actual gap, the same fixed gap or the DBC period')
     return next(iter(kinds))
 
 
@@ -525,34 +525,34 @@ class SameFrameEvaluator:
         self._programs = None
         try:
             if not isinstance(budget, ResourceBudget) or type(definitions) is not tuple or not definitions:
-                raise TypeError('同帧求值需要预算及非空定义tuple')
+                raise TypeError('Same-frame evaluation needs a budget and a non-empty tuple of definitions')
             if type(expressions) is not tuple or not expressions or type(binding) is not SameFrameBinding:
-                raise TypeError('同帧求值需要表达式tuple及已证明定位')
+                raise TypeError('Same-frame evaluation needs a tuple of expressions and checked locations')
             _reserve_owned_ram(self, same_frame_evaluator_cost(definitions, expressions, derived), '_fixed_cost')
             by_name = {item.name: item for item in definitions}
             if len(by_name) != len(definitions) or any(type(item) is not SignalDefinition
                     or item.dtype not in (D.INT64, D.UINT64, D.FLOAT64) or item.capture_code
                     or item.valid_for_ns is None for item in definitions):
-                raise ValueError('同帧求值需要唯一数值定义及已知有效期')
+                raise ValueError('Same-frame evaluation needs unique numeric definitions with a known expire time')
             fields = tuple(can_field_from_key(item.field) for item in definitions)
             for definition, field in zip(definitions, fields):
                 if (definition.source != binding.source or field.channel != binding.channel
                         or field.frame_id != binding.frame_id
                         or field.is_extended is not None and field.is_extended != binding.extended
                         or field.is_fd != binding.fd):
-                    raise ValueError('同帧实际定义与已证明定位不一致')
+                    raise ValueError('The same-frame definitions do not match the checked locations')
             for expression in expressions:
                 if not simple_numeric_expression(expression):
-                    raise ValueError('同帧求值仅接受简单内建数值表达式')
+                    raise ValueError('Same-frame evaluation only accepts simple built-in number expressions')
                 checked = validate_expression(expression.text, expression.bindings, derived=derived, unit=expression.root.unit)
                 if checked != expression or expression.bindings.session_id != session_id:
-                    raise ValueError('同帧表达式与当前声明或会话不一致')
+                    raise ValueError('The same-frame expression does not match the declarations or session')
                 for name in expression.dependencies:
                     declared, actual = expression.bindings.resolve(name), by_name.get(name)
                     if declared.valid_for_ns is None and actual is not None:
                         declared = replace(declared, valid_for_ns=actual.valid_for_ns)
                     if declared != actual:
-                        raise ValueError('同帧表达式与实际定义不一致：' + name)
+                        raise ValueError('The same-frame expression does not match the definitions: ' + name)
                 expression.bindings.require_synchronized(expression.dependencies)
             self.definitions, self.expressions, self._fields = by_name, expressions, fields
             if (all(item.dtype is D.FLOAT64 for item in definitions)
@@ -563,7 +563,7 @@ class SameFrameEvaluator:
                     self._programs = None
             self._normalizers = tuple(_float_normalizer(item) for item in definitions) if self._programs else None
         except BaseException as error:
-            _cleanup_owner(self, error, 'same_frame_evaluator_cleanup_owner', '同帧求值构造')
+            _cleanup_owner(self, error, 'same_frame_evaluator_cleanup_owner', 'same-frame evaluation setup')
             raise
         finally:
             definitions = expressions = derived = trees = by_name = fields = checked = expression = None
@@ -577,9 +577,9 @@ class SameFrameEvaluator:
         异常: 已关闭时ResultClosedError，缺少已证明字段时ValueError；原归一化异常继续传播。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('同帧求值器已关闭')
+            raise ResultClosedError('The same-frame evaluator is closed')
         if any(field.signal not in values for field in self._fields):
-            raise ValueError('同帧投影没有交付全部已证明字段')
+            raise ValueError('The same-frame projection did not deliver all checked fields')
         result = []
         for index, (definition, field) in enumerate(zip(self.definitions.values(), self._fields)):
             if self._normalizers is not None:
@@ -602,7 +602,7 @@ class SameFrameEvaluator:
         异常: 已关闭时ResultClosedError；原表达式求值异常继续传播。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('同帧求值器已关闭')
+            raise ResultClosedError('The same-frame evaluator is closed')
         context = dict(zip(self.definitions, values))
         if self._programs is None:
             return tuple(_reference_group_values(self.expressions, self.definitions, time, context))
@@ -653,11 +653,11 @@ class SameFrameIntegrals:
         返回: owner。异常: 声明/预算/取消；未返回时附same_frame_cleanup_owner。
         """
         if not isinstance(budget, ResourceBudget) or type(definitions) is not tuple:
-            raise TypeError('同帧积分需要预算和定义tuple')
+            raise TypeError('Same-frame integration needs a budget and a tuple of definitions')
         if (type(expressions) is not tuple or type(calculations) is not tuple
                 or not expressions or len(expressions) != len(calculations)
                 or type(binding) is not SameFrameBinding or not callable(before_group)):
-            raise TypeError('同帧积分需要对应表达式/积分器、已证明定位和范围回调')
+            raise TypeError('Same-frame integration needs matching expressions and integrators, checked locations and a range callback')
         self._budget = budget
         self._held_cost = self._fixed_cost = self._group_cost = self._work_cost = 0
         self._closed = self._closing = self._failed = self._finished = False
@@ -676,7 +676,7 @@ class SameFrameIntegrals:
             if len(by_name) != len(definitions) or any(type(item) is not SignalDefinition
                     or item.dtype not in (D.INT64, D.UINT64, D.FLOAT64) or item.capture_code
                     or item.valid_for_ns is None for item in definitions):
-                raise ValueError('同帧积分需要唯一数值定义及已知有效期')
+                raise ValueError('Same-frame integration needs unique numeric definitions with a known expire time')
             fields = tuple((item, can_field_from_key(item.field).signal) for item in definitions)
             for definition in definitions:
                 field = can_field_from_key(definition.field)
@@ -684,29 +684,29 @@ class SameFrameIntegrals:
                         or field.frame_id != binding.frame_id
                         or field.is_extended is not None and field.is_extended != binding.extended
                         or field.is_fd != binding.fd):
-                    raise ValueError('同帧实际定义与已证明定位不一致')
+                    raise ValueError('The same-frame definitions do not match the checked locations')
             for expression, calculation in zip(expressions, calculations):
                 if not simple_numeric_expression(expression):
-                    raise ValueError('同帧积分仅接受简单内建数值表达式')
+                    raise ValueError('Same-frame integration only accepts simple built-in number expressions')
                 checked = validate_expression(expression.text, expression.bindings, derived=derived, unit=expression.root.unit)
                 if checked != expression or expression.bindings.session_id != session_id:
-                    raise ValueError('同帧表达式与当前声明或会话不一致')
+                    raise ValueError('The same-frame expression does not match the declarations or session')
                 for name in expression.dependencies:
                     declared = expression.bindings.resolve(name)
                     actual = by_name.get(name)
                     if declared.valid_for_ns is None and actual is not None:
                         declared = replace(declared, valid_for_ns=actual.valid_for_ns)
                     if declared != actual:
-                        raise ValueError('同帧表达式与实际定义不一致：' + name)
+                        raise ValueError('The same-frame expression does not match the definitions: ' + name)
                 expression.bindings.require_synchronized(expression.dependencies)
                 if (calculation._conditioned
                         or calculation._dtype != expression.root.dtype
                         or calculation._input_unit != expression.root.unit):
-                    raise ValueError('同帧表达式与积分器不一致')
+                    raise ValueError('The same-frame expression does not match the integrator')
             # 积分器可为实际间隔(None)或同一个固定间隔；混用时尾段规则无法统一，直接拒绝。
             steps = {calculation._step_ns for calculation in calculations}
             if len(steps) != 1:
-                raise ValueError('同帧积分各积分器必须共用实际间隔或同一个固定间隔')
+                raise ValueError('Same-frame integrators must all use the actual gap or the same fixed gap')
             self._step_ns = next(iter(steps))
             self._definitions, self._fields = by_name, fields
             self._expressions, self._calculations = expressions, calculations
@@ -732,7 +732,7 @@ class SameFrameIntegrals:
                 self._ttl = {item.name: item.valid_for_ns for item in definitions}
                 self._fast = True
         except BaseException as error:
-            _cleanup_owner(self, error, 'same_frame_cleanup_owner', '同帧积分构造')
+            _cleanup_owner(self, error, 'same_frame_cleanup_owner', 'same-frame integration setup')
             raise
         finally:
             definitions = expressions = calculations = fields = by_name = checked = expression = calculation = trees = None
@@ -741,7 +741,7 @@ class SameFrameIntegrals:
     def _require_open(self) -> None:
         """失败后仅允许关闭。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed or self._finished:
-            raise ResultClosedError('同帧积分已关闭、失败或完成')
+            raise ResultClosedError('Same-frame integration is closed, failed or finished')
 
     def consume(self, update: LegacyDecodedUpdate) -> None:
         """接收一条已投影报文，完整同刻组才推进积分。
@@ -756,18 +756,18 @@ class SameFrameIntegrals:
         primary = None
         try:
             if not isinstance(update, LegacyDecodedUpdate) or update.source_ref.session_id != self._session:
-                raise ValueError('同帧更新不属于当前会话')
+                raise ValueError('A same-frame update does not belong to the current session')
             if not self._binding.matches(update):
                 return
             if update.time_ns is None or self._last_time is not None and update.time_ns < self._last_time:
-                raise ValueError('同帧积分需要非递减实际时间')
+                raise ValueError('Same-frame integration needs times that do not go backwards')
             if self._time is not None and update.time_ns > self._time:
                 self._flush()
             if update.sequence in self._seen:
-                raise ValueError('完整组同别名原sequence重复')
+                raise ValueError('Duplicate sequence for one name in a complete group')
             # 共同投影器对本帧解码失败会插入None；缺少键说明绑定证明失效，不能偷用旧值。
             if any(name not in update.values for _, name in self._fields):
-                raise ValueError('同帧投影没有交付全部已证明字段')
+                raise ValueError('The same-frame projection did not deliver all checked fields')
             _reserve_owned_ram(self, self._workspace, '_work_cost')
             values = {}
             for definition, name in self._fields:
@@ -776,7 +776,7 @@ class SameFrameIntegrals:
                     value = _scalar_from_validated_fields(None, value.dtype, False, value.quality)
                 previous = self._chosen.get(definition.name)
                 if previous is not None and definition.same_time_policy == 'error' and not _same_value(previous[1], value):
-                    raise ValueError(f'同信号同时间冲突：{definition.name}@{update.time_ns}ns')
+                    raise ValueError(f'Same signal, same time, different values: {definition.name}@{update.time_ns}ns')
                 values[definition.name] = (update.sequence, value) if previous is None or update.sequence > previous[0] else previous
             # 只保一套选定值及同刻原序号；集合每新增一项先付费，不随总文件长度增长。
             _reserve_owned_ram(self, 512 + 16 * _metadata_bytes(update.sequence), '_group_cost')
@@ -795,7 +795,7 @@ class SameFrameIntegrals:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('同帧积分临时费用清理失败：' + type(cleanup).__name__)
+                primary.add_note('Releasing the same-frame integration temporary budget failed: ' + type(cleanup).__name__)
 
     def _consume_fast(self, update: LegacyDecodedUpdate) -> None:
         """浮点快速路径逐帧接收；检查、同刻选择和冲突规则与consume相同。
@@ -806,20 +806,20 @@ class SameFrameIntegrals:
         """
         try:
             if not isinstance(update, LegacyDecodedUpdate) or update.source_ref.session_id != self._session:
-                raise ValueError('同帧更新不属于当前会话')
+                raise ValueError('A same-frame update does not belong to the current session')
             if not self._binding.matches(update):
                 return
             time = update.time_ns
             if time is None or self._last_time is not None and time < self._last_time:
-                raise ValueError('同帧积分需要非递减实际时间')
+                raise ValueError('Same-frame integration needs times that do not go backwards')
             if self._time is not None and time > self._time:
                 self._flush()
             sequence = update.sequence
             if sequence in self._seen:
-                raise ValueError('完整组同别名原sequence重复')
+                raise ValueError('Duplicate sequence for one name in a complete group')
             raw = update.values
             if any(name not in raw for _, name, _, _ in self._normalizers):
-                raise ValueError('同帧投影没有交付全部已证明字段')
+                raise ValueError('The same-frame projection did not deliver all checked fields')
             # 原序号允许任意非负整数；普通64位序号复用固定槽，超宽序号补付实际差额。
             slot_cost = (_SEQUENCE_SLOT_BYTES if sequence.bit_length() <= 64
                          else 512 + 16 * _metadata_bytes(sequence))
@@ -833,7 +833,7 @@ class SameFrameIntegrals:
                 if previous is not None:
                     # 有效值为有限float、无效值为None+原因，元组相等即原_same_value相等。
                     if policy == 'error' and previous[1] != pair:
-                        raise ValueError(f'同信号同时间冲突：{alias}@{time}ns')
+                        raise ValueError(f'Same signal, same time, different values: {alias}@{time}ns')
                     if sequence <= previous[0]:
                         continue
                 pending[alias] = (sequence, pair)
@@ -863,11 +863,11 @@ class SameFrameIntegrals:
         self._require_open()
         try:
             if self._time is not None or self._seen:
-                raise ValueError('同帧积分不能混用逐帧接收与归并组接收')
+                raise ValueError('Same-frame integration cannot mix per-frame and merged-group input')
             if type(time) is not int or self._last_time is not None and time <= self._last_time:
-                raise ValueError('同帧积分需要严格递增的组时间')
+                raise ValueError('Same-frame integration needs strictly increasing group times')
             if type(values) is not tuple or len(values) != len(self._fields):
-                raise ValueError('同帧归并组的信号数与定义不一致')
+                raise ValueError('The signal count of a merged same-frame group does not match the definitions')
             if self._fast:
                 # 快速路径的上下文是(数值, 无效原因)对；与逐帧归一化得到的对逐位相同。
                 self._chosen = {alias: (0, (value.value, None if value.valid else value.quality))
@@ -948,7 +948,7 @@ class SameFrameIntegrals:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('同帧表达式工作区清理失败：' + type(cleanup).__name__)
+                primary.add_note('Cleaning up the same-frame expression workspace failed: ' + type(cleanup).__name__)
 
     def finish(self, observed_end: int | None) -> None:
         """在原读取器确认EOF并关闭后，实际间隔补算到来源真实末端的保持尾段。

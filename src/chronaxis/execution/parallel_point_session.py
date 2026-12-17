@@ -89,7 +89,7 @@ class ParallelPointSession:
         """
         definitions = parallel_point_inputs(plan)
         if definitions is None:
-            raise ValueError('计划不适用于time_order组点并行')
+            raise ValueError('The plan does not fit parallel group points with time_order')
         return 131072 + 4096 * len(plan.calculations) + 32 * _metadata_bytes(definitions)
 
     def __init__(self, plan: AnalysisPlan, budget: ResourceBudget, requirements: InputRequirements, work_dir) -> None:
@@ -106,7 +106,7 @@ class ParallelPointSession:
         self._calculations = []
         self._definitions = parallel_point_inputs(plan)
         if self._definitions is None:
-            raise ValueError('计划不适用于time_order组点并行')
+            raise ValueError('The plan does not fit parallel group points with time_order')
         self.source_name = plan.sources[0].name
         self.metadata = None
         self.frame_format_notices = ()
@@ -118,7 +118,7 @@ class ParallelPointSession:
         try:
             _reserve_owned_ram(self, self.fixed_cost(plan), '_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self, error, 'parallel_point_session_cleanup_owner', '组点并行会话构造')
+            _cleanup_owner(self, error, 'parallel_point_session_cleanup_owner', 'parallel group point session setup')
             raise
 
     def _new(self, factory, recovery, *args, **kwargs):
@@ -140,7 +140,7 @@ class ParallelPointSession:
         异常: 重复调用或已关闭时ResultClosedError；DBC、类型、预算及进程错误原样传播，False不用于吞掉运行错误。
         """
         if self._closed or self._prepared:
-            raise ResultClosedError('组点并行准备只能执行一次')
+            raise ResultClosedError('Parallel group point setup can only run once')
         from .parallel_integral_session import parallel_integral_source
         from .parallel_point_pool import ParallelPointPool
         from .same_frame_integrals import (same_frame_binding, direct_integral_interval, dbc_driver_cycle,
@@ -263,7 +263,7 @@ class ParallelPointSession:
             # 文件内组点时间严格递增；延迟错误可与其前缀组点同一时刻。
             if last[index] is not None and (event.time_ns < last[index]
                     or event.time_ns == last[index] and type(event) is not DeferredPointError):
-                raise SourceReadError('组点暂存文件内时间次序非法')
+                raise SourceReadError('Invalid time order inside a group point store file')
             last[index] = event.time_ns
             pending[index] = event
             heapq.heappush(heap, (event.time_ns, index))
@@ -289,7 +289,7 @@ class ParallelPointSession:
                             seen = identity
                         elif identity != seen:
                             missing = 'is_extended' if seen[0] != identity[0] else 'is_fd'
-                            raise ValueError('同一报文绑定匹配多种实际帧，请补充 ' + missing)
+                            raise ValueError('One frame binding matches several frame types; add ' + missing)
                 if type(event) is DeferredPointError:
                     if merged is not None:
                         _conflict(merged, definitions)
@@ -309,7 +309,7 @@ class ParallelPointSession:
         异常: 读取段错误（SourceReadError）、归并段的串行同类错误、暂存或累计错误；不交付失败前缀。
         """
         if self._closed or not self._prepared or self._started:
-            raise ResultClosedError('组点并行需要准备完成且只能执行一次')
+            raise ResultClosedError('Parallel group points need setup first and can only run once')
         self._started = True
         cpu = process_time()
         from .parallel_point_pool import PointSpool
@@ -361,13 +361,13 @@ class ParallelPointSession:
             if owner is not None:
                 owner.close()
                 if not getattr(owner, '_closed', False) or getattr(owner, '_held_cost', 0):
-                    raise AnalysisError('组点并行子资源没有完整关闭')
+                    raise AnalysisError('Parallel group point resources did not close fully')
                 setattr(self, slot, None)
         for index, owner in enumerate(self._calculations):
             if owner is not None:
                 owner.close()
                 if not owner._closed or owner._held_cost:
-                    raise AnalysisError('组点并行累计器没有完整关闭')
+                    raise AnalysisError('Parallel group point totals did not close fully')
                 self._calculations[index] = None
         self._calculations.clear()
         self._plan = self._requirements = self._definitions = None

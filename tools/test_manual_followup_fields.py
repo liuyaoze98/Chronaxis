@@ -66,7 +66,7 @@ class FollowupFieldTests(unittest.TestCase):
                         self.assertEqual(details['default'], 'requested')
                         self.assertEqual(details['enum'], ['all', 'requested'])
                         text = details['description']
-                        for token in ('strict/partial', 'dataset.domain', 'time_order'):
+                        for token in ('strict/partial', 'dataset.domain', 'merge_by_time'):
                             self.assertIn(token, text)
                         self.assertIn('不保证' if language == 'zh' else 'does not guarantee', text)
                         self.assertIn('本身不要求' if language == 'zh' else 'does not itself require', text)
@@ -93,7 +93,7 @@ class FollowupFieldTests(unittest.TestCase):
             parallel = deepcopy(raw)
             parallel['execution']['process_count'] = 4
             merged = deepcopy(raw)
-            merged['sources'][0]['file_merge'] = 'time_order'
+            merged['sources'][0]['file_merge'] = 'merge_by_time'
             for modified in (parallel, merged):
                 with self.subTest(policy=policy, execution=modified['execution'],
                                   merge=modified['sources'][0].get('file_merge')):
@@ -113,7 +113,7 @@ class FollowupFieldTests(unittest.TestCase):
                     signal = raw['signals'][0]
                 signal['semantic_contract_version'] = version
                 with self.subTest(grouped=grouped, version=version):
-                    with self.assertRaisesRegex(ValueError, 'semantic_contract_version需要semantic_id'):
+                    with self.assertRaisesRegex(ValueError, 'semantic_contract_version needs semantic_id'):
                         AnalysisPlan.from_dict(raw, base_dir=EXAMPLES)
                     signal['semantic_id'] = 'example.power'
                     AnalysisPlan.from_dict(raw, base_dir=EXAMPLES)

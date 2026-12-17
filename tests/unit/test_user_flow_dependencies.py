@@ -32,8 +32,8 @@ class UserFlowDependenciesTests(unittest.TestCase):
                 self.assertIs(caught.exception.__cause__, error)
                 self.assertIn('.whl"', str(caught.exception))
                 self.assertNotIn('[can]', str(caught.exception))
-                self.assertIn('默认会安装 CAN 依赖', str(caught.exception))
-                self.assertIn('同一个 Python', str(caught.exception))
+                self.assertIn('installs the CAN dependencies by default', str(caught.exception))
+                self.assertIn('same Python environment', str(caught.exception))
 
     def test_other_import_failures_are_not_reported_as_missing(self):
         """不掩盖损坏或版本不兼容。参数: 无。返回: None。异常: 原错身份变化时失败。"""
@@ -53,9 +53,9 @@ class UserFlowDependenciesTests(unittest.TestCase):
                 DBCDefaults().fill({}, config, field, '$.signals[0]')
         error = caught.exception
         self.assertEqual((error.path, error.code, error.object_name),
-                         ('$.sources', 'dependency_missing', '来源 bus'))
-        self.assertIn('缺少 CAN', error.message)
-        self.assertNotIn('无法从DBC补充信号声明', error.message)
+                         ('$.sources', 'dependency_missing', 'source bus'))
+        self.assertIn('Missing CAN', error.message)
+        self.assertNotIn('cannot fill in the signal settings from the DBC', error.message)
 
     def test_explicit_metadata_does_not_import_can_dependency(self):
         """显式完整声明仍是静态路径。参数: 无。返回: None。异常: 意外导入时失败。"""

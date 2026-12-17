@@ -23,24 +23,24 @@ def dbc_candidates(db, frame_id, signal_names=(), is_extended=None, is_fd=None):
     # 同数值ID可以同时有标准帧和扩展帧定义，不能使用只保留其中一项的ID字典。
     messages = tuple(message for message in db.messages if message.frame_id == frame_id)
     if not messages:
-        raise ValueError('DBC中没有报文ID: ' + str(frame_id))
+        raise ValueError('Frame ID not in the DBC: ' + str(frame_id))
     # 先区分缺失信号，避免把错误名称误报为缺少帧型。
     named = tuple(message for message in messages
                   if all(sum(signal.name == name for signal in message.signals) == 1
                          for name in signal_names))
     if not named:
-        raise ValueError('DBC报文中没有唯一的所需信号: ' + ', '.join(signal_names))
+        raise ValueError('The DBC message has no single matching signal: ' + ', '.join(signal_names))
     # 保留用户批准的单向兼容：DBC标为FD、实际选择经典CAN；反方向不放宽。
     selected = tuple(message for message in named
                      if (is_extended is None or message.is_extended_frame == is_extended)
                      and (is_fd is None or message.is_fd == is_fd
                           or message.is_fd is True and is_fd is False))
     if not selected:
-        raise ValueError('DBC报文与指定标准/扩展帧或CAN/FD不匹配: ' + str(frame_id))
+        raise ValueError('The DBC message does not match the given standard/extended or CAN/FD type: ' + str(frame_id))
     # 同一帧型仍有两份定义时，之后读取实际帧也无法消除歧义，须现在拒绝。
     kinds = [(message.is_extended_frame, message.is_fd) for message in selected]
     if len(set(kinds)) != len(kinds):
-        raise ValueError('DBC报文在相同ID、信号和帧型下仍不唯一，请修正DBC')
+        raise ValueError('The DBC message is still not unique with the same ID, signal and frame type; fix the DBC')
     return selected
 
 
@@ -58,7 +58,7 @@ def select_message(candidates, frame):
     exact = tuple(message for message in typed if message.is_fd == frame.is_fd)
     selected = exact or typed
     if len(selected) > 1:
-        raise ValueError('DBC中同ID和帧型仍有多个定义，请修正DBC或信号绑定')
+        raise ValueError('The DBC still has several definitions with the same ID and frame type; fix the DBC or the signal binding')
     return selected[0] if selected else None
 
 
@@ -100,7 +100,7 @@ class FrameBindingResolver:
             previous = self.seen.get(field)
             if previous is not None and previous != identity:
                 missing = 'is_extended' if previous[0] != identity[0] else 'is_fd'
-                raise ValueError('同一绑定匹配多种实际帧，请补充 ' + missing + ': ' + field.signal)
+                raise ValueError('One binding matches several frame types; add ' + missing + ': ' + field.signal)
             self.seen[field] = identity
             result.append(field)
         # 只缓存匹配到已声明字段的帧，避免无关ID使缓存随日志规模增长。
@@ -122,7 +122,7 @@ class FrameBindingResolver:
             if message is not None and all(message is not other for other in messages):
                 messages.append(message)
         if len(messages) > 1:
-            raise ValueError('同一帧的信号指向多个DBC定义，无法唯一解码')
+            raise ValueError('Signals of one frame point to several DBC definitions, so it cannot be decoded')
         return messages[0] if messages else None
 
     def missing_flags(self, channel, frame_id, extended, fd):
@@ -141,7 +141,8 @@ class FrameBindingResolver:
                     choices.add((message.is_extended_frame, candidate_fd))
         if not fields:
             # 导出未绑定的原帧仍需完整身份，不能替无关帧伪造标准/经典标记。
-            for message in self.database.messages:
+            # 没有DBC（FRAME-CONVERT-01）时无从补帧型，交给下面的报错提示补列。
+            for message in (() if self.database is None else self.database.messages):
                 if message.frame_id == frame_id:
                     for candidate_fd in ((False, True) if message.is_fd else (False,)):
                         choices.add((message.is_extended_frame, candidate_fd))
@@ -150,5 +151,5 @@ class FrameBindingResolver:
                    and (fd is None or pair[1] == fd)}
         if len(choices) != 1:
             missing = 'is_extended_id / is_extended' if extended is None and len({p[0] for p in choices}) != 1 else 'is_fd'
-            raise ValueError('CSV缺少可唯一确定的帧型，请补充列映射或绑定参数 ' + missing)
+            raise ValueError('The CSV frame type cannot be told; add a column mapping or binding setting ' + missing)
         return next(iter(choices))

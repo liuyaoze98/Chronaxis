@@ -1,0 +1,2 @@
+﻿Aggregation,Group,Result,Unit,Status,Reason,Candidates,Used,Excluded by definition,Excluded by quality,Partial values used,Matched,Timed out,Not enough data,Pending,All found,Quality note
+load_mean_p95,"{""session_id"":""power_bench""}",19.5,W,complete,ok,2,2,0,0,0,0,0,0,0,yes,

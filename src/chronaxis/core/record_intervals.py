@@ -19,9 +19,9 @@ def require_record_step(step_ns, actual_updates):
     if step_ns is not None:
         require_int64_ns(step_ns, 'interval.step_ns')
         if step_ns <= 0:
-            raise ValueError('计算周期必须为正整数纳秒')
+            raise ValueError('The calculation period must be positive integer nanoseconds')
         if not all(actual_updates):
-            raise ValueError('固定/DBC计算块只能包含所选驱动的真实更新，不能包含合成边界')
+            raise ValueError('Fixed/DBC calculation blocks can only hold real updates of the chosen driver, not made-up boundaries')
 
 
 def clipped_record_seconds(start_ns: int, end_ns: int, window: Interval, *,
@@ -38,13 +38,13 @@ def clipped_record_seconds(start_ns: int, end_ns: int, window: Interval, *,
     start = require_int64_ns(start_ns, 'interval.start_ns')
     end = require_int64_ns(end_ns, 'interval.end_ns')
     if end < start:
-        raise ValueError('记录对时间回退')
+        raise ValueError('Record pair time goes backwards')
     if not isinstance(window, Interval):
-        raise TypeError('记录对裁剪需要实际时间Interval')
+        raise TypeError('Trimming record pairs needs an actual time Interval')
     if step_ns is not None:
         step_ns = require_int64_ns(step_ns, 'interval.step_ns')
         if step_ns <= 0:
-            raise ValueError('计算间隔必须为正整数纳秒')
+            raise ValueError('The interval must be positive integer nanoseconds')
     overlap = min(end, window.end_ns) - max(start, window.start_ns)
     if overlap <= 0:
         return 0.0
@@ -73,7 +73,7 @@ class RecordIntervals:
         if step_ns is not None:
             step_ns = require_int64_ns(step_ns, 'interval.step_ns')
             if step_ns <= 0:
-                raise ValueError('计算间隔必须为正整数纳秒')
+                raise ValueError('The interval must be positive integer nanoseconds')
         self._step_ns = step_ns
         self._previous_ns = None
 
@@ -91,7 +91,7 @@ class RecordIntervals:
             self._previous_ns = current
             return None
         if current < previous:
-            raise ValueError('相关记录时间回退，不能重排或跨过该记录')
+            raise ValueError('A related record time goes backwards; records are not reordered or skipped')
         # 固定周期无需计算实际差；跨度溢出只对确实使用actual差值的消费者有意义。
         step = (require_int64_ns(current - previous, 'interval.actual_ns')
                 if self._step_ns is None else self._step_ns)
@@ -107,7 +107,7 @@ class RecordIntervals:
         """
         current = require_int64_ns(time_ns, 'interval.time_ns')
         if not isinstance(window, Interval):
-            raise TypeError('记录对裁剪需要实际时间Interval')
+            raise TypeError('Trimming record pairs needs an actual time Interval')
         previous = self._previous_ns
         seconds = (None if previous is None else
                    clipped_record_seconds(previous, current, window, step_ns=self._step_ns))

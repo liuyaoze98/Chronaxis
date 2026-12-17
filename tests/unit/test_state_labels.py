@@ -81,9 +81,9 @@ class StateLabelTests(unittest.TestCase):
     def test_enum_signal_accepts_codes(self):
         """枚举信号：state == 1与state == "charging"相同；码不在取值表、码共用文字时报错。"""
         self.assertEqual(self.events('state == 1', dtype='enum'), self.events('state == "charging"', dtype='enum'))
-        self.assertIn('状态码5不在state的取值表中', self.error('state == 5', dtype='enum'))
+        self.assertIn('state code 5 is not in the value table of state', self.error('state == 5', dtype='enum'))
         text = self.error('state == 1', dtype='enum', values='0 "idle" 1 "charging" 2 "charging"')
-        self.assertIn('共用文字', text)
+        self.assertIn('shares the text', text)
         self.assertIn('enum_code(state) == 1', text)
 
     def test_text_must_match_exactly(self):
@@ -91,15 +91,15 @@ class StateLabelTests(unittest.TestCase):
         for condition in ('state == "Charging"', 'state == "charging "', 'state == "ｃｈａｒｇｉｎｇ"'):
             for dtype in (None, 'enum'):
                 with self.subTest(condition=condition, dtype=dtype):
-                    self.assertIn("取值表中写作'charging'", self.error(condition, dtype=dtype))
+                    self.assertIn("the value table writes it as 'charging'", self.error(condition, dtype=dtype))
         text = self.error('state == "running"')
-        self.assertIn("取值表中没有文字'running'", text)
+        self.assertIn("the value table has no text 'running'", text)
         self.assertIn("'idle'", text)
 
     def test_invalid_text_and_ordering(self):
         """取值表标为Invalid的码默认按无效处理：写这段文字报错；文字比大小报错。"""
-        self.assertIn('按无效处理', self.error('state == "Invalid"', values='0 "idle" 1 "charging" 255 "Invalid"'))
-        self.assertIn('状态文字只能用==或!=比较', self.error('state > "idle"'))
+        self.assertIn('treated as invalid', self.error('state == "Invalid"', values='0 "idle" 1 "charging" 255 "Invalid"'))
+        self.assertIn('state text can only be compared with == or !=', self.error('state > "idle"'))
 
     def test_quotes_choose_text_or_code(self):
         """取值表0 "1"、1 "0"（码与文字交叉）：带引号按文字选码0，不带引号按码1；带引号的写法在检查报告中提醒；
@@ -110,7 +110,7 @@ class StateLabelTests(unittest.TestCase):
                 self.assertEqual(self.events('state == "1"', values=values, dtype=dtype), [(0.0, 0.1), (0.2, 0.4)])
                 self.assertEqual(self.events('state == 1', values=values, dtype=dtype), [(0.1, 0.2)])
                 warnings = validate_analysis_plan(AnalysisPlan.from_dict(self.config('state == "1"', values=values, dtype=dtype))).warnings
-                self.assertTrue(any('rules[0].condition' in item and "文字'1'对应状态码0，不是状态码1" in item for item in warnings), warnings)
+                self.assertTrue(any('rules[0].condition' in item and "text '1' is state code 0, not state code 1" in item for item in warnings), warnings)
                 warnings = validate_analysis_plan(AnalysisPlan.from_dict(self.config('state == 1', values=values, dtype=dtype))).warnings
                 self.assertFalse(any('对应状态码' in item for item in warnings), warnings)
         # 码与文字一致（0 "0"、1 "1"）时两种写法相同，不提醒。
@@ -118,7 +118,7 @@ class StateLabelTests(unittest.TestCase):
         self.assertEqual(self.events('state == "1"', values=same), self.events('state == 1', values=same))
         warnings = validate_analysis_plan(AnalysisPlan.from_dict(self.config('state == "1"', values=same))).warnings
         self.assertFalse(any('对应状态码' in item for item in warnings), warnings)
-        self.assertIn('去掉引号写成数字1', self.error('state == "1"'))
+        self.assertIn('remove the quotes and write the number 1', self.error('state == "1"'))
 
     def test_signal_without_value_table(self):
         """内存来源的数值信号没有取值表：写文字报错并提示写数字。"""
@@ -128,7 +128,7 @@ class StateLabelTests(unittest.TestCase):
                       rules=[dict(name='r', rule_type='condition_duration', condition='x == "on"')])
         with self.assertRaises(PlanValidationError) as caught:
             AnalysisPlan.from_dict(config)
-        self.assertIn('x没有取值表', str(caught.exception))
+        self.assertIn('x has no value table', str(caught.exception))
 
 
 if __name__ == '__main__':

@@ -20,7 +20,7 @@ def rate_unit(input_unit):
     """
     source = units.resolve_unit(input_unit)
     if source is None:
-        raise ValueError('变化率需要可推导的输入单位')
+        raise ValueError('A rate of change needs an input unit that can be worked out')
     # 先相减得到温差，摄氏/K之间的常量偏移不参与变化率。此目录中的两者温差倍率均为1。
     if source.temperature_role == 'absolute':
         source = units.resolve_unit('delta_K')
@@ -36,14 +36,14 @@ def _quality(backend, samples):
     返回: 合并的QualityFlag。异常: TypeError/ValueError为模型或静态dtype不符。
     """
     if backend not in ('reference','numpy'):
-        raise ValueError('变化率后端需要reference或numpy')
+        raise ValueError('The rate of change backend must be reference or numpy')
     combined = Q.NONE
     dtype = None
     for value in samples:
         if not isinstance(value, ScalarValue) or value.dtype not in (D.INT64,D.UINT64,D.FLOAT64):
-            raise TypeError('变化率只接受有类型的数值样本')
+            raise TypeError('A rate of change only accepts typed numeric samples')
         if dtype is not None and value.dtype is not dtype:
-            raise ValueError('同一变化率序列的输入类型必须一致')
+            raise ValueError('Inputs of one rate of change series must have one type')
         dtype = value.dtype
         combined |= value.quality
     return combined
@@ -55,7 +55,7 @@ def _position(value):
     参数: value为原生int或Fraction。返回: 原坐标。异常: TypeError为单位/类型不符。
     """
     if type(value) not in (int,Fraction):
-        raise TypeError('变化率计量坐标须为精确int/Fraction纳秒')
+        raise TypeError('Rate of change coordinates must be exact int/Fraction nanoseconds')
     return value
 
 
@@ -87,7 +87,7 @@ def rate_fit(backend, positions_ns, samples):
     异常: ValueError为长度不符，类型错误原样传播。
     """
     if len(positions_ns) != len(samples):
-        raise ValueError('拟合坐标与真实样本数必须相等')
+        raise ValueError('Fit coordinates must equal the real sample count')
     quality = _quality(backend,samples)
     previous = None
     for position in positions_ns:

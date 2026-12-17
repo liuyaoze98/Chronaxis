@@ -23,17 +23,17 @@ def software_version() -> str:
             with project_file.open('rb') as handle:
                 project = tomllib.load(handle)['project']
             if project['name'] != 'chronaxis':
-                raise ValueError('项目名称不是chronaxis')
+                raise ValueError('The project name is not chronaxis')
             version = project['version']
         except (OSError, KeyError, TypeError, ValueError) as error:
-            raise RuntimeError('无法从当前Chronaxis源码的pyproject.toml读取版本') from error
+            raise RuntimeError('Cannot read the version from pyproject.toml of this Chronaxis source') from error
     else:
         # 构建器写入的模块随wheel安装；不向仓库路径或其他已安装包寻找备用版本。
         try:
             from ._build_version import VERSION
         except ImportError as error:
-            raise RuntimeError('当前Chronaxis缺少对应项目版本或构建版本信息，请使用完整源码或安装包') from error
+            raise RuntimeError('This Chronaxis has no project or build version; use the full source or an installed package') from error
         version = VERSION
     if type(version) is not str or not version or version != version.strip():
-        raise RuntimeError('当前Chronaxis版本信息必须是非空且无首尾空白的文本')
+        raise RuntimeError('The Chronaxis version must be non-empty text without leading or trailing spaces')
     return version

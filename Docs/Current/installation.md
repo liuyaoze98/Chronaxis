@@ -1,6 +1,6 @@
 # 安装与环境
 
-Python 支持 3.12 和 3.13（`>=3.12,<3.14`）。推荐按下文“从 PyPI 安装”；已有同版 wheel 或源码时也可以用其后的方法安装。下面的命令以 Windows PowerShell 为例；在 Linux 上使用前，请先看页末的[Linux 平台条件](#linux-platform)。
+Python 支持 3.12 至 3.15（`>=3.12,<3.16`），其中 3.14、3.15 只在 Windows 上测试过。推荐按下文“从 PyPI 安装”；已有同版 wheel 或源码时也可以用其后的方法安装。下面的命令以 Windows PowerShell 为例；在 Linux 上使用前，请先看页末的[Linux 平台条件](#linux-platform)。
 
 ## Python 与依赖
 
@@ -10,19 +10,21 @@ Python 支持 3.12 和 3.13（`>=3.12,<3.14`）。推荐按下文“从 PyPI 安
 |---|---|
 | NumPy，Python 3.12 | `>=1.26.3,<2.6` |
 | NumPy，Python 3.13 | `>=2.1,<2.6` |
+| NumPy，Python 3.14 | `>=2.3.2,<2.6` |
+| NumPy，Python 3.15 | `>=2.5.2,<2.6` |
 | cantools | `>=39.4.3,<46` |
 | jsonschema | `>=4.25.1,<4.27` |
 | ruamel.yaml / python-can / natsort | 分别为 `0.19.1` / `4.6.1` / `8.4.0` |
 
-源码的 `requirements/` 保存 Windows x86_64 下 Python 3.12.4、3.13.17 的四个依赖环境快照，分别采用本轮最低与候选最高组合。它们用于复现已选环境；允许范围不等于所有中间版本和交叉组合都经过测试。使用 wheel 时以该 wheel 的安装元数据为准，不能把新源码说明当作旧发行包已经具备的能力。
+源码的 `requirements/` 保存 Windows x86_64 下 Python 3.12.4、3.13.17 的四个依赖环境快照，分别采用本轮最低与候选最高组合。它们用于复现已选环境；Python 3.14.11、3.15.3 同样在 Windows 上用表中各依赖的最低与最高组合测试过，没有另存快照。允许范围不等于所有中间版本和交叉组合都经过测试。使用 wheel 时以该 wheel 的安装元数据为准，不能把新源码说明当作旧发行包已经具备的能力。
 
 ## 从 PyPI 安装
 
-本手册对应 `0.4.0`。指定版本号安装，避免使用其他版本的配置说明：
+本手册对应 `0.5.0`。指定版本号安装，避免使用其他版本的配置说明：
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.4.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.5.0"
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m chronaxis guide
 .\.venv\Scripts\python.exe -m chronaxis manual
@@ -32,11 +34,11 @@ py -3.12 -m venv .venv
 
 ## 使用本地安装包
 
-本手册对应 0.4.0。取得同版 wheel 后，在 Windows PowerShell 中创建独立环境，并把下列 wheel 路径替换为实际文件路径。普通安装包含信号表分析、CAN 日志和 DBC 解码的运行依赖；离线安装需事先备齐依赖包。
+本手册对应 0.5.0。取得同版 wheel 后，在 Windows PowerShell 中创建独立环境，并把下列 wheel 路径替换为实际文件路径。普通安装包含信号表分析、CAN 日志和 DBC 解码的运行依赖；离线安装需事先备齐依赖包。
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.4.0-py3-none-any.whl"
+.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.5.0-py3-none-any.whl"
 .\.venv\Scripts\python.exe -m chronaxis guide
 .\.venv\Scripts\python.exe -m chronaxis manual
 ```
@@ -47,7 +49,7 @@ wheel 同样附带 Markdown 用户手册和 AI 指南。直接打开命令显示
 
 ## 从同版源码安装
 
-取得 0.4.0 源码后，在包含 `pyproject.toml` 的仓库根目录执行以下 Windows PowerShell 命令。显式调用虚拟环境中的 Python，无需修改脚本执行策略或依赖终端激活状态。
+取得 0.5.0 源码后，在包含 `pyproject.toml` 的仓库根目录执行以下 Windows PowerShell 命令。显式调用虚拟环境中的 Python，无需修改脚本执行策略或依赖终端激活状态。
 
 ```powershell
 py -3.12 -m venv .venv
@@ -92,7 +94,7 @@ $manual = Split-Path (.\.venv\Scripts\python.exe -m chronaxis manual)
 .\.venv\Scripts\python.exe -m chronaxis run Docs/Current/examples/analysis.yaml --output first-result
 ```
 
-first-result可以复用，每次结果使用时间文件名。然后按[BLF／ASC快速开始](quickstart.md)核对`会话结果_<运行时间>.csv`中的38J、6W和38/6W。
+first-result可以复用，每次结果使用时间文件名。然后按[BLF／ASC快速开始](quickstart.md)核对会话结果表`session_results_<运行时间>.csv`中的38J、6W和38/6W。
 
 <a id="run-without-activation"></a>
 
@@ -112,10 +114,11 @@ first-result可以复用，每次结果使用时间文件名。然后按[BLF／A
 
 | 现象 | 检查与处理 |
 |---|---|
-| 找不到py或示例中的Python3.12 | 先安装Python 3.12或3.13；使用3.13时将示例改为py -3.13，或填写对应解释器的完整路径。 |
+| 找不到py或示例中的Python3.12 | 先安装Python 3.12至3.15中的一个版本；使用其他版本时将示例里的py -3.12改为对应版本（如py -3.13），或填写对应解释器的完整路径。 |
+| pip提示 `No matching distribution found for chronaxis==<版本>`，并列出 `require a different python version` | 当前Python版本不在该版本声明的范围内。0.4.0及更早的版本只支持3.12和3.13：在3.14、3.15上请安装本版，或改用3.12、3.13重新建虚拟环境。 |
 | pip无法取得依赖 | 检查软件源/网络，或准备pyproject.toml规定版本的本地安装包；不要把下载失败当作项目已安装。 |
 | No module named chronaxis | 当前使用的 Python 不是安装 Chronaxis 的那个。改用虚拟环境里的 `.\.venv\Scripts\python.exe`，或按[上文](#run-without-activation)的写法运行；源码可编辑安装时，还要确认源码目录没有被移动。 |
-| `dependency_missing`／缺少 CAN 读取或解码依赖 | 在运行分析的同一个 Python 环境里重新安装：PyPI 安装的执行 `pip install "chronaxis==0.4.0"`，本地 wheel 安装的重新安装该 wheel，源码安装的执行 `pip install -e "."`。这是环境缺项，无需修改信号、通道或DBC。 |
+| `dependency_missing`／缺少 CAN 读取或解码依赖 | 在运行分析的同一个 Python 环境里重新安装：PyPI 安装的执行 `pip install "chronaxis==0.5.0"`，本地 wheel 安装的重新安装该 wheel，源码安装的执行 `pip install -e "."`。这是环境缺项，无需修改信号、通道或DBC。 |
 | 命令能校验但不能发布结果 | 查看原异常链和平台限制；静态校验不执行发布。 |
 
 完整错误处理见[故障排查](troubleshooting.md)。源码安装以仓库pyproject.toml为依赖和版本依据；使用wheel时以该安装包的元数据为准。

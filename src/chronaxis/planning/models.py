@@ -136,48 +136,48 @@ class RulePlan:
         参数: 无。返回: None。异常: 新规则类型、配置或普通规则混入专用参数。
         """
         if self.duration_comparison not in ('>=', '>') or (self.rule_type != 'condition_duration' and self.duration_comparison != '>='):
-            raise ValueError('duration_comparison仅持续条件支持>=或>')
+            raise ValueError('duration_comparison only applies to held conditions and must be >= or >')
         if self.rule_type == 'start_end':
             if (not isinstance(self.start_end, StartEndSpec)
                     or not isinstance(self.condition, StaticExpression)
                     or self.condition.root.dtype is not SignalDType.BOOL
                     or not isinstance(self.exit_condition, StaticExpression)
                     or self.exit_condition.root.dtype is not SignalDType.BOOL):
-                raise TypeError('start_end需要两个BOOL条件及StartEndSpec')
+                raise TypeError('start_end needs two BOOL conditions and a StartEndSpec')
             if (self.minimum_duration_ns is not None or self.selection_origin is not None
                     or self.emit_initial is not False or self.window_duration_ns is not None
                     or self.window_delta is not None or self.stability is not None or self.retrigger != 'edge'):
-                raise ValueError('start_end不能混用其他规则参数')
+                raise ValueError('start_end cannot be mixed with other rule settings')
             return
         if self.start_end is not None:
-            raise ValueError('其他规则不接受StartEndSpec')
+            raise ValueError('other rules do not accept a StartEndSpec')
         if self.rule_type in ('debounce', 'hysteresis'):
             if (not isinstance(self.stability, StabilitySpec)
                     or not isinstance(self.condition, StaticExpression)
                     or self.condition.root.dtype is not SignalDType.BOOL):
-                raise TypeError('迟滞/防抖需要BOOL条件及StabilitySpec')
+                raise TypeError('hysteresis and debounce need a BOOL condition and a StabilitySpec')
             if self.rule_type == 'hysteresis':
                 if not isinstance(self.exit_condition, StaticExpression) or self.exit_condition.root.dtype is not SignalDType.BOOL:
-                    raise TypeError('hysteresis需要BOOL退出条件')
+                    raise TypeError('hysteresis needs a BOOL exit condition')
             elif self.exit_condition is not None:
-                raise ValueError('debounce退出使用not condition，不接受exit_condition')
+                raise ValueError('debounce exits on not condition and does not accept exit_condition')
             if (self.minimum_duration_ns is not None or self.selection_origin is not None
                     or self.emit_initial is not False or self.window_duration_ns is not None
                     or self.window_delta is not None or self.retrigger != 'edge'):
-                raise ValueError('迟滞/防抖不能混用其他规则参数')
+                raise ValueError('hysteresis and debounce cannot be mixed with other rule settings')
         elif self.stability is not None or self.exit_condition is not None:
-            raise ValueError('普通规则不接受迟滞/防抖参数')
+            raise ValueError('normal rules do not accept hysteresis or debounce settings')
         elif self.rule_type == 'window_delta':
             if (not isinstance(self.window_delta, WindowDeltaSpec)
                     or not isinstance(self.condition, StaticExpression)
                     or self.condition.root.dtype not in (SignalDType.INT64, SignalDType.UINT64, SignalDType.FLOAT64)):
-                raise TypeError('window_delta需要数值signal与WindowDeltaSpec')
+                raise TypeError('window_delta needs a numeric signal and a WindowDeltaSpec')
             if (self.minimum_duration_ns is not None or self.selection_origin is not None
                     or self.window_duration_ns is not None or type(self.emit_initial) is not bool
                     or self.retrigger not in ('edge', 'once')):
-                raise ValueError('window_delta参数冲突或重触发策略非法')
+                raise ValueError('conflicting window_delta settings or an invalid retrigger policy')
         elif self.window_delta is not None or self.retrigger != 'edge':
-            raise ValueError('普通规则不接受window_delta或retrigger参数')
+            raise ValueError('normal rules do not accept window_delta or retrigger settings')
 
     @property
     def temporal_rule_type(self):
@@ -268,14 +268,14 @@ class LegacyMessageSelector:
         异常: TypeError为非法类型；ValueError为ID格式、负通道或ID超相应帧范围。
         """
         if type(self.channel) is not int:
-            raise TypeError('消息选择器channel需要原生int')
+            raise TypeError('the frame selector channel must be an int')
         object.__setattr__(self, 'frame_id', normalize_frame_id(self.frame_id))
         if any(value is not None and type(value) is not bool for value in (self.is_extended, self.is_fd)):
-            raise TypeError('消息选择器is_extended/is_fd需要bool或省略')
+            raise TypeError('the frame selector is_extended/is_fd must be bool or left out')
         # 不根据数值大小猜帧类型，也不复制旧ChrgInfo对ID0的缺失判断。
         maximum = 0x7FF if self.is_extended is False else 0x1FFFFFFF
         if self.channel < 0 or not 0 <= self.frame_id <= maximum:
-            raise ValueError('消息选择器通道或帧ID范围非法')
+            raise ValueError('invalid frame selector channel or frame ID range')
 
 
 @dataclass(frozen=True)
@@ -314,34 +314,34 @@ class MessageCalculationPlan:
         require_text(self.unit, 'message_calculation.unit')
         # 末尾缺省保既有位置构造；只有明确冻结选择器才启用分桶。
         if self.disjunction is not None and type(self.disjunction) is not LegacyDisjunction:
-            raise TypeError('逐消息disjunction需要LegacyDisjunction或None')
+            raise TypeError('a per-message disjunction must be a LegacyDisjunction or None')
         if (type(self.profile) is not str or self.profile not in (PROFILE_ID, 'can-text-v1')
                 or type(self.operation) is not str or self.operation != 'legacy_sum'
                 or type(self.message_policy) is not str or self.message_policy != 'current_message-v1'):
-            raise ValueError('当前逐消息计算仅支持固定解码profile、legacy_sum及current_message-v1')
+            raise ValueError('per-message calculations only support the fixed decode profile, legacy_sum and current_message-v1')
         if (type(self.update_message) is not LegacyMessageSelector
                 or not isinstance(self.expr, StaticExpression)
                 or type(self.expr.bindings) is not MessageDeclarations
                 or not isinstance(self.expr.root, ExprNode)
                 or type(self.parameters) is not tuple
                 or any(type(item) is not ExpressionParameter for item in self.parameters)):
-            raise TypeError('逐消息计划需要选择器、消息域StaticExpression及参数tuple')
+            raise TypeError('a per-message plan needs a selector, a frame StaticExpression and a parameter tuple')
         # 声明不是原始字符串；保原单位和参数，不能借包装重写编译结果。
         declaration = self.expr.bindings
         if (declaration.source != self.source or declaration.message_policy != self.message_policy
                 or declaration.parameters != self.parameters or declaration.derived_names):
-            raise ValueError('逐消息计划来源、policy或参数与消息表达式声明不符')
+            raise ValueError('the per-message plan source, policy or parameters do not match the frame expression')
         if self.expr.root.dtype not in (SignalDType.INT64, SignalDType.UINT64, SignalDType.FLOAT64):
-            raise ValueError('legacy_sum表达式必须为数值，不接受bool或enum')
+            raise ValueError('a legacy_sum expression must be numeric, not bool or enum')
         if self.expr.root.unit != self.unit:
-            raise ValueError('legacy_sum单位必须与表达式结果一致')
+            raise ValueError('the legacy_sum unit must match the expression result')
         if self.interval_parameter is not None:
             found = [item for item in self.parameters if item.name == self.interval_parameter]
             if len(found) != 1 or found[0].unit != 's' or found[0].value != 1.0:
-                raise ValueError('actual时长参数须是本计算按1秒登记的s参数')
+                raise ValueError('the actual duration parameter must be an s parameter of this calculation registered as 1 second')
             if not interval_linear(self.expr.root, self.interval_parameter):
-                raise ValueError(f'表达式须对actual参数{self.interval_parameter}线性：只出现一次，且只经乘法、作分子的除法或取负与其余部分相连，'
-                                 f'例如 power * {self.interval_parameter}')
+                raise ValueError(f'the expression must be linear in the actual parameter {self.interval_parameter}: it appears once and joins the rest only by multiplication, '
+                                 f'division as the numerator or negation, for example power * {self.interval_parameter}')
 
 
 def interval_linear(root, name):

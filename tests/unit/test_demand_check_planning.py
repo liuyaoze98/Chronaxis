@@ -78,8 +78,8 @@ class DemandCheckPlanningTests(unittest.TestCase):
         self.assertEqual(explanation.input_requirements, requirements)
         text = ' '.join(explanation.validation.warnings)
         self.assertIn('time_scope=none', text)
-        self.assertIn('未采集报文时间', text)
-        self.assertIn('不施时间筛选', text)
+        self.assertIn('frame times are not collected', text)
+        self.assertIn('without a time filter', text)
 
     def test_explicit_domain_keeps_selected_time_and_old_binding_identity(self):
         """显式范围仅省无关时间，用户半开时间筛选及旧声明v1身份保持。
@@ -154,7 +154,7 @@ class DemandCheckPlanningTests(unittest.TestCase):
         full['outputs']['contributions'] = 'full'
         cases.append(('contributions', full))
         raw = requested_config()
-        raw['outputs']['can_frames'] = dict(source='bus', format='asc')
+        raw['outputs']['can_frames'] = dict(source='bus', format='asc', name='frames')
         cases.append(('raw', raw))
         multiple = requested_config()
         other = deepcopy(multiple['sources'][0])
@@ -243,7 +243,7 @@ class DemandCheckPlanningTests(unittest.TestCase):
             ('mixed', replace(whole, calculations=mixed.calculations, intervals=mixed.intervals)),
             ('full_contributions', replace(whole, outputs=replace(whole.outputs, contributions='full'))),
             ('can_frames', replace(whole, outputs=replace(whole.outputs,
-                can_frames=CANFramesOutput('bus', FrameExportSpec('asc'))))),
+                can_frames=CANFramesOutput('bus', FrameExportSpec('asc', name='frames'))))),
             ('multiple_sources', replace(whole, sources=whole.sources + (other,))),
             ('all_decode', replace(whole, sources=(replace(source,
                 config=replace(source.config, decode_scope='all')),))),
@@ -265,7 +265,7 @@ class DemandCheckPlanningTests(unittest.TestCase):
                     require_can_decode_scope(bad)
                 with self.assertRaises(AnalysisError) as caught:
                     runner.run(bad, work_dir='work/forbidden-typed-domain')
-                self.assertIn('计划尚不能执行', str(caught.exception))
+                self.assertIn('The plan cannot run yet', str(caught.exception))
                 fake_module.RunSession.assert_not_called()
 
     def test_unbounded_ordinary_plan_matches_actual_explicit_domain(self):

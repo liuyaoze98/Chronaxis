@@ -20,7 +20,7 @@ class StartupProtocolErrors(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'PROBE') as caught:
                 _process_start.registered_entry(connection,token,target,())
         target.assert_not_called()
-        self.assertTrue(any('关闭失败' in note and 'OSError' in note for note in caught.exception.__notes__))
+        self.assertTrue(any('Failed to close' in note and 'OSError' in note for note in caught.exception.__notes__))
 
     def test_successful_handshake_close_error_prevents_business(self):
         """完整GO之后若启动通道关闭失败，仍抛原关闭错误且不运行任务。"""

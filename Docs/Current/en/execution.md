@@ -28,7 +28,7 @@ Four is the recommended example limit, not the software default: omission still 
 <a id="完整最小例与执行扩展"></a>
 ## Minimal examples and optional settings
 
-[calculation-minimal.yaml](../examples/calculation-minimal.yaml) reads one supplied ASC file, decodes power with teaching.dbc, and produces 30 J. It retains the basic limit `process_count: 4`. For this single ASC file with the default `file_merge: concatenate`, reading and analysis run in the current process without a file worker. This statement applies to this example's input and file organization.
+[calculation-minimal.yaml](../examples/calculation-minimal.yaml) reads one supplied ASC file, decodes power with teaching.dbc, and produces 30 J. It retains the basic limit `process_count: 4`. For this single ASC file (one file is read directly in order when `file_merge` is left out), reading and analysis run in the current process without a file worker. This statement applies to this example's input and file organization.
 
 [execution-diagnostics.yaml](../examples/execution-diagnostics.yaml) uses the same ASC/DBC with the reference backend, one sample per batch, a one-row result buffer, and input tracing. The value remains 30 J and `input_trace` becomes available. These tiny batches demonstrate batching; they are not performance recommendations.
 
@@ -90,7 +90,7 @@ The [minimal integral configuration](../examples/calculation-minimal.yaml) has `
 
 Both numerical implementations use the same units, validity and missing-data rules. They need not take the same time, and NumPy is not guaranteed to be faster for every task. `AnalysisRunner(backend="reference")` or the single-run CLI option `--backend reference` overrides the plan for that run. The explain fields `requested_backend`, `selected_backend` and `backend_reason` show the request, static selection and reason. The manifest records the actual reference/numpy backend; auto is a selection policy, not a third numerical algorithm. A batch override of auto selects independently for each job. Both use the project's installed dependencies.
 
-When certain conditions hold, the program also hands part of the integration to file workers: with `concatenate` they calculate the integral areas within each file, and with `time_order` they group each file's messages that share a timestamp. This optimization is chosen automatically; it cannot and need not be switched on, and it does not change what the integral means. See [Appendix: when the parallel integration path applies](#integral-path-conditions) at the end of this page if you are investigating performance.
+When certain conditions hold, the program also hands part of the integration to file workers: when files are read in order (`strict_validation`, `move_to_follow`, or a left-out `file_merge` that reads in order) they calculate the integral areas within each file, and when files are sorted by time (`merge_by_time`) they group each file's messages that share a timestamp. This optimization is chosen automatically; it cannot and need not be switched on, and it does not change what the integral means. See [Appendix: when the parallel integration path applies](#integral-path-conditions) at the end of this page if you are investigating performance.
 
 <a id="batch_rows输入批次大小"></a>
 <a id="batch_rows-输入批次大小"></a>
@@ -244,10 +244,10 @@ A derived signal defined as `twice_power = power * 2` has the same expression el
 
 An eligible task with exactly one ASC/BLF source and at least two files also hands part of the work to file workers; no extra switch is needed:
 
-- Files joined in order (`file_merge: concatenate`, or `auto` choosing it) with `process_count` greater than `1`: workers read, decode, evaluate expressions and calculate integral areas within each file; the main process handles file boundaries and accumulates areas in their original order.
-- Files merged by time (`file_merge: time_order`, or `auto` choosing it; also with `process_count: 1`): workers read, decode and group each file's target messages that share a timestamp; after every file has been read, the main process merges the groups in time and file order, then evaluates and accumulates them with the same rules as the existing path.
+- Files read in order (`file_merge: strict_validation`, `move_to_follow`, or left out and reading in order) with `process_count` greater than `1`: workers read, decode, evaluate expressions and calculate integral areas within each file; the main process handles file boundaries and accumulates areas in their original order.
+- Files sorted by time (`file_merge: merge_by_time`, or left out and sorting by time; also with `process_count: 1`): workers read, decode and group each file's target messages that share a timestamp; after every file has been read, the main process merges the groups in time and file order, then evaluates and accumulates them with the same rules as the existing path.
 
-Both require `auto`, without lookup declarations, non-integral calculations or exports (a raw-frame export that uses direct export is allowed), and give the same results as the existing path. Raw CAN CSV, single-file runs, and `concatenate` runs with a process limit of `1` keep their existing paths.
+Both require `auto`, without lookup declarations, non-integral calculations or exports (a raw-frame export that uses direct export is allowed), and give the same results as the existing path. Raw CAN CSV, single-file runs, and runs reading files in order with a process limit of `1` keep their existing paths.
 
 The parallel integration path checks its budget before reading the first frame. If it does not fit, the original reading and calculation path is used. If that path also does not fit, or a budget, data or process failure occurs after reading begins, execution stops and reports the error; it does not reread data with another algorithm. File workers share the current memory budget rather than each receiving another copy of it.
 

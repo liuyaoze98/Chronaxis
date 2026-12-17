@@ -11,22 +11,29 @@ from pathlib import Path
 import platform
 from uuid import uuid4
 
-from .budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from .budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner, _close_file_handle
 from .errors import ResultClosedError, ResultFormatError
 
 
+MAX_FILES = 16  # 一个导出目录默认最多的文件数（含完成清单）。
+
+
 class ExportFiles:
-    """拥有当前/挂起的有限输出文件、消费游标及可选处理owner，最多16文件。"""
+    """拥有当前/挂起的有限输出文件、消费游标及可选处理owner，默认最多16文件。"""
 
-    def __init__(self, destination, budget, *, integrity=True, timestamped=False):
-        """预检输出并创建独占临时目录。参数: destination输出根、budget共享账本，integrity控制摘要，timestamped为内部选择的公开时间命名模式。
+    def __init__(self, destination, budget, *, integrity=True, timestamped=False, max_files: int = MAX_FILES):
+        """预检输出并创建独占临时目录。参数: destination输出根、budget共享账本，integrity控制摘要，timestamped为内部选择的公开时间命名模式；
+        max_files为目录里最多的文件数（含完成清单），默认16；按源文件分开写出的报文导出给源文件数加1（EXPORT-SPLIT-01）。
 
-        返回: owner。异常: 路径/平台/预算/I/O错；清理失败附export_cleanup_owner。
+        返回: owner。异常: 路径/平台/预算/I/O错；max_files不是正整数时ValueError；清理失败附export_cleanup_owner。
         """
         if not isinstance(destination,(str,Path)) or not isinstance(budget,ResourceBudget):
-            raise TypeError('导出需要目录路径和ResourceBudget')
+            raise TypeError('Export needs a folder path and a ResourceBudget')
         if type(integrity) is not bool:
-            raise TypeError('integrity必须为bool')
+            raise TypeError('integrity must be bool')
+        if type(max_files) is not int or max_files<1:
+            raise ValueError('The export folder file limit must be a positive integer')
+        self._max_files=max_files
         self._integrity=integrity
         self._timestamped = timestamped
         self._failed = False
@@ -59,7 +66,7 @@ class ExportFiles:
             self._temporary_identity = directory_identity(self.temporary)
         except BaseException as error:
             self._failed = True
-            _cleanup_owner(self,error,'export_cleanup_owner','导出目录构造')
+            _cleanup_owner(self,error,'export_cleanup_owner','export folder setup')
             raise
 
     @property
@@ -72,12 +79,12 @@ class ExportFiles:
         """打开一个固定平面文件。参数: name安全文件名。返回: None。异常: 未关闭/重复/非法名/I/O错。
         """
         if self._closed or self.stream is not None:
-            raise ResultClosedError('导出已关闭或前一文件未关闭')
+            raise ResultClosedError('The export is closed, or the previous file is still open')
         if (type(name) is not str or not name or len(name)>128 or Path(name).name!=name
-                or any(c in name for c in '/\\:') or name in ('.','..') or len(self.files)+len(self._parked)>=16):
-            raise ValueError('导出文件名或数量非法')
+                or any(c in name for c in '/\\:') or name in ('.','..') or len(self.files)+len(self._parked)>=self._max_files):
+            raise ValueError('Invalid export file name or count')
         if name in self._parked or any(item['name']==name for item in self.files):
-            raise ValueError('导出文件重复')
+            raise ValueError('Duplicate export file')
         # 多张表共用同次输入时会同时存在缓冲；每个新文件单独预约，不各自借满总预算。
         _reserve_owned_ram(self,131072,'_fixed_cost')
         self.stream = (self.temporary/name).open('xb',buffering=65536)
@@ -87,7 +94,7 @@ class ExportFiles:
         """切换有限输出表，不重新打开或覆盖。参数: name已开或新固定文件名。返回: None。异常: 打开/状态错。
         """
         if self._closed:
-            raise ResultClosedError('导出已关闭')
+            raise ResultClosedError('The export is closed')
         if self._name == name:
             return
         if self.stream is not None:
@@ -103,16 +110,16 @@ class ExportFiles:
         """有限块实际写入并更新摘要。参数: payload最多64KiB bytes。返回: None。异常: 配额/写入/结构错。
         """
         if self._closed or self.stream is None:
-            raise ResultClosedError('导出文件未打开')
+            raise ResultClosedError('The export file is not open')
         if type(payload) is not bytes or len(payload)>65536:
-            raise ResultFormatError('导出块需要至多64KiB bytes')
+            raise ResultFormatError('An export block must be bytes of at most 64 KiB')
         # 配额在任何写动作之前预约，短写继续；零进展不能伪装成功。
         self._budget.reserve_spool(len(payload))
         position = 0
         while position < len(payload):
             written = self.stream.write(payload[position:])
             if type(written) is not int or not 0 < written <= len(payload)-position:
-                raise OSError('导出写入没有合法进展')
+                raise OSError('The export write made no progress')
             position += written
         if self._hash is not None: self._hash.update(payload)
         self._bytes += len(payload)
@@ -122,7 +129,7 @@ class ExportFiles:
         """
         if self.stream is None:
             return
-        self.stream.close()
+        _close_file_handle(self.stream)
         self.stream = None
         self.files.append(dict(name=self._name,bytes=self._bytes,
             **({} if self._hash is None else {'sha256':self._hash.hexdigest()})))
@@ -153,9 +160,9 @@ class ExportFiles:
         """
         if (self._closed or self.verifier is not None or type(name) is not str or not name or len(name)>128 or Path(name).name!=name
                 or any(c in name for c in '/\\:') or name in ('.','..')
-                or len(self.files)+len(self._parked)+(self.stream is not None)>=16
+                or len(self.files)+len(self._parked)+(self.stream is not None)>=self._max_files
                 or name==self._name or name in self._parked or any(f['name']==name for f in self.files)):
-            raise ValueError('外部导出文件名称或状态非法')
+            raise ValueError('Invalid external export file name or state')
         # 未请求完整性诊断时，只登记外部writer已关闭文件的实际大小，不为摘要回读。
         if not self._integrity:
             self.files.append({'name':name,'bytes':(self.temporary/name).stat().st_size})
@@ -167,7 +174,7 @@ class ExportFiles:
             if not chunk:
                 break
             digest.update(chunk); size+=len(chunk)
-        self.verifier.close()
+        _close_file_handle(self.verifier)
         self.verifier=None
         self.files.append({'name':name,'sha256':digest.hexdigest(),'bytes':size})
 
@@ -183,7 +190,7 @@ class ExportFiles:
             self.worker.close()
             self.worker = None
         if self.verifier is not None:
-            self.verifier.close()
+            _close_file_handle(self.verifier)
             self.verifier=None
         self.close_files()
         publication = None
@@ -226,7 +233,7 @@ class ExportFiles:
                 try:
                     publication.close()
                 except BaseException as cleanup:
-                    error.add_note('导出命名锁释放失败：' + str(cleanup))
+                    error.add_note('Failed to release the export name lock: ' + str(cleanup))
             raise
 
     def close(self):
@@ -244,7 +251,7 @@ class ExportFiles:
             self.worker.close()
             self.worker = None
         if self.verifier is not None:
-            self.verifier.close()
+            _close_file_handle(self.verifier)
             self.verifier=None
         self.close_files()
         _release_owned_ram(self,self._row_cost,'_row_cost')

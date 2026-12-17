@@ -13,7 +13,7 @@ def field_path_text(path):
         elif type(part) is str:
             result+=('.'+part if part.isidentifier() else '['+json.dumps(part,ensure_ascii=False)+']')
         else:
-            raise TypeError('配置字段路径只接受文本键或整数下标')
+            raise TypeError('A config field path only accepts text keys or integer indexes')
     return result
 
 

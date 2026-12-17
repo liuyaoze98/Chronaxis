@@ -23,9 +23,9 @@ def _integer(value, name, minimum=0):
     异常: TypeError为非原生int，ValueError为小于下限。
     """
     if type(value) is not int:
-        raise TypeError(name + '需要原生int')
+        raise TypeError(name + ' must be an int')
     if value < minimum:
-        raise ValueError(name + '低于允许下限')
+        raise ValueError(name + ' is below the allowed minimum')
 
 
 def _sha256(value, name):
@@ -35,9 +35,9 @@ def _sha256(value, name):
     异常: TypeError/ValueError为类型、长度或非hex字符；不读取文件证明实际内容。
     """
     if type(value) is not str:
-        raise TypeError(name + '需要str')
+        raise TypeError(name + ' must be a str')
     if len(value) != 64 or any(char not in '0123456789abcdefABCDEF' for char in value):
-        raise ValueError(name + '需要64位hex SHA256')
+        raise ValueError(name + ' must be a 64-digit hex SHA256')
 
 
 def _pairs(value, name, hashes=False):
@@ -47,15 +47,15 @@ def _pairs(value, name, hashes=False):
     返回: None。异常: TypeError/ValueError为结构、空文本、重复键或非法SHA。
     """
     if type(value) is not tuple:
-        raise TypeError(name + '需要tuple')
+        raise TypeError(name + ' must be a tuple')
     keys = set()
     for pair in value:
         if type(pair) is not tuple or len(pair) != 2 or any(type(item) is not str for item in pair):
-            raise TypeError(name + '需要原生文本二元tuple')
+            raise TypeError(name + ' must be tuples of two strings')
         require_text(pair[0], name + '.key')
         require_text(pair[1], name + '.value')
         if pair[0] in keys:
-            raise ValueError(name + '键重复')
+            raise ValueError(name + ' has a duplicate key')
         keys.add(pair[0])
         if hashes:
             _sha256(pair[1], name + '.sha256')
@@ -78,14 +78,14 @@ class CANUnitCheck:
         require_identifier(self.alias, 'can_unit.alias')
         require_text(self.input_unit, 'can_unit.input_unit')
         if self.dbc_unit is not None and type(self.dbc_unit) is not str:
-            raise TypeError('can_unit.dbc_unit需要str或None')
+            raise TypeError('can_unit.dbc_unit must be a str or None')
         if type(self.status) is not str or self.status not in ('verified', 'declared'):
-            raise ValueError('CAN单位状态仅verified/declared')
+            raise ValueError('CAN unit status must be verified or declared')
         missing = self.dbc_unit is None or self.dbc_unit == ''
         if self.status == 'verified' and (missing or self.dbc_unit != self.input_unit):
-            raise ValueError('verified需要非空DBC单位与原input_unit完全相同')
+            raise ValueError('verified needs a non-empty DBC unit equal to input_unit')
         if self.status == 'declared' and not missing:
-            raise ValueError('declared仅用于DBC单位None或空字符串')
+            raise ValueError('declared is only for a DBC unit that is None or empty')
 
 
 @dataclass(frozen=True)
@@ -114,11 +114,11 @@ class CANFrameFormatNotice:
         LegacyCANField(self.channel, self.signal, self.frame_id,
                        self.is_extended, self.requested_is_fd)
         if type(self.dbc_is_fd) is not bool or type(self.is_extended) is not bool:
-            raise TypeError('DBC帧型提示需要原生bool')
+            raise TypeError('The DBC frame format note needs bool values')
         if self.dbc_is_fd is not True or self.requested_is_fd is not False:
-            raise ValueError('仅兼容DBC FD声明与显式经典CAN定位')
+            raise ValueError('Only a DBC FD declaration with an explicit classic CAN location is allowed')
         if type(self.code) is not str or self.code != 'dbc_fd_classic_selector':
-            raise ValueError('CAN帧型提示code非法')
+            raise ValueError('Invalid CAN frame format note code')
 
 
 @dataclass(frozen=True)
@@ -165,83 +165,83 @@ class CANSourceMetadata:
         for name in ('path', 'dbc_path', 'read_identity'):
             require_text(getattr(self, name), 'can_source.' + name)
         if type(self.legacy_profile) is not str or self.legacy_profile != PROFILE_ID:
-            raise ValueError('CAN清单仅支持sclicer-functions-v1')
+            raise ValueError('The CAN manifest only supports sclicer-functions-v1')
         _integer(self.channel, 'can_source.channel')
         _integer(self.worker_pid, 'can_source.worker_pid', 1)
         _integer(self.frame_count, 'can_source.frame_count')
         _integer(self.raw_spool_bytes, 'can_source.raw_spool_bytes')
         # 明确记录实际解码范围；bool与int相等不能被tuple比较误当成同一策略。
         if type(self.decode_scope) is not str or self.decode_scope not in ('all', 'requested'):
-            raise ValueError('CAN解码方式仅all/requested')
+            raise ValueError('CAN decode scope must be all or requested')
         if (type(self.decode_frame_ids) is not tuple or len(self.decode_frame_ids) > 4096
                 or any(type(value) is not int or not 0 <= value <= 0x1fffffff for value in self.decode_frame_ids)):
-            raise TypeError('CAN固定解码集合需至多4096个29位原生整数的tuple')
+            raise TypeError('The fixed CAN decode set must be a tuple of at most 4096 29-bit integers')
         if (any(left >= right for left, right in zip(self.decode_frame_ids, self.decode_frame_ids[1:]))
                 or self.decode_scope == 'all' and self.decode_frame_ids):
-            raise ValueError('CAN固定解码ID需严格递增，all不另设固定集合')
+            raise ValueError('Fixed CAN decode IDs must be strictly increasing; all has no fixed set')
         # 原requested历史可以保全字段；新字段投影必须明确声明，不能冒称all。
         if (type(self.decoded_values_policy) is not str
                 or self.decoded_values_policy not in ('all_values-v1', 'requested_fields-v1')):
-            raise ValueError('CAN解码字段策略仅all_values-v1/requested_fields-v1')
+            raise ValueError('CAN decode field policy must be all_values-v1 or requested_fields-v1')
         if self.decode_scope == 'all' and self.decoded_values_policy != 'all_values-v1':
-            raise ValueError('all解码方式必须保留all_values-v1字段策略')
+            raise ValueError('Decode scope all must keep the field policy all_values-v1')
         # 空来源不制造零长实际观测；非空真实单点可first==last，保int64原坐标。
         if self.input_check not in ('auto', 'full') or self.time_scope not in ('none', 'selected', 'source'):
-            raise ValueError('CAN实际检查/时间范围非法')
+            raise ValueError('Invalid CAN check or time range')
         if self.input_check == 'full' and self.time_scope != 'source':
-            raise ValueError('完整检查必须提供全来源时间范围')
+            raise ValueError('A full check must give the time range of the whole source')
         if self.input_check == 'auto' and self.check_policy_version != 'demand-check-v1':
-            raise ValueError('按需检查需要明确策略版本')
+            raise ValueError('An on-demand check needs a policy version')
         if self.retained_record_count is not None:
             _integer(self.retained_record_count, 'can_source.retained_record_count')
             if self.retained_record_count > self.frame_count:
-                raise ValueError('保留记录数超过原读取数')
+                raise ValueError('More records kept than read')
         _integer(self.full_check_count, 'can_source.full_check_count')
         if self.full_check_count > self.frame_count:
-            raise ValueError('完整回退数超过原读取数')
+            raise ValueError('More backward steps than records read')
         if self.time_scope != 'selected' and (self.selected_first_ns is not None or self.selected_last_ns is not None):
-            raise ValueError('只有目标时间模式能声明目标首末')
+            raise ValueError('Only the target time mode can report target first and last times')
         if self.time_scope != 'source':
             if self.first_ns is not None or self.last_ns is not None:
-                raise ValueError('未采集全部时间不能声明全来源首末')
+                raise ValueError('First and last times of the whole source cannot be reported when not all times were read')
             if self.time_scope == 'selected':
                 if not self.retained_record_count:
                     # 没有目标记录（或没有已核实的目标计数）不能制造目标时间范围。
                     if self.selected_first_ns is not None or self.selected_last_ns is not None:
-                        raise ValueError('没有目标记录不能声明目标首末时间')
+                        raise ValueError('Target first and last times cannot be reported without target records')
                 else:
                     require_int64_ns(self.selected_first_ns)
                     require_int64_ns(self.selected_last_ns)
                     if self.selected_first_ns > self.selected_last_ns:
-                        raise ValueError('目标时间首末回退')
+                        raise ValueError('Target last time is earlier than the first time')
         elif self.frame_count == 0:
             if self.first_ns is not None or self.last_ns is not None:
-                raise ValueError('空CAN来源首末必须None')
+                raise ValueError('First and last times of an empty CAN source must be None')
         else:
             if type(self.first_ns) is not int or type(self.last_ns) is not int:
-                raise TypeError('非空CAN首末需要原生int64')
+                raise TypeError('First and last times of a non-empty CAN source must be int64 values')
             require_int64_ns(self.first_ns, 'can_source.first_ns')
             require_int64_ns(self.last_ns, 'can_source.last_ns')
             if self.first_ns > self.last_ns:
-                raise ValueError('CAN首坐标不能晚于末坐标')
+                raise ValueError('The CAN first time cannot be later than the last time')
         # 不保存原帧是计划明确选择的事实；不能填假路径或空文件SHA冒充已保存。
         # 三项必须同时表示未保存，实际保留的仓仍严格检查原路径和摘要。
         if self.raw_store_path is None:
             if self.raw_store_sha256 is not None or self.raw_spool_bytes != 0:
-                raise ValueError('未保存原帧时路径/SHA必须为None且原帧暂存费用为0')
+                raise ValueError('Without saved original frames, path and SHA must be None and the frame storage cost 0')
         else:
             require_text(self.raw_store_path, 'can_source.raw_store_path')
             _sha256(self.raw_store_sha256, 'can_source.raw_store_sha256')
         _pairs(self.dependency_versions, 'can_source.dependency_versions')
         _pairs(self.vendor_sha256, 'can_source.vendor_sha256', hashes=True)
         if type(self.unit_checks) is not tuple or any(type(item) is not CANUnitCheck for item in self.unit_checks):
-            raise TypeError('CAN单位清单需要CANUnitCheck tuple')
+            raise TypeError('The CAN unit list must be a tuple of CANUnitCheck')
         if len({item.alias for item in self.unit_checks}) != len(self.unit_checks):
-            raise ValueError('CAN单位清单别名重复')
+            raise ValueError('Duplicate alias in the CAN unit list')
         if (type(self.frame_format_notices) is not tuple
                 or any(type(item) is not CANFrameFormatNotice for item in self.frame_format_notices)):
-            raise TypeError('CAN帧型提示需要冻结CANFrameFormatNotice tuple')
+            raise TypeError('CAN frame format notes must be a tuple of frozen CANFrameFormatNotice')
         aliases = {item.alias for item in self.unit_checks}
         if (len({item.alias for item in self.frame_format_notices}) != len(self.frame_format_notices)
                 or any(item.alias not in aliases or item.channel != self.channel for item in self.frame_format_notices)):
-            raise ValueError('CAN帧型提示不能重复、跨来源通道或引用未知别名')
+            raise ValueError('CAN frame format notes cannot repeat, cross source channels or refer to unknown aliases')

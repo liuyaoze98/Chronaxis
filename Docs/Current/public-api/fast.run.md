@@ -29,8 +29,8 @@ PlanValidationError为配置不合法；ValueError为非法覆盖或数值/协�
 
 ### 执行与资源
 
-读取配置/DBC及分卷；工作进程求单帧贡献，主进程逐条累计。单进程内联；time_order多文件需暂存。Windows多进程调用须置于`if __name__ == "__main__":`保护中，清单最后发布。
+读取配置/DBC及分卷；工作进程求单帧贡献，主进程逐条累计。单进程内联；按时间归并（merge_by_time）的多文件需暂存。Windows多进程调用须置于`if __name__ == "__main__":`保护中，清单最后发布。
 
 [高性能积分器教程](../fast-energy.md)
 
-源码：[`src/chronaxis/fast/run.py:68`](../../../src/chronaxis/fast/run.py#L68)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/fast/run.py:68`](../../../src/chronaxis/fast/run.py#L68)（行号对应 Chronaxis 0.5.0 源码）。

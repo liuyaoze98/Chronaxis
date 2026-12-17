@@ -15,7 +15,7 @@
 | [part-2.asc](examples/data/can/conditional-energy/part-2.asc) | 第2卷，90～123秒；延续上一卷的条件状态。|
 | [signals.dbc](examples/data/can/conditional-energy/signals.dbc) | 合成报文0x100的状态、电流、电压及1000ms周期。|
 
-本例对应 Chronaxis 0.4.0。先按[安装说明](installation.md)安装，推荐 `pip install "chronaxis==0.4.0"`；安装会自动带上本版声明的 CAN 依赖，不要另行更换 cantools 版本。然后进入[手册的 examples 目录](installation.md#find-examples)执行：
+本例对应 Chronaxis 0.5.0。先按[安装说明](installation.md)安装，推荐 `pip install "chronaxis==0.5.0"`；安装会自动带上本版声明的 CAN 依赖，不要另行更换 cantools 版本。然后进入[手册的 examples 目录](installation.md#find-examples)执行：
 
 ```powershell
 chronaxis validate conditional-energy.yaml --format json
@@ -96,13 +96,15 @@ ASC/BLF格式自动识别；唯一来源及通道不用在每条信号中重复�
 
 ## 实际输出与解释
 
-普通配置默认输出一张[事件结果.csv](examples/results/conditional-energy-yaml/事件结果.csv)，起止时间和能量在同一行，没有额外的贡献明细或输入追溯。[状态摘要](examples/results/conditional-energy-yaml/result-summary.json)摘取真实运行清单的必要信息。
+普通配置默认输出一张事件结果表[event_results.csv](examples/results/conditional-energy-yaml/event_results.csv)，起止时间和能量在同一行，没有额外的贡献明细或输入追溯。[状态摘要](examples/results/conditional-energy-yaml/result-summary.json)摘取真实运行清单的必要信息。
 
-| 区间 | 开始时间（s） | 结束时间（s） | 区间状态 | energy_kwh（kWh） | energy_kwh：状态 | 统计开始（s） |
+| Event no. | Start (s) | End (s) | Status | energy_kwh (kWh) | energy_kwh status | Statistics start (s) |
 |---|---|---|---|---|---|---|
-| 1 | 61 | 122 | 正常结束 | 0.06777777777777777 | 完整 | 61 |
+| 1 | 61 | 122 | ended | 0.06777777777777777 | complete | 61 |
 
-只有61秒长的活动合格，60秒整的活动被排除；积分范围为[61,122)，包括最初的60秒。确认时刻是121.000000001秒，代表从61秒开始严格超过60秒的第一个整数纳秒时刻，它不改变积分起点。末列“统计开始（s）”写明积分从61秒开始；改为`selection_origin: confirmed`后该列为121.000000001，能量变为0.00111111111kWh。本例只要整段积分，普通表不额外保存确认时刻；需要底层事件时可使用iter_events。
+表中只列出要看的列；完整文件另有`Rule`（规则）、`Note`（区间说明）和`energy_kwh note`（计算说明）三列，本例都为`eligible`或空。`ended`表示区间正常结束，`complete`表示能量计算完整。
+
+只有61秒长的活动合格，60秒整的活动被排除；积分范围为[61,122)，包括最初的60秒。确认时刻是121.000000001秒，代表从61秒开始严格超过60秒的第一个整数纳秒时刻，它不改变积分起点。末列`Statistics start (s)`（统计开始）写明积分从61秒开始；改为`selection_origin: confirmed`后该列为121.000000001，能量变为0.00111111111kWh。本例只要整段积分，普通表不额外保存确认时刻；需要底层事件时可使用iter_events。
 
 清单analysis_outcome.rules显示eligible找到1个事件且has_unknown为false；calculations.complete为1，表示一项计算完整，不是能量值。能量直接读取energy_kwh（kWh）列，无需再换单位。completed只代表任务及结果发布成功，是否完整仍看每项指标的状态。
 
@@ -120,14 +122,14 @@ manifest_path = Path(sys.argv[1])
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 path = next(manifest_path.parent / item["name"]
             for item in manifest["outputs"]
-            if item["name"].startswith("事件结果_"))
+            if item["name"].startswith("event_results_"))
 with path.open(encoding="utf-8-sig", newline="") as stream:
     for row in csv.DictReader(stream):
-        print(row["开始时间（s）"], row["结束时间（s）"],
-              row["energy_kwh（kWh）"], "kWh", row["energy_kwh：状态"])
+        print(row["Start (s)"], row["End (s)"],
+              row["energy_kwh (kWh)"], "kWh", row["energy_kwh status"])
 ```
 
-从本例工作目录执行`python show_energy.py "CLI摘要中的manifest路径"`，输出为61 122 0.06777777777777777 kWh 完整。这里逐行读结果，不把全部区间装入内存。已有程序依赖原events.csv/calculations.csv时，显式选择outputs.tables: csv，详见[交换格式](results.md#为程序选择交换格式)。
+从本例工作目录执行`python show_energy.py "CLI摘要中的manifest路径"`，输出为61 122 0.06777777777777777 kWh complete。这里逐行读结果，不把全部区间装入内存。已有程序依赖原events.csv/calculations.csv时，显式选择outputs.tables: csv，详见[交换格式](results.md#为程序选择交换格式)。
 
 ## 换成自己的ASC或BLF
 

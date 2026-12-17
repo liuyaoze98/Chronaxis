@@ -6,35 +6,35 @@
 <a id="默认输出-直接看区间和数值"></a>
 ## Default output: intervals and values together
 
-Ordinary configurations can omit `outputs`. After running, open the CSV files with Chinese names. Calculations for the same event or window are already on one row, so you do not need to join IDs or convert nanoseconds yourself. Files use UTF-8 with a BOM for Windows spreadsheet software. Values are not rounded merely for display.
+Ordinary configurations can omit `outputs`. After running, open the readable CSV files. Calculations for the same event or window are already on one row, so you do not need to join IDs or convert nanoseconds yourself. Files use UTF-8 with a BOM so that Windows spreadsheet software reads user names, such as Chinese rule or signal names, correctly. Values are not rounded merely for display.
 
 To see what the output looks like first, open [Example results](example-results.md): each complete configuration has its command, actual result tables and an explanation of the values. This page explains the fields; configuration files and result files have different structures.
 
-For example, the [conditional energy example](conditional-energy.md) produces one qualifying interval. These are the actual Chinese output headers and values:
+For example, the [conditional energy example](conditional-energy.md) produces one qualifying interval. These are the actual output headers and values:
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | energy_kwh（kWh） | energy_kwh：状态 | energy_kwh：说明 | 统计开始（s） |
-|---|---|---|---|---|---|---|---|---|
-| 1 | eligible | 61 | 122 | 正常结束 | 0.06777777777777777 | 完整 | | 61 |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | energy_kwh (kWh) | energy_kwh status | energy_kwh note | Statistics start (s) |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | eligible | 61 | 122 | ended | | 0.06777777777777777 | complete | | 61 |
 
-This reads: interval (`区间`) 1 for rule (`规则`) `eligible` starts at 61 seconds and ends at 122 seconds, with energy **0.06777777777777777 kWh**. `正常结束` means it ended normally; `完整` means this calculation is complete. The interval includes 61 and excludes 122: `[61,122)`. The last column `统计开始（s）` (statistics start) is where the metrics actually begin, determined by the rule's `selection_origin`; rows without event metrics leave it blank. A whole-event integral does not also display confirmation time. `确认时间（s）` appears when requested event, window, pairing, or other results need it. Start/end remain actual times; no extra duration is calculated just for presentation.
+This reads: event interval (`Event no.`) 1 for rule `eligible` starts at 61 seconds and ends at 122 seconds, with energy **0.06777777777777777 kWh**. The interval status `ended` means it ended normally, and `Note` is empty; `complete` means this calculation is complete. The interval includes 61 and excludes 122: `[61,122)`. The last column `Statistics start (s)` is where the metrics actually begin, determined by the rule's `selection_origin`; rows without event metrics leave it blank. A whole-event integral does not also display confirmation time. `Confirmed (s)` appears when requested event, window, pairing, or other results need it. Start/end remain actual times; no extra duration is calculated just for presentation.
 
 | Requested result | Default file | How to read it |
 |---|---|---|
-| Session statistics | `会话结果.csv` | Session results: one row combines the session's metrics, each with its own unit, status, and explanation. |
-| Events and event-scoped statistics | `事件结果.csv` | Event results: interval number, rule, and endpoints appear once; metrics follow across the row. |
-| Windows and window-scoped statistics | `窗口结果.csv` | Window results: `父事件区间` refers to interval numbers in the event table; several numbers mean several parent events. |
-| Request/response pairing | `配对结果.csv` | Pairing results: request/response numbers refer to the event table. Decision times and delays use seconds. |
-| `select` details | `选择结果.csv` | Selection results: each update's value, unit, validity, and true/unknown selection state. |
-| v4 result aggregations | `聚合结果.csv` | One row per group, with value, unit, candidate and included counts, and exclusions. Published filenames carry the run timestamp. |
-| Explicitly requested contributions or input trace | `贡献明细.csv`, `输入追溯.csv` | Contribution details and input trace: requested locations and reasons. Ordinary runs do not produce them. |
+| Session statistics | `session_results.csv` | Session results: one row combines the session's metrics, each with its own unit column `<name> (<unit>)`, status column `<name> status` and note column `<name> note`. |
+| Events and event-scoped statistics | `event_results.csv` | Event results: interval number, rule, and endpoints appear once; metrics follow across the row. |
+| Windows and window-scoped statistics | `window_results.csv` | Window results: `Window no.` numbers the windows; `Event no.` refers to interval numbers in the event table, and several numbers mean several parent events. |
+| Request/response pairing | `pair_results.csv` | Pairing results: `Request event no.` and `Response event no.` refer to the event table. Decision times and delays use seconds. |
+| `select` details | `selection_results.csv` | Selection results: each update's value, unit, validity, and true/unknown selection state. |
+| v4 result aggregations | `aggregation_results.csv` | One row per group, with value, unit, candidate and included counts, and exclusions. Published filenames carry the run timestamp. |
+| Explicitly requested contributions or input trace | `contributions.csv`, `input_trace.csv` | Contribution details and input trace: requested locations and reasons. Ordinary runs do not produce them. |
 
-Shared dataset, entity, and session names are stored once in the publication manifest under `presentation.common_identity`. Identity columns are added to tables only when several values occur. Interval numbers are local to this output and cannot join separate runs. Signal CSV and ASC/BLF exports retain their own data formats rather than these Chinese result-table layouts.
+Shared dataset, entity, and session names are stored once in the publication manifest under `presentation.common_identity`. Identity columns are added to tables only when several values occur. Interval numbers are local to this output and cannot join separate runs. Signal CSV and ASC/BLF exports retain their own data formats rather than these result-table layouts.
 
 Time columns use exact decimal seconds, such as `922.346858001`, preserving nanosecond precision. They retain the analysis origin instead of resetting at the first result or inventing a date/timezone. Absolute coordinates also retain their actual numerical meaning; a timestamp lacking a date cannot be interpreted as a clock time on an assumed day.
 
-Read each metric's own status. `完整` means complete, `部分有效` means only the calculable portion is included, and `无法确定` means no usable number can be given. A blank cell is not zero. `数据中断` (data interruption) differs from `观测结束，活动尚未确认结束` (observation ended before the activity was confirmed to have ended). Explanation columns turn quality flags such as missing, stale, or decode error into text; a blank explanation does not establish real-world input correctness.
+Read each metric's own status. `complete` means complete, `partial` means only the calculable portion is included, and `indeterminate` means no usable number can be given. A blank cell is not zero. The interval status `data interrupted` differs from `still active when the data ended`; the other interval statuses are `ended`, `timed out` and `instant` for point events. Note columns turn quality flags such as `missing`, `expired` or `decode failed` into text; a blank explanation does not establish real-world input correctness.
 
-When no event exists, the output keeps an empty table and a manifest `result_messages` entry, for example `条件曾成立，但持续时间不满足要求` (“the condition occurred, but did not meet the duration requirement”). It does not fabricate a zero-energy row. A rule may encounter unknown periods while still producing a complete calculation for a particular event. One missing metric does not change the status of the others.
+When no event exists, the output keeps an empty table and a manifest `result_messages` entry, for example `the condition held, but not long enough`. It does not fabricate a zero-energy row. A rule may encounter unknown periods while still producing a complete calculation for a particular event. One missing metric does not change the status of the others.
 
 <a id="v4-aggregations"></a>
 ## Read aggregation results
@@ -90,9 +90,9 @@ The output directory can be reused. Every publication uses one local-time suffix
 
 ```text
 results/
-  会话结果_20261103_091500_123456.csv
+  session_results_20261103_091500_123456.csv
   run_manifest_20261103_091500_123456.json
-  会话结果_20261103_092000_654321.csv
+  session_results_20261103_092000_654321.csv
   run_manifest_20261103_092000_654321.json
 ```
  A numeric suffix resolves same-time or concurrent collisions. This naming time does not change message times, interval boundaries or energy values. Existing files are never overwritten, and unrequested outputs are not created.
@@ -101,7 +101,7 @@ Files are written and closed in temporary storage, then published individually; 
 
 Use `manifest` in the CLI summary or `OutputManifest.manifest_path` from Python, then read the manifest's `outputs` list. Do not construct a fixed `run_manifest.json` path or pick an arbitrary/latest CSV from a shared directory. An open `AnalysisResult` can be published again to the same or another directory without rereading input. An explicit `work_dir` must still be new.
 
-Names such as `事件结果.csv` and `会话结果.csv` in this chapter describe file purposes; actual publications insert the suffix before the extension. Saved teaching results retain their original filenames, so their download links do not imply fixed filenames for new runs.
+Names such as `event_results.csv` and `session_results.csv` in this chapter describe file purposes; actual publications insert the suffix before the extension. Saved teaching results retain their original filenames, so their download links do not imply fixed filenames for new runs.
 
 <a id="缺失不是零"></a>
 ## Missing is not zero
@@ -185,7 +185,7 @@ Do not assume every row has `status` and `reason`. Identify the row type first. 
 
 | Result | Fields and meaning | Model |
 |---|---|---|
-| Ordinary/per-message summary | `status=complete/partial/indeterminate`; `reason` explains why. When `reason` is `partial_coverage` (only the valid part is counted) or `insufficient_coverage` (not enough valid data), `coverage` gives the share of the statistics range that is both valid and has a known condition, from 0 to 1. The readable table writes it in the explanation column, for example “仅统计有效部分（有效覆盖99.95%）”; csv/jsonl exchange tables add a `coverage` column only when such rows exist; `analysis_outcome.calculations.lowest_coverage` in the run manifest gives the lowest value. | [SummaryCalculationRow](../reference/chronaxis.results.summary.md#api-SummaryCalculationRow) |
+| Ordinary/per-message summary | `status=complete/partial/indeterminate`; `reason` explains why. When `reason` is `partial_coverage` (only the valid part is counted) or `insufficient_coverage` (not enough valid data), `coverage` gives the share of the statistics range that is both valid and has a known condition, from 0 to 1. The readable table writes it in the note column, for example `only the valid part counted (valid coverage 99.95%)`; csv/jsonl exchange tables add a `coverage` column only when such rows exist; `analysis_outcome.calculations.lowest_coverage` in the run manifest gives the lowest value. | [SummaryCalculationRow](../reference/chronaxis.results.summary.md#api-SummaryCalculationRow) |
 | Calculation with coverage threshold | Adds `coverage_status=sufficient/indeterminate`, a threshold decision rather than a numerical ratio. | [SummaryCoverageCalculationRow](../reference/chronaxis.results.summary.md#api-SummaryCoverageCalculationRow) |
 | Event | `point`: point event; `closed`: normal end; `interrupted`: interrupted by unknown; `truncated`: observation ended; `timeout`: timed out. `trigger` identifies the trigger. No `reason` column. | [SummaryEventRow](../reference/chronaxis.results.summary.md#api-SummaryEventRow) |
 | Window segment | `complete/partial/empty`; `empty` has no actual endpoints. No `reason` column. | [SummarySegmentRow](../reference/chronaxis.results.summary.md#api-SummarySegmentRow) |

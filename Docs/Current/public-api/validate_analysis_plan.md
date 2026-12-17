@@ -33,7 +33,7 @@ TypeError: 输入不是AnalysisPlan；配置构建错误应由构建入口先报
 
 本函数直接报告的具体错误：
 
-- `TypeError`：validate_analysis_plan需要AnalysisPlan。
+- `TypeError`：`validate_analysis_plan needs an AnalysisPlan`
 
 ### 副作用说明
 
@@ -51,4 +51,4 @@ report = validate_analysis_plan(plan)
 print(report.valid, report.execution_ready)
 ```
 
-源码：[`src/chronaxis/planning/reports.py:383`](../../../src/chronaxis/planning/reports.py#L383)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:383`](../../../src/chronaxis/planning/reports.py#L383)（行号对应 Chronaxis 0.5.0 源码）。

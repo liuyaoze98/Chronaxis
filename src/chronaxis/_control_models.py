@@ -29,20 +29,20 @@ def native(value, depth=0):
     异常: 类型、深度或非有限数错误。
     """
     if depth > 320:
-        raise ValueError('控制数据嵌套超过320层')
+        raise ValueError('Control data is nested more than 320 levels deep')
     if value is None or type(value) in (str, bool, int):
         return value
     if type(value) is float:
         if not isfinite(value):
-            raise ValueError('控制数据需要有限数值')
+            raise ValueError('Control data needs finite numbers')
         return value
     if isinstance(value, Mapping):
         if any(type(key) is not str for key in value):
-            raise ValueError('控制映射键需要文本')
+            raise ValueError('Control mapping keys must be text')
         return {key: native(item, depth+1) for key,item in value.items()}
     if type(value) in (list, tuple):
         return [native(item, depth+1) for item in value]
-    raise TypeError('控制数据含未声明类型')
+    raise TypeError('Control data has an undeclared type')
 
 
 def keys(data, names):
@@ -53,7 +53,7 @@ def keys(data, names):
     异常: 缺项、多项或非字典时ValueError。
     """
     if type(data) is not dict or set(data) != set(names):
-        raise ValueError('控制模型字段不符：' + ','.join(names))
+        raise ValueError('Control model fields do not match: ' + ','.join(names))
     return data
 
 
@@ -78,7 +78,7 @@ def _scalar(value):
         return ['float', value.hex()]
     if value is None or type(value) in (str, bool, int):
         return ['value', value]
-    raise ValueError('信号无效值类型不可传输')
+    raise ValueError('This signal invalid value type cannot be sent')
 
 
 def _restore_scalar(data):
@@ -89,12 +89,12 @@ def _restore_scalar(data):
     异常: 种类、数量或浮点文本非法时ValueError。
     """
     if type(data) is not list or len(data) != 2:
-        raise ValueError('信号无效值编码非法')
+        raise ValueError('Invalid encoding of a signal invalid value')
     if data[0] == 'float' and type(data[1]) is str:
         return float.fromhex(data[1])
     if data[0] == 'value' and (data[1] is None or type(data[1]) in (str,bool,int)):
         return data[1]
-    raise ValueError('信号无效值编码非法')
+    raise ValueError('Invalid encoding of a signal invalid value')
 
 
 def pack_signal(signal):
@@ -106,7 +106,7 @@ def pack_signal(signal):
     """
     from .core.binding import SignalDefinition
     if type(signal) is not SignalDefinition:
-        raise TypeError('CAN控制信号需要SignalDefinition')
+        raise TypeError('A CAN control signal needs a SignalDefinition')
     value = extract(signal, _SIGNAL)
     for name in ('dtype', 'input_dtype', 'code_dtype'):
         value[name] = value[name].value if value[name] is not None else None
@@ -158,7 +158,7 @@ def pack_input(item):
         return ['csv', native(dict(path=str(item.path), layout=layout,
             time=extract(item.time,_CSV_TIME), id_base=item.id_base, length_base=item.length_base,
             channel_origin=item.channel_origin, payload_style=item.payload_style))]
-    raise TypeError('CAN控制输入类型未声明')
+    raise TypeError('The CAN control input type is not declared')
 
 
 def restore_input(data):
@@ -173,7 +173,7 @@ def restore_input(data):
     from .sources.raw_csv import CANCSVSpec, CSVTimeSpec
     from .sources.raw_csv_layout import CANCSVLayout, ColumnMapping
     if type(data) is not list or len(data) != 2:
-        raise ValueError('CAN输入声明结构非法')
+        raise ValueError('Invalid CAN input declaration structure')
     kind, value = data
     if kind == 'asc':
         value = dict(keys(value, _ASC))
@@ -187,12 +187,12 @@ def restore_input(data):
         value = dict(keys(value, ('path','layout','time','id_base','length_base','channel_origin','payload_style')))
         layout = dict(keys(value['layout'], _LAYOUT))
         if type(layout['fields']) is not dict:
-            raise ValueError('CAN CSV列映射需要对象')
+            raise ValueError('The CAN CSV column mapping must be an object')
         layout['fields'] = {name:ColumnMapping(**keys(mapping,_COLUMN)) for name,mapping in layout['fields'].items()}
         value.update(path=Path(value['path']), layout=CANCSVLayout(**layout),
                      time=CSVTimeSpec(**keys(value['time'],_CSV_TIME)))
         return CANCSVSpec(**value)
-    raise ValueError('CAN输入类型未知')
+    raise ValueError('Unknown CAN input type')
 
 
 def pack_source(source):
@@ -204,9 +204,9 @@ def pack_source(source):
     """
     from .sources.text_can_spec import CANTextSpec
     if type(source) is not CANTextSpec:
-        raise TypeError('CAN控制来源需要CANTextSpec')
+        raise TypeError('A CAN control source needs a CANTextSpec')
     return dict(name=source.name,inputs=[pack_input(item) for item in source.inputs],
-        dbc_path=str(source.dbc_path), channel=source.channel,
+        dbc_path=None if source.dbc_path is None else str(source.dbc_path), channel=source.channel,
         timebase=dict(timebase_id=source.timebase.timebase_id,time_type=source.timebase.time_type.value,
                       origin=source.timebase.origin),
         decode_policy=source.decode_policy,input_check=source.input_check,file_merge=source.file_merge)
@@ -225,9 +225,9 @@ def restore_source(value):
     value = dict(keys(value, ('name','inputs','dbc_path','channel','timebase','decode_policy','input_check','file_merge')))
     base = keys(value['timebase'], ('timebase_id','time_type','origin'))
     if type(value['inputs']) is not list or len(value['inputs']) != 1:
-        raise ValueError('CAN工作进程需要恰好一个输入')
+        raise ValueError('A CAN worker process needs exactly one input')
     value.update(inputs=tuple(restore_input(item) for item in value['inputs']),
-        dbc_path=Path(value['dbc_path']),
+        dbc_path=None if value['dbc_path'] is None else Path(value['dbc_path']),
         timebase=TimebaseSpec(base['timebase_id'],TimeType(base['time_type']),base['origin']))
     return CANTextSpec(**value)
 
@@ -241,7 +241,7 @@ def pack_options(options):
     """
     from .legacy.records import field_to_dict
     if type(options) is not dict or not set(options) <= _OPTIONS:
-        raise ValueError('CAN控制选项不在固定白名单')
+        raise ValueError('The CAN control option is not in the allowed list')
     result = dict(options)
     for name in ('cycle_fields','metadata_fields'):
         if name in result:
@@ -261,7 +261,7 @@ def restore_options(options):
     """
     from .legacy.records import field_from_dict
     if type(options) is not dict or not set(options) <= _OPTIONS:
-        raise ValueError('CAN控制选项不在固定白名单')
+        raise ValueError('The CAN control option is not in the allowed list')
     result = dict(options)
     for name in ('cycle_fields','metadata_fields'):
         if name in result:
@@ -296,7 +296,7 @@ def restore_frame_context(value):
     if value is None:
         return None
     if type(value) is not list or len(value) != 3 or type(value[1]) is not bool or type(value[2]) is not bool:
-        raise ValueError('CAN帧重建上下文非法')
+        raise ValueError('Invalid CAN frame rebuild context')
     rules = []
     for row in value[0]:
         row = dict(keys(row,_RULE))
@@ -314,7 +314,7 @@ def pack_result(result):
     """
     from .batch.models import BatchJobResult
     if type(result) is not BatchJobResult or result.recovery is not None:
-        raise TypeError('批量结果只能发送无活动恢复对象的事实')
+        raise TypeError('Batch results can only send facts without live recovery objects')
     value = extract(result,_RESULT)
     for name in ('output_dir','manifest_path'):
         value[name] = str(value[name]) if value[name] is not None else None
@@ -374,34 +374,34 @@ def restore_message(family, operation, arguments):
     异常: 数量、类型或模型校验错误。
     """
     if type(arguments) is not list:
-        raise ValueError('控制消息参数需要列表')
+        raise ValueError('Control message arguments must be a list')
     if family == 'integral' and operation == 'file':
         if len(arguments) not in (6,7) or type(arguments[0]) is not int or arguments[0]<0:
-            raise ValueError('并行积分文件命令参数非法')
+            raise ValueError('Invalid parallel integration file command arguments')
         index, source, signals, options, limit, context, *mode = arguments
         if type(signals) is not list or len(signals)>4096 or type(limit) is not int or limit<=0:
-            raise ValueError('并行积分声明数量或预算非法')
+            raise ValueError('Invalid parallel integration declaration count or budget')
         if mode and mode[0] not in ('terms','points'):
-            raise ValueError('并行积分文件命令模式非法')
+            raise ValueError('Invalid parallel integration file command mode')
         arguments = [index,restore_source(source),tuple(restore_signal(item) for item in signals),
                      restore_options(options),limit,restore_frame_context(context),*mode]
     elif family == 'can' and operation == 'file':
         if len(arguments) != 5:
-            raise ValueError('CAN文件命令参数数量不符')
+            raise ValueError('Wrong number of CAN file command arguments')
         source, signals, options, limit, context = arguments
         if type(signals) is not list or len(signals) > 4096:
-            raise ValueError('CAN信号声明数量非法')
+            raise ValueError('Invalid number of CAN signal declarations')
         if type(limit) is not int or limit <= 0:
-            raise ValueError('CAN工作预算非法')
+            raise ValueError('Invalid CAN work budget')
         arguments = [restore_source(source),tuple(restore_signal(item) for item in signals),
                      restore_options(options),limit,restore_frame_context(context)]
     elif family == 'batch' and operation == 'result':
         if len(arguments) != 2 or type(arguments[1]) is not bool:
-            raise ValueError('批量结果参数非法')
+            raise ValueError('Invalid batch result arguments')
         arguments = [restore_result(arguments[0]),arguments[1]]
     elif family == 'batch' and operation == 'fast_result':
         if len(arguments) not in (2,3) or type(arguments[0]) is not dict or type(arguments[1]) is not bool:
-            raise ValueError('fast批量结果参数非法')
+            raise ValueError('Invalid fast batch result arguments')
         result = dict(arguments[0])
         for name in ('output_dir','manifest_path'):
             if result.get(name) is not None:
@@ -410,7 +410,7 @@ def restore_message(family, operation, arguments):
             result['error_chain'] = tuple(result['error_chain'])
         arguments[0] = result
     elif family == 'can' and operation in ('next','close') and arguments:
-        raise ValueError('CAN无参数命令包含多余参数')
+        raise ValueError('A CAN command without arguments has extra arguments')
     return (operation, *arguments)
 
 
@@ -428,7 +428,7 @@ def _object(value, required, allowed):
     异常: 缺项、未知字段或类型错误。
     """
     if type(value) is not dict or not set(required)<=set(value) or not set(value)<=set(allowed):
-        raise ValueError('控制对象字段不符')
+        raise ValueError('Control object fields do not match')
 
 
 def _program(value, depth=0):
@@ -439,28 +439,28 @@ def _program(value, depth=0):
     异常: 未知操作、dtype、参数或深度错误。
     """
     if depth>128:
-        raise ValueError('fast控制指令深度超过128')
+        raise ValueError('A fast control instruction is nested more than 128 levels deep')
     _object(value,('op','dtype'),('op','dtype','name','value','args','scale','offset'))
     operation=value['op']
     if value['dtype'] not in ('int64','uint64','float64'):
-        raise ValueError('fast控制指令数值类型非法')
+        raise ValueError('Invalid number type in a fast control instruction')
     if operation=='name':
         keys(value,('op','dtype','name'))
-        if type(value['name']) is not str:raise ValueError('fast指令名称非法')
+        if type(value['name']) is not str:raise ValueError('Invalid fast instruction name')
     elif operation=='const':
         keys(value,('op','dtype','value'))
-        if type(value['value']) not in (int,float):raise ValueError('fast指令常量非法')
+        if type(value['value']) not in (int,float):raise ValueError('Invalid fast instruction constant')
     elif operation in ('add','sub','mul','div','abs','neg','to_float','unit_convert'):
         names=('op','dtype','args','scale','offset') if operation=='unit_convert' else ('op','dtype','args')
         keys(value,names)
         expected=2 if operation in ('add','sub','mul','div') else 1
         if type(value['args']) is not list or len(value['args'])!=expected:
-            raise ValueError('fast指令参数数量非法')
+            raise ValueError('Invalid number of fast instruction arguments')
         if operation=='unit_convert' and any(type(value[k]) not in (int,float) for k in ('scale','offset')):
-            raise ValueError('fast指令换算系数非法')
+            raise ValueError('Invalid fast instruction conversion factor')
         for argument in value['args']:_program(argument,depth+1)
     else:
-        raise ValueError('fast控制指令未知')
+        raise ValueError('Unknown fast control instruction')
 
 
 def check_fast_spec(value):
@@ -472,35 +472,35 @@ def check_fast_spec(value):
     """
     _object(value,('path','dbc','channel','metrics'),_FAST_KEYS)
     if type(value['path']) is not str or type(value['dbc']) is not str or type(value['channel']) is not int:
-        raise ValueError('fast路径或通道类型非法')
+        raise ValueError('Invalid fast path or channel type')
     if type(value['metrics']) not in (tuple,list) or not value['metrics']:
-        raise ValueError('fast需要非空计算项列表')
+        raise ValueError('fast needs a non-empty list of calculations')
     for item in value['metrics']:
         _object(item,('name','frame_id','expr','unit','signals'),_METRIC_KEYS)
         if any(type(item[key]) is not str for key in ('name','expr','unit')) or type(item['frame_id']) is not int:
-            raise ValueError('fast计算项字段类型非法')
+            raise ValueError('Invalid fast calculation field type')
         if type(item['signals']) is not dict:
-            raise ValueError('fast信号需要对象')
+            raise ValueError('A fast signal must be an object')
         for signal in item['signals'].values():
             _object(signal,('signal','dtype'),('signal','dtype','input_dtype','scale','offset',
                                                  'invalid_values','invalid_ranges','valid_range'))
             if type(signal['signal']) is not str or signal['dtype'] not in ('int64','uint64','float64'):
-                raise ValueError('fast信号字段非法')
+                raise ValueError('Invalid fast signal field')
             # 无效判定声明（FIX-INVALID-01/E2）：数值列表、二元闭区间列表与二元范围，端点须为有限数。
             def _finite(item):
                 """判断一个无效值是否为有限数值。参数: item为声明中的一项。返回: bool。异常: 无。"""
                 return type(item) in (int, float) and isfinite(item)
             if 'invalid_values' in signal and (type(signal['invalid_values']) is not list
                     or not all(_finite(item) for item in signal['invalid_values'])):
-                raise ValueError('fast无效值需有限数值列表')
+                raise ValueError('fast invalid values must be a list of finite numbers')
             for pair in signal.get('invalid_ranges', []) + ([signal['valid_range']] if 'valid_range' in signal else []):
                 if type(pair) is not list or len(pair) != 2 or not all(_finite(item) for item in pair) or pair[0] > pair[1]:
-                    raise ValueError('fast无效区间或有效范围需有限(下界, 上界)')
+                    raise ValueError('fast invalid ranges and valid ranges must be finite (low, high)')
             if 'invalid_ranges' in signal and type(signal['invalid_ranges']) is not list:
-                raise ValueError('fast无效区间需列表')
+                raise ValueError('fast invalid ranges must be a list')
         if 'parameters' in item and (type(item['parameters']) is not dict
                 or any(type(v) not in (int,float) for v in item['parameters'].values())):
-            raise ValueError('fast参数需数值映射')
+            raise ValueError('fast parameters must map names to numbers')
         if item.get('direction') is not None:
             keys(item['direction'],('signal','bucket'))
         if 'interval' in item:
@@ -509,10 +509,10 @@ def check_fast_spec(value):
             hold=item['interval']['max_hold_ns']
             if (item['interval']['parameter'] not in item.get('parameters',{})
                     or type(hold) is not int or hold<=0):
-                raise ValueError('fast实际间隔声明非法')
+                raise ValueError('Invalid fast actual interval setting')
         if 'program' in item:_program(item['program'])
     if 'inputs' in value:
-        if type(value['inputs']) is not list:raise ValueError('fast输入需列表')
+        if type(value['inputs']) is not list:raise ValueError('fast inputs must be a list')
         for item in value['inputs']:
             _object(item,('path',),_FAST_KEYS-{'inputs'})
     if 'asc_options' in value:
@@ -532,17 +532,17 @@ def _check_fast_rows(rows):
     if rows is None:
         return
     if type(rows) is not list:
-        raise ValueError('fast批量累计结果需要列表或None')
+        raise ValueError('fast batch totals must be a list or None')
     for row in rows:
         keys(row,('name','unit','value','status','reason'))
         if type(row['name']) is not str or type(row['unit']) is not str:
-            raise ValueError('fast累计名称及单位需要文本')
+            raise ValueError('fast total names and units must be text')
         value=row['value']
         if value is not None and (type(value) not in (int,float) or not isfinite(value)):
-            raise ValueError('fast累计数值需要有限数或None')
+            raise ValueError('fast total values must be finite numbers or None')
         if row['status'] not in ('complete','partial','indeterminate') or row['reason'] not in (
                 None,'no_target_frames','no_selected_direction','invalid_frames_excluded','data_gaps'):
-            raise ValueError('fast累计状态或原因非法')
+            raise ValueError('Invalid fast total status or reason')
 
 
 def check_message_fields(family, operation, arguments):
@@ -562,29 +562,29 @@ def check_message_fields(family, operation, arguments):
         # end_ns只在按实际帧间隔累计时出现：本文件最后一条记录的分析时刻（FIX-RIGID-02/D1）。
         keys(facts,('raw','targets','valid','selected','kinds','compatible')+(('end_ns',) if 'end_ns' in facts else ()))
         if 'end_ns' in facts and facts['end_ns'] is not None and type(facts['end_ns']) is not int:
-            raise ValueError('fast文件末记录时刻非法')
+            raise ValueError('Invalid fast last record time of a file')
         if type(facts['raw']) is not int or facts['raw']<0:
-            raise ValueError('fast原帧计数非法')
+            raise ValueError('Invalid fast frame count')
         counts=[]
         for key in ('targets','valid','selected','kinds','compatible'):
             if type(facts[key]) not in (list,tuple) or any(type(v) is not int or v<0 for v in facts[key]):
-                raise ValueError('fast计数或身份列表非法')
+                raise ValueError('Invalid fast count or identity list')
             if key!='compatible':counts.append(len(facts[key]))
         if len(set(counts))>1:
-            raise ValueError('fast各计算项计数长度不符')
+            raise ValueError('fast calculation count lengths do not match')
         allowed={'compute_seconds','credit_wait_seconds','send_seconds','write_seconds',
                  'read_seconds','decode_seconds','formula_seconds'}
         if not set(clocks)<=allowed or any(type(v) not in (int,float) or not isfinite(v) or v<0 for v in clocks.values()):
-            raise ValueError('fast计时字段非法')
+            raise ValueError('Invalid fast timing field')
     elif family=='batch' and operation in ('run','fast'):
         packet=arguments[0]
         if operation=='run':
             names=('job_id','path') if 'path' in packet else ('job_id','config','base_dir','identity')
             keys(packet,names)
             for key in set(names)-{'config'}:
-                if type(packet[key]) is not str:raise ValueError('batch任务文本字段非法')
+                if type(packet[key]) is not str:raise ValueError('Invalid batch job text field')
             if 'config' in packet and type(packet['config']) is not dict:
-                raise ValueError('batch内存配置需要对象')
+                raise ValueError('The batch memory setting must be an object')
         else:
             # rows与total分开：前者回传本文件结果小行，后者核对求总量所需的同一DBC（AI-PROG-01/B1）。
             # 省略rows的原四字段消息仍有效，含义与原来相同（rows=total）。
@@ -592,7 +592,7 @@ def check_message_fields(family, operation, arguments):
             rows = packet.get('rows', packet['total'])
             if (type(packet['job_id']) is not str or packet['path'] is not None and type(packet['path']) is not str
                     or type(packet['total']) is not bool or type(rows) is not bool or packet['total'] and not rows):
-                raise ValueError('fast批量任务字段非法')
+                raise ValueError('Invalid fast batch job field')
             check_fast_spec(packet['spec'])
     elif family=='batch' and operation in ('result','fast_result'):
         if operation=='fast_result' and len(arguments)==3:
@@ -600,14 +600,14 @@ def check_message_fields(family, operation, arguments):
         row=arguments[0]
         _object(row,('job_id','status'),_RESULT)
         if row['status'] not in ('completed','failed','cancelled'):
-            raise ValueError('batch结果状态非法')
+            raise ValueError('Invalid batch result status')
         for key in set(_RESULT)-{'error_chain','elapsed_seconds','memory_budget_bytes','worker_pid'}:
             if row.get(key) is not None and type(row[key]) is not str:
-                raise ValueError('batch结果文本字段非法')
+                raise ValueError('Invalid batch result text field')
         if 'error_chain' in row and (type(row['error_chain']) is not list or any(type(v) is not str for v in row['error_chain'])):
-            raise ValueError('batch错误链需要文本列表')
+            raise ValueError('The batch error chain must be a list of text')
         if 'elapsed_seconds' in row and (type(row['elapsed_seconds']) not in (int,float) or not isfinite(row['elapsed_seconds']) or row['elapsed_seconds']<0):
-            raise ValueError('batch结果耗时非法')
+            raise ValueError('Invalid batch result duration')
         for key in ('memory_budget_bytes','worker_pid'):
             if row.get(key) is not None and (type(row[key]) is not int or row[key]<1):
-                raise ValueError('batch结果计数非法')
+                raise ValueError('Invalid batch result count')

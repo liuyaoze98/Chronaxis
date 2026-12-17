@@ -258,7 +258,7 @@ class SignalCSVTests(unittest.TestCase):
         # 反转两个正常文件是用户给定但回退的输入，不自动排序修复。
         reversed_adapter = self.adapter(spec=replace(self.spec, paths=tuple(reversed(self.spec.paths))))
         # 第一文件末6秒后第二文件起0秒应明确拒绝。
-        with self.assertRaisesRegex(SourceReadError, '来源时间回退'):
+        with self.assertRaisesRegex(SourceReadError, 'Time goes backwards in the source'):
             # strict paths顺序保留，不预扫描按时间排序。
             list(reversed_adapter.iter_batches(self.request(100)))
 
@@ -290,13 +290,13 @@ class SignalCSVTests(unittest.TestCase):
         # 非零极小小数不能解析为正常float0。
         underflow = self.write('underflow.csv', 'time_ns,x\n0,1e-10000\n')
         # 明确失败比虚构有效0可靠，错误带具体字段及位置。
-        with self.assertRaisesRegex(SourceReadError, '解析下溢'):
+        with self.assertRaisesRegex(SourceReadError, 'underflow'):
             # source无额外reader重试或默认值。
             list(self.adapter(spec=replace(spec, paths=(underflow,)), signals=(signal,)).iter_batches(self.request(100, ('power',))))
         # 非整型小数若先舍入成另一个大整数会破坏int64契约。
         bad_integer = self.write('integer.csv', 'time_ns,x\n0,9007199254740993.1\n')
         # 目标类型改INT64仍需在精度损失之前拒绝，非整数原值不能冒充标识。
-        with self.assertRaisesRegex(SourceReadError, '小数不能被float64精确表示'):
+        with self.assertRaisesRegex(SourceReadError, 'cannot be held exactly by float64'):
             # 原单位1/原列x明确，不用测试预期放宽结果。
             list(self.adapter(spec=replace(spec, paths=(bad_integer,)), signals=(replace(signal, dtype=SignalDType.INT64),)).iter_batches(self.request(100, ('power',))))
 
@@ -329,7 +329,7 @@ class SignalCSVTests(unittest.TestCase):
         # 没有经过float epoch或微秒datetime保存ns。
         np.testing.assert_array_equal(dates.time_ns, [1, 2])
         # 同一个naive输入没有明确时区就失败，不能继承机器+8。
-        with self.assertRaisesRegex(SourceReadError, '必须声明source_timezone'):
+        with self.assertRaisesRegex(SourceReadError, 'needs source_timezone'):
             # 移除时区不改变原数据，其缺项应可读定位。
             list(self.adapter(spec=replace(absolute_spec, timezone=None), signals=(signal,)).iter_batches(self.request(100, ('x',))))
         # 显式Z比source_timezone优先，原offset策略不被覆盖。
@@ -411,7 +411,7 @@ class SignalCSVTests(unittest.TestCase):
         # int1和str1是两个原码，但同CSV文本无法区分，构造必须拒绝。
         ambiguous = SignalDefinition('mode', 'table', 'code', SignalDType.ENUM, '1', 10, choices=((1, 'integer'), ('1', 'text')))
         # 不能只因为SignalDefinition合法就宣称该格式可定位编码。
-        with self.assertRaisesRegex(ValueError, '文本歧义'):
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
             # CSV adapter拒绝歧义，没有增加任意eval/反射。
             self.adapter(spec=spec, signals=(ambiguous,))
         # 非法分隔符/未知unit/错误类型都在静态构造拒绝。

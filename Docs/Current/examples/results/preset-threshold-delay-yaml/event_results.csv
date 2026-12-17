@@ -1,0 +1,2 @@
+﻿Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,demo_preset_duration (s),demo_preset_duration status,demo_preset_duration note,Statistics start (s)
+1,demo_preset_activity,1.5,1.5,3.5,ended,,2.0,complete,,1.5

@@ -57,7 +57,7 @@ class NumpyConditionalTimeReduction:
             return None
         result = self._weight_sum.finish('s')
         if result.calculation_failed:
-            raise OverflowError('条件周期权重累计失败')
+            raise OverflowError('Adding up conditional period weights failed')
         return 0.0 if result.value is None else result.value
 
     @property
@@ -86,9 +86,9 @@ class NumpyConditionalTimeReduction:
         require_time_options(series, self._step_ns, valid_until_ns, retain_unknown_ranges)
         require_valid_until(series.times_ns, condition_valid_until_ns)
         if type(retain_mean_terms) is not bool or retain_mean_terms and (self._spec.operation != 'time_weighted_mean' or self._denominator is not None):
-            raise ValueError('仅均值首遍可请求必要回读项')
+            raise ValueError('Only the first pass of a mean can ask for read-back items')
         if self._identity is not None and self._identity != series.binding_identity:
-            raise ValueError('条件时间归约不能跨绑定身份累计')
+            raise ValueError('Conditional time reduction cannot add up across binding identities')
         self._identity = series.binding_identity
         # typed装箱仅恢复协议，值精度转换只对mean执行，极值保持int64/uint64原数组。
         column = NumericArray(self._dtype,
@@ -203,10 +203,10 @@ class NumpyConditionalTimeReduction:
             return TimeReductionResult(value, self._unit, quality != Q.NONE, quality, self._terms)
         if self._spec.operation == 'time_weighted_mean':
             if self._denominator is None:
-                raise RuntimeError('条件时间均值首遍只收事实，不能生成数值')
+                raise RuntimeError('The first pass of a conditional time mean only collects facts and cannot give a value')
             measured = self._selected_duration if self._step_ns is None else self.selected_weight_seconds
             if measured != self._denominator:
-                raise ValueError('条件均值次遍选择时长与全窗分母不同')
+                raise ValueError('The selected duration in the second pass of a conditional mean differs from the whole-window denominator')
             if self._numeric_quality != Q.NONE:
                 return TimeReductionResult(None, self._unit, True, self._numeric_quality, self._terms)
             number = self._sum.finish(self._input_unit,

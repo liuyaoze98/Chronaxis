@@ -30,7 +30,7 @@ def compute_integral_terms_reference(series, spec, *, step_ns=None, retain_unkno
     # 先验证请求；裁剪仍在精确整数ns域，无交集不产生实际范围。
     require_integral_terms(series, spec, step_ns=step_ns, valid_until_ns=valid_until_ns)
     if type(retain_unknown_ranges) is not bool:
-        raise TypeError('未知区间保留选项需要bool')
+        raise TypeError('The keep-unknown-ranges option must be bool')
     start = max(series.observation.start_ns, spec.window.start_ns)
     end = min(series.observation.end_ns, spec.window.end_ns)
     actual = Interval(start, end) if start <= end else None

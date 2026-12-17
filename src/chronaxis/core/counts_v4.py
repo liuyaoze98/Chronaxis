@@ -20,7 +20,7 @@ def classify_count(count, policy, *, observed, determinate, complete):
     异常: ValueError为计数或部分结果政策不合法。
     """
     if type(count) is not int or count < 0 or policy not in ('report', 'strict'):
-        raise ValueError('计数需要非负原生整数及report/strict政策')
+        raise ValueError('A count needs non-negative int values and the report or strict policy')
     if not observed:
         return None, 'indeterminate', 'no_observation', Q.MISSING
     if count > (1 << 64) - 1:

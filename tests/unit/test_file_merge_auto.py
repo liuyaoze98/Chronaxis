@@ -1,8 +1,10 @@
-"""FIX-RIGID-01/B：file_merge默认auto与ASC相对时间分卷自动接续（用户2026-12-10批准“先做第一优先”）。
+"""FIX-RIGID-01/B与VOLUME-JOIN-01：file_merge默认按时间排（merge_by_time）与ASC相对时间分卷自动接续。
 
-auto在运行开始时决定：纯BLF读文件头起止时刻，不交叠按文件顺序接续，交叠不超过1秒按时间归并，超过1秒报错；
-纯ASC各文件时间可比较时按时间归并。ASC相对时间多文件（没有逐文件offset/start）读每个文件开头到第一条报文，
-各卷重新计时时按“本卷日期−首卷日期”补逐文件偏移，时间接着测量开始计时时不补。
+2026-12-15用户确认删去auto，不写file_merge时默认merge_by_time（内部unset）：纯BLF读文件头起止时刻，不交叠时执行改走按先后
+接续（结果相同），交叠时按时间排，交叠超过1秒写警告而不报错；纯ASC按时间排；有文件没有日期时没写按先后读并说明（时间
+不能相互比较），显式merge_by_time照做并写警告。显式merge_by_time与原time_order相同。
+做不到按时间排的情况没写时报错，提示写strict_validation或move_to_follow。ASC相对时间多文件（没有逐文件offset/start）
+读每个文件开头到第一条报文，各卷重新计时时按“本卷日期−首卷日期”补逐文件偏移，时间接着测量开始计时时不补。
 夹具只在临时目录生成：DBC一个16位功率信号（W）；BLF/ASC每0.1秒一帧、功率10W。
 """
 from pathlib import Path
@@ -30,7 +32,7 @@ def asc_text(date, times):
 
 
 class FileMergeAutoTests(unittest.TestCase):
-    """文件头读取、auto的三种结论、ASC对齐的两种判断，以及经公共运行入口的结果与运行清单说明。"""
+    """文件头读取、merge_by_time的几种结论、ASC对齐的两种判断，以及经公共运行入口的结果与运行清单说明。"""
 
     def setUp(self):
         """建立临时目录并写DBC。参数: 无。返回: None。异常: 缺可选CAN依赖时跳过。"""
@@ -84,45 +86,52 @@ class FileMergeAutoTests(unittest.TestCase):
         self.assertIsNone(blf_header_span(self.root / 'bad.blf'))
         self.assertIsNone(blf_header_span(self.root / 'missing.blf'))
 
-    def test_blf_auto_decisions(self):
-        """间隔0.5秒按顺序接续；交叠0.4秒按时间归并；交叠2秒报错；不能归并时交叠也报错。参数: 无。返回: None。异常: 断言。"""
+    def test_blf_merge_by_time_decisions(self):
+        """没写时间隔0.5秒执行改走按先后接续（与原auto相同），显式merge_by_time照原time_order按时间排；交叠0.4秒按时间排；
+        交叠2秒照样按时间排并写警告；不能按时间排时没写报错。显示给用户的取值都是merge_by_time。参数: 无。返回: None。异常: 断言。"""
         first = BLFSpec(self.blf('a.blf', 0))
         gap = BLFSpec(self.blf('gap.blf', 1.5))
         near = BLFSpec(self.blf('near.blf', 0.6))
         far = BLFSpec(self.blf('far.blf', -1.0))
-        self.assertEqual(decide_file_merge((first, gap), 'auto').file_merge, 'concatenate')
-        decision = decide_file_merge((first, near), 'auto')
-        self.assertEqual(decision.file_merge, 'time_order')
-        self.assertIn('0.4秒', decision.notes[-1])
-        with self.assertRaisesRegex(ValueError, '超过自动按时间归并的上限1秒'):
-            decide_file_merge((first, far), 'auto')
-        with self.assertRaisesRegex(ValueError, '独立批量任务内'):
-            decide_file_merge((first, near), 'auto', time_order_allowed=False, blocked_reason='独立批量任务内不能按时间归并')
-        # 显式选择保持不变。
-        self.assertEqual(decide_file_merge((first, far), 'concatenate').file_merge, 'concatenate')
+        decision = decide_file_merge((first, gap), 'unset')
+        self.assertEqual((decision.file_merge, decision.choice, decision.notes), ('concatenate', 'merge_by_time', ()))
+        decision = decide_file_merge((first, gap), 'time_order')
+        self.assertEqual((decision.file_merge, decision.choice, decision.notes), ('time_order', 'merge_by_time', ()))
+        for value in ('unset', 'time_order'):
+            self.assertEqual(decide_file_merge((first, near), value).file_merge, 'time_order')
+            decision = decide_file_merge((first, far), value)
+            self.assertEqual(decision.file_merge, 'time_order')
+            self.assertIn('far.blf overlaps the previous file by 2 s', decision.notes[-1])
+        with self.assertRaisesRegex(ValueError, 'file_merge is not set.*inside a batch task.*strict_validation.*move_to_follow'):
+            decide_file_merge((first, near), 'unset', time_order_allowed=False,
+                              blocked_reason='sorting by time cannot be used inside a batch task')
+        # strict_validation（内部concatenate）保持不变。
+        decision = decide_file_merge((first, far), 'concatenate')
+        self.assertEqual((decision.file_merge, decision.choice), ('concatenate', 'strict_validation'))
 
-    def test_blf_auto_runs_like_explicit_time_order(self):
-        """交叠0.4秒的两卷不写file_merge即可运行，积分与显式time_order相同，并在运行清单说明。参数: 无。返回: None。异常: 断言。"""
+    def test_default_runs_like_explicit_merge_by_time(self):
+        """交叠0.4秒的两卷不写file_merge即可运行，积分与显式merge_by_time相同；strict_validation报时间回退。
+        参数: 无。返回: None。异常: 断言。"""
         paths = [self.blf('a.blf', 0), self.blf('b.blf', 0.6)]
-        auto, notes = self.run_energy(paths)
-        explicit, _ = self.run_energy(paths, file_merge='time_order')
-        self.assertEqual(auto, explicit)
-        self.assertTrue(any('按时间归并' in note for note in notes))
+        default, notes = self.run_energy(paths)
+        explicit, _ = self.run_energy(paths, file_merge='merge_by_time')
+        self.assertEqual(default, explicit)
+        self.assertEqual(notes, ())
         with self.assertRaises(AnalysisError):
-            self.run_energy(paths, file_merge='concatenate')
+            self.run_energy(paths, file_merge='strict_validation')
 
     def test_asc_volumes_restarting_at_zero_are_aligned(self):
         """两卷日期相差10秒、各自从0计时：自动补10秒偏移，积分与手写offset相同。参数: 无。返回: None。异常: 断言。"""
         times = [k / 10 for k in range(11)]
         first = self.asc('a.asc', 'Fri Jul 3 03:59:06.000 am 2026', times)
         second = self.asc('b.asc', 'Fri Jul 3 03:59:16.000 am 2026', times)
-        decision = decide_file_merge((ASCSpec(first), ASCSpec(second)), 'auto')
+        decision = decide_file_merge((ASCSpec(first), ASCSpec(second)), 'unset')
         self.assertEqual(decision.inputs[1].offset_ns, 10 * 10**9)
         self.assertEqual(decision.file_merge, 'time_order')
-        self.assertIn('b.asc+10秒', decision.notes[0])
-        auto, notes = self.run_energy([first, second])
+        self.assertIn('b.asc+10 s', decision.notes[0])
+        default, notes = self.run_energy([first, second])
         manual, _ = self.run_energy([dict(path=str(first), offset='0s'), dict(path=str(second), offset='10s')])
-        self.assertEqual(auto, manual)
+        self.assertEqual(default, manual)
         self.assertTrue(notes)
 
     def test_asc_continuing_times_are_not_shifted(self):
@@ -132,18 +141,24 @@ class FileMergeAutoTests(unittest.TestCase):
         decision = decide_file_merge((ASCSpec(first), ASCSpec(second)), 'concatenate')
         self.assertEqual(decision.inputs[1].offset_ns, 0)
         self.assertEqual(decision.notes, ())
-        # 各卷都有日期，时间可以比较：auto按时间归并（无交叠时与按顺序接续结果相同）。
-        self.assertEqual(decide_file_merge((ASCSpec(first), ASCSpec(second)), 'auto').file_merge, 'time_order')
+        # 各卷都有日期，时间可以比较：没写时按时间排（无交叠时与按先后接续结果相同）。
+        self.assertEqual(decide_file_merge((ASCSpec(first), ASCSpec(second)), 'unset').file_merge, 'time_order')
         undated = self.asc('c.asc', 'Fri Jul 3 03:59:16.000 am 2026', [])
         undated.write_text('base hex  timestamps absolute' + chr(10) + '   0.000000 1  100             Rx   d 8 0A 00 00 00 00 00 00 00' + chr(10), encoding='utf-8')
-        self.assertEqual(decide_file_merge((ASCSpec(first), ASCSpec(undated)), 'auto').file_merge, 'concatenate')
+        # 有文件没有日期：没写时与原auto相同按先后读并说明（时间不能相互比较），显式merge_by_time照做并写警告。
+        decision = decide_file_merge((ASCSpec(first), ASCSpec(undated)), 'unset')
+        self.assertEqual((decision.file_merge, decision.choice), ('concatenate', 'strict_validation'))
+        self.assertIn('some ASC files have no date, so their times cannot be compared', decision.notes[-1])
+        decision = decide_file_merge((ASCSpec(first), ASCSpec(undated)), 'time_order')
+        self.assertEqual(decision.file_merge, 'time_order')
+        self.assertTrue(any(note.startswith('Warning: some ASC files have no date') for note in decision.notes))
 
     def test_explicit_offsets_disable_alignment(self):
         """写了逐文件offset时不再自动对齐。参数: 无。返回: None。异常: 断言。"""
         times = [k / 10 for k in range(11)]
         first = ASCSpec(self.asc('a.asc', 'Fri Jul 3 03:59:06.000 am 2026', times))
         second = ASCSpec(self.asc('b.asc', 'Fri Jul 3 03:59:16.000 am 2026', times), offset_ns=20 * 10**9, file_offset_ns=20 * 10**9)
-        decision = decide_file_merge((first, second), 'auto')
+        decision = decide_file_merge((first, second), 'unset')
         self.assertEqual(decision.inputs[1].offset_ns, 20 * 10**9)
         self.assertEqual(decision.file_merge, 'time_order')
 

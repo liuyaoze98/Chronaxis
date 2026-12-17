@@ -153,7 +153,7 @@ class ColumnChunkTests(unittest.TestCase):
         chunk = self.build([record(1, 0, (('a', 1.0),)), record(2, 1, (('a', 2.0),))])
         packet = columns.encode_chunk(0, chunk, False, FACTS, source='bus', path='p')
         for arguments in (dict(source='other', path='p'), dict(source='bus', path='q')):
-            with self.assertRaisesRegex(CANBlockError, '身份不符'):
+            with self.assertRaisesRegex(CANBlockError, 'identity does not match'):
                 columns.decode_chunk(packet, **arguments)
         for damaged in (b'XXXX' + packet[4:], packet[:-3], packet + b'\x00', packet[:6]):
             with self.assertRaises(CANBlockError):
@@ -210,12 +210,12 @@ class ColumnChunkTests(unittest.TestCase):
     def test_merge_rejects_regression_and_missing_time(self):
         """文件内时间回退或报文没有时间时归并报错，不给出乱序结果。"""
         back = [self.build([record(5, 0, (('a', 1.0),))]), self.build([record(4, 1, (('a', 2.0),))])]
-        with self.assertRaisesRegex(SourceReadError, 'CAN归并输出时间回退'):
+        with self.assertRaisesRegex(SourceReadError, 'The merged CAN output time goes backwards'):
             list(columns.merge_time_order([iter(back)]))
         inside = [self.build([record(5, 0, (('a', 1.0),)), record(3, 1, (('a', 2.0),))])]
-        with self.assertRaisesRegex(SourceReadError, 'CAN归并输出时间回退'):
+        with self.assertRaisesRegex(SourceReadError, 'The merged CAN output time goes backwards'):
             list(columns.merge_time_order([iter(inside)]))
-        with self.assertRaisesRegex(SourceReadError, '按时间归并需要报文时间'):
+        with self.assertRaisesRegex(SourceReadError, 'Merging by time needs frame times'):
             list(columns.merge_time_order([iter([self.build([record(None, 0, (('a', 1.0),))])])]))
 
 
@@ -405,16 +405,16 @@ class ColumnPipelineTests(unittest.TestCase):
         good = self.h.source_file('asc', self.frames(0.0, 4))
         bad = self.h.source_file('asc', self.frames(0.1, 3) + ((0.05, 256, bytes((100, 10))),))
         for processes in (1, 2):
-            with self.subTest(case='回退', processes=processes):
+            with self.subTest(case='backwards', processes=processes):
                 message, old = self.failure_pair(self.config([good, bad], processes=processes))
                 self.assertEqual(message, old)
-                self.assertIn('回退', message)
+                self.assertIn('backwards', message)
         late = self.h.source_file('asc', self.frames(5.0, 4))
         for processes in (1, 2):
             with self.subTest(case='边界', processes=processes):
                 message, old = self.failure_pair(self.config([late, good], merge='concatenate', processes=processes))
                 self.assertEqual(message, old)
-                self.assertIn('回退', message)
+                self.assertIn('backwards', message)
         clash = [self.h.source_file('asc', self.frames(0.0, 4)), self.h.source_file('asc', self.frames(0.0, 4, current=20))]
         with self.subTest(case='同刻冲突'):
             message, old = self.failure_pair(self.config(clash, processes=2))

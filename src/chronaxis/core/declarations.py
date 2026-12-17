@@ -52,7 +52,7 @@ class DeclaredSource:
         # 时基不得使用未校验字典。
         if not isinstance(self.timebase, TimebaseSpec):
             # 静态接口也不接无类型占位。
-            raise TypeError('声明来源需要TimebaseSpec')
+            raise TypeError('A declared source needs a TimebaseSpec')
 
 
 @dataclass(frozen=True)
@@ -91,24 +91,24 @@ class DeclarationBindings:
                 or self.domain is not None and not isinstance(self.domain, Interval)
                 or any(type(items) is not tuple for items in (self.sources, self.signals, self.derived_names, self.synchronization))):
             # 不冻结任意迭代器或未知对象。
-            raise TypeError('声明绑定需要typed时基/范围与tuple容器')
+            raise TypeError('Declared bindings need a typed time base and range and tuple containers')
         # 单项必须由对应模型校验，不使用duck typing。
         if any(not isinstance(item, DeclaredSource) for item in self.sources) or any(not isinstance(item, SignalDefinition) for item in self.signals):
             # 静态编译也不接受伪造类名。
-            raise TypeError('声明绑定需要DeclaredSource/SignalDefinition')
+            raise TypeError('Declared bindings need DeclaredSource and SignalDefinition')
         # 定义版本必须一致；没有信号时仍允许明确指定新版本。
         object.__setattr__(self, "config_version", binding_version(self.signals, self.config_version))
         validate_lookups(self.lookups, self.config_version)
         if self.extensions is not None:
             from ..extensions import ExtensionRegistry
             if type(self.extensions) is not ExtensionRegistry or self.config_version != 4:
-                raise ValueError('extensions需要版本4及宿主ExtensionRegistry')
+                raise ValueError('extensions need version 4 and a host ExtensionRegistry')
         # 来源表只属于当前计划。
         sources = {item.name: item for item in self.sources}
         # 重复来源不能字典覆盖。
         if len(sources) != len(self.sources):
             # 没有自动选取第一个来源的回退。
-            raise ValueError('source.name重复')
+            raise ValueError('Duplicate source.name')
         # 所有原信号和派生名称必须唯一。
         names = set()
         # 原字段只检查已声明来源，不声称实际存在。
@@ -116,7 +116,7 @@ class DeclarationBindings:
             # 完整单信号契约已经校验。
             if definition.source not in sources or definition.name in names:
                 # 定位声明中实际冲突的信号。
-                raise ValueError(f'{definition.name}来源不存在或别名重复')
+                raise ValueError(f'{definition.name}: source does not exist or the name is repeated')
             # 防止派生与当前信号重名。
             names.add(definition.name)
         # 派生名称不以点号或函数名绕过白名单。
@@ -126,7 +126,7 @@ class DeclarationBindings:
             # 声明整个名称空间，未引用也不能隐藏冲突。
             if name in names:
                 # 保留用户名称，不加后缀。
-                raise ValueError(f'signals/derived名称冲突：{name}')
+                raise ValueError(f'signals and derived have the same name: {name}')
             # 登记下一个冲突校验点。
             names.add(name)
         # 同步声明必须唯一且指向当前计划。
@@ -136,11 +136,11 @@ class DeclarationBindings:
             # 正确类型和目标是声明有效性的必要条件。
             if not isinstance(evidence, SynchronizationEvidence):
                 # 不以文字字符串冒充typed同步说明。
-                raise TypeError('同步需要SynchronizationEvidence')
+                raise TypeError('Synchronization needs SynchronizationEvidence')
             # 重复/未知来源及不同分析时基都拒绝。
             if evidence.source not in sources or evidence.source in evidenced or evidence.analysis_timebase != self.timebase:
                 # 不静默选一个映射。
-                raise ValueError('同步来源重复/未知或目标时基不一致')
+                raise ValueError('A synchronization source is repeated or unknown, or the target time base does not match')
             # 保留已核实来源声明集合。
             evidenced.add(evidence.source)
         # 静态身份显式使用独立版本前缀，不与真实绑定共用证明。
@@ -179,7 +179,7 @@ class DeclarationBindings:
                 # 不继承上个任务的输入。
                 return definition
         # 未知信号不能通过空数据隐式创建。
-        raise ValueError(f'未知信号别名：{name}')
+        raise ValueError(f'Unknown signal name: {name}')
 
     def require_synchronized(self, names: tuple[str, ...]) -> None:
         """按实际联合依赖检查声明的公共时间基准。
@@ -191,7 +191,7 @@ class DeclarationBindings:
         # 与实际绑定保持相同的依赖接口。
         if type(names) is not tuple:
             # 不接受可变或无限依赖列表。
-            raise TypeError('联合依赖names必须为tuple')
+            raise TypeError('Joint input names must be a tuple')
         # 单来源多个信号只产生一个同步成员。
         if self.temporal_inputs:
             inputs = dict(self.temporal_inputs)
@@ -214,4 +214,4 @@ class DeclarationBindings:
             # 数值offset本身不能证明同步。
             if not same:
                 # 提供具体缺项位置供配置修正。
-                raise ValueError(f'联合依赖缺少同步依据：{source.name}；需要公共起点或固定offset核实证据')
+                raise ValueError(f'Joint inputs have no synchronization basis: {source.name}; they need a common start or a checked fixed offset')

@@ -73,7 +73,7 @@ class NextUXIntegrationTests(unittest.TestCase):
             for iteration in range(2):
                 status, output, errors = _invoke([
                     'run', str(plan), '--output', str(destination),
-                    '--backend', 'reference', '--work-dir', str(root / f'work-{iteration}')])
+                    '--backend', 'reference', '--work-dir', str(root / f'work-{iteration}'), '--format', 'json'])
                 self.assertEqual(status, 0, errors)
                 published = json.loads(output)
                 manifest = Path(published['manifest'])
@@ -83,13 +83,13 @@ class NextUXIntegrationTests(unittest.TestCase):
                 self.assertNotIn(manifest, manifests)
                 manifests.append(manifest)
                 tables = [destination / name for name in published['result_files']
-                          if name.startswith('会话结果_') and name.endswith('.csv')]
+                          if name.startswith('session_results_') and name.endswith('.csv')]
                 self.assertEqual(len(tables), 1, published)
                 with tables[0].open(encoding='utf-8-sig', newline='') as handle:
                     rows = list(csv.DictReader(handle))
                 self.assertEqual(len(rows), 1)
-                self.assertEqual(float(rows[0]['energy（J）']), 800.0)
-                self.assertEqual(rows[0]['energy：状态'], '完整')
+                self.assertEqual(float(rows[0]['energy (J)']), 800.0)
+                self.assertEqual(rows[0]['energy status'], 'complete')
                 # 第二次完成后，第一次全部正式文件必须逐字保持。
                 for path, content in snapshots.items():
                     self.assertEqual(path.read_bytes(), content)

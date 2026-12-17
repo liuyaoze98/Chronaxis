@@ -25,8 +25,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "rule_example",
       "entity_id": "rule_example",
@@ -34,13 +34,13 @@
     }
   },
   "result_messages": [
-    "detected：已找到满足要求的事件（2个）；其他观测中存在条件未知，不据此否定已输出区间的计算状态"
+    "detected: events found (2); the condition was unknown elsewhere in the data, which does not change the status of the events written"
   ],
   "files": [
     {
-      "path": "事件结果.csv",
-      "bytes": 162,
-      "sha256": "ba09d625b0c61a74b5ddc1527de4ea271eefcf98c19fbb4b4e0dd72950935338",
+      "path": "event_results.csv",
+      "bytes": 117,
+      "sha256": "3cf3c2463d0aacf9ad477a41957bf948134ca7daf2ee80e6e36e6b5ca6a2dc40",
       "rows": 2
     }
   ]

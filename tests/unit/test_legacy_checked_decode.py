@@ -46,7 +46,7 @@ def original_checked_builder(value):
     """
     records._shape(value, ('sequence', 'frame', 'values'), 'decoded frame')
     if type(value['values']) is not dict:
-        raise TypeError('decoded values需要dict')
+        raise TypeError('decoded values must be a dict')
     return records.LegacyDecodedFrame(value['sequence'], records.frame_from_dict(value['frame']),
         {name: records._value_from_wire(item) for name, item in value['values'].items()})
 
@@ -204,7 +204,7 @@ class LegacyCheckedDecodeTests(unittest.TestCase):
         参数: 无。返回: None。异常: 公开构造器接受第二遍坏值时断言失败。
         """
         values = ChangingMapping()
-        with self.assertRaisesRegex(TypeError, '解码wire值仅支持数值或bool'):
+        with self.assertRaisesRegex(TypeError, 'A decoded value to send must be a number or bool'):
             records.LegacyDecodedFrame(7, records.frame_from_dict(packet()['frame']), values)
         self.assertEqual(values.visits, 2)
 

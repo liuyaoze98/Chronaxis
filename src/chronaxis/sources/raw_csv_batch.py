@@ -137,7 +137,7 @@ class CSVBatchPlan:
         mapping, position = fields['channel']
         if position is None:
             try:
-                channel = uint(mapping.fixed, 10, 65536, 'CSV通道') - spec.channel_origin
+                channel = uint(mapping.fixed, 10, 65536, 'CSV channel') - spec.channel_origin
             except ValueError:
                 return None
             if channel < 0:
@@ -170,7 +170,7 @@ class CSVBatchPlan:
             mapping, position = fields[name]
             if position is None:
                 try:
-                    value = uint(mapping.fixed, spec.length_base, limit, 'CSV长度')
+                    value = uint(mapping.fixed, spec.length_base, limit, 'CSV length')
                 except ValueError:
                     return None
                 setattr(plan, attribute, ('fixed', value))

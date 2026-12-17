@@ -74,7 +74,7 @@ ValueError: 浮点元数据包含NaN或无穷值。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：metadata仅接受JSON类型。- `ValueError`：metadata浮点必须有限。- `TypeError`：metadata键必须为字符串。
+- `TypeError`：`metadata only accepts JSON types` - `ValueError`：`metadata floats must be finite` - `TypeError`：`metadata keys must be strings`
 
 ### 副作用说明
 
@@ -82,7 +82,7 @@ ValueError: 浮点元数据包含NaN或无穷值。
 
 返回类型：JsonValue。
 
-源码：[`src/chronaxis/sources/models.py:42`](../../../src/chronaxis/sources/models.py#L42)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:42`](../../../src/chronaxis/sources/models.py#L42)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FieldLocation"></a>
 ## `FieldLocation`
@@ -105,7 +105,7 @@ class FieldLocation
 |`field`|str|是|无|列或已解码字段原文，允许点号。|
 |`locator`|Mapping[str, JsonValue]|否|{}|profile额外定位证据。|
 
-源码：[`src/chronaxis/sources/models.py:80`](../../../src/chronaxis/sources/models.py#L80)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:80`](../../../src/chronaxis/sources/models.py#L80)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FieldLocation-__post_init__"></a>
 ### `FieldLocation.__post_init__`
@@ -133,11 +133,11 @@ TypeError或ValueError: 名称、字段文本或JSON定位信息不合法。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：locator必须为Mapping。
+- `TypeError`：`locator must be a Mapping`
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/models.py:92`](../../../src/chronaxis/sources/models.py#L92)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:92`](../../../src/chronaxis/sources/models.py#L92)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FieldDescription"></a>
 ## `FieldDescription`
@@ -163,7 +163,7 @@ class FieldDescription
 |`unit`|str|是|无|已归一化输出单位，未知标签不自动verified。|
 |`metadata`|Mapping[str, JsonValue]|否|{}|可选声明与转换证据。|
 
-源码：[`src/chronaxis/sources/models.py:115`](../../../src/chronaxis/sources/models.py#L115)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:115`](../../../src/chronaxis/sources/models.py#L115)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FieldDescription-__post_init__"></a>
 ### `FieldDescription.__post_init__`
@@ -191,11 +191,11 @@ TypeError或ValueError: 名称、定位、类型、单位文本、JSON结构或�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：field需要FieldLocation和SignalDType。- `TypeError`：metadata必须为Mapping。- `ValueError`：enum描述metadata需要非空唯一labels。
+- `TypeError`：`field needs a FieldLocation and a SignalDType` - `TypeError`：`metadata must be a Mapping` - `ValueError`：`enum metadata needs non-empty unique labels`
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/models.py:130`](../../../src/chronaxis/sources/models.py#L130)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:130`](../../../src/chronaxis/sources/models.py#L130)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SourceCapabilities"></a>
 ## `SourceCapabilities`
@@ -222,7 +222,7 @@ class SourceCapabilities
 |`diagnostics`|tuple[str, ...]|否|()|已实际暴露的诊断。|
 |`limitations`|tuple[str, ...]|否|()|未获得的元数据或兼容限制。|
 
-源码：[`src/chronaxis/sources/models.py:167`](../../../src/chronaxis/sources/models.py#L167)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:167`](../../../src/chronaxis/sources/models.py#L167)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SourceCapabilities-__post_init__"></a>
 ### `SourceCapabilities.__post_init__`
@@ -250,11 +250,11 @@ TypeError或ValueError: 开关不是bool，文本列表不是tuple，或说明�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：capability必须为bool。- `TypeError`：diagnostics/limitations必须为tuple。
+- `TypeError`：`capability must be bool` - `TypeError`：`diagnostics and limitations must be tuples`
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/models.py:183`](../../../src/chronaxis/sources/models.py#L183)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:183`](../../../src/chronaxis/sources/models.py#L183)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SourceDescription"></a>
 ## `SourceDescription`
@@ -284,7 +284,7 @@ class SourceDescription
 |`legacy_profile`|str &#124; None|否|None|仅旧来源需要冻结profile身份。 None表示不是通过旧解码实现接入的来源。|
 |`metadata_status`|str|否|'declared'|verified/declared/unavailable。|
 
-源码：[`src/chronaxis/sources/models.py:210`](../../../src/chronaxis/sources/models.py#L210)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:210`](../../../src/chronaxis/sources/models.py#L210)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SourceDescription-__post_init__"></a>
 ### `SourceDescription.__post_init__`
@@ -318,7 +318,7 @@ OverflowError: 时间坐标或区间跨度超出范围。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/models.py:229`](../../../src/chronaxis/sources/models.py#L229)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:229`](../../../src/chronaxis/sources/models.py#L229)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ReadRequest"></a>
 ## `ReadRequest`
@@ -345,7 +345,7 @@ class ReadRequest
 |`domain_end_ns`|int &#124; None|是|无|分析域终点；与起点同时未声明。|
 |`batch_rows`|int|是|无|所有series样本数总和上限。|
 
-源码：[`src/chronaxis/sources/models.py:275`](../../../src/chronaxis/sources/models.py#L275)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:275`](../../../src/chronaxis/sources/models.py#L275)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ReadRequest-__post_init__"></a>
 ### `ReadRequest.__post_init__`
@@ -375,7 +375,7 @@ OverflowError: 时间范围超出整数纳秒约束。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/models.py:291`](../../../src/chronaxis/sources/models.py#L291)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:291`](../../../src/chronaxis/sources/models.py#L291)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SignalSeries"></a>
 ## `SignalSeries`
@@ -412,7 +412,7 @@ class SignalSeries
 |`original_values`|tuple[int &#124; float &#124; bool &#124; str &#124; None, ...] &#124; None|否|None|原无效诊断可保留。 None表示未附加原始诊断值列，仍保留标准值列的质量标记。|
 |`code`|[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray) &#124; None|否|None|请求 enum_code 时携带同坐标整数原码。|
 
-源码：[`src/chronaxis/sources/models.py:325`](../../../src/chronaxis/sources/models.py#L325)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:325`](../../../src/chronaxis/sources/models.py#L325)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SignalSeries-__post_init__"></a>
 ### `SignalSeries.__post_init__`
@@ -444,7 +444,7 @@ TypeError或ValueError: 名称、数组形状或类型、质量、时间顺序�
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/models.py:351`](../../../src/chronaxis/sources/models.py#L351)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:351`](../../../src/chronaxis/sources/models.py#L351)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SignalSeries-nbytes"></a>
 ### `SignalSeries.nbytes`
@@ -474,7 +474,7 @@ int。数组字节总和；不含枚举标签、来源引用、原诊断或其�
 
 返回类型：int。
 
-源码：[`src/chronaxis/sources/models.py:412`](../../../src/chronaxis/sources/models.py#L412)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:412`](../../../src/chronaxis/sources/models.py#L412)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SignalBatch"></a>
 ## `SignalBatch`
@@ -502,7 +502,7 @@ class SignalBatch
 |`source_eof`|bool|是|无|整个来源终点，不能仅单文件EOF。|
 |`observed_end_ns`|int &#124; None|是|无|观测未知保留None，不补周期。|
 
-源码：[`src/chronaxis/sources/models.py:428`](../../../src/chronaxis/sources/models.py#L428)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:428`](../../../src/chronaxis/sources/models.py#L428)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SignalBatch-__post_init__"></a>
 ### `SignalBatch.__post_init__`
@@ -532,7 +532,7 @@ OverflowError: 已知时间坐标超出整数纳秒范围。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/models.py:445`](../../../src/chronaxis/sources/models.py#L445)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:445`](../../../src/chronaxis/sources/models.py#L445)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SignalBatch-sample_count"></a>
 ### `SignalBatch.sample_count`
@@ -562,4 +562,4 @@ int。空批为0；同一时间的多个信号分别计数，用于核对batch_r
 
 返回类型：int。
 
-源码：[`src/chronaxis/sources/models.py:488`](../../../src/chronaxis/sources/models.py#L488)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/models.py:488`](../../../src/chronaxis/sources/models.py#L488)（行号对应 Chronaxis 0.5.0 源码）。

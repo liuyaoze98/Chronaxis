@@ -71,7 +71,7 @@ def reference(path, messages, *, shift, time_check_all, previous_order_ns, ancho
                                                 name=path.name, current_anchor=anchor, first_anchor=anchor,
                                                 current_fraction=anchor is not None and anchor % 10**9 != 0)
                     else:
-                        text = f'原记录{sequence}时间回退'
+                        text = f'Time goes backwards at record {sequence}'
                     raise CANTextError(path, None, text)
                 if first_order is None:
                     first_order = mapped

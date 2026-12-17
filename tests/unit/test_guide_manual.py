@@ -57,7 +57,7 @@ class ManualAccessTests(unittest.TestCase):
         with redirect_stdout(output), redirect_stderr(errors):
             self.assertEqual(main(["manual", "--language", "en"]), 1)
         self.assertEqual(output.getvalue(), "")
-        self.assertIn("用户手册入口缺失", errors.getvalue())
+        self.assertIn("User manual entry is missing", errors.getvalue())
 
     def test_source_layout_uses_current_manual(self):
         """参数: 无。返回: 无。异常: 源码布局未使用Docs/Current或缺资料未报错时断言失败。"""

@@ -59,7 +59,7 @@ class SerialTimeOrderDecodeRead:
         返回: None。异常: 不适用的来源ValueError；预算错误附text_can_cleanup_owner。
         """
         if not serial_time_order(spec.inputs, spec.file_merge, process_count):
-            raise ValueError('单进程内存归并只用于实际读取进程为1的纯BLF时间归并')
+            raise ValueError('Single-process in-memory merging is only for BLF-only time merging with one read process')
         self.spec, self._budget, self.signals = spec, budget, signals
         self._options = dict(options, emit_frame_ids=emit_frame_ids)
         # 重采样导出借给读取器的DBC对象（FrameDBCContext）是运行期对象，不是声明：估算声明大小时不计入，
@@ -78,7 +78,7 @@ class SerialTimeOrderDecodeRead:
             declarations = _metadata_bytes((tuple(str(item.path) for item in spec.inputs), signals, self._options))
             _reserve_owned_ram(self, 1048576 + 32 * declarations, '_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self, error, 'text_can_cleanup_owner', '单进程CAN归并构造')
+            _cleanup_owner(self, error, 'text_can_cleanup_owner', 'single-process CAN merge setup')
             raise
 
     @property
@@ -100,7 +100,7 @@ class SerialTimeOrderDecodeRead:
     def metadata(self):
         """返回同次DBC元数据。参数: 无。返回: 冻结映射。异常: 未开始时SourceReadError。"""
         if self._metadata is None:
-            raise SourceReadError('单进程CAN归并尚未初始化元数据')
+            raise SourceReadError('Single-process CAN merging has not set up the metadata')
         return self._metadata
 
     def _file_facts(self):
@@ -148,7 +148,7 @@ class SerialTimeOrderDecodeRead:
         异常: 打开、DBC或元数据不一致SourceReadError；预算错误原样；清理由本对象负责。
         """
         if self._closed:
-            raise SourceReadError('单进程CAN归并已关闭')
+            raise SourceReadError('Single-process CAN merging is closed')
         if self._started:
             return self.metadata
         from ..sources.text_can_decode import CANTextDecodeRead
@@ -180,11 +180,11 @@ class SerialTimeOrderDecodeRead:
                     _reserve_owned_ram(self, 65536 + 32 * _metadata_bytes(frozen), '_metadata_cost')
                     self._metadata = frozen
                 elif frozen != self._metadata:
-                    raise SourceReadError('并行文件使用的DBC元数据不一致')
+                    raise SourceReadError('The parallel files use different DBC metadata')
             self._started = True
             return self._metadata
         except BaseException as error:
-            _cleanup_owner(self, error, 'text_can_cleanup_owner', '单进程CAN归并启动')
+            _cleanup_owner(self, error, 'text_can_cleanup_owner', 'single-process CAN merge start')
             raise
 
     def _push(self, index: int) -> None:
@@ -242,14 +242,14 @@ class SerialTimeOrderDecodeRead:
             self._sequence += 1
             self._push(index)
             if result.raw.time_ns is not None and self._last_time is not None and result.raw.time_ns < self._last_time:
-                raise SourceReadError('CAN归并输出时间回退')
+                raise SourceReadError('The merged CAN output time goes backwards')
             self._last_time = result.raw.time_ns
             self.retained_count += 1
             return result
         except StopIteration:
             raise
         except BaseException as error:
-            _cleanup_owner(self, error, 'text_can_cleanup_owner', '单进程CAN归并读取')
+            _cleanup_owner(self, error, 'text_can_cleanup_owner', 'single-process CAN merge read')
             raise
 
     def close(self):

@@ -85,26 +85,26 @@ class DecodedCANRecord:
         if (type(self.raw) not in (RawCANRecord,_UntimedBLFRecord) or type(self.input_index) is not int or self.input_index < 0
                 or type(self.sequence) is not int or self.sequence < 0 or type(self.values) is not tuple
                 or self.status not in ('decoded','unknown','unselected','non_data')):
-            raise ValueError('解码CAN记录结构或状态非法')
+            raise ValueError('Invalid decoded CAN record structure or state')
         keys = set()
         for pair in self.values:
             if type(pair) is not tuple or len(pair) != 2 or type(pair[0]) is not str or type(pair[1]) not in (int,float,bool,type(None)):
-                raise TypeError('解码值需要规范字段键及原生数值/None')
+                raise TypeError('Decoded values need standard field keys and number or None values')
             if known_fields is None:
                 can_field_from_key(pair[0])
             elif pair[0] not in known_fields:
-                raise ValueError('解码CAN字段不属于当前绑定')
+                raise ValueError('A decoded CAN field is not in the current bindings')
             if pair[0] in keys:
-                raise ValueError('解码CAN字段重复')
+                raise ValueError('Duplicate decoded CAN field')
             keys.add(pair[0])
         if self.status != 'decoded' and self.values:
-            raise ValueError('未解码原帧不能携带信号值')
+            raise ValueError('A frame that was not decoded cannot carry signal values')
         for pairs,kinds in ((self.frame_values,(int,float,bool,type(None))),(self.frame_layout,(int,))):
             if type(pairs) is not tuple or len(pairs)>4096 or any(type(p) is not tuple or len(p)!=2 or type(p[0]) is not str
                     or not p[0] or type(p[1]) not in kinds for p in pairs) or len({p[0] for p in pairs})!=len(pairs):
-                raise ValueError('重建物理值或布局结构非法')
+                raise ValueError('Invalid rebuilt values or layout')
         if self.status!='decoded' and (self.frame_values or self.frame_layout):
-            raise ValueError('未解码原帧不能伪造重建值')
+            raise ValueError('A frame that was not decoded cannot have rebuilt values')
 
 
 class CANTextDecodeRead:
@@ -131,22 +131,22 @@ class CANTextDecodeRead:
                 or type(signals) is not tuple or len(signals) > 4096
                 or any(type(item) is not SignalDefinition or item.source != spec.name for item in signals)
                 or check_cancel is not None and not callable(check_cancel)):
-            raise TypeError('文本CAN读取需要静态声明、预算及所需信号定义')
+            raise TypeError('Text CAN reading needs the static settings, a budget and the needed signal definitions')
         if type(classify_unselected) is not bool:
-            raise TypeError('classify_unselected需要bool')
+            raise TypeError('classify_unselected must be bool')
         if type(legacy_blf_decode) is not bool or (legacy_blf_decode and
                 (spec.decode_policy!='legacy' or any(type(item) is not BLFSpec for item in spec.inputs))):
-            raise ValueError('legacy_blf_decode仅用于明确的纯BLF legacy转接')
+            raise ValueError('legacy_blf_decode is only for the BLF-only legacy path')
         self._legacy_blf_decode=legacy_blf_decode
         if serial_blf_policy not in (None,'requested','all') or (serial_blf_policy is not None and any(type(item) is not BLFSpec for item in spec.inputs)):
-            raise ValueError('纯BLF串行政策需要requested/all及全部BLF输入')
+            raise ValueError('The BLF-only serial policy needs requested/all and BLF input only')
         self._serial_blf_policy=serial_blf_policy
         if post_decode_frame_ids is not None and serial_blf_policy!='all':
-            raise ValueError('解码后投影仅用于纯BLF串行all政策')
+            raise ValueError('Projection after decoding is only for the BLF-only serial all policy')
         self._post_decode_frame_ids=None if post_decode_frame_ids is None else frozenset(post_decode_frame_ids)
         self._duplicate_ids=frozenset()
         if len({item.name for item in signals}) != len(signals):
-            raise ValueError('文本CAN别名不能重复')
+            raise ValueError('Text CAN names must be unique')
         from ..legacy.dbc_cycles import require_cycle_fields
         require_cycle_fields(cycle_fields,spec.channel)
         require_cycle_fields(metadata_fields,spec.channel)
@@ -158,9 +158,9 @@ class CANTextDecodeRead:
         self.first_order_time = None
         if time_frame_ids is not None and (type(time_frame_ids) is not tuple or len(time_frame_ids)>4096
                 or any(type(value) is not int or not 0 <= value <= 0x1fffffff for value in time_frame_ids)):
-            raise ValueError('参与时间检查的CAN ID需要有限合法整数tuple')
+            raise ValueError('CAN IDs in the time check must be a finite tuple of valid integers')
         if time_frame_ids is not None and spec.input_check == 'full':
-            raise ValueError('完整输入检查不能限制时间顺序检查范围')
+            raise ValueError('A full input check cannot limit the time order check')
         self._time_frame_ids = None if time_frame_ids is None else frozenset(time_frame_ids)
         self._last_selected_time = None
         # 只交出指定ID的CSV读取器：当前已核对交界的文件，以及上一文件最后一行的时间（按全部行）。
@@ -170,11 +170,11 @@ class CANTextDecodeRead:
         self.anchor_has_fraction = False
         parsed = tuple((item,can_field_from_key(item.field)) for item in signals)
         if any(field.channel != spec.channel for _,field in parsed):
-            raise ValueError('文本CAN字段通道与来源声明不一致')
+            raise ValueError('The text CAN field channel does not match the source')
         # 所有资源槽先安装，任何后续预算/读取错误均可由同一个owner关闭。
         self.spec,self._budget,self.signals,self._fields = spec,budget,signals,parsed
         self._cycle_fields = cycle_fields
-        if type(integrity) is not bool: raise TypeError("integrity需要bool")
+        if type(integrity) is not bool: raise TypeError("integrity must be bool")
         self._integrity=integrity
         self._trace=trace
         self._retain_source_time=retain_source_time
@@ -187,6 +187,8 @@ class CANTextDecodeRead:
         self._known_field_keys = None
         self._held_cost = self._fixed_cost = self._dbc_cost = self._metadata_cost = 0
         self._db = self._raw = self._metadata = None
+        # 是否已完成首次准备（加载DBC、建绑定）；没有DBC的来源准备后_db仍为None，不能再用_db判断（FRAME-CONVERT-01）。
+        self._prepared = False
         self._input_index = 0
         self._completed_count = 0
         self.count = self.decode_calls = self.retained_count = 0
@@ -201,11 +203,11 @@ class CANTextDecodeRead:
             if database_context is not None:
                 database_context.require_open()
                 if database_context.path!=spec.dbc_path or database_context._budget is not budget:
-                    raise ValueError('共用DBC上下文必须匹配当前文件和共享预算')
+                    raise ValueError('A shared DBC context must match the current file and shared budget')
             cost += sum(1024+len(str(item.path).encode('utf-8'))*16 for item in spec.inputs)
             _reserve_owned_ram(self,cost,'_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self,error,'text_can_cleanup_owner','文本CAN构造')
+            _cleanup_owner(self,error,'text_can_cleanup_owner','text CAN setup')
             raise
 
     @property
@@ -225,7 +227,7 @@ class CANTextDecodeRead:
         """取得本次实际DBC事实。参数: 无。返回: 冻结Mapping。异常: 未启动或已关闭时ResultClosedError。
         """
         if self._metadata is None:
-            raise ResultClosedError('文本CAN尚无可用的同次DBC元数据')
+            raise ResultClosedError('Text CAN has no DBC metadata from this run yet')
         return self._metadata
 
     def prepare_metadata(self):
@@ -235,14 +237,14 @@ class CANTextDecodeRead:
         不打开原始文件，不改变EOF状态。
         """
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('文本CAN读取已关闭或失败')
+            raise ResultClosedError('Text CAN reading is closed or failed')
         try:
             if self._metadata is None:
                 self._start()
             return self.metadata
         except BaseException as error:
             self._failed = True
-            _cleanup_owner(self, error, 'text_can_cleanup_owner', '文本CAN初始化')
+            _cleanup_owner(self, error, 'text_can_cleanup_owner', 'text CAN start')
             raise
 
     def _start(self):
@@ -251,6 +253,9 @@ class CANTextDecodeRead:
         # 只有首次next进入此处；为库的DBC对象图和哈希缓冲预约保守费用，不声称RSS硬上限。
         from ..can_dependencies import import_can_dependency
         cantools = import_can_dependency('cantools')
+        if self.spec.dbc_path is None:
+            self._start_without_dbc(cantools)
+            return
         if self._database_context is None:
             size = self.spec.dbc_path.stat().st_size
             _reserve_owned_ram(self,1048576+size*64,'_dbc_cost')
@@ -284,7 +289,7 @@ class CANTextDecodeRead:
         for definition,field in self._fields:
             unit = next(item['unit'] for item in facts if item['locator']==field_to_dict(field))
             if unit not in (None,'') and unit != definition.input_unit:
-                raise ValueError('DBC非空单位与input_unit不同: '+definition.name)
+                raise ValueError('The DBC unit differs from input_unit: '+definition.name)
         if self._database_context is None:
             after=None
             if self._integrity:
@@ -293,7 +298,7 @@ class CANTextDecodeRead:
             after_stat=self.spec.dbc_path.stat()
             changed=(before_stat.st_size,before_stat.st_mtime_ns,before_stat.st_ino)!=(after_stat.st_size,after_stat.st_mtime_ns,after_stat.st_ino)
             if changed or before != after:
-                raise ValueError('加载期间DBC内容发生变化')
+                raise ValueError('The DBC changed while it was being loaded')
         # EOF后仍保留单位/定位等事实；与DBC对象图分开付费，不能随DBC释放而漏账。
         _reserve_owned_ram(self,4096+_metadata_bytes(freeze_metadata(facts))*16
             +len(str(self.spec.dbc_path).encode('utf-8'))*16,'_metadata_cost')
@@ -303,6 +308,29 @@ class CANTextDecodeRead:
             'decode_scope':self._serial_blf_policy or 'requested','cantools_version':cantools.__version__,
             'record_check_scope':'selected_ids' if ((self._selected_ids is not None and self.spec.source_type=='raw_can_csv') or (self._serial_blf_policy is not None and self._emit_frame_ids is not None and self.spec.input_check=='auto')) else 'source',
             'time_order_check_scope':'none' if self._blf_time_scope=='none' else 'selected_ids' if self._time_frame_ids is not None else 'source'})
+        self._prepared = True
+
+    def _start_without_dbc(self, cantools: 'ModuleType') -> None:
+        """来源没有DBC时的首次准备（FRAME-CONVERT-01）：不加载DBC，不解码任何报文，只交付原帧与时间。
+
+        参数: cantools (module): 已导入的cantools，只用来记录版本。
+        返回: None。
+        异常: ValueError为没有DBC却要解码信号或借用DBC上下文（规划阶段已拒绝，这里防止直接调用时出错）；预算错误。
+        """
+        if self._fields or self._extra_fields or self._database_context is not None or self._cycle_fields or self._metadata_fields:
+            raise ValueError('The source has no DBC, so signals cannot be decoded; write dbc_by_channel for the source')
+        # 绑定表为空：每帧都没有要解码的字段；原始CSV缺帧型列时也不能从DBC补。
+        from ..legacy.binding import FrameBindingResolver
+        self._binding_resolver = FrameBindingResolver(None, ())
+        self._field_keys, self._known_field_keys = {}, frozenset()
+        _reserve_owned_ram(self,4096,'_metadata_cost')
+        self._metadata = freeze_metadata({'profile':'can-text-v1','dbc_path':None,
+            'dbc_sha256':None,'fields':[],'decode_choices':False,'allow_truncated':True,
+            'selected_length_check':'legacy' if self._legacy_blf_decode else 'partial' if self.spec.decode_policy=='partial' else 'exact',
+            'decode_scope':self._serial_blf_policy or 'requested','cantools_version':cantools.__version__,
+            'record_check_scope':'selected_ids' if ((self._selected_ids is not None and self.spec.source_type=='raw_can_csv') or (self._serial_blf_policy is not None and self._emit_frame_ids is not None and self.spec.input_check=='auto')) else 'source',
+            'time_order_check_scope':'none' if self._blf_time_scope=='none' else 'selected_ids' if self._time_frame_ids is not None else 'source'})
+        self._prepared = True
 
     def _decode(self, raw):
         """给本条原帧分类并按需解码。参数: raw为本次实际RawCANRecord。返回: (values,status)。
@@ -312,6 +340,9 @@ class CANTextDecodeRead:
         """
         frame = raw.frame
         self._frame_values=self._frame_layout=()
+        # 没有DBC：不解码，原帧照常交付（FRAME-CONVERT-01）。
+        if self._db is None:
+            return (), 'unselected'
         # 普通文本政策不从远程/错误帧生成信号；纯BLF legacy沿旧政策尝试解码。
         if (frame.is_remote_frame or frame.is_error_frame) and not self._legacy_blf_decode:
             return (),'non_data'
@@ -334,16 +365,16 @@ class CANTextDecodeRead:
             try:
                 values=decode_serial_frame(self._db,frame,message,self._duplicate_ids)
             except (ValueError,KeyError) as error:
-                raise CANTextError(raw.path,raw.line_number,'已定义DBC报文解码失败: '+str(error)) from error
+                raise CANTextError(raw.path,raw.line_number,'Failed to decode a frame defined in the DBC: '+str(error)) from error
         else:
             try:
                 values = message.decode(frame.data, decode_choices=False, allow_truncated=True)
             except DecodeError as error:
                 if self.spec.decode_policy == 'legacy' and not self._legacy_blf_decode:
-                    raise CANTextError(raw.path,raw.line_number,'已定义DBC报文解码失败: '+str(error)) from error
+                    raise CANTextError(raw.path,raw.line_number,'Failed to decode a frame defined in the DBC: '+str(error)) from error
                 values = {}
             except (ValueError,KeyError) as error:
-                raise CANTextError(raw.path,raw.line_number,'已定义DBC报文解码失败: '+str(error)) from error
+                raise CANTextError(raw.path,raw.line_number,'Failed to decode a frame defined in the DBC: '+str(error)) from error
         if decode_all:
             # 显式完整诊断保留旧全部值与64KiB限制；正常requested不构造这份副本。
             from ..legacy.records import LegacyDecodedFrame
@@ -377,13 +408,13 @@ class CANTextDecodeRead:
         if self._closed or self._exhausted:
             raise StopIteration
         if self._closing or self._failed:
-            raise ResultClosedError('文本CAN读取已失败或正在关闭')
+            raise ResultClosedError('Text CAN reading has failed or is closing')
         try:
             if self._check_cancel is not None:
                 self._check_cancel()
             if self._database_context is not None:
                 self._database_context.require_open()
-            if self._db is None:
+            if not self._prepared:
                 self._start()
             while self._input_index < len(self.spec.inputs):
                 if self._raw is None:
@@ -478,7 +509,7 @@ class CANTextDecodeRead:
             raise
         except BaseException as error:
             self._failed = True
-            _cleanup_owner(self,error,'text_can_cleanup_owner','文本CAN读取')
+            _cleanup_owner(self,error,'text_can_cleanup_owner','text CAN reading')
             raise
 
     def _blf_observation(self):
@@ -552,7 +583,7 @@ class CANTextDecodeRead:
         if error is None:
             self.close()
         else:
-            _cleanup_owner(self,error,'text_can_cleanup_owner','文本CAN上下文')
+            _cleanup_owner(self,error,'text_can_cleanup_owner','text CAN context')
         return False
 
 
@@ -564,12 +595,12 @@ def pack_text_records(definition, records, session_id, backend):
     异常: 来源/声明/记录类型不符，或既有pack_decoded类型、数值转换错误。
     """
     if type(definition) is not SignalDefinition or type(records) is not tuple or any(type(item) is not DecodedCANRecord for item in records):
-        raise TypeError('文本CAN归一化需要定义及有限解码记录tuple')
+        raise TypeError('Text CAN normalization needs definitions and a finite tuple of decoded records')
     require_identifier(session_id,'text_can.session_id')
     samples,refs = [],[]
     for record in records:
         if record.source != definition.source:
-            raise ValueError('文本CAN记录与信号来源不一致')
+            raise ValueError('A text CAN record does not match the signal source')
         # 未选中帧无该字段，不制造更新；匹配报文实际缺值则None更新，覆盖旧值。
         values = dict(record.values)
         if definition.field not in values:

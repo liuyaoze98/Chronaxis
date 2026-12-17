@@ -669,7 +669,7 @@ class LegacyCANProcessRecoveryTests(ProcessFixture):
                 next(read)
             self.assertIs(caught.exception, primary)
             self.assertIs(primary.can_process_read_cleanup_owner, read)
-            self.assertTrue(any('RuntimeError' in note and '旧CAN进程read' in note
+            self.assertTrue(any('RuntimeError' in note and 'legacy CAN process read' in note
                 for note in getattr(primary, '__notes__', ())), '清理副错以真实类型和责任标签附note')
             for _ in range(3):
                 with self.assertRaises(RuntimeError) as cleanup:

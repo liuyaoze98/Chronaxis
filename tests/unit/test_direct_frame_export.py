@@ -149,7 +149,7 @@ class DirectFrameExportTests(unittest.TestCase):
         first, last = origin + 1000000, origin + 2750000000
         for tuning in (dict(), dict(workers=1), dict(asc_block_bytes=64), dict(asc_block_bytes=150, workers=1)):
             place = self.place()
-            results, observed = self.run_direct(files, 'time_order', FrameExportSpec('asc'),
+            results, observed = self.run_direct(files, 'time_order', FrameExportSpec('asc', split=False, name='frames'),
                                                 [DirectRange.whole_session(Interval(0, 2**62), False, place, 'all')], **tuning)
             self.assertEqual((place / 'frames.asc').read_bytes(), wanted, str(tuning))
             self.assertEqual(observed, (first, last))
@@ -174,13 +174,13 @@ class DirectFrameExportTests(unittest.TestCase):
         """
         files = self.interleaved()
         with self.assertRaises(CANTextError) as caught:
-            self.run_direct(files, 'concatenate', FrameExportSpec('asc'),
+            self.run_direct(files, 'concatenate', FrameExportSpec('asc', split=False, name='frames'),
                             [DirectRange.whole_session(Interval(0, 2**62), False, self.place())])
-        self.assertIn('连续文件时间回退1秒：本文件开头早于上一文件结尾', str(caught.exception))
+        self.assertIn('Time goes backwards by 1 s between files: this file starts before the previous file ends', str(caught.exception))
         self.assert_leftovers_removed()
         later = self.asc('c.asc', '03:59:09.000', B_LINES, time_reference='epoch', timezone_offset_minutes=0)
         place = self.place()
-        results, _ = self.run_direct((files[0], later), 'concatenate', FrameExportSpec('asc'),
+        results, _ = self.run_direct((files[0], later), 'concatenate', FrameExportSpec('asc', split=False, name='frames'),
                                      [DirectRange.whole_session(Interval(0, 2**62), False, place)], asc_block_bytes=64)
         text = (place / 'frames.asc').read_bytes().split(b'\r\n')
         self.assertEqual(text[4:9], [line.encode('ascii') for line in A_LINES])
@@ -229,7 +229,7 @@ class DirectFrameExportTests(unittest.TestCase):
         asc_files = []
         for number, spec in enumerate(blf_files):
             place = self.place()
-            self.run_direct((spec,), 'concatenate', FrameExportSpec('asc'), [DirectRange.whole_session(Interval(0, 2**62), False, place)])
+            self.run_direct((spec,), 'concatenate', FrameExportSpec('asc', split=False, name='frames'), [DirectRange.whole_session(Interval(0, 2**62), False, place)])
             asc_files.append(ASCSpec(place / 'frames.asc', time_reference='epoch', timezone_offset_minutes=0))
         spans = [(100, 900), (600, 760), (200, 300), (250, 420), (670, 695), (5000, 6000)]
         for files, source_format in ((blf_files, 'blf'), (tuple(asc_files), 'asc')):
@@ -243,7 +243,7 @@ class DirectFrameExportTests(unittest.TestCase):
                                for label, ((low, high), place) in enumerate(zip(spans[1:], places[1:]), 1)]
                     # 范围故意不按时间先后给出，结果仍与给出的次序对应。
                     shuffled = [ranges[index] for index in (3, 0, 5, 1, 4, 2)]
-                    results, observed = self.run_direct(files, 'concatenate', FrameExportSpec(target_format), shuffled, **tuning)
+                    results, observed = self.run_direct(files, 'concatenate', FrameExportSpec(target_format, split=False, name='frames'), shuffled, **tuning)
                     self.assertEqual([result.label for result in results], [3, 0, 5, 1, 4, 2])
                     self.assertLessEqual(abs(observed[0] - expected[0].time_ns) + abs(observed[1] - expected[-1].time_ns), 2000)
                     outputs.append([(place / ('frames.' + target_format)).read_bytes() for place in places])
@@ -289,7 +289,7 @@ class DirectFrameExportTests(unittest.TestCase):
         asc_files = []
         for spec in blf_files:
             place = self.place()
-            self.run_direct((spec,), 'concatenate', FrameExportSpec('asc'), [DirectRange.whole_session(Interval(0, 2**62), False, place)])
+            self.run_direct((spec,), 'concatenate', FrameExportSpec('asc', split=False, name='frames'), [DirectRange.whole_session(Interval(0, 2**62), False, place)])
             asc_files.append(ASCSpec(place / 'frames.asc', time_reference='epoch', timezone_offset_minutes=0))
         window = Interval(base + 150 * 10**6, base + 250 * 10**6)
         for files in (blf_files, tuple(asc_files), (blf_files[0], asc_files[1], blf_files[2])):
@@ -302,7 +302,7 @@ class DirectFrameExportTests(unittest.TestCase):
                 for tuning in (dict(asc_block_bytes=2048, blf_chunk_bytes=4096, workers=1), dict()):
                     places = [self.place(), self.place()]
                     with mock.patch('chronaxis.results.direct_frame_export._BUILD_SLICE', 50 if not tuning else 40000):
-                        results, _ = self.run_direct(files, 'time_order', FrameExportSpec(target_format), [
+                        results, _ = self.run_direct(files, 'time_order', FrameExportSpec(target_format, split=False, name='frames'), [
                             DirectRange.whole_session(Interval(0, 2**62), False, places[0]), DirectRange.window(window, places[1])],
                             **tuning)
                     outputs.append([(place / ('frames.' + target_format)).read_bytes() for place in places])
@@ -326,7 +326,7 @@ class DirectFrameExportTests(unittest.TestCase):
         spec = self.blf('one.blf', start + 0.0504, 300)
         records = self.records((spec,))
         place = self.place()
-        self.run_direct((spec,), 'concatenate', FrameExportSpec('blf'), [DirectRange.whole_session(Interval(0, 2**62), False, place)])
+        self.run_direct((spec,), 'concatenate', FrameExportSpec('blf', split=False, name='frames'), [DirectRange.whole_session(Interval(0, 2**62), False, place)])
         with self.can.BLFReader(str(place / 'frames.blf')) as reader:
             back = list(reader)
             self.assertEqual((reader.start_timestamp, reader.object_count), (start + 0.05, 300))
@@ -336,7 +336,7 @@ class DirectFrameExportTests(unittest.TestCase):
             self.assertLess(abs(copy.timestamp - source.timestamp), 2e-6)
             self.assertTrue(copy.equals(source, timestamp_delta=None, check_channel=True, check_direction=True))
         place = self.place()
-        self.run_direct((spec,), 'concatenate', FrameExportSpec('asc'), [DirectRange.whole_session(Interval(0, 2**62), False, place)],
+        self.run_direct((spec,), 'concatenate', FrameExportSpec('asc', split=False, name='frames'), [DirectRange.whole_session(Interval(0, 2**62), False, place)],
                         blf_chunk_bytes=4096)
         lines = (place / 'frames.asc').read_bytes().split(b'\r\n')[4:-2]
         origin = self.manifest(place)['date_line_ns']
@@ -356,14 +356,14 @@ class DirectFrameExportTests(unittest.TestCase):
         base = 1700000100 * 10**9
         for target_format in ('asc', 'blf'):
             places = [self.place(), self.place(), self.place()]
-            results, observed = self.run_direct((spec,), 'time_order', FrameExportSpec(target_format), [
+            results, observed = self.run_direct((spec,), 'time_order', FrameExportSpec(target_format, split=False, name='frames'), [
                 DirectRange.window(Interval(base - 5 * 10**9, base - 10**9), places[0]),
                 DirectRange.whole_session(Interval(base + 10**9, base + 2 * 10**9), True, places[1])])
             self.assertEqual([(result.frames, result.actual) for result in results],
                              [(0, Interval(base - 5 * 10**9, base - 10**9)), (0, None)])
             # 整会话的分析范围整个在观测范围之后：没有可导出的范围，清单里写分析范围的起点。
             self.assertEqual((self.manifest(places[1])['range_ns'], self.manifest(places[1])['end_inclusive']), ([base + 10**9] * 2, False))
-            results, observed = self.run_direct((BLFSpec(empty),), 'time_order', FrameExportSpec(target_format),
+            results, observed = self.run_direct((BLFSpec(empty),), 'time_order', FrameExportSpec(target_format, split=False, name='frames'),
                                                 [DirectRange.whole_session(Interval(0, 10**9), False, places[2])])
             self.assertEqual((results[0].frames, results[0].actual, observed), (0, None, (None, None)))
             for place in places:
@@ -391,7 +391,7 @@ class DirectFrameExportTests(unittest.TestCase):
 
         ranges = [DirectRange.window(Interval(base + number * 10**9, base + number * 10**9 + 2 * 10**8), place, number)
                   for number, place in enumerate(places)]
-        results, _ = self.run_direct(files, 'time_order', FrameExportSpec('blf'), ranges, blf_chunk_bytes=4096, check_cancel=watch)
+        results, _ = self.run_direct(files, 'time_order', FrameExportSpec('blf', split=False, name='frames'), ranges, blf_chunk_bytes=4096, check_cancel=watch)
         self.assertEqual([result.frames for result in results], [200] * 6)
         self.assertEqual(seen, sorted(seen))
         self.assertEqual(sorted(set(seen)), [0, 1, 2, 3, 4, 5, 6])
@@ -416,13 +416,13 @@ class DirectFrameExportTests(unittest.TestCase):
                 raise Cancelled()
 
         with self.assertRaises(Cancelled):
-            self.run_direct(files, 'time_order', FrameExportSpec('blf'), ranges(), blf_chunk_bytes=4096, check_cancel=cancel)
+            self.run_direct(files, 'time_order', FrameExportSpec('blf', split=False, name='frames'), ranges(), blf_chunk_bytes=4096, check_cancel=cancel)
         self.assertEqual(calls[-1], 2)
         self.assert_leftovers_removed()
         # 内存预算不够：改走原有路径，由DirectExportUnsupported告知。
         self.budget = ResourceBudget(memory_budget_bytes=32 * 1024 * 1024)
         with self.assertRaises(DirectExportUnsupported):
-            self.run_direct(files, 'time_order', FrameExportSpec('blf'), ranges())
+            self.run_direct(files, 'time_order', FrameExportSpec('blf', split=False, name='frames'), ranges())
         self.assert_leftovers_removed()
         self.budget = ResourceBudget()
         # 第三份文件中途损坏：前两个窗口已经写完，仍全部删除。
@@ -430,32 +430,32 @@ class DirectFrameExportTests(unittest.TestCase):
         data[len(data) // 2:len(data) // 2 + 64] = bytes(64)
         files[2].path.write_bytes(bytes(data))
         with self.assertRaises(DirectExportUnsupported):
-            self.run_direct(files, 'time_order', FrameExportSpec('blf'), ranges(), blf_chunk_bytes=4096)
+            self.run_direct(files, 'time_order', FrameExportSpec('blf', split=False, name='frames'), ranges(), blf_chunk_bytes=4096)
         self.assert_leftovers_removed()
         # 标准帧ID超出11位的对象原有导出不写成ASC：直接导出不处理，交回原路径报错。
         wide = self.root / 'wide.blf'
         with self.can.BLFWriter(str(wide)) as writer:
             writer.on_message_received(self.can.Message(timestamp=start, arbitration_id=0x800, is_extended_id=False, dlc=0))
         with self.assertRaises(DirectExportUnsupported):
-            self.run_direct((BLFSpec(wide),), 'time_order', FrameExportSpec('asc'),
+            self.run_direct((BLFSpec(wide),), 'time_order', FrameExportSpec('asc', split=False, name='frames'),
                             [DirectRange.whole_session(Interval(0, 2**62), False, self.place())])
         self.assert_leftovers_removed()
         # 磁盘配额不够是用户能处理的错误，照常报出。
         from chronaxis.results.errors import BudgetExceededError
         self.budget = ResourceBudget(spool_quota_bytes=2000)
         with self.assertRaises(BudgetExceededError):
-            self.run_direct(files[:2], 'time_order', FrameExportSpec('blf'), ranges()[3:])
+            self.run_direct(files[:2], 'time_order', FrameExportSpec('blf', split=False, name='frames'), ranges()[3:])
         self.assert_leftovers_removed()
 
     def test_arguments_are_checked(self):
         """参数类型不对时在打开任何文件前拒绝。参数: 无。返回: None。异常: 断言失败。"""
         spec = self.blf('one.blf', 1700000100.0, 5, special=False)
         good = [DirectRange.window(Interval(0, 1), self.place())]
-        for files, merge, export, ranges in (((), 'time_order', FrameExportSpec('asc'), good),
-                                             ((spec,), 'sorted', FrameExportSpec('asc'), good),
+        for files, merge, export, ranges in (((), 'time_order', FrameExportSpec('asc', split=False, name='frames'), good),
+                                             ((spec,), 'sorted', FrameExportSpec('asc', split=False, name='frames'), good),
                                              ((spec,), 'time_order', 'asc', good),
-                                             ((str(spec.path),), 'time_order', FrameExportSpec('asc'), good),
-                                             ((spec,), 'time_order', FrameExportSpec('asc'), [Interval(0, 1)])):
+                                             ((str(spec.path),), 'time_order', FrameExportSpec('asc', split=False, name='frames'), good),
+                                             ((spec,), 'time_order', FrameExportSpec('asc', split=False, name='frames'), [Interval(0, 1)])):
             with self.assertRaises(TypeError):
                 self.run_direct(files, merge, export, ranges)
         with self.assertRaises(TypeError):

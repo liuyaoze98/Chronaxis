@@ -124,13 +124,13 @@ class BindingTests(unittest.TestCase):
         # 无法定位的声明不能等到求值时猜字段。
         for definition in (_definition(source="missing"), _definition(field="missing")):
             # 验证真绑定入口的诊断。
-            with self.assertRaisesRegex(ValueError, "不存在"):
+            with self.assertRaisesRegex(ValueError, "does not exist"):
                 # 尚未运行任何输入计算。
                 SignalBindings(_session(), (definition,))
         # 合法定义独立构造当前绑定。
         bindings = SignalBindings(_session(), (_definition(),))
         # 列出可用别名帮助调用者，不通过semantic推断未知名字。
-        with self.assertRaisesRegex(ValueError, "可用：current"):
+        with self.assertRaisesRegex(ValueError, "available: current"):
             # 不继承其他任务里的missing信号。
             bindings.resolve("missing")
         # semantic字符串不能作属性路径引用。
@@ -313,7 +313,7 @@ class BindingTests(unittest.TestCase):
         # 单来源可以独立分析。
         separate.require_synchronized(("voltage",))
         # 同一节点请求联合计算才触发T02门槛。
-        with self.assertRaisesRegex(ValueError, "同步依据：b"):
+        with self.assertRaisesRegex(ValueError, "synchronization basis: b"):
             # 没有证据不能联合。
             separate.require_synchronized(("current", "voltage"))
         # 明示合成核实依据，不代表真实硬件验证。

@@ -139,7 +139,8 @@ def check(guide):
     try:
         AnalysisPlan.from_dict(conf)
     except PlanValidationError as error:
-        assert "battery" in str(error) or "属性" in str(error), str(error)
+        # 报错改为英文后为“dotted attribute access is not allowed…”（EN-OUTPUT-01），不再含“属性”。
+        assert "battery" in str(error) or "attribute" in str(error), str(error)
     else:
         raise AssertionError("点号表达式未拒绝")
     # 单层imports只由文件加载展开，且字段来源能回溯到实际定义文件。

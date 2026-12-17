@@ -77,7 +77,7 @@ class RollingTransformsTests(unittest.TestCase):
         rows,_,_=self.run_case(raw,'numpy')
         self.assertEqual({r.time_ns:r.value for r in rows}[3*10**9],16.)
         raw['transforms'][1]['expr']='twice'
-        with self.assertRaisesRegex(ValueError,'循环'):
+        with self.assertRaisesRegex(ValueError,'in a loop'):
             AnalysisPlan.from_dict(raw)
 
     def test_async_can_clock_and_dbc_preserve_input_positions_and_scope(self):

@@ -36,8 +36,8 @@ OverflowError为任何中间累计非有限；NumPy分配、导入或取消原�
 
 本函数直接报告的具体错误：
 
-- `OverflowError`：legacy_sum中间累计非有限，整批拒绝。
+- `OverflowError`：`A legacy_sum running total is not finite; the whole batch is refused`
 
 返回类型：float。
 
-源码：[`src/chronaxis/legacy/sum_numpy.py:17`](../../../src/chronaxis/legacy/sum_numpy.py#L17)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/sum_numpy.py:17`](../../../src/chronaxis/legacy/sum_numpy.py#L17)（行号对应 Chronaxis 0.5.0 源码）。

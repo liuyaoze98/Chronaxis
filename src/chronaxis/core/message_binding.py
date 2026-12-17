@@ -40,7 +40,7 @@ def _hash_parts(parts: tuple[str, ...]) -> str:
         for part in parts:
             # 每次只保留一段编码；不同文本和字段边界均进入新身份。
             if type(part) is not str:
-                raise TypeError('消息身份只编码已检查的原生文本')
+                raise TypeError('Frame identities only encode checked text')
             raw = part.encode('utf-8')
             digest.update(str(len(raw)).encode('ascii'))
             digest.update(b':')
@@ -76,18 +76,18 @@ class ExpressionParameter:
         # 独立参数也携带规则版本，不由绑定事后重解释。
         require_config_version(self.config_version)
         if type(self.name) is not str or type(self.unit) is not str:
-            raise TypeError('表达式参数名称和单位需要原生str')
+            raise TypeError('Expression parameter names and units must be str')
         require_identifier(self.name, 'parameter.name')
         require_text(self.unit, 'parameter.unit')
         if type(self.value) not in (int, float):
-            raise TypeError('表达式参数只接受原生int/float，不能为bool')
+            raise TypeError('Expression parameters must be int or float, not bool')
         # 在配置边界证明精确性，不把参数有损转换拖到每条消息求值中。
         try:
             number = float(self.value)
         except OverflowError as exc:
-            raise ValueError('表达式参数不能表示为有限FLOAT64') from exc
+            raise ValueError('The expression parameter cannot be a finite FLOAT64') from exc
         if not isfinite(number) or type(self.value) is int and int(number) != self.value:
-            raise ValueError('表达式参数必须能精确表示为有限FLOAT64')
+            raise ValueError('The expression parameter must be exactly a finite FLOAT64')
         object.__setattr__(self, 'value', number)
         known = resolve_unit(self.unit) is not None
         object.__setattr__(self, 'unit_status', 'verified' if known else 'unverified')
@@ -123,35 +123,35 @@ class MessageDeclarations:
         异常: TypeError为模型/容器错误；ValueError为来源、名称或policy冲突。
         """
         if not isinstance(self.declarations, DeclarationBindings):
-            raise TypeError('消息声明需要DeclarationBindings')
+            raise TypeError('Frame declarations need DeclarationBindings')
         if type(self.source) is not str:
-            raise TypeError('消息来源需要原生str')
+            raise TypeError('The frame source must be a str')
         require_identifier(self.source, 'message.source')
         if self.source not in {item.name for item in self.declarations.sources}:
-            raise ValueError('消息来源不在原声明中')
+            raise ValueError('The frame source is not declared')
         if (type(self.parameters) is not tuple or type(self.derived_names) is not tuple
                 or any(type(item) is not ExpressionParameter for item in self.parameters)):
-            raise TypeError('消息参数与局部派生名称需要typed tuple')
+            raise TypeError('Frame parameters and local derived names must be typed tuples')
         # 原声明即使无信号也有明确版本，参数不能引入另一套单位规则。
         version = self.declarations.config_version
         if self.config_version is not None and require_config_version(self.config_version) != version:
-            raise ValueError('消息声明config_version与原声明不一致')
+            raise ValueError('The frame declaration config_version does not match')
         binding_version(self.parameters, version)
         object.__setattr__(self, 'config_version', version)
         if type(self.message_policy) is not str or self.message_policy != 'current_message-v1':
-            raise ValueError('消息policy仅支持current_message-v1')
+            raise ValueError('The frame policy only supports current_message-v1')
         # 全原计划名称都受保护，不能利用selected source隐藏其他来源的名称冲突。
         names = {item.name for item in self.declarations.signals} | set(self.declarations.derived_names)
         for parameter in self.parameters:
             if parameter.name in names:
-                raise ValueError('消息参数与原声明或其他参数名称冲突：' + parameter.name)
+                raise ValueError('A frame parameter has the same name as a declaration or another parameter: ' + parameter.name)
             names.add(parameter.name)
         for name in self.derived_names:
             if type(name) is not str:
-                raise TypeError('消息局部派生名称需要原生str')
+                raise TypeError('Local derived names must be str')
             require_identifier(name, 'message.derived_name')
             if name in names:
-                raise ValueError('消息局部派生名称冲突：' + name)
+                raise ValueError('Duplicate local derived name: ' + name)
             names.add(name)
         parts = None
         try:
@@ -193,7 +193,7 @@ class MessageDeclarations:
         for definition in self.signals:
             if definition.name == name:
                 return definition
-        raise ValueError('未知或不属消息来源的信号别名：' + name)
+        raise ValueError('Unknown signal name, or not from the frame source: ' + name)
 
     def require_synchronized(self, names: tuple[str, ...]) -> None:
         """检查实际依赖均在本来源，不借其他来源的同步声明引入缓存值。
@@ -203,7 +203,7 @@ class MessageDeclarations:
         异常: TypeError为容器错误；ValueError为非本来源或未知依赖。
         """
         if type(names) is not tuple:
-            raise TypeError('消息依赖names需要tuple')
+            raise TypeError('Frame input names must be a tuple')
         for name in names:
             self.resolve(name)
 
@@ -233,29 +233,29 @@ class MessageSourceEvidence:
         """
         if any(type(value) is not str for value in (self.source, self.session_id,
                                                    self.decoder_profile, self.read_identity)):
-            raise TypeError('消息证据来源、会话及读取标签需要原生str')
+            raise TypeError('Frame evidence source, session and read label must be str')
         require_identifier(self.source, 'message_evidence.source')
         require_identifier(self.session_id, 'message_evidence.session_id')
         require_text(self.decoder_profile, 'message_evidence.decoder_profile')
         require_text(self.read_identity, 'message_evidence.read_identity')
         if type(self.store_sha256) is not str:
-            raise TypeError('消息仓摘要需要原生str')
+            raise TypeError('The frame store digest must be a str')
         if (len(self.store_sha256) != 64
                 or any(char not in '0123456789abcdef' for char in self.store_sha256)):
-            raise ValueError('消息仓摘要需要64位小写十六进制SHA-256')
+            raise ValueError('The frame store digest must be a 64-digit lowercase hex SHA-256')
         if type(self.record_count) is not int or self.record_count < 0:
-            raise ValueError('消息条数需要非负原生int')
+            raise ValueError('The frame count must be a non-negative int')
         if self.record_count == 0:
             if self.first_time_ns is not None or self.last_time_ns is not None:
-                raise ValueError('空消息仓首末必须为None')
+                raise ValueError('First and last times of an empty frame store must be None')
             return
         if self.first_time_ns is None or self.last_time_ns is None:
-            raise ValueError('非空消息仓必须有真实首末时间')
+            raise ValueError('A non-empty frame store needs real first and last times')
         # 共享int64单端点规则允许真实零长观测，不计算两端差值造成溢出。
         first = require_int64_ns(self.first_time_ns, 'message_evidence.first_time_ns')
         last = require_int64_ns(self.last_time_ns, 'message_evidence.last_time_ns')
         if last < first:
-            raise ValueError('消息仓终点早于起点')
+            raise ValueError('The frame store end is earlier than its start')
         object.__setattr__(self, 'first_time_ns', first)
         object.__setattr__(self, 'last_time_ns', last)
 
@@ -280,15 +280,15 @@ class MessageBindings:
         异常: TypeError为模型错误；ValueError为来源/会话不符；编码或取消原错传播。
         """
         if not isinstance(self.declarations, MessageDeclarations) or not isinstance(self.evidence, MessageSourceEvidence):
-            raise TypeError('消息运行绑定需要MessageDeclarations和MessageSourceEvidence')
+            raise TypeError('Frame run bindings need MessageDeclarations and MessageSourceEvidence')
         # 运行绑定不重设消息参数和信号的已冻结版本。
         version = self.declarations.config_version
         if self.config_version is not None and require_config_version(self.config_version) != version:
-            raise ValueError('消息运行绑定config_version与声明不一致')
+            raise ValueError('The frame run binding config_version does not match the declaration')
         object.__setattr__(self, 'config_version', version)
         if (self.evidence.source != self.declarations.source
                 or self.evidence.session_id != self.declarations.declarations.session_id):
-            raise ValueError('消息仓证据的来源或会话与当前声明不符')
+            raise ValueError('The frame store source or session does not match the declaration')
         parts = None
         try:
             # 每一证据字段都进入独立身份，不把read标签或同名配置单独当输入证明。

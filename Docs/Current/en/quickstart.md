@@ -68,7 +68,7 @@ The output directory can be reused; each publication uses timestamped filenames.
 <a id="核对结果"></a>
 ## 3. Check the results
 
-When `run` finishes, the terminal lists the published files under `result_files` and their absolute paths under `files`; `preview` already shows the values of the three calculations (see [completion summaries](cli.md#运行结束摘要)). You can also open `会话结果_<run timestamp>.csv` (session results) in `new-result`. The [example output](example-results.md#analysis-yaml) explains the columns.
+When `run` finishes, the terminal lists the row counts of the result tables and the absolute paths of the result files; to see the values of the three calculations in the terminal, add `--format json` and read `preview` (see [completion summaries](cli.md#运行结束摘要)). You can also open the session results `session_results_<run timestamp>.csv` in `new-result`. The [example output](example-results.md#analysis-yaml) explains the columns.
 
 | Calculation | Expected value | Meaning |
 |---|---|---|
@@ -76,7 +76,7 @@ When `run` finishes, the terminal lists the published files under `result_files`
 | `sample_average` | 6 W | `(2 + 4 + 8 + 10) / 4` |
 | `time_average` | 6.333333333333333 W | `38 / 6` |
 
-All three values appear in one row. The three status columns, such as `energy：状态`, show `完整` (complete), and the matching `：说明` (note) columns are empty. Dataset, entity, and session names inherit `energy`; this identity is saved once in the manifest. For programmatic reading, see [Python API usage](api-usage.md).
+All three values appear in one row. The three status columns, such as `energy status`, show `complete`, and the matching note columns, such as `energy note`, are empty. Value columns carry the unit, for example `energy (J)`. Dataset, entity, and session names inherit `energy`; this identity is saved once in the manifest. For programmatic reading, see [Python API usage](api-usage.md).
 
 <a id="直接试用目录和blf"></a>
 ## 4. Try directory input and BLF

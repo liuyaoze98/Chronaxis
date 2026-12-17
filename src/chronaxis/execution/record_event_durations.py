@@ -34,13 +34,13 @@ class RecordEventDurations:
         try:
             _reserve_owned_ram(self,131072+32768*len(self._requests)+32*_metadata_bytes(self._requests),'_fixed_cost')
         except BaseException as error:
-            _cleanup_owner(self,error,'record_event_duration_cleanup_owner','事件时长构造')
+            _cleanup_owner(self,error,'record_event_duration_cleanup_owner','event duration setup')
             raise
 
     def _open(self):
         """拒绝关闭/失败实例。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._failed:
-            raise ResultClosedError('事件时长已关闭或失败')
+            raise ResultClosedError('Event durations are closed or failed')
 
     def observe_group(self,group):
         """父已更新共享时点索引，尝试完成等待中的事件。参数: 完整组。返回: None。异常: 查询原错。"""

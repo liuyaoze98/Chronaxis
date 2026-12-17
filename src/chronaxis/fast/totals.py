@@ -29,21 +29,21 @@ class FastTotals:
         只接受同模板、可核实相同绑定和累计口径的不同文件。失败发生在任务分派前。
         """
         if template is not True:
-            raise ValueError('--total 仅支持同一分析模板展开的独立文件')
+            raise ValueError('--total only supports independent files from one analysis template')
         if not specs:
-            raise ValueError('--total 没有预期文件')
+            raise ValueError('--total has no expected files')
         first = next(iter(specs.values()))
         expected = _semantics(first)
         metrics = tuple((item['name'], item['unit']) for item in first['metrics'])
         if not metrics or len(metrics) != len({name for name, _ in metrics}):
-            raise ValueError('批量总计需要互不重复的计算项')
+            raise ValueError('A batch total needs calculations without duplicates')
         files = set()
         for job, spec in specs.items():
             if _semantics(spec) != expected:
-                raise ValueError(f'{job} 与首文件的 DBC、绑定、公式、方向或时间口径不同')
+                raise ValueError(f'{job} differs from the first file in DBC, bindings, formulas, direction or time basis')
             path = Path(spec['path']).resolve()
             if path in files:
-                raise ValueError(f'{job} 重复选择了同一个输入文件')
+                raise ValueError(f'{job} picked the same input file twice')
             files.add(path)
         return cls(tuple(specs), metrics)
 
@@ -54,7 +54,7 @@ class FastTotals:
         数值缺失导致该项总计不可用。有限加数之和溢出时抛出 OverflowError。
         """
         if set(outcomes) != set(self.members):
-            raise ValueError('批量结果成员与启动前冻结的文件清单不一致')
+            raise ValueError('The batch results do not match the file list frozen before the start')
         schema = dict(self.metrics)
         sums = dict.fromkeys(schema, 0.0)
         unavailable = {}
@@ -69,22 +69,22 @@ class FastTotals:
             for row in rows:
                 name = row['name']
                 if name not in schema or name in seen or row['unit'] != schema[name]:
-                    raise ValueError(f'{job} 返回了未知、重复或单位不符的计算项 {name}')
+                    raise ValueError(f'{job} returned an unknown, repeated or wrong-unit calculation {name}')
                 seen.add(name)
                 value = row['value']
                 if value is None and row['status'] == 'indeterminate':
                     unavailable.setdefault(name, 'member_value_unknown')
                 elif row['status'] not in ('complete', 'partial') or type(value) not in (float, int):
-                    raise ValueError(f'{job} 的 {name} 数值与状态不符')
+                    raise ValueError(f'{job}: {name} value does not match its status')
                 elif not math.isfinite(value) or float(value) != value:
-                    raise ValueError(f'{job} 的 {name} 不能无损表示为有限 float64')
+                    raise ValueError(f'{job}: {name} cannot be held exactly as a finite float64')
                 else:
                     sums[name] += value
                     # 成员排除了无效帧时总计仍可相加，但只能算部分有效（FIX-INVALID-01/E2）。
                     if row['status'] == 'partial':
                         partial.setdefault(name, set()).add(row['reason'])
             if seen != schema.keys():
-                raise ValueError(f'{job} 缺少预期计算项')
+                raise ValueError(f'{job} is missing an expected calculation')
         result = []
         for name, unit in self.metrics:
             reason = unavailable.get(name)
@@ -92,7 +92,7 @@ class FastTotals:
             if reason is None:
                 value = sums[name]
                 if not math.isfinite(value):
-                    raise OverflowError(f'批量总计 {name} 溢出')
+                    raise OverflowError(f'Batch total {name} overflowed')
             status = 'indeterminate' if reason is not None else 'partial' if name in partial else 'complete'
             if reason is None and name in partial:
                 # 有成员排除了无效帧时沿用该原因，否则为帧间隔超过有效期（FIX-RIGID-02/D1）。

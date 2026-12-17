@@ -64,7 +64,7 @@ chronaxis run analysis.yaml --output new-result
 
 ## 核对结果
 
-run 结束时终端会列出本次生成的结果文件（`result_files`）及其绝对路径（`files`），`preview` 中直接给出三项计算结果的数值，详见[运行结束摘要](cli.md#运行结束摘要)。也可以在 `new-result` 目录中打开 `会话结果_<运行时间>.csv`。也可以直接看随册保存的[本例实际运行结果与逐列解释](example-results.md#analysis-yaml)，不必先安装程序才能知道输出长什么样。三项结果应为：
+run 结束时终端会列出本次生成的结果表行数与结果文件的绝对路径；要在终端直接看三项计算结果的数值，运行时加`--format json`，结果在`preview`里，详见[运行结束摘要](cli.md#运行结束摘要)。也可以在 `new-result` 目录中打开会话结果表 `session_results_<运行时间>.csv`。也可以直接看随册保存的[本例实际运行结果与逐列解释](example-results.md#analysis-yaml)，不必先安装程序才能知道输出长什么样。三项结果应为：
 
 |计算名|手工计算|结果|
 |---|---|---|
@@ -72,7 +72,7 @@ run 结束时终端会列出本次生成的结果文件（`result_files`）及�
 |sample_average|(2+4+8+10)÷4|6W|
 |time_average|38÷6|6.333333333333333W|
 
-`energy：状态`等三个状态列都是“完整”，对应的`：说明`列为空；同一行可读到三项数值。共同的数据集、对象和会话名称沿用dataset.name的energy，只在清单保存，不要求另填。可通过[Python API](api-usage.md)读取同样结果。
+`energy status`等三个状态列都是`complete`（完整），对应的`energy note`等说明列为空；数值列名带单位，例如`energy (J)`；同一行可读到三项数值。共同的数据集、对象和会话名称沿用dataset.name的energy，只在清单保存，不要求另填。可通过[Python API](api-usage.md)读取同样结果。
 
 ## 直接试用目录和BLF
 

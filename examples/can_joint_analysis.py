@@ -103,7 +103,7 @@ def configuration(blf, dbc, csv, backend, batch_rows):
             dict(name='voltage_rows', scope='session', operation='select', expr='voltage')],
         execution=dict(backend=backend, batch_rows=batch_rows, result_buffer_rows=1,
             memory_budget_bytes=256 * 1024**2),
-        outputs=dict(tables='csv', can_frames=dict(source='bus', format='blf', scope='segments', source_time_reference='epoch')),
+        outputs=dict(tables='csv', can_frames=dict(source='bus', format='blf', scope='segments', source_time_reference='epoch', name='frames')),
         diagnostics=dict(integrity=True, trace=True),
         # AnalysisRunner读取计划metadata；由示例显式传入已核环境标签，不假定框架自动识别设备。
         metadata=dict(device_label=os.environ.get('CHRONAXIS_DEVICE_LABEL', 'pending'),

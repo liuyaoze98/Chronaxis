@@ -20,7 +20,7 @@ BatchRunner(process_count=1, *, fail_fast=False, backend=None)
 ```
 
 
-源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-BatchRunner-__init__"></a>
 ### `BatchRunner.__init__`
@@ -49,9 +49,9 @@ BatchRunner.__init__(process_count=1, *, fail_fast=False, backend=None)
 
 本函数直接报告的具体错误：
 
-- `ValueError`：process_count需要正原生int。- `TypeError`：fail_fast需要bool。
+- `ValueError`：`process_count must be a positive int` - `TypeError`：`fail_fast must be bool`
 
-源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-BatchRunner-run"></a>
 ### `BatchRunner.run`
@@ -81,7 +81,7 @@ BatchRunner.run(jobs, output_dir, *, cancel_event=None, device_label='pending') 
 
 本函数直接报告的具体错误：
 
-- `TypeError`：批量任务需要BatchJob tuple。- `ValueError`：批量job_id不能重复，大小写冲突也拒绝。- `TypeError`：cancel_event需要threading.Event。- `ValueError`：device_label需要非空文本。
+- `TypeError`：`Batch jobs must be a tuple of BatchJob` - `ValueError`：`Batch job_id values must be unique, also ignoring case` - `TypeError`：`cancel_event must be a threading.Event` - `ValueError`：`device_label must be non-empty text`
 
 #### 副作用说明
 
@@ -89,4 +89,4 @@ BatchRunner.run(jobs, output_dir, *, cancel_event=None, device_label='pending') 
 
 返回类型：[BatchReport](BatchReport.md#api-BatchReport)。
 
-源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.5.0 源码）。

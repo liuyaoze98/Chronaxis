@@ -43,12 +43,12 @@ class IntegerTimeContractTests(unittest.TestCase):
         """参数: 无。返回: None。异常: 断言失败；布尔/小数/文本不能被截断转换。"""
         for value in (True, False, np.bool_(True), 1.0, Decimal(1), '1', None):
             with self.subTest(value=value):
-                with self.assertRaisesRegex(TypeError, '^stamp必须为整数纳秒，不能为布尔或浮点$'):
+                with self.assertRaisesRegex(TypeError, '^stamp must be integer nanoseconds, not bool or float$'):
                     require_int64_ns(value, 'stamp')
 
     def test_native_and_numpy_overflow_keep_same_error(self):
         """参数: 无。返回: None。异常: 断言失败；两侧超界不回绕或饱和。"""
         for value in (-(1 << 63) - 1, 1 << 63, np.uint64(1 << 63), 1 << 300):
             with self.subTest(value=value):
-                with self.assertRaisesRegex(TimeOverflowError, '^stamp超出int64纳秒范围$'):
+                with self.assertRaisesRegex(TimeOverflowError, '^stamp is out of the int64 nanosecond range$'):
                     require_int64_ns(value, 'stamp')

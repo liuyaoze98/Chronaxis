@@ -203,14 +203,14 @@ class CLIExitMatrixTests(unittest.TestCase):
                         self.assertEqual(outcome['status'], 'failed')
                         self.assertGreater(outcome['worker_pid'], 0)
                         self.assertIn('sources[1]', outcome['error_message'])
-                        self.assertIn('目录或通配符没有匹配的输入文件', outcome['error_message'])
+                        self.assertIn('no input file matches the folder or wildcard', outcome['error_message'])
                     else:
                         self.assertEqual(code, 2, diagnostic)
                         self.assertFalse(started)
                         self.assertEqual(reports, [])
                         self.assertFalse(output.exists())
                         self.assertIn('sources[1]', diagnostic)
-                        self.assertIn('目录或通配符没有匹配的输入文件', diagnostic)
+                        self.assertIn('no input file matches the folder or wildcard', diagnostic)
 
             # fast只接受CAN，因此用其合法CAN子计划验证同类空输入，不用不支持的CSV制造错误。
             fast_raw = deepcopy(self.raw)
@@ -228,7 +228,7 @@ class CLIExitMatrixTests(unittest.TestCase):
                 self.assertFalse(output.exists())
                 errors = json.loads(diagnostic)['errors']
                 self.assertTrue(any(error['path'] == '$.sources[0].paths[0]' and
-                                    '目录或通配符没有匹配的输入文件' in error['message'] for error in errors))
+                                    'no input file matches the folder or wildcard' in error['message'] for error in errors))
                 self.assertTrue(all(error['code'] != 'unsupported_fast' for error in errors))
 
 

@@ -154,7 +154,7 @@ class DirectCSVTests(unittest.TestCase):
     def config(self, paths, target, **changes):
         """建立一份配置：电压积分加原帧导出。参数: paths为来源文件；target为导出格式；changes覆盖或删除（值为None）顶层键。
         返回: 配置dict。异常: 无。"""
-        frames = dict(format=target)
+        frames = dict(format=target, split=False, name='frames')
         if target == 'blf':
             frames['capture_date'] = '2026-07-03'
         raw = dict(config_version=4, dataset=dict(name='csvflow'), metadata={'device_label': 'school'},
@@ -275,7 +275,7 @@ class DirectCSVTests(unittest.TestCase):
                 raw['sources'][0]['time'] = dict(time_type='absolute', unit='ISO8601')
                 raw['sources'][0]['reader']['time_format'] = 'iso8601'
                 if target == 'blf':
-                    raw['outputs']['can_frames'] = dict(format='blf', source_time_reference='epoch')
+                    raw['outputs']['can_frames'] = dict(format='blf', source_time_reference='epoch', split=False, name='frames')
                 self.compare(raw, target)
             with self.subTest(case='fd', target=target):
                 raw = self.config([fd], target, calculations=None)
@@ -360,7 +360,7 @@ class ExportToCSVTests(unittest.TestCase):
     def config(self, source, **frames):
         """建立只导出的配置。参数: source为来源配置；frames为原帧导出项的字段。返回: 配置dict。异常: 无。"""
         return dict(config_version=4, dataset=dict(name='tocsv'), sources=[source], signals=[],
-                    outputs=dict(can_frames=dict(format='csv', **frames)))
+                    outputs=dict(can_frames=dict(format='csv', split=False, **{'name': 'frames', **frames})))
 
     def read_back(self, output):
         """用原始报文CSV读取器读回导出的frames.csv。参数: output为发布目录。返回: (记录列表, 清单dict)。异常: 读取错误。"""
@@ -432,13 +432,13 @@ class ExportToCSVTests(unittest.TestCase):
         grid = dict(period='100ms', max_gap='1s', messages=[dict(frame_id=256, continuous=['Voltage'])])
         status, text = self.run_config(self.config(source, resampling=grid))
         self.assertEqual(status, 'error')
-        self.assertIn('不支持重采样', text)
+        self.assertIn('does not support resampling', text)
         # 缺帧格式列（要靠DBC识别标准帧与扩展帧）：直接导出不处理，也没有逐帧路径可退。缺收发方向的布局在建立计划时就被拒绝。
         source = self.csv_source(rows(7, 0.0, 12), 'noformat.csv')
         del source['reader']['layout']['fields']['is_extended']
         status, text = self.run_config(self.config(source))
         self.assertEqual(status, 'error')
-        self.assertIn('不在直接导出支持的范围内', text)
+        self.assertIn('not supported by direct export', text)
         # 有双引号的来源逐条读（FIX-EXPORT-03/N2），能写成CSV，读回的帧与来源相同。
         quoted = rows(7, 0.0, 12)
         quoted[4] = quoted[4].replace('Rx', '"Rx"')

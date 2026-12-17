@@ -46,14 +46,14 @@ def _names(text, path):
     try:
         tree = ast.parse(text, mode='eval')
     except (SyntaxError, TypeError) as error:
-        raise PlanValidationError(path, '变换输入须为合法表达式') from error
+        raise PlanValidationError(path, 'a transform input must be a valid expression') from error
     return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
 
 
 def build_transforms(raw, bindings, derived, *, timezone=None):
     """解析全图。参数: 配置项、物理声明、派生定义及时间区。返回: 最终声明和变换元组。异常: 配置错误。"""
     if bindings.config_version != 4:
-        raise PlanValidationError('$.transforms', 'transforms需要config_version=4')
+        raise PlanValidationError('$.transforms', 'transforms needs config_version=4')
     rows, edges, plans = {}, {}, {}
     original = {s.name for s in bindings.signals}
     formulas = {d.name: d for d in derived}
@@ -61,14 +61,14 @@ def build_transforms(raw, bindings, derived, *, timezone=None):
         edges[d.name] = _names(d.expr, '$.derived.'+d.name)
     entries=array_at(raw,'$.transforms')
     if len(entries)>MAX_TRANSFORMS:
-        raise PlanValidationError('$.transforms',f'最多支持{MAX_TRANSFORMS}个时序变换')
+        raise PlanValidationError('$.transforms',f'at most {MAX_TRANSFORMS} time-series transforms')
     for i, item in enumerate(entries):
         path = f'$.transforms[{i}]'
         base = object_at(item, path, ('name','operation','expr'), ('window','step','origin','max_gap','unit',
                          'minimum_coverage','partial_policy'))
         name = text_at(base['name'], path+'.name', identifier=True)
         if name in original or name in formulas or name in rows:
-            raise PlanValidationError(path+'.name', '时序、派生与原信号名称必须唯一')
+            raise PlanValidationError(path+'.name', 'names of transforms, derived signals and source signals must be unique')
         registry = getattr(bindings,'extensions',None)
         registered = registry.transforms if registry is not None else {}
         op = choice_at(base['operation'], ROLLING+RATES+tuple(registered), path+'.operation')
@@ -82,7 +82,7 @@ def build_transforms(raw, bindings, derived, *, timezone=None):
     def visit(name):
         """按依赖先后检查循环。参数: 原简单名称。返回: 无。异常: 包括派生/变换混合环。"""
         if name in visiting:
-            raise PlanValidationError('$.transforms', '派生或时序变换循环依赖：'+name)
+            raise PlanValidationError('$.transforms', 'derived signals or transforms depend on each other in a loop: '+name)
         if name in done or name not in edges:
             return
         visiting.add(name)
@@ -107,16 +107,16 @@ def build_transforms(raw, bindings, derived, *, timezone=None):
         expr = model_at(validate_expression,path+'.expr',item['expr'],local,derived=tuple(available),
                         unit=host_spec.input.unit if host_spec is not None else None)
         if host_spec is not None and expr.root.dtype is not host_spec.input.dtype:
-            raise PlanValidationError(path+'.expr','宿主时序变换需要与声明端口一致的输入dtype')
+            raise PlanValidationError(path+'.expr','a host transform needs an input dtype that matches its declared port')
         if expr.root.dtype not in (D.FLOAT64,D.INT64,D.UINT64):
-            raise PlanValidationError(path+'.expr','时序数值变换需要数值输入')
+            raise PlanValidationError(path+'.expr','a numeric transform needs numeric input')
         physical = tuple(dict.fromkeys(alias for dep in expr.dependencies
                     for alias in (plans[dep].physical if dep in plans else (dep,))))
         model_at(bindings.require_synchronized,path+'.expr',physical)
         grid = op != 'adjacent_rate'
         window = duration_at(item['window'],path+'.window',positive=True) if grid else None
         if host_spec is not None and window > host_spec.history_ns:
-            raise PlanValidationError(path+'.window','时序窗口超过宿主注册的history_ns')
+            raise PlanValidationError(path+'.window','the transform window is longer than the registered history_ns')
         step = duration_at(item['step'],path+'.step',positive=True) if grid else None
         gap = None if grid else duration_at(item['max_gap'],path+'.max_gap',positive=True)
         origin = coordinate_at(item['origin'],path+'.origin',absolute=bindings.timebase.time_type is TimeType.ABSOLUTE,
@@ -137,7 +137,7 @@ def build_transforms(raw, bindings, derived, *, timezone=None):
                 child = child.args[0]
             original_unit = resolve_unit(child.unit)
             if original_unit is not None and original_unit.offset:
-                raise PlanValidationError(path+'.expr','绝对摄氏度滚动积分须先显式转换到K')
+                raise PlanValidationError(path+'.expr','a rolling integral of absolute Celsius must be converted to K first')
         spec = CalculationDefinition(name,calculation,Interval(0,0),output_unit=target,config_version=4)
         conversion = model_at(calculation_conversion,path+'.unit',spec,unit)
         dtype = conversion.dtype(expr.root.dtype) if op in ('rolling_minimum','rolling_maximum') else D.FLOAT64

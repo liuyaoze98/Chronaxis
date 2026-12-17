@@ -55,7 +55,7 @@ class ReferenceIntegralSum:
         try:
             # 后端模型必须明确，不隐式把 NumPy 数据搬入标量参考核。
             if not isinstance(terms, ReferenceIntegralTerms):
-                raise TypeError('参考归约需要ReferenceIntegralTerms')
+                raise TypeError('Reference reduction needs ReferenceIntegralTerms')
             # 原积分入口仍检查真实模型；同后端数值推进可用于其他已定义的原序浮点项。
             self.push_values(terms.areas, terms.valid)
         finally:
@@ -73,12 +73,12 @@ class ReferenceIntegralSum:
         try:
             # 完整门槛在推进前检查，错误输入不能留下半段新增状态。
             if type(values) is not tuple or type(valid) is not tuple or len(values) != len(valid):
-                raise TypeError('原序参考归约需要同长tuple数值与掩码')
+                raise TypeError('Reference reduction in order needs value and mask tuples of the same length')
             # 显式循环保持原any的逐项/短路顺序；取消时没有genexpr的隐藏zip保留整列。
             for value, keep in zip(values, valid):
                 if (type(value) is not float or not isfinite(value) or type(keep) is not bool
                         or not keep and value != 0):
-                    raise ValueError('参考归约需有限float及bool，未知位置存0')
+                    raise ValueError('Reference reduction needs finite floats and bools, with 0 at unknown positions')
             # 保留原积分算法、原序、中间溢出和有界误差状态，不先归约块和。
             for area, keep in zip(values, valid):
                 # 无效存储零不是数值证据；累计失败后仍统计后续有效项。
@@ -109,7 +109,7 @@ class ReferenceIntegralSum:
                 if current != 0:
                     candidate.append(current)
                 if len(candidate) > self._limit:
-                    raise IntegralStateLimitError('积分误差项超过容量，不能截断继续')
+                    raise IntegralStateLimitError('Integral error terms exceed the capacity; they are not cut to continue')
                 self._partials = candidate
                 self._valid_terms += 1
         finally:

@@ -13,7 +13,7 @@
 |输入关系|配置进程数的位置|完整示例与核对结果|
 |---|---|---|
 |同一次记录的连续ASC/BLF分卷|分析根级`execution.process_count`；跨文件保留状态|[两卷读取](examples/continuous-parallel.yaml)，积分38J；[跨卷持续条件](examples/conditional-energy.yaml)，61～122秒能量0.06777777777777777kWh|
-|同一次记录的文件时间范围交叠|同上；交叠不超过1秒时默认`file_merge: auto`自动按时间归并，更大的交叠确认后明确写`sources[].file_merge: time_order`|[按时间归并](examples/continuous-time-order.yaml)，积分38J；各文件内部所需记录须有序|
+|同一次记录的文件时间范围交叠|同上；默认`file_merge: merge_by_time`按时间排；交界处要首尾接上时写`move_to_follow`，见[文件的时间如何接续](continuous-files.md#file-merge)|[按时间排](examples/continuous-time-order.yaml)，积分38J；各文件内部所需记录须有序|
 |同帧公式逐报文累计|同样使用分析根级`execution.process_count`|[高性能积分器连续会话](examples/fast/session.yaml)，1200J；使用`chronaxis fast run`|
 |多次独立试验|批量根级`process_count`；每个子任务使用1|[独立批量](examples/batch-extended.yaml)，分别保留各任务结果；使用`chronaxis batch run`|
 |CSV、内存或多来源联合分析|分析内使用1；独立任务可由外层批量并行|[CAN与CSV联合任务](examples/can-joint-analysis.yaml)，26J|
@@ -41,8 +41,8 @@
 
 |任务|完整材料与说明|核对结果|
 |---|---|---|
-|同一报文的多个信号集中绑定|[配置](examples/grouped/analysis.yaml)、[ASC](examples/grouped/pack.asc)、[DBC](examples/grouped/pack.dbc)；[信号指南](signals.md)|[最大电压42V](examples/grouped/results/会话结果.csv)、[0.1秒边沿](examples/grouped/results/事件结果.csv)|
-|按DBC周期导出两种网格|[配置](examples/dbc-grid/analysis.yaml)、[ASC](examples/dbc-grid/grid.asc)、[DBC](examples/dbc-grid/grid.dbc)；[信号导出](signal-exports.md)、[CAN导出](can-exports.md)|[信号4行](examples/dbc-grid/results/resampled.csv)、[CAN 5帧](examples/dbc-grid/results/frames.asc)|
+|同一报文的多个信号集中绑定|[配置](examples/grouped/analysis.yaml)、[ASC](examples/grouped/pack.asc)、[DBC](examples/grouped/pack.dbc)；[信号指南](signals.md)|[最大电压42V](examples/grouped/results/session_results.csv)、[0.1秒边沿](examples/grouped/results/event_results.csv)|
+|按DBC周期导出两种网格|[配置](examples/dbc-grid/analysis.yaml)、[ASC](examples/dbc-grid/grid.asc)、[DBC](examples/dbc-grid/grid.dbc)；[信号导出](signal-exports.md)、[CAN导出](can-exports.md)|[信号4行](examples/dbc-grid/results/resampled.csv)、[CAN 5帧](examples/dbc-grid/results/grid.asc)|
 
 ## 按功能选择最小配置与扩展示例
 
@@ -119,7 +119,7 @@ chronaxis run can-joint-analysis.yaml --output joint-result
 <a id="start-end-case"></a>
 ### start_end活动与超时
 
-[start-end.yaml](examples/start-end.yaml)使用随附[start-end.asc](examples/data/can/start-end.asc)和教学DBC，不需要CSV。begin>0开始，done>0结束，最长5秒：[教学事件结果CSV](examples/results/start-end-yaml/事件结果.csv)有[0,2)、[4,9)、[11,14)三次活动，第二次显示“超时结束”。同一表的cycle_mean（1）分别为10、52、110；第二段为(40×2+60×3)/5=52。时间列单位是秒。自行运行时，从本次manifest的outputs读取带时间后缀的事件结果文件路径。
+[start-end.yaml](examples/start-end.yaml)使用随附[start-end.asc](examples/data/can/start-end.asc)和教学DBC，不需要CSV。begin>0开始，done>0结束，最长5秒：[教学事件结果CSV](examples/results/start-end-yaml/event_results.csv)有[0,2)、[4,9)、[11,14)三次活动，第二次显示`timed out`（超时结束）。同一表的`cycle_mean (1)`分别为10、52、110；第二段为(40×2+60×3)/5=52。时间列单位是秒。自行运行时，从本次manifest的outputs读取带时间后缀的事件结果文件路径。
 
 ```powershell
 chronaxis run start-end.yaml --output cycle-result

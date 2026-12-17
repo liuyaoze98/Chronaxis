@@ -180,7 +180,7 @@ class SignalGridTests(unittest.TestCase):
         definition=SignalDefinition('state','bus','state',D.BOOL,'1',10)
         with self.assertRaises(ValueError):
             SignalGrid(SignalGridSpec(('state',),1,0,10),(definition,),Interval(0,10),self.budget)
-        with self.assertRaisesRegex(ValueError,'回退'):
+        with self.assertRaisesRegex(ValueError,'backwards'):
             self.grid([sample(20,20.0),sample(10,10.0,sequence=1)])
         self.assertEqual(self.budget.ram_bytes,0)
 

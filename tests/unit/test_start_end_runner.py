@@ -166,8 +166,8 @@ class StartEndRunnerTests(unittest.TestCase):
         self.assertEqual({r.rule_id for r in result.iter_events()},{'cycle','old'})
         output=ROOT/'work/m3-migrate-home-20261022/published'/uuid4().hex
         publication = result.write(output)
-        events = next(path for path in publication.output_files if path.name.startswith('事件结果_'))
-        self.assertIn('超时结束', events.read_text(encoding='utf-8'))
+        events = next(path for path in publication.output_files if path.name.startswith('event_results_'))
+        self.assertIn('timed out', events.read_text(encoding='utf-8'))
         events = {row.event_id: row for row in result.iter_events()}
         self.assertTrue(any(events[parent].status == 'timeout'
                             for row in result.iter_segments() for parent in row.parent_event_ids))

@@ -33,19 +33,19 @@ class SignalGridSpec:
         """核静态网格。参数: 无。返回: None。异常: 类型/数量/时间或名称非法。
         """
         if type(self.continuous) is not tuple or not 1 <= len(self.continuous) <= 4096:
-            raise ValueError('连续信号需要有限非空tuple')
+            raise ValueError('Continuous signals must be a finite non-empty tuple')
         for name in self.continuous:
             require_identifier(name,'signal_grid.continuous')
         if len(set(self.continuous))!=len(self.continuous):
-            raise ValueError('连续信号重复')
+            raise ValueError('Duplicate continuous signal')
         for key in ('period_ns','origin_ns','max_gap_ns'):
             value=getattr(self,key)
             if key=='period_ns' and value is None:continue
             if type(value) is not int:
-                raise TypeError('网格时间需要原生int纳秒')
+                raise TypeError('Grid times must be int nanoseconds')
             require_int64_ns(value,key)
         if self.period_ns is not None and self.period_ns<=0 or self.max_gap_ns<=0:
-            raise ValueError('网格周期和最大间隔必须为正')
+            raise ValueError('The grid period and maximum gap must be positive')
 
 
 @dataclass(frozen=True)
@@ -80,14 +80,14 @@ class SignalGrid:
         返回: owner。异常: 声明/预算错；持续释放失败附signal_grid_cleanup_owner。
         """
         if type(spec) is not SignalGridSpec or spec.period_ns is None or type(interval) is not Interval or backend not in ('reference','numpy'):
-            raise TypeError('线性导出需要明确网格、范围和后端')
+            raise TypeError('A linear export needs a grid, a range and a backend')
         if type(definitions) is not tuple or any(type(d) is not SignalDefinition for d in definitions):
-            raise TypeError('线性导出需要原绑定定义tuple')
+            raise TypeError('A linear export needs a tuple of the original binding definitions')
         # 类型声明必须在读取之前核对，空文件也不能让状态/枚举误入连续插值。
         for name in spec.continuous:
             matches=tuple(d for d in definitions if d.name==name)
             if len(matches)!=1 or matches[0].dtype not in (SignalDType.FLOAT64,SignalDType.INT64,SignalDType.UINT64):
-                raise ValueError('连续信号需要唯一数值绑定: '+name)
+                raise ValueError('A continuous signal needs exactly one numeric binding: '+name)
         self.spec,self.interval,self.backend,self._check_cancel=spec,interval,backend,check_cancel
         self._budget=budget
         self._held_cost=self._fixed_cost=self._sample_cost=0
@@ -101,7 +101,7 @@ class SignalGrid:
                 'left':None,'pending':None,'left_conflict':False,'pending_conflict':False,
                 'left_cost':0,'pending_cost':0} for name in spec.continuous}
         except BaseException as error:
-            _cleanup_owner(self,error,'signal_grid_cleanup_owner','线性网格构造')
+            _cleanup_owner(self,error,'signal_grid_cleanup_owner','linear grid setup')
             raise
 
     def _row(self,state,time_ns,value,status,reason,left,right):
@@ -167,22 +167,22 @@ class SignalGrid:
         """处理一个连续信号更新，不跨范围借样本。参数: sample历史记录。返回: 已确定网格行迭代。异常: 声明/顺序/资源错。
         """
         if self._closed or self._finished:
-            raise ResultClosedError('网格已关闭或完成')
+            raise ResultClosedError('The grid is closed or finished')
         if type(sample) not in (HistorySample,RecordSample) or sample.name not in self.states:
-            raise TypeError('网格需要所选连续信号历史')
+            raise TypeError('The grid needs the history of the chosen continuous signals')
         state=self.states[sample.name]; definition=state['definition']
         if (sample.value.dtype is not definition.dtype or sample.unit!=definition.unit
                 or sample.source_ref.source_name!=definition.source or sample.source_ref.field!=definition.field):
-            raise ValueError('网格样本与原绑定不一致')
+            raise ValueError('A grid sample does not match its binding')
         if not self.interval.start_ns<=sample.time_ns<self.interval.end_ns:
             return
         pending=state['pending']
         if pending is not None and sample.time_ns<pending.time_ns:
-            raise ValueError('网格输入同信号时间回退')
+            raise ValueError('Time goes backwards for one signal in the grid input')
         if pending is not None and sample.time_ns==pending.time_ns:
             # 默认冲突产生明确缺值；last_by_sequence只按稳定原序号选定，不按到达次序。
             if sample.sequence==pending.sequence:
-                raise ValueError('网格同刻原序号重复')
+                raise ValueError('Duplicate record number at the same time in the grid')
             conflict=state['pending_conflict'] or not _same_fact(pending,sample) and definition.same_time_policy=='error'
             if sample.sequence<pending.sequence:
                 state['pending_conflict']=conflict
@@ -202,7 +202,7 @@ class SignalGrid:
         """完整EOF后输出剩余真实点及缺后侧网格。参数: 无。返回: GridRow迭代。异常: 资源/取消错。
         """
         if self._closed or self._finished:
-            raise ResultClosedError('网格不可再次完成')
+            raise ResultClosedError('The grid cannot be finished twice')
         for state in self.states.values():
             yield from self._resolve(state)
             yield from self._until(state,self.interval.end_ns,None,False)

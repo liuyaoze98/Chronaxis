@@ -123,7 +123,7 @@ def pack_message_values(definition: SignalDefinition, originals: tuple, backend:
     """
     # 无时间入口也维持明确声明与后端，不接受隐式fallback或任意迭代器。
     if not isinstance(definition, SignalDefinition) or not isinstance(originals, tuple) or backend not in ('reference', 'numpy'):
-        raise TypeError('pack_message_values需要typed声明/tuple原值及明确后端')
+        raise TypeError('pack_message_values needs typed declarations, a tuple of values and a backend')
     # 数值列与原有pack_decoded走同一布局，未借助SignalSeries或假时间归一化。
     values, valid, quality, labels = _pack_numeric_columns(definition, originals, backend)
     from ..core.enum_codes import code_column
@@ -151,10 +151,10 @@ def pack_decoded(definition: SignalDefinition, records: tuple[tuple[int, int, in
     """
     # 原接口先检查声明、行、来源与后端，继续保留原有拒绝边界。
     if not isinstance(definition, SignalDefinition) or not isinstance(records, tuple) or not (isinstance(source_ref, SourceRef) or isinstance(source_ref, tuple) and len(source_ref) == len(records) and all(isinstance(ref, SourceRef) for ref in source_ref)) or backend not in ('reference', 'numpy'):
-        raise TypeError('pack_decoded需要typed声明/原行/ref及明确后端')
+        raise TypeError('pack_decoded needs typed declarations, rows, refs and a backend')
     # 原始诊断仍由SignalSeries保存，归一化列不会改变原顺序或原值。
     if type(retain_original) is not bool or type(clock_only) is not bool:
-        raise TypeError('原值保留与纯时钟选项需要bool')
+        raise TypeError('The keep-values and clock-only options must be bool')
     originals=None
     if clock_only:
         # 列协议的无效占位不参与计算；不读取、转换或核验用户的无关数值。

@@ -4,7 +4,7 @@
 
 ## 先运行完整示例
 
-[power-statistics.yaml](examples/power-statistics.yaml)包含ASC输入、信号、加载规则、逐活动均值和最终聚合。在该文件目录执行`chronaxis run power-statistics.yaml --output result-statistics`，从本轮manifest的outputs找到“聚合结果”表，`load_mean_p95`应为19.5W，候选2、参与2。[全部实际输出](example-results.md#power-statistics-yaml)
+[power-statistics.yaml](examples/power-statistics.yaml)包含ASC输入、信号、加载规则、逐活动均值和最终聚合。在该文件目录执行`chronaxis run power-statistics.yaml --output result-statistics`，从本轮manifest的outputs找到聚合结果表`aggregation_results_<时间后缀>.csv`，`load_mean_p95`应为19.5W，候选2、参与2。[全部实际输出](example-results.md#power-statistics-yaml)
 
 以下片段替换该文件根级的`aggregations`；`load_mean`已经由完整文件的calculations定义：
 

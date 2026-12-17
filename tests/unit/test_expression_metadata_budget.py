@@ -33,7 +33,7 @@ def old_shallow_cost(value, depth=0):
     异常: 原32层或不支持结构的ResultFormatError；不调用新估算实现。
     """
     if depth > 32:
-        raise ResultFormatError('历史元数据超过32层')
+        raise ResultFormatError('History metadata is more than 32 levels deep')
     if type(value) in (ExtensionRegistry, FunctionSpec, ReductionSpec, TransformSpec):
         return 256
     if type(value) is SignalDefinition:
@@ -52,7 +52,7 @@ def old_shallow_cost(value, depth=0):
         return 512
     if value is None or type(value) in (str, int, bool, float, bytes):
         return getsizeof(value) + 64
-    raise ResultFormatError('历史元数据类型无法估算')
+    raise ResultFormatError('The history metadata type cannot be sized')
 
 
 def balanced(names):
@@ -141,13 +141,13 @@ class ExpressionMetadataBudgetTests(unittest.TestCase):
         """普通容器、表达式子图及跨字段回环均终止为格式错误。参数: 无。返回: 无。异常: 断言。"""
         mapping = {}
         mapping['self'] = mapping
-        with self.assertRaisesRegex(ResultFormatError, '循环引用'):
+        with self.assertRaisesRegex(ResultFormatError, 'refers to itself'):
             history._metadata_bytes(mapping)
         root = ExprNode('add', D.FLOAT64, '1', 'verified')
         object.__setattr__(root, 'args', (root,))
-        with self.assertRaisesRegex(ResultFormatError, '循环引用'):
+        with self.assertRaisesRegex(ResultFormatError, 'refers to itself'):
             history._metadata_bytes(root)
         root = ExprNode('const', D.FLOAT64, '1', 'verified')
         object.__setattr__(root, 'value', {'root': root})
-        with self.assertRaisesRegex(ResultFormatError, '循环引用'):
+        with self.assertRaisesRegex(ResultFormatError, 'refers to itself'):
             history._metadata_bytes(root)

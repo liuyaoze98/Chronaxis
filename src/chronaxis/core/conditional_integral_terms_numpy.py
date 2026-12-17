@@ -35,10 +35,10 @@ class NumpyConditionalIntegralTerms:
                 or self.areas.dtype != np.float64 or self.valid.dtype != bool
                 or self.areas.ndim != 1 or self.areas.shape != self.valid.shape
                 or not isinstance(self.facts, ConditionalIntegralFacts)):
-            raise TypeError('数组条件积分项需要同长一维float64/bool及ConditionalIntegralFacts')
+            raise TypeError('Array conditional integral terms need 1-D float64/bool arrays of the same length and ConditionalIntegralFacts')
         if (self.areas.flags.writeable or self.valid.flags.writeable
                 or not np.all(np.isfinite(self.areas)) or np.any(~self.valid & (self.areas != 0))):
-            raise ValueError('数组条件积分项必须只读且有限，无效位置只能0存储')
+            raise ValueError('Array conditional integral terms must be read-only and finite, with 0 at invalid positions')
 
 
 def compute_conditional_integral_terms_numpy(series, spec, *, step_ns=None, valid_until_ns=None,
@@ -54,7 +54,7 @@ def compute_conditional_integral_terms_numpy(series, spec, *, step_ns=None, vali
     require_conditional_integral_terms(series, spec, step_ns=step_ns, valid_until_ns=valid_until_ns,
                                       condition_valid_until_ns=condition_valid_until_ns)
     if type(retain_unknown_ranges) is not bool:
-        raise TypeError('未知范围保留选项需要bool')
+        raise TypeError('The keep-unknown-ranges option must be bool')
     start = max(series.observation.start_ns, spec.window.start_ns)
     end = min(series.observation.end_ns, spec.window.end_ns)
     actual = Interval(start, end) if start <= end else None

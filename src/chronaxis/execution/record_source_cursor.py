@@ -151,7 +151,11 @@ class RecordSourceCursor:
                         options['selected_ids'] = requirements.decode_frame_ids
                     # 多进程读取只传输要用到的报文；原始报文CSV只能单进程读取，同样只把要用到的报文交给解码与计算
                     # （FIX-CSV-01）。全部行的写法与时间先后仍由读取器核对，来源的时间范围仍按全部行统计。
-                    if ((parallel or source.source_type == 'raw_can_csv' and 'selected_ids' not in options)
+                    # 含BLF文件的asc_or_blf来源单进程按先后读时同样只交出要用到的报文（VOLUME-JOIN-01）：BLF读取器对其余帧
+                    # 只用读取库给出的秒数更新来源首末与先后，不再逐帧精确换算时间、建完整记录；与按时间排、多进程读取用同一读取设置。
+                    from ..sources.blf import BLFSpec
+                    serial_blf = source.source_type == 'asc_or_blf' and any(type(item) is BLFSpec for item in files)
+                    if ((parallel or serial_blf or source.source_type == 'raw_can_csv' and 'selected_ids' not in options)
                             and not retain_frames and requirements is not None):
                         options['emit_frame_ids']=requirements.decode_frame_ids
                 if parallel:
@@ -189,7 +193,7 @@ class RecordSourceCursor:
                     self._groups.configure_metadata(self.metadata['fields'])
                 self._read_identity=self._read.identity
         except BaseException as error:
-            _cleanup_owner(self, error, 'record_source_cleanup_owner', '记录流来源构造')
+            _cleanup_owner(self, error, 'record_source_cleanup_owner', 'record stream source setup')
             raise
         finally:
             definitions = adapter_definitions = selected = fields = options = values = clocks = None
@@ -222,7 +226,7 @@ class RecordSourceCursor:
         接管后本游标不再产生时间组，调用方改用read_step推进读取。
         """
         if not self.column_blocks or self._reading_started or self._closed or self._failed:
-            raise ResultClosedError('只能在按块读取的来源首次读取前接管列块')
+            raise ResultClosedError('Column blocks can only be taken over before the first read of a block source')
         self._column_sink = sink
 
     def attach_series_sink(self, sink):
@@ -233,7 +237,7 @@ class RecordSourceCursor:
         接管后本游标不再产生时间组，调用方改用read_step推进读取。
         """
         if not self.series_blocks or self._reading_started or self._closed or self._failed:
-            raise ResultClosedError('只能在信号批来源首次读取前接管信号批')
+            raise ResultClosedError('Signal batches can only be taken over before the first read of a batch source')
         self._series_sink = sink
 
     def read_step(self):
@@ -243,7 +247,7 @@ class RecordSourceCursor:
         异常: 原输入、预算错误；失败后只清理。只在attach_column_sink或attach_series_sink之后使用。
         """
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('记录流来源已关闭或失败')
+            raise ResultClosedError('The record stream source is closed or failed')
         self._reading_started = True
         try:
             if not self._finished:
@@ -261,7 +265,7 @@ class RecordSourceCursor:
         只用于无纯时钟/导出的直接积分候选；复用已加载DBC，不重开适配器。
         """
         if not self._raw or self._reading_started or self._groups is not None or self._closed or self._failed:
-            raise ResultClosedError('只能在原始来源首次读取前附加普通归组')
+            raise ResultClosedError('Normal grouping can only be added before the first read of a raw source')
         self._groups = self._new(RawSignalGroups, 'raw_groups_cleanup_owner',
             self._budget, definitions, session_id, self._enqueue, backend=backend)
         self._groups.configure_metadata(self.metadata['fields'])
@@ -297,7 +301,7 @@ class RecordSourceCursor:
         参数: 无。返回: DecodedTimeGroup或EOF的None。异常: 原输入/预算错误；失败后只清理。
         """
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('记录流来源已关闭或失败')
+            raise ResultClosedError('The record stream source is closed or failed')
         self._reading_started = True
         try:
             while self._current is None and not self._queue and not self._finished:
@@ -323,7 +327,7 @@ class RecordSourceCursor:
                 batch = next(self._read)
             except StopIteration:
                 if (self._raw and not self._read.exhausted) or not self._raw and not self._saw_eof:
-                    raise AnalysisError('来源未交付真实完整EOF')
+                    raise AnalysisError('The source did not deliver a real complete end of file')
                 if self._raw:
                     observed = self._read.observation
                     self.observed_start, self.observed_end = observed.first_ns, observed.last_ns
@@ -360,7 +364,7 @@ class RecordSourceCursor:
                 elif self._groups is not None:
                     self._groups.consume(batch)
             elif batch.series:
-                raise AnalysisError('原始记录流不应额外构造普通信号列')
+                raise AnalysisError('A raw record stream should not build normal signal columns')
         finally:
             batch = column = observed = None
 
@@ -408,7 +412,7 @@ class RecordSourceCursor:
     def _require_closed(owner):
         """关闭未完成时保留槽。参数: 子owner。返回: None。异常: AnalysisError。"""
         if not (getattr(owner, 'closed', False) or getattr(owner, '_closed', False)) or getattr(owner, '_held_cost', 0):
-            raise AnalysisError('来源子资源仍未关闭或持有费用')
+            raise AnalysisError('Source resources are not closed or still hold memory')
 
     def _close_slot(self, slot):
         """成功关闭后才撤槽。参数: 槽名。返回: None。异常: 原关闭错。"""

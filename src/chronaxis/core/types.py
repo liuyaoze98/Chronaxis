@@ -30,7 +30,7 @@ class Truth(Enum):
         异常: TypeError；三值逻辑尚未由普通Python bool表达。
         """
         # 对TRUE/FALSE也统一拒绝，避免逻辑分支误用枚举默认真值。
-        raise TypeError("Truth不能隐式转bool，请显式处理TRUE/FALSE/UNKNOWN")
+        raise TypeError("Truth is not turned into bool; handle TRUE/FALSE/UNKNOWN explicitly")
 
 
 class QualityFlag(IntFlag, boundary=FlagBoundary.STRICT):
@@ -66,7 +66,7 @@ class QualityFlag(IntFlag, boundary=FlagBoundary.STRICT):
         # STRICT仍会归一化负值；须在该标准库过程之前显式拒绝。
         if isinstance(value, int) and value < 0:
             # -512不能被隐藏为NONE，非法原因不进入有效模型。
-            raise ValueError("quality mask必须非负")
+            raise ValueError("The quality mask must not be negative")
         # 非负已知组合沿用标准位构造，未知正位由STRICT拒绝。
         return super()._missing_(value)
 

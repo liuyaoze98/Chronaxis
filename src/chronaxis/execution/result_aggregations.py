@@ -68,7 +68,7 @@ class _Group:
             value=row.delay_ns
         else:
             if row.unit!=spec.input_unit:
-                raise ValueError('指标结果行单位与同一来源计划不符')
+                raise ValueError('A calculation result row unit does not match the plan of the same source')
             if row.status=='complete' and row.value is None and row.reason=='empty_selection':
                 self.excluded+=1
                 return
@@ -165,7 +165,7 @@ class ResultAggregations:
                         c.minimum_coverage>0 for c in plan.calculations):
                     self._coverage.add(spec)
         except BaseException as exc:
-            _cleanup_owner(self,exc,'aggregation_cleanup_owner','结果聚合')
+            _cleanup_owner(self,exc,'aggregation_cleanup_owner','result aggregation')
             raise
 
     def _input_dtype(self,spec):

@@ -23,6 +23,7 @@ from ruamel.yaml.error import YAMLError
 from ruamel.yaml.nodes import ScalarNode
 from ruamel.yaml.representer import RoundTripRepresenter
 from manual_example_comments import comment, example_comment, parent_paths, registered_paths
+from template_comments_en import to_english
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / 'Docs/Current'
@@ -371,11 +372,16 @@ def prepare(repo: Path = REPO) -> tuple[dict[Path, str], int, list[str]]:
         if rendered is not None:
             pending[path] = '# 合成教学配置；请连同配套输入使用，数值仅用于复现本例。\n' + rendered
     # config init默认注释版也使用同一职责词典；显式minimal风格保留其少注释用途。
+    # 模板是程序写给用户的文件，注释用英文（EN-OUTPUT-01/D1）：先生成中文注释，再按对照表逐条换成英文。
     for path in sorted((repo / 'src/chronaxis/configuration/templates').rglob('annotated.yaml')):
         count += 1
-        rendered = attempt(path.read_text(encoding='utf8'), None, f'{path.relative_to(repo).as_posix()}（整份文件）', problems)
+        where = f'{path.relative_to(repo).as_posix()}（整份文件）'
+        rendered = attempt(path.read_text(encoding='utf8'), None, where, problems)
         if rendered is not None:
-            pending[path] = rendered
+            english, missing = to_english(rendered)
+            # 对照表缺的注释逐条报出，与缺中文说明一样整次不写文件。
+            problems.extend(f'{where} 缺英文注释：{text}' for text in missing)
+            pending[path] = english
     return pending, count, problems
 
 

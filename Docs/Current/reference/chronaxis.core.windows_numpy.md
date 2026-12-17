@@ -59,10 +59,10 @@ Segment或compact的CompactSegment tuple；bounds为已解析的实际边界。�
 
 本函数直接报告的具体错误：
 
-- `TimeOverflowError`：窗口请求扩展超出int64纳秒。
+- `TimeOverflowError`：`The window request extension is outside the int64 nanosecond range`
 
 ### 流程说明
 
 扩展前校验int64上下界，批量建立连接掩码/组索引、归约、裁剪及覆盖。恢复Interval时校验请求跨度，再做安全整数差；不改变原事件。
 
-源码：[`src/chronaxis/core/windows_numpy.py:18`](../../../src/chronaxis/core/windows_numpy.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/windows_numpy.py:18`](../../../src/chronaxis/core/windows_numpy.py#L18)（行号对应 Chronaxis 0.5.0 源码）。

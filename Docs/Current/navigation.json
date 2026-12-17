@@ -153,6 +153,10 @@
           "title": "CAN报文导出"
         },
         {
+          "path": "frame-convert.md",
+          "title": "报文文件转换"
+        },
+        {
           "path": "cli.md",
           "title": "命令行参考"
         },

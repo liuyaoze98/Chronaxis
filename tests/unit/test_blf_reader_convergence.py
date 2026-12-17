@@ -242,7 +242,7 @@ class PureBLFContinuousTests(unittest.TestCase):
             current=replace(plan,sources=(replace(source,config=replace(source.config,
                 input_check=input_check,decode_scope=scope)),))
             with self.subTest(input_check=input_check,scope=scope):
-                with self.assertRaisesRegex(AnalysisError,'时间回退'):
+                with self.assertRaisesRegex(AnalysisError,'goes backwards'):
                     self.run_plan(current,1)
 
     def test_pure_blf_raw_export(self):

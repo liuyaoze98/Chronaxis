@@ -27,7 +27,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from ..core.validation import require_identifier, require_text
-from ..results.budget import ResourceBudget, _cleanup_owner, _release_owned_ram, _reserve_owned_ram
+from ..results.budget import ResourceBudget, _cleanup_owner, _release_owned_ram, _reserve_owned_ram, _close_file_handle
 from ..results.errors import ResultClosedError, ResultFormatError
 from ..timebase.conversion import require_int64_ns
 from .records import MAX_WIRE_BYTES, LegacyDecodedFrame, _decoded_from_packet, decoded_to_dict
@@ -83,9 +83,9 @@ class StoredDecodedMessage:
         # 模型不要求通道为int；那是后续目标帧政策，不能在原序仓提前施加。
         mapped = require_int64_ns(self.time_ns)
         if type(self.time_quantized) is not bool:
-            raise TypeError('time_quantized必须为原生bool')
+            raise TypeError('time_quantized must be bool')
         if type(self.decoded) is not LegacyDecodedFrame:
-            raise TypeError('decoded必须为LegacyDecodedFrame')
+            raise TypeError('decoded must be a LegacyDecodedFrame')
         object.__setattr__(self, 'time_ns', mapped)
 
 
@@ -126,21 +126,21 @@ def _decode_row(payload: bytes) -> StoredDecodedMessage:
     try:
         # 外层只允许固定小header；取第一个边界，不被原信号名中的同形文本干扰。
         if not payload.endswith(b'}\n'):
-            raise ResultFormatError('解码仓行缺少完整外层或换行')
+            raise ResultFormatError('A decoded store row is missing its outer structure or line break')
         boundary = payload.find(_DECODED_BOUNDARY)
         if boundary < 0 or boundary + 1 > _HEADER_LIMIT:
-            raise ResultFormatError('解码仓固定decoded边界缺失或header超限')
+            raise ResultFormatError('A decoded store row is missing the decoded boundary, or its header is too long')
         header_bytes = payload[:boundary] + b'}'
         inner_bytes = payload[boundary + len(_DECODED_BOUNDARY):-2]
         header = decode_packet(header_bytes)
         if set(header) != {'store_version', 'time_ns', 'time_quantized'}:
-            raise ResultFormatError('解码仓外壳字段缺失、多余或decoded位置错误')
+            raise ResultFormatError('Decoded store row fields are missing or extra, or decoded is in the wrong place')
         if type(header['store_version']) is not int or header['store_version'] != 1:
-            raise ResultFormatError('解码仓store_version必须为原生整数1')
+            raise ResultFormatError('The decoded store store_version must be the int 1')
         # 小header先校验完，坏端点或量化标志不应先生成一份大decoded记录。
         mapped = require_int64_ns(header['time_ns'], 'message_store.time_ns')
         if type(header['time_quantized']) is not bool:
-            raise ResultFormatError('解码仓time_quantized必须为原生bool')
+            raise ResultFormatError('The decoded store time_quantized must be bool')
         # 原payload仍独立核完整JSON/模型及64KiB/ITEM上限；固定小包可用正证明
         # 省重复遍历，复杂输入回原严格入口，不将整个超64KiB磁盘行当作原包解析。
         decoded = _decoded_from_packet(inner_bytes)
@@ -148,7 +148,7 @@ def _decode_row(payload: bytes) -> StoredDecodedMessage:
     except (TypeError, ValueError, OverflowError) as exc:
         # 结构错误保为格式错误的原cause；先结束records帧的临时责任，再由父收尾费用。
         _clear_records_traceback(exc)
-        raise ResultFormatError('解码仓行结构或原decoded包损坏') from exc
+        raise ResultFormatError('A decoded store row or its decoded packet is damaged') from exc
     except BaseException as exc:
         # 取消/内存错误不包装，也只处理本次TB中的records临时引用。
         _clear_records_traceback(exc)
@@ -179,9 +179,9 @@ class DecodedMessageStore:
             decoded_message_store_cleanup_owner，恢复后对同一owner.close。
         """
         if not isinstance(budget, ResourceBudget) or not (type(work_dir) is str or isinstance(work_dir, Path)):
-            raise TypeError('解码仓需要ResourceBudget及显式新目录')
+            raise TypeError('The decoded store needs a ResourceBudget and an explicit new folder')
         # 先装全部真实责任槽，之后reserve更新后取消或mkdir失败都可从本owner恢复。
-        if type(integrity) is not bool: raise TypeError('integrity需要bool')
+        if type(integrity) is not bool: raise TypeError('integrity must be bool')
         self.integrity=integrity
         self.budget = self._budget = budget
         self.source_name, self.session_id = source_name, session_id
@@ -198,11 +198,11 @@ class DecodedMessageStore:
         try:
             # 先用无副本类型及长度估费，避免长文本strip或新Path解析先于预算拒绝。
             if any(type(value) is not str for value in (source_name, session_id, decoder_profile, read_identity)):
-                raise TypeError('解码仓来源、会话、profile和read_identity需要原生str')
+                raise TypeError('The decoded store source, session, profile and read_identity must be str')
             if type(sparse_sequences) is not bool:
-                raise TypeError('sparse_sequences必须为原生bool')
+                raise TypeError('sparse_sequences must be bool')
             if type(max_row_bytes) is not int or not 1 <= max_row_bytes <= MAX_DECODED_MESSAGE_ROW_BYTES:
-                raise ValueError('解码仓行上限需要合法范围内的原生int')
+                raise ValueError('The decoded store row limit must be an int in the valid range')
             # 原生str直接取len；已有Path的str缓存属于借用输入，不创建本仓Path副本。
             path_length = len(work_dir) if type(work_dir) is str else len(str(work_dir))
             cost = 65536 + 32 * (path_length + len(source_name) + len(session_id)
@@ -253,9 +253,9 @@ class DecodedMessageStore:
         异常: ResultClosedError为关闭中；RuntimeError为状态不匹配。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('解码仓已关闭或正在清理')
+            raise ResultClosedError('The decoded store is closed or being cleaned up')
         if self.state != state:
-            raise RuntimeError('解码仓状态不允许此操作: ' + self.state)
+            raise RuntimeError('The decoded store cannot do this in state: ' + self.state)
 
     def _fail(self, exc):
         """保原异常并poison，有限尝试清理，持续失败保最高真实仓owner。
@@ -265,7 +265,7 @@ class DecodedMessageStore:
         """
         self.state = 'cancelled' if isinstance(exc, (KeyboardInterrupt, SystemExit)) else 'failed'
         exc.decoded_message_store_cleanup_owner = self
-        _cleanup_owner(self, exc, 'decoded_message_store_cleanup_owner', '解码仓')
+        _cleanup_owner(self, exc, 'decoded_message_store_cleanup_owner', 'decoded store')
 
     def _reserve_spool(self, amount):
         """写入前累计本笔磁盘预留，更新后取消也记录实际归属且不倒扣文件。
@@ -297,7 +297,7 @@ class DecodedMessageStore:
                     part = view[offset:]
                     written = self._writer.write(part)
                     if type(written) is not int or not 0 < written <= len(part):
-                        raise OSError('解码仓写入未推进或返回非法长度')
+                        raise OSError('Writing the decoded store made no progress or returned an invalid length')
                     offset += written
                 finally:
                     if part is not None:
@@ -320,17 +320,17 @@ class DecodedMessageStore:
         try:
             # 身份序号必须0起连续，时间可同刻；只校单端点，不计算可能溢出的跨度。
             if type(record) is not LegacyDecodedFrame:
-                raise TypeError('解码仓仅接受LegacyDecodedFrame')
+                raise TypeError('The decoded store only accepts LegacyDecodedFrame')
             mapped = require_int64_ns(time_ns, 'message_store.time_ns')
             if type(time_quantized) is not bool:
-                raise TypeError('time_quantized必须为原生bool')
+                raise TypeError('time_quantized must be bool')
             if (record.sequence <= self._last_sequence if self.sparse_sequences else record.sequence != self.count) or self._last_time_ns is not None and mapped < self._last_time_ns:
-                raise ValueError('解码仓sequence不满足声明连续/稀疏顺序或time_ns回退')
+                raise ValueError('The decoded store sequence breaks the declared continuous/sparse order, or time_ns goes backwards')
             # 按完整能力预付编码拒绝路径，不因用户设置很小的行上限漏算内层包工作区。
             _reserve_owned_ram(self, 65536 + 64 * MAX_DECODED_MESSAGE_ROW_BYTES, '_append_cost')
             self._pending_payload = _encode_row(record, mapped, time_quantized)
             if len(self._pending_payload) > self.max_row_bytes:
-                raise ValueError('解码仓行超过max_row_bytes')
+                raise ValueError('A decoded store row is longer than max_row_bytes')
             self._reserve_spool(len(self._pending_payload))
             self._write_pending()
             # 当前行已完整写入；后续任何故障仍poison，不把部分或不确定状态重新开放。
@@ -422,12 +422,12 @@ class DecodedMessageStore:
                     if first_error is None:
                         first_error = exc
                     else:
-                        first_error.add_note('解码仓其他reader关闭附加失败: ' + type(exc).__name__)
+                        first_error.add_note('Closing another decoded store reader also failed: ' + type(exc).__name__)
         except BaseException as exc:
             if first_error is None:
                 first_error = exc
             else:
-                first_error.add_note('解码仓reader关闭快照附加失败: ' + type(exc).__name__)
+                first_error.add_note('Closing the decoded store reader snapshot also failed: ' + type(exc).__name__)
         finally:
             # 原异常不保活一个已抵费的全stream快照，真正未关实例仍在父登记中。
             readers = None
@@ -437,7 +437,7 @@ class DecodedMessageStore:
             if first_error is None:
                 first_error = exc
             else:
-                first_error.add_note('解码仓writer关闭附加失败: ' + type(exc).__name__)
+                first_error.add_note('Closing the decoded store writer also failed: ' + type(exc).__name__)
         # 每个活reader费用覆盖其登记及关闭快照；父固定费必须等所有子和writer闭合。
         if self._writer is None and self._pending_reader is None and not self._readers:
             self._pending_payload = None
@@ -448,7 +448,7 @@ class DecodedMessageStore:
                     if first_error is None:
                         first_error = exc
                     else:
-                        first_error.add_note('解码仓费用抵销附加失败: ' + type(exc).__name__)
+                        first_error.add_note('Releasing the decoded store budget also failed: ' + type(exc).__name__)
             if self._held_cost == 0:
                 self._closed = True
         if first_error is not None:
@@ -499,7 +499,7 @@ class _DecodedMessageReader:
             raise StopIteration
         self.owner._require('sealed')
         if self._closing:
-            raise ResultClosedError('解码仓reader正在清理')
+            raise ResultClosedError('The decoded store reader is being cleaned up')
         payload = record = None
         try:
             # 多读至多1字节识别超限；没有完整换行的尾行不能当作正常最后记录。
@@ -507,14 +507,14 @@ class _DecodedMessageReader:
             payload = self.handle.readline(limit + 1)
             if payload:
                 if len(payload) > limit or not payload.endswith(b'\n'):
-                    raise ResultFormatError('解码仓行超过封口实测上限/公共硬限或缺少换行')
+                    raise ResultFormatError('A decoded store row is longer than the sealed or hard limit, or has no line break')
                 if self._count >= self.owner.count:
-                    raise ResultFormatError('解码仓封口后存在额外后缀')
+                    raise ResultFormatError('The decoded store has extra content after sealing')
                 record = _decode_row(payload)
                 if (record.decoded.sequence <= self._last_sequence if self.owner.sparse_sequences
                         else record.decoded.sequence != self._count) or (
                         self._last_time_ns is not None and record.time_ns < self._last_time_ns):
-                    raise ResultFormatError('解码仓原sequence或时间顺序损坏')
+                    raise ResultFormatError('The decoded store sequence or time order is damaged')
                 if self._digest is not None:
                     self._digest.update(payload)
                 self._count += 1
@@ -522,7 +522,7 @@ class _DecodedMessageReader:
                 return record
             # 真实EOF才核全流，不以已交付行数、最后一次readline或seal事实代替核验。
             if self._count != self.owner.count or self._digest is not None and self._digest.hexdigest() != self.owner.sha256:
-                raise ResultFormatError('解码仓EOF条数或SHA不匹配')
+                raise ResultFormatError('The decoded store count or SHA does not match at the end of the file')
             self.close()
         except BaseException as exc:
             payload = record = None
@@ -548,7 +548,7 @@ class _DecodedMessageReader:
         try:
             # 实际FD关闭前不解除父责任，失败后仍保留原handle供close重试。
             if self.handle is not None and not self.handle.closed:
-                self.handle.close()
+                _close_file_handle(self.handle)
             _release_owned_ram(self, self._fixed_cost, '_fixed_cost')
             if self.owner._readers is not None:
                 self.owner._readers.discard(self)

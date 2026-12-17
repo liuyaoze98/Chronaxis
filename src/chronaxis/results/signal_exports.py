@@ -34,14 +34,14 @@ class SignalCSVExportSpec:
         """只核静态选择。参数: 无。返回: None。异常: 类型/数量/重复或非法别名。
         """
         if type(self.signals) is not tuple or not 1 <= len(self.signals) <= 4096:
-            raise ValueError('信号CSV需要1到4096个显式别名')
+            raise ValueError('A signal CSV needs 1 to 4096 aliases')
         for name in self.signals:
             require_identifier(name,'signal_csv_export.signal')
         if len(set(self.signals)) != len(self.signals):
-            raise ValueError('信号CSV别名重复')
+            raise ValueError('Duplicate alias in the signal CSV')
         if self.resampling is not None and (type(self.resampling) is not SignalGridSpec
                 or any(name not in self.signals for name in self.resampling.continuous)):
-            raise ValueError('重采样必须是所选信号的明确子集')
+            raise ValueError('Resampled signals must be a subset of the chosen signals')
 
 
 _COLUMNS = ('time_ns','source','signal','field','value','unit','valid','quality','status',
@@ -105,13 +105,13 @@ class SignalCSVWriter(ExportFiles):
                  definitions=(),backend='numpy',compact=False,integrity=True,timestamped=False):
         """预付输出状态并建立所需表。参数: 导出规格/范围/目标/预算与后端。返回: owner。异常: 原构造错。"""
         if type(compact) is not bool:
-            raise TypeError('compact必须为bool')
+            raise TypeError('compact must be bool')
         if type(spec) is not SignalCSVExportSpec or type(interval) is not Interval:
-            raise TypeError('信号导出需要选择及明确Interval')
+            raise TypeError('A signal export needs a selection and an Interval')
         require_text(device_label, 'device_label')
         if (backend not in ('reference','numpy')
                 or check_cancel is not None and not callable(check_cancel)):
-            raise ValueError('导出需要有效后端及可选取消回调')
+            raise ValueError('An export needs a valid backend and an optional cancel callback')
         super().__init__(destination,budget,integrity=integrity,timestamped=timestamped)
         self.spec,self.interval,self.definitions=spec,interval,definitions
         self.device_label,self.backend,self.compact=device_label,backend,compact
@@ -136,16 +136,16 @@ class SignalCSVWriter(ExportFiles):
                 self.append(_csv_bytes(('time_ns','signal','value','unit','quality') if compact else _COLUMNS))
         except BaseException as error:
             self._failed = True
-            _cleanup_owner(self,error,'export_cleanup_owner','信号CSV构造');raise
+            _cleanup_owner(self,error,'export_cleanup_owner','signal CSV setup');raise
 
     def push(self,sample):
         """写一个已验证样本或推进原网格。参数: HistorySample/Progress。返回: None。异常: 原输入/写入错。"""
         if self._closed:
-            raise ValueError('信号导出已关闭')
+            raise ValueError('The signal export is closed')
         if self._check_cancel is not None: self._check_cancel()
         if type(sample) is HistoryProgress: return
         if type(sample) not in (HistorySample,RecordSample):
-            raise TypeError('信号导出只接受已解码历史记录')
+            raise TypeError('A signal export only accepts decoded history records')
         if sample.name not in self._selected or not self.interval.start_ns<=sample.time_ns<self.interval.end_ns:
             return
         if self.worker is not None and sample.name in self.spec.resampling.continuous:
@@ -165,7 +165,7 @@ class SignalCSVWriter(ExportFiles):
         参数: 实际末端，须在初始范围中。返回: None。异常: 越界。
         """
         if not self.interval.start_ns<=end_ns<=self.interval.end_ns:
-            raise ValueError('导出末端超出声明范围')
+            raise ValueError('The export end is outside the declared range')
         self.interval=Interval(self.interval.start_ns,end_ns)
         if self.worker is not None: self.worker.interval=self.interval
 
@@ -198,7 +198,7 @@ def export_signal_csv(records,spec,interval,destination,budget,*,device_label,ch
     返回: 公开ExportManifest含实际路径；内部file_consumer模式返回Path。异常: 原格式/输入/预算/取消错；清理失败附真实owner。
     """
     if file_consumer is not None and not callable(file_consumer):
-        raise TypeError('file_consumer须为回调')
+        raise TypeError('file_consumer must be a callback')
     owner=SignalCSVWriter(spec,interval,destination,budget,device_label=device_label,
         check_cancel=check_cancel,definitions=definitions,backend=backend,compact=compact,integrity=integrity,
         timestamped=file_consumer is None)
@@ -210,4 +210,4 @@ def export_signal_csv(records,spec,interval,destination,budget,*,device_label,ch
         return output
     except BaseException as error:
         owner._failed = True
-        _cleanup_owner(owner,error,'export_cleanup_owner','信号CSV导出');raise
+        _cleanup_owner(owner,error,'export_cleanup_owner','signal CSV export');raise

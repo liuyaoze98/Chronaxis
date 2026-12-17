@@ -70,10 +70,10 @@ class ASCClassicDLCTests(unittest.TestCase):
     def test_errors_keep_original_messages(self):
         """DLC 9–15但不是8字节、DLC 16及以上、远程帧DLC超过8时，报错与修复前的类别相同。"""
         cases = (
-            (f'0.1 1 123 Rx d E 01 02 03 04 05 06 07\n', '实际载荷与声明长度不一致'),
-            (f'0.1 1 123 Rx d F {PAYLOAD} 09\n', '实际载荷与声明长度不一致'),
-            (f'0.1 1 123 Rx d 10 {PAYLOAD}\n', '经典CAN DLC越界'),
-            ('0.1 1 123 Rx r 9\n', '经典CAN DLC越界'),
+            (f'0.1 1 123 Rx d E 01 02 03 04 05 06 07\n', 'payload does not match the stated length'),
+            (f'0.1 1 123 Rx d F {PAYLOAD} 09\n', 'payload does not match the stated length'),
+            (f'0.1 1 123 Rx d 10 {PAYLOAD}\n', 'classic CAN DLC is out of range'),
+            ('0.1 1 123 Rx r 9\n', 'classic CAN DLC is out of range'),
         )
         for line, message in cases:
             with self.subTest(line=line), self.assertRaises(CANTextError) as caught:

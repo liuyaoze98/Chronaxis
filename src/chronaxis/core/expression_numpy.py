@@ -73,11 +73,11 @@ class ArrayEvaluation:
         # 真实typed结果需与诊断同一布局。
         if not isinstance(self.value, NumericArray) or type(self.dependency_quality) is not np.ndarray or self.dependency_quality.ndim != 1 or self.dependency_quality.dtype != np.dtype('uint16'):
             # 不用广播/隐式cast修正错误接口。
-            raise TypeError('ArrayEvaluation诊断需1维uint16列')
+            raise TypeError('ArrayEvaluation diagnostics need a 1-D uint16 column')
         # 未知位不能以诊断为名通过。
         if len(self.dependency_quality) != len(self.value.values) or np.any(self.dependency_quality > 511):
             # 正常BOOL可带诊断，但结构仍严格。
-            raise ValueError('ArrayEvaluation诊断长度/原因不合法')
+            raise ValueError('Invalid ArrayEvaluation diagnostic length or reason')
         # 结果与诊断都具独立所有权。
         object.__setattr__(self, 'dependency_quality', _readonly(self.dependency_quality))
 
@@ -314,7 +314,7 @@ def evaluate_numpy(compiled: CompiledExpression, context, bindings: SignalBindin
     # 显式行数不得用bool或任意隐式整数对象替代。
     if size is not None and (type(size) is not int or size < 0):
         # 不按int truthiness解读shape。
-        raise TypeError('size需要非负原生int')
+        raise TypeError('size must be a non-negative int')
     # 每个实际依赖列都需相同当前dtype和enum域。
     for name, value in context.items():
         # 对照当前真实定义，不从全局查找。
@@ -322,13 +322,13 @@ def evaluate_numpy(compiled: CompiledExpression, context, bindings: SignalBindin
         # 不接裸数组或错误类型并偷偷astype。
         if not isinstance(value, NumericArray) or value.dtype is not definition.dtype:
             # 类型错误不能补成UNKNOWN。
-            raise TypeError('context列dtype与当前绑定不同')
+            raise TypeError('A context column dtype differs from the bindings')
         # 当前声明固定标签域。
         labels = tuple(dict.fromkeys(label for _, label in definition.choices)) if definition.dtype is D.ENUM else ()
         # 相同代码但不同域不允许。
         if value.labels != labels:
             # 来源语义必须明确隔离。
-            raise ValueError('context enum域不同')
+            raise ValueError('The context enum values differ')
         # 没有显式行数时取第一合法列，不broadcast。
         if size is None:
             # 只有真正数据列决定N。
@@ -336,11 +336,11 @@ def evaluate_numpy(compiled: CompiledExpression, context, bindings: SignalBindin
         # 错行数必须执行前拒绝。
         if len(value.values) != size:
             # 不补齐或截断以凑shape。
-            raise ValueError('context各列shape不同')
+            raise ValueError('The context columns have different shapes')
     # 常量无依赖也不能猜输出行数。
     if size is None:
         # 此时context为空，没有合法可推断shape。
-        raise ValueError('纯常量批量执行须明确size')
+        raise ValueError('Running a constant-only batch needs size')
     # 每次批量求值创建新缓存；编译树可复用，上一批的数值结果不继承。
     return _evaluate(compiled.root, context, size, {})
 
@@ -361,13 +361,13 @@ def evaluate_memory_numpy(compiled: CompiledExpression, times: np.ndarray, *, po
     """
     # 纯常量也不能绕过memory来源门槛，显式错误避免解码绑定缺session属性的偶发异常。
     if not isinstance(compiled, CompiledExpression) or not isinstance(compiled.bindings, SignalBindings):
-        raise TypeError('memory快捷求值需要真实SignalBindings的CompiledExpression')
+        raise TypeError('Quick memory evaluation needs a CompiledExpression with real SignalBindings')
     # 常量表达式也校验真正时间轴，拒绝MaskArray/回退/浮点时间。
     _require_axis(times)
     # 末点控制必须明确bool，不猜truthiness。
     if type(point) is not bool:
         # 保持协议与reference一致。
-        raise TypeError('point需要bool')
+        raise TypeError('point must be bool')
     # 局部context只材料化实际依赖列。
     context = {}
     # 循环维度是依赖列，列内对齐/计算实际数组化。

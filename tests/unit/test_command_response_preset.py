@@ -105,7 +105,7 @@ class CommandResponsePresetTests(unittest.TestCase):
                 AnalysisPlan.from_dict(current_fixture(config))
         config = preset_config()
         config['rules'] = [dict(name='command_pair', rule_type='rising_edge', condition='request')]
-        with self.assertRaisesRegex(PlanValidationError, '冲突'):
+        with self.assertRaisesRegex(PlanValidationError, 'clash'):
             AnalysisPlan.from_dict(current_fixture(config))
         config = preset_config()
         config['presets'][0]['role_bindings'] = {}
@@ -116,7 +116,7 @@ class CommandResponsePresetTests(unittest.TestCase):
         duplicate = copy.deepcopy(config['signals'][0])
         duplicate['name'] = 'second_request'
         config['signals'].append(duplicate)
-        with self.assertRaisesRegex(PlanValidationError, '歧义'):
+        with self.assertRaisesRegex(PlanValidationError, 'More than one candidate'):
             AnalysisPlan.from_dict(current_fixture(config))
 
 

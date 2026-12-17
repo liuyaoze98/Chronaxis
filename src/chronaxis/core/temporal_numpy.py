@@ -100,25 +100,25 @@ class TickColumns:
         for name, kind in kinds:
             column = getattr(self, name)
             if type(column) is not np.ndarray or column.dtype != kind or column.shape != (count,):
-                raise TypeError('条件点列需要等长的一维数组：' + name)
+                raise TypeError('Condition point columns must be 1-D arrays of the same length: ' + name)
         if not count:
             return
         if ended:
-            raise ValueError('真实terminal之后不能push')
+            raise ValueError('Nothing can be pushed after the real terminal')
         for codes, reasons in ((self.states, self.quality), (self.points, self.point_quality)):
             # TRUE、FALSE不带原因，UNKNOWN必须带原因。
             if ((codes < 0) | (codes > 2)).any() or ((codes == 2) != (reasons != 0)).any():
-                raise ValueError('条件truth与quality矛盾')
+                raise ValueError('Condition truth and quality disagree')
         if (self.actual_unknown & (~self.actual | (self.points != 2))).any():
-            raise ValueError('actual_unknown需实际更新且点UNKNOWN')
+            raise ValueError('actual_unknown needs a real update with an UNKNOWN point')
         times = self.times
         if previous_time_ns is None and int(times[0]) != start_ns:
-            raise ValueError('首组必须为domain start')
+            raise ValueError('The first group must be the domain start')
         if (previous_time_ns is not None and int(times[0]) <= previous_time_ns
                 or (times[1:] <= times[:-1]).any() or int(times[0]) < start_ns or int(times[-1]) > end_ns):
-            raise ValueError('条件组重复/回退/超domain')
+            raise ValueError('A condition group repeats, goes back or is outside the domain')
         if (self.terminal != (times == end_ns)).any() or self.terminal[:-1].any():
-            raise ValueError('terminal与真实domain end不符')
+            raise ValueError('terminal does not match the real domain end')
 
 
 class NumpyTemporalDetector:
@@ -143,7 +143,7 @@ class NumpyTemporalDetector:
         # record_clock仅接受调用方显式周期增量；实际坐标仍用于事件。
         require_detector(rule, start_ns, end_ns, source_refs)
         if type(record_clock) is not bool:
-            raise TypeError('record_clock需要bool')
+            raise TypeError('record_clock must be bool')
         self.record_clock = record_clock
         self.candidate_elapsed = self.blocked_remaining = 0
         # 当前规则身份保留，不从上次任务继承。
@@ -364,7 +364,7 @@ class NumpyTemporalDetector:
         # 真正关闭后不允许复用状态。
         if self.finished:
             # 新会话创建新实例。
-            raise ValueError('检测器已finish')
+            raise ValueError('The detector has finished')
         # 仅共享时间/类型协议校验，没有参考状态算法。
         require_batch(ticks, self.start_ns, self.end_ns, self.last_time, self.ended)
         from .temporal_clock import require_clock_advances
@@ -385,9 +385,9 @@ class NumpyTemporalDetector:
             状态与原因矛盾；事件模型错误传播。
         """
         if self.finished:
-            raise ValueError('检测器已finish')
+            raise ValueError('The detector has finished')
         if type(columns) is not TickColumns or self.record_clock:
-            raise TypeError('按列入口需要TickColumns，且只用于按实际时间推进的检测')
+            raise TypeError('Column input needs TickColumns and only works with detection that follows actual time')
         columns.require(self.start_ns, self.end_ns, self.last_time, self.ended)
         if not len(columns):
             return ()
@@ -440,7 +440,7 @@ class NumpyTemporalDetector:
         # 检查真实输入已齐，batch/file尾没有结束授权。
         if not self.ended or self.finished:
             # 无数据时也需显式完整域terminal证据。
-            raise ValueError('finish需真正terminal且不能重复')
+            raise ValueError('finish needs a real terminal and cannot be repeated')
         # 完整状态封闭，不跨session复用。
         self.finished = True
         # 此时没有未收尾的活动；返回尚未主动drain取走的输出，未drain时仍为全部。
@@ -457,7 +457,7 @@ def detect_numpy(rule, timeline: ConditionTimeline, *, batch_rows=65536):
     # 实际timeline及可检查批大小，拒绝bool或无类型dict。
     if not isinstance(timeline, ConditionTimeline) or type(batch_rows) is not int or batch_rows <= 0:
         # 不截断余组或丢数据。
-        raise TypeError('detect需timeline及正int batch_rows')
+        raise TypeError('detect needs a timeline and a positive int batch_rows')
     # 单一当前会话实例，整个输入周期共享状态。
     detector = NumpyTemporalDetector(rule, timeline.start_ns, timeline.end_ns, timeline.source_refs)
     # 循环维度是batch，批内使用真正run/边沿向量掩码。

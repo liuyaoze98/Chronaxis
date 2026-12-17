@@ -33,11 +33,11 @@ def _require_truth(state, quality):
     # 已知结果不能携带基础策略禁止的质量位。
     if not isinstance(state, Truth) or not isinstance(quality, Q):
         # 裸bool或任意质量数值不能替代经过检查的条件证据。
-        raise TypeError('条件需要Truth及QualityFlag')
+        raise TypeError('A condition needs a Truth and a QualityFlag')
     # unknown原因不能空，正常真/假质量只能NONE。
     if (state is Truth.UNKNOWN) != (quality != Q.NONE):
         # 诊断与结果质量通过独立字段保留。
-        raise ValueError('条件truth与quality矛盾')
+        raise ValueError('Condition truth and quality disagree')
 
 
 @dataclass(frozen=True)
@@ -65,7 +65,7 @@ class ConditionSpan:
         # 零长度不是连续条件区间。
         if interval.end_ns == interval.start_ns:
             # 真实点由ConditionTick.point_state另表达。
-            raise ValueError('ConditionSpan需正长度')
+            raise ValueError('ConditionSpan needs a positive length')
         # 区间状态和原因严格一致。
         _require_truth(self.state, self.quality)
 
@@ -107,7 +107,7 @@ class ConditionTick:
             # 不用任意字符串或整数真值推测证据。
             if type(value) is not bool:
                 # 结构错误先于检测。
-                raise TypeError('时序证据标志需bool')
+                raise TypeError('Time evidence flags must be bool')
         # 未提供point时继承当前明确状态。
         object.__setattr__(self, 'point_state', self.state if self.point_state is None else self.point_state)
         # 未提供point原因时只继承连续原因。
@@ -117,11 +117,11 @@ class ConditionTick:
         # 诊断也需已知组合，不得存任意负位。
         if not isinstance(self.diagnostic_quality, Q):
             # 不静默cast非法mask。
-            raise TypeError('diagnostic_quality需要QualityFlag')
+            raise TypeError('diagnostic_quality must be a QualityFlag')
         # 明确actual_unknown只能针对真正更新的点未知。
         if self.actual_unknown and (not self.actual_update or self.point_state is not Truth.UNKNOWN):
             # 有效期到期或观测结束而没有实际更新证据，不能算作实际中断。
-            raise ValueError('actual_unknown需实际更新且点UNKNOWN')
+            raise ValueError('actual_unknown needs a real update with an UNKNOWN point')
 
 
 @dataclass(frozen=True)
@@ -158,20 +158,20 @@ class TemporalRule:
         require_int64_ns(self.minimum_duration_ns, 'minimum_duration_ns')
         # 严格比较只属于持续规则；其他规则不能携带无效开关。
         if self.duration_comparison not in ('>=', '>') or (self.rule_type != 'condition_duration' and self.duration_comparison != '>='):
-            raise ValueError('duration_comparison仅持续条件支持>=或>')
+            raise ValueError('duration_comparison only applies to held conditions and must be >= or >')
         # 固定窗口和持续确认门槛不同，不能复用一个字段猜旧模式意义。
         object.__setattr__(self, 'window_duration_ns', require_int64_ns(self.window_duration_ns, 'window_duration_ns'))
         # 不负时长/隐式bool策略/未实现kind。
         if self.minimum_duration_ns < 0 or type(self.emit_initial) is not bool or self.rule_type not in ('condition_duration', 'rising_edge', 'falling_edge', 'start_only'):
             # sequence使用独立规则模型，不由本模型承载。
-            raise ValueError('非法首版时序规则/阈值/初始化策略')
+            raise ValueError('Invalid time rule, threshold or start policy')
         # edge不能暗带持续门槛，falling_edge/condition_duration无初始化点参数。
         if self.rule_type != 'condition_duration' and self.minimum_duration_ns != 0 or self.emit_initial and self.rule_type not in ('rising_edge', 'start_only'):
             # 参数不混为旧模式的不同condition_duration。
-            raise ValueError('规则参数与kind不匹配')
+            raise ValueError('Rule settings do not match the kind')
         # start_only窗口为正；其他kind不能暗带抑制或改变已有事件ID。
         if (self.rule_type == 'start_only' and self.window_duration_ns <= 0) or (self.rule_type != 'start_only' and self.window_duration_ns != 0):
-            raise ValueError('window_duration_ns仅且必须用于正时长start_only')
+            raise ValueError('window_duration_ns is used only with, and is required by, start_only with a positive duration')
 
     @property
     def qualifying_duration_ns(self):
@@ -217,7 +217,7 @@ class Event:
         # 正常输出须携带真实规则/质量及来源容器。
         if not isinstance(self.rule, TemporalRule) or not isinstance(self.quality, Q) or not isinstance(self.dependency_quality, Q) or not isinstance(self.source_refs, tuple):
             # 不接无类型事件字典作为完成事实。
-            raise TypeError('Event字段需typed模型')
+            raise TypeError('Event fields must be typed models')
         # start/confirmed都是明确ns。
         require_int64_ns(self.start_ns, 'start_ns')
         # 确认不能先于真实onset。
@@ -226,33 +226,33 @@ class Event:
         require_text(self.event_id, 'event_id')
         # 缺数据不能伪装已证实的超时；依赖诊断仍可保留不影响结束判断的原因。
         if self.status == 'timeout' and self.quality != Q.NONE:
-            raise ValueError('timeout不能带未知结束质量')
+            raise ValueError('timeout cannot have an unknown end quality')
         # 点事件只有单时刻，无连续范围。
         if self.event_type == 'point':
             # 新模式的触发种类与规则一致，不允许自由组装相反边沿或伪初始化。
             if self.rule.rule_type == 'start_only' and (self.trigger_kind not in ('start_only', 'initial') or self.trigger_kind == 'initial' and not self.rule.emit_initial) or self.rule.rule_type != 'start_only' and self.trigger_kind == 'start_only':
-                raise ValueError('start_only点触发种类与规则不匹配')
+                raise ValueError('The start_only trigger kind does not match the rule')
             # 初始点/边沿都不能增面积。
             if self.status != 'point' or self.end_ns is not None or self.start_ns != self.confirmed_ns or self.trigger_kind not in ('rising_edge', 'falling_edge', 'initial', 'start_only') or self.rule.rule_type == 'condition_duration' or self.quality != Q.NONE:
                 # 不把point伪装零长度活动。
-                raise ValueError('point事件边界/类型矛盾')
+                raise ValueError('Instant event boundaries and type disagree')
         else:
             # 活动严格正长，已确认且终点可相等。
             if self.event_type != 'activity' or self.status not in ('closed', 'timeout', 'interrupted', 'truncated') or self.trigger_kind != 'condition_duration' or self.end_ns is None or self.rule.rule_type != 'condition_duration':
                 # 不输出内部pending/active占位。
-                raise ValueError('activity事件结构非法')
+                raise ValueError('Invalid activity event structure')
             # 区间跨度也需合法int64。
             interval = Interval(self.start_ns, self.end_ns)
             # 终点真实新TRUE不得建立零长度活动。
             if interval.start_ns == interval.end_ns or not self.start_ns <= self.confirmed_ns <= self.end_ns:
                 # 门槛恰好end仍合法确认。
-                raise ValueError('activity确认/连续边界矛盾')
+                raise ValueError('Activity confirmation and boundaries disagree')
         # 来源属于该会话，不能继承其他任务引用。
         for ref in self.source_refs:
             # 合成ConditionSpan允许无原SourceRef，但非空必须真实typed。
             if not isinstance(ref, SourceRef) or ref.session_id != self.rule.session_id:
                 # 不接受仅同名来源作为归属证明。
-                raise ValueError('Event来源与session不一致')
+                raise ValueError('The event source does not match the session')
 
 
 def make_event(rule, start_ns, confirmed_ns, end_ns, status, quality, diagnostic, refs=(), *, trigger='condition_duration') -> Event:
@@ -314,25 +314,25 @@ class ConditionTimeline:
         # 不能用可变列表或空轴冒充完整会话。
         if not isinstance(self.ticks, tuple) or not self.ticks or not isinstance(self.source_refs, tuple):
             # 空观测可显式一个terminal UNKNOWN点，不自动补。
-            raise TypeError('timeline需非空tuple ticks及tuple refs')
+            raise TypeError('timeline needs a non-empty tuple of ticks and a tuple of refs')
         # typed组本身已检查continuous/point质量。
         if any(not isinstance(tick, ConditionTick) for tick in self.ticks):
             # 不接自由字典作为完整证据。
-            raise TypeError('timeline需要ConditionTick')
+            raise TypeError('timeline needs ConditionTick values')
         # 真实domain首末完整，不丢EOF边界。
         if self.ticks[0].time_ns != self.start_ns or self.ticks[-1].time_ns != self.end_ns or not self.ticks[-1].terminal:
             # 保证检测finish只发生真正会话末点。
-            raise ValueError('timeline首末/terminal与domain不一致')
+            raise ValueError('timeline first/last or terminal does not match the domain')
         # 全轴严格递增，原子同时间组已在上游收齐。
         for index, tick in enumerate(self.ticks):
             # terminal只能出现在真实末组。
             if index < len(self.ticks)-1 and tick.terminal or index and tick.time_ns <= self.ticks[index-1].time_ns:
                 # 不将batch/file尾当EOF或排序掩盖回退。
-                raise ValueError('timeline中途terminal/时间回退/重复组')
+                raise ValueError('timeline has a terminal in the middle, a time going back or a repeated group')
         # 来源结构真实typed，归属稍后与rule.session核对。
         if any(not isinstance(ref, SourceRef) for ref in self.source_refs):
             # 不用名字字符串冒充定位。
-            raise TypeError('timeline source_refs需SourceRef')
+            raise TypeError('timeline source_refs must be SourceRef')
 
 
 def timeline_from_spans(spans: tuple[ConditionSpan, ...], *, terminal_state: Truth | None = None,
@@ -347,7 +347,7 @@ def timeline_from_spans(spans: tuple[ConditionSpan, ...], *, terminal_state: Tru
     # 合成条件资料也必须typed完整，不填补missing域。
     if not isinstance(spans, tuple) or not spans or any(not isinstance(item, ConditionSpan) for item in spans):
         # 零域用ConditionTick直接声明，无正区间不能猜范围。
-        raise TypeError('spans需要非空tuple ConditionSpan')
+        raise TypeError('spans must be a non-empty tuple of ConditionSpan')
     # 手算明确条件更新可作为边沿证据。
     ticks = []
     # 区间边界是静态输入协议，不是参考/数组状态算法。
@@ -355,7 +355,7 @@ def timeline_from_spans(spans: tuple[ConditionSpan, ...], *, terminal_state: Tru
         # 间隙/重叠都不能静默补齐或合并真实活动。
         if index and spans[index-1].end_ns != span.start_ns:
             # 用显式UNKNOWN span表达缺口。
-            raise ValueError('ConditionSpan需完整相邻，不自动填充')
+            raise ValueError('ConditionSpans must touch with no gaps; gaps are not filled')
         # 给定边界是真实状态证据；unknown说明实际无效。
         ticks.append(ConditionTick(span.start_ns, span.state, span.quality, actual_unknown=span.state is Truth.UNKNOWN, diagnostic_quality=span.quality))
     # 默认末点沿用最后明示span的历史状态，不制造更新。
@@ -365,7 +365,7 @@ def timeline_from_spans(spans: tuple[ConditionSpan, ...], *, terminal_state: Tru
     # 真实末点覆写必须明确actual，不能冒充纯EOF。
     if terminal_actual and terminal_state is None:
         # 默认历史值不算新末点证据。
-        raise ValueError('terminal_actual需明确terminal_state')
+        raise ValueError('terminal_actual needs terminal_state')
     # 连续EOF排除而point包含，真实false/invalid优先结束事实。
     ticks.append(ConditionTick(spans[-1].end_ns, Truth.UNKNOWN, Q.MISSING, terminal_actual, True, True,
                                point_state, point_quality, terminal_actual and point_state is Truth.UNKNOWN, Q.MISSING | point_quality))

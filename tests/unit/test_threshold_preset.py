@@ -250,7 +250,7 @@ class ThresholdPresetTests(unittest.TestCase):
         api=result.write(self.work/'api')
         # 测试按UTF-8读取输出；显式要求子进程UTF-8输出，不依赖启动终端是否设置PYTHONIOENCODING（BUG-ENV-005）。
         cli=subprocess.run([sys.executable,'-B','-m','chronaxis','run',str(plan),'--work-dir',
-            str(self.work/'cli-run'),'--output',str(self.work/'cli-output')],cwd=ROOT,
+            str(self.work/'cli-run'),'--output',str(self.work/'cli-output'),'--format','json'],cwd=ROOT,
             env=dict(os.environ,PYTHONIOENCODING='utf-8'),capture_output=True,text=True,encoding='utf-8',timeout=90)
         (self.work/'cli.json').write_text(json.dumps(current_fixture(dict(device_label='home',returncode=cli.returncode,
             stdout=cli.stdout,stderr=cli.stderr)),ensure_ascii=False,indent=2),encoding='utf-8')

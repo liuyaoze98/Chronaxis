@@ -14,7 +14,7 @@ npm install --prefix Docs/Current/_build/tooling marked@17.0.5 highlight.js@11.1
 
 ## 复现依赖组合
 
-源码 `requirements/` 保存Python3.12与3.13上下端共四份Windows完整 `pip freeze --all` 快照。用对应约束安装后，分别记录解释器、依赖版本与实际执行的测试组结果；环境快照不能代替测试通过报告。运行版本范围在 `pyproject.toml` 统一声明，`.[test]`不再另行收紧jsonschema。下方现有CI环境与额外兼容性测试分开统计。
+源码 `requirements/` 保存Python3.12与3.13上下端共四份Windows完整 `pip freeze --all` 快照；Python3.14与3.15按同样的上下端组合在Windows上测试过，没有另存快照。用对应约束安装后，分别记录解释器、依赖版本与实际执行的测试组结果；环境快照不能代替测试通过报告。运行版本范围在 `pyproject.toml` 统一声明，`.[test]`不再另行收紧jsonschema。下方现有CI环境与额外兼容性测试分开统计。
 
 ## 持续测试与发布前检查
 

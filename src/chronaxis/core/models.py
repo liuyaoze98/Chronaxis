@@ -45,7 +45,7 @@ class Interval:
         # 相等合法，严格回退才违反半开范围。
         if end < start:
             # 不交换边界或默认为空范围。
-            raise ValueError("end_ns不能早于start_ns")
+            raise ValueError("end_ns cannot be earlier than start_ns")
         # 两端合法仍可能跨度超MAX，在Python整数域相减后检查。
         require_int64_ns(end - start, "duration_ns")
         # 规范整数容器，不改变实际纳秒位值。
@@ -75,7 +75,7 @@ class Interval:
         # 点模式须显式布尔，不能将任意非零对象当作开关。
         if type(point) is not bool:
             # 配置类型错误与正常范围外分开。
-            raise TypeError("point必须为bool")
+            raise TypeError("point must be bool")
         # 点视图包含end；连续视图严格小于end，两者下界都包含。
         return self.start_ns <= time <= self.end_ns if point else self.start_ns <= time < self.end_ns
 
@@ -105,14 +105,14 @@ class TimebaseSpec:
         # 字符串kind必须由配置层显式解析成类型，不能隐式猜测。
         if not isinstance(self.time_type, TimeType):
             # 未知类型在构造时失败，不静默采用relative。
-            raise TypeError("kind必须为TimeType")
+            raise TypeError("kind must be a TimeType")
         # 相对0本身没有可核实公共起点，必须保留origin。
         if self.time_type is TimeType.RELATIVE:
             # 文本只校验，不能自动与其他origin合并。
             require_text(self.origin, "origin")
         elif self.origin is not None:
             # UTC epoch不同时接收另一套相对起点含义。
-            raise ValueError("absolute时基不接受relative origin")
+            raise ValueError("An absolute time base does not accept a relative origin")
 
 
 @dataclass(frozen=True)
@@ -143,7 +143,7 @@ class MemoryRow:
         # 只接受明确键值映射，不从任意可迭代对象构造行。
         if not isinstance(self.values, Mapping):
             # 错误shape不能转成正常空行。
-            raise TypeError("values必须为字段Mapping")
+            raise TypeError("values must be a Mapping of fields")
         # 新字典断开调用方后续修改，不使用共享全局缓存。
         copied = dict(self.values)
         # 每个原字段保持完整文本；原值不可变但可暂时无效。
@@ -190,7 +190,7 @@ class SourceSpec:
         # 明确typed时基、支持kind与不可变行容器。
         if not isinstance(self.timebase, TimebaseSpec) or self.source_type is not SourceType.MEMORY or not isinstance(self.rows, tuple):
             # 外部来源不能仅声明名字就冒充已接线。
-            raise TypeError("source需要TimebaseSpec、SourceType.MEMORY和tuple rows")
+            raise TypeError("source needs a TimebaseSpec, SourceType.MEMORY and tuple rows")
         # 空来源也检查偏移，不跳过非法配置。
         offset = require_int64_ns(self.offset_ns, "offset_ns")
         # 未知端点保留None，已知端点不能为bool/float或超界。
@@ -214,19 +214,19 @@ class SourceSpec:
             # 同一tuple不能混入字典或任意对象。
             if not isinstance(row, MemoryRow):
                 # 不在此隐式解析配置行。
-                raise TypeError("rows元素必须为MemoryRow")
+                raise TypeError("rows items must be MemoryRow")
             # 相同时间允许，严格回退违背来源内有序契约。
             if previous is not None and row.time_ns < previous:
                 # 不重新排序旧来源或掩盖输入错误。
-                raise ValueError("source rows时间必须非递减")
+                raise ValueError("source row times must not go backwards")
             # sequence是来源内身份，同时间不同序号合法，重复身份拒绝。
             if row.sequence in sequences:
                 # 不通过删除重复行修补身份冲突。
-                raise ValueError("source rows sequence重复")
+                raise ValueError("Duplicate sequence in source rows")
             # 已知观测边界的点视图两端包含。
             if (start is not None and row.time_ns < start) or (end is not None and row.time_ns > end):
                 # 实际行不能超出自声明观测范围。
-                raise ValueError("source row超出已声明观测边界")
+                raise ValueError("A source row is outside the declared data range")
             # 每个原坐标的固定偏移映射可表示，仍不证明公共起点。
             checked_add_ns(row.time_ns, offset)
             # 更新当前来源局部顺序检查状态。
@@ -303,15 +303,15 @@ class SignalSample:
         # 有效性/质量/来源需要typed声明，不使用整数truthiness。
         if type(self.valid) is not bool or not isinstance(self.quality, QualityFlag) or not isinstance(self.source_ref, SourceRef):
             # 未知质量位已由严格枚举构造拒绝，这里拒绝裸整数或字符串来源。
-            raise TypeError("sample需要bool valid、QualityFlag及SourceRef")
+            raise TypeError("A sample needs a bool valid, a QualityFlag and a SourceRef")
         # 有效样本不能带基础禁止质量、缺值或非有限浮点。
         if self.valid and (self.quality != QualityFlag.NONE or self.value is None or (type(self.value) is float and not math.isfinite(self.value))):
             # 矛盾输入应明确失败，不能自动清质量或补0。
-            raise ValueError("valid=True与禁止质量、None或非有限值矛盾")
+            raise ValueError("valid=True conflicts with a blocking quality, None or a non-finite value")
         # 无效观测必须携带原因，NONE不能证明已知的失败。
         if not self.valid and self.quality == QualityFlag.NONE:
             # 让后续质量传播有可追溯事实，而不是无原因False。
-            raise ValueError("invalid样本必须保留非零质量原因")
+            raise ValueError("An invalid sample must keep a non-zero quality reason")
         # 只规范整数容器，不改变数据值或来源关系。
         object.__setattr__(self, "time_ns", time)
         # 冻结序号保持原位值。
@@ -328,13 +328,13 @@ class SignalSample:
         # dtype须由定义层显式声明，不从值推断。
         if not isinstance(dtype, SignalDType) or not isinstance(choices, tuple):
             # 字符串类型名和自由choice容器由配置层解析。
-            raise TypeError("dtype必须为SignalDType，choices必须为tuple")
+            raise TypeError("dtype must be a SignalDType and choices a tuple")
         # 枚举必须有明确唯一标签域，即使当前观测无效也先验证声明。
         if dtype is SignalDType.ENUM:
             # 空域不是有效枚举定义。
             if not choices:
                 # 不把任意字符串当作正常枚举。
-                raise ValueError("enum需要非空choices")
+                raise ValueError("enum needs non-empty choices")
             # 标签保留完整字符串与大小写，不转表达式名。
             for label in choices:
                 # 明确标签类型/非空约束，不以数值truthiness判断。
@@ -342,10 +342,10 @@ class SignalSample:
             # 同标签重复无法提供唯一声明域。
             if len(set(choices)) != len(choices):
                 # 不自动去重以掩盖定义错误。
-                raise ValueError("choices标签重复")
+                raise ValueError("Duplicate choices label")
         elif choices:
             # 非枚举不能接受未定义的choices含义。
-            raise ValueError("仅enum可声明choices")
+            raise ValueError("Only enum can have choices")
         # invalid占位可以保留原错误值，不应进入正常数值检查/计算。
         if not self.valid:
             # 原原因已经构造校验，返回不改变任何输入事实。
@@ -356,7 +356,7 @@ class SignalSample:
         # 原生类型严格匹配，不默认将整数转换为float或数值转换为bool。
         if type(self.value) is not expected_type:
             # 需要转换时由显式归一化层承担精度/质量检查。
-            raise TypeError(f"value与声明{dtype.value}类型不一致")
+            raise TypeError(f"value does not match the declared type {dtype.value}")
         # 定宽整数检查仅针对有效位置，没有中间wrap。
         if dtype in (SignalDType.INT64, SignalDType.UINT64):
             # 独立声明signed/unsigned范围，其他逻辑类型不参与数值检查。
@@ -364,10 +364,10 @@ class SignalSample:
             # 超界输入不能通过Python无界整数放行。
             if not lower <= self.value <= upper:
                 # 模型拒绝矛盾有效输入；数值计算层将溢出标为OVERFLOW并产生无效结果。
-                raise OverflowError(f"value超出{dtype.value}范围")
+                raise OverflowError(f"value is outside the {dtype.value} range")
         elif dtype is SignalDType.ENUM and self.value not in choices:
             # 未声明标签不是正常的其他/默认枚举值。
-            raise ValueError("value不在声明枚举域")
+            raise ValueError("value is not among the declared enum values")
 
 
 @dataclass(frozen=True)
@@ -397,7 +397,7 @@ class SessionSpec:
         # 来源和时基需明确模型，不解析无类型配置字典。
         if not isinstance(self.timebase, TimebaseSpec) or not isinstance(self.sources, tuple):
             # 可变列表或未校验时基不进入冻结会话。
-            raise TypeError("session需要TimebaseSpec及tuple sources")
+            raise TypeError("session needs a TimebaseSpec and tuple sources")
         # 一次使用统一半开契约验证两个边界/跨度。
         domain = Interval(self.domain_start_ns, self.domain_end_ns)
         # 名称集合局部于当前会话，不影响其他同名来源。
@@ -407,11 +407,11 @@ class SessionSpec:
             # 每项都需真正实现的SourceSpec。
             if not isinstance(source, SourceSpec):
                 # 只有类名/字典声明不能冒充已校验来源。
-                raise TypeError("sources元素必须为SourceSpec")
+                raise TypeError("sources items must be SourceSpec")
             # 同会话名称重复时无法唯一定位样本。
             if source.name in names:
                 # 跨会话同名允许，当前会话不能取第一个。
-                raise ValueError(f"session来源名重复：{source.name}")
+                raise ValueError(f"Duplicate source name in the session: {source.name}")
             # 仅登记当前会话已验证来源名。
             names.add(source.name)
         # 构造后只保留精确规范坐标。
@@ -429,33 +429,33 @@ class SessionSpec:
         # 校验实际模型后再使用typed来源信息。
         if not isinstance(sample, SignalSample):
             # 字典不能绕过样本质量构造检查。
-            raise TypeError("sample必须为SignalSample")
+            raise TypeError("sample must be a SignalSample")
         # 同名来源跨会话不能复用旧输入引用。
         if sample.source_ref.session_id != self.session_id:
             # 身份不匹配不是正常缺失值，执行前拒绝。
-            raise ValueError("sample的session_id与当前会话不一致")
+            raise ValueError("The sample session_id does not match the current session")
         # 逐来源寻找明确名称；构造已证明最多一个匹配。
         source = next((item for item in self.sources if item.name == sample.source_ref.source_name), None)
         # 未定义来源不能靠别名或semantic_id补齐。
         if source is None:
             # 不默认选择第一个来源。
-            raise ValueError("sample来源未在当前会话声明")
+            raise ValueError("The sample source is not declared in the current session")
         # 原字段须在本内存来源实际行中出现，空来源不能伪造字段存在。
         if not any(sample.source_ref.field in row.values for row in source.rows):
             # 列定位与别名绑定是不同事实，字段缺项明确失败。
-            raise ValueError("sample原字段在当前memory来源不存在")
+            raise ValueError("The sample field does not exist in the current memory source")
         # 会话真实点范围包含end，不增加终点之后连续时间。
         if not Interval(self.domain_start_ns, self.domain_end_ns).contains(sample.time_ns, point=True):
             # 模型范围外不当作有效会话输入。
-            raise ValueError("sample时间超出会话点范围")
+            raise ValueError("The sample time is outside the session points")
         # 已知来源观测边界映射到分析坐标后同样包含真实末点。
         if source.observation_start_ns is not None and sample.time_ns < checked_add_ns(source.observation_start_ns, source.offset_ns):
             # 来源开始之前不能借其他来源延长覆盖。
-            raise ValueError("sample早于来源观测开始")
+            raise ValueError("The sample is earlier than the source data start")
         # unknown端点不伪装完整覆盖；这里只校验明确声明边界。
         if source.observation_end_ns is not None and sample.time_ns > checked_add_ns(source.observation_end_ns, source.offset_ns):
             # 来源结束之后不能用更长会话假造来源观测。
-            raise ValueError("sample晚于来源观测结束")
+            raise ValueError("The sample is later than the source data end")
 
 
 @dataclass(frozen=True)
@@ -485,4 +485,4 @@ class DatasetSpec:
         # 多会话列表或无类型配置不隐式串接为单会话。
         if not isinstance(self.session, SessionSpec):
             # 单个Dataset只接受一个SessionSpec；批量任务由批量执行接口管理。
-            raise TypeError("dataset首版需要一个SessionSpec")
+            raise TypeError("dataset needs one SessionSpec")

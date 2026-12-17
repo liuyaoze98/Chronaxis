@@ -10,7 +10,7 @@
 
 ## 安装与运行
 
-先按[安装说明](installation.md)安装 Chronaxis 0.4.0，推荐 `pip install "chronaxis==0.4.0"`。然后进入[手册的 examples 目录](installation.md#find-examples)下的 `fast` 子目录，保持其中 data 子目录结构。下面的命令假定已激活虚拟环境；未激活时把 `python` 换成虚拟环境中的 `python.exe` 完整路径，见[安装页](installation.md#run-without-activation)。
+先按[安装说明](installation.md)安装 Chronaxis 0.5.0，推荐 `pip install "chronaxis==0.5.0"`。然后进入[手册的 examples 目录](installation.md#find-examples)下的 `fast` 子目录，保持其中 data 子目录结构。下面的命令假定已激活虚拟环境；未激活时把 `python` 换成虚拟环境中的 `python.exe` 完整路径，见[安装页](installation.md#run-without-activation)。
 
 ```powershell
 python -m chronaxis fast --help
@@ -55,7 +55,7 @@ execution:                        # 设置本次分析的文件工作进程上�
 
 YAML 通过缩进表示父子关系。`frame_id` 指向报文 0x100，`Power` 是 DBC 信号名，`power` 是用于公式的名字。DBC 将这条信号解成 W。通道 1 在配置中写为 DBC 映射的字符串键。公式参数 `frame_duration` 的 0.1 s 是每条报文计入能量的时间，只乘一次；它来自采集或业务定义。本例只用当条报文，不沿用前值，因此信号无需填写 `period` 或 `valid_for`。若需要按前后两条报文的实际间隔积分，使用通用 `chronaxis run` 的积分配置。
 
-run2.asc 中 0 秒出现两条 4000 W 的目标报文，每条贡献 400 J，输出的 energy 为 **800 J**。这两条报文即使同刻也都参与计算。BLF 示例包含同样的两次有效读数，结果也是 800 J。终端返回本轮 manifest_path，并直接给出 files（结果表和清单的绝对路径）和 results：`[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`。files 中的 CSV 有一行「计算项 energy，结果 800.0，单位 J，状态 完整」，与 results 是同一批数值。字段说明见[运行结束摘要](cli.md#运行结束摘要)。
+run2.asc 中 0 秒出现两条 4000 W 的目标报文，每条贡献 400 J，输出的 energy 为 **800 J**。这两条报文即使同刻也都参与计算。BLF 示例包含同样的两次有效读数，结果也是 800 J。终端打印本轮清单与结果表的绝对路径，并直接列出结果：`results        energy  800.0 J`。结果表CSV有一行「计算项 energy，结果 800.0，单位 J，状态 完整」，与终端列出的是同一批数值。加`--format json`时改为一行JSON，给出 manifest_path、files 和 results：`[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`。说明见[运行结束摘要](cli.md#运行结束摘要)。
 
 <a id="fast-actual-interval"></a>
 ### 按实际帧间隔累计
@@ -69,7 +69,7 @@ run2.asc 中 0 秒出现两条 4000 W 的目标报文，每条贡献 400 J，输
 ```
 
 - 每条目标报文的时长是它到下一条同一计算项目标报文的实际间隔；最后一条计到输入的最后一条记录（写了`dataset.domain`时不超过其终点）。
-- 一条报文最多计到所用信号的有效期：信号写了`valid_for`或`period`时按它，否则为该报文DBC周期的3倍（与普通分析相同）。超过有效期的部分是间隙，不计入，结果标“部分有效”，说明列为“帧间隔超过有效期的部分未计入”，运行清单`warnings`写出间隙处数和总秒数。两者都没有时报错，不会不设上限。
+- 一条报文最多计到所用信号的有效期：信号写了`valid_for`或`period`时按它，否则为该报文DBC周期的3倍（与普通分析相同）。超过有效期的部分是间隙，不计入，结果标`partial`（部分有效），说明列为`gaps between frames longer than the expire time were not counted; see warnings in the run manifest`（帧间隔超过有效期的部分未计入），运行清单`warnings`写出间隙处数和总秒数。两者都没有时报错，不会不设上限。
 - 输入无效的帧（无效码、`valid_range`等）不计入，它到下一条目标报文之间的时间按数值未知处理，同样写入`warnings`。
 - 表达式须对该参数线性：参数只出现一次，且只经乘法、作分子的除法或取负与其余部分相连，例如`power * frame_duration`、`current * voltage * frame_duration / 3600`；`power * frame_duration * frame_duration`会被拒绝。
 - 一个计算项只能有一个写`actual`的参数；方向桶（`split_by_sign`）照常可用，未入选方向的报文同样结束上一条报文的时长。
@@ -102,20 +102,20 @@ execution:                 # 设置本次fast会话的文件工作进程上限
 |字段或选项|控制什么及怎样填写|
 |---|---|
 |`sources[].paths`|同一来源的输入文件。填写一个路径、目录、通配符或路径列表；明确列表按声明顺序，目录/通配符按项目自然序规则展开。|
-|`sources[].file_merge: auto`|默认值；运行开始时按文件头在下面两种中选择，规则与普通分析相同（见[连续文件](continuous-files.md)），选择写入运行清单的`warnings`。|
-|`sources[].file_merge: concatenate`|先完整处理第一个文件，再处理下一个文件，保持每个文件内的记录顺序。后续文件可以并行求值并暂存。|
-|`sources[].file_merge: time_order`|按映射后的时间归并。每文件匹配目标的候选数据报文须有序；检查先于分析范围过滤，不受方向桶或零贡献影响。相同时间按文件顺序、原始记录顺序处理。|
+|`sources[].file_merge: merge_by_time`|默认值，按映射后的时间归并。每文件匹配目标的候选数据报文须有序；检查先于分析范围过滤，不受方向桶或零贡献影响。相同时间按文件顺序、原始记录顺序处理。不写时的细则与普通分析相同（见[文件的时间如何接续](continuous-files.md#file-merge)），说明写入运行清单的`warnings`。|
+|`sources[].file_merge: strict_validation`|先完整处理第一个文件，再处理下一个文件，保持每个文件内的记录顺序。后续文件可以并行求值并暂存。|
+|`sources[].file_merge: move_to_follow`|先把后一个文件整体挪到前一个后面（第一帧在前一个文件最后一帧之后1微秒，规则与普通分析相同），再按先后处理；每个文件挪了多少写入运行清单的`warnings`。|
 |`execution.process_count`|正整数，默认1；API或CLI显式参数优先于配置。1在当前进程执行；大于1时工作进程上限不超过文件数，不包含主进程。拒绝0、负数、小数、字符串、布尔值和配置中的null。|
 |`execution.memory_budget_bytes`|正整数，默认1073741824（1GiB）。按可用内存填写受管理空间的估算额度；包括工作缓冲及归并状态，不是整个进程树的物理内存上限。不足时报告资源错误。|
 |`execution.spool_quota_bytes`|正整数或null，默认null。正整数限制累计预约的暂存字节数，删除文件不返还额度；null不设额外配额，仍可能磁盘写满。|
 
-fast只接受表中三个 `execution` 字段。普通分析的 `backend`、`batch_rows` 等策略不适用于fast，显式填写会报错。改变进程数不会改变文件组织方式；BLF分卷交叠超过1秒、确属同一次记录时明确填写 `file_merge: time_order`。
+fast只接受表中三个 `execution` 字段。普通分析的 `backend`、`batch_rows` 等策略不适用于fast，显式填写会报错。改变进程数不会改变文件组织方式；BLF分卷交叠时默认按时间归并；交界处要首尾接上时填写 `file_merge: move_to_follow`，见[文件的时间如何接续](continuous-files.md#file-merge)。
 
 **方向桶。** 本页说的“方向桶”，是按一个方向信号的正负把报文分成两组，只累计其中一组，例如只累计电流为正的报文。它由计算项中的 `split_by_sign` 字段开启，写法见[逐报文计算的 split_by_sign](message-calculations.md#split-by-sign)。不填写 `split_by_sign` 时不按方向筛选，下文与方向有关的计数和状态都不会出现。
 
 “暂存”是把已经算出、尚未轮到累计的报文贡献写入本次专用临时文件，之后由主进程读取；它不复制原始日志。内存预算约束程序登记的缓冲和状态估算，Python解释器、第三方库等仍会占用额外内存，因此不能把256MiB预算理解为整个任务最多占256MiB。
 
-`concatenate` 的后续分卷预读空间不足时会暂停，轮到该文件后继续直接消费，可能降低速度。`time_order` 多文件任务需要先完成贡献暂存，配额不足会失败。实际写盘失败、损坏或缺失贡献块会使整个会话失败。各文件仍须满足其格式原有校验；拼接模式不能用来修复错误输入。
+按先后处理时，后续分卷预读空间不足会暂停，轮到该文件后继续直接消费，可能降低速度。按时间归并的多文件任务需要先完成贡献暂存，配额不足会失败。实际写盘失败、损坏或缺失贡献块会使整个会话失败。各文件仍须满足其格式原有校验；拼接模式不能用来修复错误输入。
 
 ```powershell
 python -m chronaxis fast validate session.yaml --process-count 4
@@ -129,9 +129,9 @@ python -m chronaxis fast run session-time-order.yaml --output result-time-order
 - `explain` 输出的 `worker_process_limit` 是计划的工作进程上限，不是实际启动数；单进程内联时为0。
 - 完成清单的 `inputs` 列出全部文件，`execution.worker_pids` 给出实际启动的工作进程。
 - 完成清单的 `execution.calculation_counts` 按计算项列出目标报文数、范围内有效数和方向桶入选数；Python 中读取 `manifest["execution"]["calculation_counts"]`。
-- 默认 CSV 按「计算项、结果、单位、状态、说明」五列读取；只有显式选择 `outputs.tables: csv` 或 `jsonl` 交换格式时，列名才是 `name/value/unit/status/reason`。
-- 状态“完整”表示所选记录都处理完成，不证明物理采集从未漏帧。
-- 信号的[无效码](signals.md#signal-dbc-invalid)与`invalid_values`、`invalid_raw_codes`、`valid_range`在这里同样生效：任一输入无效的报文不累计，结果显示“部分有效”，说明列为“已排除无效帧”，帧数见完成清单的`warnings`；全部报文都无效时结果为空、状态“无法确定”。
+- 默认 CSV 按`Calculation`（计算项）、`Result`（结果）、`Unit`（单位）、`Status`（状态）、`Note`（说明）五列读取；只有显式选择 `outputs.tables: csv` 或 `jsonl` 交换格式时，列名才是 `name/value/unit/status/reason`。
+- 状态`complete`（完整）表示所选记录都处理完成，不证明物理采集从未漏帧。
+- 信号的[无效码](signals.md#signal-dbc-invalid)与`invalid_values`、`invalid_raw_codes`、`valid_range`在这里同样生效：任一输入无效的报文不累计，结果显示`partial`，说明列为`invalid frames excluded; see warnings in the run manifest for the count`（已排除无效帧），帧数见完成清单的`warnings`；全部报文都无效时结果为空、状态`indeterminate`（无法确定）。
 
 |某项计算在整个会话中的情况|结果含义|
 |---|---|
@@ -155,7 +155,7 @@ process_count: 4               # 最多4个独立任务并行；两个输入最�
 
 下载[batch-analysis.yaml](examples/fast/batch-analysis.yaml)作为子模板。它与单独运行的分析使用相同公式，但显式设置 `execution.process_count: 1`；外层批量已并行运行各文件，不在子任务中再次建池。批量CLI可用 `--process-count` 覆盖根级数量。
 
-本例按自然序分别处理 run2.asc 和 run10.asc。前者有两条报文，得到 800 J；后者有一条，得到 400 J。终端返回 report_path，并在 jobs 中按报告顺序列出每个文件（input_identity）的状态、结果清单和 results 数值，不必再逐个打开结果表。传入 `--total` 时，终端和批量报告的 totals 中 energy 为 **1200.0 J**，status 为 complete。只处理 BLF 时可以把 inputs 改为 `data/*.blf` 并选择相应模板。本例中不把 BLF 副本再计入同一总量。
+本例按自然序分别处理 run2.asc 和 run10.asc。前者有两条报文，得到 800 J；后者有一条，得到 400 J。终端打印批量报告路径，并按报告顺序列出每个文件（input）的状态、结果数值和结果清单，不必再逐个打开结果表（加`--format json`时为 report_path 与 jobs）。传入 `--total` 时，终端的 totals 一行与批量报告的 totals 中 energy 为 **1200.0 J**，status 为 complete。只处理 BLF 时可以把 inputs 改为 `data/*.blf` 并选择相应模板。本例中不把 BLF 副本再计入同一总量。
 
 单项总量要求该计算项在全部预期文件有有效结果。某个文件没有对应目标帧时，该项为 null；有有效目标帧但没有进入所请求的方向桶时，零可以参加求和。同一文件若发生公式错误（如除零）会失败。fast 在筛选目标帧后先求值，再按原 DBC 解码值分正/负方向。请先核实电流符号；正负不自动解释为充电或放电。普通多文件 paths 描述连续来源；要为每个文件新建累计状态，请使用批量模板。
 
@@ -169,7 +169,7 @@ process_count: 4               # 最多4个独立任务并行；两个输入最�
 |DBC 枚举标签、复用或容器报文、沿用另一个 ID 的信号，或事件窗口|按通用入口支持范围配置，或调整输入格式。fast 在打开日志前指出不支持的绑定。|
 |受管理资源额度或完整贡献明细|fast流式读取，支持上述内存/暂存额度；完整贡献明细使用通用分析。两者的受管理预算均不等于整个进程树RSS硬上限。|
 |缺观测或坏数据|没有目标帧时得到 null。相关报文解码或数值计算失败会使该文件失败；批量默认继续处理其他独立文件，各文件状态见批量报告的 jobs。|
-|DBC 没有给某个信号单位|fast 只接受单位可核实的信号，会报“<信号> 未验证单位或换算”，提示中写明哪条 DBC 信号缺单位。方向、模式等无量纲信号在 signals 中写 `unit: '1'` 和 `conversion: {input_unit: '1'}`，见[单位换算](signals.md#signal-conversion)。可先用 [inspect](cli.md#查看输入概览) 查看哪些信号“无单位”。|
+|DBC 没有给某个信号单位|fast 只接受单位可核实的信号，会报`<信号>: unit or conversion not verified`（未验证单位或换算），提示中写明哪条 DBC 信号缺单位。方向、模式等无量纲信号在 signals 中写 `unit: '1'` 和 `conversion: {input_unit: '1'}`，见[单位换算](signals.md#signal-conversion)。可先用 [inspect](cli.md#查看输入概览) 查看哪些信号显示`no unit`（无单位）。|
 
 ## 用 Python 调用
 

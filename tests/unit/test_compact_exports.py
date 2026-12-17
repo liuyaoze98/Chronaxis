@@ -46,7 +46,7 @@ class CompactExportTests(TestCase):
         """普通、未知、同刻FD仍原样写出，不构造逐帧JSON。"""
         rows=[raw(1,0),raw(1,1,identifier=0x777),raw(3,2,data=bytes(range(12)),is_fd=True)]
         with patch('chronaxis.results.frame_exports.frame_to_dict',side_effect=AssertionError('未请求帧副本')):
-            out=export_can_frames(rows,FrameExportSpec(),Interval(0,10),self.root/'asc',self.budget,source='bus',device_label='home',compact=True)
+            out=export_can_frames(rows,FrameExportSpec(split=False, name='frames'),Interval(0,10),self.root/'asc',self.budget,source='bus',device_label='home',compact=True)
         self.assertEqual(set(out.output_dir.iterdir()),{published_file(out,'frames.asc'),out.manifest_path})
         with ASCRead(ASCSpec(published_file(out,'frames.asc')),self.budget) as read:
             actual=list(read)
@@ -59,7 +59,7 @@ class CompactExportTests(TestCase):
         """使用已确认采集日期写真实BLF，数值/数据可回读但不计算对照误差。"""
         import can
         rows=[raw(0,0),raw(100000000,1,data=b'\x03\x04')]
-        spec=FrameExportSpec('blf',0,'relative','2026-10-24',480)
+        spec=FrameExportSpec('blf',0,'relative','2026-10-24',480, split=False, name='frames')
         with patch('chronaxis.results.frame_exports.Fraction',side_effect=AssertionError('未请求误差对照')),patch('chronaxis.results.frame_exports.frame_to_dict',side_effect=AssertionError('未请求帧副本')):
             out=export_can_frames(rows,spec,Interval(0,200000000),self.root/'blf',self.budget,source='bus',device_label='home',compact=True)
         with can.BLFReader(published_file(out,'frames.blf')) as reader: actual=list(reader)

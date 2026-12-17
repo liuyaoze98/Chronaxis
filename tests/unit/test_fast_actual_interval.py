@@ -62,7 +62,7 @@ class FastActualIntervalTests(unittest.TestCase):
         row, warnings = self.fast(self.config('actual'), 'actual')
         self.assertAlmostEqual(row['value'], 8.0)
         self.assertEqual((row['status'], row['reason']), ('partial', 'data_gaps'))
-        self.assertIn('energy：1处帧间隔超过有效期0.3秒，超出部分共0.4秒未计入', warnings)
+        self.assertIn('energy: 1 gaps between frames were longer than the expire time of 0.3 s; in total 0.4 s were not counted', warnings)
         normal = dict(self.config('actual'))
         del normal['message_calculations']
         normal['calculations'] = [dict(name='energy', operation='integral', expr='power', unit='J')]
@@ -82,11 +82,11 @@ class FastActualIntervalTests(unittest.TestCase):
             with self.subTest(expr=expr), self.assertRaises(PlanValidationError):
                 AnalysisPlan.from_dict(self.config('actual', expr=expr))
         report = AnalysisRunner().validate(AnalysisPlan.from_dict(self.config('actual')))
-        self.assertTrue(any('actual只用于fast' in item for item in report.errors))
+        self.assertTrue(any('actual only works with fast' in item for item in report.errors))
         # DBC没有报文周期、信号也没写有效期时，fast拒绝actual，不设上限地跨过间隙。
         (self.root / 'p.dbc').write_text(chr(10).join(line for line in DBC.split(chr(10)) if 'GenMsgCycleTime' not in line),
                                          encoding='utf-8')
-        with self.assertRaisesRegex(Exception, '需要有效期'):
+        with self.assertRaisesRegex(Exception, 'needs an expire time'):
             self.fast(self.config('actual'), 'no_cycle')
 
 

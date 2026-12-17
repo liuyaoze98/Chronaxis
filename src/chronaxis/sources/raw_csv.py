@@ -25,7 +25,7 @@ import re
 import numpy as np
 
 from ..legacy.records import LegacyRawFrame
-from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner, _close_file_handle
 from ..results.errors import BudgetExceededError
 from ..timebase.conversion import convert_time, checked_add_ns, parse_datetime_ns, require_int64_ns
 from .raw_can import RawCANRecord, CANTextError
@@ -56,19 +56,19 @@ class CSVTimeSpec:
         """
         # 每种写法只采用一种含义；不依文字长度猜秒/毫秒，也不默认跨午夜。
         if self.format not in ('numeric','clock','clock-ms-us-v1','iso8601') or self.unit not in ('s','ms','us','ns'):
-            raise ValueError('CSV时间格式或单位不支持')
+            raise ValueError('Unsupported CSV time format or unit')
         # 日内和ISO文字已有单位，不能再额外乘一次numeric单位。
         if self.format != 'numeric' and self.unit != 's':
-            raise ValueError('非数值时间不能额外声明数值单位')
+            raise ValueError('Non-numeric times cannot have a numeric unit')
         # 偏移必须能进入纳秒时间轴；只有无时区ISO文字可补显式时区。
         require_int64_ns(self.offset_ns)
         zone = self.timezone_offset_minutes
         if zone is not None and (self.format != 'iso8601' or type(zone) is not int or not -1439 <= zone <= 1439):
-            raise ValueError('只有ISO时间可声明整数分钟时区偏移')
+            raise ValueError('Only ISO times can have a time zone offset in whole minutes')
         # 午夜只适用于日内时钟；阈值为严格正值且小于一天，避免把任意乱序当作换日。
         drop = self.rollover_min_drop_ns
         if drop is not None and (self.format not in ('clock','clock-ms-us-v1') or type(drop) is not int or not 0 < drop < DAY_NS):
-            raise ValueError('跨午夜阈值需日内时间格式的0到一天之间整数纳秒')
+            raise ValueError('The midnight threshold needs a time-of-day format and integer nanoseconds between 0 and one day')
 
 
 @dataclass(frozen=True)
@@ -87,18 +87,18 @@ class CANCSVSpec:
         """核静态来源契约。参数: 无。返回: None。异常: 声明类型或不支持选项。
         """
         if not isinstance(self.path,Path) or type(self.layout) is not CANCSVLayout or type(self.time) is not CSVTimeSpec:
-            raise TypeError('CANCSVSpec需要Path、CANCSVLayout及CSVTimeSpec')
+            raise TypeError('CANCSVSpec needs a Path, a CANCSVLayout and a CSVTimeSpec')
         # 逐物理行字节定位要求LF可单字节分隔，其他编码不能假报准确行号。
         if codecs.lookup(self.layout.encoding).name not in ('utf-8','utf-8-sig','ascii','gbk','cp1252','iso8859-1'):
-            raise ValueError('原始CAN CSV当前不支持该逐行编码')
+            raise ValueError('Raw CAN CSV does not support this line encoding')
         # 进制与通道起点由配置决定，bool不能借Python的整数继承关系混入。
         if not (type(self.id_base) is str and self.id_base == 'auto'
                 or type(self.id_base) is int and self.id_base in (10,16)):
-            raise ValueError('CSV ID进制需要auto、10或16')
+            raise ValueError('The CSV ID base must be auto, 10 or 16')
         if type(self.length_base) is not int or self.length_base not in (10,16):
-            raise ValueError('CSV长度进制需要10或16')
+            raise ValueError('The CSV length base must be 10 or 16')
         if type(self.channel_origin) is not int or self.channel_origin not in (0,1) or self.payload_style not in ('spaced','contiguous'):
-            raise ValueError('CSV通道起点或载荷布局错误')
+            raise ValueError('Wrong CSV channel origin or payload layout')
 
 
 def _uint(value, base, maximum, label):
@@ -118,13 +118,13 @@ def _uint(value, base, maximum, label):
         text = value[2:] if base == 16 and value[:2].lower() == '0x' else value
         pattern = r'[0-9a-fA-F]+' if base == 16 else r'[01]+' if base == 2 else r'[0-9]+'
         if not re.fullmatch(pattern,text):
-            raise ValueError(label+'字符或进制无效')
+            raise ValueError(label+' has an invalid character or number base')
         result = int(text,base)
     else:
-        raise ValueError(label+'需要文字或整数')
+        raise ValueError(label+' must be text or an integer')
     # 不按ID大小改变标准/扩展标志，也不截断超出字段范围的数值。
     if not 0 <= result <= maximum:
-        raise ValueError(label+'越界')
+        raise ValueError(label+' is out of range')
     return result
 
 
@@ -134,12 +134,12 @@ def _payload(text, style):
     # 连续格式必须完整匹配偶数字符数，不能把缺半字节的文字补成一个字节。
     if style == 'contiguous':
         if len(text) > 128 or not re.fullmatch(r'(?:[0-9a-fA-F]{2})*',text):
-            raise ValueError('连续载荷需不超过64字节的偶数位十六进制')
+            raise ValueError('A joined payload must be an even number of hex digits, at most 64 bytes')
         return bytes.fromhex(text)
     # 每字节允许一或两位hex，内部空白分隔；不吞0x前缀、控制字段或额外坏字节。
     parts = text.split()
     if len(parts) > 64 or any(not re.fullmatch(r'[0-9a-fA-F]{1,2}',value) for value in parts):
-        raise ValueError('分隔载荷需不超过64个十六进制字节')
+        raise ValueError('A separated payload must be at most 64 hex bytes')
     return bytes(int(value,16) for value in parts)
 
 
@@ -150,7 +150,7 @@ class CSVClock:
         """只建立状态。参数: spec为CSVTimeSpec。返回: 时钟。异常: 类型错误。
         """
         if type(spec) is not CSVTimeSpec:
-            raise TypeError('CSVClock需要CSVTimeSpec')
+            raise TypeError('CSVClock needs a CSVTimeSpec')
         self.spec, self._last_ns, self._last_clock_ns, self._day_offset = spec, None, None, 0
 
     def parse(self, value):
@@ -158,7 +158,7 @@ class CSVClock:
         """
         # 失败前只修改局部候选状态，错误时间不能污染下一次显式调用。
         if type(value) not in (str,int) or type(value) is str and len(value) > MAX_CSV_RECORD_BYTES:
-            raise ValueError('CSV时间需要有限文字或整数')
+            raise ValueError('A CSV time must be finite text or an integer')
         day_offset,last_clock = self._day_offset,self._last_clock_ns
         if self.spec.format == 'numeric':
             result = convert_time(value,self.spec.unit)
@@ -172,17 +172,17 @@ class CSVClock:
         else:
             # 两种日内格式各自严格匹配；不能根据一行文字临时切换时间含义。
             if type(value) is not str:
-                raise ValueError('日内时间需要明确时分秒文字')
+                raise ValueError('A time of day must be text with hours, minutes and seconds')
             grouped = self.spec.format == 'clock-ms-us-v1'
             pattern = (r'([0-9]{2}):([0-9]{2}):([0-9]{2})\.([0-9]{1,3})\.([0-9]{1,3})'
                        if grouped else r'(\d{2}):(\d{2}):(\d{2})(\.\d+)?')
             match = re.fullmatch(pattern,value)
             if match is None:
-                expected = 'HH:MM:SS.毫秒.微秒，各末段为0到999' if grouped else 'HH:MM:SS[.小数]；多段小数需显式clock-ms-us-v1'
-                raise ValueError('日内时间需'+expected)
+                expected = 'HH:MM:SS.ms.us, with the last two parts from 0 to 999' if grouped else 'HH:MM:SS[.fraction]; several fraction parts need clock-ms-us-v1'
+                raise ValueError('A time of day must be '+expected)
             hour,minute,second = (int(match[index]) for index in (1,2,3))
             if hour > 23 or minute > 59 or second > 59:
-                raise ValueError('日内时分秒越界')
+                raise ValueError('Hours, minutes or seconds of the time of day are out of range')
             if grouped:
                 # 两段是各自的整数单位，不按字符拼接小数；微秒规则不引入float舍入。
                 clock_ns = (hour*3600+minute*60+second)*10**9 + int(match[4])*10**6 + int(match[5])*1000
@@ -198,14 +198,14 @@ class CSVClock:
             if self._last_clock_ns is not None and clock_ns < self._last_clock_ns:
                 drop = self.spec.rollover_min_drop_ns
                 if drop is None or self._last_clock_ns-clock_ns < drop:
-                    raise ValueError('CSV日内时间回退，未满足明确跨午夜规则')
+                    raise ValueError('The CSV time of day goes backwards without meeting the midnight rule')
                 day_offset = checked_add_ns(day_offset,DAY_NS)
             ns = checked_add_ns(day_offset,clock_ns)
             last_clock = clock_ns
         ns = checked_add_ns(ns,self.spec.offset_ns)
         # 排序在公开纳秒时间轴核对；更细的文本精度由quantized和raw_time明确保留。
         if self._last_ns is not None and ns < self._last_ns:
-            raise ValueError('CSV来源时间回退')
+            raise ValueError('Time goes backwards in the CSV source')
         self._last_ns,self._day_offset,self._last_clock_ns = ns,day_offset,last_clock
         return ns,quantized
 
@@ -219,50 +219,50 @@ def _csv_frame(values, spec, time_ns, flag_resolver=None):
     # 布局已校验身份枚举；ID范围按显式标准/扩展标志决定，通道转为0基。
     fd,extended,frame_type = values.get('is_fd'),values.get('is_extended'),values['frame_kind']
     identifier = _uint(values['frame_id'],spec.id_base,0x1fffffff,'CSV ID')
-    channel = _uint(values['channel'],10,65536,'CSV通道') - spec.channel_origin
+    channel = _uint(values['channel'],10,65536,'CSV channel') - spec.channel_origin
     if channel < 0:
-        raise ValueError('CSV通道低于明确起点')
+        raise ValueError('The CSV channel is below the channel origin')
     if fd is None or extended is None:
         if flag_resolver is None:
-            raise ValueError('CSV缺少is_extended或is_fd；请补列映射，或通过带DBC的分析入口自动识别')
+            raise ValueError('The CSV has no is_extended or is_fd; add them to the column mapping, or use an analysis with a DBC to detect them')
         extended, fd = flag_resolver(channel, identifier, extended, fd)
     if type(extended) is not bool or type(fd) is not bool or not extended and identifier > 0x7ff:
-        raise ValueError('CSV报文ID与标准/扩展帧声明不符')
+        raise ValueError('The CSV frame ID does not match the standard/extended setting')
     # DLC编码和载荷字节数分别解析，CAN FD的编码9对应12字节，不能混用。
     # 经典数据帧的DLC 9–15按CAN标准表示8字节（BUG-ASC-002），与ASC、BLF读取同一帧一致；
     # 经典远程帧和错误帧的编码上限仍为8。
     data = _payload(values['data'],spec.payload_style)
-    code = (_uint(values['dlc_code'],spec.length_base,15 if fd or frame_type == 'data' else 8,'CSV DLC编码')
+    code = (_uint(values['dlc_code'],spec.length_base,15 if fd or frame_type == 'data' else 8,'CSV DLC code')
             if 'dlc_code' in values else None)
-    length = (_uint(values['payload_length'],spec.length_base,64 if fd else 8,'CSV载荷长度')
+    length = (_uint(values['payload_length'],spec.length_base,64 if fd else 8,'CSV payload length')
               if 'payload_length' in values else len(data))
     if len(data) != length:
-        raise ValueError('CSV声明载荷长度与实际字节数不一致')
+        raise ValueError('The CSV payload length does not match the real number of bytes')
     if frame_type == 'remote':
         # 远程请求的DLC可非零，实际载荷必须为空；FD协议没有远程帧。
         if fd or data or code is None:
-            raise ValueError('远程帧需经典CAN、空载荷和明确DLC编码')
+            raise ValueError('A remote frame must be classic CAN with no payload and a DLC code')
         dlc = code
     elif frame_type == 'error':
         # 当前错误帧格式不接受数据载荷；不伪造普通数据帧或用它参与DBC解码。
         if data or code not in (None,0):
-            raise ValueError('当前CSV错误帧需空载荷/零长度')
+            raise ValueError('A CSV error frame must have no payload and length 0')
         code,dlc = None,0
     else:
         # 数据帧必须同时满足实际载荷长度和协议DLC；缺编码时才由长度导出。
         # 经典帧编码9–15对应8字节；记录的DLC保留原编码（0–8时等于字节数），CAN FD记录实际字节数。
         expected = None if code is None else FD_LENGTHS[code] if fd else min(code, 8)
         if code is not None and expected != length:
-            raise ValueError('CSV DLC编码与载荷长度不一致')
+            raise ValueError('The CSV DLC code does not match the payload length')
         if fd and length not in FD_LENGTHS:
-            raise ValueError('CAN FD字节数不能对应合法DLC编码')
+            raise ValueError('The CAN FD byte count has no valid DLC code')
         if code is None:
             code = FD_LENGTHS.index(length) if fd else length
         dlc = length if fd else code
     brs,esi = values.get('bitrate_switch',False),values.get('error_state_indicator',False)
     # FD专用标志不能套在经典帧上；float秒仅为既有原帧模型的兼容表示。
     if not fd and (brs or esi):
-        raise ValueError('经典CAN不能携带FD BRS/ESI标志')
+        raise ValueError('Classic CAN cannot have the FD BRS/ESI flags')
     return LegacyRawFrame(timestamp=time_ns/10**9,arbitration_id=identifier,is_extended_id=extended,
                           is_remote_frame=frame_type=='remote',is_error_frame=frame_type=='error',channel=channel,
                           dlc=dlc,data=data,is_fd=fd,is_rx=values.get('is_rx'),bitrate_switch=brs,
@@ -297,7 +297,7 @@ class _CSVLines:
         owner.line_number += 1
         owner._record_bytes += len(raw)
         if owner._record_bytes > MAX_CSV_RECORD_BYTES:
-            raise CANTextError(owner.spec.path,owner._record_start,'CSV记录超过65536字节')
+            raise CANTextError(owner.spec.path,owner._record_start,'A CSV record is longer than 65536 bytes')
         encoding = owner._encoding
         # BOM只在文件第一行解释；后续单元格开头相同字节应保留为实际内容。
         if encoding == 'utf-8-sig' and owner.line_number != 1:
@@ -305,7 +305,7 @@ class _CSVLines:
         try:
             return raw.decode(encoding,errors='strict')
         except UnicodeError as error:
-            raise CANTextError(owner.spec.path,owner.line_number,'CSV编码错误') from error
+            raise CANTextError(owner.spec.path,owner.line_number,'CSV encoding error') from error
 
 
 class CANCSVRead:
@@ -327,28 +327,28 @@ class CANCSVRead:
         返回: reader，不预读数据。异常: 类型/预算/I/O原错；清理失败保raw_csv_cleanup_owner。
         """
         if type(retain_original) is not bool or type(retain_source_time) is not bool:
-            raise TypeError('原文/导出时间选择需要bool')
+            raise TypeError('The original/export time choice must be bool')
         self._retain_original=retain_original
         self._retain_source_time=retain_source_time
         if flag_resolver is not None and not callable(flag_resolver):
-            raise TypeError('flag_resolver需要可调用对象')
+            raise TypeError('flag_resolver must be callable')
         self._flag_resolver = flag_resolver
         for values in (selected_ids, emit_frame_ids):
             if values is not None and (type(values) is not tuple or len(values)>4096
                     or any(type(value) is not int or not 0 <= value <= 0x1fffffff for value in values)):
-                raise ValueError('CSV按需ID需要有限合法整数tuple')
+                raise ValueError('The needed CSV IDs must be a finite tuple of valid integers')
         if selected_ids is not None and emit_frame_ids is not None:
-            raise ValueError('CSV按ID跳行与只交出指定ID不能同时使用')
+            raise ValueError('Skipping CSV rows by ID and giving out only some IDs cannot be used together')
         if channel is not None and (type(channel) is not int or channel < 0):
-            raise ValueError('CSV交出通道需要非负整数')
+            raise ValueError('The CSV output channel must be a non-negative integer')
         if type(block_bytes) is not int or block_bytes < 1:
-            raise ValueError('CSV整批解析的块大小需要正整数')
+            raise ValueError('The CSV block size must be a positive integer')
         self._selected_ids = None
         # 构造错误在取得文件和预算之前拒绝，不向外暴露半初始化来源。
         if type(spec) is not CANCSVSpec or not isinstance(budget,ResourceBudget):
-            raise TypeError('CANCSVRead需要CANCSVSpec和ResourceBudget')
+            raise TypeError('CANCSVRead needs a CANCSVSpec and a ResourceBudget')
         if check_cancel is not None and not callable(check_cancel):
-            raise TypeError('CSV取消检查需要可调用对象')
+            raise TypeError('The CSV cancel check must be callable')
         # 先登记全部资源归属和进度，构造任意后续步骤失败都可由同一close回收。
         self.spec,self._budget,self._check_cancel = spec,budget,check_cancel
         self._encoding = codecs.lookup(spec.layout.encoding).name
@@ -375,7 +375,7 @@ class CANCSVRead:
             self._reader = csv.reader(_CSVLines(self),delimiter=spec.layout.delimiter,strict=True)
             self._clock = CSVClock(spec.time)
         except BaseException as error:
-            _cleanup_owner(self,error,'raw_csv_cleanup_owner','原始CSV读取')
+            _cleanup_owner(self,error,'raw_csv_cleanup_owner','raw CSV reading')
             raise
 
     @property
@@ -398,10 +398,10 @@ class CANCSVRead:
             row = next(self._reader)
         except csv.Error as error:
             # 保留CSV库的具体原因，同时提供文件与记录开始的物理行。
-            raise CANTextError(self.spec.path,self._record_start,'CSV语法错误: '+str(error)) from error
+            raise CANTextError(self.spec.path,self._record_start,'CSV syntax error: '+str(error)) from error
         # 即便总字节有限，也限制空列造成的列表和字符串对象数量。
         if len(row) > MAX_COLUMNS:
-            raise CANTextError(self.spec.path,self._record_start,'CSV列数超过4096')
+            raise CANTextError(self.spec.path,self._record_start,'The CSV has more than 4096 columns')
         return row
 
     def _initialize(self):
@@ -412,13 +412,13 @@ class CANCSVRead:
             try:
                 self._next_row()
             except StopIteration as error:
-                raise CANTextError(self.spec.path,self.line_number+1,'CSV声明跳过记录数超过实际输入') from error
+                raise CANTextError(self.spec.path,self.line_number+1,'The CSV skips more records than the input has') from error
         # 只有声明表头才消费这一条；绑定后所有数据行复用相同列位置。
         if self.spec.layout.has_header:
             try:
                 header = self._next_row()
             except StopIteration as error:
-                raise CANTextError(self.spec.path,self.line_number+1,'CSV缺少已声明的表头') from error
+                raise CANTextError(self.spec.path,self.line_number+1,'The CSV is missing a declared header') from error
         else:
             header = None
         try:
@@ -581,19 +581,19 @@ class CANCSVRead:
         raw = block.raw[int(block.start[row]):int(block.newline[row])+1]
         self.line_number,self._record_start,self._record_bytes,self.count = line,line,len(raw),base_count+row
         if len(raw) > MAX_CSV_RECORD_BYTES:
-            raise CANTextError(self.spec.path,line,'CSV记录超过65536字节')
+            raise CANTextError(self.spec.path,line,'A CSV record is longer than 65536 bytes')
         # BOM只在文件第一行解释，与逐行解析相同。
         encoding = 'utf-8' if self._encoding == 'utf-8-sig' and line != 1 else self._encoding
         try:
             text = raw.decode(encoding,errors='strict')
         except UnicodeError as error:
-            raise CANTextError(self.spec.path,line,'CSV编码错误') from error
+            raise CANTextError(self.spec.path,line,'CSV encoding error') from error
         try:
             cells = next(csv.reader([text],delimiter=self.spec.layout.delimiter,strict=True))
         except csv.Error as error:
-            raise CANTextError(self.spec.path,line,'CSV语法错误: '+str(error)) from error
+            raise CANTextError(self.spec.path,line,'CSV syntax error: '+str(error)) from error
         if len(cells) > MAX_COLUMNS:
-            raise CANTextError(self.spec.path,line,'CSV列数超过4096')
+            raise CANTextError(self.spec.path,line,'The CSV has more than 4096 columns')
         return self._row_record(cells)
 
     def _fast_records(self, block: CSVBlock, rows: np.ndarray, times: np.ndarray, extended: np.ndarray, base_line: int, base_count: int):
@@ -714,7 +714,7 @@ class CANCSVRead:
                 self._initialize()
                 self._prepare_batch()
             if self._plan is None:
-                raise CSVBatchUnavailable('CSV来源不适合整批解析或内存预算不够')
+                raise CSVBatchUnavailable('The CSV source cannot be read in blocks, or the memory budget is not enough')
             plan = self._plan
             while True:
                 if self._check_cancel is not None:
@@ -722,7 +722,7 @@ class CANCSVRead:
                 raw,_ = self._read_block()
                 if raw is None:
                     if self._plan is None:
-                        raise CSVBatchUnavailable('CSV有一行超过单条记录的字节上限')
+                        raise CSVBatchUnavailable('A CSV line is longer than the byte limit of one record')
                     break
                 waiting.append(scan_csv_block(plan,raw) if pool is None else pool.submit(scan_csv_block,plan,raw))
                 if len(waiting) >= ahead:
@@ -733,7 +733,7 @@ class CANCSVRead:
         except GeneratorExit:
             raise
         except BaseException as error:
-            _cleanup_owner(self,error,'raw_csv_cleanup_owner','原始CSV读取')
+            _cleanup_owner(self,error,'raw_csv_cleanup_owner','raw CSV reading')
             raise
         finally:
             # 提前结束时还没取结果的块不再需要；已经在跑的让它跑完，结果丢弃。
@@ -746,7 +746,7 @@ class CANCSVRead:
         异常: CSVBatchUnavailable为块里有双引号；其余同_block_pieces。"""
         block = item if type(item) is CSVBlock else item.result()
         if block.has_quote:
-            raise CSVBatchUnavailable('CSV里有双引号，单元格可能跨行')
+            raise CSVBatchUnavailable('The CSV has double quotes, so a cell may span lines')
         return block,list(self._block_pieces(block))
 
     def _next_batch(self):
@@ -797,7 +797,7 @@ class CANCSVRead:
             raise
         except BaseException as error:
             # 保留原错，关闭持续失败时把真实reader附回异常，供调用方重试清理。
-            _cleanup_owner(self,error,'raw_csv_cleanup_owner','原始CSV读取')
+            _cleanup_owner(self,error,'raw_csv_cleanup_owner','raw CSV reading')
             raise
 
     def close(self):
@@ -807,7 +807,7 @@ class CANCSVRead:
         if self._closed:
             return
         if self._file is not None:
-            self._file.close()
+            _close_file_handle(self._file)
             self._file = None
         # 文件已关闭才释放解析状态与本对象实际持有的预算，不能释放其他来源费用。
         self._reader,self._bound,self._clock = None,None,None
@@ -834,5 +834,5 @@ class CANCSVRead:
         if error is None:
             self.close()
         else:
-            _cleanup_owner(self,error,'raw_csv_cleanup_owner','原始CSV读取')
+            _cleanup_owner(self,error,'raw_csv_cleanup_owner','raw CSV reading')
         return False

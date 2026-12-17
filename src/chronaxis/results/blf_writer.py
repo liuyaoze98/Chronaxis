@@ -4,7 +4,7 @@
 第三方stop至多调用一次，关闭重试仅处理尚未关闭的文件，不重复压缩或重写完成头。
 """
 from pathlib import Path
-from .budget import _cleanup_owner
+from .budget import _cleanup_owner, _close_file_handle
 
 
 class BLFWrite:
@@ -20,13 +20,13 @@ class BLFWrite:
         self._file=self._writer=None
         self._closed=self._stop_attempted=self._stop_succeeded=False
         try:
-            if self.path.suffix.lower()!='.blf':raise ValueError('BLF写入需要.blf路径')
+            if self.path.suffix.lower()!='.blf':raise ValueError('BLF writing needs a .blf path')
             from ..can_dependencies import import_can_dependency
             can=import_can_dependency('can')
             self._file=self.path.open('xb')
             self._writer=can.BLFWriter(self._file)
         except BaseException as error:
-            _cleanup_owner(self,error,'blf_write_cleanup_owner','BLF写入器构造')
+            _cleanup_owner(self,error,'blf_write_cleanup_owner','BLF writer setup')
             raise
 
     @property
@@ -43,7 +43,7 @@ class BLFWrite:
         参数: message为当前can.Message。返回: None。异常: 原写入错误或已结束时RuntimeError。
         不重试写入，避免重复添加帧。
         """
-        if self._closed or self._stop_attempted:raise RuntimeError('BLF写入器已结束')
+        if self._closed or self._stop_attempted:raise RuntimeError('The BLF writer has finished')
         self._writer.on_message_received(message)
 
     def finish(self):
@@ -53,9 +53,9 @@ class BLFWrite:
         异常: 原收尾错误；已经失败的最终写入不能重试，返回RuntimeError。
         """
         if self._closed and self._stop_succeeded:return
-        if self._stop_attempted:raise RuntimeError('BLF最终写入已经尝试，失败不能重试')
+        if self._stop_attempted:raise RuntimeError('The final BLF write was already tried; a failure cannot be retried')
         self.close()
-        if not self._stop_succeeded:raise RuntimeError('BLF最终写入未完成')
+        if not self._stop_succeeded:raise RuntimeError('The final BLF write did not finish')
 
     def close(self):
         """关闭同一实际文件，第三方stop最多一次。
@@ -73,10 +73,10 @@ class BLFWrite:
             except BaseException as error:
                 primary=error
         try:
-            if self._file is not None and not self._file.closed:self._file.close()
+            if self._file is not None and not self._file.closed:_close_file_handle(self._file)
         except BaseException as error:
             if primary is None:primary=error
-            else:primary.add_note('BLF实际文件关闭附加失败: '+type(error).__name__)
+            else:primary.add_note('Closing the BLF file also failed: '+type(error).__name__)
         if self._file is None or self._file.closed:
             self._file=self._writer=None
             self._closed=True

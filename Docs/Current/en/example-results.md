@@ -6,13 +6,13 @@
 
 This page covers 76 runnable YAML configurations (including two batch plans) and two JSON configurations. Two teaching base files and one shared-definitions file are not standalone tasks and are listed separately at the end.
 
-Run commands from the shared `examples` directory; output directories can be reused with timestamped filenames. Ordinary examples use readable Chinese CSV by default: exact seconds, metrics joined by interval, and individual statuses/explanations. Explicit CSV/JSONL exchange formats and frame/signal exports retain their own layouts. A blank is not zero.
+Run commands from the shared `examples` directory; output directories can be reused with timestamped filenames. Ordinary examples use readable CSV by default: exact seconds, metrics joined by interval, and individual statuses/notes. Explicit CSV/JSONL exchange formats and frame/signal exports retain their own layouts. A blank is not zero.
 
 Each `result-summary.json` extracts status, table counts, applicable analysis outcomes, and threshold-preset summaries from the actual run manifest. A full run also creates `run_manifest_<timestamp>.json`. Teaching snapshots use stable download names with the generated time suffix removed; new runs still create timestamped filenames. Teaching outputs omit random run IDs, absolute paths, and resource peaks. Small contribution, trace, or export files are retained only in examples that explicitly request them.
 
 
 
-The result tables below retain the software's actual Chinese headers and values. Key translations: `区间` = interval; `规则` = rule; `开始时间（s）` / `确认时间（s）` / `结束时间（s）` = start / confirmation / end in seconds; `统计开始（s）` = where the metric statistics start, in seconds; `窗口编号` / `窗口` / `父事件区间` = window number / window name / parent event intervals; `状态` = status; `说明` = explanation; `正常结束` = ended normally; `完整` = complete; `部分有效` = partial; `无法确定` = indeterminate; `超时结束` = ended by timeout; `数据中断` = data interruption; `观测结束，活动尚未确认结束` = observation ended before activity end was confirmed. A metric's `：状态` and `：说明` columns describe that metric alone. `—` displays an empty cell. See [Understanding results](results.md) for all status and quality meanings.
+The result tables below show the software's actual headers and values. `Event no.` numbers the event intervals of this output; `Start (s)`, `Confirmed (s)` and `End (s)` are the start, confirmation and end in seconds; `Statistics start (s)` is where the metric statistics start; `Window no.`, `Window` and `Event no.` in window tables are the window number, window name and parent event intervals. Interval statuses are `ended`, `timed out`, `data interrupted`, `still active when the data ended` and `instant`; metric statuses are `complete`, `partial` and `indeterminate`. A metric's `<name> status` and `<name> note` columns describe that metric alone. `—` displays an empty cell. See [Understanding results](results.md) for all status and quality meanings.
 
 <a id="按文件查找"></a>
 ## Find an example by filename
@@ -111,17 +111,17 @@ Why these results: Temperature reaches 80°C at 1 s, is confirmed after two cont
 
 [Run status and table list](../examples/results/activity-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/activity-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/activity-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | event_energy（J） | event_energy：状态 | event_energy：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | event_energy (J) | event_energy status | event_energy note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | hot | 1 | 3 | 6 | 正常结束 | — | 50.0 | 完整 | — | 1 |
+| 1 | hot | 1 | 3 | 6 | ended | — | 50.0 | complete | — | 1 |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/activity-yaml/窗口结果.csv) (1 rows)**
+**Window results: [Download full window_results.csv](../examples/results/activity-yaml/window_results.csv) (1 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 | context_energy（J） | context_energy：状态 | context_energy：说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note | context_energy (J) | context_energy status | context_energy note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | hot_context | 0 | 7 | 完整 | 1 | — | 70.0 | 完整 | — |
+| 1 | hot_context | 0 | 7 | complete | 1 | — | 70.0 | complete | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -139,11 +139,11 @@ Why these results: Power 2, 4, 8, and 10 W lasts 1, 2, 1, and 2 seconds: 2×1 + 
 
 [Run status and table list](../examples/results/analysis-imports-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/analysis-imports-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/analysis-imports-yaml/session_results.csv) (1 rows)**
 
-| double_energy（J） | double_energy：状态 | double_energy：说明 | energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| double_energy (J) | double_energy status | double_energy note | energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 76.0 | 完整 | — | 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 76.0 | complete | — | 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -161,11 +161,11 @@ Why these results: Power 2, 4, 8, and 10 W lasts 1, 2, 1, and 2 seconds: 2×1 + 
 
 [Run status and table list](../examples/results/analysis-json/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/analysis-json/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/analysis-json/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -183,11 +183,11 @@ Why these results: Power 2, 4, 8, and 10 W lasts 1, 2, 1, and 2 seconds: 2×1 + 
 
 [Run status and table list](../examples/results/analysis-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/analysis-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/analysis-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -210,11 +210,11 @@ Why these results: job_1 runs the main example and obtains 38 J, 6 W, and 38/6 W
 
 [Run status and table list](../examples/results/batch-extended-yaml/job_1/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/batch-extended-yaml/job_1/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/batch-extended-yaml/job_1/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -223,11 +223,11 @@ No event, window, request/response table was produced. Only requested, actually 
 
 [Run status and table list](../examples/results/batch-extended-yaml/job_2/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/batch-extended-yaml/job_2/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/batch-extended-yaml/job_2/session_results.csv) (1 rows)**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -250,11 +250,11 @@ Why these results: job_1 runs batch/energy.yaml independently and obtains 38 J, 
 
 [Run status and table list](../examples/results/batch-minimal-yaml/job_1/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/batch-minimal-yaml/job_1/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/batch-minimal-yaml/job_1/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -272,11 +272,11 @@ Why these results: Power is 10 W from 1 to 4 s and zero otherwise: 10 W × 3 s =
 
 [Run status and table list](../examples/results/calculation-minimal-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/calculation-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/calculation-minimal-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 30.0 | 完整 | — |
+| 30.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -294,19 +294,19 @@ Why these results: Power is 0 W at 0 s, 10 W at 1 s, and 0 W at 4 s; observation
 
 [Run status and table list](../examples/results/calculation-operations-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/calculation-operations-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/calculation-operations-yaml/session_results.csv) (1 rows)**
 
-| duration（s） | duration：状态 | duration：说明 | energy_Wh（Wh） | energy_Wh：状态 | energy_Wh：说明 | integral（J） | integral：状态 | integral：说明 | max_time（W） | max_time：状态 | max_time：说明 | min_time（W） | min_time：状态 | min_time：说明 | sample_maximum（W） | sample_maximum：状态 | sample_maximum：说明 | sample_mean（W） | sample_mean：状态 | sample_mean：说明 | sample_minimum（W） | sample_minimum：状态 | sample_minimum：说明 | time_weighted_mean（W） | time_weighted_mean：状态 | time_weighted_mean：说明 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 3.0 | 完整 | — | 0.008333333333333333 | 完整 | — | 30.0 | 完整 | — | 10.0 | 完整 | — | 0.0 | 完整 | — | 10.0 | 完整 | — | 3.3333333333333335 | 完整 | — | 0.0 | 完整 | — | 6.0 | 完整 | — |
-
-**Selection results: [Download full 选择结果.csv](../examples/results/calculation-operations-yaml/选择结果.csv) (3 rows)**
-
-| 计算项 | 统计范围 | 所属区间 | 时间（s） | 值 | 单位 | 数值状态 | 选择状态 | 说明 |
+| Calculation | Scope | Event no. | Time (s) | Value | Unit | Value status | Selection status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| select | 会话 | — | 0 | 0.0 | W | 有效 | 满足条件 | — |
-| select | 会话 | — | 1 | 10.0 | W | 有效 | 满足条件 | — |
-| select | 会话 | — | 4 | 0.0 | W | 有效 | 满足条件 | — |
+| select | session | — | 0 | 0.0 | W | valid | condition met | — |
+| select | session | — | 1 | 10.0 | W | valid | condition met | — |
+| select | session | — | 4 | 0.0 | W | valid | condition met | — |
+
+**Selection results: [Download full selection_results.csv](../examples/results/calculation-operations-yaml/selection_results.csv) (3 rows)**
+
+| duration (s) | duration status | duration note | energy_Wh (Wh) | energy_Wh status | energy_Wh note | integral (J) | integral status | integral note | max_time (W) | max_time status | max_time note | min_time (W) | min_time status | min_time note | sample_maximum (W) | sample_maximum status | sample_maximum note | sample_mean (W) | sample_mean status | sample_mean note | sample_minimum (W) | sample_minimum status | sample_minimum note | time_weighted_mean (W) | time_weighted_mean status | time_weighted_mean note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 3.0 | complete | — | 0.008333333333333333 | complete | — | 30.0 | complete | — | 10.0 | complete | — | 0.0 | complete | — | 10.0 | complete | — | 3.3333333333333335 | complete | — | 0.0 | complete | — | 6.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -324,11 +324,11 @@ Why these results: CAN voltage 3, 7, and 3 V lasts one second each; the independ
 
 [Run status and table list](../examples/results/can-joint-analysis-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/can-joint-analysis-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/can-joint-analysis-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 26.0 | 完整 | — |
+| 26.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -346,11 +346,11 @@ Why these results: State is 0x2 and current is exactly 10 A, satisfying >=10 A. 
 
 [Run status and table list](../examples/results/conditional-energy-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/conditional-energy-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/conditional-energy-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | energy_kwh（kWh） | energy_kwh：状态 | energy_kwh：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | energy_kwh (kWh) | energy_kwh status | energy_kwh note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | eligible | 61 | 122 | 正常结束 | — | 0.06777777777777777 | 完整 | — | 61 |
+| 1 | eligible | 61 | 122 | ended | — | 0.06777777777777777 | complete | — | 61 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -364,15 +364,15 @@ Purpose: Read multipart logs as one continuous session. Configuration: [Download
 chronaxis run continuous-parallel.yaml --output result-continuous-parallel-yaml
 ```
 
-Why: The session keeps state across files. Holding 2/4/8/10 W for 1/2/1/2 seconds gives 38 J. The time_order example also produces one activity from 0 to 6 seconds, confirmed at 1 second.
+Why: The session keeps state across files. Holding 2/4/8/10 W for 1/2/1/2 seconds gives 38 J. The merge_by_time example also produces one activity from 0 to 6 seconds, confirmed at 1 second.
 
 [Run status and table inventory](../examples/results/continuous-parallel-yaml/result-summary.json)：`completed`。
 
-**Session results: [Download full 会话结果.csv](../examples/results/continuous-parallel-yaml/会话结果.csv) (1 row)**
+**Session results: [Download full session_results.csv](../examples/results/continuous-parallel-yaml/session_results.csv) (1 row)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 This example requests session calculations only; it does not produce event, window, or sequence tables.
 
@@ -386,21 +386,21 @@ Purpose: Read multipart logs as one continuous session. Configuration: [Download
 chronaxis run continuous-time-order.yaml --output result-continuous-time-order-yaml
 ```
 
-Why: The session keeps state across files. Holding 2/4/8/10 W for 1/2/1/2 seconds gives 38 J. The time_order example also produces one activity from 0 to 6 seconds, confirmed at 1 second.
+Why: The session keeps state across files. Holding 2/4/8/10 W for 1/2/1/2 seconds gives 38 J. The merge_by_time example also produces one activity from 0 to 6 seconds, confirmed at 1 second.
 
 [Run status and table inventory](../examples/results/continuous-time-order-yaml/result-summary.json)：`completed`。
 
-**Event results: [Download full 事件结果.csv](../examples/results/continuous-time-order-yaml/事件结果.csv) (1 row)**
+**Event results: [Download full event_results.csv](../examples/results/continuous-time-order-yaml/event_results.csv) (1 row)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | active | 0 | 1 | 6 | 观测结束，活动尚未确认结束 | 数据缺失 |
+| 1 | active | 0 | 1 | 6 | still active when the data ended | missing |
 
-**Session results: [Download full 会话结果.csv](../examples/results/continuous-time-order-yaml/会话结果.csv) (1 row)**
+**Session results: [Download full session_results.csv](../examples/results/continuous-time-order-yaml/session_results.csv) (1 row)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 This example produces event and session tables. It does not request window or sequence tables.
 
@@ -435,17 +435,17 @@ Why these results: The voltage integral remains 3+7+3 = 13 V·s. The 250 ms sign
 
 The table has 12 rows; the first 8 are shown here. Download the file for every row.
 
-[Download exports/export-00000001/frames.asc](../examples/results/dual-grid-yaml/exports/export-00000001/frames.asc) (203 bytes).
+[Download exports/export-00000001/joint.asc](../examples/results/dual-grid-yaml/exports/export-00000001/joint.asc) (203 bytes).
 
 [Export manifest exports/export-00000001/manifest.json](../examples/results/dual-grid-yaml/exports/export-00000001/manifest.json): frames=5, generated=5, passthrough=0, skipped_grid_points=1.
 
-[Download exports.jsonl](../examples/results/dual-grid-yaml/exports.jsonl) (522 bytes).
+[Download exports.jsonl](../examples/results/dual-grid-yaml/exports.jsonl) (521 bytes).
 
-**Session results: [Download full 会话结果.csv](../examples/results/dual-grid-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/dual-grid-yaml/session_results.csv) (1 rows)**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -463,7 +463,7 @@ Why these results: The request is [0,12) s, but observation ends at 8 s with pow
 
 [Run status and table list](../examples/results/execution-comparison-json/result-summary.json): `completed`.
 
-**计算: [Download full calculations.csv](../examples/results/execution-comparison-json/calculations.csv) (4 rows)**
+**Calculations: [Download full calculations.csv](../examples/results/execution-comparison-json/calculations.csv) (4 rows)**
 
 | calculation_id | operation | scope | value | unit | status | reason | quality |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -472,14 +472,14 @@ Why these results: The request is [0,12) s, but observation ends at 8 s with pow
 | segment_energy | integral | segment | 24000.0 | J | complete | ok | 0 |
 | session_energy | integral | session | 32000.0 | J | partial | partial_coverage | 0 |
 
-**事件: [Download full events.csv](../examples/results/execution-comparison-json/events.csv) (2 rows)**
+**Events: [Download full events.csv](../examples/results/execution-comparison-json/events.csv) (2 rows)**
 
 | rule_id | start_ns | confirmed_ns | end_ns | status | quality |
 | --- | --- | --- | --- | --- | --- |
 | working | 0 | 0 | 1000000000 | closed | 0 |
 | working | 2000000000 | 2000000000 | 3000000000 | closed | 0 |
 
-**窗口: [Download full segments.csv](../examples/results/execution-comparison-json/segments.csv) (1 rows)**
+**Windows: [Download full segments.csv](../examples/results/execution-comparison-json/segments.csv) (1 rows)**
 
 | window_id | start_ns | end_ns | status |
 | --- | --- | --- | --- |
@@ -497,23 +497,23 @@ Purpose: Explicit input tracing. Configuration: [Download](../examples/execution
 chronaxis run execution-diagnostics.yaml --output result-execution-diagnostics-yaml
 ```
 
-Why these results: Power 10 W lasts 3 s, giving 30 J. This example explicitly enables diagnostics.trace and includes 输入追溯.csv (input trace) for the required records; ordinary examples do not. Small batches demonstrate execution settings without changing the result.
+Why these results: Power 10 W lasts 3 s, giving 30 J. This example explicitly enables diagnostics.trace and includes input_trace.csv (input trace) for the required records; ordinary examples do not. Small batches demonstrate execution settings without changing the result.
 
 [Run status and table list](../examples/results/execution-diagnostics-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/execution-diagnostics-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/execution-diagnostics-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
-| --- | --- | --- |
-| 30.0 | 完整 | — |
-
-**Input trace: [Download full 输入追溯.csv](../examples/results/execution-diagnostics-yaml/输入追溯.csv) (3 rows)**
-
-| 来源 | 原记录序号 | 时间（s） | 记录类型 | 输入位置 | 字段值 | 说明 |
+| Source | Record no. | Time (s) | Record type | Input location | Field value | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| source_1 | 1 | 0 | 解码报文 | can:0:256:0:0 | {"Power":0.0} | — |
-| source_1 | 2 | 1 | 解码报文 | can:0:256:0:0 | {"Power":10.0} | — |
-| source_1 | 3 | 4 | 解码报文 | can:0:256:0:0 | {"Power":0.0} | — |
+| source_1 | 1 | 0 | decoded frame | can:0:256:0:0 | {"Power":0.0} | — |
+| source_1 | 2 | 1 | decoded frame | can:0:256:0:0 | {"Power":10.0} | — |
+| source_1 | 3 | 4 | decoded frame | can:0:256:0:0 | {"Power":0.0} | — |
+
+**Input trace: [Download full input_trace.csv](../examples/results/execution-diagnostics-yaml/input_trace.csv) (3 rows)**
+
+| energy (J) | energy status | energy note |
+| --- | --- | --- |
+| 30.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -531,11 +531,11 @@ Why these results: The request is [0,12), but only 8 s are observed: 4000 W × 8
 
 [Run status and table list](../examples/results/execution-report-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/execution-report-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/execution-report-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 32000.0 | 部分有效 | 仅统计有效部分（有效覆盖66.66%） |
+| 32000.0 | partial | only the valid part counted (valid coverage 66.66%) |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -553,11 +553,11 @@ Why these results: The request is [0,12), but only 8 s are observed. Although th
 
 [Run status and table list](../examples/results/execution-strict-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/execution-strict-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/execution-strict-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| — | 无法确定 | 有效数据不足（有效覆盖66.66%） |
+| — | indeterminate | not enough valid data (valid coverage 66.66%) |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -575,34 +575,34 @@ Why these results: Voltage exceeds 5 V over [1,2). The active window exports one
 
 [Run status and table list](../examples/results/export-can-all-windows-yaml/result-summary.json): `completed`.
 
-[Download exports/export-00000000/frames.asc](../examples/results/export-can-all-windows-yaml/exports/export-00000000/frames.asc) (87 bytes).
+[Download exports/export-00000000/active_1.asc](../examples/results/export-can-all-windows-yaml/exports/export-00000000/active_1.asc) (87 bytes).
 
 [Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-all-windows-yaml/exports/export-00000000/manifest.json): frames=1, generated=0, passthrough=1, skipped_grid_points=0.
 
-[Download exports/export-00000001/frames.asc](../examples/results/export-can-all-windows-yaml/exports/export-00000001/frames.asc) (116 bytes).
+[Download exports/export-00000001/before_1.asc](../examples/results/export-can-all-windows-yaml/exports/export-00000001/before_1.asc) (116 bytes).
 
 [Export manifest exports/export-00000001/manifest.json](../examples/results/export-can-all-windows-yaml/exports/export-00000001/manifest.json): frames=2, generated=0, passthrough=2, skipped_grid_points=0.
 
-[Download exports.jsonl](../examples/results/export-can-all-windows-yaml/exports.jsonl) (652 bytes).
+[Download exports.jsonl](../examples/results/export-can-all-windows-yaml/exports.jsonl) (656 bytes).
 
-**Event results: [Download full 事件结果.csv](../examples/results/export-can-all-windows-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/export-can-all-windows-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | high | 1 | 1 | 2 | 正常结束 | — |
+| 1 | high | 1 | 1 | 2 | ended | — |
 
-**Session results: [Download full 会话结果.csv](../examples/results/export-can-all-windows-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/export-can-all-windows-yaml/session_results.csv) (1 rows)**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/export-can-all-windows-yaml/窗口结果.csv) (2 rows)**
+**Window results: [Download full window_results.csv](../examples/results/export-can-all-windows-yaml/window_results.csv) (2 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | active | 1 | 2 | 完整 | 1 | — |
-| 2 | before | 0 | 2 | 完整 | 1 | — |
+| 1 | active | 1 | 2 | complete | 1 | — |
+| 2 | before | 0 | 2 | complete | 1 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -620,17 +620,17 @@ Why these results: The voltage integral remains 13 V·s. The 500 ms grid produce
 
 [Run status and table list](../examples/results/export-can-grid-yaml/result-summary.json): `completed`.
 
-[Download exports/export-00000000/frames.asc](../examples/results/export-can-grid-yaml/exports/export-00000000/frames.asc) (203 bytes).
+[Download exports/export-00000000/joint.asc](../examples/results/export-can-grid-yaml/exports/export-00000000/joint.asc) (203 bytes).
 
 [Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-grid-yaml/exports/export-00000000/manifest.json): frames=5, generated=5, passthrough=0, skipped_grid_points=1.
 
-[Download exports.jsonl](../examples/results/export-can-grid-yaml/exports.jsonl) (260 bytes).
+[Download exports.jsonl](../examples/results/export-can-grid-yaml/exports.jsonl) (259 bytes).
 
-**Session results: [Download full 会话结果.csv](../examples/results/export-can-grid-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/export-can-grid-yaml/session_results.csv) (1 rows)**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -648,17 +648,17 @@ Why these results: The voltage integral is 3+7+3 = 13 V·s. joint.asc has no dat
 
 [Run status and table list](../examples/results/export-can-minimal-yaml/result-summary.json): `completed`.
 
-[Download exports/export-00000000/frames.asc](../examples/results/export-can-minimal-yaml/exports/export-00000000/frames.asc) (174 bytes).
+[Download exports/export-00000000/joint.asc](../examples/results/export-can-minimal-yaml/exports/export-00000000/joint.asc) (174 bytes).
 
 [Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-minimal-yaml/exports/export-00000000/manifest.json): frames=4, generated=0, passthrough=4, skipped_grid_points=0.
 
-[Download exports.jsonl](../examples/results/export-can-minimal-yaml/exports.jsonl) (259 bytes).
+[Download exports.jsonl](../examples/results/export-can-minimal-yaml/exports.jsonl) (258 bytes).
 
-**Session results: [Download full 会话结果.csv](../examples/results/export-can-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/export-can-minimal-yaml/session_results.csv) (1 rows)**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -695,11 +695,11 @@ The table has 12 rows; the first 8 are shown here. Download the file for every r
 
 [Download exports.jsonl](../examples/results/export-signal-grid-yaml/exports.jsonl) (262 bytes).
 
-**Session results: [Download full 会话结果.csv](../examples/results/export-signal-grid-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/export-signal-grid-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -730,11 +730,11 @@ Why these results: The integral remains 38 J. original.csv retains the four powe
 
 [Download exports.jsonl](../examples/results/export-signal-minimal-yaml/exports.jsonl) (261 bytes).
 
-**Session results: [Download full 会话结果.csv](../examples/results/export-signal-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/export-signal-minimal-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -752,11 +752,11 @@ Why these results: 400 V × 10 A gives 4000 W. Integrating over the four seconds
 
 [Run status and table list](../examples/results/expression-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/expression-extended-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/expression-extended-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | energy（J） | energy：状态 | energy：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | energy (J) | energy status | energy note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | working | 0 | 4 | 观测结束，活动尚未确认结束 | 数据缺失 | 16000.0 | 完整 | — | 0 |
+| 1 | working | 0 | 4 | still active when the data ended | missing | 16000.0 | complete | — | 0 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -774,11 +774,11 @@ Why these results: voltage * current defines power: 400 V × 10 A = 4000 W. The 
 
 [Run status and table list](../examples/results/expression-minimal-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/expression-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/expression-minimal-yaml/session_results.csv) (1 rows)**
 
-| maximum_power（W） | maximum_power：状态 | maximum_power：说明 |
+| maximum_power (W) | maximum_power status | maximum_power note |
 | --- | --- | --- |
-| 4000.0 | 完整 | — |
+| 4000.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -796,11 +796,11 @@ Why these results: Three ASC target frames have raw codes 1, 3, and 1. The DBC c
 
 [Run status and table list](../examples/results/input-asc-minimal-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/input-asc-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/input-asc-minimal-yaml/session_results.csv) (1 rows)**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -818,11 +818,11 @@ Why these results: Power 2, 4, 8, and 10 W lasts 1, 2, 1, and 2 seconds: 2×1 + 
 
 [Run status and table list](../examples/results/input-can-directory-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/input-can-directory-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/input-can-directory-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 | sample_average（W） | sample_average：状态 | sample_average：说明 | time_average（W） | time_average：状态 | time_average：说明 |
+| energy (J) | energy status | energy note | sample_average (W) | sample_average status | sample_average note | time_average (W) | time_average status | time_average note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 38.0 | 完整 | — | 6.0 | 完整 | — | 6.333333333333333 | 完整 | — |
+| 38.0 | complete | — | 6.0 | complete | — | 6.333333333333333 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -840,11 +840,11 @@ Why these results: Power updates 2, 4, 8, and 10 W last 1, 2, 1, and 2 seconds, 
 
 [Run status and table list](../examples/results/input-csv-minimal-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/input-csv-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/input-csv-minimal-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -862,11 +862,11 @@ Why these results: The fixed configured offset aligns CSV timestamps with the an
 
 [Run status and table list](../examples/results/input-csv-offset-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/input-csv-offset-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/input-csv-offset-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 38.0 | 完整 | — |
+| 38.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -884,11 +884,11 @@ Why these results: Memory records contain 2 W then 4 W, each for one second: 2×
 
 [Run status and table list](../examples/results/input-memory-minimal-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/input-memory-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/input-memory-minimal-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 6.0 | 完整 | — |
+| 6.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -906,11 +906,11 @@ Why these results: The DBC converts raw codes 1, 3, and 1 to 3, 7, and 3 V for o
 
 [Run status and table list](../examples/results/input-raw-csv-mapping-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/input-raw-csv-mapping-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/input-raw-csv-mapping-yaml/session_results.csv) (1 rows)**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -928,11 +928,11 @@ Why these results: The DBC converts raw codes 1, 3, and 1 to 3, 7, and 3 V for o
 
 [Run status and table list](../examples/results/input-raw-csv-minimal-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/input-raw-csv-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/input-raw-csv-minimal-yaml/session_results.csv) (1 rows)**
 
-| voltage_area（V*s） | voltage_area：状态 | voltage_area：说明 |
+| voltage_area (V*s) | voltage_area status | voltage_area note |
 | --- | --- | --- |
-| 13.0 | 完整 | — |
+| 13.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -950,11 +950,11 @@ Why these results: 4000 W updates at 0, 0.12, and 0.30 s. The actual intervals a
 
 [Run status and table list](../examples/results/interval-actual-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/interval-actual-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/interval-actual-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 1200.0 | 完整 | — |
+| 1200.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -972,11 +972,11 @@ Why these results: Records remain at 0, 0.12, and 0.30 s, but each of the two ca
 
 [Run status and table list](../examples/results/interval-fixed-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/interval-fixed-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/interval-fixed-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 800.0 | 完整 | — |
+| 800.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -994,11 +994,11 @@ Why these results: Three voltage readings are 3, 7, and 3 V. The calibration tab
 
 [Run status and table list](../examples/results/lookup-power-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/lookup-power-yaml/会话结果.csv) (1 row)**
+**Session results: [Download full session_results.csv](../examples/results/lookup-power-yaml/session_results.csv) (1 row)**
 
-| rated_power（W） | rated_power：状态 | rated_power：说明 |
+| rated_power (W) | rated_power status | rated_power note |
 | --- | --- | --- |
-| 16.666666666666668 | 完整 | — |
+| 16.666666666666668 | complete | — |
 
 No event, window, or request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1016,22 +1016,22 @@ Why these results: Three 4000 W messages occur in [0,3). At 0 s, direction 1 con
 
 [Run status and table list](../examples/results/message-directions-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/message-directions-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/message-directions-yaml/session_results.csv) (1 rows)**
 
-| negative_energy（J） | negative_energy：状态 | negative_energy：说明 | positive_energy（J） | positive_energy：状态 | positive_energy：说明 |
+| Calculation | Source | Record no. | Evaluation no. | Contribution | Note |
 | --- | --- | --- | --- | --- | --- |
-| 400.0 | 完整 | — | 400.0 | 完整 | — |
+| negative_energy | source_1 | 0 | 0 | — | condition not met, skipped |
+| negative_energy | source_1 | 1 | 1 | 400.0 | counted |
+| negative_energy | source_1 | 2 | 2 | — | condition not met, skipped |
+| positive_energy | source_1 | 0 | 0 | 400.0 | counted |
+| positive_energy | source_1 | 1 | 1 | — | condition not met, skipped |
+| positive_energy | source_1 | 2 | 2 | — | condition not met, skipped |
 
-**Contribution details: [Download full 贡献明细.csv](../examples/results/message-directions-yaml/贡献明细.csv) (6 rows)**
+**Contribution details: [Download full contributions.csv](../examples/results/message-directions-yaml/contributions.csv) (6 rows)**
 
-| 计算项 | 来源 | 原记录序号 | 求值序号 | 贡献值 | 说明 |
+| negative_energy (J) | negative_energy status | negative_energy note | positive_energy (J) | positive_energy status | positive_energy note |
 | --- | --- | --- | --- | --- | --- |
-| negative_energy | source_1 | 0 | 0 | — | 不满足条件，已跳过 |
-| negative_energy | source_1 | 1 | 1 | 400.0 | 已计入 |
-| negative_energy | source_1 | 2 | 2 | — | 不满足条件，已跳过 |
-| positive_energy | source_1 | 0 | 0 | 400.0 | 已计入 |
-| positive_energy | source_1 | 1 | 1 | — | 不满足条件，已跳过 |
-| positive_energy | source_1 | 2 | 2 | — | 不满足条件，已跳过 |
+| 400.0 | complete | — | 400.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1049,19 +1049,19 @@ Why these results: Each complete message contributes 4000 W × 0.1 s = 400 J. Tw
 
 [Run status and table list](../examples/results/message-energy-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/message-energy-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/message-energy-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
-| --- | --- | --- |
-| 800.0 | 部分有效 | 输入仅部分有效；数据缺失 |
-
-**Contribution details: [Download full 贡献明细.csv](../examples/results/message-energy-yaml/贡献明细.csv) (3 rows)**
-
-| 计算项 | 来源 | 原记录序号 | 求值序号 | 贡献值 | 说明 |
+| Calculation | Source | Record no. | Evaluation no. | Contribution | Note |
 | --- | --- | --- | --- | --- | --- |
-| energy | source_1 | 0 | 0 | 400.0 | 已计入 |
-| energy | source_1 | 1 | 1 | 400.0 | 已计入 |
-| energy | source_1 | 2 | 2 | — | 缺少计算输入；数据缺失 |
+| energy | source_1 | 0 | 0 | 400.0 | counted |
+| energy | source_1 | 1 | 1 | 400.0 | counted |
+| energy | source_1 | 2 | 2 | — | input missing; missing |
+
+**Contribution details: [Download full contributions.csv](../examples/results/message-energy-yaml/contributions.csv) (3 rows)**
+
+| energy (J) | energy status | energy note |
+| --- | --- | --- |
+| 800.0 | partial | input only partly valid; missing |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1079,11 +1079,11 @@ Why these results: Each complete message contributes 4000 W × 0.1 s = 400 J. Tw
 
 [Run status and table list](../examples/results/message-minimal-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/message-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/message-minimal-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 800.0 | 完整 | — |
+| 800.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1101,32 +1101,32 @@ Why these results: The five readings are 0, 10, 0, 20, and 0 W. Their mean is 6 
 
 [Run status and table list](../examples/results/power-statistics-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/power-statistics-yaml/事件结果.csv) (4 rows)**
+**Event results: [Download full event_results.csv](../examples/results/power-statistics-yaml/event_results.csv) (4 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | load_mean（W） | load_mean：状态 | load_mean：说明 | 统计开始（s） |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | load_start | 1 | 1 | — | 瞬时事件 | — | — | 无此项结果 | — | — |
-| 2 | load_start | 5 | 5 | — | 瞬时事件 | — | — | 无此项结果 | — | — |
-| 3 | loaded | 1 | 1 | 4 | 正常结束 | — | 10.0 | 完整 | — | 1 |
-| 4 | loaded | 5 | 5 | 7 | 正常结束 | — | 20.0 | 完整 | — | 5 |
-
-**Session results: [Download full 会话结果.csv](../examples/results/power-statistics-yaml/会话结果.csv) (1 row)**
-
-| cycles（1） | cycles：状态 | cycles：说明 | held_rms（W） | held_rms：状态 | held_rms：说明 | held_spread（W） | held_spread：状态 | held_spread：说明 | held_variance（W^2） | held_variance：状态 | held_variance：说明 | loads（1） | loads：状态 | loads：说明 | reading_median（W） | reading_median：状态 | reading_median：说明 | reading_p95（W） | reading_p95：状态 | reading_p95：说明 | reading_rms（W） | reading_rms：状态 | reading_rms：说明 | reading_spread（W） | reading_spread：状态 | reading_spread：说明 | reading_variance（W^2） | reading_variance：状态 | reading_variance：说明 | readings（1） | readings：状态 | readings：说明 | starts（1） | starts：状态 | starts：说明 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 完整 | — | 11.055415967851332 | 完整 | — | 7.85674201318386 | 完整 | — | 61.72839506172837 | 完整 | — | 2 | 完整 | — | 0.0 | 完整 | — | 18.0 | 完整 | — | 10.0 | 完整 | — | 8.000000000000002 | 完整 | — | 80.00000000000004 | 完整 | — | 5 | 完整 | — | 2 | 完整 | — |
-
-**Window results: [Download full 窗口结果.csv](../examples/results/power-statistics-yaml/窗口结果.csv) (1 row)**
-
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | test_cycle | 1 | 8.5 | 完整 | 3、4 | — |
-
-**Aggregation results: [Download full 聚合结果.csv](../examples/results/power-statistics-yaml/聚合结果.csv) (1 row)**
-
-| 聚合项 | 分组 | 结果 | 单位 | 状态 | 原因 | 候选数 | 参与数 | 定义排除数 | 质量排除数 | 参与的部分值 | 匹配 | 确认超时 | 观测不足 | 未决 | 已完整发现总体 | 质量说明 |
+| Aggregation | Group | Result | Unit | Status | Reason | Candidates | Used | Excluded by definition | Excluded by quality | Partial values used | Matched | Timed out | Not enough data | Pending | All found | Quality note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| load_mean_p95 | {"session_id":"power_bench"} | 19.5 | W | 完整 | 正常 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
+| load_mean_p95 | {"session_id":"power_bench"} | 19.5 | W | complete | ok | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
+
+**Session results: [Download full session_results.csv](../examples/results/power-statistics-yaml/session_results.csv) (1 row)**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | load_mean (W) | load_mean status | load_mean note | Statistics start (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | load_start | 1 | 1 | — | instant | — | — | not applicable | — | — |
+| 2 | load_start | 5 | 5 | — | instant | — | — | not applicable | — | — |
+| 3 | loaded | 1 | 1 | 4 | ended | — | 10.0 | complete | — | 1 |
+| 4 | loaded | 5 | 5 | 7 | ended | — | 20.0 | complete | — | 5 |
+
+**Window results: [Download full window_results.csv](../examples/results/power-statistics-yaml/window_results.csv) (1 row)**
+
+| cycles (1) | cycles status | cycles note | held_rms (W) | held_rms status | held_rms note | held_spread (W) | held_spread status | held_spread note | held_variance (W^2) | held_variance status | held_variance note | loads (1) | loads status | loads note | reading_median (W) | reading_median status | reading_median note | reading_p95 (W) | reading_p95 status | reading_p95 note | reading_rms (W) | reading_rms status | reading_rms note | reading_spread (W) | reading_spread status | reading_spread note | reading_variance (W^2) | reading_variance status | reading_variance note | readings (1) | readings status | readings note | starts (1) | starts status | starts note |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | complete | — | 11.055415967851332 | complete | — | 7.85674201318386 | complete | — | 61.72839506172837 | complete | — | 2 | complete | — | 0.0 | complete | — | 18.0 | complete | — | 10.0 | complete | — | 8.000000000000002 | complete | — | 80.00000000000004 | complete | — | 5 | complete | — | 2 | complete | — |
+
+**Aggregation results: [Download full aggregation_results.csv](../examples/results/power-statistics-yaml/aggregation_results.csv) (1 row)**
+
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | test_cycle | 1 | 8.5 | complete | 3, 4 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1144,18 +1144,18 @@ Why these results: Charging [1,3) lasts 2 s: 400 V × 10 A × 2 s = 8000 J = 800
 
 [Run status and table list](../examples/results/preset-charge-energy-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-charge-energy-yaml/事件结果.csv) (1 row)**
+**Event results: [Download full event_results.csv](../examples/results/preset-charge-energy-yaml/event_results.csv) (1 row)**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | demo_preset_energy（kWh） | demo_preset_energy：状态 | demo_preset_energy：说明 | 统计开始（s） |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 0.0022222222222222222 | 完整 | — | 1 |
-
-**Aggregation results: [Download full 聚合结果.csv](../examples/results/preset-charge-energy-yaml/聚合结果.csv) (2 rows)**
-
-| 聚合项 | 分组 | 结果 | 单位 | 状态 | 原因 | 候选数 | 参与数 | 定义排除数 | 质量排除数 | 参与的部分值 | 匹配 | 确认超时 | 观测不足 | 未决 | 已完整发现总体 | 质量说明 |
+| Aggregation | Group | Result | Unit | Status | Reason | Candidates | Used | Excluded by definition | Excluded by quality | Partial values used | Matched | Timed out | Not enough data | Pending | All found | Quality note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| demo_preset_charge_total | {} | 0.005555555555555556 | Ah | 完整 | 正常 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
-| demo_preset_energy_total | {} | 0.0022222222222222222 | kWh | 完整 | 正常 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 是 | — |
+| demo_preset_charge_total | {} | 0.005555555555555556 | Ah | complete | ok | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
+| demo_preset_energy_total | {} | 0.0022222222222222222 | kWh | complete | ok | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
+
+**Aggregation results: [Download full aggregation_results.csv](../examples/results/preset-charge-energy-yaml/aggregation_results.csv) (2 rows)**
+
+| Event no. | Rule | Start (s) | End (s) | Status | Note | demo_preset_charge (Ah) | demo_preset_charge status | demo_preset_charge note | demo_preset_energy (kWh) | demo_preset_energy status | demo_preset_energy note | Statistics start (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | demo_preset_activity | 1 | 3 | ended | — | 0.005555555555555556 | complete | — | 0.0022222222222222222 | complete | — | 1 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1173,11 +1173,11 @@ Why these results: Current and mode meet the configured condition, producing act
 
 [Run status and table list](../examples/results/preset-charge-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-charge-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-charge-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_charge（Ah） | demo_preset_charge：状态 | demo_preset_charge：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | demo_preset_charge (Ah) | demo_preset_charge status | demo_preset_charge note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 3 | 正常结束 | — | 0.005555555555555556 | 完整 | — | 1 |
+| 1 | demo_preset_activity | 1 | 3 | ended | — | 0.005555555555555556 | complete | — | 1 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1191,22 +1191,22 @@ Purpose: Request/response pairing. Configuration: [Download](../examples/preset-
 chronaxis run preset-command-automatic.yaml --output result-preset-command-automatic-yaml
 ```
 
-Why these results: The start edge and response edge are 1 s apart, within the allowed wait. Pairing succeeds with delay_ns=1000000000. Read pairing status and 延迟（s） (delay in seconds) in 配对结果.csv; pairing uses the configured request and response rules.
+Why these results: The start edge and response edge are 1 s apart, within the allowed wait. Pairing succeeds with delay_ns=1000000000. Read `Status` (pairing status) and `Delay (s)` in pair_results.csv; pairing uses the configured request and response rules.
 
 [Run status and table list](../examples/results/preset-command-automatic-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-command-automatic-yaml/事件结果.csv) (2 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-command-automatic-yaml/event_results.csv) (2 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_request | 1 | 1 | — | 瞬时事件 | — |
-| 2 | demo_preset_response | 2 | 2 | — | 瞬时事件 | — |
+| 1 | demo_preset_request | 1 | 1 | — | instant | — |
+| 2 | demo_preset_response | 2 | 2 | — | instant | — |
 
-**Pairing results: [Download full 配对结果.csv](../examples/results/preset-command-automatic-yaml/配对结果.csv) (1 rows)**
+**Pairing results: [Download full pair_results.csv](../examples/results/preset-command-automatic-yaml/pair_results.csv) (1 rows)**
 
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_pair | 1 | 2 | 2 | 1 | 已响应 | — |
+| 1 | demo_preset_pair | 1 | 2 | 2 | 1 | responded | — |
 
 No window table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1220,22 +1220,22 @@ Purpose: Request/response pairing. Configuration: [Download](../examples/preset-
 chronaxis run preset-command-minimal.yaml --output result-preset-command-minimal-yaml
 ```
 
-Why these results: The start edge and response edge are 1 s apart, within the allowed wait. Pairing succeeds with delay_ns=1000000000. Read pairing status and 延迟（s） (delay in seconds) in 配对结果.csv; pairing uses the configured request and response rules.
+Why these results: The start edge and response edge are 1 s apart, within the allowed wait. Pairing succeeds with delay_ns=1000000000. Read `Status` (pairing status) and `Delay (s)` in pair_results.csv; pairing uses the configured request and response rules.
 
 [Run status and table list](../examples/results/preset-command-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-command-minimal-yaml/事件结果.csv) (2 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-command-minimal-yaml/event_results.csv) (2 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_request | 1 | 1 | — | 瞬时事件 | — |
-| 2 | demo_preset_response | 2 | 2 | — | 瞬时事件 | — |
+| 1 | demo_preset_request | 1 | 1 | — | instant | — |
+| 2 | demo_preset_response | 2 | 2 | — | instant | — |
 
-**Pairing results: [Download full 配对结果.csv](../examples/results/preset-command-minimal-yaml/配对结果.csv) (1 rows)**
+**Pairing results: [Download full pair_results.csv](../examples/results/preset-command-minimal-yaml/pair_results.csv) (1 rows)**
 
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_pair | 1 | 2 | 2 | 1 | 已响应 | — |
+| 1 | demo_preset_pair | 1 | 2 | 2 | 1 | responded | — |
 
 No window table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1253,17 +1253,17 @@ Why these results: The alarm rising edge at 1 s produces a point event. pre=1s a
 
 [Run status and table list](../examples/results/preset-fault-context-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-fault-context-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-fault-context-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_alarm | 1 | 1 | — | 瞬时事件 | — |
+| 1 | demo_preset_alarm | 1 | 1 | — | instant | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/preset-fault-context-yaml/窗口结果.csv) (1 rows)**
+**Window results: [Download full window_results.csv](../examples/results/preset-fault-context-yaml/window_results.csv) (1 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_context | 0 | 3 | 完整 | 1 | — |
+| 1 | demo_preset_context | 0 | 3 | complete | 1 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1281,17 +1281,17 @@ Why these results: The alarm rising edge at 1 s produces a point event with empt
 
 [Run status and table list](../examples/results/preset-fault-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-fault-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-fault-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_alarm | 1 | 1 | — | 瞬时事件 | — |
+| 1 | demo_preset_alarm | 1 | 1 | — | instant | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/preset-fault-minimal-yaml/窗口结果.csv) (1 rows)**
+**Window results: [Download full window_results.csv](../examples/results/preset-fault-minimal-yaml/window_results.csv) (1 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_context | 1 | 2 | 完整 | 1 | — |
+| 1 | demo_preset_context | 1 | 2 | complete | 1 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1315,11 +1315,11 @@ Session summary for the threshold preset:
 |---|---|---|
 |demo_preset|2.0|partial|
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-threshold-delay-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-threshold-delay-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_duration（s） | demo_preset_duration：状态 | demo_preset_duration：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | demo_preset_duration (s) | demo_preset_duration status | demo_preset_duration note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1.5 | 1.5 | 3.5 | 正常结束 | — | 2.0 | 完整 | — | 1.5 |
+| 1 | demo_preset_activity | 1.5 | 1.5 | 3.5 | ended | — | 2.0 | complete | — | 1.5 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1343,11 +1343,11 @@ Session summary for the threshold preset:
 |---|---|---|
 |demo_preset|2.0|complete|
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-threshold-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-threshold-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_duration（s） | demo_preset_duration：状态 | demo_preset_duration：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | demo_preset_duration (s) | demo_preset_duration status | demo_preset_duration note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 1 | 3 | 正常结束 | — | 2.0 | 完整 | — | 1 |
+| 1 | demo_preset_activity | 1 | 1 | 3 | ended | — | 2.0 | complete | — | 1 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1371,11 +1371,11 @@ Session summary for the threshold preset:
 |---|---|---|
 |demo_preset|2.0|partial|
 
-**Event results: [Download full 事件结果.csv](../examples/results/preset-threshold-partial-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-threshold-partial-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | demo_preset_duration（s） | demo_preset_duration：状态 | demo_preset_duration：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | demo_preset_duration (s) | demo_preset_duration status | demo_preset_duration note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | demo_preset_activity | 1 | 1 | 3 | 正常结束 | — | 2.0 | 完整 | — | 1 |
+| 1 | demo_preset_activity | 1 | 1 | 3 | ended | — | 2.0 | complete | — | 1 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1393,11 +1393,11 @@ Why these results: Power is 10 W at 0 s, an explicit invalid code at 1 s, and 10
 
 [Run status and table list](../examples/results/quality-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/quality-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/quality-yaml/session_results.csv) (1 rows)**
 
-| energy（J） | energy：状态 | energy：说明 |
+| energy (J) | energy status | energy note |
 | --- | --- | --- |
-| 20.0 | 部分有效 | 仅统计有效部分（有效覆盖50.00%）；数据过期；数值超出允许范围 |
+| 20.0 | partial | only the valid part counted (valid coverage 50.00%); expired; out of range |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1415,11 +1415,11 @@ Why these results: Activity remains [1,6), but selection_origin=confirmed starts
 
 [Run status and table list](../examples/results/rule-condition_duration-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-condition_duration-extended-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-condition_duration-extended-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 结束时间（s） | 区间状态 | 说明 | energy（J） | energy：状态 | energy：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | End (s) | Status | Note | energy (J) | energy status | energy note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 6 | 正常结束 | — | 30.0 | 完整 | — | 3 |
+| 1 | detected | 1 | 6 | ended | — | 30.0 | complete | — | 3 |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1437,11 +1437,11 @@ Why these results: Temperature meets the condition at 1 s, is confirmed after tw
 
 [Run status and table list](../examples/results/rule-condition_duration-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-condition_duration-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-condition_duration-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 3 | 6 | 正常结束 | — |
+| 1 | detected | 1 | 3 | 6 | ended | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1459,11 +1459,11 @@ Why these results: Entry and exit both wait for configured confirmation, giving 
 
 [Run status and table list](../examples/results/rule-debounce-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-debounce-extended-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-debounce-extended-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 3 | 3 | 8 | 正常结束 | — |
+| 1 | detected | 3 | 3 | 8 | ended | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1481,11 +1481,11 @@ Why these results: The stable-state interval is [1,5), without additional waits.
 
 [Run status and table list](../examples/results/rule-debounce-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-debounce-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-debounce-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | 5 | 正常结束 | — |
+| 1 | detected | 1 | 1 | 5 | ended | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1503,17 +1503,17 @@ Why these results: The falling edge at 5 s creates window [5,6): 10 W × 1 s = 1
 
 [Run status and table list](../examples/results/rule-falling_edge-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-falling_edge-extended-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-falling_edge-extended-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 5 | 5 | — | 瞬时事件 | — |
+| 1 | detected | 5 | 5 | — | instant | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/rule-falling_edge-extended-yaml/窗口结果.csv) (1 rows)**
+**Window results: [Download full window_results.csv](../examples/results/rule-falling_edge-extended-yaml/window_results.csv) (1 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 | energy（J） | energy：状态 | energy：说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note | energy (J) | energy status | energy note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 5 | 6 | 完整 | 1 | — | 10.0 | 完整 | — |
+| 1 | context | 5 | 6 | complete | 1 | — | 10.0 | complete | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1531,11 +1531,11 @@ Why these results: The switch changes from true to false at 5 s, producing one f
 
 [Run status and table list](../examples/results/rule-falling_edge-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-falling_edge-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-falling_edge-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 5 | 5 | — | 瞬时事件 | — |
+| 1 | detected | 5 | 5 | — | instant | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1553,11 +1553,11 @@ Why these results: Adding entry and exit confirmation waits to hysteresis gives 
 
 [Run status and table list](../examples/results/rule-hysteresis-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-hysteresis-extended-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-hysteresis-extended-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 2 | 2 | 7 | 正常结束 | — |
+| 1 | detected | 2 | 2 | 7 | ended | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1575,11 +1575,11 @@ Why these results: Entry and exit use different thresholds; intermediate tempera
 
 [Run status and table list](../examples/results/rule-hysteresis-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-hysteresis-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-hysteresis-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | 6 | 正常结束 | — |
+| 1 | detected | 1 | 1 | 6 | ended | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1597,17 +1597,17 @@ Why these results: The rising edge at 1 s creates a point and a one-second forwa
 
 [Run status and table list](../examples/results/rule-rising_edge-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-rising_edge-extended-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-rising_edge-extended-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | — | 瞬时事件 | — |
+| 1 | detected | 1 | 1 | — | instant | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/rule-rising_edge-extended-yaml/窗口结果.csv) (1 rows)**
+**Window results: [Download full window_results.csv](../examples/results/rule-rising_edge-extended-yaml/window_results.csv) (1 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 | energy（J） | energy：状态 | energy：说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note | energy (J) | energy status | energy note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 2 | 完整 | 1 | — | 10.0 | 完整 | — |
+| 1 | context | 1 | 2 | complete | 1 | — | 10.0 | complete | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1625,11 +1625,11 @@ Why these results: The switch changes from false to true at 1 s, producing one r
 
 [Run status and table list](../examples/results/rule-rising_edge-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-rising_edge-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-rising_edge-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | — | 瞬时事件 | — |
+| 1 | detected | 1 | 1 | — | instant | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1647,11 +1647,11 @@ Why these results: After starting at 1 s, the rule waits at most 2 s and ends by
 
 [Run status and table list](../examples/results/rule-start_end-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-start_end-extended-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-start_end-extended-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | 3 | 超时结束 | — |
+| 1 | detected | 1 | 1 | 3 | timed out | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1669,11 +1669,11 @@ Why these results: The start condition arrives at 1 s and the end condition at 5
 
 [Run status and table list](../examples/results/rule-start_end-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-start_end-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-start_end-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | 5 | 正常结束 | — |
+| 1 | detected | 1 | 1 | 5 | ended | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1691,19 +1691,19 @@ Why these results: Starts at 1 and 6 s each select a five-second window: [1,6) a
 
 [Run status and table list](../examples/results/rule-start_only-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-start_only-extended-yaml/事件结果.csv) (2 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-start_only-extended-yaml/event_results.csv) (2 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | — | 瞬时事件 | — |
-| 2 | detected | 6 | 6 | — | 瞬时事件 | — |
+| 1 | detected | 1 | 1 | — | instant | — |
+| 2 | detected | 6 | 6 | — | instant | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/rule-start_only-extended-yaml/窗口结果.csv) (2 rows)**
+**Window results: [Download full window_results.csv](../examples/results/rule-start_only-extended-yaml/window_results.csv) (2 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 6 | 完整 | 1 | — |
-| 2 | context | 6 | 11 | 完整 | 2 | — |
+| 1 | context | 1 | 6 | complete | 1 | — |
+| 2 | context | 6 | 11 | complete | 2 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1721,12 +1721,12 @@ Why these results: One start point occurs at 1 s and another at 6 s. A continuou
 
 [Run status and table list](../examples/results/rule-start_only-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-start_only-minimal-yaml/事件结果.csv) (2 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-start_only-minimal-yaml/event_results.csv) (2 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 1 | 1 | — | 瞬时事件 | — |
-| 2 | detected | 6 | 6 | — | 瞬时事件 | — |
+| 1 | detected | 1 | 1 | — | instant | — |
+| 2 | detected | 6 | 6 | — | instant | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1744,12 +1744,12 @@ Why these results: Initial-window evaluation is enabled. Triggers occur at 4 and
 
 [Run status and table list](../examples/results/rule-window_delta-extended-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-window_delta-extended-yaml/事件结果.csv) (2 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-window_delta-extended-yaml/event_results.csv) (2 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 4 | 4 | — | 瞬时事件 | — |
-| 2 | detected | 12 | 12 | — | 瞬时事件 | — |
+| 1 | detected | 4 | 4 | — | instant | — |
+| 2 | detected | 12 | 12 | — | instant | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1767,11 +1767,11 @@ Why these results: The rule compares change across a complete lookback window an
 
 [Run status and table list](../examples/results/rule-window_delta-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/rule-window_delta-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/rule-window_delta-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | detected | 12 | 12 | — | 瞬时事件 | — |
+| 1 | detected | 12 | 12 | — | instant | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1785,22 +1785,22 @@ Purpose: Request/response pairing. Configuration: [Download](../examples/sequenc
 chronaxis run sequence-minimal.yaml --output result-sequence-minimal-yaml
 ```
 
-Why these results: The start edge and response edge are 1 s apart, within the allowed wait. Pairing succeeds with delay_ns=1000000000. Read pairing status and 延迟（s） (delay in seconds) in 配对结果.csv; pairing uses the configured request and response rules.
+Why these results: The start edge and response edge are 1 s apart, within the allowed wait. Pairing succeeds with delay_ns=1000000000. Read `Status` (pairing status) and `Delay (s)` in pair_results.csv; pairing uses the configured request and response rules.
 
 [Run status and table list](../examples/results/sequence-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/sequence-minimal-yaml/事件结果.csv) (2 rows)**
+**Event results: [Download full event_results.csv](../examples/results/sequence-minimal-yaml/event_results.csv) (2 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 2 | response_edge | 2 | 2 | — | 瞬时事件 | — |
+| 1 | request_edge | 1 | 1 | — | instant | — |
+| 2 | response_edge | 2 | 2 | — | instant | — |
 
-**Pairing results: [Download full 配对结果.csv](../examples/results/sequence-minimal-yaml/配对结果.csv) (1 rows)**
+**Pairing results: [Download full pair_results.csv](../examples/results/sequence-minimal-yaml/pair_results.csv) (1 rows)**
 
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 1 | 2 | 2 | 1 | 已响应 | — |
+| 1 | pair | 1 | 2 | 2 | 1 | responded | — |
 
 No window table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1818,22 +1818,22 @@ Why these results: The three waits yield matched, no_response, and indeterminate
 
 [Run status and table list](../examples/results/sequence-outcomes-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/sequence-outcomes-yaml/事件结果.csv) (4 rows)**
+**Event results: [Download full event_results.csv](../examples/results/sequence-outcomes-yaml/event_results.csv) (4 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 2 | request_edge | 3 | 3 | — | 瞬时事件 | — |
-| 3 | request_edge | 6 | 6 | — | 瞬时事件 | — |
-| 4 | response_edge | 2 | 2 | — | 瞬时事件 | — |
+| 1 | request_edge | 1 | 1 | — | instant | — |
+| 2 | request_edge | 3 | 3 | — | instant | — |
+| 3 | request_edge | 6 | 6 | — | instant | — |
+| 4 | response_edge | 2 | 2 | — | instant | — |
 
-**Pairing results: [Download full 配对结果.csv](../examples/results/sequence-outcomes-yaml/配对结果.csv) (3 rows)**
+**Pairing results: [Download full pair_results.csv](../examples/results/sequence-outcomes-yaml/pair_results.csv) (3 rows)**
 
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 1 | 4 | 2 | 1 | 已响应 | — |
-| 2 | pair | 2 | — | 5 | — | 时限内未响应 | — |
-| 3 | pair | 3 | — | 8 | — | 无法确定 | 数值超出允许范围 |
+| 1 | pair | 1 | 4 | 2 | 1 | responded | — |
+| 2 | pair | 2 | — | 5 | — | no response in time | — |
+| 3 | pair | 3 | — | 8 | — | indeterminate | out of range |
 
 No window table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1851,11 +1851,11 @@ Why these results: Enabled changes from integer 0 to 1 at 100 ms. choices maps t
 
 [Run status and table list](../examples/results/signal-bool-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/signal-bool-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/signal-bool-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | activated | 0.1 | 0.1 | — | 瞬时事件 | — |
+| 1 | activated | 0.1 | 0.1 | — | instant | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1873,11 +1873,11 @@ Why these results: ModeCode changes from 0 to 7 at 100 ms. DBC choices map them 
 
 [Run status and table list](../examples/results/signal-enum-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/signal-enum-minimal-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/signal-enum-minimal-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | activated | 0.1 | 0.1 | — | 瞬时事件 | — |
+| 1 | activated | 0.1 | 0.1 | — | instant | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1895,11 +1895,11 @@ Why these results: DBC decoding yields 5000, 7000, 5000, and 5000 mA. The mA-to-
 
 [Run status and table list](../examples/results/signal-number-conversion-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/signal-number-conversion-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/signal-number-conversion-yaml/session_results.csv) (1 rows)**
 
-| maximum_current（A） | maximum_current：状态 | maximum_current：说明 |
+| maximum_current (A) | maximum_current status | maximum_current note |
 | --- | --- | --- |
-| 7.0 | 完整 | — |
+| 7.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1917,11 +1917,11 @@ Why these results: DBC values are 5000, 7000, 5000, and 5000 mA. sample_maximum 
 
 [Run status and table list](../examples/results/signal-number-minimal-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full 会话结果.csv](../examples/results/signal-number-minimal-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/signal-number-minimal-yaml/session_results.csv) (1 rows)**
 
-| maximum_current（mA） | maximum_current：状态 | maximum_current：说明 |
+| maximum_current (mA) | maximum_current status | maximum_current note |
 | --- | --- | --- |
-| 7000.0 | 完整 | — |
+| 7000.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1939,11 +1939,11 @@ Why these results: At 100 ms, Enabled becomes 1 and ModeCode becomes 7. After ma
 
 [Run status and table list](../examples/results/signal-state-combined-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/signal-state-combined-yaml/事件结果.csv) (1 rows)**
+**Event results: [Download full event_results.csv](../examples/results/signal-state-combined-yaml/event_results.csv) (1 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | enabled_running | 0.1 | 0.1 | — | 瞬时事件 | — |
+| 1 | enabled_running | 0.1 | 0.1 | — | instant | — |
 
 No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1957,25 +1957,25 @@ Purpose: Start, normal end, and timeout. Configuration: [Download](../examples/s
 chronaxis run start-end.yaml --output result-start-end-yaml
 ```
 
-Why these results: The three activities are [0,2), [4,9), and [11,14) s. Time-weighted means of dimensionless value are (10×2)/2 = 10, (40×2+60×3)/5 = 52, and (110×3)/3 = 110, all unit 1. The second ends at timeout=5s. Default 事件结果.csv joins start/confirmation/end and cycle_mean on one row. For exchange-format joins, see [Result instance IDs](results.md#用实例id关联三张结果表).
+Why these results: The three activities are [0,2), [4,9), and [11,14) s. Time-weighted means of dimensionless value are (10×2)/2 = 10, (40×2+60×3)/5 = 52, and (110×3)/3 = 110, all unit 1. The second ends at timeout=5s. Default event_results.csv joins start/confirmation/end (`Start (s)`, `Confirmed (s)`, `End (s)`) and cycle_mean on one row. For exchange-format joins, see [Result instance IDs](results.md#用实例id关联三张结果表).
 
 [Run status and table list](../examples/results/start-end-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/start-end-yaml/事件结果.csv) (3 rows)**
+**Event results: [Download full event_results.csv](../examples/results/start-end-yaml/event_results.csv) (3 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 | cycle_mean（1） | cycle_mean：状态 | cycle_mean：说明 | 统计开始（s） |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | cycle_mean (1) | cycle_mean status | cycle_mean note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | cycle | 0 | 0 | 2 | 正常结束 | — | 10.0 | 完整 | — | 0 |
-| 2 | cycle | 4 | 4 | 9 | 超时结束 | — | 52.0 | 完整 | — | 4 |
-| 3 | cycle | 11 | 11 | 14 | 正常结束 | — | 110.0 | 完整 | — | 11 |
+| 1 | cycle | 0 | 0 | 2 | ended | — | 10.0 | complete | — | 0 |
+| 2 | cycle | 4 | 4 | 9 | timed out | — | 52.0 | complete | — | 4 |
+| 3 | cycle | 11 | 11 | 14 | ended | — | 110.0 | complete | — | 11 |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/start-end-yaml/窗口结果.csv) (3 rows)**
+**Window results: [Download full window_results.csv](../examples/results/start-end-yaml/window_results.csv) (3 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | cycle_window | 0 | 2 | 完整 | 1 | — |
-| 2 | cycle_window | 4 | 9 | 完整 | 2 | — |
-| 3 | cycle_window | 11 | 14 | 完整 | 3 | — |
+| 1 | cycle_window | 0 | 2 | complete | 1 | — |
+| 2 | cycle_window | 4 | 9 | complete | 2 | — |
+| 3 | cycle_window | 11 | 14 | complete | 3 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -1993,27 +1993,27 @@ Why these results: Actual timestamp differences give a request/response delay of
 
 [Run status and table list](../examples/results/timing-actual-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/timing-actual-yaml/事件结果.csv) (5 rows)**
+**Event results: [Download full event_results.csv](../examples/results/timing-actual-yaml/event_results.csv) (5 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | change | 4 | 4 | — | 瞬时事件 | — |
-| 2 | change | 6 | 6 | — | 瞬时事件 | — |
-| 3 | hot | 1 | 2.5 | 6 | 正常结束 | — |
-| 4 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 5 | response_edge | 3 | 3 | — | 瞬时事件 | — |
+| 1 | change | 4 | 4 | — | instant | — |
+| 2 | change | 6 | 6 | — | instant | — |
+| 3 | hot | 1 | 2.5 | 6 | ended | — |
+| 4 | request_edge | 1 | 1 | — | instant | — |
+| 5 | response_edge | 3 | 3 | — | instant | — |
 
-**Session results: [Download full 会话结果.csv](../examples/results/timing-actual-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/timing-actual-yaml/session_results.csv) (1 rows)**
 
-| hot_duration（s） | hot_duration：状态 | hot_duration：说明 |
-| --- | --- | --- |
-| 5.0 | 完整 | — |
-
-**Pairing results: [Download full 配对结果.csv](../examples/results/timing-actual-yaml/配对结果.csv) (1 rows)**
-
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 4 | 5 | 3 | 2 | 已响应 | — |
+| 1 | pair | 4 | 5 | 3 | 2 | responded | — |
+
+**Pairing results: [Download full pair_results.csv](../examples/results/timing-actual-yaml/pair_results.csv) (1 rows)**
+
+| hot_duration (s) | hot_duration status | hot_duration note |
+| --- | --- | --- |
+| 5.0 | complete | — |
 
 No window table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -2031,26 +2031,26 @@ Why these results: The request message has a DBC period of 1 s, advanced once pe
 
 [Run status and table list](../examples/results/timing-dbc-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/timing-dbc-yaml/事件结果.csv) (4 rows)**
+**Event results: [Download full event_results.csv](../examples/results/timing-dbc-yaml/event_results.csv) (4 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | change | 7 | 7 | — | 瞬时事件 | — |
-| 2 | hot | 1 | 6 | 6 | 正常结束 | — |
-| 3 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 4 | response_edge | 3 | 3 | — | 瞬时事件 | — |
+| 1 | change | 7 | 7 | — | instant | — |
+| 2 | hot | 1 | 6 | 6 | ended | — |
+| 3 | request_edge | 1 | 1 | — | instant | — |
+| 4 | response_edge | 3 | 3 | — | instant | — |
 
-**Session results: [Download full 会话结果.csv](../examples/results/timing-dbc-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/timing-dbc-yaml/session_results.csv) (1 rows)**
 
-| hot_duration（s） | hot_duration：状态 | hot_duration：说明 |
-| --- | --- | --- |
-| 2.0 | 完整 | — |
-
-**Pairing results: [Download full 配对结果.csv](../examples/results/timing-dbc-yaml/配对结果.csv) (1 rows)**
-
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 3 | 4 | 3 | 1 | 已响应 | — |
+| 1 | pair | 3 | 4 | 3 | 1 | responded | — |
+
+**Pairing results: [Download full pair_results.csv](../examples/results/timing-dbc-yaml/pair_results.csv) (1 rows)**
+
+| hot_duration (s) | hot_duration status | hot_duration note |
+| --- | --- | --- |
+| 2.0 | complete | — |
 
 No window table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -2068,26 +2068,26 @@ Why these results: request is the driver; each update advances the configured 1 
 
 [Run status and table list](../examples/results/timing-fixed-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/timing-fixed-yaml/事件结果.csv) (4 rows)**
+**Event results: [Download full event_results.csv](../examples/results/timing-fixed-yaml/event_results.csv) (4 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | change | 7 | 7 | — | 瞬时事件 | — |
-| 2 | hot | 1 | 6 | 6 | 正常结束 | — |
-| 3 | request_edge | 1 | 1 | — | 瞬时事件 | — |
-| 4 | response_edge | 3 | 3 | — | 瞬时事件 | — |
+| 1 | change | 7 | 7 | — | instant | — |
+| 2 | hot | 1 | 6 | 6 | ended | — |
+| 3 | request_edge | 1 | 1 | — | instant | — |
+| 4 | response_edge | 3 | 3 | — | instant | — |
 
-**Session results: [Download full 会话结果.csv](../examples/results/timing-fixed-yaml/会话结果.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/timing-fixed-yaml/session_results.csv) (1 rows)**
 
-| hot_duration（s） | hot_duration：状态 | hot_duration：说明 |
-| --- | --- | --- |
-| 2.0 | 完整 | — |
-
-**Pairing results: [Download full 配对结果.csv](../examples/results/timing-fixed-yaml/配对结果.csv) (1 rows)**
-
-| 配对编号 | 规则 | 请求区间 | 响应区间 | 判定时间（s） | 延迟（s） | 配对状态 | 说明 |
+| Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pair | 3 | 4 | 3 | 1 | 已响应 | — |
+| 1 | pair | 3 | 4 | 3 | 1 | responded | — |
+
+**Pairing results: [Download full pair_results.csv](../examples/results/timing-fixed-yaml/pair_results.csv) (1 rows)**
+
+| hot_duration (s) | hot_duration status | hot_duration note |
+| --- | --- | --- |
+| 2.0 | complete | — |
 
 No window table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -2105,19 +2105,19 @@ Why these results: The condition creates actual activities [1,2), [3,4), and [6,
 
 [Run status and table list](../examples/results/window-exit-delay-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/window-exit-delay-yaml/事件结果.csv) (3 rows)**
+**Event results: [Download full event_results.csv](../examples/results/window-exit-delay-yaml/event_results.csv) (3 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pressed | 1 | 1 | 2 | 正常结束 | — |
-| 2 | pressed | 3 | 3 | 4 | 正常结束 | — |
-| 3 | pressed | 6 | 6 | 7 | 正常结束 | — |
+| 1 | pressed | 1 | 1 | 2 | ended | — |
+| 2 | pressed | 3 | 3 | 4 | ended | — |
+| 3 | pressed | 6 | 6 | 7 | ended | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/window-exit-delay-yaml/窗口结果.csv) (1 rows)**
+**Window results: [Download full window_results.csv](../examples/results/window-exit-delay-yaml/window_results.csv) (1 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 9 | 完整 | 1、2、3 | — |
+| 1 | context | 1 | 9 | complete | 1, 2, 3 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -2135,19 +2135,19 @@ Why these results: Rising edges at 1, 3, and 6 s extend forward by 3 s, giving [
 
 [Run status and table list](../examples/results/window-merged-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/window-merged-yaml/事件结果.csv) (3 rows)**
+**Event results: [Download full event_results.csv](../examples/results/window-merged-yaml/event_results.csv) (3 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pressed | 1 | 1 | — | 瞬时事件 | — |
-| 2 | pressed | 3 | 3 | — | 瞬时事件 | — |
-| 3 | pressed | 6 | 6 | — | 瞬时事件 | — |
+| 1 | pressed | 1 | 1 | — | instant | — |
+| 2 | pressed | 3 | 3 | — | instant | — |
+| 3 | pressed | 6 | 6 | — | instant | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/window-merged-yaml/窗口结果.csv) (1 rows)**
+**Window results: [Download full window_results.csv](../examples/results/window-merged-yaml/window_results.csv) (1 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 9 | 完整 | 1、2、3 | — |
+| 1 | context | 1 | 9 | complete | 1, 2, 3 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
@@ -2165,21 +2165,21 @@ Why these results: button_pressed rises at 1, 3, and 6 s, producing three point 
 
 [Run status and table list](../examples/results/window-minimal-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full 事件结果.csv](../examples/results/window-minimal-yaml/事件结果.csv) (3 rows)**
+**Event results: [Download full event_results.csv](../examples/results/window-minimal-yaml/event_results.csv) (3 rows)**
 
-| 区间 | 规则 | 开始时间（s） | 确认时间（s） | 结束时间（s） | 区间状态 | 说明 |
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | pressed | 1 | 1 | — | 瞬时事件 | — |
-| 2 | pressed | 3 | 3 | — | 瞬时事件 | — |
-| 3 | pressed | 6 | 6 | — | 瞬时事件 | — |
+| 1 | pressed | 1 | 1 | — | instant | — |
+| 2 | pressed | 3 | 3 | — | instant | — |
+| 3 | pressed | 6 | 6 | — | instant | — |
 
-**Window results: [Download full 窗口结果.csv](../examples/results/window-minimal-yaml/窗口结果.csv) (3 rows)**
+**Window results: [Download full window_results.csv](../examples/results/window-minimal-yaml/window_results.csv) (3 rows)**
 
-| 窗口编号 | 窗口 | 开始时间（s） | 结束时间（s） | 窗口状态 | 父事件区间 | 说明 |
+| Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | context | 1 | 4 | 完整 | 1 | — |
-| 2 | context | 3 | 6 | 完整 | 2 | — |
-| 3 | context | 6 | 9 | 完整 | 3 | — |
+| 1 | context | 1 | 4 | complete | 1 | — |
+| 2 | context | 3 | 6 | complete | 2 | — |
+| 3 | context | 6 | 9 | complete | 3 | — |
 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 

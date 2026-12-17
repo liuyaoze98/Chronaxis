@@ -12,9 +12,9 @@ def normalized_mean_terms(values, weights, denominator):
     """
     try:
         if values.ndim != 1 or weights.shape != values.shape or not np.isfinite(denominator) or denominator <= 0:
-            raise ValueError('均值需要同形一维输入和有限正分母')
+            raise ValueError('A mean needs 1-D inputs of the same shape and a finite positive denominator')
         if np.any(~np.isfinite(values)) or np.any(~np.isfinite(weights)) or np.any(weights <= 0):
-            raise ValueError('均值回读需要有限数值和正权重')
+            raise ValueError('Reading back a mean needs finite values and positive weights')
         with np.errstate(over='ignore', under='ignore', invalid='ignore'):
             terms = np.multiply(values, weights / denominator)
         quality = Q.NONE

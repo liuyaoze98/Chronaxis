@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chronaxis"
-version = "0.4.0"
+version = "0.5.0"
 description = "Declarative analysis of multi-source time series"
 dynamic = ["readme"]
 authors = [{name = "liuyaoze", email = "work@liuyaoze.com"}]
@@ -17,13 +17,17 @@ classifiers = [
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Information Analysis",
 ]
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.12,<3.16"
 # 运行依赖允许范围与复现约束分开；平台能力要求见安装说明。
 dependencies = [
     "numpy>=1.26.3,<2.6; python_version < '3.13'",
-    "numpy>=2.1,<2.6; python_version >= '3.13'",
+    "numpy>=2.1,<2.6; python_version == '3.13'",
+    "numpy>=2.3.2,<2.6; python_version == '3.14'",
+    "numpy>=2.5.2,<2.6; python_version >= '3.15'",
     "ruamel.yaml==0.19.1",
     "python-can==4.6.1",
     "cantools>=39.4.3,<46",

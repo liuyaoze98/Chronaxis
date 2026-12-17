@@ -55,9 +55,9 @@ def value_preview(value):
     容器仅报类型/大小，防止错误输出整份配置、内存行或自由元数据。
     """
     if type(value) is dict:
-        return f'对象（{len(value)}个字段）'
+        return f'object ({len(value)} fields)'
     if type(value) is list:
-        return f'数组（{len(value)}项）'
+        return f'array ({len(value)} items)'
     text=json.dumps(value,ensure_ascii=False,allow_nan=False)
     return text if len(text)<=180 else text[:177]+'…'
 
@@ -86,9 +86,9 @@ def locate_error(error,document):
     error.location=document.location_for(parts)
     current=document.data
     name=None
-    labels={'signals':'信号','sources':'来源','rules':'规则','windows':'窗口',
-            'calculations':'计算项','sequences':'序列','jobs':'任务','presets':'预设'}
-    label=next((labels[part] for part in parts if part in labels),'对象')
+    labels={'signals':'signal','sources':'source','rules':'rule','windows':'window',
+            'calculations':'calculation','sequences':'sequence','jobs':'job','presets':'preset'}
+    label=next((labels[part] for part in parts if part in labels),'object')
     # 从根走向出错字段，最近的命名对象比根dataset更能解释该处声明。
     missing=False
     for part in (*parts,None):
@@ -106,7 +106,7 @@ def locate_error(error,document):
             missing=True
             break
     error.object_name=None if name is None else label+' '+name
-    error.value_preview='未提供' if missing else value_preview(current)
+    error.value_preview='not given' if missing else value_preview(current)
     origin=document.origin_for(parts)
     if origin is not None:
         error.source=origin.source

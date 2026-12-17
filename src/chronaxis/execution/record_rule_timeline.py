@@ -44,7 +44,7 @@ class RecordRuleTimeline:
         返回: 新owner。异常: 原构造错误附record_rule_cleanup_owner。
         """
         if type(batch_ticks) is not bool:
-            raise TypeError('batch_ticks需要bool')
+            raise TypeError('batch_ticks must be bool')
         self._plan,self._request,self._state,self._budget=plan,request,state,budget
         self._step,self._driver,self._ends,self._consumer=step_ns,driver,observation_ends,consumer
         self._step_consumer=step_consumer
@@ -112,7 +112,7 @@ class RecordRuleTimeline:
                     self._alarm=getattr(error,'record_alarm_cleanup_owner',None)
                     raise
         except BaseException as error:
-            _cleanup_owner(self,error,'record_rule_cleanup_owner','在线规则构造')
+            _cleanup_owner(self,error,'record_rule_cleanup_owner','live rule setup')
             raise
 
     @property
@@ -231,7 +231,7 @@ class RecordRuleTimeline:
                     self._failed=True
                     if primary is None:
                         raise
-                    primary.add_note('规则输出批清理失败：'+type(cleanup).__name__)
+                    primary.add_note('Cleaning up a rule output batch failed: '+type(cleanup).__name__)
 
     def deliver(self,event):
         """交付一个先前由push_columns收集起来的事件。参数: 本规则检测出的事件。返回: None。异常: 消费者原错。"""
@@ -272,7 +272,7 @@ class RecordRuleTimeline:
     def _open(self):
         """拒绝失效实例。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('在线规则已关闭或失败')
+            raise ResultClosedError('The live rule is closed or failed')
 
     def begin(self,observed_start):
         """用实际观察起点建立检测器，空来源由父跳过。
@@ -281,7 +281,7 @@ class RecordRuleTimeline:
         """
         self._open()
         if self._start is not None:
-            raise ValueError('在线规则不能重复开始')
+            raise ValueError('The live rule cannot start twice')
         start=max(observed_start,self._plan.dataset.domain.start_ns)
         if start>self._end:
             self._finished=True
@@ -394,7 +394,7 @@ class RecordRuleTimeline:
             except BaseException as cleanup:
                 if primary is None:
                     raise
-                primary.add_note('规则输出批清理失败：'+type(cleanup).__name__)
+                primary.add_note('Cleaning up a rule output batch failed: '+type(cleanup).__name__)
         self._pending=None
 
     def _must_flush(self,tick: ConditionTick,previous: tuple) -> bool:
@@ -439,7 +439,7 @@ class RecordRuleTimeline:
             except BaseException as cleanup:
                 if primary is None:
                     raise
-                primary.add_note('规则输出批清理失败：'+type(cleanup).__name__)
+                primary.add_note('Cleaning up a rule output batch failed: '+type(cleanup).__name__)
 
     def _note_ticks(self,ticks: tuple) -> None:
         """更新本规则的条件概况与计数质量，不推进检测器。
@@ -562,7 +562,7 @@ class RecordRuleTimeline:
         """
         self._open()
         if not self._finished and self._start is not None:
-            raise ValueError('规则未结束，不能报告结果概况')
+            raise ValueError('The rule has not finished; no result summary yet')
         from ..results.analysis_outcome import RuleOutcome
         # 无观测只报告实际求值需要且一直没有观测的别名。静态绑定仍校验两个分支。
         missing=tuple(name for name in self._request.dependencies if self._state.get(name) is None
@@ -608,7 +608,7 @@ class RecordRuleTimeline:
         if self._alarm is None:
             return None
         if not self._finished and self._start is not None:
-            raise ValueError('报警尚未完成')
+            raise ValueError('The alarm has not finished')
         return self._alarm.finish()
 
     @property

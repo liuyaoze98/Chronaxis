@@ -74,7 +74,7 @@ class FastFileTests(unittest.TestCase):
         root = self.root/'out'
         manifest = run_prepared(self.blf('good.blf',[{}]),root,engine='chrginfo_corrected')
         old = {p:p.read_bytes() for p in root.iterdir()}
-        with self.assertRaisesRegex(ValueError,'第 2 条记录'):
+        with self.assertRaisesRegex(ValueError,'record 2'):
             run_prepared(self.blf('bad.blf',[{},dict(data=b'\01')]),root,engine='chrginfo_corrected')
         self.assertEqual(old,{p:p.read_bytes() for p in root.iterdir()})
         self.assertEqual(json.loads(manifest.read_bytes())['status'],'completed')
@@ -91,7 +91,7 @@ class FastFileTests(unittest.TestCase):
                 rows, _ = run_one(spec)
                 self.assertEqual(rows[0]['value'],400.)
         path.write_text(header + first + '0.100000 1 0 Rx d 2 A0 0F\n', encoding='ascii')
-        with self.assertRaisesRegex(ValueError,'时间回退'):
+        with self.assertRaisesRegex(ValueError,'backwards'):
             run_one(spec)
 
     def test_public_example_and_repeated_run(self):
@@ -101,7 +101,7 @@ class FastFileTests(unittest.TestCase):
             report = json.loads(path.read_bytes())
             with (path.parent/report['outputs'][0]['name']).open(encoding='utf8') as stream:
                 row, = csv.DictReader(stream)
-                self.assertEqual((row['计算项'],float(row['结果']),row['单位']),('energy',800.,'J'))
+                self.assertEqual((row['Calculation'],float(row['Result']),row['Unit']),('energy',800.,'J'))
 
     def test_public_power_time_and_energy_contributions(self):
         """公开入口区分功率乘时间与已有能量直接相加，ASC和BLF均得到1000J。
@@ -148,4 +148,4 @@ class FastFileTests(unittest.TestCase):
                     report=json.loads(manifest.read_bytes())
                     with (manifest.parent/report['outputs'][0]['name']).open(encoding='utf8',newline='') as stream:
                         row,=csv.DictReader(stream)
-                    self.assertEqual((float(row['结果']),row['单位'],row['状态']),(1000.,'J','完整'))
+                    self.assertEqual((float(row['Result']),row['Unit'],row['Status']),(1000.,'J','complete'))

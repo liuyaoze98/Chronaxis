@@ -45,11 +45,11 @@ def _static_metadata_cost(value, seen):
             seen.add(identity)
             continue
         if identity in active:
-            raise ResultFormatError('静态声明存在循环引用')
+            raise ResultFormatError('A static declaration refers to itself')
         if identity in seen:
             continue
         if depth > 32:
-            raise ResultFormatError('静态声明容器超过32层')
+            raise ResultFormatError('A static declaration is more than 32 levels deep')
         # 回调与注册表由宿主持有，不遍历任意Python函数及其全局环境。
         if type(item) in (ExtensionRegistry, FunctionSpec, ReductionSpec, TransformSpec):
             total += 256
@@ -68,7 +68,7 @@ def _static_metadata_cost(value, seen):
                 member = getattr(item, field.name)
                 if type(item) is ExprNode and field.name == 'args':
                     if type(member) is not tuple or any(type(child) is not ExprNode for child in member):
-                        raise ResultFormatError('静态表达式参数结构错误')
+                        raise ResultFormatError('Wrong static expression argument structure')
                     # args容器本身独立计费，子节点延续表达式外的普通深度。
                     if id(member) not in seen:
                         total += getsizeof(member)
@@ -87,7 +87,7 @@ def _static_metadata_cost(value, seen):
             total += getsizeof(item)
             children = [(member, depth + 1, False) for member in item]
         else:
-            raise ResultFormatError('静态声明类型无法估算')
+            raise ResultFormatError('A static declaration type cannot be sized')
         # DFS离开时才登记seen，保证共享子树去重不会掩盖环。
         active.add(identity)
         pending.append((item, depth, True))

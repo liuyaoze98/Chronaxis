@@ -56,7 +56,7 @@ def verify_power_statistics_csv(path):
     expected = power_statistics_expected()
     # 表头的顺序、名称、单位和固定状态文本都属于确定输出，必须精确一致。
     headers = [field for name in sorted(expected)
-               for field in (f'{name}（{expected[name][1]}）', name + '：状态', name + '：说明')]
+               for field in (f'{name} ({expected[name][1]})', name + ' status', name + ' note')]
     # CSV允许UTF-8 BOM；扣除编码标记和行终止符后，确定性表头按UTF-8字节核对。
     first_line = Path(path).read_bytes().removeprefix(b'\xef\xbb\xbf').splitlines()[0]
     assert first_line == ','.join(headers).encode('utf-8'), '功率统计表头字节或单位不符'
@@ -68,8 +68,8 @@ def verify_power_statistics_csv(path):
     row = rows[0]
     actual = {}
     for name, (value, unit) in expected.items():
-        assert row[name + '：状态'] == '完整' and row[name + '：说明'] == '', (name, row)
-        actual[name] = float(row[f'{name}（{unit}）'])
+        assert row[name + ' status'] == 'complete' and row[name + ' note'] == '', (name, row)
+        actual[name] = float(row[f'{name} ({unit})'])
         assert isclose(actual[name], value, rel_tol=1e-12, abs_tol=1e-12), (name, actual[name], value)
     return actual
 
@@ -94,7 +94,7 @@ def verify_power_statistics_publication(manifest_path):
         target = (path.parent / item['name']).resolve()
         assert target.is_relative_to(path.parent) and target.is_file(), item['name']
         assert target.stat().st_size == item['bytes'], item['name']
-        if target.name.startswith('会话结果_') and target.suffix == '.csv':
+        if target.name.startswith('session_results_') and target.suffix == '.csv':
             tables.append(target)
-    assert len(tables) == 1, ('缺少唯一的会话结果表', tables)
+    assert len(tables) == 1, ('缺少唯一的session_results表', tables)
     return verify_power_statistics_csv(tables[0])

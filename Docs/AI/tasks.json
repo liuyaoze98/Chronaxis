@@ -9,7 +9,7 @@
       "requires": "信号定义、单位、有效期及所需actual/fixed/DBC间隔规则；最小例使用实际经过的时间。",
       "applicable": "使用calculations[].operation: integral进行时间积分，可处理不等间隔更新及有效前值；时间权重由所选间隔规则决定。",
       "not_applicable": "不能因为结果同为能量就换成FAST_MESSAGE_ENERGY；fast要求公式输入都来自当条报文，且每条贡献已经定义。",
-      "check": "运行后从完成清单outputs定位会话结果CSV：energy（J）为30，energy：状态为完整。本例单ASC、默认concatenate在当前进程读取，配置上限4不代表创建四个子进程。",
+      "check": "运行后从完成清单outputs定位会话结果表session_results：energy (J)为30，energy status为complete。本例单ASC，单个文件直接按先后读，在当前进程读取，配置上限4不代表创建四个子进程。",
       "fields": [
         "sources",
         "signals",
@@ -49,8 +49,8 @@
       "id": "CONTINUOUS_FILES",
       "intent": "同一次充电多个连续文件并行读取与解码",
       "example": "../Current/examples/continuous-parallel.yaml",
-      "requires": "完整文件列表、DBC与信号绑定和时间坐标；归并方式保持默认auto（运行开始按文件头选择，选择写入清单file_merge_notes），交叠超过1秒报错时先核对文件；进程数为正整数。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。会话结果表第一条记录的energy（J）为38，energy：状态为完整；配置上限4、文件数2，计划读取子进程上限2。",
+      "requires": "完整文件列表、DBC与信号绑定和时间坐标；file_merge保持默认merge_by_time（说明与警告写入清单file_merge_notes），交叠超过1秒有警告时先请用户核对文件，交界处要首尾接上时经同意写move_to_follow；进程数为正整数。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。会话结果表session_results第一条记录的energy (J)为38，energy status为complete；配置上限4、文件数2，计划读取子进程上限2。",
       "fields": [
         "sources",
         "signals",
@@ -84,7 +84,7 @@
       "intent": "对不等间隔CAN报文计算滚动电流或变化率",
       "example": "../Current/examples/temporal/analysis.yaml",
       "requires": "电流字段、单位、有效期、actual/fixed/DBC口径及驱动、回看窗口和输出步长。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。选择结果表中，计算项average_rows、时间（s）=0.2的值为130/9 A（约14.444444）；数值状态和选择状态须有效。本例使用100ms DBC周期；实际时间的18 A属于修改间隔规则后的另一个配置。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。选择结果表selection_results中，Calculation列为average_rows、Time (s)=0.2的Value为130/9 A（约14.444444）；Value status和Selection status须有效。本例使用100ms DBC周期；实际时间的18 A属于修改间隔规则后的另一个配置。",
       "fields": [
         "sources",
         "signals",
@@ -154,7 +154,7 @@
       "intent": "BLF / ASC 报文积分",
       "example": "../Current/examples/analysis.yaml",
       "requires": "日志、通道、正确DBC、功率单位和时钟。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。会话结果同一行：energy（J）=38、sample_average（W）=6、time_average（W）=38/6；三项状态均为完整。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。会话结果表session_results同一行：energy (J)=38、sample_average (W)=6、time_average (W)=38/6；三项状态均为complete。",
       "fields": [
         "sources",
         "signals",
@@ -179,7 +179,7 @@
       "applicable": "自定义状态和数值条件、达到或严格超过时长、从条件开始处积分、可选能量单位。示例为strict >60s、显式selection_origin: onset、实际时间间隔。",
       "not_applicable": "逐消息贡献查询MESSAGE_ENERGY；满足同帧计算等限制时再选FAST_MESSAGE_ENERGY。独立任务使用BATCH，同模板fast总计查询FAST_TEMPLATE_TOTAL。",
       "alternative": "charge_session只适用于它的严格电流>、持续>=、Wh/Ah及方向/测点契约，不因为名称包含充电就套用。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。事件结果仅有一个合格区间：同一行开始时间（s）=61、结束时间（s）=122、energy_kwh（kWh）=0.06777777777777777、energy_kwh：状态=完整、energy_kwh：说明为空、统计开始（s）=61；60秒整无事件，不能改成60.1秒模拟严格比较。默认可读CSV无需按ID拼表。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。事件结果表event_results仅有一个合格区间：同一行Start (s)=61、End (s)=122、energy_kwh (kWh)=0.06777777777777777、energy_kwh status=complete、energy_kwh note为空、Statistics start (s)=61；60秒整无事件，不能改成60.1秒模拟严格比较。默认可读CSV无需按ID拼表。",
       "fields": [
         "sources",
         "signals",
@@ -199,7 +199,7 @@
       "intent": "功率表、实际时间积分",
       "example": "../Current/examples/input-csv-minimal.yaml",
       "requires": "时间列、单位、功率列和有效期。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。会话结果第一条记录energy（J）=38、energy：状态=完整；本例CSV在当前进程读取。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。会话结果表session_results第一条记录energy (J)=38、energy status=complete；本例CSV在当前进程读取。",
       "fields": [
         "sources",
         "signals",
@@ -219,7 +219,7 @@
       "intent": "充电过程、电量与充电能量",
       "example": "../Current/examples/preset-charge-energy.yaml",
       "requires": "表示充电的状态（状态码或取值表文字，可多个；文字须与取值表完全相同）或电流门槛、附加条件，电流方向（充电为正或为负）、电池包端测点、电压、持续时间及比较方式、能量单位。教学例使用ASC；使用BLF时替换为自己的日志、DBC及绑定。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。事件结果同一行开始时间（s）=1、结束时间（s）=3、demo_preset_energy（kWh）=0.0022222222222222222、demo_preset_charge（Ah）=0.005555555555555556，两项状态完整；聚合结果的demo_preset_energy_total与demo_preset_charge_total与这一段相同，状态完整（未声明dataset.domain时按实际观测范围判定）。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。事件结果表event_results同一行Start (s)=1、End (s)=3、demo_preset_energy (kWh)=0.0022222222222222222、demo_preset_charge (Ah)=0.005555555555555556，两项状态为complete；聚合结果表aggregation_results的demo_preset_energy_total与demo_preset_charge_total与这一段相同，状态为complete（未声明dataset.domain时按实际观测范围判定）。",
       "fields": [
         "presets",
         "signals",
@@ -243,7 +243,7 @@
       "intent": "持续活动、退出合并、事件关联",
       "example": "../Current/examples/window-merged.yaml",
       "requires": "条件、时间单位、窗口及允许间隔。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。事件结果保留三个点事件；窗口结果context的开始时间（s）=1、结束时间（s）=9、父事件区间为1、2、3。默认可读表使用区间编号，不用parent_event_ids字段查列。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。事件结果表event_results保留三个点事件；窗口结果表window_results context的Start (s)=1、End (s)=9、Event no.为1、2、3。默认可读表使用区间编号，不用parent_event_ids字段查列。",
       "fields": [
         "rules",
         "windows",
@@ -261,7 +261,7 @@
       "intent": "报警上下文、上升沿",
       "example": "../Current/examples/preset-fault-context.yaml",
       "requires": "明确定义的布尔报警及前后时间；报警由故障等级、故障码等数值决定时用预设的alarm_condition（如fault_level >= 2）。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。事件结果的demo_preset_alarm在1秒出现；窗口结果demo_preset_context范围0至3秒，父事件区间为1。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。事件结果表event_results的demo_preset_alarm在1秒出现；窗口结果表window_results demo_preset_context范围0至3秒，Event no.为1。",
       "fields": [
         "presets",
         "windows",
@@ -281,7 +281,7 @@
       "intent": "请求响应、超时、观测不足",
       "example": "../Current/examples/sequence-outcomes.yaml",
       "requires": "请求与响应来自可比较时钟，最小和最大延迟明确。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。配对结果的配对状态依次为已响应、时限内未响应、无法确定；首项延迟（s）=1，第三项说明数值超出允许范围。未知观测不能当确定未响应。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。配对结果表pair_results的Status依次为responded、no response in time、indeterminate；首项Delay (s)=1，第三项Note为out of range。未知观测不能当确定未响应。",
       "fields": [
         "sequences",
         "rules",
@@ -301,7 +301,7 @@
       "intent": "布尔、枚举、编码与表达式别名",
       "example": "../Current/examples/signal-enum-minimal.yaml",
       "requires": "设备编码表；未定义编码不能按非零为真处理。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。事件结果中activated在0.1秒出现。表达式使用信号绑定名及声明的枚举值；semantic_id不是属性访问路径。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。事件结果表event_results中activated在0.1秒出现。表达式使用信号绑定名及声明的枚举值；semantic_id不是属性访问路径。",
       "fields": [
         "signals",
         "derived",
@@ -319,7 +319,7 @@
       "intent": "换算、单位、比例",
       "example": "../Current/examples/signal-number-conversion.yaml",
       "requires": "输入/目标单位及已有DBC换算；仅任务需要方向解释时补充方向依据。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。本例DBC解码后四个电流值为5000、7000、5000、5000 mA，自动换算为5、7、5、5 A；会话结果maximum_current（A）=7、maximum_current：状态=完整、maximum_current：说明为空。省略scale与offset时自动换算，DBC系数只执行一次。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。本例DBC解码后四个电流值为5000、7000、5000、5000 mA，自动换算为5、7、5、5 A；会话结果表session_results maximum_current (A)=7、maximum_current status=complete、maximum_current note为空。省略scale与offset时自动换算，DBC系数只执行一次。",
       "fields": [
         "signals",
         "execution"
@@ -336,7 +336,7 @@
       "intent": "数据过期、零值、部分结果",
       "example": "../Current/examples/quality.yaml",
       "requires": "周期或有效期、所需观测范围、缺失策略。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。会话结果energy（J）=20、energy：状态=部分有效；energy：说明列出仅统计有效部分、数据过期及数值超出允许范围。不能只看数值而忽略状态。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。会话结果表session_results energy (J)=20、energy status=partial；energy note列出only the valid part counted、expired及out of range。不能只看数值而忽略状态。",
       "fields": [
         "signals",
         "execution",
@@ -374,7 +374,7 @@
       "intent": "公共定义、字段来源、相对路径",
       "example": "../Current/examples/analysis-imports.yaml",
       "requires": "主配置与被引用公共定义都须提供。",
-      "check": "config origins --fields输出中检查被引用定义的来源路径；它不读取报文。随后运行时会话结果energy（J）=38、double_energy（J）=76，状态完整。",
+      "check": "config origins --fields输出中检查被引用定义的来源路径；它不读取报文。随后运行时会话结果表session_results energy (J)=38、double_energy (J)=76，状态为complete。",
       "fields": [
         "imports",
         "execution"
@@ -390,7 +390,7 @@
       "intent": "导出原始报文；需要时按事件窗口选择范围",
       "example": "../Current/examples/export-can-minimal.yaml",
       "requires": "受支持的CAN来源、明确导出范围和可写输出目录；目录可以已有结果。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的主完成清单。通过outputs定位会话表，检查voltage_area（V*s）=13、voltage_area：状态=完整、voltage_area：说明为空。本最小例导出整个已观测范围的ASC，不含事件窗口：从主清单exports.index_file打开JSONL索引；以主清单所在目录为起点，依次进入exports.directory和索引条目的directory目录，再打开其中的manifest.json。检查这份导出清单status=completed、format=asc、frames=3，并按files确认frames.asc存在。按事件截取时另选窗口配置。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的主完成清单。通过outputs定位会话结果表session_results，检查voltage_area (V*s)=13、voltage_area status=complete、voltage_area note为空。本最小例导出整个已观测范围的ASC，不含事件窗口：从主清单exports.index_file打开JSONL索引；以主清单所在目录为起点，依次进入exports.directory和索引条目的directory目录，再打开其中的manifest.json。检查这份导出清单status=completed、format=asc、frames=3，并按files确认frames.asc存在。按事件截取时另选窗口配置。",
       "fields": [
         "outputs",
         "windows",
@@ -410,7 +410,7 @@
       "intent": "Python 加载、写出与关闭",
       "example": "../Current/examples/input-csv-minimal.yaml",
       "requires": "已安装对应版本、完整计划及可写结果目录；使用write返回的实际清单路径。",
-      "check": "打开脚本最后打印的完成清单路径，再通过outputs定位会话结果表。run_analysis.py先校验再执行，终端应显示energy 38.0 J complete并打印本轮完成清单路径；会话结果energy（J）=38、energy：状态=完整。程序在读完游标后关闭结果。",
+      "check": "打开脚本最后打印的完成清单路径，再通过outputs定位会话结果表session_results。run_analysis.py先校验再执行，终端应显示energy 38.0 J complete并打印本轮完成清单路径；会话结果表session_results energy (J)=38、energy status=complete。程序在读完游标后关闭结果。",
       "fields": [
         "outputs"
       ],
@@ -448,7 +448,7 @@
       "intent": "ASC / DBC 电压查标定表，计算平均功率",
       "example": "../Current/examples/lookup-power.yaml",
       "requires": "输入单位、表的点对及输出单位。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。会话结果rated_power（W）约16.6666666667且状态完整；3、7、3 V查表得到10、30、10 W，样本均值为50/3 W。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。会话结果表session_results rated_power (W)约16.6666666667且状态为complete；3、7、3 V查表得到10、30、10 W，样本均值为50/3 W。",
       "fields": [
         "signals",
         "lookups",
@@ -475,7 +475,7 @@
       "intent": "功率样本与时间加权统计；对标量计算结果、配对延迟、事件或最终片段进行结果聚合",
       "example": "../Current/examples/power-statistics.yaml",
       "requires": "确定结果总体、已命名来源、操作和分组；确认是否纳入部分数值及总体不完整时如何报告。本例求逐事件均值的P95；references包含计算、配对、事件和窗口来源的完整规则。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。会话表readings（1）=5、starts（1）=2、loads（1）=2、cycles（1）=1、reading_p95（W）=18、held_rms（W）约11.05542；聚合表load_mean_p95的结果=19.5 W、候选数=参与数=2，状态完整。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。会话结果表session_results readings (1)=5、starts (1)=2、loads (1)=2、cycles (1)=1、reading_p95 (W)=18、held_rms (W)约11.05542；聚合结果表aggregation_results load_mean_p95的Result=19.5 W、Candidates=Used=2，Status为complete。",
       "fields": [
         "rules",
         "windows",
@@ -520,7 +520,7 @@
       "intent": "使用通用分析入口按每条目标CAN消息计算贡献并累计",
       "example": "../Current/examples/message-minimal.yaml",
       "requires": "确认目标通道/报文、DBC、单位及expr计算的每条贡献。由功率求能量时确认时间因子；输入已是能量贡献时不再乘时间。完整字段及限制见references。",
-      "check": "运行成功后打开终端JSON的manifest字段指向的清单，通过outputs定位以下可读结果表。会话表energy（J）=800、energy：状态=完整；两条同刻4000W消息各乘0.1秒得到400J，1秒记录不在[0,1)范围。",
+      "check": "运行成功后打开终端摘要manifest一行（加--format json时为JSON的manifest字段）指向的清单，通过outputs定位以下可读结果表。会话结果表session_results energy (J)=800、energy status=complete；两条同刻4000W消息各乘0.1秒得到400J，1秒记录不在[0,1)范围。",
       "fields": [
         "sources",
         "signals",
@@ -563,7 +563,7 @@
       "intent": "对一个 ASC/BLF 按当条报文的真实解码值和固定贡献时间累计能量",
       "example": "../Current/examples/fast/analysis.yaml",
       "requires": "确认单位、frame_id、DBC、通道，以及是否需要按方向只累计一组（split_by_sign）。由功率求能量时定义每条报文代表的时长；已经是能量贡献时不再乘时间。",
-      "check": "从本轮manifest_path打开清单，以outputs定位CSV：计算项=energy、结果=800、单位=J、状态=完整、说明为空。计数读取execution.calculation_counts。无目标帧时结果为空；有有效目标但都不在 split_by_sign 所选方向时为0。",
+      "check": "从本轮manifest_path打开清单，以outputs定位CSV：Calculation=energy、Result=800、Unit=J、Status=complete、Note为空。计数读取execution.calculation_counts。无目标帧时结果为空；有有效目标但都不在 split_by_sign 所选方向时为0。",
       "fields": [
         "sources",
         "signals",
@@ -612,8 +612,8 @@
       "id": "FAST_CONTINUOUS_SESSION",
       "intent": "用多个进程计算同一次记录的ASC/BLF分卷，输出一套会话累计结果",
       "example": "../Current/examples/fast/session.yaml",
-      "requires": "确认同一来源、同帧贡献；file_merge保持默认auto（交叠超过1秒时先核对文件），设置进程数。",
-      "check": "从manifest_path清单的outputs定位CSV：计算项energy的结果=1200、单位=J、状态=完整。execution.calculation_counts给出目标/有效/入选数；execution.worker_pids记录本次实际工作进程，不用配置上限替代实测。",
+      "requires": "确认同一来源、同帧贡献；file_merge保持默认merge_by_time（交叠超过1秒有警告时先核对文件），设置进程数。",
+      "check": "从manifest_path清单的outputs定位CSV：Calculation=energy的Result=1200、Unit=J、Status=complete。execution.calculation_counts给出目标/有效/入选数；execution.worker_pids记录本次实际工作进程，不用配置上限替代实测。",
       "fields": [
         "sources",
         "signals",

@@ -27,9 +27,9 @@ def _nonnegative_integer(value, name):
     异常: TypeError为非原生int，ValueError为负数；无I/O。
     """
     if type(value) is not int:
-        raise TypeError(name + '需要原生int')
+        raise TypeError(name + ' must be an int')
     if value < 0:
-        raise ValueError(name + '需要非负整数')
+        raise ValueError(name + ' must be a non-negative integer')
 
 
 def can_field_from_key(text):
@@ -41,13 +41,13 @@ def can_field_from_key(text):
         不接受仅语义相同但空白、键序或转义不同的文本，不eval或反序列化任意对象。
     """
     if type(text) is not str:
-        raise TypeError('CAN field需要规范JSON str')
+        raise TypeError('A CAN field must be a standard JSON str')
     # 先以字符数拒绝明显超长输入，再核UTF-8字节、JSON树和唯一定位字段。
     if not text or len(text) > MAX_WIRE_BYTES:
-        raise ValueError('CAN field为空或超过wire上限')
+        raise ValueError('A CAN field is empty or too long to send')
     field = field_from_dict(decode_packet(text.encode('utf-8')))
     if text != field.key:
-        raise ValueError('CAN field不是规范JSON定位键')
+        raise ValueError('A CAN field is not a standard JSON location key')
     return field
 
 
@@ -57,8 +57,10 @@ class LegacyCANSpec:
 
     name: str  # 当前计划来源的安全简单名称，不是DBC消息名。
     path: Path  # 首个BLF声明；不扫描目录，连续文件由paths显式提供。
-    dbc_path: Path  # 同次worker加载的唯一DBC声明，不在此读取。
-    channel: int  # 明确单通道，非负原生int，不猜缺失通道。
+    # 同次worker加载的唯一DBC声明，不在此读取。None表示来源没有DBC（FRAME-CONVERT-01）：只能导出、转换原帧，
+    # 不解码任何信号，旧读取链不可用；此时channel也为None。
+    dbc_path: Path | None
+    channel: int | None  # 明确单通道，非负原生int，不猜缺失通道；没有DBC时为None。
     timebase: TimebaseSpec  # 完整时基声明，来源名称相同不自动证明同步。
     unit: str = 's'  # 原函数返回浮点秒，首版只接受s，不按文件名推断。
     offset_ns: int = 0  # 明确int64固定纳秒偏移，不更改原timestamp。
@@ -68,10 +70,13 @@ class LegacyCANSpec:
 
     paths: tuple[Path, ...] = ()  # 显式连续BLF；空tuple沿用path单文件，首项必须等于path。
     decode_policy: str = 'legacy'  # 新版本默认strict；旧调用保原宽松解码。
-    file_merge: str = 'concatenate'  # concatenate按文件顺序；time_order按原时间稳定归并；auto在运行开始时选其一（FIX-RIGID-01/B，配置省略时为auto）。
+    # 读取声明里的接法（VOLUME-JOIN-01）：unset为配置没写（运行开始时按merge_by_time处理），concatenate对应strict_validation，
+    # time_order对应merge_by_time，move_to_follow为后一个文件平移接在前一个后面；运行开始后为执行用的接法（只有concatenate、time_order）。
+    file_merge: str = 'concatenate'
     # absolute时BLF文件头所用的时区分钟数；分析时间为记录时钟减该时区，relative为None。
     timezone_offset_minutes: int | None = None
-    file_merge_notes: tuple = field(default=(), compare=False)  # auto选择的说明，运行开始时写入，进入运行清单。
+    file_merge_notes: tuple = field(default=(), compare=False)  # 对齐、平移的说明与警告，运行开始时写入，进入运行清单。
+    file_merge_choice: str = field(default='', compare=False)  # 显示给用户的取值，运行开始时写入；空为按file_merge换算。
 
     @property
     def input_paths(self):
@@ -86,46 +91,52 @@ class LegacyCANSpec:
             后缀、通道、单位、profile或解码/检查范围不符；OverflowError为offset_ns超出int64。
         副作用: 无open/stat/resolve/DBC/依赖加载，不核实存在性或实际BLF内容。
         """
-        if type(self.file_merge) is not str or self.file_merge not in ('auto', 'concatenate', 'time_order'):
-            raise ValueError('file_merge需要auto、concatenate或time_order')
+        if type(self.file_merge) is not str or self.file_merge not in ('unset', 'concatenate', 'time_order', 'move_to_follow'):
+            raise ValueError('file_merge must be unset, concatenate, time_order or move_to_follow (values inside the program)')
+        if self.file_merge_choice not in ('', 'strict_validation', 'merge_by_time', 'move_to_follow'):
+            raise ValueError('file_merge_choice must be strict_validation, merge_by_time or move_to_follow')
         if type(self.file_merge_notes) is not tuple or any(type(item) is not str for item in self.file_merge_notes):
-            raise TypeError('file_merge_notes需要字符串tuple')
+            raise TypeError('file_merge_notes must be a tuple of strings')
         require_identifier(self.name, 'can.name')
         # 后缀只限定本次支持范围；DBC保Path，不额外猜格式、改路径或检查内容。
-        if not isinstance(self.path, Path) or not isinstance(self.dbc_path, Path):
-            raise TypeError('CAN path/dbc_path需要Path')
+        if not isinstance(self.path, Path) or (self.dbc_path is not None and not isinstance(self.dbc_path, Path)):
+            raise TypeError('CAN path and dbc_path must be Path (dbc_path can be None)')
+        # DBC与通道成对出现：没有DBC时也没有要解码的通道。
+        if (self.dbc_path is None) != (self.channel is None):
+            raise ValueError('The CAN DBC and channel must both be given or both left out')
         if self.path.suffix.lower() != '.blf':
-            raise ValueError('首版CAN仅声明单BLF来源')
+            raise ValueError('This CAN source can only declare one BLF source')
         from ..legacy.decode_policy import validate_decode_policy
         validate_decode_policy(self.decode_policy)
         if (type(self.paths) is not tuple or len(self.paths) > 4096
                 or any(not isinstance(p, Path) or p.suffix.lower() != '.blf' for p in self.paths)
                 or self.paths and self.paths[0] != self.path):
-            raise ValueError('连续BLF需要原序Path tuple且首项等于path')
-        _nonnegative_integer(self.channel, 'can.channel')
+            raise ValueError('Joined BLF needs a tuple of Paths in order, starting with path')
+        if self.channel is not None:
+            _nonnegative_integer(self.channel, 'can.channel')
         if not isinstance(self.timebase, TimebaseSpec):
-            raise TypeError('CAN timebase需要TimebaseSpec')
+            raise TypeError('CAN timebase must be a TimebaseSpec')
         if type(self.unit) is not str or type(self.legacy_profile) is not str:
-            raise TypeError('CAN unit/legacy_profile需要原生str')
+            raise TypeError('CAN unit and legacy_profile must be str')
         if self.unit != 's' or self.legacy_profile != PROFILE_ID:
-            raise ValueError('CAN仅支持原浮点秒与sclicer-functions-v1')
+            raise ValueError('CAN only supports float seconds with sclicer-functions-v1')
         # 通用时间校验允许其他Integral；此静态契约额外要求原生int而非隐式归一化。
         if type(self.offset_ns) is not int:
-            raise TypeError('CAN offset_ns需要原生int')
+            raise TypeError('CAN offset_ns must be an int')
         require_int64_ns(self.offset_ns, 'can.offset_ns')
         zone = self.timezone_offset_minutes
         if zone is not None and (type(zone) is not int or not -1439 <= zone <= 1439):
-            raise ValueError('CAN BLF时区偏移需-1439到1439整数分钟')
+            raise ValueError('The CAN BLF time zone offset must be whole minutes from -1439 to 1439')
         # 本模型只检查选项值；requested与整个计划的兼容性由静态规划统一检查。
         if type(self.decode_scope) is not str:
-            raise TypeError('CAN decode_scope需要原生str')
+            raise TypeError('CAN decode_scope must be a str')
         if self.decode_scope not in ('all', 'requested'):
-            raise ValueError('CAN decode_scope需要all或requested')
+            raise ValueError('CAN decode_scope must be all or requested')
         # 检查策略与解码范围分开；完整计划负责确定实际时间消费者。
         if type(self.input_check) is not str:
-            raise TypeError('CAN input_check需要原生str')
+            raise TypeError('CAN input_check must be a str')
         if self.input_check not in ('auto', 'full'):
-            raise ValueError('CAN input_check需要auto或full')
+            raise ValueError('CAN input_check must be auto or full')
 
 
 @dataclass(frozen=True)
@@ -158,13 +169,13 @@ class CANSourceRef(SourceRef):
         super().__post_init__()
         require_text(self.path, 'can_ref.path')
         if type(self.profile) is not str or self.profile != PROFILE_ID:
-            raise ValueError('CANSourceRef仅支持sclicer-functions-v1')
+            raise ValueError('CANSourceRef only supports sclicer-functions-v1')
         # field保留用户的可选选择器，附加帧类型记录实际帧；无需逐条重新解析JSON。
         _nonnegative_integer(self.channel, 'can_ref.channel')
         if type(self.frame_id) is not int or type(self.signal) is not str:
-            raise TypeError('CANSourceRef实际ID需要int、信号名需要str')
+            raise TypeError('The CANSourceRef ID must be an int and the signal name a str')
         if type(self.is_extended) is not bool or type(self.is_fd) is not bool:
-            raise TypeError('CANSourceRef必须保存实际帧类型bool')
+            raise TypeError('CANSourceRef must keep the frame type flags as bool')
         actual = LegacyCANField(self.channel, self.signal, self.frame_id, self.is_extended, self.is_fd).key
         # 规范键按名称排序，这两个字段都在signal之前；只删除完整键值及逗号。
         # 信号文本中的双引号会被JSON转义，因此不能误删文本中的相似片段。
@@ -173,14 +184,14 @@ class CANSourceRef(SourceRef):
         if type(self.field) is not str or self.field not in (
                 actual, actual.replace(extended, ''), actual.replace(fd, ''),
                 actual.replace(extended, '').replace(fd, '')):
-            raise ValueError('CANSourceRef实际帧与绑定定位不一致')
+            raise ValueError('The CANSourceRef frame does not match the binding location')
         _nonnegative_integer(self.yield_sequence, 'can_ref.yield_sequence')
         if type(self.timestamp) is not float:
-            raise TypeError('CANSourceRef timestamp需要原生float秒')
+            raise TypeError('The CANSourceRef timestamp must be float seconds')
         if not isfinite(self.timestamp):
-            raise ValueError('CANSourceRef timestamp必须有限')
+            raise ValueError('The CANSourceRef timestamp must be finite')
         if type(self.time_quantized) is not bool:
-            raise TypeError('CANSourceRef time_quantized需要bool')
+            raise TypeError('CANSourceRef time_quantized must be bool')
 
     @property
     def evaluation_index(self):

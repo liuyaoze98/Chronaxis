@@ -26,7 +26,7 @@ def require_partial_limit(limit: int) -> int:
     """
     # 容量是精确计数，拒绝布尔、浮点或无限制配置。
     if type(limit) is not int or limit <= 0:
-        raise ValueError('积分误差项容量需要正原生int')
+        raise ValueError('The integral error term capacity must be a positive int')
     return limit
 
 
@@ -39,7 +39,7 @@ def require_sum_finish(unit: str, factor: float) -> tuple[str, float]:
     # 纯核不能凭单位文本推导因子，外层须先核对已注册的维度转换。
     require_text(unit, 'integral.output_unit')
     if type(factor) is not float or not isfinite(factor) or factor <= 0:
-        raise ValueError('积分转换因子需要正有限原生float')
+        raise ValueError('The integral conversion factor must be a positive finite float')
     return unit, factor
 
 
@@ -66,12 +66,12 @@ class IntegralSumResult:
         require_text(self.unit, 'integral.output_unit')
         if (type(self.calculation_failed) is not bool or not isinstance(self.quality, Q)
                 or type(self.valid_term_count) is not int or self.valid_term_count < 0):
-            raise TypeError('积分数值结果需要真实状态、质量和非负整数计数')
+            raise TypeError('An integral result needs a real status, a quality and non-negative integer counts')
         if self.value is not None and (type(self.value) is not float or not isfinite(self.value)):
-            raise ValueError('积分数值结果只接受有限float或None')
+            raise ValueError('An integral result only accepts a finite float or None')
         # 未知与失败都不得借零值冒充成功，成功的有效项必须有明确数值。
         if self.calculation_failed:
             if self.value is not None or self.quality == Q.NONE or self.valid_term_count == 0:
-                raise ValueError('积分计算失败需要有效项、None值及明确质量原因')
+                raise ValueError('An integral failure needs valid terms, a None value and a quality reason')
         elif ((self.valid_term_count == 0) != (self.value is None)) or self.quality != Q.NONE:
-            raise ValueError('积分成功结果的数值、计数或质量不一致')
+            raise ValueError('A successful integral value, count or quality disagree')

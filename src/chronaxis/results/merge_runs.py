@@ -12,7 +12,7 @@ from contextlib import ExitStack
 from heapq import heappop, heappush
 from pathlib import Path
 
-from .budget import _reserve_owned_ram, _release_owned_ram
+from .budget import _reserve_owned_ram, _release_owned_ram, _close_file_handle
 from .errors import AnalysisError, ResultFormatError
 
 
@@ -56,7 +56,7 @@ class _MergeResources:
         if handle is None:
             return
         try:
-            handle.close()
+            _close_file_handle(handle)
         finally:
             if handle.closed:
                 self.handles[position] = None
@@ -75,7 +75,7 @@ class _MergeResources:
             # 新FD尚未完成列表登记时仍由pending持有，也必须先关闭才可归还费用。
             if self.pending is not None:
                 try:
-                    self.pending.close()
+                    _close_file_handle(self.pending)
                 except BaseException as exc:
                     failure = exc
                 finally:
@@ -88,7 +88,7 @@ class _MergeResources:
                     if failure is None:
                         failure = exc
                     else:
-                        failure.add_note(f'归并ExitStack关闭附加失败: {type(exc).__name__}')
+                        failure.add_note(f'Closing the merge ExitStack also failed: {type(exc).__name__}')
                 finally:
                     # ExitStack虽会耗尽回调，失败FD仍在handles真实槽，不从回调是否存在猜关闭。
                     self.drained = True
@@ -102,7 +102,7 @@ class _MergeResources:
                             if failure is None:
                                 failure = exc
                             else:
-                                failure.add_note(f'归并FD关闭附加失败: {type(exc).__name__}')
+                                failure.add_note(f'Closing a merge file handle also failed: {type(exc).__name__}')
                 handle = None
             unclosed = self.pending is not None or any(handle is not None for handle in self.handles)
             if not unclosed:
@@ -112,7 +112,7 @@ class _MergeResources:
                     if failure is None:
                         failure = exc
                     else:
-                        failure.add_note(f'归并费用清理附加失败: {type(exc).__name__}')
+                        failure.add_note(f'Releasing the merge budget also failed: {type(exc).__name__}')
                 finally:
                     # 释放回调可能已更新账本再取消；按实际槽值确认，不重复抵销其他人的钱。
                     if self.owner._merge_cost == 0:
@@ -121,7 +121,7 @@ class _MergeResources:
                         self.handles.clear()
                         self.stack = None
             elif failure is None:
-                failure = AnalysisError('归并文件尚未确认关闭，保留实际责任与费用')
+                failure = AnalysisError('The merge files are not confirmed closed; their ownership and budget are kept')
             if failure is not None:
                 if not self.closed:
                     failure.result_merge_cleanup_owner = self
@@ -143,9 +143,9 @@ def merge_runs(owner, paths_tuple, destination, *, table):
     if (type(paths_tuple) is not tuple or not 1 <= len(paths_tuple) <= _MAX_ROUTES
             or any(not isinstance(path, Path) for path in paths_tuple)
             or not isinstance(destination, Path)):
-        raise ValueError('多路归并需要1至64个Path组成的tuple及新目标Path')
+        raise ValueError('A merge needs a tuple of 1 to 64 Path inputs and a new target Path')
     if owner._merge_cost or getattr(owner, '_merge_run_resources', None) is not None:
-        raise AnalysisError('当前暂存仍持有前次归并费用，必须先完成清理')
+        raise AnalysisError('Temporary storage still holds the budget of the previous merge; finish its cleanup first')
     # row_limit只取成功编码事实，不能按损坏文件大小自行放宽读取范围。
     maximum = owner.max_row_bytes if table is None else owner.row_limit(table)
     reader_cost = owner.reader_cost if table is None else owner.reader_cost_for(table)
@@ -158,7 +158,7 @@ def merge_runs(owner, paths_tuple, destination, *, table):
         # 先登记实际费用，再建立路径集合、FD、heap和行；成功后取消仍由原owner负责。
         _reserve_owned_ram(owner, cost, '_merge_cost')
         if len(set(paths_tuple)) != len(paths_tuple) or destination in paths_tuple:
-            raise ValueError('多路归并输入不得重复，目标不得复用输入路径')
+            raise ValueError('Merge inputs cannot repeat, and the target cannot be an input path')
         resources = _MergeResources(owner)
         owner._merge_run_resources = resources
         heap, inputs = [], []
@@ -181,7 +181,7 @@ def merge_runs(owner, paths_tuple, destination, *, table):
             entry = owner._read_entry(handle, maximum)
             if entry is not None:
                 if entry[0] < previous_key:
-                    raise ResultFormatError('多路归并输入run的排序键回退')
+                    raise ResultFormatError('The sort key goes backwards in a merge input run')
                 heappush(heap, (entry[0], route, entry))
             entry = previous_key = None
     except BaseException as exc:
@@ -200,7 +200,7 @@ def merge_runs(owner, paths_tuple, destination, *, table):
         except BaseException as cleanup:
             if failure is None:
                 raise
-            failure.add_note(f'多路归并资源清理附加失败: {type(cleanup).__name__}')
+            failure.add_note(f'Cleaning up the merge resources also failed: {type(cleanup).__name__}')
             if resources is not None and not resources.closed:
                 failure.result_merge_cleanup_owner = resources
             if owner._merge_cost:

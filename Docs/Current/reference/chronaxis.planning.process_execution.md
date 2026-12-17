@@ -12,6 +12,7 @@
 |对象|用途|
 |---|---|
 |[`process_execution_errors`](#api-process_execution_errors)|核有效计划的进程与归并声明。|
+|[`_file_count`](#api-_file_count)|一个来源的文件数。|
 |[`_point_workers`](#api-_point_workers)|判断计划是否会先走time_order组点并行（该路径单进程也用文件工作进程和暂存）。|
 |[`source_execution_facts`](#api-source_execution_facts)|解释文件组织与读取进程上限。|
 
@@ -38,7 +39,34 @@ process_execution_errors(plan)
 
 无输入IO。
 
-源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-_file_count"></a>
+## `_file_count`
+
+一个来源的文件数。
+
+```python
+_file_count(config: object) -> int
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`config`|object|是|无|位置或关键字。来源声明。|
+
+### 返回说明
+
+int；没有文件列表的来源为1。
+
+### 异常说明
+
+无。
+
+返回类型：int。
+
+源码：[`src/chronaxis/planning/process_execution.py:48`](../../../src/chronaxis/planning/process_execution.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_point_workers"></a>
 ## `_point_workers`
@@ -65,7 +93,7 @@ bool；原后端为auto且组点并行的静态条件成立时为True。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/process_execution.py:35`](../../../src/chronaxis/planning/process_execution.py#L35)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:56`](../../../src/chronaxis/planning/process_execution.py#L56)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-source_execution_facts"></a>
 ## `source_execution_facts`
@@ -90,4 +118,4 @@ source_execution_facts(plan)
 
 无；不读输入。
 
-源码：[`src/chronaxis/planning/process_execution.py:63`](../../../src/chronaxis/planning/process_execution.py#L63)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:84`](../../../src/chronaxis/planning/process_execution.py#L84)（行号对应 Chronaxis 0.5.0 源码）。

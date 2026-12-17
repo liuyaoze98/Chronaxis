@@ -82,7 +82,7 @@ def _conflict(group, definitions):
     candidates = [(sequence, index) for index, sequence in enumerate(group.first_conflicts) if sequence is not None]
     if candidates:
         sequence, index = min(candidates)
-        error = ValueError(f'同信号同时间冲突：{definitions[index].name}@{group.time_ns}ns')
+        error = ValueError(f'Same signal, same time, different values: {definitions[index].name}@{group.time_ns}ns')
         error.sequence = sequence
         raise error
 
@@ -108,7 +108,7 @@ def _merge_group(left, right, definitions):
     异常: 非同刻或原序号倒退时ValueError；业务冲突先记录到摘要，由调用方按序抛出。
     """
     if left.time_ns != right.time_ns or left.last_sequence >= right.first_sequence:
-        raise ValueError('跨文件同刻组时间或全局原序号不合法')
+        raise ValueError('Invalid cross-file same-time group time or record number')
     conflicts = []
     for index, definition in enumerate(definitions):
         candidates = [item for item in (left.first_conflicts[index], right.first_conflicts[index]) if item is not None]
@@ -154,9 +154,9 @@ def file_terms_minimum_cost(calculation_count: int, *, batch_intervals: int = 64
     异常: 计算项数或批上限非法时ValueError；不构造数值状态、不读取文件。
     """
     if type(calculation_count) is not int or calculation_count < 0:
-        raise ValueError('文件面积计算项数需要非负整数')
+        raise ValueError('The file area calculation count must be a non-negative integer')
     if type(batch_intervals) is not int or not 1 <= batch_intervals <= 4096:
-        raise ValueError('文件面积块需要1到4096个区间')
+        raise ValueError('A file area block needs 1 to 4096 ranges')
     return (262144 + (batch_intervals + 1) * (8192 + calculation_count * 8192)
             + SAME_FRAME_EVALUATOR_BASE_COST)
 
@@ -169,9 +169,9 @@ def parent_terms_minimum_cost(calculation_count: int, *, batch_intervals: int = 
     异常: 计算项数或批上限非法时ValueError；不申请预算或构造求值器。
     """
     if type(calculation_count) is not int or calculation_count < 0:
-        raise ValueError('父进程积分计算项数需要非负整数')
+        raise ValueError('The parent integral calculation count must be a non-negative integer')
     if type(batch_intervals) is not int or not 1 <= batch_intervals <= 4096:
-        raise ValueError('父进程积分批需要1到4096个区间')
+        raise ValueError('A parent integral batch needs 1 to 4096 ranges')
     return (262144 + calculation_count * (32768 + (batch_intervals + 4096) * 256)
             + SAME_FRAME_EVALUATOR_BASE_COST)
 
@@ -227,14 +227,14 @@ class FileIntegralTerms:
         self._binding = binding
         try:
             if type(batch_intervals) is not int or not 1 <= batch_intervals <= 4096:
-                raise ValueError('文件面积块需要1到4096个区间')
+                raise ValueError('A file area block needs 1 to 4096 ranges')
             if len(expressions) != len(specs) or any(spec.operation != 'integral' or spec.scope != 'session' for spec in specs):
-                raise ValueError('文件面积需要对应ZOH积分项')
+                raise ValueError('File areas need matching hold-previous-value integral terms')
             if domain is not None and type(domain) is not Interval:
-                raise TypeError('文件面积范围需要Interval或None')
+                raise TypeError('The file area range must be an Interval or None')
             # 间隔来自外部任务，先按积分器的同一规则检查，避免工作进程用非法值算出面积。
             if step_ns is not None and (type(step_ns) is not int or not 0 < step_ns <= (1 << 63) - 1):
-                raise ValueError('文件面积固定间隔需要int64范围内正整数纳秒')
+                raise ValueError('The file area fixed gap must be positive integer nanoseconds in the int64 range')
             # 覆盖当前组的首末值、有限求值点、面积核临时列与待交付的一块DTO。
             cost = file_terms_cost(definitions, expressions, specs, derived, batch_intervals=batch_intervals)
             cost -= same_frame_evaluator_cost(definitions, expressions, derived)
@@ -254,7 +254,7 @@ class FileIntegralTerms:
             self._projection.configure_metadata(tuple(dict(locator=field_to_dict(field),
                 dbc_frames=((binding.extended, binding.dbc_fd),)) for field in fields))
         except BaseException as error:
-            _cleanup_owner(self, error, 'file_integral_terms_cleanup_owner', '文件积分面积构造')
+            _cleanup_owner(self, error, 'file_integral_terms_cleanup_owner', 'file integral area setup')
             raise
         finally:
             definitions = expressions = specs = binding = derived = fields = None
@@ -282,7 +282,7 @@ class FileIntegralTerms:
     def _require_open(self):
         """拒绝失败、完成或关闭后的推进。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed or self._finished:
-            raise ResultClosedError('文件积分面积已关闭、失败或完成')
+            raise ResultClosedError('The file integral area is closed, failed or finished')
 
     def _flush_points(self, *, right_closed=True):
         """将完整内部区间交付为一个有限块，留下共享末点。
@@ -325,11 +325,11 @@ class FileIntegralTerms:
             if update is None or not self._binding.matches(update):
                 return ()
             if self._last_sequence is not None and update.sequence <= self._last_sequence:
-                raise ValueError('文件积分原sequence需要严格递增')
+                raise ValueError('File integral sequence must be strictly increasing')
             self._last_sequence = update.sequence
             current, events = self._current, []
             if current is not None and update.time_ns < current.time_ns:
-                raise ValueError('同帧积分需要非递减实际时间')
+                raise ValueError('Same-frame integration needs times that do not go backwards')
             if current is not None and update.time_ns > current.time_ns:
                 if not self._head:
                     events.append(FileIntegralHead(current, update.time_ns))
@@ -398,7 +398,7 @@ class FileIntegralTerms:
         首组摘要也携带已看到的冲突位置，父进程可先判定更早的跨文件冲突。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('文件积分面积已关闭')
+            raise ResultClosedError('The file integral area is closed')
         if self._finished:
             return ()
         if not self._head and self._current is not None:
@@ -451,19 +451,19 @@ class ParentIntegralTerms:
         self._step_ns = None  # 构造核实后为积分器共用间隔：None为实际间隔，正整数为固定纳秒。
         try:
             if len(expressions) != len(calculations) or domain is not None and type(domain) is not Interval:
-                raise ValueError('父进程面积需要对应计算项及可选范围')
+                raise ValueError('Parent areas need matching calculations and optional ranges')
             for expression, calculation in zip(expressions, calculations):
                 if (calculation._conditioned
                         or calculation._dtype != expression.root.dtype or calculation._input_unit != expression.root.unit):
-                    raise ValueError('父进程面积与积分器不一致')
+                    raise ValueError('Parent areas do not match the integrators')
             # 边界面积和工作进程面积必须按同一种间隔计算，混用时没有唯一的末端规则。
             steps = {calculation._step_ns for calculation in calculations}
             if len(steps) != 1:
-                raise ValueError('并行积分各计算项必须共用实际间隔或同一个固定间隔')
+                raise ValueError('Parallel integral calculations must all use the actual gap or the same fixed gap')
             self._step_ns = next(iter(steps))
             limits = {calculation._limit for calculation in calculations}
             if len(limits) != 1:
-                raise ValueError('并行积分各计算项必须使用同一全局批上限')
+                raise ValueError('Parallel integral calculations must use the same global batch limit')
             self._limit = next(iter(limits))
             # 最多一个不足全局批的余量加当前通信块；后者最多4096项，并包含切片临时副本。
             cost = parent_terms_cost(definitions, expressions, derived, batch_intervals=self._limit)
@@ -479,7 +479,7 @@ class ParentIntegralTerms:
             self._areas = [[] for _ in calculations]
             self._valid = [[] for _ in calculations]
         except BaseException as error:
-            _cleanup_owner(self, error, 'parent_integral_terms_cleanup_owner', '父进程积分边界构造')
+            _cleanup_owner(self, error, 'parent_integral_terms_cleanup_owner', 'parent integral boundary setup')
             raise
         finally:
             definitions = expressions = calculations = binding = derived = expression = calculation = None
@@ -487,13 +487,13 @@ class ParentIntegralTerms:
     def _require_open(self):
         """失败或结束后仅允许关闭。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed or self._finished:
-            raise ResultClosedError('父进程积分边界已关闭、失败或完成')
+            raise ResultClosedError('The parent integral boundary is closed, failed or finished')
 
     def begin_file(self, sequence_offset):
         """切换到下一个已按顺序交付的文件。参数: 之前全部原帧数。返回: None。异常: 状态/偏移错。"""
         self._require_open()
         if self._file_open or type(sequence_offset) is not int or sequence_offset < 0:
-            raise ValueError('文件边界尚未结束或原序号偏移不合法')
+            raise ValueError('The file boundary has not ended, or the record number offset is invalid')
         self._offset = sequence_offset
         self._file_open, self._head, self._next = True, False, None
 
@@ -521,15 +521,15 @@ class ParentIntegralTerms:
     def _accept(self, columns, *, right_closed=True):
         """保存一块原序面积并累计已经收到的覆盖事实。参数: 对应列及右端关闭标志。返回: None。异常: 原结构/累计错。"""
         if len(columns) != len(self._calculations):
-            raise ValueError('面积列与计算项数量不一致')
+            raise ValueError('The number of area columns does not match the calculations')
         counts = {len(column.areas) for column in columns}
         if len(counts) != 1 or not 1 <= next(iter(counts)) <= 4096 or type(right_closed) is not bool:
-            raise ValueError('面积列长度或右端关闭标志不合法')
+            raise ValueError('Invalid area column length or right-end closed flag')
         # 新内部块左端已经关闭，先前悬而未决的一个区间现在可以进入全局归约。
         self._mark_closed()
         for column, calculation, areas, valid in zip(columns, self._calculations, self._areas, self._valid):
             if len(column.valid) != len(column.areas):
-                raise ValueError('面积与有效掩码长度不同')
+                raise ValueError('Areas and valid masks have different lengths')
             calculation.consume_terms((), (), column.covered_ns, column.valid_ns, column.quality,
                                       step_ns=self._step_ns)
             areas.extend(column.areas)
@@ -540,7 +540,7 @@ class ParentIntegralTerms:
     def _boundary(self, group, right):
         """使用现役面积核计算一条跨文件或首组出区间。参数: 左组和右端时间。返回: None。异常: 原计算错。"""
         if right <= group.time_ns:
-            raise ValueError('积分边界需要严格递增时间')
+            raise ValueError('Integral boundaries need strictly increasing times')
         evaluated = self._evaluator.evaluate(group.time_ns, group.last_values)
         points = ((group.time_ns, evaluated), (right, evaluated))
         self._accept(_columns(points, self._expressions, tuple(c._spec for c in self._calculations), self._domain,
@@ -554,15 +554,15 @@ class ParentIntegralTerms:
         self._require_open()
         try:
             if not self._file_open:
-                raise ValueError('面积事件没有当前文件')
+                raise ValueError('An area event has no current file')
             if type(event) is FileIntegralHead:
                 if self._head:
-                    raise ValueError('文件首组重复')
+                    raise ValueError('Duplicate first group of a file')
                 group = _offset_group(event.group, self._offset)
                 previous = self._pending
                 if previous is not None:
                     if previous.time_ns > group.time_ns:
-                        raise ValueError('同帧积分需要非递减实际时间')
+                        raise ValueError('Same-frame integration needs times that do not go backwards')
                     if previous.time_ns == group.time_ns:
                         group = _merge_group(previous, group, self._definitions)
                     else:
@@ -578,29 +578,29 @@ class ParentIntegralTerms:
                     self._pending = None
             elif type(event) is IntegralTermsChunk:
                 if not self._head or self._next is None or event.left_ns != self._next or event.right_ns <= event.left_ns:
-                    raise ValueError('文件内部面积块不连续')
+                    raise ValueError('Area blocks inside the file are not continuous')
                 self._accept(event.columns, right_closed=event.right_closed)
                 self._next = event.right_ns
             elif type(event) is FileIntegralFrontier:
                 if not self._head or self._next != event.time_ns:
-                    raise ValueError('已关闭组前沿与面积端点不一致')
+                    raise ValueError('The closed group edge does not match the area end point')
                 self._mark_closed()
             elif type(event) is FileIntegralTail:
                 if event.same_as_head:
                     if not self._head or self._next is not None or event.group is not None:
-                        raise ValueError('单组文件末标志不合法')
+                        raise ValueError('Invalid last flag of a one-group file')
                 elif event.group is None:
                     if self._head:
-                        raise ValueError('有目标帧的文件缺少末组')
+                        raise ValueError('A file with target frames has no last group')
                 else:
                     group = _offset_group(event.group, self._offset)
                     if not self._head or self._next != group.time_ns:
-                        raise ValueError('文件末组与内部面积终点不一致')
+                        raise ValueError('The last group of the file does not match the internal area end')
                     _conflict(group, self._definitions)
                     self._pending = group
                 self._file_open = False
             else:
-                raise TypeError('未知文件面积事件')
+                raise TypeError('Unknown file area event')
         except BaseException:
             self._failed = True
             raise
@@ -615,10 +615,10 @@ class ParentIntegralTerms:
         self._require_open()
         try:
             if self._file_open:
-                raise ValueError('文件尚未交付末组')
+                raise ValueError('The file has not delivered its last group yet')
             if self._pending is not None:
                 if observed_end is None or observed_end < self._pending.time_ns:
-                    raise ValueError('观测末端早于目标帧')
+                    raise ValueError('The data end is earlier than a target frame')
                 self._mark_closed()
                 if self._step_ns is None and observed_end > self._pending.time_ns:
                     self._boundary(self._pending, observed_end)

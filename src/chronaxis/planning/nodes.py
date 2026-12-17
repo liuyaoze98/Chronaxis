@@ -48,7 +48,7 @@ def expression_at(text, path, bindings, derived, *, boolean=False, unit=None):
     # 不借数值truthiness生成条件。
     if boolean and result.root.dtype is not D.BOOL:
         # 编译完成也必须符合所在节点角色。
-        raise PlanValidationError(path, 'condition必须为bool表达式')
+        raise PlanValidationError(path, 'condition must be a true/false expression')
     # 调用者可保存依赖/单位/静态身份。
     return result
 
@@ -72,7 +72,7 @@ def register_id(raw, path, ids) -> str:
     # 不同节点类型也不能悄悄使用同一稳定计划ID。
     if name in ids:
         # 第二定义位置准确报告。
-        raise PlanValidationError(path, f'计划ID重复：{name}')
+        raise PlanValidationError(path, f'duplicate plan ID: {name}')
     # 只更新解析器局部集合，不用全局注册表。
     ids.add(name)
     # 不自动添加后缀。
@@ -105,7 +105,7 @@ def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
             # 基本对象先检查，防止任意对象方法调用。
             if type(raw) is not dict:
                 # 不将字符串规则当自由DSL。
-                raise PlanValidationError(path, 'rule必须为对象')
+                raise PlanValidationError(path, 'rule must be an object')
             # 仅接受下列支持的规则类型，未知类型在加载配置时拒绝。
             rule_type = choice_at(raw.get('rule_type'), ('condition_duration', 'rising_edge', 'falling_edge', 'start_only', 'window_delta', 'debounce', 'hysteresis', 'start_end'), path + '.rule_type')
             if rule_type == 'start_end':
@@ -170,14 +170,14 @@ def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
             # falling_edge不支持初始已知TRUE触发。
             if rule_type == 'falling_edge' and emit:
                 # 不偷换首次状态的下降沿含义。
-                raise PlanValidationError(path + '.emit_initial', 'falling不接受emit_initial=true')
+                raise PlanValidationError(path + '.emit_initial', 'falling does not accept emit_initial=true')
             # condition_duration允许0且可省略（按0秒），固定窗口必须正数。
             duration = duration_at(raw.get('minimum_duration', '0s'), path + '.minimum_duration') if rule_type == 'condition_duration' else None
             # 设了门槛时“恰好达到算不算”会改变结果，比较符仍须用户写明（UX-VALIDATION-01）；不设门槛时按>=。
             if rule_type == 'condition_duration' and duration and 'duration_comparison' not in raw:
                 raise PlanValidationError(path + '.duration_comparison',
-                    '写了时长门槛minimum_duration时须填写duration_comparison：>=表示达到即可，>表示须严格超过', 'missing_field',
-                    hint='需求写“至少/达到”时填">="，写“超过”时填">"；不设门槛时可删去minimum_duration与本项')
+                    'with minimum_duration, write duration_comparison: >= means reaching it is enough, > means it must be exceeded', 'missing_field',
+                    hint='write ">=" for "at least" and ">" for "more than"; with no minimum, delete minimum_duration and this field')
             # 固定抑制不能以0长度循环重触发。
             fixed = duration_at(raw['window_duration'], path + '.window_duration', positive=True) if rule_type == 'start_only' else None
             # 保存声明，不在解析器内创建时序活动状态。
@@ -215,11 +215,11 @@ def require_selection_origin(rules: tuple[RulePlan, ...], calculations: tuple[Ca
         # 路径指向原配置位置；同名规则在原节点中唯一，重复名称已由规则解析拒绝。
         index, raw = next((i, row) for i, row in enumerate(raw_rules)
                           if type(row) is dict and row.get('name') == rule.rule_id)
-        names = '、'.join(consumers[rule.rule_id])
+        names = ', '.join(consumers[rule.rule_id])
         error = PlanValidationError(f'$.rules[{index}].selection_origin',
-            f'规则{rule.rule_id}被计算{names}按事件统计，统计起点会改变结果，必须填写selection_origin：'
-            'onset从条件首次成立算起，confirmed从持续确认算起', 'missing_field',
-            hint='在该规则中加一行selection_origin: onset或selection_origin: confirmed')
+            f'rule {rule.rule_id} is counted per event by calculations {names}, and the statistics start changes the results, so write selection_origin: '
+            'onset starts when the condition first holds, confirmed starts when it is confirmed', 'missing_field',
+            hint='add selection_origin: onset or selection_origin: confirmed to this rule')
         collect_node_error(error, f'$.rules[{index}]', raw)
 
 
@@ -259,8 +259,8 @@ def parse_windows(value, rules, ids) -> tuple[WindowPlan, ...]:
             # 未知规则不能通过空窗口回退。
             if event not in catalog:
                 # 不自动生成新规则或选择首个事件。
-                raise PlanValidationError(path + '.rule', f'未知规则：{event}','invalid_reference',
-                    hint='填写rules中已声明的name：'+', '.join(catalog))
+                raise PlanValidationError(path + '.rule', f'unknown rule: {event}','invalid_reference',
+                    hint='write a name defined in rules: '+', '.join(catalog))
             # 活动锚点和真实point严格区分。
             # condition_duration及迟滞/防抖输出活动；窗口变化与普通边沿输出点。
             expected = 'activity' if catalog[event].temporal_rule_type == 'condition_duration' else 'point'
@@ -269,7 +269,7 @@ def parse_windows(value, rules, ids) -> tuple[WindowPlan, ...]:
             # 不能靠post窗口把point假称活动。
             if anchor != expected:
                 # 保存事件本来语义。
-                raise PlanValidationError(path + '.anchor', f'{catalog[event].rule_type}要求anchor={expected}')
+                raise PlanValidationError(path + '.anchor', f'{catalog[event].rule_type} needs anchor={expected}')
             # pre/post不允许负数，包括量化前负小值。
             pre = duration_at(raw.get('pre', '0s'), path + '.pre')
             # 固定窗口抑制以post声明为准。
@@ -281,15 +281,15 @@ def parse_windows(value, rules, ids) -> tuple[WindowPlan, ...]:
             # exit_delay不能与其他merge模式一起隐藏。
             if (merge == 'exit_delay') != ('exit_delay' in raw):
                 # 默认值不能使缺关键参数悄悄成功。
-                raise PlanValidationError(path + '.exit_delay', 'exit_delay字段仅且必须用于同名merge模式')
+                raise PlanValidationError(path + '.exit_delay', 'exit_delay is used only with, and is required by, merge mode exit_delay')
             # exit_delay活动只扩合并上下文，不写回原事件统计区间。
             if merge == 'exit_delay' and (anchor != 'activity' or post != 0):
                 # 不允许post再次扩大single分组。
-                raise PlanValidationError(path + '.merge', 'exit_delay要求activity且post=0')
+                raise PlanValidationError(path + '.merge', 'exit_delay needs activity and post=0')
             # 关联start_only固定post不能改变抑制时长。
             if catalog[event].rule_type == 'start_only' and post != catalog[event].window_duration_ns:
                 # 终点到期不自动重触发的运行政策由WINDOW验证。
-                raise PlanValidationError(path + '.post', 'start_only关联post必须等于window_duration')
+                raise PlanValidationError(path + '.post', 'with start_only, post must equal window_duration')
             # 延迟存在才解析，保留未使用None。
             delay = duration_at(raw['exit_delay'], path + '.exit_delay') if merge == 'exit_delay' else None
             # 不运行活动或合并事件，仅保存参数。
@@ -342,11 +342,11 @@ def parse_calculations(value, bindings, derived, rules, windows, execution, ids)
                 count_target = text_at(raw[target_key], path + '.' + target_key)
                 targets = window_map if target_key == 'window' else rule_map
                 if count_target not in targets:
-                    raise PlanValidationError(path + '.' + target_key, '对象计数引用未声明的规则或窗口')
+                    raise PlanValidationError(path + '.' + target_key, 'the entity count refers to an undeclared rule or window')
                 if target_key == 'rule':
                     activity = rule_map[count_target].temporal_rule_type == 'condition_duration'
                     if activity != (raw['operation'] == 'activity_count'):
-                        raise PlanValidationError(path + '.rule', '被计规则须产生相应的点事件或活动')
+                        raise PlanValidationError(path + '.rule', 'the counted rule must produce the matching instant events or activities')
             else:
                 optional = ('scope', 'expr', 'condition', 'unit', 'method', 'partial_policy', 'minimum_coverage')
                 if isinstance(raw, dict) and raw.get('operation') in WITH_DDOF:
@@ -369,7 +369,7 @@ def parse_calculations(value, bindings, derived, rules, windows, execution, ids)
             # scope是配置前缀语法，不交给PythonDSL解析。
             scope = text_at(raw.get('scope', 'session'), path + '.scope')
             if is_object and scope != 'session':
-                raise PlanValidationError(path + '.scope', '对象计数的首版范围为session')
+                raise PlanValidationError(path + '.scope', 'an entity count only supports the session scope')
             # 定义统计范围的条件依赖也加入来源同步声明检查。
             dependencies = set()
             # 全会话范围使用session，只有事件或片段范围需要引用ID。
@@ -379,8 +379,8 @@ def parse_calculations(value, bindings, derived, rules, windows, execution, ids)
                 # 引用前缀和目标必须正确且唯一。
                 if not separator or prefix not in ('event', 'segment') or target not in (rule_map if prefix == 'event' else window_map):
                     # 不自动选首个事件/片段。
-                    raise PlanValidationError(path + '.scope', 'scope须为session或已定义的{rule: 名称}/{window: 名称}',
-                        'invalid_reference',hint='核对统计范围；可用值：'+', '.join(
+                    raise PlanValidationError(path + '.scope', 'scope must be session or a defined {rule: NAME}/{window: NAME}',
+                        'invalid_reference',hint='check the scope; available values: '+', '.join(
                             ['session']+['{rule: '+name+'}' for name in rule_map]+['{window: '+name+'}' for name in window_map]))
                 # segment实际由窗口所关联规则产生。
                 event = target if prefix == 'event' else window_map[target].event
@@ -397,7 +397,7 @@ def parse_calculations(value, bindings, derived, rules, windows, execution, ids)
             # 只编译受限表达式，不执行Python或属性访问。
             signal = expression_at(name, path + '.expr', bindings, derived,unit=hosted.input.unit if hosted else None) if name is not None else None
             if hosted and signal is not None and signal.root.dtype is not hosted.input.dtype:
-                raise PlanValidationError(path+'.expr','宿主归约输入 dtype 与描述不符')
+                raise PlanValidationError(path+'.expr','the host reduction input dtype does not match its description')
             # duration选择BOOL信号或明确条件，避免两个持续条件含义歧义。
             if is_object:
                 unit = choice_at(raw.get('unit', '1'), ('1',), path + '.unit')
@@ -405,18 +405,18 @@ def parse_calculations(value, bindings, derived, rules, windows, execution, ids)
                 # BOOL值不经过数值truthiness。
                 if (signal is None) == (condition is None) or signal is not None and signal.root.dtype is not D.BOOL:
                     # 一项必要条件必须明确。
-                    raise PlanValidationError(path, 'duration必须且只能提供BOOL expr或condition')
+                    raise PlanValidationError(path, 'duration needs exactly one of a BOOL expr or condition')
                 # 设计首版持续结果统一秒。
                 unit = choice_at(raw.get('unit', 's'), ('s',), path + '.unit')
             else:
                 # select和数值统计都必须有实际列声明。
                 if signal is None:
                     # 条件本身不能替代数值输入。
-                    raise PlanValidationError(path + '.expr', '该指标必须提供expr')
+                    raise PlanValidationError(path + '.expr', 'this calculation needs expr')
                 # select允许保留BOOL/ENUM行，其余数值口径明确排除。
                 if operation != 'select' and signal.root.dtype not in (D.INT64, D.UINT64, D.FLOAT64):
                     # 不把业务标签或bool隐式数值化。
-                    raise PlanValidationError(path + '.expr', '数值指标必须int64/uint64/float64')
+                    raise PlanValidationError(path + '.expr', 'a numeric calculation must be int64, uint64 or float64')
                 # 选择行流与标量使用同一完整转换描述符检查目标单位。
                 version = getattr(bindings, 'config_version', 4)
                 if operation in ('integral', 'sample_rms', 'time_rms'):
@@ -426,7 +426,7 @@ def parse_calculations(value, bindings, derived, rules, windows, execution, ids)
                         input_root = input_root.args[0]
                     input_unit = model_at(resolve_unit, path + '.expr', input_root.unit)
                     if input_unit is not None and input_unit.offset:
-                        raise PlanValidationError(path + '.expr', f'摄氏绝对温度{operation}请先显式to_unit(...,"K")')
+                        raise PlanValidationError(path + '.expr', f'for {operation} of an absolute temperature in Celsius, first convert with to_unit(...,"K")')
                 if hosted is not None:
                     # 已选真实样本的单位转换在输入表达式完成；归约输出可能属于不同量纲。
                     unit_spec = CalculationDefinition(calculation_id,'sample_minimum',Interval(0,0),
@@ -445,7 +445,7 @@ def parse_calculations(value, bindings, derived, rules, windows, execution, ids)
             # method只允许积分zoh，不静默忽略其他算子字段。
             if 'method' in raw and operation != 'integral':
                 # 模糊method可能改变业务统计含义。
-                raise PlanValidationError(path + '.method', 'method仅用于integral')
+                raise PlanValidationError(path + '.method', 'method is only for integral')
             # 首版积分固定左侧保持，不开放未实现插值。
             method = choice_at(raw.get('method', 'zoh'), ('zoh',), path + '.method') if operation == 'integral' else None
             # 值与条件依赖都包含在当前节点同步证明中。

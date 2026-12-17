@@ -18,15 +18,15 @@ class RecordSample:
     def __post_init__(self):
         """检查必要样本及枚举码含义。参数: 字段。返回: None。异常: 类型/值矛盾。"""
         if type(self.value) is not ScalarValue or type(self.unit) is not str:
-            raise TypeError('记录样本需要规范值和单位')
+            raise TypeError('A record sample needs a standard value and a unit')
         SignalSample(self.name,self.time_ns,self.value.value,self.value.valid,self.value.quality,self.source_ref,self.sequence)
         if self.value.dtype is D.ENUM:
             if type(self.enum_code) is not int:
-                raise TypeError('枚举需要保留整数码')
+                raise TypeError('An enum must keep its integer code')
             if self.value.valid and (not 0<=self.enum_code<len(self.value.labels) or self.value.labels[self.enum_code]!=self.value.value):
-                raise ValueError('枚举码与标签不符')
+                raise ValueError('The enum code does not match the label')
         elif self.enum_code is not None:
-            raise ValueError('普通值不保存第二份物理码')
+            raise ValueError('Normal values do not keep a second raw code')
 
     @property
     def array_value(self):

@@ -49,7 +49,7 @@ class RecordIntervalTests(unittest.TestCase):
         self.assertIsNone(clock.advance(10))
         for bad in (True,10.0,'10',None):
             with self.assertRaises(TypeError):clock.advance(bad)
-        with self.assertRaisesRegex(ValueError,'回退'):clock.advance(9)
+        with self.assertRaisesRegex(ValueError,'backwards'):clock.advance(9)
         self.assertEqual(clock.advance(12),2)
         with self.assertRaises(TimeOverflowError):clock.advance(INT64_MAX+1)
         self.assertEqual(clock.advance(13),1)
@@ -121,7 +121,7 @@ class ClippedRecordIntervalTests(unittest.TestCase):
         clock = RecordIntervals(6)
         window = Interval(10, 20)
         self.assertIsNone(clock.advance_seconds(8, window))
-        with self.assertRaisesRegex(ValueError, '回退'):
+        with self.assertRaisesRegex(ValueError, 'backwards'):
             clock.advance_seconds(7, window)
         with self.assertRaises(TypeError):
             clock.advance_seconds(12, (10, 20))

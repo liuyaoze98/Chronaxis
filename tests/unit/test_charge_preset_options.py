@@ -116,7 +116,7 @@ class ChargePresetOptionTests(unittest.TestCase):
         events, _, _ = self.run_config(config)
         self.assertEqual(events, [(4.0, 5.0)])
         warnings = validate_analysis_plan(AnalysisPlan.from_dict(config)).warnings
-        self.assertTrue(any('presets[0].parameters.mode_value' in item and "文字'1'对应状态码2，不是状态码1" in item
+        self.assertTrue(any('presets[0].parameters.mode_value' in item and "text '1' is state code 2, not state code 1" in item
                             for item in warnings), warnings)
         config['presets'][0]['parameters']['mode_value'] = 1
         events, _, _ = self.run_config(config)
@@ -127,14 +127,14 @@ class ChargePresetOptionTests(unittest.TestCase):
         """缺少判定条件、绑定mode却没写状态、状态文字不在取值表（含只差大小写的提示）、码不在枚举取值表、
         数值信号没有取值表却写文字、语法错误、比较符缺门槛、写version都报错。"""
         cases = (
-            (self.config({}), '至少需要一种充电判定条件'),
-            (self.config(dict(current_min=5)), '绑定了mode角色时须写mode_value'),
-            (self.config(dict(mode_value=['fast']), mode_dtype='enum'), "取值表中没有文字'fast'"),
-            (self.config(dict(mode_value='AC'), mode_dtype='enum'), "取值表中写作'ac'"),
-            (self.config(dict(mode_value=5), mode_dtype='enum'), '状态码5不在mode的取值表中'),
-            (self.config(dict(mode_value='ac')), 'mode没有取值表'),
-            (self.config(dict(mode_value=[1], extra_condition='plug ==')), '附加条件不是合法表达式'),
-            (self.config(dict(mode_value=[1], current_comparison='>=')), 'current_comparison需要同时写current_min'),
+            (self.config({}), 'At least one charging condition is needed'),
+            (self.config(dict(current_min=5)), 'When the mode role is bound, write mode_value'),
+            (self.config(dict(mode_value=['fast']), mode_dtype='enum'), "the value table has no text 'fast'"),
+            (self.config(dict(mode_value='AC'), mode_dtype='enum'), "the value table writes it as 'ac'"),
+            (self.config(dict(mode_value=5), mode_dtype='enum'), 'state code 5 is not in the value table of mode'),
+            (self.config(dict(mode_value='ac')), 'signal mode has no value table'),
+            (self.config(dict(mode_value=[1], extra_condition='plug ==')), 'The extra condition is not a valid expression'),
+            (self.config(dict(mode_value=[1], current_comparison='>=')), 'current_comparison needs current_min too'),
         )
         for config, text in cases:
             with self.subTest(text=text):
@@ -147,7 +147,7 @@ class ChargePresetOptionTests(unittest.TestCase):
         with self.assertRaises(PlanValidationError) as caught:
             AnalysisPlan.from_dict(config)
         # 结构检查先于预设解析，报“未知字段：version”并提示删除。
-        self.assertIn('未知字段：version', str(caught.exception))
+        self.assertIn('unknown field: version', str(caught.exception))
 
 if __name__ == '__main__':
     unittest.main()

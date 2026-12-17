@@ -78,7 +78,7 @@ class PresetSpec:
         choice_at(self.preset_type, ('charge_session', 'fault_context', 'command_response', 'threshold_excursion'), '$.preset.preset_type')
         # Mapping只用于冻结后再构建；不接受数组或任意对象作声明。
         if not isinstance(self.role_bindings, Mapping) or not isinstance(self.parameters, Mapping):
-            raise PlanValidationError('$.preset', 'role_bindings/parameters必须为对象')
+            raise PlanValidationError('$.preset', 'role_bindings and parameters must be objects')
         roles = dict(self.role_bindings)
         parameters = dict(self.parameters) if type(self.parameters) is dict else json_value(self.parameters)
         require_json_value(roles, '$.preset.role_bindings')
@@ -99,8 +99,8 @@ class PresetSpec:
         """
         # 预设没有版本（PRESET-ONE-01）；写了version时单独说明，而不是只报“未知键”。
         if isinstance(value, Mapping) and 'version' in value:
-            raise PlanValidationError('$.preset.version', '预设没有版本，删除version',
-                hint='每种预设只有一套参数，新增能力都是可选参数，直接写在parameters中')
+            raise PlanValidationError('$.preset.version', 'presets have no version; delete version',
+                hint='each preset has one set of parameters; new features are optional parameters written in parameters')
         # 自由元数据不能借预设参数绕过契约。
         raw = object_at(value, '$.preset', ('name', 'preset_type', 'parameters'), ('role_bindings',))
         return cls(raw['name'], raw['preset_type'], raw.get('role_bindings', {}), raw['parameters'])

@@ -55,9 +55,9 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`process_count`|int|否|1|本次生效的文件工作进程上限，正整数；已计入命令行或Python调用对该值的覆盖，不等于实际启动数。|
 |`worker_process_count`|int|否|0|实际启动并完成读取或计算的文件工作进程数，取值在0与process_count之间；0表示全部在主进程内完成。|
 |`selection_origins`|tuple[tuple[str, str], ...]|否|()|被事件计算引用的持续条件规则及实际统计起点，每项为(规则名, onset或confirmed)元组；没有这类规则时为空元组。写入清单时成为规则名到起点的对象。|
-|`file_merge_notes`|tuple[str, ...]|否|()|本次运行file_merge: auto实际选择的衔接方式，以及ASC相对时间分卷自动补偏移的说明，每项一句文字；没有可说明的事项时为空元组。|
+|`file_merge_notes`|tuple[str, ...]|否|()|本次运行文件在时间上怎么接的说明与警告：没写file_merge而按先后读的原因、move_to_follow每个文件挪了多少、ASC相对时间分卷自动补的偏移等，每项一句文字；没有可说明的事项时为空元组。|
 
-源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -85,7 +85,7 @@ RunMetadata.estimated_bytes() -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:223`](../../../src/chronaxis/results/manifest.py#L223)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:223`](../../../src/chronaxis/results/manifest.py#L223)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RunMetadata-to_dict"></a>
 ### `RunMetadata.to_dict`
@@ -113,4 +113,4 @@ RunMetadata.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:235`](../../../src/chronaxis/results/manifest.py#L235)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:235`](../../../src/chronaxis/results/manifest.py#L235)（行号对应 Chronaxis 0.5.0 源码）。

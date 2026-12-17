@@ -136,7 +136,7 @@ class FastBatchTests(unittest.TestCase):
         self.save(self.path.name,self.raw)
         batch=self.save('batch.json',dict(batch_version=1,jobs=[{'plan':self.path.name}]))
         root=self.folder/'published'
-        with self.assertRaisesRegex(PlanValidationError,'多个 DBC 定义'):
+        with self.assertRaisesRegex(PlanValidationError,'several DBC definitions'):
             run_batch(batch,root)
         self.assertFalse(root.exists())
 

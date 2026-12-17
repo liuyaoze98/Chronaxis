@@ -28,7 +28,7 @@ def source_timebase_identity(timebase: TimebaseSpec, offset_ns: int) -> str:
     异常: TypeError/OverflowError为未声明时基或非法偏移；不读取输入。
     """
     if not isinstance(timebase, TimebaseSpec):
-        raise TypeError('时基身份需要TimebaseSpec')
+        raise TypeError('The time base identity must be a TimebaseSpec')
     offset = require_int64_ns(offset_ns, 'source.offset_ns')
     # 单凭相同ID不能证明相同起点；完整原点/种类进入配置指纹。
     payload = ('source-timebase-v1', timebase.timebase_id, timebase.time_type.value, timebase.origin, offset)

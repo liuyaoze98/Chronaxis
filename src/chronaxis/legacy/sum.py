@@ -54,18 +54,18 @@ def _require_contribution(value: float | None, skip_reason: LegacySkipReason | N
     """
     # 先限制明确的原因域；None贡献只能表示提供者已选择跳过，不能省略原因。
     if skip_reason is not None and not isinstance(skip_reason, LegacySkipReason):
-        raise TypeError("skip_reason必须为LegacySkipReason或None")
+        raise TypeError("skip_reason must be a LegacySkipReason or None")
     if value is None:
         if skip_reason is None:
-            raise ValueError("无贡献时必须显式提供skip_reason")
+            raise ValueError("skip_reason is needed when there is no contribution")
         return
     # int和bool即使可转float也不能隐藏提供者采用的数值政策。
     if type(value) is not float:
-        raise TypeError("贡献必须为原生float或None")
+        raise TypeError("A contribution must be a float or None")
     if not isfinite(value):
-        raise ValueError("贡献必须为有限float；非有限输入应由提供者显式跳过")
+        raise ValueError("A contribution must be a finite float; the caller must skip non-finite input")
     if skip_reason is not None:
-        raise ValueError("有限贡献不能同时携带skip_reason")
+        raise ValueError("A finite contribution cannot also have skip_reason")
 
 
 @dataclass(frozen=True)
@@ -90,7 +90,7 @@ class LegacySumContribution:
         """
         # 保留已验证的原更新引用，再独立核对贡献结构，不重造或改写求值身份。
         if not isinstance(self.update, LegacyDecodedUpdate):
-            raise TypeError("update必须为LegacyDecodedUpdate")
+            raise TypeError("update must be a LegacyDecodedUpdate")
         _require_contribution(self.value, self.skip_reason)
 
 
@@ -129,40 +129,40 @@ class LegacySumSnapshot:
         # 三种计数分别非负，且求值数必须由贡献和跳过完整闭合，不能遗漏已接受项。
         for count in (self.evaluation_count, self.contribution_count, self.skipped_count):
             if type(count) is not int:
-                raise TypeError("快照计数必须为原生非布尔int")
+                raise TypeError("Snapshot counts must be int, not bool")
             if count < 0:
-                raise ValueError("快照计数必须非负")
+                raise ValueError("Snapshot counts must not be negative")
         if self.evaluation_count != self.contribution_count + self.skipped_count:
-            raise ValueError("求值数必须等于贡献数加跳过数")
+            raise ValueError("The evaluation count must equal contributions plus skips")
         # 固定键域不能由可变Mapping实现注入额外原因，仍独立复制调用方dict。
         if type(self.skip_counts) not in (dict, MappingProxyType):
-            raise TypeError("skip_counts需要dict或MappingProxyType")
+            raise TypeError("skip_counts must be a dict or MappingProxyType")
         if set(self.skip_counts) != set(_SKIP_REASONS):
-            raise ValueError("skip_counts必须恰好包含四个LegacySkipReason")
+            raise ValueError("skip_counts must hold exactly the four LegacySkipReason values")
         copied = {}
         for reason in _SKIP_REASONS:
             count = self.skip_counts[reason]
             if type(count) is not int:
-                raise TypeError("跳过原因计数必须为原生非布尔int")
+                raise TypeError("Skip reason counts must be int, not bool")
             if count < 0:
-                raise ValueError("跳过原因计数必须非负")
+                raise ValueError("Skip reason counts must not be negative")
             copied[reason] = count
         if sum(copied.values()) != self.skipped_count:
-            raise ValueError("四种原因计数之和必须等于skipped_count")
+            raise ValueError("The four reason counts must add up to skipped_count")
         # 用实际贡献数区分未求值、全跳过与有贡献，不用总数的真假判断是否为空。
         expected_reason = None if self.contribution_count else (
             "no_evaluations" if self.evaluation_count == 0 else "all_skipped"
         )
         if self.reason != expected_reason:
-            raise ValueError("快照reason与实际贡献数量不一致")
+            raise ValueError("The snapshot reason does not match the contribution count")
         # 有贡献时零和也是有限结果；没有贡献时必须保留None，不能补成正常0。
         if self.contribution_count:
             if type(self.value) is not float:
-                raise TypeError("有贡献的快照需要原生float总数")
+                raise TypeError("A snapshot with contributions needs a float total")
             if not isfinite(self.value):
-                raise ValueError("快照总数必须有限")
+                raise ValueError("The snapshot total must be finite")
         elif self.value is not None:
-            raise ValueError("没有有效贡献时value必须为None")
+            raise ValueError("value must be None when there is no valid contribution")
         object.__setattr__(self, "skip_counts", MappingProxyType(copied))
 
 
@@ -179,7 +179,7 @@ def _sum_reference(carry: float, values: tuple[float, ...]) -> float:
         for value in values:
             candidate = candidate + value
             if not isfinite(candidate):
-                raise OverflowError("legacy_sum中间累计非有限，整批拒绝")
+                raise OverflowError("A legacy_sum running total is not finite; the whole batch is refused")
         return candidate
     finally:
         # 异常traceback可能由调用方长期保留；不得经纯核参数保活本层选值tuple。
@@ -212,7 +212,7 @@ class LegacySumAccumulator:
             失败时，原异常的legacy_sum_cleanup_owner保留真实未返回owner。
         """
         if not isinstance(budget, ResourceBudget):
-            raise TypeError("budget必须为ResourceBudget")
+            raise TypeError("budget must be a ResourceBudget")
         # 首次外部预算回调前安装全部实际费用和关闭槽，避免未返回对象失去责任。
         self._budget = budget
         self._held_cost = self._fixed_cost = self._workspace_cost = self._batch_cost = 0
@@ -227,13 +227,13 @@ class LegacySumAccumulator:
             require_identifier(source, "source")
             require_text(legacy_policy, "legacy_policy")
             if type(backend) is not str or backend not in ("reference", "numpy"):
-                raise ValueError("backend仅支持reference或numpy")
+                raise ValueError("backend must be reference or numpy")
             if type(max_batch_rows) is not int:
-                raise TypeError("max_batch_rows必须为正原生int")
+                raise TypeError("max_batch_rows must be a positive int")
             if max_batch_rows <= 0:
-                raise ValueError("max_batch_rows必须为正原生int")
+                raise ValueError("max_batch_rows must be a positive int")
             if type(prepay_single) is not bool:
-                raise TypeError("prepay_single必须为原生bool")
+                raise TypeError("prepay_single must be bool")
             # 文本计费按最多UTF-32字符及候选/快照引用余量，固定开销覆盖有限状态。
             cost = 16384 + 8 * (len(session_id) + len(source) + len(legacy_policy))
             _reserve_owned_ram(self, cost, "_fixed_cost")
@@ -245,7 +245,7 @@ class LegacySumAccumulator:
             self._backend, self._max_batch_rows = backend, max_batch_rows
             self._state = (LegacyUpdateOrder(session_id, source), 0.0, 0, (0, 0, 0, 0))
         except BaseException as exc:
-            _cleanup_owner(self, exc, "legacy_sum_cleanup_owner", "legacy累计构造")
+            _cleanup_owner(self, exc, "legacy_sum_cleanup_owner", "legacy total setup")
             raise
 
     @property
@@ -259,7 +259,7 @@ class LegacySumAccumulator:
         参数: 无。返回: None。异常: ResultClosedError为已关闭或正在清理。
         """
         if self._closed or self._closing:
-            raise ResultClosedError("legacy累计器已关闭或正在清理")
+            raise ResultClosedError("The legacy accumulator is closed or being cleaned up")
 
     def _candidate(self, contributions: tuple[LegacySumContribution, ...]) -> tuple:
         """在已预付空间内生成独立候选，返回时不保留逐次值临时列。
@@ -279,7 +279,7 @@ class LegacySumAccumulator:
             # 每项先核模型再推进候选，后续坏项不能让此前部分求值提前提交。
             for contribution in contributions:
                 if not isinstance(contribution, LegacySumContribution):
-                    raise TypeError("consume仅接受LegacySumContribution")
+                    raise TypeError("consume only accepts LegacySumContribution")
                 # 即使整批全部跳过，原更新身份和求值顺序也必须完整推进及核对。
                 candidate_order.accept(contribution.update)
                 if contribution.value is None:
@@ -314,7 +314,7 @@ class LegacySumAccumulator:
             try:
                 _release_owned_ram(self, self._batch_cost, "_batch_cost")
             except BaseException as cleanup:
-                primary.add_note(f"legacy批费用清理第{attempt + 1}次失败: {type(cleanup).__name__}")
+                primary.add_note(f"Releasing the legacy batch budget failed (attempt {attempt + 1}): {type(cleanup).__name__}")
         if self._batch_cost:
             self._closing = True
 
@@ -333,9 +333,9 @@ class LegacySumAccumulator:
         try:
             # 先限定真实有限容器和批上限；空批不建立候选，也不申请无用工作区。
             if type(contributions) is not tuple:
-                raise TypeError("consume需要精确tuple")
+                raise TypeError("consume needs a tuple")
             if len(contributions) > self._max_batch_rows:
-                raise ValueError("本批超过max_batch_rows")
+                raise ValueError("This batch is larger than max_batch_rows")
             if not contributions:
                 return
             # 每项256覆盖选值list/tuple、seed/累计/有限性数组及验证临时量；固定

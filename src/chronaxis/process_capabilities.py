@@ -22,7 +22,7 @@ def _pidfd_group_capability():
     opener = getattr(os, 'pidfd_open', None)
     sender = getattr(signal, 'pidfd_send_signal', None)
     if opener is None or sender is None:
-        return 'unavailable', 'Python未提供pidfd_open或pidfd_send_signal接口'
+        return 'unavailable', 'Python has no pidfd_open or pidfd_send_signal'
     descriptor = None
     try:
         try:
@@ -31,15 +31,15 @@ def _pidfd_group_capability():
             sender(descriptor, 0, None, 0)
         except OSError as error:
             state = 'unavailable' if error.errno == errno.ENOSYS else 'unknown'
-            return state, f'pidfd基础检查失败（errno={error.errno}）'
+            return state, f'The basic pidfd check failed (errno={error.errno})'
         try:
             # Linux PIDFD_SIGNAL_PROCESS_GROUP=4；信号0不向组成员投递信号。
             sender(descriptor, 0, None, 4)
         except OSError as error:
             if error.errno in (errno.EINVAL, errno.ENOSYS):
-                return 'unavailable', f'基础检查通过，但进程组标志不可用（errno={error.errno}）'
+                return 'unavailable', f'The basic check passed, but the process group flag is not available (errno={error.errno})'
             # 当前进程可能不是组长；ESRCH或权限错误不证明内核缺少该能力。
-            return 'unknown', f'进程组检查未能确认（errno={error.errno}）'
+            return 'unknown', f'The process group check could not confirm support (errno={error.errno})'
         return 'supported', ''
     finally:
         if descriptor is not None:
@@ -59,10 +59,10 @@ def managed_worker_warnings(required, context):
     if state == 'supported':
         return ()
     if state == 'unavailable':
-        return (f'{context}需要受管工作进程，当前Linux环境无法提供所需的pidfd进程组能力：'
-                f'{detail}。请检查Python接口、内核及运行环境；配置有效不表示此环境可执行该路径。',)
-    return (f'{context}需要受管工作进程，当前Linux环境尚无法确认pidfd进程组能力：'
-            f'{detail}。不据此判定不支持；实际启动时仍会核验工作进程组。',)
+        return (f'{context} needs managed worker processes, but this Linux system cannot give the pidfd process group support: '
+                f'{detail}. Check Python, the kernel and the system; a valid config does not mean this system can run it.',)
+    return (f'{context} needs managed worker processes, and this Linux system cannot confirm the pidfd process group support yet: '
+            f'{detail}. This does not mean it is unsupported; the worker process group is checked again when it starts.',)
 
 
 def warn_managed_worker(required, context):

@@ -33,8 +33,8 @@ def resolve_signal_validity(definitions, source_cursors):
         entries = (() if metadata is None else
                    tuple(item for item in metadata.get('fields', ()) if item.get('locator') == locator))
         if len(entries) != 1 or 'cycle_ns' not in entries[0]:
-            raise ValueError(f'{definition.name}无法取得唯一DBC周期；请填写本信号period或valid_for')
+            raise ValueError(f'{definition.name}: no single DBC cycle time found; set period or valid_for for this signal')
         # 只替换运行所需定义；静态声明保持原样，不把尚未读取的周期写成既定事实。
-        validity = triple_period(entries[0]['cycle_ns'], f'信号{definition.name}.valid_for')
+        validity = triple_period(entries[0]['cycle_ns'], f'signal {definition.name}.valid_for')
         resolved.append(replace(definition, valid_for_ns=validity))
     return tuple(resolved)

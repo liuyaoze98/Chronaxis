@@ -73,9 +73,9 @@ class RawSignalGroups:
         返回: owner。异常: 配置、预算或取消；构造恢复句柄raw_groups_cleanup_owner。
         """
         if not isinstance(budget, ResourceBudget) or type(definitions) is not tuple or not callable(consumer):
-            raise TypeError('实时原始信号组需要预算、定义tuple及消费者')
+            raise TypeError('Live raw signal groups need a budget, a definition tuple and a consumer')
         if backend not in ('reference', 'numpy'):
-            raise ValueError('实时原始信号组后端错误')
+            raise ValueError('Wrong live raw signal group backend')
         self._budget, self._backend, self._session = budget, backend, session_id
         self._held_cost = self._fixed_cost = self._group_cost = self._work_cost = 0
         self._closed = self._closing = self._failed = self._finished = False
@@ -90,10 +90,10 @@ class RawSignalGroups:
         try:
             _reserve_owned_ram(self, 65536 + 32 * _metadata_bytes((definitions, session_id)), '_fixed_cost')
             if len({item.name for item in definitions}) != len(definitions):
-                raise ValueError('实时原始信号组不能重复声明别名')
+                raise ValueError('Live raw signal groups cannot declare a name twice')
             self._fields = {}
             if not set(clock_only)<={item.name for item in definitions}:
-                raise ValueError('纯时钟字段必须属于当前组定义')
+                raise ValueError('A clock-only field must belong to the group definition')
             self._clock_values={item.name:ScalarValue(None,item.dtype,False,Q.MISSING,
                 tuple(dict.fromkeys(label for _,label in item.choices)) if item.dtype is D.ENUM else ())
                 for item in definitions if item.name in clock_only}
@@ -108,7 +108,7 @@ class RawSignalGroups:
             self._fields = {key: tuple(items) for key, items in self._fields.items()}
             self._samples, self._consumer = [], consumer
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'raw_groups_cleanup_owner', '实时原始信号组')
+            _cleanup_owner(self, exc, 'raw_groups_cleanup_owner', 'live raw signal groups')
             raise
         finally:
             definitions = definition = field = ref = consumer = None
@@ -116,7 +116,7 @@ class RawSignalGroups:
     def _require_open(self):
         """拒绝失败/关闭后的输入。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('实时原始信号组已失败或关闭')
+            raise ResultClosedError('The live raw signal groups failed or are closed')
 
     def configure_metadata(self, facts):
         """借用同次DBC候选识别纯时钟字段，不解码或读取额外记录。
@@ -141,12 +141,12 @@ class RawSignalGroups:
         """
         self._require_open()
         if self._finished:
-            raise ResultClosedError('实时原始信号组已经结束')
+            raise ResultClosedError('The live raw signal groups have finished')
         column = sample = value = fields = None
         primary = None
         try:
             if not isinstance(update, LegacyDecodedUpdate) or update.source_ref.session_id != self._session:
-                raise ValueError('更新不属于当前会话')
+                raise ValueError('The update does not belong to the current session')
             # 每种选择器只有一个键；最多查询四种明确/省略类型组合，不扫描全部信号。
             prefix = (update.source, update.channel, update.frame_id)
             fields = tuple(item for extended in (update.is_extended, None) for fd in (update.is_fd, None)
@@ -163,9 +163,9 @@ class RawSignalGroups:
             if not fields or update.is_remote or update.is_error:
                 return
             if update.time_ns is None:
-                raise ValueError('驱动表达式需要相关报文的实际时间')
+                raise ValueError('The driver expression needs the actual time of the related frames')
             if self._time is not None and update.time_ns < self._time:
-                raise ValueError('相关报文回退；多来源须先按实际时间有界归并')
+                raise ValueError('Related frames go backwards; several sources must first be merged by actual time')
             if self._time is not None and update.time_ns > self._time:
                 self._flush()
             self._time = update.time_ns
@@ -201,7 +201,7 @@ class RawSignalGroups:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('实时原始信号组临时费用清理失败：' + type(cleanup).__name__)
+                primary.add_note('Cleaning up live raw signal group memory failed: ' + type(cleanup).__name__)
 
     def _layout_plan(self, projection, identity, keys, values, sequence, time_ns):
         """确定一种报文布局要生成哪些样本，结果与逐条入口对该报文的处理相同。
@@ -219,7 +219,7 @@ class RawSignalGroups:
             return None
         update = projection.build(frame, sequence, values, time_ns, canonical_keys=True)
         if update.source_ref.session_id != self._session:
-            raise ValueError('更新不属于当前会话')
+            raise ValueError('The update does not belong to the current session')
         # 每个信号名对应的字段键与投影挑选值时相同：同名字段后者覆盖前者。
         signal_keys = {}
         for field in projection.fields_for(frame):
@@ -263,7 +263,7 @@ class RawSignalGroups:
         """
         self._require_open()
         if self._finished:
-            raise ResultClosedError('实时原始信号组已经结束')
+            raise ResultClosedError('The live raw signal groups have finished')
         if projection is not self._layout_projection:
             self._layout_plans = {}
             self._layout_projection = projection
@@ -302,9 +302,9 @@ class RawSignalGroups:
                 if plan is None:
                     continue
                 if time_ns is None:
-                    raise ValueError('驱动表达式需要相关报文的实际时间')
+                    raise ValueError('The driver expression needs the actual time of the related frames')
                 if self._time is not None and time_ns < self._time:
-                    raise ValueError('相关报文回退；多来源须先按实际时间有界归并')
+                    raise ValueError('Related frames go backwards; several sources must first be merged by actual time')
                 if self._time is not None and time_ns > self._time:
                     self._flush()
                 self._time = time_ns
@@ -328,7 +328,7 @@ class RawSignalGroups:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('实时原始信号组临时费用清理失败：' + type(cleanup).__name__)
+                primary.add_note('Cleaning up live raw signal group memory failed: ' + type(cleanup).__name__)
 
     def column_updates(self, chunk, projection):
         """把一批按列存放的报文整理成“每个信号在哪些行更新、原值是什么”，不生成样本和时间组。
@@ -346,7 +346,7 @@ class RawSignalGroups:
         """
         self._require_open()
         if self._finished:
-            raise ResultClosedError('实时原始信号组已经结束')
+            raise ResultClosedError('The live raw signal groups have finished')
         if projection is not self._layout_projection:
             self._layout_plans = {}
             self._layout_projection = projection
@@ -391,9 +391,9 @@ class RawSignalGroups:
                     previous[1:] = checked[:-1]
                     previous[0] = checked[0] if self._time is None else self._time
                     if (checked < previous).any():
-                        raise ValueError('相关报文回退；多来源须先按实际时间有界归并')
+                        raise ValueError('Related frames go backwards; several sources must first be merged by actual time')
                 if absent is not None:
-                    raise ValueError('驱动表达式需要相关报文的实际时间')
+                    raise ValueError('The driver expression needs the actual time of the related frames')
             if failure is not None:
                 raise failure
             if len(kept):
@@ -417,7 +417,7 @@ class RawSignalGroups:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('实时原始信号组临时费用清理失败：' + type(cleanup).__name__)
+                primary.add_note('Cleaning up live raw signal group memory failed: ' + type(cleanup).__name__)
 
     def _layout_scalars(self, plan, columns, count):
         """把一种报文在本批内的各字段值整列归一化成标量。

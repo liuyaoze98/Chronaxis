@@ -63,7 +63,7 @@ class CurrentCoreContractTests(unittest.TestCase):
         for extra in ({}, {'scale': 1}, {'offset': 0}, {'scale': 1, 'offset': 0}):
             raw = configuration()
             raw['signals'][0]['conversion'] = {'input_unit': None, **extra}
-            with self.subTest(extra=extra), self.assertRaisesRegex(PlanValidationError, '省略'):
+            with self.subTest(extra=extra), self.assertRaisesRegex(PlanValidationError, 'leave the field out'):
                 AnalysisPlan.from_dict(raw)
         raw = configuration()
         definition = AnalysisPlan.from_dict(raw).signals[0].definition
@@ -93,7 +93,7 @@ class CurrentCoreContractTests(unittest.TestCase):
             self.assertTrue(scalar.valid)
             self.assertEqual(scalar.value, expected)
             self.assertEqual(array.values.tolist(), [expected])
-        with self.assertRaisesRegex(ValueError, '字面量'):
+        with self.assertRaisesRegex(ValueError, 'literal'):
             compile_expression('isclose(v,501,atol=quantity(0.1,"mV"),rtol=0)', data)
 
 

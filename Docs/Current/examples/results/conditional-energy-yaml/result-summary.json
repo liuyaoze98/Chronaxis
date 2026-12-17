@@ -25,8 +25,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "conditional_energy",
       "entity_id": "conditional_energy",
@@ -34,13 +34,13 @@
     }
   },
   "result_messages": [
-    "eligible：已找到满足要求的事件（1个）"
+    "eligible: events found (1)"
   ],
   "files": [
     {
-      "path": "事件结果.csv",
-      "bytes": 222,
-      "sha256": "9e34bba2f5f52935412b23eac7739f73277e7c69502c8fbc27287d55114304a6",
+      "path": "event_results.csv",
+      "bytes": 180,
+      "sha256": "a5d82ca6bb59213d3781e935a86a9c9b5aa0e9c8a7ff89017895a7d4dd71b122",
       "rows": 1
     }
   ]

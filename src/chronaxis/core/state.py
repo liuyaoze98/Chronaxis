@@ -44,7 +44,7 @@ def _collapse(bindings: SignalBindings, samples: tuple[SignalSample, ...]) -> tu
     # 不同值/质量/有效性属于真实同信号冲突。
     if not same and bindings.resolve(first.name).same_time_policy == "error":
         # 未配置last_by_sequence时不能依赖输入遍历顺序。
-        raise ValueError(f"同信号同时间冲突：{first.name}@{first.time_ns}ns")
+        raise ValueError(f"Same signal, same time, different values: {first.name}@{first.time_ns}ns")
     # 明确选最后稳定序号，记录被处理的不同候选数量。
     return chosen, 0 if same else len(samples) - 1
 
@@ -78,7 +78,7 @@ class SignalSeries:
         # 只接受当前真实绑定和冻结样本容器。
         if not isinstance(self.bindings, SignalBindings) or not isinstance(self.samples, tuple):
             # 不接可变列表或未校验字典。
-            raise TypeError("SignalSeries需要SignalBindings和tuple samples")
+            raise TypeError("SignalSeries needs SignalBindings and tuple samples")
         # 别名先在当前计划解析，不能继承其他会话。
         definition = self.bindings.resolve(self.name)
         # 实际来源已经由绑定证明唯一。
@@ -96,31 +96,31 @@ class SignalSeries:
             # typed样本已校验质量矛盾，当前入口仍拒绝占位对象。
             if not isinstance(sample, SignalSample):
                 # 不把自由dict当作可计算观测。
-                raise TypeError("samples必须包含SignalSample")
+                raise TypeError("samples must hold SignalSample values")
             # 会话/来源/字段范围必须属于当前冻结输入。
             self.bindings.session.validate_sample(sample)
             # 同别名的来源引用完整匹配，不能用另一字段冒充。
             if sample.name != self.name or sample.source_ref != self.bindings.source_ref(self.name):
                 # 原引用冲突不是普通缺失值。
-                raise ValueError("样本别名/来源与当前序列不一致")
+                raise ValueError("A sample name or source does not match the series")
             # 声明dtype只检查有效值，无效占位保留原诊断。
             sample.validate_dtype(definition.dtype, labels)
             # 同来源原序号必须真实且不能重复消费。
             if sample.sequence not in rows or sample.sequence in seen:
                 # 不重编号或生成不存在的行。
-                raise ValueError("样本原序号不存在或重复")
+                raise ValueError("A sample record number does not exist or repeats")
             # 定位实际行，再证明偏移映射与字段暴露事实。
             row = rows[sample.sequence]
             # 单个样本只能关联真正含该原字段的行。
             if definition.field not in row.values or sample.time_ns != checked_add_ns(row.time_ns, source.offset_ns):
                 # 已归一化值可变化，但原时间/字段身份不能伪造。
-                raise ValueError("样本不能定位对应原行时间/字段")
+                raise ValueError("A sample cannot be matched to its row time or field")
             # 来源序号只在当前序列登记，另一别名可引用同一原行。
             seen.add(sample.sequence)
             # 时间回退不排序以掩盖上游错误。
             if pending and sample.time_ns < pending[-1].time_ns:
                 # 不提交回退之后的计算结果。
-                raise ValueError("序列时间必须非递减")
+                raise ValueError("Series times must not go backwards")
             # 更大时间才证明上一时间组收齐。
             if pending and sample.time_ns != pending[-1].time_ns:
                 # 公共校验协议处理同信号同时间冲突。
@@ -202,15 +202,15 @@ def align_reference(series: SignalSeries, times_ns: tuple[int, ...], *, point: b
     if (not isinstance(series, SignalSeries) or not isinstance(times_ns, tuple)
             or any(type(flag) is not bool for flag in (point, strict_before, left_limit))):
         # point不能以数值truthiness切换契约。
-        raise TypeError("参考对齐需要SignalSeries、tuple时间及bool point")
+        raise TypeError("Reference alignment needs a SignalSeries, tuple times and a bool point")
     if left_limit and not strict_before:
-        raise ValueError('左侧保持须排除同刻更新')
+        raise ValueError('Left hold must leave out same-time updates')
     # 只用精确Python整数，参考不调用NumPy索引/掩码内核。
     times = tuple(require_int64_ns(time, "query.time_ns") for time in times_ns)
     # 保证时间推进不回退，重复查询点允许。
     if any(right < left for left, right in zip(times, times[1:])):
         # 不排序查询掩盖执行器错误。
-        raise ValueError("查询时间必须非递减")
+        raise ValueError("Query times must not go backwards")
     # 每次查询调用只有局部游标，不继承其他会话状态。
     cursor, result = -1, []
     # 当前会话范围明确，不延长来源保持。
@@ -268,13 +268,13 @@ def _require_series_group(series: tuple[SignalSeries, ...]) -> SignalBindings:
     # 只处理显式局部依赖，不建立全信号宽表。
     if not isinstance(series, tuple) or not series or not all(isinstance(item, SignalSeries) for item in series):
         # 空依赖需要由调用者明确给出纯常量轴，本入口不猜会话。
-        raise TypeError("共同轴需要非空tuple SignalSeries")
+        raise TypeError("A common axis needs a non-empty tuple of SignalSeries")
     # 同一绑定身份才能形成联合任务轴。
     binding = series[0].bindings
     # 来源输入变化不能只因同别名而共用时间轴。
     if any(item.bindings.identity != binding.identity for item in series):
         # 不把不同会话串接计算。
-        raise ValueError("共同轴序列必须来自同一绑定")
+        raise ValueError("Common axis series must come from the same bindings")
     # 参与联合计算的原信号必须通过公共时基检查。
     binding.require_synchronized(tuple(item.name for item in series))
     # 仅返回校验后的绑定，不遍历全历史生成索引或轴。
@@ -294,7 +294,7 @@ def common_timeline(series: tuple[SignalSeries, ...], extra_ns: tuple[int, ...] 
     # 不接无限或可变边界容器。
     if not isinstance(extra_ns, tuple):
         # 调用侧显式提供后续规则边界。
-        raise TypeError("extra_ns必须为tuple")
+        raise TypeError("extra_ns must be a tuple")
     # 会话闭域只保留真实终点，不增加连续持续时间。
     start, end = binding.session.domain_start_ns, binding.session.domain_end_ns
     # 当前任务必要端点都保留，纯EOF不是实际更新。
@@ -352,7 +352,7 @@ class AtomicUpdateBuffer:
         # 缓冲不能关联无类型计划。
         if not isinstance(bindings, SignalBindings):
             # 不从上一个任务继承会话。
-            raise TypeError("buffer需要SignalBindings")
+            raise TypeError("buffer needs SignalBindings")
         # 当前绑定不会随运行中值更新改变。
         self.bindings = bindings
         # 只缓存当前未证明收齐的同时间组。
@@ -404,11 +404,11 @@ class AtomicUpdateBuffer:
         # 整个会话EOF才关闭，不把普通批次当成会话结束。
         if self._closed:
             # 不能在新会话复用旧执行状态。
-            raise ValueError("buffer已finish，需新会话实例")
+            raise ValueError("The buffer has finished; a new session instance is needed")
         # 可变或无限批次容器不进入已定义内存协议。
         if not isinstance(samples, tuple):
             # 当前入口显式有界批次。
-            raise TypeError("samples batch必须为tuple")
+            raise TypeError("A samples batch must be a tuple")
         # 完成组结果只属于当前调用。
         result = []
         # 每条样本先校验当前归属，再推进原子组。
@@ -418,7 +418,7 @@ class AtomicUpdateBuffer:
             # 当前别名必须实际绑定到同来源字段。
             if sample.source_ref != self.bindings.source_ref(sample.name):
                 # 绑定冲突不能被吞为无效数值。
-                raise ValueError("buffer样本绑定不匹配")
+                raise ValueError("Buffer sample bindings do not match")
             # 已规范化有效值仍须与当前声明dtype和域一致。
             definition = self.bindings.resolve(sample.name)
             # enum目标逻辑域与编码映射分开，重复标签只保留一个。
@@ -428,11 +428,11 @@ class AtomicUpdateBuffer:
             # 同组同别名不能重复消费同一稳定原样本。
             if any(item.name == sample.name and item.sequence == sample.sequence for item in self._pending):
                 # 不把重复输入吞成一次正常更新。
-                raise ValueError("buffer同组原序号重复")
+                raise ValueError("Duplicate record number in a buffer group")
             # 跨batch同样禁止时间回退。
             if self._last_time is not None and sample.time_ns < self._last_time:
                 # 不重排上游样本。
-                raise ValueError("buffer时间回退")
+                raise ValueError("Buffer time goes backwards")
             # 更大时间证明上一组已收齐。
             if self._pending and sample.time_ns > self._last_time:
                 # 一组的所有列先提交，调用侧随后求值一次。
@@ -454,7 +454,7 @@ class AtomicUpdateBuffer:
         # 不接受重复收尾，否则可能重复积分或事件。
         if self._closed:
             # 新任务必须创建独立状态对象。
-            raise ValueError("buffer不能重复finish")
+            raise ValueError("The buffer cannot finish twice")
         # 真EOF才允许提交最终同时间组。
         result = (self._commit(),) if self._pending else ()
         # 当前会话输入不可继续复用。
@@ -476,11 +476,11 @@ def iter_time_groups(series: tuple[SignalSeries, ...], batch_rows: int = 65536):
     # 同别名的两个序列不能当成不同输入列重复消费。
     if len({item.name for item in series}) != len(series):
         # 不自动选择某一输入序列。
-        raise ValueError("归并序列别名重复")
+        raise ValueError("Duplicate name in the merged series")
     # bool不能伪装成批次行数1。
     if type(batch_rows) is not int or batch_rows <= 0:
         # 不接受无界或无效批次参数。
-        raise ValueError("batch_rows必须为正原生整数")
+        raise ValueError("batch_rows must be a positive int")
     # 缓冲只属于本次输入，不在批次之间重建。
     buffer = AtomicUpdateBuffer(series[0].bindings)
     # heap归并每列已经排序的规范样本，不排序修补任何来源。

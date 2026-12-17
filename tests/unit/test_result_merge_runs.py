@@ -285,7 +285,7 @@ class ResultMergeRunsTests(unittest.TestCase):
         self.assertIs(caught.exception, primary)
         self.assertGreater(owner._merge_cost, 0)
         self.assertEqual(self.budget.ram_bytes, baseline + owner._merge_cost)
-        self.assertTrue(any('清理' in note for note in primary.__notes__))
+        self.assertTrue(any('also failed' in note for note in primary.__notes__))
         with self.assertRaises(AnalysisError):
             merge_runs(owner, paths, owner.path / 'forbidden.jsonl', table='events')
         own_fixed = owner._fixed_cost + owner._identity_cost
@@ -364,7 +364,7 @@ class ResultMergeRunsTests(unittest.TestCase):
                     with self.assertRaises(OSError) as caught:
                         merge_runs(owner, paths, destination, table='events')
                 self.assertIs(caught.exception, primary)
-                self.assertTrue(any('资源清理' in note for note in primary.__notes__))
+                self.assertTrue(any('merge resources' in note for note in primary.__notes__))
                 if after:
                     self.assertTrue(wrappers[0].closed)
                     self.assertEqual(owner._merge_cost, 0)

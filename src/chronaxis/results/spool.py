@@ -51,20 +51,20 @@ class ResultSpool:
             持续清理失败附result_spool_cleanup_owner。已有目录保持原样，不写失败诊断。
         """
         if not isinstance(budget, ResourceBudget) or type(result_buffer_rows) is not int or result_buffer_rows <= 0:
-            raise ValueError('暂存需ResourceBudget和正原生缓冲行数')
+            raise ValueError('Temporary storage needs a ResourceBudget and a positive int buffer row count')
         if type(enable_sequences) is not bool:
-            raise TypeError('enable_sequences需要原生bool')
+            raise TypeError('enable_sequences must be bool')
         if type(failure_diagnostics) is not bool:
-            raise TypeError('失败诊断开关需要bool')
+            raise TypeError('The failure diagnostics switch must be bool')
         if any(type(flag) is not bool for flag in (enable_contributions,enable_trace,enable_selections,enable_aggregations)):
-            raise TypeError('精简贡献/输入追溯开关需要bool')
+            raise TypeError('The contributions and input trace switches must be bool')
         available = (TABLES + (('sequences',) if enable_sequences else ())
                      + (('contributions',) if enable_contributions else ()) + (('input_trace',) if enable_trace else ())
                      + (('selections',) if enable_selections else ()) + (('aggregations',) if enable_aggregations else ()))
         if requested_tables is not None and (type(requested_tables) is not tuple
                 or any(type(table) is not str or table not in available for table in requested_tables)
                 or len(set(requested_tables)) != len(requested_tables)):
-            raise ValueError('请求结果表需已启用白名单中的不重复tuple')
+            raise ValueError('Requested result tables must be a tuple of unique tables from the allowed list')
         # 所有可清理字段先于首次预算调用，未返回的对象也能保存真实申请归属。
         self.budget = self._budget = budget
         self.path = None
@@ -106,7 +106,7 @@ class ResultSpool:
             self._last_sequence = -1
             self.peak_buffer_rows = 0
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'result_spool_cleanup_owner', '结果暂存构造')
+            _cleanup_owner(self, exc, 'result_spool_cleanup_owner', 'temporary result storage setup')
             raise
 
     def _require_building(self) -> None:
@@ -115,9 +115,9 @@ class ResultSpool:
         参数: 无。返回: None。异常: ResultClosedError/AnalysisError为状态不符。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('结果暂存已关闭或正在清理')
+            raise ResultClosedError('Temporary result storage is closed or being cleaned up')
         if self.state != 'building':
-            raise AnalysisError(f'不能追加到{self.state}暂存')
+            raise AnalysisError(f'Cannot append to temporary storage in state {self.state}')
 
     def row_limit(self, table: str) -> int:
         """提供本表成功追加的实际最大行长，所有表仍受原编码硬限约束。
@@ -127,10 +127,10 @@ class ResultSpool:
         """
         # 此界仅来自成功encode；损坏文件不能用stat扩容后继续解码。
         if table not in self.tables:
-            raise ResultFormatError('未启用的结果表')
+            raise ResultFormatError('Result table not enabled')
         maximum = max(1, self._row_limits[table])
         if type(maximum) is not int or not 1 <= maximum <= self.max_row_bytes:
-            raise ResultFormatError('结果表已知最大行长非法')
+            raise ResultFormatError('Invalid known maximum row length of a result table')
         return maximum
 
     def reader_cost_for(self, table: str) -> int:
@@ -169,11 +169,11 @@ class ResultSpool:
         try:
             table = row_table(row)
             if table not in self.tables:
-                raise ResultFormatError('本次结果暂存未启用该表')
+                raise ResultFormatError('This table is not enabled in this run\'s temporary results')
             if table in self.files:
-                raise ResultFormatError('该结果表已完成，不能继续追加')
+                raise ResultFormatError('This result table is finished; nothing more can be appended')
             if row.sequence <= self._last_sequence:
-                raise ResultFormatError('结果sequence必须严格递增且不重复')
+                raise ResultFormatError('Result sequence must be strictly increasing without duplicates')
             cost = estimate_row_bytes(row)
             if self._buffer and self.budget.ram_bytes + cost > self.budget.memory_budget_bytes:
                 self._flush()
@@ -230,7 +230,7 @@ class ResultSpool:
                 # FileIO可能短写；不能把部分写入当成成功结果。
                 written = handle.write(view)
                 if not written:
-                    raise OSError('结果暂存写入未推进')
+                    raise OSError('Writing temporary results made no progress')
                 view = view[written:]
         finally:
             # 不调用可能再抛错的view.release；只断本层借入引用和真实memoryview。
@@ -277,7 +277,7 @@ class ResultSpool:
             except BaseException as cleanup:
                 if failure is None:
                     raise
-                failure.add_note(f'暂存缓冲清理附加失败: {type(cleanup).__name__}')
+                failure.add_note(f'Cleaning up the temporary buffer also failed: {type(cleanup).__name__}')
 
     def _read_entry(self, handle, maximum=None):
         """有界读取一行，按当前格式重建稳定键。
@@ -292,7 +292,7 @@ class ResultSpool:
             if not payload:
                 return None
             if len(payload) > maximum or len(payload) > self.max_row_bytes or not payload.endswith(b'\n'):
-                raise ResultFormatError('暂存行超限或缺少完整换行')
+                raise ResultFormatError('A temporary row is too long or has no line break')
             row = decode_row(payload, maximum)
             return row_sort_key(row), payload
         finally:
@@ -332,7 +332,7 @@ class ResultSpool:
         """
         self._require_building()
         if table not in self.tables:
-            raise ResultFormatError('不能封存未启用结果表')
+            raise ResultFormatError('Cannot seal a result table that is not enabled')
         if table in self.files:
             return self.files[table]
         self._flush()
@@ -362,12 +362,12 @@ class ResultSpool:
         try:
             self._clear_buffer()
         except BaseException as cleanup:
-            exc.add_note(f'暂存失败缓冲清理附加失败: {type(cleanup).__name__}')
+            exc.add_note(f'Cleaning up the buffer after a temporary storage failure also failed: {type(cleanup).__name__}')
         if self._merge_run_resources is not None:
             try:
                 self._merge_run_resources.close()
             except BaseException as cleanup:
-                exc.add_note(f'多路归并真实资源清理附加失败: {type(cleanup).__name__}')
+                exc.add_note(f'Cleaning up the merge resources also failed: {type(cleanup).__name__}')
                 exc.result_spool_cleanup_owner = self
         self.identity_summary = None
         for slot in ('_pending_cost', '_merge_cost', '_identity_cost'):
@@ -377,7 +377,7 @@ class ResultSpool:
             try:
                 _release_owned_ram(self, getattr(self, slot), slot)
             except BaseException as cleanup:
-                exc.add_note(f'暂存失败{slot}清理附加失败: {type(cleanup).__name__}')
+                exc.add_note(f'Cleaning up temporary slot {slot} after a failure also failed: {type(cleanup).__name__}')
         if self._pending_cost or self._buffer_cost or self._merge_cost or self._identity_cost or self._merge_run_resources is not None:
             exc.result_spool_cleanup_owner = self
         if not self._failure_diagnostics:
@@ -391,7 +391,7 @@ class ResultSpool:
         except BaseException as diagnostic:
             # 原诊断失败也不能覆盖业务错误；磁盘/配额原限制保持，其余错误留下附注。
             if not isinstance(diagnostic, (OSError, BudgetExceededError)):
-                exc.add_note(f'暂存失败诊断附加失败: {type(diagnostic).__name__}')
+                exc.add_note(f'Saving the temporary storage failure diagnostics also failed: {type(diagnostic).__name__}')
 
     def close(self) -> None:
         """取消未完成构建，或释放封口对象的固定RAM；重复关闭安全。

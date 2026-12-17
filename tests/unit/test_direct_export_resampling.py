@@ -60,9 +60,13 @@ FD_DBC = (NARROW_DBC.replace('[0|10]', '[0|511]')
           + 'BA_DEF_ BO_ "VFrameFormat" ENUM "StandardCAN","ExtendedCAN","reserved","reserved","reserved","reserved","reserved",'
             '"reserved","reserved","reserved","reserved","reserved","reserved","reserved","StandardCAN_FD","ExtendedCAN_FD";\n'
           + 'BA_DEF_DEF_ "VFrameFormat" "StandardCAN";\nBA_ "VFrameFormat" BO_ 768 14;\n')
-UNKNOWN_TEXT = '已选报文缺真实DBC解码身份或长度异常'
-MULTIPLE_TEXT = '同一实际帧匹配多个重建规则'
-LENGTH_TEXT = '已选DBC报文载荷长度不一致'
+UNKNOWN_TEXT = 'A chosen message has no DBC decode identity, or its length is wrong'
+MULTIPLE_TEXT = 'One frame matches several rebuild rules'
+LENGTH_TEXT = 'The payload length of the chosen DBC message does not match'
+
+
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
 
 
 class DirectResamplingFlowTests(flow.DirectExportFlowTests):
@@ -200,7 +204,7 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
                 with self.subTest(kind=kind, target=target):
                     paths = self.paths(kind, gap=1.25)
                     raw = self.resampled(paths, target, period='0.25s')
-                    raw['sources'][0]['file_merge'] = 'time_order'
+                    raw['sources'][0]['file_merge'] = 'merge_by_time'
                     # 分出导出后分析部分走按时间归并的并行读取，文件工作进程数与原有路径不同。
                     old, new = self.compare(raw, kept=kind == target, workers=False)
                     self.assertGreater(self.counts(new)[0][1], 0)
@@ -231,7 +235,7 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
                     self.windows(raw, {'windows': 'all'})
                     self.compare(raw, kept=target == 'asc')
                     raw = self.resampled(self.paths('asc', gap=1.25), target, period='0.25s')
-                    raw['sources'][0]['file_merge'] = 'time_order'
+                    raw['sources'][0]['file_merge'] = 'merge_by_time'
                     self.compare(raw, kept=target == 'asc', workers=False)
 
     def rich_source(self):
@@ -370,11 +374,11 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
             paths = self.paths(kind)
             for target in ('asc', 'blf'):
                 with self.subTest(kind=kind, target=target):
-                    self.direct_failure(self.resampled(paths, target, calculations=None), kept=kind == target, text='重建目标物理值越界')
+                    self.direct_failure(self.resampled(paths, target, calculations=None), kept=kind == target, text='A rebuilt target physical value is out of range')
             raw = self.resampled(paths, 'asc', period='0.25s')
             self.windows(raw, {'windows': 'all'})
             with self.subTest(kind=kind, windows=True):
-                self.direct_failure(raw, kept=kind == 'asc', text='重建目标物理值越界')
+                self.direct_failure(raw, kept=kind == 'asc', text='A rebuilt target physical value is out of range')
 
     def test_problem_frames_fail_only_inside_ranges(self):
         """只对导出范围内的帧报的错：范围内两条路径报同样的错，范围外照常导出且不退回。参数: 无。返回: None。异常: 断言失败。
@@ -419,7 +423,7 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
         # DBC认识扩展帧0x100（另一份定义）：规则选中的是标准帧定义，帧型不符。
         self.use_dbc(OTHER_DBC)
         with self.subTest(case='mismatch'):
-            self.direct_failure(self.resampled(unknown, 'asc', calculations=None, rule=rule), kept=True, text='重建实际帧与已选DBC类型不符')
+            self.direct_failure(self.resampled(unknown, 'asc', calculations=None, rule=rule), kept=True, text='The rebuilt frame does not match the chosen DBC frame type')
             self.compare(self.domain(self.resampled(unknown, 'asc', calculations=None, rule=rule), '1s', '4s'), kept=True, workers=False)
 
     def test_read_time_errors_match_regardless_of_range(self):
@@ -456,7 +460,7 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
                                 raw['outputs']['can_frames']['capture_date'] = '2026-07-03'
                         old, _ = self.direct_failure(raw, kept=kind == target, text=LENGTH_TEXT)
                         # ASC第9行（日期、base、internal events、Begin Triggerblock之后的第5行）；CSV第10行（表头之后的第9行）。
-                        self.assertIn({'asc': ':9:', 'blf': ':二进制记录:', 'csv': ':10:'}[kind], old[2])
+                        self.assertIn({'asc': ':9:', 'blf': ':binary record:', 'csv': ':10:'}[kind], old[2])
                         self.direct_failure(self.domain(raw, start, end), kept=kind == target, text=LENGTH_TEXT)
         # 两条有定义的规则点名同一帧；一条规则先后匹配到标准帧与扩展帧。
         rule = dict(frame_id=256, continuous=['Voltage'], protected=['Mode'])
@@ -464,16 +468,16 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
         raw = self.resampled(paths, 'asc', calculations=None, rule=rule)
         raw['outputs']['can_frames']['resampling']['messages'].append(dict(rule, is_extended=False))
         with self.subTest(case='two_defined_rules'):
-            self.direct_failure(raw, kept=True, text='同一实际报文匹配多个重建规则')
-            self.direct_failure(self.domain(raw, '3.2s', '3.6s'), kept=True, text='同一实际报文匹配多个重建规则')
+            self.direct_failure(raw, kept=True, text='One frame matches several rebuild rules')
+            self.direct_failure(self.domain(raw, '3.2s', '3.6s'), kept=True, text='One frame matches several rebuild rules')
         self.use_dbc(BOTH_DBC)
         rows = self.asc_rows(0)
         rows[5] = '   2.500000 1  100x            Rx   d 2 05 01'
         both = [self.asc('both.asc', rows, '03:59:06.250')]
         with self.subTest(case='two_kinds'):
-            self.direct_failure(self.resampled(both, 'asc', calculations=None, rule=rule), kept=True, text='请补充is_extended')
+            self.direct_failure(self.resampled(both, 'asc', calculations=None, rule=rule), kept=True, text='add is_extended')
             self.direct_failure(self.domain(self.resampled(both, 'asc', calculations=None, rule=rule), '0s', '1s'), kept=True,
-                                text='请补充is_extended')
+                                text='add is_extended')
 
     def test_read_time_errors_with_parallel_reading(self):
         """逐帧路径分文件读取（按时间归并，或多个文件且进程数大于1）时，解码器的错误包成“路径: 类型: 原文字”；直接导出照样包。
@@ -492,7 +496,7 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
                                              (apart, 'concatenate', 1, False)):
             with self.subTest(kind='asc', merge=merge, count=count):
                 raw = self.resampled(paths, 'asc', calculations=None, execution=dict(process_count=count))
-                raw['sources'][0]['file_merge'] = merge
+                raw['sources'][0]['file_merge'] = CONFIG_MERGE[merge]
                 old, _ = self.direct_failure(raw, kept=True, text=LENGTH_TEXT)
                 self.assertEqual(': CANTextError: ' in old[2], wrapped, old[2])
         first, other = self.root / 'q1.blf', self.root / 'q2.blf'
@@ -504,7 +508,7 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
                                                                 data=b'\x05' if index == short else bytes([index, 1])))
         with self.subTest(kind='blf'):
             raw = self.resampled([str(first), str(other)], 'asc', calculations=None, execution=dict(process_count=2))
-            raw['sources'][0]['file_merge'] = 'concatenate'
+            raw['sources'][0]['file_merge'] = 'strict_validation'
             old, _ = self.direct_failure(raw, kept=False, text=LENGTH_TEXT)
             self.assertIn(': CANTextError: ', old[2])
 
@@ -747,12 +751,12 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
         mixed = self.fd_source('mixed.asc', classic=True)
         with self.subTest(case='fd_and_classic'):
             self.direct_failure(self.resampled(mixed, 'asc', period='0.25s', rule=rule, calculations=None), kept=True,
-                                text='同一绑定匹配多种实际帧，请补充 is_fd: Level')
+                                text='One binding matches several frame types; add is_fd: Level')
         with self.subTest(case='fd_and_classic', merge='time_order'):
             # 按时间归并时逐帧路径分文件读取，解码器的错误包成“路径: ValueError: 原文字”。
             raw = self.resampled(mixed, 'asc', period='0.25s', rule=rule, calculations=None)
-            raw['sources'][0]['file_merge'] = 'time_order'
-            old, _ = self.direct_failure(raw, kept=True, text='mixed.asc: ValueError: 同一绑定匹配多种实际帧')
+            raw['sources'][0]['file_merge'] = 'merge_by_time'
+            old, _ = self.direct_failure(raw, kept=True, text='mixed.asc: ValueError: One binding matches several frame types')
         with self.subTest(case='short'):
             old, _ = self.direct_failure(self.resampled(self.fd_source('short.asc', short=2), 'asc', period='0.25s', rule=rule,
                                                         calculations=None), kept=True, text=LENGTH_TEXT)

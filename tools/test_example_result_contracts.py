@@ -21,13 +21,13 @@ def write_table(folder):
 
     参数: folder为专用临时目录。返回: CSV路径。异常: 文件写入错误传播。
     """
-    path = Path(folder) / '会话结果_20261113_120000_000000.csv'
+    path = Path(folder) / 'session_results_20261113_120000_000000.csv'
     values = power_statistics_expected()
     fields, row = [], []
     for name in sorted(values):
         value, unit = values[name]
-        fields.extend((f'{name}（{unit}）', name + '：状态', name + '：说明'))
-        row.extend((value, '完整', ''))
+        fields.extend((f'{name} ({unit})', name + ' status', name + ' note'))
+        row.extend((value, 'complete', ''))
     with path.open('w', encoding='utf-8', newline='') as stream:
         writer = csv.writer(stream)
         writer.writerow(fields)
@@ -48,8 +48,8 @@ class ExampleResultContractTests(unittest.TestCase):
             original = path.read_text(encoding='utf8')
             changes = (
                 original.replace('W^2', 'V^2*A^2'),
-                original.replace('80,完整', '81,完整'),
-                original.replace('完整', '部分有效', 1),
+                original.replace('80,complete', '81,complete'),
+                original.replace('complete', 'partial', 1),
             )
             for damaged in changes:
                 self.assertNotEqual(damaged, original)
@@ -65,7 +65,7 @@ class ExampleResultContractTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             path = write_table(folder)
             original = path.read_text(encoding='utf8')
-            rounded = original.replace('80,完整', '80.00000000000004,完整')
+            rounded = original.replace('80,complete', '80.00000000000004,complete')
             self.assertNotEqual(rounded, original)
             path.write_text(rounded, encoding='utf8')
             self.assertAlmostEqual(verify_power_statistics_csv(path)['reading_variance'], 80)

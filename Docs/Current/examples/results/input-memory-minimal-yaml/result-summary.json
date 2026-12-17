@@ -17,8 +17,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "memory_power",
       "entity_id": "memory_power",
@@ -28,9 +28,9 @@
   "result_messages": [],
   "files": [
     {
-      "path": "会话结果.csv",
-      "bytes": 63,
-      "sha256": "3766c3a765df79aef137dee9aa64d06881261d589290feb76b2630a51ae89a28",
+      "path": "session_results.csv",
+      "bytes": 56,
+      "sha256": "701c2290c9a9813518576fc00dc6ed591165ddb2750a3c15837c37b9f6da3a2c",
       "rows": 1
     }
   ]

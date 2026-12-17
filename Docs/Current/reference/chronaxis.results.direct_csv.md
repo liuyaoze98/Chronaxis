@@ -65,7 +65,7 @@ CSVFileScanner(spec: CANCSVSpec, budget: 'ResourceBudget', *, want_columns: bool
 ```
 
 
-源码：[`src/chronaxis/results/direct_csv.py:32`](../../../src/chronaxis/results/direct_csv.py#L32)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:32`](../../../src/chronaxis/results/direct_csv.py#L32)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-__init__"></a>
 ### `CSVFileScanner.__init__`
@@ -97,7 +97,7 @@ DirectExportUnsupported为第一帧读不出（含布局缺帧格式、CAN FD标
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_csv.py:40`](../../../src/chronaxis/results/direct_csv.py#L40)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:40`](../../../src/chronaxis/results/direct_csv.py#L40)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-_reader"></a>
 ### `CSVFileScanner._reader`
@@ -123,7 +123,7 @@ CANCSVRead。
 
 原构造错误。不保留时间原文与来源时间。
 
-源码：[`src/chronaxis/results/direct_csv.py:71`](../../../src/chronaxis/results/direct_csv.py#L71)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:71`](../../../src/chronaxis/results/direct_csv.py#L71)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-analysis_ns"></a>
 ### `CSVFileScanner.analysis_ns`
@@ -150,7 +150,7 @@ int64数组。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_csv.py:76`](../../../src/chronaxis/results/direct_csv.py#L76)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:76`](../../../src/chronaxis/results/direct_csv.py#L76)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-rebuild_delta"></a>
 ### `CSVFileScanner.rebuild_delta`
@@ -177,7 +177,7 @@ int纳秒；同一来源的各CSV文件相同。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_csv.py:80`](../../../src/chronaxis/results/direct_csv.py#L80)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:80`](../../../src/chronaxis/results/direct_csv.py#L80)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-batches"></a>
 ### `CSVFileScanner.batches`
@@ -203,7 +203,7 @@ CSVFileScanner.batches()
 
 DirectExportUnsupported为有帧没有收发方向；CANTextError为某一行的数据问题或文件内时间回退（文字同读取器）；OSError为读文件失败；取消回调的异常原样传出。先按块整批解析：有线程池时提前读入几块并同时解析，按这几块的工作数组预约内存，生成器结束或被关闭时归还。来源或读到的某一块不能整批解析时（CSVBatchUnavailable），改由_record_batches逐条读，跳过已经交出的帧，结果与整批解析相同。
 
-源码：[`src/chronaxis/results/direct_csv.py:85`](../../../src/chronaxis/results/direct_csv.py#L85)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:85`](../../../src/chronaxis/results/direct_csv.py#L85)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-_record_batches"></a>
 ### `CSVFileScanner._record_batches`
@@ -228,7 +228,7 @@ CSVFileScanner._record_batches(skip: int)
 
 同batches()；DirectExportUnsupported为内存预算不够或有帧没有收发方向。读取器本身在能整批解析的部分仍整批解析，遇到双引号等再改回逐行，结果与逐条迭代相同；这里只多建每条记录的对象。
 
-源码：[`src/chronaxis/results/direct_csv.py:112`](../../../src/chronaxis/results/direct_csv.py#L112)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:112`](../../../src/chronaxis/results/direct_csv.py#L112)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-_records_batch"></a>
 ### `CSVFileScanner._records_batch`
@@ -255,7 +255,7 @@ DirectExportUnsupported为有经典数据帧或远程帧没有收发方向。经
 
 返回类型：[FrameBatch](chronaxis.results.direct_frames.md#api-FrameBatch)。
 
-源码：[`src/chronaxis/results/direct_csv.py:140`](../../../src/chronaxis/results/direct_csv.py#L140)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:140`](../../../src/chronaxis/results/direct_csv.py#L140)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-frame_line"></a>
 ### `CSVFileScanner.frame_line`
@@ -284,7 +284,7 @@ int（从1开始）。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_csv.py:181`](../../../src/chronaxis/results/direct_csv.py#L181)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:181`](../../../src/chronaxis/results/direct_csv.py#L181)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVFileScanner-_batch"></a>
 ### `CSVFileScanner._batch`
@@ -312,7 +312,7 @@ DirectExportUnsupported为有帧没有收发方向。整批读通的段直接取
 
 返回类型：[FrameBatch](chronaxis.results.direct_frames.md#api-FrameBatch)。
 
-源码：[`src/chronaxis/results/direct_csv.py:197`](../../../src/chronaxis/results/direct_csv.py#L197)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:197`](../../../src/chronaxis/results/direct_csv.py#L197)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-build_csv_lines"></a>
 ## `build_csv_lines`
@@ -342,7 +342,7 @@ ValueError为出现错误帧或CAN FD帧（这种写法只表示经典数据帧�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_csv.py:271`](../../../src/chronaxis/results/direct_csv.py#L271)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:271`](../../../src/chronaxis/results/direct_csv.py#L271)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-build_csv_lines-digits"></a>
 ### `build_csv_lines.digits`
@@ -371,4 +371,4 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_csv.py:293`](../../../src/chronaxis/results/direct_csv.py#L293)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_csv.py:293`](../../../src/chronaxis/results/direct_csv.py#L293)（行号对应 Chronaxis 0.5.0 源码）。

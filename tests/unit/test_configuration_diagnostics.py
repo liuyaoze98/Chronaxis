@@ -56,9 +56,9 @@ class ConfigurationDiagnosticTests(unittest.TestCase):
         for suffix in ('json','yaml'):
             path=self.write(config,suffix);error=self.failure(path)
             self.assertEqual((error.path,error.code),('$.signals[0].valid_for','invalid_duration'))
-            self.assertEqual(error.object_name,'信号 current')
+            self.assertEqual(error.object_name,'signal current')
             self.assertEqual(error.value_preview,'"0ns"')
-            self.assertIn('大于0',error.message)
+            self.assertIn('more than 0',error.message)
             self.assertIn('"1s"',error.hint)
             lines=path.read_text(encoding='utf-8').splitlines()
             index=next(i for i,line in enumerate(lines) if '0ns' in line)
@@ -85,8 +85,8 @@ class ConfigurationDiagnosticTests(unittest.TestCase):
         config=config_fixture();del config['signals'][0]['unit']
         path=self.write(config);error=self.failure(path)
         self.assertEqual((error.path,error.code),('$.signals[0].unit','missing_field'))
-        self.assertEqual(error.value_preview,'未提供')
-        self.assertEqual(error.object_name,'信号 current')
+        self.assertEqual(error.value_preview,'not given')
+        self.assertEqual(error.object_name,'signal current')
         text=path.read_text(encoding='utf-8').splitlines()[error.location.line-1]
         self.assertTrue(text.lstrip().startswith('- '),text)
 
@@ -94,7 +94,7 @@ class ConfigurationDiagnosticTests(unittest.TestCase):
         """枚举给允许值，引用给已声明名，表达式保内部语法原因。参数: 无。返回: None。异常: 断言。"""
         cases=(('signals',0,'source','missing','invalid_reference','table'),
                ('calculations',0,'operation','mean','invalid_choice','sample_mean'),
-               ('rules',0,'condition','current ** 2','invalid_config','行1列'))
+               ('rules',0,'condition','current ** 2','invalid_config','line 1 column'))
         for group,index,key,value,code,evidence in cases:
             config=config_fixture();config[group][index][key]=value
             error=self.failure(self.write(config))
@@ -110,7 +110,7 @@ class ConfigurationDiagnosticTests(unittest.TestCase):
         data['process_count']=1;data['jobs'].append(dict(name='ONE',plan='missing.json'))
         error=self.failure(self.write(data),load_batch_plan)
         self.assertEqual((error.path,error.code),('$.jobs[1].name','duplicate_id'))
-        self.assertEqual(error.object_name,'任务 ONE')
+        self.assertEqual(error.object_name,'job ONE')
 
 
     def test_quoted_paths_round_trip_and_compound_paths_are_not_falsely_located(self):

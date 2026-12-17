@@ -1,19 +1,26 @@
 # `chronaxis.sources.file_merge_auto`
 
-运行开始时决定连续分卷的实际衔接方式，并为ASC相对时间分卷补上逐文件偏移（FIX-RIGID-01/B）。
+运行开始时定下连续分卷的实际接法（file_merge），并为ASC相对时间分卷补上逐文件偏移。
 
-用户2026-12-10批准：`file_merge`新增`auto`并设为默认。validate/explain不读日志，`auto`在这里、在正式读取之前决定：
-- 纯BLF：只读每个文件开头72字节的文件头，取开始、结束时刻（SYSTEMTIME，到毫秒）。前一文件结束晚于后一文件开始
-  即交叠（判断时留1毫秒余量：文件头结束时刻截到毫秒，可能比最后一帧早不到1毫秒）。不交叠按文件顺序接续；交叠不超过
-  1秒按时间归并（CANoe分卷的文件头开始时刻只到整秒，每卷开头常比上一卷结尾早0.1—0.3秒）；超过1秒报错，避免把
-  顺序写错或不属于同一次记录的文件悄悄混在一起。文件头不可用时按文件顺序接续，由原读取链报告实际问题。
-- 纯ASC：没有文件结束时刻，各文件时间可以比较（有日期或用户写了逐文件offset/start）时按时间归并，结果与无交叠时的
-  文件顺序接续相同；有文件没有日期时按文件顺序接续。
-- BLF与ASC混合：相对时间下两种格式的时间零点不同，保持按文件顺序接续。
+2026-12-15 | [school] liuyaoze（VOLUME-JOIN-01）：用户定file_merge的取值为strict_validation、merge_by_time、move_to_follow，
+删去auto，不写时默认merge_by_time。原auto（FIX-RIGID-01/B，2026-12-10）的“按文件头判断交叠”保留为merge_by_time的内部优化。
+取值在配置读入时换成读取声明里的内部值（见FILE_MERGE_SPEC_VALUES），在这里、正式读取之前换成执行用的接法：
+- strict_validation（内部concatenate）：按给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错。
+- merge_by_time（内部time_order；没写时内部为unset）：所有文件的报文按时间先后排，时间不改。显式写的与原time_order
+  完全相同。没写时：纯BLF只读每个文件开头72字节的文件头判断交叠，都不交叠时结果与按先后接续完全相同，执行时改走按先后
+  接续（更省内存，与原auto相同）。两种都只多写警告：交叠超过1秒（纯BLF按文件头，纯ASC读开头与结尾取首末帧，读不了就不
+  判断）、显式写了而有ASC文件没有日期或BLF与ASC混用。没写file_merge而做不到按时间排时报错，提示写strict_validation或
+  move_to_follow：一个分析里多个来源、批量任务、decode_scope: all（用户确认）。没写而时间不能相互比较时（有ASC文件没有
+  日期、BLF与ASC混用）与原auto相同按给出的先后读，并写英文说明（手册写明这两种不写file_merge也能读）。
+- move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒（sources.file_follow），之后按先后接续。
+  平移后各文件不再交叠，按时间排与按先后接续顺序完全相同：纯BLF且能按时间排时执行用time_order（只处理目标报文，十个
+  真实文件43秒；通用读取器按先后接续要为每一帧建完整记录，235秒），其余执行用concatenate。输入已平移，用户的选择另记在
+  来源声明的file_merge_choice里（显示用）。
 ASC相对时间多文件（用户没有写逐文件offset/start时）读每个文件开头到第一条计时行，用与正式读取相同的日期参照规则：
 各卷首条报文更贴近自己的日期时（各卷重新计时），按“本卷日期−首卷日期”补逐文件偏移，等于用户按报错建议手写offset；
 更贴近首卷日期时（时间接着测量开始计），不补偏移，避免平移两次。该步骤不论file_merge取何值都执行。
-只读文件开头，不做整文件扫描；读取失败时不补偏移、不改选择，由正式读取报告原错误。本模块不改RefProjects和旧读取链。
+只读文件开头（move_to_follow与ASC交叠检查另读文件结尾），不做整文件扫描；读取失败时由正式读取报告原错误。
+新写的说明、警告与报错用英文（用户2026-12-15要求）；ASC对齐说明在EN-OUTPUT-01中改为英文。本模块不改RefProjects和旧读取链。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
@@ -32,10 +39,19 @@ ASC相对时间多文件（用户没有写逐文件offset/start时）读每个�
 |[`asc_head`](#api-asc_head)|读ASC开头到第一条计时行，取正式读取所用的日期参照与该行时刻。|
 |[`_seconds`](#api-_seconds)|纳秒写成秒文字。|
 |[`align_asc_inputs`](#api-align_asc_inputs)|ASC相对时间多文件按首个文件日期对齐（各卷重新计时时补逐文件偏移）。|
-|[`decide_file_merge`](#api-decide_file_merge)|为一个来源决定实际衔接方式（必要时先对齐ASC相对时间）。|
-|[`time_order_block`](#api-time_order_block)|说明当前计划为什么不能按时间归并。|
-|[`resolve_plan_file_merge`](#api-resolve_plan_file_merge)|在正式读取前决定计划中各ASC/BLF来源的实际衔接方式。|
-|[`resolve_fast_file_merge`](#api-resolve_fast_file_merge)|fast会话的同一步骤：决定实际衔接方式，并为ASC相对时间分卷补逐文件偏移。|
+|[`spec_file_merge`](#api-spec_file_merge)|把用户写的取值换成读取声明里的内部值。|
+|[`file_merge_choice`](#api-file_merge_choice)|给出一个来源显示给用户的file_merge取值。|
+|[`unset_message`](#api-unset_message)|没写file_merge、又不能按时间排时的报错文字（静态检查与运行开始共用）。|
+|[`_unset_error`](#api-_unset_error)|没写file_merge、又不能按时间排时的报错。|
+|[`overlap_warning`](#api-overlap_warning)|相邻文件交叠超过1秒时的警告文字。|
+|[`_overlap_warnings`](#api-_overlap_warnings)|相邻文件交叠超过1秒时的警告。|
+|[`_asc_spans`](#api-_asc_spans)|读各ASC文件首末帧的分析时间（只读开头与结尾，整批读不认的写法不读）。|
+|[`_merge_warnings`](#api-_merge_warnings)|按时间排时值得核对的情况（照样执行，只写警告）。|
+|[`_blf_spans`](#api-_blf_spans)|纯BLF时读各文件头的起止时刻并换成分析时间。|
+|[`decide_file_merge`](#api-decide_file_merge)|为一个来源定下执行用的接法（必要时先对齐ASC相对时间）。|
+|[`time_order_block`](#api-time_order_block)|说明当前计划为什么不能按时间排。|
+|[`resolve_plan_file_merge`](#api-resolve_plan_file_merge)|在正式读取前定下计划中各ASC/BLF来源的执行接法。|
+|[`resolve_fast_file_merge`](#api-resolve_fast_file_merge)|fast会话的同一步骤：定下执行接法，为ASC相对时间分卷补逐文件偏移，按move_to_follow平移输入。|
 
 <details><summary>导入与重导出来源（展开）</summary>
 
@@ -55,8 +71,10 @@ from .blf import BLFSpec
 
 一个来源的实际衔接结果。
 
-file_merge为concatenate或time_order；inputs为（可能补了ASC逐文件偏移的）输入声明tuple；
-notes为写入运行清单的中文说明，没有可说明的事项时为空tuple。
+file_merge为执行用的接法：concatenate或time_order（move_to_follow的输入已平移，执行用concatenate）；
+inputs为（可能补了ASC逐文件偏移、或按move_to_follow平移过的）输入声明tuple；
+notes为写入运行清单、转换记录与终端说明的说明和警告（警告以“Warning:”开头），没有时为空tuple；
+choice为用户看到的取值（strict_validation、merge_by_time或move_to_follow；没写时为merge_by_time）。
 
 ```python
 class MergeDecision
@@ -68,9 +86,10 @@ class MergeDecision
 |---|---|---|---|---|
 |`file_merge`|str|是|无|实际采用的衔接方式：concatenate或time_order。|
 |`inputs`|tuple|是|无|与原输入一一对应的读取声明；只有ASC相对时间对齐会改变其中的offset_ns与file_offset_ns。|
-|`notes`|tuple[str, ...]|是|无|自动选择与对齐的中文说明，写入运行清单；没有可说明的事项时为空元组。|
+|`notes`|tuple[str, ...]|是|无|自动选择与对齐的说明（英文），写入运行清单；没有可说明的事项时为空元组。|
+|`choice`|str|是|无|显示给用户的取值。|
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:34`](../../../src/chronaxis/sources/file_merge_auto.py#L34)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:48`](../../../src/chronaxis/sources/file_merge_auto.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_systemtime_ns"></a>
 ## `_systemtime_ns`
@@ -95,7 +114,7 @@ int纳秒；年份为0或日期不存在时为None（读取库对无效文件头
 
 无。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:46`](../../../src/chronaxis/sources/file_merge_auto.py#L46)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:63`](../../../src/chronaxis/sources/file_merge_auto.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-blf_header_span"></a>
 ## `blf_header_span`
@@ -120,7 +139,7 @@ blf_header_span(path)
 
 无；打开失败也返回None，由正式读取报告原错误。文件头布局（与python-can相同）：签名LOGG，偏移40处为开始、56处为结束的SYSTEMTIME（8个小端uint16）。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:62`](../../../src/chronaxis/sources/file_merge_auto.py#L62)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:79`](../../../src/chronaxis/sources/file_merge_auto.py#L79)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_blf_shift"></a>
 ## `_blf_shift`
@@ -146,7 +165,7 @@ int纳秒。
 
 无。与BLFRead一致：absolute时逐文件start替代文件头日期，relative时start不改变分析时间；两者都加offset_ns。时区平移对同一来源的全部文件相同，不影响先后比较，这里不计。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:83`](../../../src/chronaxis/sources/file_merge_auto.py#L83)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:100`](../../../src/chronaxis/sources/file_merge_auto.py#L100)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-asc_head"></a>
 ## `asc_head`
@@ -171,7 +190,7 @@ asc_head(spec)
 
 无；格式或打开错误留给正式读取报告。最多读_HEAD_LINES行，读到第一条计时行即停止。规则与ASCRead首个计时行相同：只有date行或触发块日期之一时直接采用；两者不同时按trigger_block_time，auto取首条事件更贴近块开始的一种（ASCRead._measurement_closer）。不占用资源用量记录，不改变正式读取。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:92`](../../../src/chronaxis/sources/file_merge_auto.py#L92)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:109`](../../../src/chronaxis/sources/file_merge_auto.py#L109)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_seconds"></a>
 ## `_seconds`
@@ -196,7 +215,7 @@ _seconds(value_ns)
 
 无。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:129`](../../../src/chronaxis/sources/file_merge_auto.py#L129)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:146`](../../../src/chronaxis/sources/file_merge_auto.py#L146)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-align_asc_inputs"></a>
 ## `align_asc_inputs`
@@ -221,15 +240,264 @@ align_asc_inputs(inputs)
 
 无。适用：全部为相对时间ASC、至少两个文件、没有任何逐文件offset或start。任一文件读不到日期或首条报文时不补偏移。判断：第k个文件日期Dk、首卷日期D0、首条报文按本卷日期计的时刻tk。“各卷重新计时”时报文真实时刻为Dk+tk，“接着测量开始计时”时为D0+tk；取首条报文更贴近本卷日期Dk的一种，相等时取后者（与原行为相同，不补偏移）。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:135`](../../../src/chronaxis/sources/file_merge_auto.py#L135)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:152`](../../../src/chronaxis/sources/file_merge_auto.py#L152)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-spec_file_merge"></a>
+## `spec_file_merge`
+
+把用户写的取值换成读取声明里的内部值。
+
+```python
+spec_file_merge(choice: str) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`choice`|str|是|无|位置或关键字。配置或命令行里写的file_merge。|
+
+### 返回说明
+
+str：concatenate、time_order或move_to_follow。
+
+### 异常说明
+
+ValueError为取值不认识（旧取值另提示新名字，英文）。
+
+返回类型：str。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:182`](../../../src/chronaxis/sources/file_merge_auto.py#L182)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-file_merge_choice"></a>
+## `file_merge_choice`
+
+给出一个来源显示给用户的file_merge取值。
+
+```python
+file_merge_choice(config: object) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`config`|object|是|无|位置或关键字。来源声明（CANTextSpec、LegacyCANSpec等，可能没有file_merge）。|
+
+### 返回说明
+
+str：运行开始后为实际选择；之前按读取声明里的值换算，没有file_merge的来源为strict_validation。
+
+### 异常说明
+
+无。
+
+返回类型：str。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:199`](../../../src/chronaxis/sources/file_merge_auto.py#L199)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-unset_message"></a>
+## `unset_message`
+
+没写file_merge、又不能按时间排时的报错文字（静态检查与运行开始共用）。
+
+```python
+unset_message(reason: str) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`reason`|str|是|无|位置或关键字。英文原因。|
+
+### 返回说明
+
+str。
+
+### 异常说明
+
+无。
+
+返回类型：str。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:209`](../../../src/chronaxis/sources/file_merge_auto.py#L209)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-_unset_error"></a>
+## `_unset_error`
+
+没写file_merge、又不能按时间排时的报错。
+
+```python
+_unset_error(reason: str) -> ValueError
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`reason`|str|是|无|位置或关键字。英文原因。|
+
+### 返回说明
+
+ValueError。
+
+### 异常说明
+
+无。
+
+返回类型：ValueError。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:219`](../../../src/chronaxis/sources/file_merge_auto.py#L219)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-overlap_warning"></a>
+## `overlap_warning`
+
+相邻文件交叠超过1秒时的警告文字。
+
+```python
+overlap_warning(name: str, overlap_ns: int) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`name`|str|是|无|位置或关键字。后一个文件名。|
+|`overlap_ns`|int|是|无|位置或关键字。交叠的纳秒数。|
+
+### 返回说明
+
+英文警告。
+
+### 异常说明
+
+无。
+
+返回类型：str。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:224`](../../../src/chronaxis/sources/file_merge_auto.py#L224)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-_overlap_warnings"></a>
+## `_overlap_warnings`
+
+相邻文件交叠超过1秒时的警告。
+
+```python
+_overlap_warnings(inputs: tuple, spans: list, pairs: 'list | None'=None) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`inputs`|tuple|是|无|位置或关键字。输入声明；spans (list): 与inputs一一对应的(开始, 结束)分析时间，未知时为None；|
+|`spans`|list|是|无|位置或关键字。spans (list): 与inputs一一对应的(开始, 结束)分析时间，未知时为None|
+|`pairs`|list &#124; None|否|None|位置或关键字。给了列表时（报文文件转换，CHANNEL-MERGE-01）不写警告，改为记下('overlap', 前一个序号, 后一个序号, 交叠纳秒)， 由转换结束后按两个文件的通道决定写说明还是警告。|
+
+### 返回说明
+
+警告tuple（给了pairs时为空）。
+
+### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:236`](../../../src/chronaxis/sources/file_merge_auto.py#L236)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-_asc_spans"></a>
+## `_asc_spans`
+
+读各ASC文件首末帧的分析时间（只读开头与结尾，整批读不认的写法不读）。
+
+```python
+_asc_spans(inputs: tuple) -> list
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`inputs`|tuple|是|无|位置或关键字。ASCSpec tuple。|
+
+### 返回说明
+
+与inputs一一对应的(开始, 结束)或None。
+
+### 异常说明
+
+无；读取错误留给正式读取。
+
+返回类型：list。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:257`](../../../src/chronaxis/sources/file_merge_auto.py#L257)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-_merge_warnings"></a>
+## `_merge_warnings`
+
+按时间排时值得核对的情况（照样执行，只写警告）。
+
+```python
+_merge_warnings(inputs: tuple, dated: bool, spans: 'list | None', pairs: 'list | None'=None) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`inputs`|tuple|是|无|位置或关键字。输入声明；dated (bool): ASC各卷日期是否都读到；|
+|`dated`|bool|是|无|位置或关键字。dated (bool): ASC各卷日期是否都读到|
+|`spans`|list &#124; None|是|无|位置或关键字。纯BLF时各文件头的(开始, 结束)分析时间，其他情况为None；|
+|`pairs`|list &#124; None|否|None|位置或关键字。见_overlap_warnings（给了时交叠不写警告，记进这个列表）。|
+
+### 返回说明
+
+英文警告tuple。
+
+### 异常说明
+
+无；读不了的文件不判断，由正式读取报错。情况: 相邻文件交叠超过1秒；有ASC文件没有日期（各文件时间未必从同一时刻算起）；BLF与ASC混在一起（相对时间零点可能不同）。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:273`](../../../src/chronaxis/sources/file_merge_auto.py#L273)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-_blf_spans"></a>
+## `_blf_spans`
+
+纯BLF时读各文件头的起止时刻并换成分析时间。
+
+```python
+_blf_spans(inputs: tuple) -> 'list | None'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`inputs`|tuple|是|无|位置或关键字。输入声明。|
+
+### 返回说明
+
+[(开始, 结束)]；不是纯BLF或有文件头读不到时为None。
+
+### 异常说明
+
+无。
+
+返回类型：list &#124; None。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:295`](../../../src/chronaxis/sources/file_merge_auto.py#L295)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-decide_file_merge"></a>
 ## `decide_file_merge`
 
-为一个来源决定实际衔接方式（必要时先对齐ASC相对时间）。
+为一个来源定下执行用的接法（必要时先对齐ASC相对时间）。
 
 ```python
-decide_file_merge(inputs, file_merge, *, time_order_allowed=True, blocked_reason='')
+decide_file_merge(inputs, file_merge, *, time_order_allowed=True, blocked_reason='', pairs=None)
 ```
 
 ### 参数
@@ -237,24 +505,29 @@ decide_file_merge(inputs, file_merge, *, time_order_allowed=True, blocked_reason
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`inputs`|tuple[[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec) &#124; [BLFSpec](chronaxis.sources.blf.md#api-BLFSpec), ...]|是|无|位置或关键字。同一来源的全部输入声明，按paths顺序。|
-|`file_merge`|str|是|无|位置或关键字。声明值auto、concatenate或time_order；显式值保持不变。|
-|`time_order_allowed`|bool|否|True|仅关键字。当前计划能否按时间归并；False时BLF交叠报错、ASC改按顺序接续。|
+|`file_merge`|str|是|无|位置或关键字。读取声明里的值：unset（没写）、concatenate（strict_validation）、time_order（merge_by_time）或move_to_follow。|
+|`time_order_allowed`|bool|否|True|仅关键字。当前计划能否按时间排；False时没写file_merge报错，显式merge_by_time也报错。|
 |`blocked_reason`|str|否|''|仅关键字。不能按时间归并的原因，写进报错或说明。|
+|`pairs`|list &#124; None|否|None|仅关键字。报文文件转换给的空列表（CHANNEL-MERGE-01）：相邻文件交叠超过1秒时不写警告，改为记下('overlap', 前一个序号, 后一个序号, 交叠纳秒)；move_to_follow把文件往后挪超过1秒时照常写警告，另记下('moved', 前, 后, 平移纳秒)。None时照常写警告。|
 
 ### 返回说明
 
-MergeDecision。显式concatenate/time_order保持不变，只可能补ASC对齐。
+MergeDecision。
 
 ### 异常说明
 
-ValueError为auto发现BLF交叠超过1秒，或交叠需要按时间归并而当前计划不能使用。
+ValueError为没写file_merge而不能按时间排，或显式merge_by_time而不能按时间排（英文）。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:165`](../../../src/chronaxis/sources/file_merge_auto.py#L165)（行号对应 Chronaxis 0.4.0 源码）。
+### 副作用说明
+
+读BLF文件头、ASC开头；move_to_follow与ASC交叠检查另读文件结尾。规则: 显式merge_by_time与原time_order完全相同（单个文件也走按时间排的读取），只多写警告；没写时单个文件按先后读，纯BLF文件头都不交叠时执行改走按先后接续（结果相同），时间不能相互比较时按先后读并说明，其余按时间排；做不到按时间排时报错。
+
+源码：[`src/chronaxis/sources/file_merge_auto.py:310`](../../../src/chronaxis/sources/file_merge_auto.py#L310)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-time_order_block"></a>
 ## `time_order_block`
 
-说明当前计划为什么不能按时间归并。
+说明当前计划为什么不能按时间排。
 
 ```python
 time_order_block(plan, config)
@@ -269,21 +542,21 @@ time_order_block(plan, config)
 
 ### 返回说明
 
-原因文字，可以归并时为空字符串。
+英文原因，可以按时间排时为空字符串。
 
 ### 异常说明
 
 无。条件与静态校验process_execution_errors相同。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:212`](../../../src/chronaxis/sources/file_merge_auto.py#L212)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:370`](../../../src/chronaxis/sources/file_merge_auto.py#L370)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-resolve_plan_file_merge"></a>
 ## `resolve_plan_file_merge`
 
-在正式读取前决定计划中各ASC/BLF来源的实际衔接方式。
+在正式读取前定下计划中各ASC/BLF来源的执行接法。
 
 ```python
-resolve_plan_file_merge(plan)
+resolve_plan_file_merge(plan, pairs=None)
 ```
 
 ### 参数
@@ -291,6 +564,7 @@ resolve_plan_file_merge(plan)
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`plan`|AnalysisPlan|是|无|位置或关键字。正式读取前的分析计划；计划身份不变，只替换来源声明。|
+|`pairs`|list &#124; None|否|None|位置或关键字。None，或报文文件转换给的空列表（只有一个来源）；含义同decide_file_merge的pairs。|
 
 ### 返回说明
 
@@ -298,18 +572,18 @@ resolve_plan_file_merge(plan)
 
 ### 异常说明
 
-ValueError同decide_file_merge。
+ValueError同decide_file_merge，另有旧profile的BLF来源不能用move_to_follow。
 
 ### 副作用说明
 
-读BLF文件头与多文件相对时间ASC的开头，不读其余内容。
+读BLF文件头与多文件相对时间ASC的开头；move_to_follow与ASC交叠检查另读文件结尾。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:225`](../../../src/chronaxis/sources/file_merge_auto.py#L225)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:383`](../../../src/chronaxis/sources/file_merge_auto.py#L383)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-resolve_fast_file_merge"></a>
 ## `resolve_fast_file_merge`
 
-fast会话的同一步骤：决定实际衔接方式，并为ASC相对时间分卷补逐文件偏移。
+fast会话的同一步骤：定下执行接法，为ASC相对时间分卷补逐文件偏移，按move_to_follow平移输入。
 
 ```python
 resolve_fast_file_merge(spec)
@@ -323,24 +597,10 @@ resolve_fast_file_merge(spec)
 
 ### 返回说明
 
-(新spec, 说明tuple)；单文件或没有inputs时原样返回。
+(新spec, 说明tuple)；没有inputs时原样返回。
 
 ### 异常说明
 
-ValueError同decide_file_merge。fast在一个会话内归并，不受普通分析的单来源、批量工作进程限制。首个文件的声明不变，顶层复制的首文件字段无需更新。
+ValueError同decide_file_merge。fast在一个会话内归并，不受普通分析的单来源、批量工作进程限制。顶层复制的首文件字段随首个文件更新（move_to_follow不动首个文件）。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:257`](../../../src/chronaxis/sources/file_merge_auto.py#L257)（行号对应 Chronaxis 0.4.0 源码）。
-
-## 内部匿名回调
-
-
-<a id="lambda-201"></a>
-### 第201行匿名函数
-
-```python
-lambda pair: pair[1]
-```
-
-|参数|含义|返回/异常|
-|---|---|---|
-|`pair`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
+源码：[`src/chronaxis/sources/file_merge_auto.py:418`](../../../src/chronaxis/sources/file_merge_auto.py#L418)（行号对应 Chronaxis 0.5.0 源码）。

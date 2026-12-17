@@ -67,7 +67,7 @@ class FileContributions:
                 self.reader = BLFRead(BLFSpec(self.path, **spec.get('blf_options', {})),
                     budget if budget is not None else ResourceBudget(), frame_only=True)
             else:
-                raise ValueError('fast仅支持ASC/BLF')
+                raise ValueError('fast only supports ASC/BLF')
             self.iterator = iter(self.reader)
             if self.profile:
                 self.iterator = self._measured(self.iterator)
@@ -76,7 +76,7 @@ class FileContributions:
             self._pending_reader = getattr(error, 'asc_read_cleanup_owner', None)
             if self._pending_reader is None:
                 self._pending_reader = getattr(error, 'blf_read_cleanup_owner', None)
-            _cleanup_owner(self, error, 'fast_reader_cleanup_owner', 'fast贡献读取器')
+            _cleanup_owner(self, error, 'fast_reader_cleanup_owner', 'fast contribution reader')
             raise
 
     def _measured(self, iterator):
@@ -118,7 +118,7 @@ class FileContributions:
                 if self.intervals:
                     self._last_record = record
                 if not (index & 4095) and self.cancel is not None and self.cancel.is_set():
-                    raise InterruptedError('读取贡献时取消')
+                    raise InterruptedError('Cancelled while reading contributions')
                 frame = record.frame if self.text else record
                 candidates = self.groups.get(frame.arbitration_id)
                 if (candidates is None or frame.channel != self.channel
@@ -134,7 +134,7 @@ class FileContributions:
                     timestamp = record.time_ns if self.text else checked_add_ns(
                         convert_time(frame.timestamp, 's').time_ns, self.reader.time_shift_ns)
                     if self.ordered and self.last_time is not None and timestamp < self.last_time:
-                        raise ValueError('目标报文在文件内部时间回退')
+                        raise ValueError('Target frame time goes backwards inside the file')
                     self.last_time = timestamp
                 if group is not _UNSUPPORTED_FD:
                     for name, _, _ in group.entries:
@@ -143,9 +143,10 @@ class FileContributions:
                 if self.domain is not None and not self.domain[0] <= timestamp < self.domain[1]:
                     continue
                 if group is _UNSUPPORTED_FD:
-                    raise ValueError('实录为FD但DBC只定义经典CAN')
-                if not frame.is_fd and frame.dlc > 8:
-                    raise ValueError('经典CAN载荷不能超过8字节')
+                    raise ValueError('The recording is FD but the DBC only defines classic CAN')
+                # 看实际字节数：经典帧DLC 9–15按CAN标准表示8字节（BUG-ASC-003），DLC本身可大于8。
+                if not frame.is_fd and len(frame.data) > 8:
+                    raise ValueError('A classic CAN payload cannot be longer than 8 bytes')
                 check_decode_length(frame, group.message.length, 'strict')
                 started = perf_counter() if self.profile else 0
                 values = group.message.decode(frame.data, decode_choices=False, scaling=True,
@@ -161,7 +162,7 @@ class FileContributions:
                     mask = 1 << (int(kind[0]) * 2 + int(kind[1]))
                     self.kinds[number] |= mask
                     if observed is not None and self.kinds[number].bit_count() > 1:
-                        raise ValueError(name + '匹配多种实际帧型')
+                        raise ValueError(name + ' matches several frame types')
                     value, keep = metric.contribution(values)
                     self.valid[number] += 1
                     # keep为None表示本帧输入无效、已排除；只有True计入入选数。
@@ -180,12 +181,12 @@ class FileContributions:
             self.finished = True
             raise StopIteration
         except (ArithmeticError, ValueError, TypeError, KeyError, cantools.database.DecodeError) as error:
-            raise ValueError(f'{self.path.name} 第 {self.raw_count} 条记录：{error}') from error
+            raise ValueError(f'{self.path.name} record {self.raw_count}: {error}') from error
 
     def summary(self):
         """取得关闭后的文件事实。参数: 无。返回: 有限dict。异常: 未成功EOF时拒绝。"""
         if not self.finished or not self.closed:
-            raise RuntimeError('尚未成功关闭文件')
+            raise RuntimeError('The file was not closed successfully')
         facts = dict(raw=self.raw_count, targets=self.targets, valid=self.valid,
                      selected=self.selected, kinds=self.kinds, compatible=sorted(self.compatible))
         if self.intervals:
@@ -203,7 +204,7 @@ class FileContributions:
         if self._pending_reader is not None:
             self._pending_reader.close()
             if not self._pending_reader.closed:
-                raise RuntimeError('来源构造恢复对象未完成关闭')
+                raise RuntimeError('The source setup recovery object did not finish closing')
             self._pending_reader = None
         if self.reader is not None:
             self.reader.close()

@@ -342,7 +342,7 @@ class DirectASCTests(unittest.TestCase):
             for block in (4 * 1024 * 1024, 48):
                 with self.assertRaises(CANTextError) as caught:
                     self.scan(spec, block_bytes=block)
-                self.assertEqual((caught.exception.line_number, caught.exception.reason), (9, 'ASC来源时间回退'))
+                self.assertEqual((caught.exception.line_number, caught.exception.reason), (9, 'Time goes backwards in the ASC source'))
                 self.assertEqual(str(caught.exception), str(reader_error.exception))
                 self.assertEqual(self.budget.ram_bytes, 0)
 

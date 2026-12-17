@@ -89,24 +89,24 @@ class CANObservation:
         require_text(self.read_identity, 'can_observation.read_identity')
         if (not isinstance(self.request, ReadRequest) or self.request.session_id != self.session_id
                 or type(self.row_count) is not int or self.row_count < 0 or self.source_eof is not True):
-            raise ValueError('CAN观测需原请求、非负原行数及完整EOF')
+            raise ValueError('CAN data need the request, a non-negative record count and a full end of file')
         if self.time_scope not in ('none', 'selected', 'source'):
-            raise ValueError('CAN观测时间范围非法')
+            raise ValueError('Invalid CAN data time range')
         if (type(self.retained_record_count) is not int or not 0 <= self.retained_record_count <= self.row_count
                 or type(self.full_check_count) is not int or not 0 <= self.full_check_count <= self.row_count):
-            raise ValueError('CAN观测保留/完整回退计数非法')
+            raise ValueError('Invalid CAN kept or backward counts')
         if self.time_scope == 'none':
             if self.first_ns is not None or self.last_ns is not None:
-                raise ValueError('未采集时间不能声明首末')
+                raise ValueError('First and last times cannot be reported when times were not collected')
             return
         if self.row_count == 0 or self.time_scope == 'selected' and not self.retained_record_count:
             if self.first_ns is not None or self.last_ns is not None:
-                raise ValueError('空CAN输入没有可猜测首末')
+                raise ValueError('An empty CAN input has no first and last times')
         else:
             require_int64_ns(self.first_ns)
             require_int64_ns(self.last_ns)
             if self.first_ns > self.last_ns:
-                raise ValueError('CAN观测时间不能回退')
+                raise ValueError('CAN data times cannot go backwards')
 
 
 class BudgetedLegacyCANSourceAdapter:
@@ -145,17 +145,20 @@ class BudgetedLegacyCANSourceAdapter:
                 or any(type(value) is not bool for value in (capture_message_updates, batch_read, retain_raw_frames, input_fingerprints, history_integrity))
                 or message_frame_ids is not None and (type(message_frame_ids) is not tuple
                     or any(type(value) is not int or not 0 <= value <= 0x1fffffff for value in message_frame_ids))):
-            raise TypeError('CAN来源需预算、静态spec、定义tuple、后端及新工作目录')
+            raise TypeError('A CAN source needs a budget, a static spec, a tuple of definitions, a backend and a new work folder')
+        # 旧读取链必须有DBC；没有DBC的来源只能走直接导出与文本读取（FRAME-CONVERT-01）。
+        if spec.dbc_path is None:
+            raise ValueError('The legacy BLF reader needs a DBC; a source without a DBC can only export or convert raw frames')
         from ..sources.can_updates import require_message_keys
         require_message_keys(message_keys, channel=spec.channel)
         if message_keys and message_consumer is None:
-            raise ValueError('消息触发定位必须有实际消费者')
+            raise ValueError('Frame trigger locations must have a real user')
         if message_keys:
             message_frame_ids = tuple(sorted(set(message_frame_ids or ()) | {key[1] for key in message_keys}))
         if message_consumer is not None and not callable(message_consumer):
-            raise TypeError('message_consumer需要同步可调用对象')
+            raise TypeError('message_consumer must be a synchronous callable')
         if not batch_read and (len(spec.input_paths) > 1 or spec.decode_policy != 'legacy' or cycle_fields or metadata_fields):
-            raise ValueError('连续文件和新解码政策需要批次读取')
+            raise ValueError('Joined files and the new decode policy need batch reading')
         from ..legacy.dbc_cycles import require_cycle_fields
         require_cycle_fields(cycle_fields,spec.channel)
         require_cycle_fields(metadata_fields,spec.channel)
@@ -166,16 +169,16 @@ class BudgetedLegacyCANSourceAdapter:
         require_identifier(session_id, 'can.session_id')
         from ..legacy.records import LegacyCANField
         if type(extra_fields) is not tuple or len(extra_fields)>4096 or any(type(f) is not LegacyCANField or f.channel!=spec.channel for f in extra_fields):
-            raise ValueError('重建字段需要同通道有限LegacyCANField tuple')
+            raise ValueError('Rebuild fields must be a finite tuple of LegacyCANField on one channel')
         if any(item.source != spec.name for item in signals) or len({item.name for item in signals}) != len(signals):
-            raise ValueError('CAN信号来源须匹配且别名唯一')
+            raise ValueError('CAN signal sources must match and names must be unique')
         self.budget = self._budget = budget
         self.spec, self.session_id, self.signals, self.backend = spec, session_id, signals, backend
         self._capture_message_updates = capture_message_updates
         if input_check not in ('auto', 'full') or time_scope not in ('none', 'selected', 'source'):
-            raise ValueError('CAN检查范围或时间范围非法')
+            raise ValueError('Invalid CAN check scope or time scope')
         if (input_check == 'full' or spec.decode_scope == 'all' or retain_raw_frames or capture_message_updates) and time_scope != 'source':
-            raise ValueError('完整诊断/原帧/消息历史必须保全来源时间')
+            raise ValueError('Full diagnostics, original frames or frame history must keep the times of the whole source')
         self.input_check, self.time_scope = input_check, time_scope
         self._batch_read, self._retain_raw_frames = batch_read, retain_raw_frames
         self._message_frame_ids = message_frame_ids
@@ -184,7 +187,7 @@ class BudgetedLegacyCANSourceAdapter:
         # 当前消息消费者只接收共同update，不借用read内部的临时原帧槽。
         self._update_consumer = message_consumer
         if frame_observer is not None and not callable(frame_observer):
-            raise TypeError('frame_observer需要可调用对象')
+            raise TypeError('frame_observer must be callable')
         self._frame_observer = frame_observer
         self._update_projection = None
         self.work_dir = self._description = self._definitions = self._fields = None
@@ -202,7 +205,7 @@ class BudgetedLegacyCANSourceAdapter:
                 _reserve_owned_ram(self,65536+64*_metadata_bytes(extra_fields),'_fixed_cost')
             if self._decode_scope == 'requested':
                 if not batch_read:
-                    raise ValueError('requested来源需要批次读取，batch_read不能为False')
+                    raise ValueError('A requested source needs batch reading; batch_read cannot be False')
                 # 每输入ID覆盖tuple/set/排序及十进制诊断文本；每别名另覆盖scope定位副本。
                 # 先付保守上界再解析和创建集合，不按去重后的较小数额追补。
                 _reserve_owned_ram(self, 8192 + 256 * (len(signals) + len(message_frame_ids or ()))
@@ -211,7 +214,7 @@ class BudgetedLegacyCANSourceAdapter:
                 _reserve_owned_ram(self, 8192 + 2048 * len(message_keys), '_fixed_cost')
             parsed = tuple((item, can_field_from_key(item.field)) for item in signals)
             if any(field.channel != spec.channel for _, field in parsed):
-                raise ValueError('CAN字段通道必须等于单声明通道')
+                raise ValueError('The CAN field channel must equal the one declared channel')
             self._definitions = parsed
             if message_consumer is not None:
                 from ..sources.can_updates import CANUpdateProjection
@@ -223,7 +226,7 @@ class BudgetedLegacyCANSourceAdapter:
                 self._decode_frame_ids = tuple(sorted({field.frame_id for field in self._fields}
                     | set(message_frame_ids or ())))
                 if len(self._decode_frame_ids) > 4096:
-                    raise ValueError('requested最多声明4096个不同报文ID')
+                    raise ValueError('requested can declare at most 4096 different frame IDs')
             self._requests = set()
             path = Path(work_dir).resolve()
             path.mkdir(parents=True, exist_ok=False)
@@ -236,11 +239,11 @@ class BudgetedLegacyCANSourceAdapter:
                 locator['paths'] = tuple(str(p) for p in spec.input_paths)
             if spec.decode_policy != 'legacy':
                 locator['decode_policy'] = spec.decode_policy
-            diagnostics = (('原yield序号/完整原帧/原时间/同次DBC元数据' if retain_raw_frames else
-                '全部原yield观测/所需原序号与原时间/同次DBC元数据；未保存原帧副本'),)
+            diagnostics = (('record numbers, full original frames, original times and DBC metadata of this run' if retain_raw_frames else
+                'all record data, the needed record numbers and times, and DBC metadata of this run; no copy of the original frames'),)
             if input_check == 'auto' and time_scope != 'source':
-                diagnostics = (('原yield计数/所需原序号与值；未采集时间' if time_scope == 'none' else
-                    '原yield计数/所需原序号、值与时间；未采集非目标帧时间') + '/同次DBC元数据；未保存原帧副本',)
+                diagnostics = (('record counts, the needed record numbers and values; times not collected' if time_scope == 'none' else
+                    'record counts, the needed record numbers, values and times; times of other frames not collected') + ', DBC metadata of this run; no copy of the original frames',)
             if self._decode_scope == 'requested':
                 locator['decode_scope'] = 'requested'
                 # 即使没有signal字段，来源级描述也必须绑定完整固定集合而非PULL子投影。
@@ -248,16 +251,16 @@ class BudgetedLegacyCANSourceAdapter:
                     + ','.join(str(value) for value in self._decode_frame_ids),)
             if input_check == 'auto':
                 locator.update(input_check=input_check, time_scope=time_scope, check_policy_version='demand-check-v1')
-                diagnostics += ('按需检查：time_scope=' + time_scope + '；原生非目标帧仅保留本次要求的ID/时间处理；非原生输入完整检查回退',)
+                diagnostics += ('on-demand check: time_scope=' + time_scope + '; other frames only go through the ID and time handling this run needs; other inputs fall back to a full check',)
             self._description = SourceDescription(spec.name, describe_fields(spec.name, signals, locator),
                 spec.timebase.timebase_id, None, None, SourceCapabilities(True, True, True, False,
                     diagnostics,
-                    (('同格式原序BLF/单声明通道；原空dict不能区分解码失败原因' if len(spec.input_paths)>1
-                      else '仅单BLF/单声明通道；原空dict不能区分解码失败原因'),
-                     '缺DBC单位保持未核实；原始片段仅BLF且由run阶段写出；旧进程RSS未测')),
+                    (('BLF files of one format in order, one declared channel; an empty dict cannot tell why decoding failed' if len(spec.input_paths)>1
+                      else 'one BLF file and one declared channel only; an empty dict cannot tell why decoding failed'),
+                     'a missing DBC unit stays unverified; raw parts are BLF only and written by run; legacy process RSS not measured')),
                 legacy_profile=spec.legacy_profile, metadata_status='declared')
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'can_source_cleanup_owner', 'CAN来源构造')
+            _cleanup_owner(self, exc, 'can_source_cleanup_owner', 'CAN source setup')
             raise
 
     @property
@@ -298,7 +301,7 @@ class BudgetedLegacyCANSourceAdapter:
         """拒绝关闭中/已关闭。参数: 无。返回: None。异常: SourceClosedError。
         """
         if self.closed or self._closing:
-            raise SourceClosedError('CAN来源已关闭或正在清理')
+            raise SourceClosedError('The CAN source is closed or being cleaned up')
 
     def describe(self):
         """返回已付费静态描述，不读BLF/DBC或spawn。参数: 无。返回: SourceDescription。
@@ -313,7 +316,7 @@ class BudgetedLegacyCANSourceAdapter:
         """
         self._ensure_open()
         if self._uninstalled_request is not None:
-            raise SourceClosedError('CAN来源有未返回read待清理')
+            raise SourceClosedError('The CAN source has a read to clean up')
         try:
             if self.batch_read:
                 from .can_batch_reader import CANBatchObservationRead
@@ -327,7 +330,7 @@ class BudgetedLegacyCANSourceAdapter:
             read = self._uninstalled_request
             if read is not None:
                 read._failed = True
-                _cleanup_owner(read, exc, 'can_observation_read_cleanup_owner', 'CAN请求登记')
+                _cleanup_owner(read, exc, 'can_observation_read_cleanup_owner', 'CAN request registration')
                 if not read.closed:
                     exc.can_source_cleanup_owner = self
             raise
@@ -354,7 +357,7 @@ class BudgetedLegacyCANSourceAdapter:
                 if failure is None:
                     failure = exc
                 else:
-                    failure.add_note('CAN其他read关闭附加失败: ' + type(exc).__name__)
+                    failure.add_note('Closing another CAN read also failed: ' + type(exc).__name__)
         if self._uninstalled_request is None and not self._requests:
             self._description = self._definitions = self._fields = None
             self._decode_frame_ids = ()
@@ -383,10 +386,10 @@ class CANObservationRead:
         异常: 原请求/预算/取消；构造未返回资源由本read最高恢复owner负责。
         """
         if not isinstance(owner, BudgetedLegacyCANSourceAdapter) or not isinstance(request, ReadRequest):
-            raise TypeError('CAN read需要实际来源及ReadRequest')
+            raise TypeError('A CAN read needs the real source and a ReadRequest')
         owner._ensure_open()
         if request.session_id != owner.session_id or any(name not in {item.name for item in owner.signals} for name in request.signal_names):
-            raise ValueError('CAN请求会话或投影不匹配')
+            raise ValueError('The CAN request session or projection does not match')
         self._owner, self._budget, self._request, self._spec = owner, owner.budget, request, owner.spec
         self._process = self._raw_store = self._message_store = self._record = self._current = self._validator = None
         self._capture_message_updates = owner.capture_message_updates
@@ -417,7 +420,7 @@ class CANObservationRead:
             _reserve_owned_ram(self, cost, '_fixed_cost')
             if self._input_fingerprints_enabled:
                 if not owner.batch_read:
-                    raise ValueError('CAN真实输入指纹需要批次读取')
+                    raise ValueError('The CAN input fingerprint needs batch reading')
                 self._input_timestamp_sha = hashlib.sha256()
                 self._input_records_sha = hashlib.sha256()
             self._identity = uuid4().hex
@@ -426,7 +429,7 @@ class CANObservationRead:
             self._validator = BatchValidator(owner._description, request)
         except BaseException as exc:
             self._failed = True
-            _cleanup_owner(self, exc, 'can_observation_read_cleanup_owner', 'CAN read构造')
+            _cleanup_owner(self, exc, 'can_observation_read_cleanup_owner', 'CAN read setup')
             raise
 
     @property
@@ -471,14 +474,14 @@ class CANObservationRead:
     def _require_open(self):
         """拒绝已关闭/失败/半关闭。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed:
-            raise ResultClosedError('CAN read已关闭、失败或正在清理')
+            raise ResultClosedError('The CAN read is closed, failed or being cleaned up')
 
     @property
     def observation(self):
         """仅完整完成后借读事实。参数: 无。返回: CANObservation。异常: ResultClosedError。"""
         self._require_open()
         if not self._finished:
-            raise ResultClosedError('CAN read尚未真正完整耗尽')
+            raise ResultClosedError('The CAN read has not really been read to the end')
         return self._observation
 
     @property
@@ -500,7 +503,7 @@ class CANObservationRead:
         """
         self._require_open()
         if not self._finished or self._input_fingerprints is None:
-            raise ResultClosedError('CAN真实输入指纹尚未完成或没有启用')
+            raise ResultClosedError('The CAN input fingerprint is not finished or not turned on')
         return self._input_fingerprints
 
     def _observe_validated_packet(self, process, payload, batch):
@@ -518,7 +521,7 @@ class CANObservationRead:
                     or self._input_records_sha is None or self._input_fingerprints is not None
                     or process is not self._process or payload is not process._pending_reply
                     or batch.start_sequence != self._input_frame_count):
-                raise SourceReadError('CAN输入指纹须来自同次已核批且按全原帧序号连续')
+                raise SourceReadError('The CAN input fingerprint must come from checked batches of this run with continuous record numbers')
             view = memoryview(payload)
             from ..legacy.batch_wire import record_payload_offset, FILE_HEADER
             end = record_payload_offset(batch) + (FILE_HEADER.size if len(self._spec.input_paths)>1 else 0)
@@ -549,7 +552,7 @@ class CANObservationRead:
         """
         self._require_open()
         if self._runtime_metadata is None:
-            raise ResultClosedError('CAN read尚未取得同次READY')
+            raise ResultClosedError('The CAN read has not got READY for this run yet')
         return self._runtime_metadata
 
     def prepare_metadata(self):
@@ -582,7 +585,7 @@ class CANObservationRead:
         self._failed = True
         self._adopt(exc)
         exc.can_observation_read_cleanup_owner = self
-        _cleanup_owner(self, exc, 'can_observation_read_cleanup_owner', 'CAN观测read')
+        _cleanup_owner(self, exc, 'can_observation_read_cleanup_owner', 'CAN data read')
 
     def _start(self):
         """原start仅INIT，复制同次READY并核全部声明单位后才允许第一PULL。
@@ -642,7 +645,7 @@ class CANObservationRead:
             if (ready.get('version') != 5
                     or ready.get('input_paths') != tuple(str(p) for p in self._spec.input_paths)
                     or ready.get('decode_policy') != self._spec.decode_policy):
-                raise SourceReadError('同次CAN READY与连续文件/解码政策不符')
+                raise SourceReadError('The CAN READY of this run does not match the joined files or decode policy')
             ready = dict(ready,version=ready['base_version'])
         # 同次READY先与实际adapter交叉核；版本/集合不能从缺项猜成默认成功。
         if self._owner.decode_scope == 'requested':
@@ -654,17 +657,17 @@ class CANObservationRead:
                     or fixed != self._owner.decode_frame_ids
                     or type(ready.get('decoded_values_policy')) is not str
                     or ready['decoded_values_policy'] != REQUESTED_VALUES_POLICY):
-                raise SourceReadError('同次CAN READY与来源固定requested策略不符')
+                raise SourceReadError('The CAN READY of this run does not match the fixed requested policy of the source')
             if expected_version == 4 and (ready.get('input_check') != self._owner.input_check or ready.get('time_scope') != self._owner.time_scope):
-                raise SourceReadError('同次CAN READY检查/时间范围与来源不同')
+                raise SourceReadError('The CAN READY check or time scope of this run differs from the source')
         elif (type(ready.get('version')) is not int or ready['version'] != 1
                 or 'decode_scope' in ready or 'decode_frame_ids' in ready
                 or 'decoded_values_policy' in ready):
-            raise SourceReadError('全解码来源必须保原v1 READY且不带按需策略')
+            raise SourceReadError('A source that decodes all frames must keep the v1 READY without an on-demand policy')
         for definition, field in self._owner._definitions:
             unit = next(item['unit'] for item in ready['fields'] if item['locator'] == field_to_dict(field))
             if unit not in (None, '') and unit != definition.input_unit:
-                raise SourceReadError('同次DBC非空单位不等于声明input_unit: ' + definition.name)
+                raise SourceReadError('The DBC unit does not equal the declared input_unit: ' + definition.name)
         if self._owner.retain_raw_frames:
             self._raw_store = RawFrameStore(self._budget, self._work_path, self._spec.name, integrity=self._owner._history_integrity)
         # 原raw目录保持不变；可选子目录只在READY/单位核对完成后、首PULL之前创建。
@@ -710,7 +713,7 @@ class CANObservationRead:
             except StopIteration:
                 _release_owned_ram(self, self._record_cost, '_record_cost')
                 if not self._process.finished:
-                    raise SourceReadError('CAN进程没有完整EOF')
+                    raise SourceReadError('The CAN process did not reach a full end of file')
                 if self._raw_store is not None:
                     self._raw_store.seal()
                 # 两仓仅在同一次真实CAN读取进程 EOF后封口；任一失败都不能开放finished或移交。
@@ -720,7 +723,7 @@ class CANObservationRead:
             conversion = convert_time(record.frame.timestamp, 's')
             mapped = checked_add_ns(conversion.time_ns, self._spec.offset_ns - _zone_ns(self._spec))
             if self._last_ns is not None and mapped < self._last_ns:
-                raise SourceReadError('CAN原yield时间回退，禁止重排')
+                raise SourceReadError('CAN record time goes backwards; records are not reordered')
             if self._raw_store is not None:
                 self._raw_store.append(record, mapped)
             # 同一个原decode对象恰追加一次，位于列选择之前，不因空投影或拆别名改变次数。
@@ -830,7 +833,7 @@ class CANObservationRead:
         if (not self._validator.ended or not self._process.finished
                 or self._owner.retain_raw_frames and (self._raw_store is None
                     or self._raw_store.state != 'sealed' or self._raw_store.closed)):
-            raise SourceReadError('CAN输入尚未满足真实完成条件')
+            raise SourceReadError('The CAN input has not really finished yet')
         if self._capture_message_updates:
             # 完成事实必须同时属于本read的原消息仓，不能只凭原帧仓已封口推断。
             store = self._message_store
@@ -840,14 +843,14 @@ class CANObservationRead:
                     or store.source_name != self._spec.name or store.session_id != self._request.session_id
                     or store.read_identity != self._identity
                     or store.decoder_profile != self._runtime_metadata['profile']):
-                raise SourceReadError('同次CAN消息仓尚未满足原对象及完整封口事实')
+                raise SourceReadError('The CAN frame store of this run is not complete and sealed yet')
         self._close_child('_process')
         self._record = None
         _release_owned_ram(self, self._record_cost, '_record_cost')
         if self._input_fingerprints_enabled:
             if (self._input_frame_count != self._row_count
                     or self._input_timestamp_sha is None or self._input_records_sha is None):
-                raise SourceReadError('CAN真实输入指纹的原帧数与完成观测不符')
+                raise SourceReadError('The frame count of the CAN input fingerprint does not match the finished data')
             self._input_fingerprints = (self._input_timestamp_sha.hexdigest() if self._owner.time_scope == 'source' else None,
                 self._input_records_sha.hexdigest(), self._input_frame_count, self._input_retained_count)
             self._input_timestamp_sha = self._input_records_sha = None
@@ -866,11 +869,11 @@ class CANObservationRead:
         """
         self._require_open()
         if not self._finished or self._taken or self._raw_store is None:
-            raise ResultClosedError('原始store未完成或已移交')
+            raise ResultClosedError('The raw store is not finished or was handed over')
         result = self._raw_store
         if (getattr(receiver, '_budget', None) is not self._budget or type(slot) is not str
                 or not slot.startswith('_') or getattr(receiver, slot) is not None):
-            raise ValueError('原始store移交须同账本且接收实际槽为空')
+            raise ValueError('Handing over the raw store needs the same budget and an empty receiving slot')
         try:
             # 父赋值先发生；即使setter在真实安装后取消，也至少有最高父实际责任。
             setattr(receiver, slot, result)
@@ -893,11 +896,11 @@ class CANObservationRead:
         self._require_open()
         if (not self._finished or not self._capture_message_updates or self._message_store_taken
                 or self._message_store is None):
-            raise ResultClosedError('消息store未开启、未完成或已移交')
+            raise ResultClosedError('The frame store is not open, not finished or was handed over')
         store = self._message_store
         if (getattr(receiver, '_budget', None) is not self._budget or type(slot) is not str
                 or not slot.startswith('_') or not hasattr(receiver, slot) or getattr(receiver, slot) is not None):
-            raise ValueError('消息store移交须同账本且接收实际槽为空')
+            raise ValueError('Handing over the frame store needs the same budget and an empty receiving slot')
         try:
             # setter可能在实际安装后取消；finally按真实父槽判断，不能先清子再return。
             setattr(receiver, slot, store)
@@ -925,7 +928,7 @@ class CANObservationRead:
                 if failure is None:
                     failure = exc
                 else:
-                    failure.add_note('CAN其他子资源关闭附加失败: ' + type(exc).__name__)
+                    failure.add_note('Closing another CAN resource also failed: ' + type(exc).__name__)
         if self._process is None and self._raw_store is None and self._message_store is None:
             self._record = self._current = self._runtime_metadata = self._observation = None
             self._validator = self._selected = None
@@ -939,7 +942,7 @@ class CANObservationRead:
                     if failure is None:
                         failure = exc
                     else:
-                        failure.add_note('CAN费用抵销附加失败: ' + type(exc).__name__)
+                        failure.add_note('Releasing the CAN budget also failed: ' + type(exc).__name__)
             if self._held_cost == 0:
                 try:
                     self._owner._requests.discard(self)
@@ -950,7 +953,7 @@ class CANObservationRead:
                     if failure is None:
                         failure = exc
                     else:
-                        failure.add_note('CAN解除read登记附加失败: ' + type(exc).__name__)
+                        failure.add_note('Unregistering the CAN read also failed: ' + type(exc).__name__)
         if failure is not None:
             failure.can_observation_read_cleanup_owner = self
             raise failure

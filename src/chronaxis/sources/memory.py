@@ -66,22 +66,22 @@ class MemorySourceAdapter:
         # 不接受无类型配置，I/O plan层后续负责解析。
         if not isinstance(source, SourceSpec) or not isinstance(signals, tuple) or backend not in ('reference', 'numpy'):
             # 不静默切换数值后端。
-            raise TypeError('memory adapter需要SourceSpec/signals tuple/backend')
+            raise TypeError('The memory adapter needs a SourceSpec, a signals tuple and a backend')
         # 当前会话不是上一个请求的隐式状态。
         require_identifier(session_id, 'adapter.session_id')
         # 只允许绑定当前来源，重复别名禁止。
         if any(not isinstance(item, SignalDefinition) or item.source != source.name for item in signals) or len({item.name for item in signals}) != len(signals):
             # 来源投影不能借用另一个任务。
-            raise ValueError('memory signals来源/名称冲突')
+            raise ValueError('memory signals have conflicting sources or names')
         if type(retain_original) is not bool or not set(clock_only)<={item.name for item in signals}:
-            raise ValueError('纯时钟字段必须是当前投影，原值保留需要bool')
+            raise ValueError('A clock-only field must be in the current projection, and keeping original values must be bool')
         self._clock_only,self._retain_original=frozenset(clock_only),retain_original
         # 字段存在性在已给memory上核实，空来源允许声明无观测。
         fields = {key for row in source.rows for key in row.values} if signals else set()
         # 非空输入缺失整个原字段属于绑定错误，单行不更新仍合法。
         if source.rows and any(item.field not in fields for item in signals):
             # 不把无法定位字段变成全未知正常任务。
-            raise ValueError('memory字段无法定位')
+            raise ValueError('A memory field cannot be found')
         # 共享只读原输入；输出列另行分配，避免调用者修改原数组影响批次。
         self.source, self.session_id, self.signals, self.backend = source, session_id, signals, backend
         # 关闭状态只属于此实例，不使用全局adapter缓存。
@@ -99,7 +99,7 @@ class MemorySourceAdapter:
         # 已close来源不能被复用来延续另一段任务。
         if self.closed:
             # 重复close仍在close自身处理为安全。
-            raise SourceClosedError(f'{self.source.name}:source已关闭')
+            raise SourceClosedError(f'{self.source.name}: the source is closed')
 
     def describe(self) -> SourceDescription:
         """返回已有内存声明及字段转换信息，保持未知观测边界。
@@ -128,7 +128,7 @@ class MemorySourceAdapter:
         end = None if self.source.observation_end_ns is None else checked_add_ns(self.source.observation_end_ns, self.source.offset_ns)
         # 已解析memory可以重复遍历，但不授权旧报文重扫。
         return SourceDescription(self.source.name, fields, self.source.timebase.timebase_id, start, end,
-                                 SourceCapabilities(True, False, True, False, ('declared memory质量/原值',), ('无原始报文导出',)), metadata_status='declared')
+                                 SourceCapabilities(True, False, True, False, ('declared memory quality and values',), ('no raw frame export',)), metadata_status='declared')
 
     def iter_batches(self, request: ReadRequest) -> Iterator[SignalBatch]:
         """为一次读取请求创建独立生成器，并登记其清理责任。
@@ -150,7 +150,7 @@ class MemorySourceAdapter:
         # 请求类型和会话显式一致。
         if not isinstance(request, ReadRequest) or request.session_id != self.session_id:
             # 不能悄悄把当前来源搬到其他会话。
-            raise ValueError(f'{self.source.name}:请求会话错误')
+            raise ValueError(f'{self.source.name}: wrong session in the request')
         # 初始化跨batch验证，未知列在读取前拒绝。
         validator = BatchValidator(self.describe(), request)
         # wrapper保证正常结束/中止都移除自身，不用反射定位活动frame。
@@ -245,7 +245,7 @@ class MemorySourceAdapter:
             yield batch
         except Exception as error:
             # 读取/协议根因带来源名报告，GeneratorExit不被包装。
-            raise SourceReadError(f'{self.source.name}:memory批次失败：{error}') from error
+            raise SourceReadError(f'{self.source.name}: memory batch failed: {error}') from error
         finally:
             # 释放最后的原记录缓冲，不删除输入或改动外部已返回owned列。
             pending.clear()

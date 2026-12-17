@@ -35,10 +35,10 @@ class SessionProcessConfigTests(unittest.TestCase):
         raw=config()
         plan=AnalysisPlan.from_dict(raw)
         self.assertEqual(plan.execution.process_count,1)
-        # FIX-RIGID-01/B：默认auto，运行开始时按文件头决定。
-        self.assertEqual(plan.sources[0].config.file_merge,'auto')
+        # VOLUME-JOIN-01：没写file_merge时为unset，运行开始按merge_by_time处理。
+        self.assertEqual(plan.sources[0].config.file_merge,'unset')
         raw['execution']=dict(process_count=8)
-        raw['sources'][0]['file_merge']='time_order'
+        raw['sources'][0]['file_merge']='merge_by_time'
         plan=AnalysisPlan.from_dict(raw)
         self.assertEqual(plan.execution.process_count,8)
         self.assertEqual(plan.sources[0].config.file_merge,'time_order')
@@ -69,9 +69,9 @@ class SessionProcessConfigTests(unittest.TestCase):
         facts=runner.explain(plan,process_count=4).source_execution[0]
         self.assertEqual(facts['file_count'],2)
         self.assertEqual(facts['read_process_limit'],2)
-        self.assertEqual(facts['file_merge'],'auto')
+        self.assertEqual(facts['file_merge'],'merge_by_time')
         self.assertEqual(plan.execution.process_count,2)
-        self.assertEqual(plan.sources[0].config.file_merge,'auto')
+        self.assertEqual(plan.sources[0].config.file_merge,'unset')
         self.assertEqual(raw,saved)
         # 1进程覆盖恢复原串行支持范围，不被配置中的2进程残留限制。
         self.assertTrue(runner.validate(plan,process_count=1).execution_ready)
@@ -105,7 +105,7 @@ class SessionProcessConfigTests(unittest.TestCase):
         with patch('chronaxis.planning.process_execution.IN_BATCH_WORKER',True):
             report=AnalysisRunner().validate(plan)
             self.assertFalse(report.execution_ready)
-            self.assertTrue(any('独立批量' in error for error in report.errors))
+            self.assertTrue(any('batch worker process' in error for error in report.errors))
 
 
 if __name__=='__main__':

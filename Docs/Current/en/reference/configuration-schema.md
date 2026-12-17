@@ -2314,8 +2314,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "object",
   "required": [
-    "source_type",
-    "dbc_by_channel"
+    "source_type"
   ],
   "additionalProperties": false
 }
@@ -2768,7 +2767,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "propertyNames": {
     "pattern": "^[1-9][0-9]*(?![\\s\\S])"
   },
-  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file."
+  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file. It may be omitted when you only export or convert original frames and decode no signals; then no signal, message calculation or frame resampling may come from this source."
 }
 ```
 
@@ -2836,7 +2835,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "requested"
   ],
   "default": "requested",
-  "description": "Scope of attempted CAN decoding. The default requested decodes only messages/fields needed by this analysis; all broadens attempted decoding. Only the can_blf reader route accepts this field explicitly. With source_type omitted or asc_or_blf, pure BLF without per-file offsets accepts it; pure ASC, mixed ASC/BLF, and pure BLF with per-file offsets must omit it (omission still decodes required messages). In serial pure-BLF concatenation, strict/partial skip remote and error frames. all does not guarantee a DBC definition, successful decoding, or a per-frame diagnostic for every frame. Selecting all does not itself require dataset.domain. File multiprocessing and time_order support requested only."
+  "description": "Scope of attempted CAN decoding. The default requested decodes only messages/fields needed by this analysis; all broadens attempted decoding. Only the can_blf reader route accepts this field explicitly. With source_type omitted or asc_or_blf, pure BLF without per-file offsets accepts it; pure ASC, mixed ASC/BLF, and pure BLF with per-file offsets must omit it (omission still decodes required messages). In serial pure-BLF concatenation, strict/partial skip remote and error frames. all does not guarantee a DBC definition, successful decoding, or a per-frame diagnostic for every frame. Selecting all does not itself require dataset.domain. File multiprocessing and sorting by time (merge_by_time) support requested only."
 }
 ```
 
@@ -2859,12 +2858,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
-    "auto",
-    "concatenate",
-    "time_order"
+    "strict_validation",
+    "merge_by_time",
+    "move_to_follow"
   ],
-  "default": "auto",
-  "description": "Controls how files in one source are combined. auto (default) decides when the run starts: for BLF it reads the start and stop times in each file header and follows paths order when files do not overlap, merges by time when they overlap by at most 1 second, and stops with an error for larger overlaps; for ASC it merges by time when the file times are comparable; the run notes record the choice. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
+  "default": "merge_by_time",
+  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC file without a date, BLF mixed with ASC), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
 }
 ```
 
@@ -2874,8 +2873,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "object",
   "required": [
-    "source_type",
-    "dbc_by_channel"
+    "source_type"
   ],
   "additionalProperties": false
 }
@@ -3376,7 +3374,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "object",
   "minProperties": 1,
   "maxProperties": 1,
-  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file.",
+  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file. It may be omitted when you only export or convert original frames and decode no signals; then no signal, message calculation or frame resampling may come from this source.",
   "additionalProperties": false
 }
 ```
@@ -3490,12 +3488,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
-    "auto",
-    "concatenate",
-    "time_order"
+    "strict_validation",
+    "merge_by_time",
+    "move_to_follow"
   ],
-  "default": "auto",
-  "description": "Controls how files in one source are combined. auto (default) decides when the run starts: for BLF it reads the start and stop times in each file header and follows paths order when files do not overlap, merges by time when they overlap by at most 1 second, and stops with an error for larger overlaps; for ASC it merges by time when the file times are comparable; the run notes record the choice. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
+  "default": "merge_by_time",
+  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC file without a date, BLF mixed with ASC), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
 }
 ```
 
@@ -3507,7 +3505,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "required": [
     "source_type",
     "time",
-    "dbc_by_channel",
     "reader"
   ],
   "additionalProperties": false
@@ -3984,7 +3981,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "object",
   "minProperties": 1,
   "maxProperties": 1,
-  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file.",
+  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file. It may be omitted when you only export or convert original frames and decode no signals; then no signal, message calculation or frame resampling may come from this source.",
   "additionalProperties": false
 }
 ```
@@ -6541,9 +6538,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "object",
-  "required": [
-    "dbc_by_channel"
-  ],
   "description": "Automatically choose ASC or BLF reading. Format-specific options are checked against the actual source.",
   "additionalProperties": false
 }
@@ -7035,7 +7029,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "propertyNames": {
     "pattern": "^[1-9][0-9]*(?![\\s\\S])"
   },
-  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file."
+  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file. It may be omitted when you only export or convert original frames and decode no signals; then no signal, message calculation or frame resampling may come from this source."
 }
 ```
 
@@ -7164,7 +7158,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "requested"
   ],
   "default": "requested",
-  "description": "Scope of attempted CAN decoding. The default requested decodes only messages/fields needed by this analysis; all broadens attempted decoding. Only the can_blf reader route accepts this field explicitly. With source_type omitted or asc_or_blf, pure BLF without per-file offsets accepts it; pure ASC, mixed ASC/BLF, and pure BLF with per-file offsets must omit it (omission still decodes required messages). In serial pure-BLF concatenation, strict/partial skip remote and error frames. all does not guarantee a DBC definition, successful decoding, or a per-frame diagnostic for every frame. Selecting all does not itself require dataset.domain. File multiprocessing and time_order support requested only."
+  "description": "Scope of attempted CAN decoding. The default requested decodes only messages/fields needed by this analysis; all broadens attempted decoding. Only the can_blf reader route accepts this field explicitly. With source_type omitted or asc_or_blf, pure BLF without per-file offsets accepts it; pure ASC, mixed ASC/BLF, and pure BLF with per-file offsets must omit it (omission still decodes required messages). In serial pure-BLF concatenation, strict/partial skip remote and error frames. all does not guarantee a DBC definition, successful decoding, or a per-frame diagnostic for every frame. Selecting all does not itself require dataset.domain. File multiprocessing and sorting by time (merge_by_time) support requested only."
 }
 ```
 
@@ -7187,12 +7181,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
-    "auto",
-    "concatenate",
-    "time_order"
+    "strict_validation",
+    "merge_by_time",
+    "move_to_follow"
   ],
-  "default": "auto",
-  "description": "Controls how files in one source are combined. auto (default) decides when the run starts: for BLF it reads the start and stop times in each file header and follows paths order when files do not overlap, merges by time when they overlap by at most 1 second, and stops with an error for larger overlaps; for ASC it merges by time when the file times are comparable; the run notes record the choice. concatenate follows paths order and rejects time regressions only within the time-check scope required by the task. time_order requires each file to be ordered for the records being merged, then stably merges by timestamp, file position and local record sequence. Overlapping messages are retained; timestamps are not shifted and records are not deduplicated. This setting is independent of the process count."
+  "default": "merge_by_time",
+  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC file without a date, BLF mixed with ASC), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
 }
 ```
 
@@ -13754,7 +13748,8 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "object",
   "required": [
-    "format"
+    "format",
+    "name"
   ],
   "additionalProperties": false
 }
@@ -13859,6 +13854,16 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.name`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Name of the output frame file; required, without an extension (added for format; a written extension must match format). Placeholders keep several files apart: {source} becomes the source file name (required when split is true and there are several source files); window exports may use {window} (window name) and {n} (the segment number within that window, from 1). No other braces and none of \\ / : * ? \" < > |; at most 128 characters including the extension. Examples: \"charging\", \"{source}_joined\", \"{window}_{n}\"."
+}
+```
+
 ### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.scope`
 
 ```json
@@ -13950,6 +13955,94 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "string",
   "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
   "description": "Fixed shift added to all written times, with an s/ms/us/ns unit, positive or negative; it does not change analysis time. The source-alignment time.offset is not applied to exports."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.split`
+
+```json
+{
+  "type": "boolean",
+  "default": false,
+  "description": "Whether to write one file per source file. false (default): all source files go into one file. true: each source file that has frames in the export range gets its own file, kept apart by {source} in name; the files of one export share one date line and their times continue, so they do not overlap when loaded together in CANoe. Splitting is available only where direct export applies; otherwise an error suggests removing split or writing false. To fix volume times for CANoe playback only, chronaxis can convert also works."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.filter`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "description": "Write only some frames by message ID or channel; omitted, all frames are written. Write at least one of ids, exclude_ids and channels; when several are written, all must match. It affects only the written frames, not the signals used by calculations; a message to be rebuilt by resampling must not be filtered out.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.ids`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Write only these message IDs. Each item is one ID or one range: an integer (e.g. 485) or text, where 0x means hexadecimal (e.g. \"0x1E5\") and anything else is decimal; a range is written \"0x100-0x1FF\" (both ends included). A standard and an extended frame with the same value both match. Error frames have no ID and are not written when ids is given."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.ids.items`
+
+```json
+{
+  "type": [
+    "integer",
+    "string"
+  ],
+  "minimum": 0,
+  "maximum": 536870911,
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.exclude_ids`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Do not write these message IDs, written like ids; applied after ids. Error frames have no ID and are not affected."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.exclude_ids.items`
+
+```json
+{
+  "type": [
+    "integer",
+    "string"
+  ],
+  "minimum": 0,
+  "maximum": 536870911,
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.channels`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Write only frames of these channels, counted from 1 (as in dbc_by_channel); error frames are filtered by channel too."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.channels.items`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1
 }
 ```
 

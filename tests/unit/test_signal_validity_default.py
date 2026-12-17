@@ -53,7 +53,7 @@ class SignalValidityDefaultTests(unittest.TestCase):
             plan = AnalysisPlan.from_dict(current_fixture(raw))
             self.assertEqual(plan.signals[0].definition.valid_for_ns, 300_000_000)
         del signal['period']
-        with self.assertRaisesRegex(PlanValidationError, 'period或valid_for'):
+        with self.assertRaisesRegex(PlanValidationError, 'period or valid_for'):
             AnalysisPlan.from_dict(current_fixture(raw))
 
     def test_runtime_metadata_resolves_once_without_mutating_declaration(self):
@@ -65,11 +65,11 @@ class SignalValidityDefaultTests(unittest.TestCase):
             result = resolve_signal_validity((definition,), {'bus': cursor})
         self.assertEqual(result[0].valid_for_ns, 300_000_000)
         self.assertIsNone(definition.valid_for_ns)
-        with self.assertRaisesRegex(ValueError, 'period或valid_for'):
+        with self.assertRaisesRegex(ValueError, 'period or valid_for'):
             resolve_signal_validity((definition,), {})
         # 未解析定义不能被底层状态误当成无限有效期。
         budget = ResourceBudget()
-        with self.assertRaisesRegex(ValueError, '有效期'):
+        with self.assertRaisesRegex(ValueError, 'expire time'):
             LatestSignalState(budget, (definition,), 'session')
         self.assertEqual(budget.ram_bytes, 0)
 

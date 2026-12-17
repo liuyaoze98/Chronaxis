@@ -33,7 +33,7 @@ def _metadata_cost(value, depth, active, expression_costs):
     """
     # 仅计数，不执行序列化或调用任意对象方法；所有描述先经typed模型检查。
     if depth > 32:
-        raise ResultFormatError('历史元数据超过32层')
+        raise ResultFormatError('History metadata is more than 32 levels deep')
     # 已注册的宿主实现由调用方持有，本次计划仅借不可变描述/身份。不遍历或
     # 序列化任意Python回调；实际被请求的状态和工作区在其生命周期单独预约。
     if type(value) in (ExtensionRegistry,FunctionSpec,ReductionSpec,TransformSpec):
@@ -44,7 +44,7 @@ def _metadata_cost(value, depth, active, expression_costs):
     if container:
         identity = id(value)
         if identity in active:
-            raise ResultFormatError('历史元数据存在循环引用')
+            raise ResultFormatError('History metadata refers to itself')
         active.add(identity)
         try:
             if type(value) is SignalDefinition:
@@ -66,7 +66,7 @@ def _metadata_cost(value, depth, active, expression_costs):
     # 已校验查表节点的冻结字节列按真实长度计入固定元数据成本。
     if value is None or type(value) in (str, int, bool, float, bytes):
         return getsizeof(value) + 64
-    raise ResultFormatError('历史元数据类型无法估算')
+    raise ResultFormatError('The history metadata type cannot be sized')
 
 
 def _expression_metadata_cost(root, depth, active, costs):
@@ -99,12 +99,12 @@ def _expression_metadata_cost(root, depth, active, costs):
                 active.remove(identity)
                 continue
             if identity in active:
-                raise ResultFormatError('历史元数据存在循环引用')
+                raise ResultFormatError('History metadata refers to itself')
             cached = costs.get(key)
             if cached is not None and cached[0] is node:
                 continue
             if type(node) is not ExprNode or type(node.args) is not tuple or any(type(child) is not ExprNode for child in node.args):
-                raise ResultFormatError('历史表达式元数据结构无法估算')
+                raise ResultFormatError('The history expression metadata cannot be sized')
             active.add(identity)
             entered.append(identity)
             pending.append((node, True))

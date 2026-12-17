@@ -85,7 +85,7 @@ def _invalid(definition, value):
 def _choices_text(pairs):
     """列出可选文字，供错误提示。参数: pairs为取值表。返回: 去重后最多30项的文字说明。异常: 无。"""
     labels = list(dict.fromkeys(label for _, label in pairs))
-    return '、'.join(repr(label) for label in labels[:30]) + ('等' if len(labels) > 30 else '')
+    return ', '.join(repr(label) for label in labels[:30]) + (' and more' if len(labels) > 30 else '')
 
 
 def match_text(definition, text):
@@ -98,21 +98,21 @@ def match_text(definition, text):
     """
     pairs = state_pairs(definition)
     if not pairs:
-        raise ValueError(f'信号{definition.name}没有取值表，不能按文字比较；请写数字状态码')
+        raise ValueError(f'signal {definition.name} has no value table, so it cannot be compared with text; write a number state code')
     codes = [code for code, label in pairs if label == text]
     if not codes:
         near = [label for _, label in pairs if _loose(label) == _loose(text)]
-        message = f'{definition.name}的取值表中没有文字{text!r}'
+        message = f'{definition.name}: the value table has no text {text!r}'
         if near:
-            message += f'；取值表中写作{near[0]!r}（大小写、空格或全角/半角不同），文字须与取值表完全相同'
+            message += f'; the value table writes it as {near[0]!r} (different case, spaces or full-width/half-width characters); the text must match the value table exactly'
         # 带引号的数字是文字；用户多半想比较状态码，指出去掉引号的写法。
         if as_number(text) is not None:
-            message += f'；加了引号就按文字比较，如要按状态码比较，去掉引号写成数字{text.strip()}'
-        raise ValueError(message + '；可选：' + _choices_text(pairs))
+            message += f'; with quotes it is compared as text; to compare a state code, remove the quotes and write the number {text.strip()}'
+        raise ValueError(message + '; choose from: ' + _choices_text(pairs))
     valid = [code for code in codes if not _invalid(definition, code)]
     if not valid:
-        raise ValueError(f'{definition.name}的文字{text!r}对应的码按无效处理（DBC取值表或invalid_values），'
-                         '这样写的条件永远不会成立')
+        raise ValueError(f'{definition.name}: the codes of text {text!r} are treated as invalid (DBC value table or invalid_values), '
+                         'so this condition can never be true')
     if definition.dtype is SignalDType.ENUM:
         return (text,)
     result = []
@@ -133,15 +133,15 @@ def match_code(definition, value):
     pairs = state_pairs(definition)
     labels = [label for code, label in pairs if _same(code, value)]
     if not labels:
-        listed = '、'.join(f'{code}（{label}）' for code, label in pairs[:30]) + ('等' if len(pairs) > 30 else '')
-        raise ValueError(f'状态码{value}不在{definition.name}的取值表中；可选：{listed}')
+        listed = ', '.join(f'{code} ({label})' for code, label in pairs[:30]) + (' and more' if len(pairs) > 30 else '')
+        raise ValueError(f'state code {value} is not in the value table of {definition.name}; choose from: {listed}')
     if _invalid(definition, value):
-        raise ValueError(f'{definition.name}的状态码{value}按无效处理（DBC取值表或invalid_values），这样写的条件永远不会成立')
+        raise ValueError(f'{definition.name}: state code {value} is treated as invalid (DBC value table or invalid_values), so this condition can never be true')
     label = labels[0]
     others = [code for code, item in pairs if item == label and not _same(code, value)]
     if others:
-        raise ValueError(f'{definition.name}的状态码{value}与{"、".join(str(code) for code in others)}共用文字{label!r}，'
-                         f'按文字比较无法区分；请写enum_code({definition.name}) == {value}')
+        raise ValueError(f'{definition.name}: state code {value} shares the text {label!r} with {", ".join(str(code) for code in others)}, '
+                         f'so comparing by text cannot tell them apart; write enum_code({definition.name}) == {value}')
     return label
 
 
@@ -159,6 +159,6 @@ def numeric_text_notice(definition, text):
     codes = [code for code, label in state_pairs(definition) if label == text]
     if not codes or all(_same(code, number) or (type(code) in (int, float) and code == number) for code in codes):
         return None
-    listed = '、'.join(str(code) for code in codes)
-    return (f'{definition.name}与文字{text!r}比较时按取值表文字比较：文字{text!r}对应状态码{listed}，'
-            f'不是状态码{text.strip()}；要比较状态码{text.strip()}时去掉引号')
+    listed = ', '.join(str(code) for code in codes)
+    return (f'{definition.name} compared with text {text!r} uses the value table text: text {text!r} is state code {listed}, '
+            f'not state code {text.strip()}; to compare state code {text.strip()}, remove the quotes')

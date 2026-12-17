@@ -28,7 +28,7 @@ def _require_word(compiler, child, call):
     one = units.resolve_unit('1')
     if (child.dtype not in INTEGER_BOUNDS or unit is None or unit.kind != one.kind
             or unit.scale != one.scale or unit.offset != one.offset):
-        compiler._error(call, 'mod与位操作只接受单位1的int64或uint64；请显式转换数值和类型')
+        compiler._error(call, 'mod and bit operations only accept int64 or uint64 with unit 1; convert the value and type explicitly')
 
 
 def _bit_parameter(compiler, child, call):
@@ -39,12 +39,12 @@ def _bit_parameter(compiler, child, call):
     """
     _require_word(compiler, child, call)
     if child.aliases or contains_host_call(child):
-        compiler._error(call, '位号、起点与宽度必须是编译期整数')
+        compiler._error(call, 'bit positions, starts and widths must be integers known before running')
     # 配置字面量及无依赖表达式按同一数值协议检查，不执行任意Python。
     from .expression_reference import _evaluate
     value = _evaluate(child, {}, {}).value
     if not value.valid:
-        compiler._error(call, '位参数没有有效的编译期整数值')
+        compiler._error(call, 'a bit argument has no valid integer value before running')
     return value.value
 
 
@@ -58,13 +58,13 @@ def compile_integer(compiler, call):
     name = call.func.id
     arity = 1 if name in CAST_TYPES else 3 if name == 'bit_extract' else 2
     if name not in INTEGER_FUNCTIONS or len(call.args) != arity or call.keywords:
-        compiler._error(call, f'{name}需要{arity}个位置参数')
+        compiler._error(call, f'{name} needs {arity} values')
     args = tuple(compiler.visit(arg) for arg in call.args)
     check_integer_leaves(compiler, args, call)
     child = args[0]
     if name in CAST_TYPES:
         if child.dtype not in (*INTEGER_BOUNDS, D.FLOAT64):
-            compiler._error(call, '显式数值类型转换只接受数值，枚举需先用enum_code')
+            compiler._error(call, 'numeric type conversion only accepts numbers; use enum_code for enums first')
         # 1500mV的信号默认对应1.5V，转int不能截断；先显式to_unit(x,"mV")
         # 时输入尺度是mV，转int得到1500mV。外层不能再把它当作裸字面量重写。
         if not child.unit_explicit:
@@ -86,12 +86,12 @@ def compile_integer(compiler, call):
             child = compiler._context(child, right, call, arithmetic=True)
             right = compiler._context(right, child, call, arithmetic=True)
         if child.dtype is not right.dtype:
-            compiler._error(call, 'mod的int64/uint64输入须先显式转换到同一整数类型')
+            compiler._error(call, 'mod inputs of int64 and uint64 must be converted to one integer type first')
         return compiler._known_node(_node('mod', child.dtype, '1', (child, right)))
     # 位0是最低位。start=0,width=64允许取得完整补码；任何移位的起点最多63。
     start = _bit_parameter(compiler, args[1], call)
     width = 1 if name == 'bit_test' else _bit_parameter(compiler, args[2], call)
     if not (0 <= start < 64 and 1 <= width <= 64 - start):
-        compiler._error(call, '位号须在0到63之间，宽度须为正且起点加宽度不超过64')
+        compiler._error(call, 'bit positions must be from 0 to 63, and widths positive with start plus width at most 64')
     result = _node(name, D.BOOL if name == 'bit_test' else D.UINT64, '1', (child,), value=(start, width))
     return compiler._known_node(replace(result, constant=False, typed_constant=False, conversion_promoted=False))

@@ -54,7 +54,7 @@ class ParallelCANBlockTests(unittest.TestCase):
     def test_oversize_single_record_still_fails(self):
         """单条超过原4MiB上限不能通过缩小批次绕过。"""
         with patch('chronaxis.execution.history._metadata_bytes',side_effect=self.estimate):
-            with self.assertRaisesRegex(ValueError,'CAN单条记录对象超过已预约空间'):
+            with self.assertRaisesRegex(ValueError,'One CAN record is larger than the reserved space'):
                 read_block(iter([self.record(RECORD_RAM_LIMIT+32)]))
 
     def test_row_limit_does_not_claim_eof_until_source_is_exhausted(self):

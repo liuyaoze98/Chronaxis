@@ -43,6 +43,8 @@ class ConfigurationEntrypointTests(unittest.TestCase):
     def command(self,*arguments):
         """从不同cwd实际运行模块CLI。参数: 命令参数。返回: CompletedProcess。异常: 超时/IO。"""
         # 测试按UTF-8读取输出；显式要求子进程UTF-8输出，不依赖启动终端是否设置PYTHONIOENCODING（BUG-ENV-005）。
+        # 结束摘要默认是文本（CAN-TOOLS-01）；run与batch run加--format json，测试按JSON读。
+        if arguments[0]=='run' or tuple(arguments[:2])==('batch','run'):arguments=(*arguments,'--format','json')
         return subprocess.run([sys.executable,'-B','-m','chronaxis',*map(str,arguments)],cwd=self.root,
             env=dict(os.environ,CHRONAXIS_DEVICE_LABEL='home',PYTHONIOENCODING='utf-8'),capture_output=True,text=True,
             encoding='utf-8',timeout=60)
@@ -75,10 +77,10 @@ class ConfigurationEntrypointTests(unittest.TestCase):
         output=self.root/'cli-published'
         completed=self.command('run',paths[1],'--output',output)
         self.assertEqual(completed.returncode,0,completed.stderr)
-        with next(output.glob('会话结果_*.csv')).open(encoding='utf-8-sig',newline='') as stream:
+        with next(output.glob('session_results_*.csv')).open(encoding='utf-8-sig',newline='') as stream:
             published=list(csv.DictReader(stream))
         self.assertEqual(len(published),1)
-        self.assertEqual(float(published[0]['energy（J）']),6.0)
+        self.assertEqual(float(published[0]['energy (J)']),6.0)
 
     def test_static_yaml_only_reads_the_selected_configuration(self):
         """不存在数据与DBC不妨碍静态加载；YAML语法定位保公共异常类型。参数: 无。返回: None。异常: 断言。"""
@@ -95,7 +97,7 @@ class ConfigurationEntrypointTests(unittest.TestCase):
         path.write_text('config_version: 4\nconfig_version: 4\n',encoding='utf-8')
         with self.assertRaises(PlanValidationError) as caught:load_analysis_plan(path)
         self.assertEqual(caught.exception.code,'duplicate_key')
-        self.assertIn('第2行',str(caught.exception))
+        self.assertIn('line 2',str(caught.exception))
         completed=self.command('validate',path)
         self.assertEqual(completed.returncode,2,completed.stderr)
         for action in ('validate','explain','run'):

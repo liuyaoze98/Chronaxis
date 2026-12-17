@@ -20,7 +20,7 @@ def _diagnostics(error) -> tuple[str, ...]:
 def worker_main(connection, fast_cancel=None):
     """处理run/cleanup/close命令。参数: 私有管道。返回: None。异常: 断管退出，父进程负责树清理。"""
     if type(connection) is not ControlChannel:
-        raise TypeError('batch工作进程需要固定字节控制端点')
+        raise TypeError('A batch worker process needs a fixed-byte control end point')
     if fast_cancel is None:
         from .batch.runner import _run_job
         from .planning import process_execution
@@ -47,11 +47,11 @@ def worker_main(connection, fast_cancel=None):
                     connection.send(('cleanup_failed', _diagnostics(error)))
                 continue
             if recovery is not None:
-                raise RuntimeError('存在未关闭资源的工作进程不能接收新任务')
+                raise RuntimeError('A worker process with open resources cannot take a new job')
             _, packet, directory, backend = command
             if fast_cancel is not None:
                 if command[0] != 'fast':
-                    raise RuntimeError('fast 工作进程收到未知命令')
+                    raise RuntimeError('The fast worker process got an unknown command')
                 from .fast.worker import file_response
                 connection.send(file_response(packet, Path(directory), fast_cancel))
                 continue

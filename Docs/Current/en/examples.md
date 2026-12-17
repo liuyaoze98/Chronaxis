@@ -15,7 +15,7 @@ The examples' `execution.process_count: 4` takes effect only when one source has
 | Input relationship | Where to set the count | Complete example and result |
 |---|---|---|
 | Continuous ASC/BLF parts from one recording | Analysis-root `execution.process_count`; state continues across files | [Two parts](../examples/continuous-parallel.yaml): 38 J; [sustained condition across parts](../examples/conditional-energy.yaml): 0.06777777777777777 kWh over 61–122 s |
-| Files from one recording with overlapping time ranges | Same count; overlaps of at most 1 second are merged by time by the default `file_merge: auto`, larger ones need an explicit `sources[].file_merge: time_order` after confirmation | [Time merge](../examples/continuous-time-order.yaml): 38 J; required records within each file must be ordered |
+| Files from one recording with overlapping time ranges | Same count; the default `file_merge: merge_by_time` sorts by time; to join the volumes end to start write `move_to_follow`, see [Choose the file ordering](continuous-files.md#file-merge) | [Sorting by time](../examples/continuous-time-order.yaml): 38 J; required records within each file must be ordered |
 | Same-frame per-message accumulation | Analysis-root `execution.process_count` | [Continuous high-performance integrator](../examples/fast/session.yaml): 1200 J; use `chronaxis fast run` |
 | Independent experiments | Batch-root `process_count`; each child analysis uses one | [Independent batch](../examples/batch-extended.yaml): separate task results; use `chronaxis batch run` |
 | CSV, memory, or a joint analysis of multiple sources | Use one within the analysis; independent tasks may run through an outer batch | [CAN and CSV joint task](../examples/can-joint-analysis.yaml): 26 J |
@@ -46,8 +46,8 @@ These focused examples include complete inputs, configuration, and actual output
 
 | Task | Materials and guide | Result to check |
 |---|---|---|
-| Bind several signals in one message | [Configuration](../examples/grouped/analysis.yaml), [ASC](../examples/grouped/pack.asc), [DBC](../examples/grouped/pack.dbc); [Signals](signals.md) | [Maximum voltage 42 V](../examples/grouped/results/会话结果.csv), [edge at 0.1 s](../examples/grouped/results/事件结果.csv). |
-| Export two grids from DBC periods | [Configuration](../examples/dbc-grid/analysis.yaml), [ASC](../examples/dbc-grid/grid.asc), [DBC](../examples/dbc-grid/grid.dbc); [Signal exports](signal-exports.md), [CAN exports](can-exports.md) | [Four signal rows](../examples/dbc-grid/results/resampled.csv), [five CAN frames](../examples/dbc-grid/results/frames.asc). |
+| Bind several signals in one message | [Configuration](../examples/grouped/analysis.yaml), [ASC](../examples/grouped/pack.asc), [DBC](../examples/grouped/pack.dbc); [Signals](signals.md) | [Maximum voltage 42 V](../examples/grouped/results/session_results.csv), [edge at 0.1 s](../examples/grouped/results/event_results.csv). |
+| Export two grids from DBC periods | [Configuration](../examples/dbc-grid/analysis.yaml), [ASC](../examples/dbc-grid/grid.asc), [DBC](../examples/dbc-grid/grid.dbc); [Signal exports](signal-exports.md), [CAN exports](can-exports.md) | [Four signal rows](../examples/dbc-grid/results/resampled.csv), [five CAN frames](../examples/dbc-grid/results/grid.asc). |
 
 <a id="按功能选择最小配置与扩展示例"></a>
 ## Minimal and extended configurations by feature
@@ -129,7 +129,7 @@ chronaxis run can-joint-analysis.yaml --output joint-result
 <a id="start_end活动与超时"></a>
 ### Start/end activity and timeout
 
-[start-end.yaml](../examples/start-end.yaml) uses [start-end.asc](../examples/data/can/start-end.asc) and the teaching DBC. `begin>0` starts, `done>0` ends, with at most 5 seconds. The [teaching event CSV](../examples/results/start-end-yaml/事件结果.csv) contains `[0,2)`, `[4,9)`, and `[11,14)`; the second is `超时结束` (ended by timeout). `cycle_mean（1）` is 10, 52, and 110. For the second, `(40×2 + 60×3)/5 = 52`. Time columns are seconds. For a new run, read the timestamped event CSV path from `outputs` in that run's manifest.
+[start-end.yaml](../examples/start-end.yaml) uses [start-end.asc](../examples/data/can/start-end.asc) and the teaching DBC. `begin>0` starts, `done>0` ends, with at most 5 seconds. The [teaching event CSV](../examples/results/start-end-yaml/event_results.csv) contains `[0,2)`, `[4,9)`, and `[11,14)`; the second is `timed out`. `cycle_mean (1)` is 10, 52, and 110. For the second, `(40×2 + 60×3)/5 = 52`. Time columns are seconds. For a new run, read the timestamped event CSV path from `outputs` in that run's manifest.
 
 ```powershell
 chronaxis run start-end.yaml --output cycle-result

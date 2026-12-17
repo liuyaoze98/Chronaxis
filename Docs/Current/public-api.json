@@ -1,6 +1,6 @@
 {
   "device_label": "school",
-  "updated_at": "2026-12-14T17:32:50+08:00",
+  "updated_at": "2026-12-17T11:26:04+08:00",
   "objects": [
     {
       "name": "TimeConversion",
@@ -1523,6 +1523,165 @@
       "target": "public-api/run_batch.md#api-run_batch"
     },
     {
+      "name": "convert_can_files",
+      "import_module": "chronaxis",
+      "import_name": "convert_can_files",
+      "module": "chronaxis.can_convert",
+      "qualified": "convert_can_files",
+      "group": "执行与结果",
+      "kind": "function",
+      "signature": "(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, name: 'str | None' = None, format: 'str | None' = None, merge: bool = False, file_merge: 'str | None' = None, ranges: 'list[str | dict] | None' = None, ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None, channels: 'list[int | str] | None' = None, channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None, process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None) -> chronaxis.can_convert.ConvertResult",
+      "parameters": [
+        {
+          "name": "inputs",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "'str | Path | list[str | Path]'",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "output",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "'str | Path'",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "name",
+          "kind": "KEYWORD_ONLY",
+          "type": "'str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "format",
+          "kind": "KEYWORD_ONLY",
+          "type": "'str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "merge",
+          "kind": "KEYWORD_ONLY",
+          "type": "bool",
+          "required": false,
+          "default": "False"
+        },
+        {
+          "name": "file_merge",
+          "kind": "KEYWORD_ONLY",
+          "type": "'str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "ranges",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[str | dict] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "ids",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[str | int] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "exclude_ids",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[str | int] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "channels",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[int | str] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "channel_map",
+          "kind": "KEYWORD_ONLY",
+          "type": "'dict | list[str] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "time_shift",
+          "kind": "KEYWORD_ONLY",
+          "type": "'dict | list[str] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "process_count",
+          "kind": "KEYWORD_ONLY",
+          "type": "'int | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "check_cancel",
+          "kind": "KEYWORD_ONLY",
+          "type": "'Callable[[], None] | None'",
+          "required": false,
+          "default": "None"
+        }
+      ],
+      "target": "public-api/convert_can_files.md#api-convert_can_files"
+    },
+    {
+      "name": "ConvertResult",
+      "import_module": "chronaxis",
+      "import_name": "ConvertResult",
+      "module": "chronaxis.can_convert",
+      "qualified": "ConvertResult",
+      "group": "执行与结果",
+      "kind": "class",
+      "signature": "(files: tuple[pathlib.Path, ...], record: pathlib.Path, file_merge: str, notes: tuple[str, ...], details: dict) -> None",
+      "parameters": [
+        {
+          "name": "files",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[pathlib.Path, ...]",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "record",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "pathlib.Path",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "file_merge",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "str",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "notes",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[str, ...]",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "details",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "dict",
+          "required": true,
+          "default": null
+        }
+      ],
+      "target": "public-api/ConvertResult.md#api-ConvertResult"
+    },
+    {
       "name": "fast.run",
       "import_module": "chronaxis.fast",
       "import_name": "run",
@@ -1860,5 +2019,5 @@
     "unchanged": true,
     "note": "另3个继承内建异常类没有inspect.signature，沿用异常类入口，不捏造签名。"
   },
-  "baseline": "965d364495599d862a5bffda3e275cd7d48de3ce"
+  "baseline": "f19c888ccff57e0995d1aa0f27a124ccba037e25"
 }

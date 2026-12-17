@@ -87,9 +87,9 @@ def verify_review_task(manifest_path, task):
     参数: manifest_path为主完成清单，task为条件能量、单位换算或导出任务ID。
     返回: 本次结果表及导出链证据。异常: 任务未知、结果缺项或数值/状态/说明不符。
     """
-    fields = {'CONDITION_ENERGY': ('事件结果_', 'energy_kwh', 'kWh', 4000 * 61 / 3600000),
-              'UNITS': ('会话结果_', 'maximum_current', 'A', 7),
-              'EXPORT': ('会话结果_', 'voltage_area', 'V*s', 13)}
+    fields = {'CONDITION_ENERGY': ('event_results_', 'energy_kwh', 'kWh', 4000 * 61 / 3600000),
+              'UNITS': ('session_results_', 'maximum_current', 'A', 7),
+              'EXPORT': ('session_results_', 'voltage_area', 'V*s', 13)}
     if task not in fields:
         raise ValueError('没有登记此任务的结果核验：' + task)
     manifest_path = Path(manifest_path)
@@ -100,13 +100,13 @@ def verify_review_task(manifest_path, task):
               if item['name'].startswith(prefix)]
     with table.open(encoding='utf-8-sig', newline='') as stream:
         row, = csv.DictReader(stream)
-    value = float(row[f'{metric}（{unit}）'])
+    value = float(row[f'{metric} ({unit})'])
     assert abs(value - expected) < 1e-12, row
-    assert row[metric + '：状态'] == '完整' and row[metric + '：说明'] == '', row
+    assert row[metric + ' status'] == 'complete' and row[metric + ' note'] == '', row
     evidence = dict(task=task, manifest=str(manifest_path), table=str(table), value=value,
-                    unit=unit, status=row[metric + '：状态'], explanation=row[metric + '：说明'])
+                    unit=unit, status=row[metric + ' status'], explanation=row[metric + ' note'])
     if task == 'CONDITION_ENERGY':
-        assert (row['开始时间（s）'], row['结束时间（s）']) == ('61', '122'), row
+        assert (row['Start (s)'], row['End (s)']) == ('61', '122'), row
         evidence['interval_s'] = [61, 122]
     if task == 'EXPORT':
         # 主清单只指向索引与目录；格式、帧数和原帧文件来自每项导出自己的清单。
@@ -120,7 +120,8 @@ def verify_review_task(manifest_path, task):
         # 整会话导出包含最后一条记录（FIX-TIME-01决定2）：joint.asc在0、1、2、3秒共4帧。
         assert detail['status'] == 'completed' and detail['format'] == 'asc' and detail['frames'] == 4, detail
         files = [directory / item['name'] for item in detail['files']]
-        assert any(path.name == 'frames.asc' for path in files) and all(path.is_file() for path in files), files
+        # 随包示例export-can-minimal.yaml写name: joint，导出文件名为joint.asc（FRAME-CONVERT-01起按name命名）。
+        assert any(path.name == 'joint.asc' for path in files) and all(path.is_file() for path in files), files
         evidence.update(export_index=str(index), export_manifest=str(exported_manifest),
                         export_files=list(map(str, files)), frames=detail['frames'], format=detail['format'])
     return evidence
@@ -197,6 +198,9 @@ print(expected)
     # -I忽略PYTHONUTF8等环境变量，隔离子解释器必须通过命令行明确启用UTF-8。
     def cli(name,*args,cwd=area):
         """参数: name为日志名、args公开命令参数、cwd运行目录。返回: stdout。异常: 非零退出。"""
+        # 结束摘要默认是文本（CAN-TOOLS-01）；run、batch run、fast run、fast batch加--format json，本工具按JSON读。
+        if args[:1]==("run",) or tuple(args[:2]) in (("batch","run"),("fast","run"),("fast","batch")):
+            args=(*args,"--format","json")
         return command(name,[python,"-X","utf8","-I","-B","-m","chronaxis",*args],cwd)
 
     def integral_result(manifest_path):
@@ -205,11 +209,11 @@ print(expected)
         assert manifest['status'] == 'completed', manifest_path
         assert manifest['run']['software_version'] == summary['software_version'], manifest_path
         table, = [manifest_path.parent / item['name'] for item in manifest['outputs']
-                  if item['name'].startswith('会话结果_')]
+                  if item['name'].startswith('session_results_')]
         with table.open(encoding='utf-8-sig', newline='') as stream:
             row, = csv.DictReader(stream)
-        assert float(row['energy（J）']) == 30 and row['energy：状态'] == '完整', row
-        return dict(manifest=str(manifest_path), table=str(table), energy_j=30, status='完整')
+        assert float(row['energy (J)']) == 30 and row['energy status'] == 'complete', row
+        return dict(manifest=str(manifest_path), table=str(table), energy_j=30, status='complete')
 
     def integrator_lookup(base, lookup, language, label):
         """从双语入口确认任务首项。参数: 入口/脚本/语言/日志前缀。返回: 通用任务与查询证据。异常: 路由错误。"""
@@ -365,7 +369,7 @@ print(len(rows))
                 assert data['execution']['ram_estimated_bytes'] == 0
                 with (manifest.parent/data['outputs'][0]['name']).open(encoding='utf-8-sig',newline='') as stream:
                     row, = csv.DictReader(stream)
-                assert float(row['结果']) == 1200 and row['状态'] == '完整', row
+                assert float(row['Result']) == 1200 and row['Status'] == 'complete', row
             script = user/'run_fast_session.py'
             script.write_text(
                 'import json\nfrom chronaxis.fast import run\n'
@@ -379,7 +383,7 @@ print(len(rows))
             assert len(data['execution']['worker_pids']) == 2
             with (manifest.parent/data['outputs'][0]['name']).open(encoding='utf-8-sig',newline='') as stream:
                 row, = csv.DictReader(stream)
-            assert float(row['结果']) == 1200 and not any((user/'fast-work').iterdir())
+            assert float(row['Result']) == 1200 and not any((user/'fast-work').iterdir())
             summary['cases'][slug] = 'Two session modes; CLI and Python overrides; two workers; 1200 J; clean work directory'
             save()
             continue
@@ -398,7 +402,7 @@ print(len(rows))
                 item, = json.loads(manifest.read_bytes())["outputs"]
                 with (manifest.parent / item["name"]).open(encoding="utf-8-sig", newline="") as stream:
                     row, = csv.DictReader(stream)
-                assert (row["计算项"], float(row["结果"]), row["单位"], row["状态"]) == ("energy", 800., "J", "完整"), row
+                assert (row["Calculation"], float(row["Result"]), row["Unit"], row["Status"]) == ("energy", 800., "J", "complete"), row
             assert len(set(manifests)) == 2 and all(path.is_file() for path in manifests), manifests
             invalid = folder / "unsupported.yaml"
             command("reject-fast-full", [python, "-X", "utf8", "-I", "-B", "-m", "chronaxis", "fast", "validate", invalid], user, 2)
@@ -453,45 +457,45 @@ print(len(rows))
                                            '--output', 'out-power-reference', cwd=user))
                 summary['power_statistics']['reference'] = verify_power_statistics_publication(Path(reference['manifest']))
                 # 可直接阅读的教学结果也须满足同一业务合同，不能仅让外层ZIP摘要自洽。
-                sample = Path(plan).parent / 'results/power-statistics-yaml/会话结果.csv'
+                sample = Path(plan).parent / 'results/power-statistics-yaml/session_results.csv'
                 verify_power_statistics_csv(sample)
             if slug=="CONTINUOUS_FILES":
                 # 从安装资料运行真实文件池；核独立手算值、静态上限及时间归并扩展。
-                table=next(manifest_path.parent/item['name'] for item in manifest['outputs'] if item['name'].startswith('会话结果_'))
+                table=next(manifest_path.parent/item['name'] for item in manifest['outputs'] if item['name'].startswith('session_results_'))
                 with table.open(encoding='utf-8-sig',newline='') as stream:
-                    assert float(next(csv.DictReader(stream))['energy（J）'])==38
+                    assert float(next(csv.DictReader(stream))['energy (J)'])==38
                 explained=json.loads(cli('continuous-explain','explain',plan,'--process-count','4','--format','json',cwd=user))
                 assert explained['budget']['process_count']==4 and explained['source_execution'][0]['read_process_limit']==2,explained
                 extended=Path(plan).with_name('continuous-time-order.yaml')
                 extra=json.loads(cli('continuous-merge','run',extended,'--process-count','4','--output','out-continuous-merge',cwd=user))
                 extra_path=Path(extra['manifest']);extra_manifest=json.loads(extra_path.read_bytes())
-                events_path=next(extra_path.parent/item['name'] for item in extra_manifest['outputs'] if item['name'].startswith('事件结果_'))
+                events_path=next(extra_path.parent/item['name'] for item in extra_manifest['outputs'] if item['name'].startswith('event_results_'))
                 with events_path.open(encoding='utf-8-sig',newline='') as stream:
                     event,=list(csv.DictReader(stream))
-                assert (event['开始时间（s）'],event['确认时间（s）'],event['结束时间（s）'])==('0','1','6'),event
+                assert (event['Start (s)'],event['Confirmed (s)'],event['End (s)'])==('0','1','6'),event
                 summary['continuous_energy_j']=38
             if slug=="MESSAGE_ENERGY":
                 # 通用逐消息任务走普通run；独立手算两条4000W×0.1s贡献合计800J。
                 table = next(manifest_path.parent / item["name"] for item in manifest["outputs"]
-                             if item["name"].startswith("会话结果_"))
+                             if item["name"].startswith("session_results_"))
                 with table.open(encoding="utf-8-sig", newline="") as stream:
                     rows = list(csv.DictReader(stream))
-                assert len(rows) == 1 and float(rows[0]["energy（J）"]) == 800, rows
-                assert rows[0]["energy：状态"] == "完整", rows
+                assert len(rows) == 1 and float(rows[0]["energy (J)"]) == 800, rows
+                assert rows[0]["energy status"] == "complete", rows
                 summary["message_energy_j"] = 800
             if slug=="CHARGE":
-                with next(manifest_path.parent/item["name"] for item in manifest["outputs"] if item["name"].startswith("事件结果_")).open(encoding="utf-8-sig",newline="") as stream:
+                with next(manifest_path.parent/item["name"] for item in manifest["outputs"] if item["name"].startswith("event_results_")).open(encoding="utf-8-sig",newline="") as stream:
                     row=next(csv.DictReader(stream))
-                    values={key.rsplit("（",1)[1][:-1]:float(value) for key,value in row.items()
-                            if key.endswith(("（kWh）","（Ah）"))}
+                    values={key.rsplit(" (",1)[1][:-1]:float(value) for key,value in row.items()
+                            if key.endswith((" (kWh)"," (Ah)"))}
                 # 充电预设能量默认kWh（PRESET-ONE-01）：8000J=8000/3600000kWh，20As=20/3600Ah。
                 assert abs(values["kWh"] - 8000/3600000)<1e-15 and abs(values["Ah"]-20/3600)<1e-12,values
                 summary["charge"]=values
             if slug=="CALIBRATION":
                 table = next(manifest_path.parent / item["name"] for item in manifest["outputs"]
-                             if item["name"].startswith("会话结果_"))
+                             if item["name"].startswith("session_results_"))
                 with table.open(encoding="utf-8-sig", newline="") as stream:
-                    value = float(next(csv.DictReader(stream))["rated_power（W）"])
+                    value = float(next(csv.DictReader(stream))["rated_power (W)"])
                 assert abs(value - 50/3) < 1e-12, value
                 summary["calibration_mean_w"] = value
         summary["cases"][slug]="published"
@@ -520,13 +524,13 @@ print(len(rows))
     assert all(manual_files[name] == digest for name, digest in manual_meta["sha256"].items()), "手册文件摘要不符"
     quick = user / "manual-quickstart"
     cli("manual-quickstart", "run", str(manual_root / "examples/analysis.yaml"), "--output", str(quick), cwd=user)
-    table, = quick.glob("会话结果_*.csv")
+    table, = quick.glob("session_results_*.csv")
     with table.open(encoding="utf-8-sig", newline="") as stream:
         row, = csv.DictReader(stream)
-    assert float(row["energy（J）"]) == 38 and row["energy：状态"] == "完整", row
+    assert float(row["energy (J)"]) == 38 and row["energy status"] == "complete", row
     assert manual_files == manual_snapshot(), "运行手册示例改写了安装资料"
     summary["bundled_manual"] = dict(directory=str(manual_root), files=len(manual_files),
-                                     quickstart_table=str(table), quickstart_energy_j=38, status="完整")
+                                     quickstart_table=str(table), quickstart_energy_j=38, status="complete")
     save()
     # 测试驱动器从维护区复制，输入始终是已安装包和发布资料，不提供源码检出。
     verify = area/"verify"

@@ -41,7 +41,7 @@ class RecordSignalExport:
                 except BaseException as error:
                     self._history=getattr(error,'record_export_samples_cleanup_owner',None);raise
         except BaseException as error:
-            _cleanup_owner(self,error,'record_signal_export_cleanup_owner','在线信号导出');raise
+            _cleanup_owner(self,error,'record_signal_export_cleanup_owner','live signal export');raise
 
     def update_observation(self, plan):
         """接收同次读取已见范围，在线writer不会预造末端样本。参数: 内部计划。返回: None。异常: 无。"""

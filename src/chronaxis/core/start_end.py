@@ -26,10 +26,10 @@ class StartEndSpec:
         if self.timeout_ns is not None:
             value = require_int64_ns(self.timeout_ns, 'timeout_ns')
             if value <= 0:
-                raise ValueError('start_end时限必须为正或None')
+                raise ValueError('The start_end time limit must be positive or None')
             object.__setattr__(self, 'timeout_ns', value)
         if type(self.emit_initial) is not bool:
-            raise TypeError('emit_initial必须为bool')
+            raise TypeError('emit_initial must be bool')
 
 
 class StartEndDetector:
@@ -49,11 +49,11 @@ class StartEndDetector:
         """
         require_detector(rule, start_ns, end_ns, source_refs)
         if not isinstance(spec, StartEndSpec) or rule.rule_type != 'condition_duration' or rule.minimum_duration_ns != 0:
-            raise ValueError('start_end需要StartEndSpec和duration=0输出规则')
+            raise ValueError('start_end needs a StartEndSpec and an output rule with duration=0')
         if backend not in ('reference', 'numpy'):
-            raise ValueError('start_end后端需reference或numpy')
+            raise ValueError('The start_end backend must be reference or numpy')
         if type(record_clock) is not bool:
-            raise TypeError('record_clock需要bool')
+            raise TypeError('record_clock must be bool')
         self.record_clock, self.remaining = record_clock, None
         self.rule, self.spec, self.source_refs = rule, spec, source_refs
         self.start_ns, self.end_ns = int(start_ns), int(end_ns)
@@ -142,13 +142,13 @@ class StartEndDetector:
         同时保留到drain。异常: 协议/排序/结束后推进错误；输入失败不排序或补齐。
         """
         if self.finished:
-            raise ValueError('start_end检测器已finish')
+            raise ValueError('The start_end detector has finished')
         require_batch(ticks, self.start_ns, self.end_ns, self.last_time, self.ended)
         from .temporal_clock import require_clock_advances
         require_clock_advances(ticks, advances, self.record_clock, self.last_time)
         require_batch(end_ticks, self.start_ns, self.end_ns, self.last_time, self.ended)
         if len(ticks) != len(end_ticks) or any(a.time_ns != b.time_ns for a, b in zip(ticks, end_ticks)):
-            raise ValueError('start_end两个条件必须在相同完整时间组求值')
+            raise ValueError('Both start_end conditions must be evaluated in the same complete time groups')
         first = len(self.events)
         for index, (start, end) in enumerate(zip(ticks, end_ticks)):
             self._advance(start, end, None if advances is None else advances[index])
@@ -164,6 +164,6 @@ class StartEndDetector:
     def finish(self):
         """仅在已收到真实末组后封闭。参数: 无。返回: 未移交Event tuple。异常: 协议错误。"""
         if self.finished or not self.ended:
-            raise ValueError('start_end需要唯一finish且已有真实terminal')
+            raise ValueError('start_end needs one finish after the real terminal')
         self.finished = True
         return tuple(self.events)

@@ -61,6 +61,8 @@ def _analysis_defaults(raw,plan):
         if key=='can_frames':
             item.setdefault('source_time_reference',option.spec.source_time_reference)
             item.setdefault('output_offset',_duration(option.spec.output_offset_ns))
+            # 省略split即合成一个文件（FRAME-CONVERT-01改回）；--defaults把这个默认写明。
+            item.setdefault('split',option.spec.split)
     for index,(source,typed) in enumerate(zip(raw['sources'],plan.sources)):
         # --defaults展开有效来源默认值；普通resolve仍保留用户简写。
         from ..planning.input_defaults import source_defaults
@@ -180,7 +182,7 @@ def resolve_configuration(source, *, output=None, format=None, defaults=False):
     """
     chosen='yaml' if output is None else output_format(Path(output))
     if format is not None:
-        if output is not None and format!=chosen:raise ValueError('--format与输出扩展名不一致')
+        if output is not None and format!=chosen:raise ValueError('--format does not match the output file extension')
         chosen=format
     raw=resolved_configuration(source,defaults=defaults)
     text=serialize_configuration(raw,chosen)

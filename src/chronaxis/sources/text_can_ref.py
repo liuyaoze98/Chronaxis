@@ -34,7 +34,7 @@ class CANTextSourceRef(SourceRef):
             require_text(getattr(self,label),'text_can_ref.'+label)
         if self.parser_version == 'blf-v1':
             if self.line_number is not None or self.raw_time is not None:
-                raise ValueError('BLF引用没有物理行号或原时间文字')
+                raise ValueError('A BLF reference has no line number or time text')
         else:
             require_text(self.raw_time,'text_can_ref.raw_time')
         # 物理行从1开始，其余序号从0开始，bool不能作为整数通过。
@@ -43,6 +43,6 @@ class CANTextSourceRef(SourceRef):
             if label == 'line_number' and self.parser_version == 'blf-v1':
                 continue
             if type(value) is not int or value < (1 if label=='line_number' else 0):
-                raise ValueError('文本CAN引用位置非法: '+label)
+                raise ValueError('Invalid text CAN reference location: '+label)
         if type(self.time_quantized) is not bool:
-            raise TypeError('文本CAN量化标志需要bool')
+            raise TypeError('The text CAN quantization flag must be bool')

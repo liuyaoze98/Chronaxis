@@ -23,7 +23,7 @@ def parse_yaml(text, source):
             """只允许默认或1.2。参数: 解析器版本。返回: None。异常: 明确配置版本错误。"""
             if selected is not None and tuple(selected)!=(1,2):
                 # 依赖在文档起点事件前设版本；没有可靠mark时只报告文件，不猜行号。
-                raise ConfigurationError(source,(),None,'yaml_version','只支持YAML 1.2')
+                raise ConfigurationError(source,(),None,'yaml_version','Only YAML 1.2 is supported')
             YAML.version.fset(self,selected)
 
     parser=Yaml12(typ='safe',pure=True)
@@ -42,9 +42,9 @@ def parse_yaml(text, source):
 
     def check(event,path):
         """在构造前拒绝别名、锚点和显式标签。返回: None。异常: 定位配置错误。"""
-        if isinstance(event,AliasEvent):reject(event,path,'yaml_alias','不支持YAML别名；请直接写出配置内容')
-        if getattr(event,'anchor',None) is not None:reject(event,path,'yaml_anchor','不支持YAML锚点')
-        if getattr(event,'tag',None) is not None:reject(event,path,'yaml_tag','不支持显式标签；字符串请加引号')
+        if isinstance(event,AliasEvent):reject(event,path,'yaml_alias','YAML aliases are not supported; write the content out in full')
+        if getattr(event,'anchor',None) is not None:reject(event,path,'yaml_anchor','YAML anchors are not supported')
+        if getattr(event,'tag',None) is not None:reject(event,path,'yaml_tag','Explicit tags are not supported; put quotes around strings')
 
     def scalar(event,path):
         """仅转换JSON原生标量；日期时间保文本。返回: 原生值。异常: 不支持类型或非有限数。"""
@@ -56,7 +56,7 @@ def parse_yaml(text, source):
             return event.value
         if tag not in {'tag:yaml.org,2002:null','tag:yaml.org,2002:bool',
                        'tag:yaml.org,2002:int','tag:yaml.org,2002:float'}:
-            reject(event,path,'yaml_scalar','仅支持文本、布尔、有限数字和null')
+            reject(event,path,'yaml_scalar','Only text, true/false, finite numbers and null are supported')
         # 报文ID只接受约定的三种进制；不能让YAML的0o或下划线数字先转换后绕过检查。
         if path and path[-1] == 'frame_id' and tag == 'tag:yaml.org,2002:int':
             from ..legacy.records import normalize_frame_id
@@ -69,15 +69,15 @@ def parse_yaml(text, source):
             value=parser.constructor.yaml_constructors[tag](parser.constructor,ScalarNode(tag,event.value))
         except (ValueError,OverflowError) as error:
             raise ConfigurationError(source,path,location(event),'invalid_number',
-                '数字超出当前Python可解析的范围') from error
+                'The number is out of the range Python can read') from error
         if type(value) is float and not isfinite(value):
-            reject(event,path,'nonfinite_number','数值必须有限，不能使用NaN或Infinity')
+            reject(event,path,'nonfinite_number','Numbers must be finite; NaN and Infinity are not allowed')
         return value
 
     def value(event,path=(),depth=0):
         """递归消费一次事件流并保位置。返回: 原生值。异常: 受限语法或嵌套超限。"""
         check(event,path)
-        if depth>MAX_DEPTH:reject(event,path,'nesting_limit','配置嵌套不能超过64层')
+        if depth>MAX_DEPTH:reject(event,path,'nesting_limit','The config cannot be nested more than 64 levels deep')
         positions[path]=location(event)
         if isinstance(event,ScalarEvent):return scalar(event,path)
         if isinstance(event,SequenceStartEvent):
@@ -90,28 +90,28 @@ def parse_yaml(text, source):
             for key_event in events:
                 if isinstance(key_event,MappingEndEvent):return result
                 check(key_event,path)
-                if not isinstance(key_event,ScalarEvent):reject(key_event,path,'non_string_key','配置对象的键必须为字符串')
+                if not isinstance(key_event,ScalarEvent):reject(key_event,path,'non_string_key','Keys in a config object must be strings')
                 if key_event.value=='<<' and key_event.style is None:
-                    reject(key_event,path,'yaml_merge','不支持YAML合并键')
+                    reject(key_event,path,'yaml_merge','YAML merge keys are not supported')
                 key=scalar(key_event,path)
-                if type(key) is not str:reject(key_event,path,'non_string_key','配置对象的键必须为字符串；数字键请加引号')
+                if type(key) is not str:reject(key_event,path,'non_string_key','Keys in a config object must be strings; put quotes around number keys')
                 child_path=(*path,key)
-                if key in result:reject(key_event,child_path,'duplicate_key',f'重复键：{key}')
+                if key in result:reject(key_event,child_path,'duplicate_key',f'Duplicate key: {key}')
                 result[key]=value(next(events),child_path,depth+1)
-        reject(event,path,'invalid_yaml','配置值结构不完整')
+        reject(event,path,'invalid_yaml','Incomplete config value')
 
     try:
-        if not isinstance(next(events),StreamStartEvent):raise AssertionError('YAML解析器缺少流起点')
+        if not isinstance(next(events),StreamStartEvent):raise AssertionError('The YAML parser found no stream start')
         start=next(events)
         if isinstance(start,StreamEndEvent):return None,{():ConfigurationLocation(1,1)}
-        if not isinstance(start,DocumentStartEvent):reject(start,(),'invalid_yaml','需要一个YAML文档')
-        if start.version not in (None,(1,2)):reject(start,(),'yaml_version','只支持YAML 1.2')
-        if start.tags:reject(start,(),'yaml_tag','不支持标签指令')
+        if not isinstance(start,DocumentStartEvent):reject(start,(),'invalid_yaml','Needs one YAML document')
+        if start.version not in (None,(1,2)):reject(start,(),'yaml_version','Only YAML 1.2 is supported')
+        if start.tags:reject(start,(),'yaml_tag','Tag directives are not supported')
         data=value(next(events))
         end=next(events)
-        if not isinstance(end,DocumentEndEvent):reject(end,(),'invalid_yaml','文档结束位置不正确')
+        if not isinstance(end,DocumentEndEvent):reject(end,(),'invalid_yaml','Wrong document end')
         end=next(events)
-        if not isinstance(end,StreamEndEvent):reject(end,(),'multiple_documents','一个配置文件只能包含一个YAML文档')
+        if not isinstance(end,StreamEndEvent):reject(end,(),'multiple_documents','A config file can only hold one YAML document')
         return data,positions
     except YAMLError as error:
         mark=getattr(error,'problem_mark',None)
@@ -119,7 +119,7 @@ def parse_yaml(text, source):
         offset=getattr(error,'position',None)
         if place is None and type(offset) is int:
             place=ConfigurationLocation(text.count('\n',0,offset)+1,offset-text.rfind('\n',0,offset))
-        message=getattr(error,'problem',None) or getattr(error,'reason',None) or 'YAML语法无效'
+        message=getattr(error,'problem',None) or getattr(error,'reason',None) or 'Invalid YAML syntax'
         raise ConfigurationError(source,(),place,'invalid_yaml',message) from error
     finally:
         events.close()

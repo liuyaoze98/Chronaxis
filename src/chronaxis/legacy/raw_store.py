@@ -19,7 +19,7 @@ budget。全部槽先初始化，关闭失败可重试；原异常/KI不被清�
 from hashlib import sha256
 from pathlib import Path
 from ..core.validation import require_identifier
-from ..results.budget import ResourceBudget
+from ..results.budget import ResourceBudget, _close_file_handle
 from ..results.errors import ResultClosedError, ResultFormatError
 from ..results.spool import _cleanup_owner, _reserve_owned_ram, _release_owned_ram
 from ..timebase.conversion import require_int64_ns
@@ -43,12 +43,12 @@ class RawFrameStore:
         返回: building存储。异常: 类型/路径/预算/文件/取消原错；持续清理失败保最高owner。
         """
         if not isinstance(budget, ResourceBudget) or not isinstance(work_dir, (str, Path)):
-            raise TypeError('原始帧暂存需ResourceBudget及显式新目录')
+            raise TypeError('Raw frame storage needs a ResourceBudget and an explicit new folder')
         if type(max_row_bytes) is not int or not 1 <= max_row_bytes <= MAX_WIRE_BYTES:
-            raise ValueError('原始帧行上限需1到MAX_WIRE_BYTES的原生int')
+            raise ValueError('The raw frame row limit must be an int from 1 to MAX_WIRE_BYTES')
         require_identifier(source_name, 'raw_store.source_name')
         # 先装全部关闭责任，首次reserve更新后取消也不会留下未归属费用或FD。
-        if type(integrity) is not bool: raise TypeError('integrity需要bool')
+        if type(integrity) is not bool: raise TypeError('integrity must be bool')
         self.integrity=integrity
         self.budget = self._budget = budget
         self.source_name, self.max_row_bytes = source_name, max_row_bytes
@@ -91,9 +91,9 @@ class RawFrameStore:
         参数: state为所需building/sealed。返回: None。异常: ResultClosedError/RuntimeError。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('原始帧暂存已关闭或正在清理')
+            raise ResultClosedError('Raw frame storage is closed or being cleaned up')
         if self.state != state:
-            raise RuntimeError('原始帧暂存状态不允许此操作: ' + self.state)
+            raise RuntimeError('Raw frame storage cannot do this in state: ' + self.state)
 
     def _fail(self, exc):
         """保原根因、安装最高恢复owner，再有限尝试真实资源关闭。
@@ -102,7 +102,7 @@ class RawFrameStore:
         """
         self.state = 'cancelled' if isinstance(exc, (KeyboardInterrupt, SystemExit)) else 'failed'
         exc.raw_frame_store_cleanup_owner = self
-        _cleanup_owner(self, exc, 'raw_frame_store_cleanup_owner', '原始帧暂存')
+        _cleanup_owner(self, exc, 'raw_frame_store_cleanup_owner', 'raw frame storage')
 
     def _reserve_spool(self, amount):
         """写入前逐笔预留累计磁盘，成功后取消也记录本笔，不倒扣保留文件。
@@ -125,24 +125,24 @@ class RawFrameStore:
         self._require('building')
         try:
             if type(record) is not LegacyDecodedFrame:
-                raise TypeError('原始帧暂存仅接受LegacyDecodedFrame')
+                raise TypeError('Raw frame storage only accepts LegacyDecodedFrame')
             mapped = require_int64_ns(time_ns, 'raw_store.time_ns')
             if record.sequence != self.count or self._last_time_ns is not None and mapped < self._last_time_ns:
-                raise ValueError('原始帧sequence必须从0连续且时间不能回退')
+                raise ValueError('Raw frame sequence must count up from 0 without gaps, and time cannot go backwards')
             # 编码前付完整wire工作空间；小max_row_bytes也不能漏算超长channel的拒绝路径。
             _reserve_owned_ram(self, 65536 + 64 * MAX_WIRE_BYTES, '_append_cost')
             body = encode_packet({'sequence': record.sequence, 'time_ns': mapped,
                                   'frame': frame_to_dict(record.frame)})
             self._pending_payload = body + b'\n'
             if len(self._pending_payload) > self.max_row_bytes:
-                raise ValueError('原始帧编码行超过max_row_bytes')
+                raise ValueError('An encoded raw frame row is longer than max_row_bytes')
             self._reserve_spool(len(self._pending_payload))
             # 真实unbuffered写可能只完成前缀；只要未完整成功，文件保留且流永久poison。
             offset = 0
             while offset < len(self._pending_payload):
                 written = self._writer.write(self._pending_payload[offset:])
                 if type(written) is not int or written <= 0:
-                    raise OSError('原始帧写入未推进')
+                    raise OSError('Writing raw frames made no progress')
                 offset += written
             if self._digest is not None:
                 self._digest.update(self._pending_payload)
@@ -221,14 +221,14 @@ class RawFrameStore:
                 if first_error is None:
                     first_error = exc
                 else:
-                    first_error.add_note('原始帧其他reader关闭附加失败: ' + type(exc).__name__)
+                    first_error.add_note('Closing another raw frame reader also failed: ' + type(exc).__name__)
         try:
             self._close_writer()
         except BaseException as exc:
             if first_error is None:
                 first_error = exc
             else:
-                first_error.add_note('原始帧writer关闭附加失败: ' + type(exc).__name__)
+                first_error.add_note('Closing the raw frame writer also failed: ' + type(exc).__name__)
         # 活stream数量的元数据和此关闭快照由每个reader费用覆盖，不与原行总数挂钩。
         if self._writer is None and self._pending_reader is None and not self._readers:
             self._pending_payload = None
@@ -239,7 +239,7 @@ class RawFrameStore:
                     if first_error is None:
                         first_error = exc
                     else:
-                        first_error.add_note('原始帧费用抵销附加失败: ' + type(exc).__name__)
+                        first_error.add_note('Releasing the raw frame budget also failed: ' + type(exc).__name__)
             if self._held_cost == 0:
                 self._closed = True
         if first_error is not None:
@@ -287,20 +287,20 @@ class _RawFrameReader:
             raise StopIteration
         self.owner._require('sealed')
         if self._closing:
-            raise ResultClosedError('原始帧reader正在清理')
+            raise ResultClosedError('The raw frame reader is being cleaned up')
         try:
             payload = self.handle.readline(self.owner.max_row_bytes + 1)
             if payload:
                 if len(payload) > self.owner.max_row_bytes or not payload.endswith(b'\n'):
-                    raise ResultFormatError('原始帧行超限或缺少完整换行')
+                    raise ResultFormatError('A raw frame row is too long or has no line break')
                 if self._count >= self.owner.count:
-                    raise ResultFormatError('原始帧封口后出现额外后缀')
+                    raise ResultFormatError('Raw frames have extra content after sealing')
                 packet = decode_packet(payload[:-1])
                 if set(packet) != {'sequence', 'time_ns', 'frame'}:
-                    raise ResultFormatError('原始帧暂存字段不完整或多余')
+                    raise ResultFormatError('Raw frame storage fields are incomplete or extra')
                 record = StoredRawFrame(packet['sequence'], packet['time_ns'], frame_from_dict(packet['frame']))
                 if record.sequence != self._count or self._last_time_ns is not None and record.time_ns < self._last_time_ns:
-                    raise ResultFormatError('原始帧原序或纳秒时间被破坏')
+                    raise ResultFormatError('Raw frame order or nanosecond times are damaged')
                 if self._digest is not None:
                     self._digest.update(payload)
                 self._count += 1
@@ -308,7 +308,7 @@ class _RawFrameReader:
                 return record
             # 仅实际文件EOF比较完整hash/count；最后一条已交付仍不能提前证明完整。
             if self._count != self.owner.count or self._digest is not None and self._digest.hexdigest() != self.owner.sha256:
-                raise ResultFormatError('原始帧EOF条数或SHA不匹配')
+                raise ResultFormatError('The raw frame count or SHA does not match at the end of the file')
             self.close()
         except BaseException as exc:
             self.owner._fail(exc)
@@ -327,7 +327,7 @@ class _RawFrameReader:
         self._closing = True
         try:
             if self.handle is not None and not self.handle.closed:
-                self.handle.close()
+                _close_file_handle(self.handle)
             _release_owned_ram(self, self._fixed_cost, '_fixed_cost')
             if self.owner._readers is not None:
                 self.owner._readers.discard(self)

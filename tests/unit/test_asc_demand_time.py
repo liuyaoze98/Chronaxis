@@ -39,7 +39,7 @@ class ASCDemandTimeTests(unittest.TestCase):
                 (self.asc('1 1 100 Rx d 2 01 00\n0.999999 1 100 Rx d 2 03 00\n'),),
                 (self.asc('1 1 100 Rx d 2 01 00\n'),self.asc('0.999999 1 100 Rx d 2 03 00\n'))):
             with self.subTest(files=len(files)):
-                with self.assertRaisesRegex(CANTextError,'回退'):
+                with self.assertRaisesRegex(CANTextError,'backwards'):
                     with self.reader(files,time_frame_ids=(256,)) as read:
                         list(read)
                 self.assertEqual(self.budget.ram_bytes,0)
@@ -50,7 +50,7 @@ class ASCDemandTimeTests(unittest.TestCase):
                 self.asc('0.0000000011 1 100 Rx d 2 03 00\n'))
         for options in ({},{'time_frame_ids':(256,)}):
             with self.subTest(scope=options):
-                with self.assertRaisesRegex(CANTextError,'回退') as caught:
+                with self.assertRaisesRegex(CANTextError,'backwards') as caught:
                     with self.reader(inputs,**options) as read:
                         list(read)
                 self.assertEqual(caught.exception.path,inputs[-1].path)
@@ -67,7 +67,7 @@ class ASCDemandTimeTests(unittest.TestCase):
                         with self.reader((first,second),**options) as read:
                             self.assertEqual([row.raw.time_ns for row in read],[1000000001]*2)
                     else:
-                        with self.assertRaisesRegex(CANTextError,'回退'):
+                        with self.assertRaisesRegex(CANTextError,'backwards'):
                             with self.reader((first,second),**options) as read:
                                 list(read)
                     self.assertEqual(self.budget.ram_bytes,0)
@@ -76,7 +76,7 @@ class ASCDemandTimeTests(unittest.TestCase):
                 self.asc('date Thu Jan 02 00:00:00.000 2025\n'
                          '0.0000000011 1 100 Rx d 2 03 00\n',time_reference='epoch',timezone_offset_minutes=0))
         for options in ({},{'time_frame_ids':(256,)}):
-            with self.assertRaisesRegex(CANTextError,'回退'):
+            with self.assertRaisesRegex(CANTextError,'backwards'):
                 with self.reader(inputs,**options) as read:
                     list(read)
             self.assertEqual(self.budget.ram_bytes,0)
@@ -89,7 +89,7 @@ class ASCDemandTimeTests(unittest.TestCase):
             second=self.asc('0.0000000011 1 100 Rx d 2 03 00\n')
             with self.reader((first,second),time_frame_ids=(256,)) as read:
                 self.assertEqual([row.raw.time_ns for row in read],[1,1])
-            with self.assertRaisesRegex(CANTextError,'回退'):
+            with self.assertRaisesRegex(CANTextError,'backwards'):
                 with self.reader((first,second)) as read:
                     list(read)
             self.assertEqual(self.budget.ram_bytes,0)
@@ -121,7 +121,7 @@ class ASCDemandTimeTests(unittest.TestCase):
             with localcontext() as context:
                 context.prec=2
                 if time=='1.24':
-                    with self.assertRaisesRegex(CANTextError,'回退'):
+                    with self.assertRaisesRegex(CANTextError,'backwards'):
                         with self.reader((first,second)) as read:
                             list(read)
                 else:
@@ -144,7 +144,7 @@ class ASCDemandTimeTests(unittest.TestCase):
     def test_full_default_still_checks_unrelated_rollback(self):
         """参数: 无。返回: None。异常: 断言失败；低层未选择时沿用完整顺序检查。"""
         parser=self.asc('1 1 100 Rx d 2 01 00\n0.999999 2 777 Tx d 0\n')
-        with self.assertRaisesRegex(CANTextError,'回退'):
+        with self.assertRaisesRegex(CANTextError,'backwards'):
             with self.reader((parser,)) as read:
                 list(read)
         self.assertEqual(self.budget.ram_bytes,0)
@@ -165,7 +165,7 @@ class ASCDemandTimeTests(unittest.TestCase):
     def test_selected_subnanosecond_rollback_and_cancellation(self):
         """参数: 无。返回: None。异常: 断言失败；按需不放宽精度或取消清理。"""
         parser=self.asc('0.0000000012 1 100 Rx d 2 01 00\n0.0000000011 1 100 Rx d 2 03 00\n')
-        with self.assertRaisesRegex(CANTextError,'回退'):
+        with self.assertRaisesRegex(CANTextError,'backwards'):
             with self.reader((parser,),time_frame_ids=(256,)) as read:
                 list(read)
         class Cancel(Exception):
@@ -192,7 +192,7 @@ class ASCDemandTimeTests(unittest.TestCase):
             'calculations':[{'name':'area','operation':'integral','expr':'voltage','unit':'V*s'}]}
         if full: result['sources'][0]['reader']={'input_check':'full'}
         if frames:
-            result['outputs']={'can_frames':{'source':'bus','format':'asc'}}
+            result['outputs']={'can_frames':{'source':'bus','format':'asc', 'name': 'frames'}}
             result['metadata']={'device_label':'home'}
         return result
 
@@ -209,5 +209,5 @@ class ASCDemandTimeTests(unittest.TestCase):
         for options in ({'full':True},{'frames':True}):
             with self.subTest(options=options):
                 plan=AnalysisPlan.from_dict(self.config(parser,**options))
-                with self.assertRaisesRegex(AnalysisError,'回退'):
+                with self.assertRaisesRegex(AnalysisError,'backwards'):
                     with AnalysisRunner().run(plan): pass

@@ -14,6 +14,7 @@ from fractions import Fraction
 from math import isfinite
 
 from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..legacy.decode_policy import stated_payload_length
 from ..legacy.records import normalize_frame_id
 
 
@@ -43,12 +44,12 @@ class FrameRebuildRule:
                 or self.is_extended is not None and type(self.is_extended) is not bool
                 or self.is_fd is not None and type(self.is_fd) is not bool
                 or self.same_time_policy not in ('error','last_by_sequence')):
-            raise ValueError('报文重建身份或同刻策略非法')
+            raise ValueError('Invalid frame rebuild identity or same-time policy')
         for names in (self.continuous,self.protected):
             if type(names) is not tuple or len(names)>4096 or any(type(n) is not str or not n for n in names) or len(set(names))!=len(names):
-                raise ValueError('报文重建字段需要唯一非空名称tuple')
+                raise ValueError('Frame rebuild fields must be a tuple of unique non-empty names')
         if not self.continuous or set(self.continuous)&set(self.protected):
-            raise ValueError('必须选择连续量，且不能插值保护的计数或校验字段')
+            raise ValueError('Choose continuous signals; protected counter or checksum fields cannot be interpolated')
 
     def matches(self,frame):
         """按实际帧身份匹配。参数: frame原帧。返回: bool。异常: 原模型访问错。
@@ -65,7 +66,7 @@ class DBCFramePatch:
         """核DBC身份与连续字段并预约格式空间。参数: rule/message/budget。返回: patcher。异常: 不匹配或预算错。
         """
         if type(rule) is not FrameRebuildRule:
-            raise TypeError('需要FrameRebuildRule')
+            raise TypeError('needs a FrameRebuildRule')
         self.rule=rule; self.message=message; self._budget=budget
         self._held_cost=self._fixed_cost=0; self._closed=False
         self.signals={}; self.formats=None; self.active=(); self.mask=0
@@ -77,26 +78,26 @@ class DBCFramePatch:
                     or rule.is_extended is not None and message.is_extended_frame!=rule.is_extended
                     or rule.is_fd is True and not message.is_fd
                     or not 0<message.length<=64 or message.is_container):
-                raise ValueError('重建规则与DBC报文身份/载荷不符或为容器报文')
+                raise ValueError('The rebuild rule does not match the DBC message ID or payload, or the message is a container message')
             self.signals={signal.name:signal for signal in message.signals}
             for name in (*rule.continuous,*rule.protected):
                 if name not in self.signals:
-                    raise ValueError('DBC缺少重建声明字段: '+name)
+                    raise ValueError('The DBC is missing rebuild fields: '+name)
             for name in rule.continuous:
                 signal=self.signals[name]
                 if signal.is_multiplexer or not signal.scale or signal.length==1 or signal.choices and signal.is_float:
-                    raise ValueError('复用选择器、枚举/布尔或零倍率不能当连续量: '+name)
+                    raise ValueError('A multiplexer selector, an enum or bool signal, or a signal with scale 0 cannot be used as a continuous signal: '+name)
                 if signal.choices:
                     # 取值表只给数值加说明（无效码、数字范围）时仍是数值信号；有状态名的是枚举，不能插值。
                     from ..planning.dbc_defaults import numeric_table_facts
                     states,codes,values=numeric_table_facts(signal)
                     if states:
-                        raise ValueError('复用选择器、枚举/布尔或零倍率不能当连续量: '+name+'（取值表里有状态名：'
-                            +'、'.join(states[:5])+('等' if len(states)>5 else '')+'；取值表只含无效码与数字范围说明的数值信号可以）')
+                        raise ValueError('A multiplexer selector, an enum or bool signal, or a signal with scale 0 cannot be used as a continuous signal: '+name+' (its value table has state names: '
+                            +', '.join(states[:5])+(' and more' if len(states)>5 else '')+'; a numeric signal whose value table only has invalid codes and range notes is fine)')
                     if codes:
                         self._invalid_codes[name]=tuple(codes); self._invalid_values[name]=tuple(values)
         except BaseException as error:
-            _cleanup_owner(self,error,'frame_patch_cleanup_owner','DBC位域重建构造')
+            _cleanup_owner(self,error,'frame_patch_cleanup_owner','DBC bit field rebuild setup')
             raise
 
     def accept_frame(self,frame):
@@ -107,11 +108,11 @@ class DBCFramePatch:
         """
         if (not self.rule.matches(frame) or frame.is_extended_id!=self.message.is_extended_frame
                 or frame.is_fd and not self.message.is_fd):
-            raise ValueError('重建实际帧与已选DBC类型不符')
+            raise ValueError('The rebuilt frame does not match the chosen DBC frame type')
         identity=(frame.is_extended_id,frame.is_fd)
         if self._identity is not None and self._identity!=identity:
             flag='is_extended' if self._identity[0]!=identity[0] else 'is_fd'
-            raise ValueError('重建规则匹配多种实际帧类型，请补充'+flag)
+            raise ValueError('The rebuild rule matches several frame types; add more detail'+flag)
         self._identity=identity
 
     def invalid(self,name: str,value: 'int | float') -> bool:
@@ -131,7 +132,7 @@ class DBCFramePatch:
         selectors=dict(layout)
         if len(selectors)!=len(layout) or any(name not in self.signals or not self.signals[name].is_multiplexer
                 or type(value) is not int for name,value in layout):
-            raise ValueError('报文复用布局不合法')
+            raise ValueError('Invalid message multiplexing layout')
         selected=[]
         for name in self.rule.continuous:
             signal=self.signals[name]; visited=set(); applicable=True
@@ -139,7 +140,7 @@ class DBCFramePatch:
             while signal.multiplexer_signal is not None:
                 parent=signal.multiplexer_signal
                 if parent in visited or parent not in self.signals:
-                    raise ValueError('DBC复用父链非法')
+                    raise ValueError('Invalid DBC multiplexer parent chain')
                 visited.add(parent)
                 if parent not in selectors or selectors[parent] not in signal.multiplexer_ids:
                     applicable=False; break
@@ -156,14 +157,15 @@ class DBCFramePatch:
         返回: (新帧, 每字段目标/码值/实际值/误差tuple)。异常: 缺值、范围/格式/编码错误；
             InvalidCodeResult为某个连续量量化后的码落在取值表标为无效的码上。
         """
-        if self._closed or not self.rule.matches(base) or base.dlc!=self.message.length or len(base.data)!=self.message.length:
-            raise ValueError('重建基础帧已关闭、身份或长度不符')
+        # DLC按所表示的字节数比较：经典帧DLC 9–15表示8字节（BUG-ASC-003）。
+        if self._closed or not self.rule.matches(base) or stated_payload_length(base)!=self.message.length or len(base.data)!=self.message.length:
+            raise ValueError('The base frame for the rebuild is closed, or its ID or length does not match')
         self.accept_frame(base)
         selected=self.selected(layout)
         if not selected or set(values)!=set(selected):
-            raise ValueError('当前复用布局缺少必须的连续值')
+            raise ValueError('The current multiplexing layout is missing a required continuous value')
         if exact_values is not None and (set(exact_values)!=set(selected) or any(type(v) is not Fraction for v in exact_values.values())):
-            raise ValueError('精确量化目标需要同组Fraction字段')
+            raise ValueError('An exact quantization target needs Fraction fields in the same group')
         from cantools.database.utils import create_encode_decode_formats,encode_data,decode_data
         if selected!=self.active:
             # 编解码格式来自现有库；仅所选信号的非padding位允许改变。
@@ -174,12 +176,12 @@ class DBCFramePatch:
         for name in selected:
             signal=self.signals[name]; value=values[name]
             if type(value) not in (int,float) or not isfinite(value):
-                raise ValueError('重建物理值必须有限: '+name)
+                raise ValueError('A rebuilt physical value must be finite: '+name)
             physical=Fraction(str(value)) if exact_values is None else exact_values[name]
             scale=Fraction(str(signal.scale)); offset=Fraction(str(signal.offset))
             if ((signal.minimum is not None and physical<Fraction(str(signal.minimum)))
                     or (signal.maximum is not None and physical>Fraction(str(signal.maximum)))):
-                raise ValueError('重建目标物理值越界: '+name)
+                raise ValueError('A rebuilt target physical value is out of range: '+name)
             code=(physical-offset)/scale
             if signal.is_float:
                 raw[name]=float(code)
@@ -189,9 +191,9 @@ class DBCFramePatch:
                 low=-(1<<(signal.length-1)) if signal.is_signed else 0
                 high=(1<<(signal.length-int(signal.is_signed)))-1
                 if not low<=integer<=high:
-                    raise ValueError('重建码值超出位宽: '+name)
+                    raise ValueError('A rebuilt raw value does not fit the bit width: '+name)
                 if any(first<=integer<=last for first,last in self._invalid_codes.get(name,())):
-                    raise InvalidCodeResult('重建码值落在DBC标为无效的码上: '+name)
+                    raise InvalidCodeResult('A rebuilt raw value is a code the DBC marks as invalid: '+name)
                 raw[name]=integer
         fields=[self.signals[n] for n in selected]
         encoded=encode_data(raw,fields,self.formats,scaling=False)
@@ -202,7 +204,7 @@ class DBCFramePatch:
             signal=self.signals[name]; actual=decoded[name]
             if (not isfinite(actual) or signal.minimum is not None and actual<signal.minimum
                     or signal.maximum is not None and actual>signal.maximum):
-                raise ValueError('重建量化后物理值越界: '+name)
+                raise ValueError('A physical value after quantization is out of range: '+name)
             if trace:
                 target=Fraction(str(values[name])) if exact_values is None else exact_values[name]
                 facts.append((name,float(target),raw[name],actual,float(Fraction(str(actual))-target)))

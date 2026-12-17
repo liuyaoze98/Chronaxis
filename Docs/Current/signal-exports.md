@@ -86,4 +86,4 @@ outputs:                     # 选择额外导出的数据及格式；默认结�
 
 CAN导出使用每条报文自己的DBC周期，因此period只写mode=dbc，不填driver：Power按1秒、Voltage按0.5秒生成。两类输出分别配置，选择信号网格驱动不会改变CAN各报文周期。观测范围为[0,2)，范围末端及缺右侧有效样本时的处理沿各导出规则；应同时查看导出数据和manifest中的生成/跳过计数。
 
-本例[信号CSV](examples/dbc-grid/results/resampled.csv)在0、1秒分别输出power=10/20W、voltage=20/30V，共4行。[重建ASC](examples/dbc-grid/results/frames.asc)共5帧：Power在0、1秒，Voltage在0、0.5、1秒（20、25、30V）。Voltage的1.5秒网格点需要右侧2秒样本，但2秒是请求范围的排除端点，不能从范围外借该样本，因此跳过1点。两类输出行数不同是各自网格规则的结果。
+本例[信号CSV](examples/dbc-grid/results/resampled.csv)在0、1秒分别输出power=10/20W、voltage=20/30V，共4行。[重建ASC](examples/dbc-grid/results/grid.asc)共5帧：Power在0、1秒，Voltage在0、0.5、1秒（20、25、30V）。Voltage的1.5秒网格点需要右侧2秒样本，但2秒是请求范围的排除端点，不能从范围外借该样本，因此跳过1点。两类输出行数不同是各自网格规则的结果。

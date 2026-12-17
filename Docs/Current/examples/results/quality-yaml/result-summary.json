@@ -18,8 +18,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "power_quality",
       "entity_id": "power_quality",
@@ -27,13 +27,13 @@
     }
   },
   "result_messages": [
-    "计算结果：1项部分有效，最低有效覆盖50.00%；状态规则不变，覆盖率指有效且条件已知的时长占统计范围的比例"
+    "Calculations: 1 partial, lowest valid coverage 50.00%; status rules are unchanged. Coverage is the share of the range where data are valid and the condition is known"
   ],
   "files": [
     {
-      "path": "会话结果.csv",
-      "bytes": 157,
-      "sha256": "bb2ad25a600474ead4c658ae0a31bcc181872bdd6f746cb88e318f0dd501ddd9",
+      "path": "session_results.csv",
+      "bytes": 130,
+      "sha256": "66881997522bbec79fe284c598979ac905ab8ae8d8e6a4507af88e1829ada565",
       "rows": 1
     }
   ]

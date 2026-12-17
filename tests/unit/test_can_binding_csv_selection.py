@@ -76,7 +76,7 @@ class CANBindingCSVSelectionTests(unittest.TestCase):
         reader=CANTextDecodeRead(CANTextSpec('bus',(source,),self.dbc,0,self.timebase),self.budget,
             (self.signal,),selected_ids=(256,),trace=False,retain_source_time=False)
         try:
-            with self.assertRaisesRegex(CANTextError,'日内时间'):tuple(reader)
+            with self.assertRaisesRegex(CANTextError,'time of day'):tuple(reader)
         finally:reader.close()
         self.assertEqual(self.budget.ram_bytes,0)
 
@@ -85,7 +85,7 @@ class CANBindingCSVSelectionTests(unittest.TestCase):
         reader=CANTextDecodeRead(CANTextSpec('bus',(self.source('0,200,01,1\n'),),self.dbc,0,self.timebase),
             self.budget,(self.signal,),trace=False,retain_source_time=False)
         try:
-            with self.assertRaisesRegex(CANTextError,'帧型'):
+            with self.assertRaisesRegex(CANTextError,'frame type'):
                 tuple(reader)
         finally:reader.close()
         self.assertEqual(self.budget.ram_bytes,0)

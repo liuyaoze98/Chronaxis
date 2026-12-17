@@ -65,7 +65,7 @@ class AuditRegressionTests(unittest.TestCase):
     def test_observation_rejects_the_reported_unreachable_counterexample(self):
         """首末点不匹配观测域不能进入积分。参数: 无。返回: None。异常: 断言失败。"""
         value = ScalarValue(1.0, D.FLOAT64)
-        with self.assertRaisesRegex(ValueError, '首末'):
+        with self.assertRaisesRegex(ValueError, 'from start to end'):
             CalculationSeries(Interval(2, 8), (0, 10), (value, value), (True, True), 'W')
 
     def test_maximum_timestamp_remains_excluded_from_half_open_samples(self):
@@ -97,5 +97,5 @@ class AuditRegressionTests(unittest.TestCase):
         config['outputs']['can_frames']['resampling']['period'] = {'mode': 'actual'}
         with self.assertRaises(ValueError) as caught:
             AnalysisPlan.from_dict(config, base_dir=path.parent)
-        self.assertIn('period.mode必须为dbc', str(caught.exception))
+        self.assertIn('period.mode must be dbc', str(caught.exception))
         self.assertNotIn('schema2', str(caught.exception))

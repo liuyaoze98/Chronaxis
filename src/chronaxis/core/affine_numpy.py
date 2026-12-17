@@ -52,7 +52,7 @@ def affine_numpy(value: NumericArray, scale: int | float, offset: int | float,
     """
     # 结构与静态目标类型错误不能悄悄当成数据缺失。
     if not isinstance(value, NumericArray):
-        raise TypeError('仿射数组转换需要NumericArray')
+        raise TypeError('Array affine conversion needs a NumericArray')
     _validate_affine(value.dtype, dtype, scale, offset)
     # 整数复用已验数组算法，先求完整仿射的合法输入区间，再执行安全乘加。
     if dtype in INTEGER_BOUNDS:

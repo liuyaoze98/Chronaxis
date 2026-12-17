@@ -35,9 +35,9 @@ def _indices(value: tuple[int, ...], size: int, field: str, *, bounded: bool = T
     """
     # bool是int子类，必须按精确类型检查，防止非法元数据混入。
     if type(value) is not tuple or len(value) != size or any(type(item) is not int for item in value):
-        raise TypeError(f"{field}必须为{size}个整数构成的tuple")
+        raise TypeError(f"{field} must be a tuple of {size} integers")
     if bounded and any(abs(item) > _MAX_EXPONENT for item in value):
-        raise ValueError(f"{field}组合指数必须在-32到32之间")
+        raise ValueError(f"{field} exponents must be from -32 to 32")
 
 
 def _dimensions(kind: tuple[int, ...]) -> tuple[int, ...]:
@@ -71,12 +71,12 @@ class Scale:
         """
         # 不把传入浮点近似自动伪装成精确的单位常数。
         if type(self.factor) is not Fraction or type(self.pi_power) is not int:
-            raise TypeError("Scale需要Fraction倍率和整数π指数")
+            raise TypeError("Scale needs a Fraction factor and an integer π exponent")
         if self.factor <= 0 or abs(self.pi_power) > _MAX_EXPONENT:
-            raise ValueError("单位倍率必须为正，π指数必须在-32到32之间")
+            raise ValueError("The unit factor must be positive and the π exponent from -32 to 32")
         # 无量纲幂不增加kind指数，必须单独限制精确有理数的存储规模。
         if self.factor.numerator.bit_length() > _MAX_FACTOR_BITS or self.factor.denominator.bit_length() > _MAX_FACTOR_BITS:
-            raise ValueError("单位倍率的分子或分母超过4096位限制")
+            raise ValueError("The numerator or denominator of the unit factor has more than 4096 digits")
 
     def to_float(self) -> float:
         """在数值执行边界取得有限float倍率。
@@ -89,9 +89,9 @@ class Scale:
         try:
             value = float(self.factor * Fraction.from_float(pi) ** self.pi_power)
         except OverflowError as error:
-            raise ValueError("单位倍率不能表示为有限float64") from error
+            raise ValueError("The unit factor cannot be a finite float64") from error
         if not isfinite(value) or value <= 0:
-            raise ValueError("单位倍率不能表示为正有限float64")
+            raise ValueError("The unit factor cannot be a positive finite float64")
         return value
 
     def multiply(self, other: "Scale") -> "Scale":
@@ -103,7 +103,7 @@ class Scale:
         """
         # 先核实对象，避免通过任意属性调用构造未知倍率。
         if not isinstance(other, Scale):
-            raise TypeError("倍率乘法需要Scale")
+            raise TypeError("Factor multiplication needs a Scale")
         return Scale(self.factor * other.factor, self.pi_power + other.pi_power)
 
     def divide(self, other: "Scale") -> "Scale":
@@ -115,7 +115,7 @@ class Scale:
         """
         # 单位倍率已保证非零，因此此处不会产生正常除零分支。
         if not isinstance(other, Scale):
-            raise TypeError("倍率除法需要Scale")
+            raise TypeError("Factor division needs a Scale")
         return Scale(self.factor / other.factor, self.pi_power - other.pi_power)
 
     def power(self, exponent: int) -> "Scale":
@@ -127,9 +127,9 @@ class Scale:
         """
         # 文本幂和内部平方共用同一明确边界。
         if type(exponent) is not int:
-            raise TypeError("单位幂必须为整数")
+            raise TypeError("A unit power must be an integer")
         if abs(exponent) > _MAX_EXPONENT:
-            raise ValueError("单位幂必须在-32到32之间")
+            raise ValueError("A unit power must be from -32 to 32")
         return Scale(self.factor ** exponent, self.pi_power * exponent)
 
     def square_root(self) -> "Scale":
@@ -143,7 +143,7 @@ class Scale:
         numerator = isqrt(self.factor.numerator)
         denominator = isqrt(self.factor.denominator)
         if numerator * numerator != self.factor.numerator or denominator * denominator != self.factor.denominator or self.pi_power % 2:
-            raise ValueError("单位倍率不能在有理数和整数π幂范围内精确开方")
+            raise ValueError("The unit factor has no exact square root among rational numbers and integer powers of π")
         return Scale(Fraction(numerator, denominator), self.pi_power // 2)
 
 
@@ -172,16 +172,16 @@ class Unit:
         """
         # 模型不承接任意对象转换；语法限制由文本入口负责。
         if type(self.symbol) is not str or not self.symbol.strip() or not isinstance(self.scale, Scale) or type(self.offset) is not Fraction:
-            raise TypeError("Unit需要非空文本、Scale及Fraction偏移")
+            raise TypeError("Unit needs non-empty text, a Scale and a Fraction offset")
         _indices(self.kind, 8, "kind")
         # 物理指数由有界kind唯一推导，不再单设同样上限误拒V^32等合法单位。
         _indices(self.dimensions, 5, "dimensions", bounded=False)
         if self.dimensions != _dimensions(self.kind):
-            raise ValueError("物理量纲与量种指数不一致")
+            raise ValueError("The physical dimension does not match the quantity exponents")
         if self.temperature_role != _temperature_role(self.kind):
-            raise ValueError("温度角色与量种指数不一致")
+            raise ValueError("The temperature role does not match the quantity exponents")
         if self.offset and (self.temperature_role != "absolute" or self.scale.pi_power):
-            raise ValueError("偏移仅用于无π倍率的绝对温度")
+            raise ValueError("An offset is only for absolute temperatures without a π factor")
 
 
 def _temperature_role(kind: tuple[int, ...]) -> str | None:
@@ -220,7 +220,7 @@ def _require_unit(value: Unit) -> None:
     """
     # 未知单位必须由上层保留unverified，不能当成无量纲计算。
     if not isinstance(value, Unit):
-        raise TypeError("单位运算需要已解析的Unit")
+        raise TypeError("Unit arithmetic needs parsed Unit values")
 
 
 def _require_multiplicative(value: Unit) -> None:
@@ -233,7 +233,7 @@ def _require_multiplicative(value: Unit) -> None:
     # 在自动规范化之前检查，不能把摄氏度偷偷转换成K绕过限制。
     _require_unit(value)
     if value.offset:
-        raise ValueError("带偏移的温度不能直接乘除或求幂，请先显式转换到K")
+        raise ValueError("A temperature with an offset cannot be multiplied, divided or raised to a power; convert it to K first")
 
 
 def multiply(left: Unit, right: Unit) -> Unit:
@@ -301,7 +301,7 @@ def square_root(unit: Unit) -> Unit:
     # 只检查物理维度会把rad误认为普通比例，必须逐个检查量种基。
     _require_multiplicative(unit)
     if any(value % 2 for value in unit.kind):
-        raise ValueError("开方要求所有量种指数为偶数")
+        raise ValueError("A square root needs all quantity exponents to be even")
     kind = tuple(value // 2 for value in unit.kind)
     scale = unit.scale.square_root()
     # 返回规范基名或与其尺度等价的原子名，避免构造不允许的sqrt文本。
@@ -325,10 +325,10 @@ def conversion(source: Unit, target: Unit) -> tuple[Scale, Fraction]:
     _require_unit(source)
     _require_unit(target)
     if source.kind != target.kind or source.temperature_role != target.temperature_role:
-        raise ValueError(f"单位量种不兼容：{source.symbol}→{target.symbol}")
+        raise ValueError(f"Units of incompatible quantities: {source.symbol}→{target.symbol}")
     difference = source.offset - target.offset
     if difference and target.scale.pi_power:
-        raise ValueError("带π的目标倍率不能承接温度偏移")
+        raise ValueError("A target factor with π cannot take a temperature offset")
     return source.scale.divide(target.scale), difference / target.scale.factor
 
 
@@ -496,7 +496,7 @@ class _Parser:
         normalized = text.replace("·", "*").replace("²", "^2").replace("³", "^3")
         self.tokens = tuple(re.findall(r"[*/^()]|[^\s*/^()]+", normalized))
         if len(self.tokens) > 64:
-            raise ValueError("单位文本不能超过64个词元")
+            raise ValueError("Unit text cannot have more than 64 tokens")
         self.position = 0
 
     def peek(self) -> str | None:
@@ -522,25 +522,25 @@ class _Parser:
             self.position += 1
             result = self.expression()
             if self.peek() != ")":
-                raise ValueError("单位表达式缺少右括号")
+                raise ValueError("The unit expression is missing a closing bracket")
             self.position += 1
         elif token is None or token in ("*", "/", "^", ")"):
-            raise ValueError("单位表达式缺少原子或括号内表达式")
+            raise ValueError("The unit expression is missing a unit or a bracketed expression")
         else:
             self.position += 1
             # 不把表达式运算或Python对象访问文本吞为一个未知原子。
             if any(character in token for character in "+-.[]{}=,:;!&|\\'\"<>"):
-                raise ValueError(f"单位原子含不允许的语法：{token}")
+                raise ValueError(f"The unit has syntax that is not allowed: {token}")
             result = ATOMIC_UNITS.get(UNIT_ALIASES.get(token, token))
         # 单项最多一个幂；连续幂必须写成明确括号结构。
         if self.peek() == "^":
             self.position += 1
             exponent_text = self.peek()
             if exponent_text is None or re.fullmatch(r"[+-]?[0-9]+", exponent_text) is None:
-                raise ValueError("单位幂必须为整数文本")
+                raise ValueError("A unit power must be integer text")
             exponent = int(exponent_text)
             if abs(exponent) > _MAX_EXPONENT:
-                raise ValueError("单位幂必须在-32到32之间")
+                raise ValueError("A unit power must be from -32 to 32")
             self.position += 1
             if result is not None:
                 result = _power(result, exponent)
@@ -579,9 +579,9 @@ def resolve_unit(text: str) -> Unit | None:
     """
     # 原始长度先限额，不能靠大量空白绕过入口限制。
     if type(text) is not str:
-        raise TypeError("单位必须为文本")
+        raise TypeError("A unit must be text")
     if len(text) > 256 or not text.strip():
-        raise ValueError("单位必须为非空且不超过256字符的文本")
+        raise ValueError("A unit must be non-empty text of at most 256 characters")
     # 无运算标记的自定义多词标签沿旧unknown政策保留；已知原子并列仍是坏语法。
     stripped = text.strip()
     if not any(character in stripped for character in "*/^()·²³"):
@@ -591,5 +591,5 @@ def resolve_unit(text: str) -> Unit | None:
     parser = _Parser(stripped)
     result = parser.expression()
     if parser.peek() is not None:
-        raise ValueError(f"单位表达式存在多余词元：{parser.peek()}")
+        raise ValueError(f"The unit expression has an extra token: {parser.peek()}")
     return result

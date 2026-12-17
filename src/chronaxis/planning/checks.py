@@ -60,19 +60,19 @@ class PlanValidationError(ValueError):
         if self._diagnostics is not None:
             text = '\n'.join(f'{index}. {item}' for index, item in enumerate(self._diagnostics, 1))
             if self.blocked_checks:
-                text += '\n暂未检查：' + '；'.join(item['path'] + '（' + item['reason'] + '）' for item in self.blocked_checks)
+                text += '\nNot checked yet: ' + '; '.join(item['path'] + ' (' + item['reason'] + ')' for item in self.blocked_checks)
             self.args = (text,)
             return
         place=self.source or ''
         if self.location is not None:
-            place+=f':{self.location.line}:{self.location.column}（第{self.location.line}行，第{self.location.column}列）'
+            place+=f':{self.location.line}:{self.location.column} (line {self.location.line}, column {self.location.column})'
         text=(place+' ' if place else '')+self.path+f' [{self.code}] '+self.message
         if self.object_name is not None:
-            text+='；对象：'+self.object_name
+            text+='; item: '+self.object_name
         if self.value_preview is not None:
-            text+='；当前值：'+self.value_preview
+            text+='; current value: '+self.value_preview
         if self.hint is not None:
-            text+='；修正：'+self.hint
+            text+='. Fix: '+self.hint
         self.args=(text,)
 
     def to_dict(self):
@@ -91,7 +91,7 @@ class PlanValidationError(ValueError):
     def from_diagnostics(cls, errors, blocked=()):
         """合并错误并保留原类型兼容。参数: 非空错误序列/阻断说明。返回: 异常。异常: 空序列ValueError。"""
         if not errors:
-            raise ValueError('诊断集合不能为空')
+            raise ValueError('The diagnostic list cannot be empty')
         if len(errors) == 1 and not blocked:
             return errors[0]
         first = errors[0]
@@ -108,12 +108,12 @@ def configuration_error(error):
     维持文件路径与具体语法代码，文本补实际字段和可靠行列；不读取或重解析配置。
     """
     from ..configuration import field_path_text
-    hints={'duplicate_key':'每个对象内的字段名只能声明一次；删除或重命名重复项',
-           'unsupported_yaml_feature':'使用普通映射、列表和标量；将公共值明确写入对应字段',
-           'nonfinite_number':'使用有限数值，不能用NaN或Infinity代表缺失数据',
-           'unsupported_format':'使用 .yaml、.yml 或 .json 文件',
-           'invalid_json':'检查引号、逗号和括号；JSON字符串和键必须用双引号',
-           'invalid_yaml':'检查缩进和冒号；缩进使用空格'}
+    hints={'duplicate_key':'each field name can appear only once in an object; delete or rename the duplicate',
+           'unsupported_yaml_feature':'use plain mappings, lists and scalars; write shared values into each field',
+           'nonfinite_number':'use finite numbers; NaN and Infinity cannot stand for missing data',
+           'unsupported_format':'use a .yaml, .yml or .json file',
+           'invalid_json':'check quotes, commas and brackets; JSON strings and keys need double quotes',
+           'invalid_yaml':'check indentation and colons; indent with spaces'}
     return PlanValidationError(field_path_text(error.field_path),error.message,error.code,
         source=error.source,location=error.location,hint=hints.get(error.code))
 
@@ -134,7 +134,7 @@ def object_at(value, path: str, required=(), optional=()) -> dict:
     # 不执行任意Mapping用户方法。
     if type(value) is not dict or any(type(key) is not str for key in value):
         # JSON对象键只能文本。
-        raise PlanValidationError(path, '必须为字符串键对象','invalid_type',hint='使用字段名: 值组成的对象')
+        raise PlanValidationError(path, 'must be an object with string keys','invalid_type',hint='write an object of name: value pairs')
     # 未知键不静默忽略工程参数。
     unknown = sorted(set(value) - set(required) - set(optional))
     # 缺项不能用None隐式补齐。
@@ -143,13 +143,13 @@ def object_at(value, path: str, required=(), optional=()) -> dict:
     if unknown:
         key=unknown[0]
         choices=get_close_matches(key,sorted(set(required)|set(optional)),n=1,cutoff=0.65)
-        hint=f'是否要写 {choices[0]}？请核对后修改字段名' if choices else '移除该字段；允许字段：'+', '.join((*required,*optional))
-        raise PlanValidationError(child_path(path,key),f'未知字段{unknown}；缺少字段{missing}',
+        hint=f'did you mean {choices[0]}? check and fix the field name' if choices else 'remove this field; allowed fields: '+', '.join((*required,*optional))
+        raise PlanValidationError(child_path(path,key),f'unknown fields {unknown}; missing fields {missing}',
             'unknown_field',hint=hint)
     if missing:
         key=missing[0]
-        raise PlanValidationError(child_path(path,key),f'缺少必填字段{missing}',
-            'missing_field',hint=f'在所属对象中补充 {key}，值应来自实际输入或分析要求')
+        raise PlanValidationError(child_path(path,key),f'missing required fields {missing}',
+            'missing_field',hint=f'add {key} to this object, with a value from the real input or the analysis needs')
     # 深复制由AnalysisPlan入口统一负责。
     return value
 
@@ -164,7 +164,7 @@ def array_at(value, path: str) -> list:
     # from_dict也遵守JSON结构，与load_analysis_plan一致。
     if type(value) is not list:
         # 不接受集合的非确定顺序。
-        raise PlanValidationError(path, '必须为数组','invalid_type',hint='使用列表，例如 []')
+        raise PlanValidationError(path, 'must be a list','invalid_type',hint='write a list, for example []')
     # 顺序在后续tuple中保留。
     return value
 
@@ -196,10 +196,30 @@ def choice_at(value, choices: tuple, path: str):
     # True不能因==1成为config_version合法输入。
     if not any(type(value) is type(item) and value == item for item in choices):
         # 清楚列出真实支持版本/kind。
-        raise PlanValidationError(path, f'必须为{choices}','invalid_choice',
-            hint='使用允许值之一，例如 '+value_preview(choices[0]))
+        raise PlanValidationError(path, f'must be one of {choices}','invalid_choice',
+            hint='use one of the allowed values, for example '+value_preview(choices[0]))
     # 不自动升级版本或猜别名。
     return value
+
+
+def file_merge_at(raw: dict, path: str) -> str:
+    """读来源的file_merge并换成读取声明里的内部值（VOLUME-JOIN-01）。
+
+    参数: raw (dict): 来源配置；path (str): 来源位置，报错时加“.file_merge”。
+    返回: str：没写为unset，strict_validation为concatenate，merge_by_time为time_order，move_to_follow原样。
+    异常: PlanValidationError为取值不是字符串或不认识（旧取值另提示新名字，英文）。
+    """
+    from ..sources.file_merge_auto import FILE_MERGE_CHOICES, spec_file_merge
+    if 'file_merge' not in raw:
+        return 'unset'
+    value = raw['file_merge']
+    try:
+        if type(value) is not str:
+            raise ValueError('file_merge must be strict_validation, merge_by_time or move_to_follow')
+        return spec_file_merge(value)
+    except ValueError as error:
+        raise PlanValidationError(path + '.file_merge', str(error), 'invalid_choice',
+                                  hint='use one of ' + ', '.join(FILE_MERGE_CHOICES)) from None
 
 
 def number_at(value, path: str, *, integer=False, minimum=None, maximum=None):
@@ -219,11 +239,11 @@ def number_at(value, path: str, *, integer=False, minimum=None, maximum=None):
     # bool不属于数值工程参数。
     if type(value) not in ((int,) if integer else (int, float)) or type(value) is float and not isfinite(value):
         # JSON非有限扩展不进入产品配置。
-        raise PlanValidationError(path, '必须为有限整数' if integer else '必须为有限数值','invalid_type')
+        raise PlanValidationError(path, 'must be a finite integer' if integer else 'must be a finite number','invalid_type')
     # 明确边界不执行隐式截断。
     if minimum is not None and value < minimum or maximum is not None and value > maximum:
         # 覆盖率与资源限额不能默默纠正。
-        raise PlanValidationError(path, f'数值必须位于[{minimum}, {maximum}]','out_of_range')
+        raise PlanValidationError(path, f'value must be in [{minimum}, {maximum}]','out_of_range')
     # 保留整数精度与原生类型。
     return value
 
@@ -247,11 +267,11 @@ def duration_at(value, path: str, *, positive=False) -> int:
     # 将精确转换异常关联配置位置。
     except (TypeError, ValueError, OverflowError) as error:
         # 不修改语义以允许错误参数。
-        raise PlanValidationError(path, str(error),'invalid_duration',hint='使用带单位的非负时长，例如 "1s" 或 "500ms"；按实际要求选择') from error
+        raise PlanValidationError(path, str(error),'invalid_duration',hint='write a non-negative duration with a unit, for example "1s" or "500ms"') from error
     # 0.1ns舍入0不能冒充正TTL。
     if positive and result <= 0:
         # TTL和抑制窗口必须有正时长。
-        raise PlanValidationError(path, '持续量化后必须大于0ns','invalid_duration',hint='设置正时长，例如 "1s"；按实际采样有效期选择')
+        raise PlanValidationError(path, 'must be more than 0ns after rounding','invalid_duration',hint='write a positive duration, for example "1s", based on how long a sample stays valid')
     # 全部后续时间计算保持整数。
     return result
 
@@ -282,7 +302,7 @@ def coordinate_at(value, path: str, *, absolute=False, tz=None) -> int:
         # 不接受单位缺失或尾部任意文本。
         if match is None:
             # 负坐标不同于持续参数的非负门槛。
-            raise ValueError('坐标须为数值+s/ms/us/ns')
+            raise ValueError('must be a number followed by s, ms, us or ns')
         # 精确转换不先经float。
         return convert_time(match[1], match[2]).time_ns
     # 配置边界保留原转换异常。
@@ -317,7 +337,7 @@ def timezone_at(value, path: str):
         # 偏移绝对值须小于24小时。
         if hours > 23 or minutes > 59:
             # 不接受非法offset自动变换。
-            raise PlanValidationError(path, '固定时区须小于24小时且分钟<60')
+            raise PlanValidationError(path, 'a fixed time zone must be under 24 hours, with minutes below 60')
         # 正负号只用于声明的固定偏移。
         return timezone(timedelta(minutes=(hours * 60 + minutes) * (1 if match[1] == '+' else -1)))
     # IANA解析可能缺本机tzdata，明确报告而非换机器默认。
@@ -327,7 +347,7 @@ def timezone_at(value, path: str):
     # 环境缺项与未知名称都是配置可定位错误。
     except (KeyError, ValueError) as error:
         # 保留原依赖/名称异常供调用者修正。
-        raise PlanValidationError(path, f'时区不可用：{value}') from error
+        raise PlanValidationError(path, f'time zone not available: {value}') from error
 
 
 def local_datetime_at(value: object, path: str) -> int:
@@ -340,17 +360,17 @@ def local_datetime_at(value: object, path: str) -> int:
     text_at(value, path)
     match = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?', value)
     if match is None:
-        raise PlanValidationError(path, "start需要不带时区的当地时间，例如'2026-07-03 15:59:06.250'；时区写在time.timezone")
+        raise PlanValidationError(path, "start must be a local time without a time zone, for example '2026-07-03 15:59:06.250'; write the time zone in time.timezone")
     try:
         day = date(int(match[1]), int(match[2]), int(match[3]))
         moment = datetime(day.year, day.month, day.day, int(match[4]), int(match[5]), int(match[6]))
     except ValueError as error:
-        raise PlanValidationError(path, 'start日期或时刻不存在') from error
+        raise PlanValidationError(path, 'the start date or time does not exist') from error
     seconds = (moment - datetime(1970, 1, 1)) // timedelta(seconds=1)
     fraction = match[7] or ''
     value_ns = seconds * 10**9 + (int(fraction.ljust(9, '0')) if fraction else 0)
     if not -(2**63) <= value_ns < 2**63:
-        raise PlanValidationError(path, 'start超出int64纳秒范围')
+        raise PlanValidationError(path, 'start is out of the int64 nanosecond range')
     return value_ns
 
 
@@ -366,7 +386,7 @@ def fixed_zone_minutes(value: object, path: str) -> int | None:
         return None
     delta = zone.utcoffset(None)
     if delta is None or delta.total_seconds() % 60:
-        raise PlanValidationError(path, '此原始报文读取器需要固定时区：UTC或±HH:MM')
+        raise PlanValidationError(path, 'this raw frame reader needs a fixed time zone: UTC or ±HH:MM')
     return int(delta.total_seconds() // 60)
 
 
@@ -380,7 +400,7 @@ def metadata_at(value, path: str):
     # 自由键也必须属于JSON对象。
     if type(value) is not dict:
         # 不把数组当metadata根。
-        raise PlanValidationError(path, 'metadata必须为对象')
+        raise PlanValidationError(path, 'metadata must be an object')
     # 模型递归校验JSON类型且不保留调用者引用。
     try:
         # 自定义键不改变产品执行语义。
@@ -410,24 +430,24 @@ def require_json_value(value, path: str, active=None) -> None:
     if type(value) not in (dict, list):
         # bool与int都是合法JSON标量；未知对象不调用其转换方法。
         if type(value) not in (str, int, float, bool, type(None)):
-            raise PlanValidationError(path, '必须为原生JSON对象、数组或标量')
+            raise PlanValidationError(path, 'must be a JSON object, array or scalar')
         # NaN/Infinity不能成为预算、配置元数据或正常数值声明。
         if type(value) is float and not isfinite(value):
-            raise PlanValidationError(path, 'JSON浮点必须有限')
+            raise PlanValidationError(path, 'JSON floats must be finite')
         return
     # 当前祖先集合区别于全局访问集合，共享容器不等同于循环。
     ancestors = set() if active is None else active
     identity = id(value)
     if identity in ancestors:
         # 自引用定位在引用发生处，不能泄漏通用冻结器的RecursionError。
-        raise PlanValidationError(path, 'JSON配置不能包含循环容器')
+        raise PlanValidationError(path, 'the JSON config cannot contain circular containers')
     ancestors.add(identity)
     try:
         # 对象只接受字符串键；数组严格保持原顺序和下标。
         if type(value) is dict:
             for key, item in value.items():
                 if type(key) is not str:
-                    raise PlanValidationError(path, 'JSON对象键必须为字符串')
+                    raise PlanValidationError(path, 'JSON object keys must be strings')
                 require_json_value(item, child_path(path,key), ancestors)
         else:
             for index, item in enumerate(value):
@@ -485,7 +505,7 @@ def absolute_path(value, base: Path, path: str) -> Path:
     # NUL会让未来文件读取不可用，提前具体拒绝。
     if '\x00' in value:
         # 保持配置错误与读文件失败分别诊断。
-        raise PlanValidationError(path, '路径含NUL')
+        raise PlanValidationError(path, 'the path contains NUL')
     # absolute只调用词法路径操作，不解析符号链接或读取输入。
     return (base / value).absolute()
 

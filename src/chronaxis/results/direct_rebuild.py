@@ -35,7 +35,7 @@ import json
 import numpy as np
 
 from ..core.models import Interval
-from ..legacy.decode_policy import check_decode_length
+from ..legacy.decode_policy import check_decode_length, stated_payload_length
 from ..legacy.records import LegacyRawFrame
 from .budget import _release_owned_ram, _reserve_owned_ram
 from .direct_frames import DirectExportUnsupported, EXTENDED_BIT, FLAG_TX, FrameColumns, KIND_DATA, KIND_FD, KIND_REMOTE
@@ -82,11 +82,11 @@ class DirectResampling:
             wrap_read_errors为逐帧路径的分析读取是否分文件进行（见类说明）。
         返回: None。异常: TypeError、ValueError为声明不合要求。"""
         if type(grid) is not FrameGridSpec:
-            raise ValueError('直接导出的重采样需要网格声明')
+            raise ValueError('Resampling in direct export needs a grid setting')
         if type(channel) is not int or channel < 0 or backend not in ('numpy', 'reference') or type(legacy) is not bool:
-            raise TypeError('直接导出的重采样需要0基通道、明确的后端与bool标志')
+            raise TypeError('Resampling in direct export needs a 0-based channel, a backend and bool flags')
         if decode_policy not in ('legacy', 'strict', 'partial') or type(wrap_read_errors) is not bool:
-            raise ValueError('decode_policy需要legacy、strict或partial，wrap_read_errors需要bool')
+            raise ValueError('decode_policy must be legacy, strict or partial, and wrap_read_errors must be bool')
         self.wrap_read_errors = wrap_read_errors
         self.grid, self.context, self.channel, self.backend, self.legacy = grid, context, channel, backend, legacy
         self.length_policy = (None if legacy and decode_policy == 'legacy'
@@ -289,12 +289,13 @@ class RuleMatcher:
         rule, hits, known, length = facts[place, 0], facts[place, 1], facts[place, 2] != 0, facts[place, 3]
         code = columns.dlc[hit].astype(np.int64)
         size = np.minimum(code, 8)
-        # 解码器的帧长核对（check_decode_length）：DLC须等于数据字节数；strict还要求等于DBC长度，partial只要求不长于它。
+        # 解码器的帧长核对（check_decode_length）：DLC所表示的字节数须等于数据字节数；strict还要求等于DBC长度，partial只要求不长于它。
+        # 这里都是经典数据帧，数据按min(DLC, 8)存放，DLC 9–15表示8字节与之一致（BUG-ASC-003）；只有超过15的DLC才算结构不符。
         if self._policy is None:
             length_bad = np.zeros(hit.size, dtype=bool)
         else:
             longer = size > length if self._policy == 'partial' else size != length
-            length_bad = (length >= 0) & ((code > 8) | longer)
+            length_bad = (length >= 0) & ((code > 15) | longer)
         # 每种帧在这一批里的第一帧：有规则为它选中定义时，逐帧路径读到它会经observe更新或核对规则的帧型。
         observe = np.zeros(hit.size, dtype=bool)
         firsts = np.zeros(candidate.size, dtype=bool)
@@ -313,7 +314,7 @@ class RuleMatcher:
             if rule.matches(frame) and self._context.rule_message(index, frame) is not None:
                 previous = self._bound.get((index, frame.is_extended_id))
                 if previous is not None and previous != frame.is_fd:
-                    raise ValueError('同一绑定匹配多种实际帧，请补充 is_fd: ' + rule.continuous[0])
+                    raise ValueError('One binding matches several frame types; add is_fd: ' + rule.continuous[0])
                 found.append(index)
         for index in found:
             self._bound[(index, frame.is_extended_id)] = frame.is_fd
@@ -336,7 +337,7 @@ class RuleMatcher:
             check_decode_length(frame, -1 if chosen is None else int(chosen.length), self._policy)
         except ValueError as error:
             return error
-        raise DirectExportUnsupported('帧长核对与整批判断不一致')
+        raise DirectExportUnsupported('The frame length check differs from the block check')
 
 
 class MatchedFrames:
@@ -374,7 +375,7 @@ class MatchedFrames:
         try:
             _reserve_owned_ram(self, cost, '_rows_cost')
         except BudgetExceededError as error:
-            raise DirectExportUnsupported('内存预算不够直接导出：收集被点名的帧') from error
+            raise DirectExportUnsupported('The memory budget is not enough for direct export: collecting the named frames') from error
         # 各列换成存放用的类型；类型已对时不复制。
         self._parts.append([file.astype(np.int32, copy=False), sequence.astype(np.int64, copy=False),
                             time_ns.astype(np.int64, copy=False), rule.astype(np.int16, copy=False),
@@ -394,7 +395,7 @@ class MatchedFrames:
             _reserve_owned_ram(self, filled, '_rows_cost')
             _reserve_owned_ram(self, count * _SEAL_COST, '_seal_cost')
         except BudgetExceededError as error:
-            raise DirectExportUnsupported('内存预算不够直接导出：把收集的帧接成整列') from error
+            raise DirectExportUnsupported('The memory budget is not enough for direct export: joining the collected frames into columns') from error
         names = ('file', 'sequence', 'time_ns', 'rule', 'hits', 'known')
         empty = (np.int32, np.int64, np.int64, np.int16, np.uint8, bool)
         for position, name in enumerate(names):
@@ -425,7 +426,7 @@ class MatchedFrames:
         ordered = bool(np.all(self.sequence[1:] > self.sequence[:-1])) and bool(np.all(self.time_ns[1:] >= self.time_ns[:-1]))
         _release_owned_ram(self, self._seal_cost, '_seal_cost')
         if not ordered:
-            raise DirectExportUnsupported('收集的帧不是按归并先后、分析时间不减')
+            raise DirectExportUnsupported('The collected frames are not in merge order with non-decreasing analysis time')
 
     @staticmethod
     def _joined(arrays: list, dtype: 'type | None') -> np.ndarray:
@@ -542,7 +543,7 @@ class DirectRebuild(FrameRebuildCore):
             if self.spec.period_ns is None:
                 self._periods = self._context.periods
                 if type(self._periods) is not tuple or len(self._periods) != len(pairs):
-                    raise ValueError('DBC逐报文周期与已选规则不符')
+                    raise ValueError('The DBC message periods do not match the chosen rules')
             positions = {id(rule): index for index, rule in enumerate(rules)}
             for slot, (rule, message) in enumerate(pairs):
                 try:
@@ -575,7 +576,7 @@ class DirectRebuild(FrameRebuildCore):
         try:
             _reserve_owned_ram(self, amount, slot)
         except BudgetExceededError as error:
-            raise DirectExportUnsupported('内存预算不够直接导出：' + purpose) from error
+            raise DirectExportUnsupported('The memory budget is not enough for direct export: ' + purpose) from error
 
     def _require_slots(self) -> None:
         """核对被点名的帧都只涉及已经确定DBC定义的规则。参数: 无。返回: None。
@@ -586,7 +587,7 @@ class DirectRebuild(FrameRebuildCore):
         if not missing or not matched.count:
             return
         # 逐段取出被点名的帧的（ID连同扩展标志、是否CAN FD），合成一个数（ID左移一位，最低位为CAN FD）去重。
-        self._reserve(min(matched.count, _CHUNK) * _CHUNK_ROW_COST, '_work_cost', '核对规则定义')
+        self._reserve(min(matched.count, _CHUNK) * _CHUNK_ROW_COST, '_work_cost', 'checking rule definitions')
         seen = set()
         for start in range(0, matched.count, _CHUNK):
             named = start + np.flatnonzero(matched.rule[start:start + _CHUNK] >= 0)
@@ -600,7 +601,7 @@ class DirectRebuild(FrameRebuildCore):
             if value & 1:
                 frame = replace(frame, is_fd=True)
             if any(rule.matches(frame) for rule in missing):
-                raise DirectExportUnsupported('有帧被没有确定DBC定义的重建规则点名')
+                raise DirectExportUnsupported('Some frames are named by a rebuild rule without a DBC definition')
 
     def _output(self, item: 'ExportCANFrame | SkippedCANFrame', identity: tuple = ()) -> None:
         """收下一个结果。参数: item为生成帧或未生成说明；identity为报文身份（不使用）。返回: None。
@@ -612,13 +613,13 @@ class DirectRebuild(FrameRebuildCore):
         fill = self.generated % _BLOCK
         if fill == 0:
             # 每开一块先预约一整块；块按帧数事先建好，之后只按位置写，不会扩容搬家。
-            self._reserve(_BLOCK * _BLOCK_COST, '_result_cost', '存放生成帧')
+            self._reserve(_BLOCK * _BLOCK_COST, '_result_cost', 'holding generated frames')
             self._times.append(array('q', bytes(8 * _BLOCK)))
             self._sequences.append(array('q', bytes(8 * _BLOCK)))
             self._payload.append(bytearray(8 * _BLOCK))
         if frame.is_fd:
             # CAN FD帧整帧存下（载荷最多64字节），写出时逐帧处理。
-            self._reserve(_SPECIAL_COST, '_result_cost', '存放生成的CAN FD帧')
+            self._reserve(_SPECIAL_COST, '_result_cost', 'holding generated CAN FD frames')
             self._frames[self.generated] = frame
         self._times[-1][fill] = item.time_ns
         self._sequences[-1][fill] = item.sequence
@@ -655,15 +656,17 @@ class DirectRebuild(FrameRebuildCore):
             slot = self._slot_of[matched.rule[rows].astype(np.int64)]
             code = matched.columns.dlc[rows].astype(np.int64)
             extended = (matched.columns.identifier[rows] & np.uint32(EXTENDED_BIT)) != 0
-            unknown = ~matched.known[rows] | (code > 8) | (np.minimum(code, 8) != self._lengths[slot])
+            # 经典数据帧DLC 9–15表示8字节（BUG-ASC-003），与逐帧路径的stated_payload_length一致；超过15才算长度错。
+            unknown = ~matched.known[rows] | (code > 15) | (np.minimum(code, 8) != self._lengths[slot])
             mismatch = extended != self._extended[slot]
             special = matched.columns.special
             if special is not None:
-                # CAN FD帧的字段在原帧里：按逐帧路径同样的条件逐帧判断（DLC等于数据字节数并等于定义长度；帧型与定义相符）。
+                # CAN FD帧的字段在原帧里：按逐帧路径同样的条件逐帧判断（DLC所表示的字节数等于实际字节数并等于定义长度；帧型与定义相符）。
+                # 经典帧DLC 9–15表示8字节（BUG-ASC-003），所以用stated_payload_length而不是直接比dlc。
                 for position, frame in enumerate(special[rows].tolist()):
                     if frame is not None:
                         length = int(self._lengths[slot[position]])
-                        unknown[position] = (not matched.known[rows[position]] or frame.dlc != len(frame.data)
+                        unknown[position] = (not matched.known[rows[position]] or stated_payload_length(frame) != len(frame.data)
                                              or len(frame.data) != length)
                         mismatch[position] = (frame.is_extended_id != bool(self._extended[slot[position]])
                                               or frame.is_fd and not self._fd[slot[position]])
@@ -677,7 +680,7 @@ class DirectRebuild(FrameRebuildCore):
             raise ValueError(UNKNOWN_FRAME_TEXT)
         # 帧型与所选定义不符：交改写器按它自己的核对报原错误。
         self.patchers[int(slot[first])].accept_frame(_row_frame(matched.columns, int(rows[first])))
-        raise DirectExportUnsupported('帧型核对与整批判断不一致')
+        raise DirectExportUnsupported('The frame type check differs from the block check')
 
     def _group_codes(self, start: int, stop: int, heads: dict, known: dict, identities: list) -> np.ndarray:
         """给[start, stop)这段行里的每一帧编上报文身份的组号。
@@ -738,7 +741,7 @@ class DirectRebuild(FrameRebuildCore):
         begin[sequence] = np.concatenate(([0], np.cumsum(counts[sequence])[:-1]))
         size = high - low
         dtype = np.int32 if self._matched.count <= np.iinfo(np.int32).max else np.int64
-        self._reserve(size * np.dtype(dtype).itemsize, '_work_cost', '分组用的行号表')
+        self._reserve(size * np.dtype(dtype).itemsize, '_work_cost', 'row number table for grouping')
         order = np.empty(size, dtype=dtype)
         cursor = begin.copy()
         for start in range(low, high, _CHUNK):
@@ -799,7 +802,7 @@ class DirectRebuild(FrameRebuildCore):
                                for signal in selectors if signal.name in values)
             except Exception as error:
                 # 解码失败在逐帧路径由解码器按它的政策处理（报错或记为无值）；这里不另写一套，交逐帧路径。
-                raise DirectExportUnsupported('被重采样的报文解码失败: ' + type(error).__name__) from error
+                raise DirectExportUnsupported('Failed to decode a frame being resampled: ' + type(error).__name__) from error
             yield FrameSample(ExportCANFrame(int(matched.sequence[row]), time_ns, output_ns, frame, ()),
                               tuple((name, value) for name, value in values.items() if name in names), layout, True, True)
 
@@ -822,7 +825,7 @@ class DirectRebuild(FrameRebuildCore):
         """
         count, matched = self.generated, self._matched
         fd = len(self._frames)
-        self._reserve(count * (_FINISH_COST + (_SPECIAL_COLUMN if fd else 0)), '_finish_cost', '整理生成帧')
+        self._reserve(count * (_FINISH_COST + (_SPECIAL_COLUMN if fd else 0)), '_finish_cost', 'arranging generated frames')
         times = self._drained(self._times, count, np.int64)
         sequence = self._drained(self._sequences, count, np.int64)
         payload = self._drained(self._payload, count * 8, np.uint8).reshape(count, 8)
@@ -875,7 +878,7 @@ class DirectRebuild(FrameRebuildCore):
             low, high = matched.within(interval.start_ns, interval.end_ns)
             ending = matched.at(interval.end_ns) if include_end else (0, 0)
             # 核对与分组按段处理：每段的临时数组按段的行数预约。
-            self._reserve(min(max(high - low, ending[1] - ending[0]), _CHUNK) * _CHUNK_ROW_COST, '_work_cost', '核对与分组')
+            self._reserve(min(max(high - low, ending[1] - ending[0]), _CHUNK) * _CHUNK_ROW_COST, '_work_cost', 'checking and grouping')
             # 逐帧路径先核对范围内被点名的全部帧，再分组计算；恰在终点的帧只核对是否匹配多条规则，且排在最后。未知报文不核对。
             self._check(low, high, False)
             self._check(*ending, True)
@@ -884,7 +887,7 @@ class DirectRebuild(FrameRebuildCore):
             _release_owned_ram(self, self._work_cost, '_work_cost')
             return self._finish()
         except BudgetExceededError as error:
-            raise DirectExportUnsupported('内存预算不够直接导出') from error
+            raise DirectExportUnsupported('The memory budget is not enough for direct export') from error
         finally:
             self._drop_output()
             # 工作数组与存放块都已放掉；交出去的结果由调用方按它的cost另行记账。

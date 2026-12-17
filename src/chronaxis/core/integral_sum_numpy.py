@@ -78,7 +78,7 @@ class NumpyIntegralSum:
         try:
             # typed 输入已保证同长有限面积；UNKNOWN 占位不能作为有效零参与归约。
             if not isinstance(terms, NumpyIntegralTerms):
-                raise TypeError('数组积分归约需要 NumpyIntegralTerms')
+                raise TypeError('Array integral reduction needs NumpyIntegralTerms')
             # 保留原积分typed门槛，同后端通用入口承接完全相同的数值推进。
             self.push_values(terms.areas, terms.valid)
         finally:
@@ -99,9 +99,9 @@ class NumpyIntegralSum:
                     or values.ndim != 1 or valid.ndim != 1
                     or values.dtype != np.dtype('float64') or valid.dtype != np.dtype('bool')
                     or len(values) != len(valid) or values.flags.writeable or valid.flags.writeable):
-                raise TypeError('数组原序归约需要同长只读float64/bool一维列')
+                raise TypeError('Array reduction in order needs read-only 1-D float64/bool columns of the same length')
             if np.any(~np.isfinite(values)) or np.any(values[~valid] != 0):
-                raise ValueError('数组原序项需有限，未知位置只能存0')
+                raise ValueError('Array terms in order must be finite, with 0 at unknown positions')
             # 当前块的索引空间为 O(N)，属于调用方有限块预约；不保存索引到跨块状态。
             indices = np.flatnonzero(valid)
             if self._calculation_failed:
@@ -153,7 +153,7 @@ class NumpyIntegralSum:
                     if current != 0:
                         lows.append(current)
                     if len(lows) > limit:
-                        raise IntegralStateLimitError('数组积分误差状态超过 partial_limit')
+                        raise IntegralStateLimitError('The array integral error state is beyond partial_limit')
                     # 只缩减误差计算的 ufunc 开销；分配/取消失败不得先增加消费计数。
                     candidate = np.array(lows, dtype=np.float64)
                     self._partials = candidate
@@ -190,7 +190,7 @@ class NumpyIntegralSum:
             last = highs[-1]
             count = len(kept) + int(last != 0)
             if count > self._partial_limit:
-                raise IntegralStateLimitError('数组积分误差状态超过 partial_limit')
+                raise IntegralStateLimitError('The array integral error state is beyond partial_limit')
             # 新数组不借用 chain 的底层空间，跨块状态容量只包含实际保留的 K 项。
             if last != 0:
                 return np.concatenate((kept, np.array([last], dtype=np.float64)))

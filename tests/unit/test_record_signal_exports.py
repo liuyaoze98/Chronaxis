@@ -37,7 +37,7 @@ class RecordSignalExportTests(unittest.TestCase):
         for kind,path in self.fixtures().items():
             def edit(raw):
                 raw['outputs']['signal_csv']={'signals':['current']}
-                raw['outputs']['can_frames']={'source':raw['sources'][0]['name'],'format':'asc'}
+                raw['outputs']['can_frames']={'source':raw['sources'][0]['name'],'format':'asc', 'name': 'frames'}
             plan=self.plan(kind,path,'fixed',edit)
             self.assertTrue(validate_analysis_plan(plan).execution_ready)
             with AnalysisRunner().run(plan,self.root/uuid4().hex) as result:
@@ -122,7 +122,7 @@ class RecordSignalExportTests(unittest.TestCase):
         self.assertEqual([s.value.value for s in actual],['scope',2**64-1,None])
         self.assertFalse(actual[-1].value.valid)
         owner._file.truncate(1)
-        with self.assertRaisesRegex(ValueError,'短读'):list(owner.rows(Interval(0,3)))
+        with self.assertRaisesRegex(ValueError,'not fully read'):list(owner.rows(Interval(0,3)))
         owner.close();self.assertEqual(budget.ram_bytes,0)
 
     def test_dbc_period_same_three_formats_and_schema(self):
@@ -166,7 +166,7 @@ class RecordSignalExportTests(unittest.TestCase):
         def ambiguous(raw):
             raw['signals'][0]['field'].update(frame_id=257)
             raw['outputs']['signal_csv']={'signals':['current','voltage'],'resampling':{'continuous':['current','voltage'],'period':{'mode':'dbc'},'max_gap':'1s'}}
-        with self.assertRaisesRegex(PlanValidationError,'多个报文'):self.plan('can_asc',fixtures['can_asc'],'fixed',ambiguous)
+        with self.assertRaisesRegex(PlanValidationError,'several frame periods'):self.plan('can_asc',fixtures['can_asc'],'fixed',ambiguous)
         def explicit(raw):
             ambiguous(raw);raw['outputs']['signal_csv']['resampling']['period']['driver']='current'
         self.assertEqual(self.plan('can_asc',fixtures['can_asc'],'fixed',explicit).outputs.signal_csv.period_driver,'current')

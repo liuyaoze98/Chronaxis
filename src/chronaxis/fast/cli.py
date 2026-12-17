@@ -54,10 +54,15 @@ def execute(args):
         # fast内联时间归并不创建工作进程，不能套用普通读取的time_order判断。
         from ..process_capabilities import managed_worker_warnings
         hints = managed_worker_warnings(
-            _worker_process_limit(spec['process_count'], len(spec['inputs'])) > 0, '本fast计划')
+            _worker_process_limit(spec['process_count'], len(spec['inputs'])) > 0, 'this fast plan')
         if hints:
             response['warnings'] = hints
-    print(json.dumps(response,ensure_ascii=False,allow_nan=False))
+    # CAN-TOOLS-01/D3：fast run结束时默认打印文本（结果数值直接列出）；--format json与validate、explain仍打印JSON。
+    if args.fast_command == 'run' and getattr(args, 'format', 'json') == 'text':
+        from ..summary_text import fast_run_text
+        print(fast_run_text(response))
+    else:
+        print(json.dumps(response,ensure_ascii=False,allow_nan=False))
     return 0
 
 
@@ -113,8 +118,7 @@ def _batch(args):
         if report is None:
             raise
         try:
-            print(json.dumps({'status':report.status,'report_path':str(report.report_path),
-                              'error':str(exc)},ensure_ascii=False))
+            _print_batch({'status':report.status,'report_path':str(report.report_path),'error':str(exc)}, args)
         finally:
             report.close()
         return 1
@@ -124,5 +128,18 @@ def _batch(args):
     response = {'status':data['status'],'report_path':str(path),'jobs':jobs,'jobs_more':more}
     if 'totals' in data:
         response['totals'] = data['totals']
-    print(json.dumps(response,ensure_ascii=False,allow_nan=False))
+    _print_batch(response, args)
     return 0 if data['status']=='completed' else 130 if data['status']=='cancelled' else 1
+
+
+def _print_batch(response: dict, args: 'argparse.Namespace') -> None:
+    """打印fast batch的结束摘要（CAN-TOOLS-01/D3）。
+
+    参数: response (dict): 原来的一行JSON内容；args (argparse.Namespace): 命令行参数，format为text时打印文本。
+    返回: None。异常: 无。
+    """
+    if getattr(args, 'format', 'json') == 'text':
+        from ..summary_text import fast_batch_text
+        print(fast_batch_text(response))
+    else:
+        print(json.dumps(response,ensure_ascii=False,allow_nan=False))

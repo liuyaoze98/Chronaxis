@@ -28,7 +28,7 @@ class RecordPublicationTests(unittest.TestCase):
         def edit(raw):
             raw['outputs']['tables']=format
             raw['outputs']['signal_csv']={'signals':['current']}
-            raw['outputs']['can_frames']={'source':raw['sources'][0]['name'],'format':'asc'}
+            raw['outputs']['can_frames']={'source':raw['sources'][0]['name'],'format':'asc', 'name': 'frames'}
             raw['diagnostics']={'integrity':integrity}
         return self.plan(kind,path,'fixed',edit)
 

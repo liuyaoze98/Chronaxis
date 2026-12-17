@@ -41,24 +41,24 @@ class TextCANSourceMetadata:
             require_text(getattr(self,name),name)
         if (self.source_type not in ('can_asc','asc_or_blf','raw_can_csv') or self.profile!='can-text-v1'
                 or self.decode_scope!='requested' or self.time_scope!='source'):
-            raise ValueError('文本CAN清单策略错误')
+            raise ValueError('Wrong text CAN manifest policy')
         if type(self.dbc_sha256) is not str or len(self.dbc_sha256)!=64 or any(c not in '0123456789abcdef' for c in self.dbc_sha256):
-            raise ValueError('文本CAN清单需要实际DBC SHA256')
+            raise ValueError('The text CAN manifest needs the real DBC SHA256')
         if type(self.inputs) is not tuple or not 1<=len(self.inputs)<=4096:
-            raise ValueError('文本CAN清单需要有限有序输入')
+            raise ValueError('The text CAN manifest needs a finite ordered list of inputs')
         for item in self.inputs:
             if type(item) is not tuple or len(item)!=3:
-                raise ValueError('输入清单需要(path,parser,offset_ns)')
+                raise ValueError('Input entries must be (path, parser, offset_ns)')
             require_text(item[0],'path'); require_text(item[1],'parser'); require_int64_ns(item[2],'offset_ns')
         if type(self.record_count) is not int or self.record_count<0 or type(self.decode_calls) is not int or not 0<=self.decode_calls<=self.record_count:
-            raise ValueError('文本CAN实际帧数与解码次数错误')
+            raise ValueError('Wrong text CAN frame count or decode count')
         if not self.record_count:
             if self.first_ns is not None or self.last_ns is not None:
-                raise ValueError('空文本CAN不能声明观测时间')
+                raise ValueError('An empty text CAN source cannot report data times')
         else:
             require_int64_ns(self.first_ns,'first_ns'); require_int64_ns(self.last_ns,'last_ns')
             if self.first_ns>self.last_ns:
-                raise ValueError('文本CAN观测时间倒退')
+                raise ValueError('Text CAN data times go backwards')
         if (type(self.unit_checks) is not tuple or any(type(x) is not CANUnitCheck for x in self.unit_checks)
                 or type(self.frame_format_notices) is not tuple or any(type(x) is not CANFrameFormatNotice for x in self.frame_format_notices)):
-            raise TypeError('文本CAN单位/帧型清单需要冻结模型tuple')
+            raise TypeError('Text CAN unit and frame format lists must be tuples of frozen models')

@@ -57,7 +57,7 @@ class PublicCANChannelTests(unittest.TestCase):
         for value in (0, -1, True, 1.0, '1', None):
             raw = can_config()
             raw['signals'][0]['field']['channel'] = value
-            with self.subTest(value=value), self.assertRaisesRegex(PlanValidationError, '从1开始'):
+            with self.subTest(value=value), self.assertRaisesRegex(PlanValidationError, 'starting from 1'):
                 AnalysisPlan.from_dict(raw)
 
     def test_channel_hints_describe_current_input(self):
@@ -67,9 +67,9 @@ class PublicCANChannelTests(unittest.TestCase):
         """
         cases = (
             (0, False, '$.signals[0].field.channel',
-             '填写从1开始的整数，第一路写1；省略时采用所选来源的唯一通道'),
+             'write an integer starting from 1 (the first channel is 1); when left out, the one channel of the chosen source is used'),
             ('0', True, '$.sources[0].dbc_by_channel.0',
-             '按采集通道编号填写无前导零的正整数文本；第一路写字符串"1"，原始文件中的通道列保持原样'),
+             'write the logger channel number as positive integer text without leading zeros; the first channel is the string "1", and channel columns in raw files stay as they are'),
         )
         for value, key, path, hint in cases:
             with self.subTest(key=key), self.assertRaises(PlanValidationError) as caught:
@@ -99,7 +99,7 @@ class PublicCANChannelTests(unittest.TestCase):
         plan = AnalysisPlan.from_dict(raw)
         self.assertEqual(can_field_from_key(plan.signals[0].definition.field).channel, 1)
         raw['signals'][0]['channel'] = 0
-        with self.assertRaisesRegex(PlanValidationError, '从1开始'):
+        with self.assertRaisesRegex(PlanValidationError, 'starting from 1'):
             AnalysisPlan.from_dict(raw)
 
     def test_resolve_roundtrip_keeps_public_channels(self):
@@ -123,10 +123,10 @@ class PublicCANChannelTests(unittest.TestCase):
         from chronaxis.configuration.explanation import explanation_text
         plan=AnalysisPlan.from_dict(can_config())
         text=explanation_text(plan,explain_analysis_plan(plan))
-        self.assertIn('通道 1',text)
+        self.assertIn('channel 1',text)
         self.assertNotIn('通道 0',text)
         self.assertNotIn('"channel":0',text)
-        self.assertIn('0x100（256）',text)
+        self.assertIn('0x100 (256)',text)
         self.assertIn('Power.value',text)
 
     def test_typed_field_api_still_accepts_zero(self):

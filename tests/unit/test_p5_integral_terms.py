@@ -143,10 +143,10 @@ class FileIntegralTermsTests(unittest.TestCase):
     def test_step_mismatch_is_rejected_before_any_area(self):
         """面积块、父边界、同帧入口与工作进程都拒绝间隔不一致，不能按一种间隔算、另一种解释。"""
         budget, definitions, expressions, specs, fixed, binding = self.task(step=125_000_000)
-        with self.assertRaisesRegex(ValueError, '间隔与积分器不一致'):
+        with self.assertRaisesRegex(ValueError, 'interval does not match the integrator'):
             fixed.consume_terms((), (), 0, 0, Q.NONE)
         _, _, _, _, actual, _ = self.task()
-        with self.assertRaisesRegex(ValueError, '间隔与积分器不一致'):
+        with self.assertRaisesRegex(ValueError, 'interval does not match the integrator'):
             actual.consume_terms((), (), 0, 0, Q.NONE, step_ns=125_000_000)
         other = RecordIntegral(budget, replace(specs[0], calculation_id='other'), expressions[0].root.unit,
                                expressions[0].root.dtype, 250_000_000, backend='reference', batch_intervals=2)
@@ -155,12 +155,12 @@ class FileIntegralTermsTests(unittest.TestCase):
                               expressions[0].root.dtype, 125_000_000, backend='reference', batch_intervals=2)
         self.addCleanup(pair.close)
         before = budget.ram_bytes
-        with self.assertRaisesRegex(ValueError, '共用实际间隔或同一个固定间隔'):
+        with self.assertRaisesRegex(ValueError, 'all use the actual gap or the same fixed gap'):
             ParentIntegralTerms(budget, definitions, expressions * 2, (pair, other), binding, 'session')
-        with self.assertRaisesRegex(ValueError, '共用实际间隔或同一个固定间隔'):
+        with self.assertRaisesRegex(ValueError, 'all use the actual gap or the same fixed gap'):
             SameFrameIntegrals(budget, definitions, expressions * 2, (pair, other), binding, 'session', lambda: None)
         for bad in (0, -1, 1.5, True):
-            with self.subTest(step=bad), self.assertRaisesRegex(ValueError, '固定间隔'):
+            with self.subTest(step=bad), self.assertRaisesRegex(ValueError, 'fixed gap'):
                 FileIntegralTerms(budget, definitions, expressions, specs, binding, 'session', step_ns=bad)
         # 构造失败须退回本次预约，只剩三个积分器的固定费用。
         self.assertEqual(budget.ram_bytes, before)
@@ -207,7 +207,7 @@ class FileIntegralTermsTests(unittest.TestCase):
             else:
                 events = worker.drain_prefix_on_error()
                 self.assertEqual(len(events), 1)
-                with self.assertRaisesRegex(ValueError, '同信号同时间冲突') as raised:
+                with self.assertRaisesRegex(ValueError, 'Same signal, same time, different values') as raised:
                     parent.consume(events[0])
                 self.assertEqual(raised.exception.sequence, 1)
             worker.close()
@@ -220,7 +220,7 @@ class FileIntegralTermsTests(unittest.TestCase):
         worker = FileIntegralTerms(budget, definitions, expressions, specs, binding, 'session')
         self.addCleanup(worker.close)
         worker.feed(self.record(0, 0, 10., definitions[0].field))
-        with self.assertRaisesRegex(ValueError, '同信号同时间冲突'):
+        with self.assertRaisesRegex(ValueError, 'Same signal, same time, different values'):
             worker.feed(self.record(0, 1, 20., definitions[0].field))
         events = worker.drain_prefix_on_error()
         self.assertIsInstance(events[0], FileIntegralHead)
@@ -251,7 +251,7 @@ class FileIntegralTermsTests(unittest.TestCase):
                     for event in worker.drain_prefix_on_error():
                         parent.consume(event)
             else:
-                with self.assertRaisesRegex(ValueError, '同信号同时间冲突'):
+                with self.assertRaisesRegex(ValueError, 'Same signal, same time, different values'):
                     worker.feed(self.record(2*10**9, 3, 4., definitions[0].field))
                 # 首组出区间可确认，但第二区间的右组冲突，尚不能凑满原来的2项归约批。
                 for event in worker.drain_prefix_on_error():

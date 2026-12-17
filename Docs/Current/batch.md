@@ -5,7 +5,7 @@
 
 批量配置放在单独文件中，通过 `chronaxis batch run` 或 `load_batch_plan`／`run_batch` 执行。根级 `process_count: 4` 表示最多同时执行四个独立任务；只准备了两个任务时最多启动两个分析工作进程。省略该字段仍默认 `1`，不会自动使用全部 CPU。
 
-用 `jobs` 列出不同分析配置，或用 `template` 与 `inputs` 把同一模板应用到多个独立文件；两种写法不能混用。每个子分析使用 `execution.process_count: 1`，文件按顺序接续（默认`file_merge: auto`在批量任务内不能按时间归并：BLF分卷交叠时报错，ASC按顺序接续），文件读取由该任务内部接续处理；并行由外层批量配置负责，不再嵌套文件进程池。
+用 `jobs` 列出不同分析配置，或用 `template` 与 `inputs` 把同一模板应用到多个独立文件；两种写法不能混用。每个子分析使用 `execution.process_count: 1`，文件按先后读（批量任务内不能按时间排：一个子分析有多个文件时写`file_merge: strict_validation`或`move_to_follow`，不写时报错并提示），文件读取由该任务内部接续处理；并行由外层批量配置负责，不再嵌套文件进程池。
 
 同一次充电的连续分卷应放在同一来源的 `paths` 中，使用[连续多进程读取](continuous-files.md)。例如第一卷末尾仍在报警、第二卷继续记录时，连续分析会保留报警状态；拆成两个独立批量任务则不会延续。`execution.batch_rows` 只控制每批样本数，与批量任务数量、进程数量分别设置。
 
@@ -29,7 +29,7 @@ process_count: 4              # 最多4个独立分析进程；本例两个任�
 python -m chronaxis batch run batch-extended.yaml --output batch-output
 ```
 
-终端返回本轮批量报告路径，并在 `jobs` 中列出每个任务的状态、计划和结果清单路径（前20个任务，见[运行结束摘要](cli.md#运行结束摘要)）。先检查两项 `jobs` 的状态，再按各任务的 `manifest_path` 读取结果。能量与电压积分分别核对为38J和13V·s，单位不同，不相加为一项总量。
+终端打印本轮批量报告路径，并逐个列出每个任务的状态、计划和结果清单路径（前20个任务；加`--format json`时为一行JSON的`jobs`，见[运行结束摘要](cli.md#运行结束摘要)）。先检查两个任务的状态，再按各任务的清单（JSON里的`manifest_path`）读取结果。能量与电压积分分别核对为38J和13V·s，单位不同，不相加为一项总量。
 
 不需要给每个任务重复命名，也不需要把默认fail_fast或计算实现写出来。只有想为结果目录自定义名称时才填写jobs[].name。
 

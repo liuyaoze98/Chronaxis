@@ -64,7 +64,7 @@ class AutoBackendTests(unittest.TestCase):
             self.assertTrue(validate_analysis_plan(plan).valid)
             self.assertEqual((report.requested_backend, report.selected_backend), ('auto', 'reference'))
             self.assertEqual(report.nodes[0].backend, 'reference')
-            self.assertIn('本次选择=reference', explanation_text(plan, report))
+            self.assertIn('this run uses=reference', explanation_text(plan, report))
             from chronaxis.analysis_cli import explanation_json
             payload = explanation_json(report)
             self.assertEqual((payload['requested_backend'], payload['selected_backend']), ('auto', 'reference'))
@@ -82,7 +82,7 @@ class AutoBackendTests(unittest.TestCase):
         """已验证的宽表积分类别选 reference，未纳入统计与非法后端仍保留原边界。"""
         wide = AnalysisPlan.from_dict(configuration('wide-auto.csv', wide=True))
         self.assertEqual(select_backend(wide).selected, 'reference')
-        self.assertIn('已验证的流式类别', select_backend(wide).reason)
+        self.assertIn('checked streaming class', select_backend(wide).reason)
         raw = configuration('statistics-auto.csv')
         raw['calculations'].append(dict(name='spread', operation='sample_variance', expr='p'))
         self.assertEqual(select_backend(AnalysisPlan.from_dict(raw)).selected, 'numpy')

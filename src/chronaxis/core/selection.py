@@ -48,15 +48,15 @@ class SelectionRow:
         require_int64_ns(self.time_ns, 'selection.time_ns')
         # FALSE不属于输出，value即使无效也必须有完整typed质量。
         if not isinstance(self.value, ScalarValue) or self.selection not in (Truth.TRUE, Truth.UNKNOWN) or not isinstance(self.quality, Q):
-            raise TypeError('选择行需typed值、TRUE/UNKNOWN及QualityFlag')
+            raise TypeError('A selection row needs a typed value, TRUE/UNKNOWN and a QualityFlag')
         # 身份不可为空；来源引用必须冻结且是完整字段模型。
         require_text(self.binding_identity, 'selection.binding_identity')
         require_text(self.unit, 'selection.unit')
         if not isinstance(self.source_refs, tuple) or any(not isinstance(ref, SourceRef) for ref in self.source_refs):
-            raise TypeError('选择行来源需tuple SourceRef')
+            raise TypeError('Selection row sources must be a tuple of SourceRef')
         # 输出不能隐藏原值原因，UNKNOWN必须保留至少一个质量诊断。
         if self.quality & self.value.quality != self.value.quality or self.selection is Truth.UNKNOWN and self.quality == Q.NONE:
-            raise ValueError('选择行质量不能隐藏无效值或UNKNOWN原因')
+            raise ValueError('Selection row quality cannot hide the reason for an invalid value or UNKNOWN')
 
 
 def require_selection(series, spec):
@@ -68,10 +68,10 @@ def require_selection(series, spec):
     """
     # 两个后端共享已校验协议，筛选算法仍独立。
     if not isinstance(series, CalculationSeries) or not isinstance(spec, CalculationDefinition):
-        raise TypeError('选择行流需CalculationSeries和CalculationDefinition')
+        raise TypeError('The selection row stream needs a CalculationSeries and a CalculationDefinition')
     # 此入口保留原值，转换需要先在分析表达式/绑定中明确完成。
     if spec.operation != 'select':
-        raise ValueError('选择行流需select且保留输入单位')
+        raise ValueError('The selection row stream needs select and keeps the input unit')
     # v4允许已登记目标单位；类型也在产出第一行前检查，不能转换枚举编码。
     calculation_conversion(spec, series.unit).dtype(series.values[0].dtype)
 

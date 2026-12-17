@@ -24,13 +24,12 @@ from ..sources.text_can_spec import CANTextSpec
 from ..legacy.records import PROFILE_ID, field_from_dict
 # 配置校验严格定位并深冻结元数据。
 from .diagnostic_collection import usable_node, collect_node_error
-from .checks import (PlanValidationError, absolute_path, array_at, canonical, choice_at, coordinate_at,
+from .checks import (PlanValidationError, absolute_path, array_at, canonical, choice_at, coordinate_at, file_merge_at,
                      duration_at, fixed_zone_minutes, metadata_at, model_at, number_at, object_at, text_at, timezone_at)
 from .models import SignalPlan, SourcePlan
 
 # BLF文件头是不带时区的当地日期时间；absolute换算UTC必须知道它的时区，不按电脑地区猜。
-BLF_ZONE_REQUIRED = ('BLF按absolute读取时必须写time.timezone：BLF文件头记录的是不带时区的当地时间，'
-                     '例如+08:00；要保持0.1.0及以前的结果写UTC')
+BLF_ZONE_REQUIRED = ('reading BLF as absolute needs time.timezone, because the BLF file header holds local time without a time zone, for example +08:00; write UTC to keep the results of 0.1.0 and earlier')
 from .signal_validity import declared_valid_for
 from .input_defaults import source_defaults, source_reference
 from .input_paths import expand_source_files
@@ -72,12 +71,12 @@ def decoded_dtype(raw: dict, config: SourceSpec | SignalCSVSpec, field: str, pat
     values = [row.values[field] for row in config.rows if field in row.values and row.values[field] is not None]
     kinds = {type(item) for item in values}
     if str in kinds:
-        raise PlanValidationError(path + '.dtype', f'内存字段{field}含文字，无法自动确定类型', 'missing_field',
-            hint='状态文字请写 dtype: enum 并在 choices 中列出每个文字；真假值请直接传 true/false')
+        raise PlanValidationError(path + '.dtype', f'memory field {field} has text, so its type cannot be detected', 'missing_field',
+            hint='for state text write dtype: enum and list each text in choices; give true/false values as true/false')
     if bool in kinds:
         if kinds != {bool}:
-            raise PlanValidationError(path + '.dtype', f'内存字段{field}同时含真假值与数字，无法自动确定类型',
-                'missing_field', hint='按数据含义写 dtype：真假值为 bool（数字编码用 choices 映射），数值为 float64 或 int64')
+            raise PlanValidationError(path + '.dtype', f'memory field {field} has both true/false values and numbers, so its type cannot be detected',
+                'missing_field', hint='write dtype by meaning: bool for true/false (map number codes with choices), float64 or int64 for numbers')
         return 'bool'
     if float in kinds or not kinds:
         return 'float64'
@@ -107,7 +106,7 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
     # dataset分析基准需要至少一个明确来源。
     if not items:
         # 空来源计划无法声明时间坐标。
-        raise PlanValidationError('$.sources', '至少需要一个来源')
+        raise PlanValidationError('$.sources', 'needs at least one source')
     # 当前计划内登记唯一来源名称。
     result, names = [], set()
     # 原文件和来源顺序保持调用者声明。
@@ -121,7 +120,7 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
             # 在种类分派前确认基本对象与kind，不忽略未知顶层键。
             if type(raw) is not dict:
                 # 不从类名或字符串构建来源。
-                raise PlanValidationError(path, 'source必须为对象')
+                raise PlanValidationError(path, 'source must be an object')
             # 仅显式目录/通配符枚举文件名；完整路径仍不stat、不打开业务输入。
             if raw.get('source_type') != 'memory' and ('path' in raw or 'paths' in raw):
                 paths, shifts, starts = expand_source_files(raw, base, path, with_starts=True)
@@ -141,21 +140,23 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                 from .text_inputs import parse_text_source
                 source=parse_text_source(raw,base,path)
                 if source.name in names:
-                    raise PlanValidationError(path+'.name','来源重复：'+source.name)
+                    raise PlanValidationError(path+'.name','duplicate source: '+source.name)
                 names.add(source.name); result.append(source)
                 continue
             # 其余来源只接受内存、信号CSV及受控BLF读取路径。
             if source_type not in ('memory', 'signal_csv', 'can_blf'):
                 # 未支持的来源应在配置阶段拒绝。
-                raise PlanValidationError(path + '.source_type', f'{source_type}不支持；原始CSV请使用raw_can_csv来源', 'capability_unavailable')
+                raise PlanValidationError(path + '.source_type', f'{source_type} is not supported; use a raw_can_csv source for raw CSV', 'capability_unavailable')
             # 格式特有字段必须按种类严格限定。
             if source_type == 'can_blf':
                 # 逐文件start由ASC/BLF连续来源处理；显式can_blf没有逐文件声明。
                 if 'starts' in raw:
-                    raise PlanValidationError(path + '.source_type', '逐文件start需要asc_or_blf来源；省略source_type即可自动选择')
+                    raise PlanValidationError(path + '.source_type', 'per-file start needs an asc_or_blf source; leave out source_type to choose it automatically')
                 # BLF来源使用固定profile、单通道DBC和有序文件路径，只接受声明的读取选项。
-                raw = object_at(raw, path, ('name', 'source_type', 'time', 'dbc_by_channel'),
-                                ('path', 'paths', 'reader_options', 'metadata', 'decode_scope', 'input_check', 'legacy_profile', 'file_merge'))
+                # dbc_by_channel可以省略（FRAME-CONVERT-01）：只导出、转换原帧时用不到DBC。
+                raw = object_at(raw, path, ('name', 'source_type', 'time'),
+                                ('path', 'paths', 'reader_options', 'metadata', 'decode_scope', 'input_check', 'legacy_profile', 'file_merge',
+                                 'dbc_by_channel'))
             else:
                 optional = ('metadata',) if source_type == 'memory' else ('path', 'paths', 'encoding', 'delimiter', 'missing_values', 'metadata')
                 # memory行或CSV时间列不能省略。
@@ -165,7 +166,7 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
             # 重名不能选首项/覆盖。
             if name in names:
                 # 精确指出第二次定义位置。
-                raise PlanValidationError(path + '.name', f'来源重复：{name}')
+                raise PlanValidationError(path + '.name', f'duplicate source: {name}')
             # 只登记当前计划名称。
             names.add(name)
             # 不接受漂移/隐式机器时区等未定义字段。
@@ -185,11 +186,11 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
             # 首版relative必须有明确公共起点声明。
             if time_type == 'relative' and ('origin' not in clock or unit == 'ISO8601' or 'timezone' in clock):
                 # 不把原首点0视为公共origin。
-                raise PlanValidationError(path + '.time', 'relative必须origin，不接受ISO8601或timezone')
+                raise PlanValidationError(path + '.time', 'relative needs origin and does not accept ISO8601 or timezone')
             # absolute坐标已经UTC，不接相对origin。
             if time_type == 'absolute' and 'origin' in clock:
                 # 防止一来源同时声明两种坐标含义。
-                raise PlanValidationError(path + '.time.origin', 'absolute不接受relative origin')
+                raise PlanValidationError(path + '.time.origin', 'absolute does not accept a relative origin')
             # 同一完整relative origin生成相同ID，absolute统一UTC。
             origin = text_at(clock['origin'], path + '.time.origin') if time_type == 'relative' else None
             # ID来自声明内容，不来自机器、文件名或实际首点。
@@ -215,7 +216,7 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                     # 原值对象不是自由元数据，但字段名称允许完整原文。
                     if type(row['values']) is not dict:
                         # 不接受不明列排列或假默认值。
-                        raise PlanValidationError(row_path + '.values', '必须为原字段对象')
+                        raise PlanValidationError(row_path + '.values', 'must be an object of source fields')
                     # 单位/日期与时基种类显式配合。
                     time_ns = coordinate_at(row['time'], row_path + '.time', absolute=time_type == 'absolute', tz=tz)
                     # 原标量模型复制只读值映射，不将None补0。
@@ -226,7 +227,7 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                 # 文件路径必须且只能使用一种明确写法。
                 if ('path' in raw) == ('paths' in raw):
                     # 文件选择已在前面展开，不在这里重复扫描目录或拼接两组路径。
-                    raise PlanValidationError(path, 'path与paths必须且只能提供一个')
+                    raise PlanValidationError(path, 'write exactly one of path and paths')
                 # path单项和paths数组归一为严格原序tuple。
                 raw_paths = [raw['path']] if 'path' in raw else array_at(raw['paths'], path + '.paths')
                 # 词法绝对化不检查文件存在，配置目录作为明确基准。
@@ -234,17 +235,19 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                 if source_type == 'can_blf':
                     # 每个来源按声明顺序读取1至4096个BLF文件，不扫描目录或忽略额外路径。
                     if not 1 <= len(paths) <= (4096):
-                        raise PlanValidationError(path + '.paths', 'BLF来源需要1至4096个有序文件路径')
+                        raise PlanValidationError(path + '.paths', 'a BLF source needs 1 to 4096 file paths in order')
                     profile = choice_at(raw.get('legacy_profile', PROFILE_ID), (PROFILE_ID,), path + '.legacy_profile')
                     options = object_at(raw.get('reader_options', {}), path + '.reader_options', (),
                         ('decode_policy',))
-                    dbc = raw['dbc_by_channel']
-                    if type(dbc) is not dict or len(dbc) != 1:
-                        raise PlanValidationError(path + '.dbc_by_channel', '当前CAN必须恰有一个通道到DBC路径声明')
-                    channel_text = next(iter(dbc))
-                    from .channels import channel_index
-                    channel = channel_index(channel_text, path + '.dbc_by_channel', key=True)
-                    dbc_path = absolute_path(dbc[channel_text], base, path + '.dbc_by_channel.' + channel_text)
+                    channel_text = channel = dbc_path = None
+                    if 'dbc_by_channel' in raw:
+                        dbc = raw['dbc_by_channel']
+                        if type(dbc) is not dict or len(dbc) != 1:
+                            raise PlanValidationError(path + '.dbc_by_channel', 'this CAN source needs exactly one channel-to-DBC entry')
+                        channel_text = next(iter(dbc))
+                        from .channels import channel_index
+                        channel = channel_index(channel_text, path + '.dbc_by_channel', key=True)
+                        dbc_path = absolute_path(dbc[channel_text], base, path + '.dbc_by_channel.' + channel_text)
                     # model_at的path参数表示错误位置；源模型path按位置传递，避免同名冲突。
                     config = model_at(LegacyCANSpec, path, name, paths[0], dbc_path,
                         channel, timebase, unit, offset, profile,
@@ -253,11 +256,12 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                         paths if len(paths)>1 else (),
                         choice_at(options.get('decode_policy','strict'),
                             ('strict','partial','legacy'),path+'.reader_options.decode_policy'),
-                        file_merge=choice_at(raw.get('file_merge','auto'),('auto','concatenate','time_order'),path+'.file_merge'),
+                        file_merge=file_merge_at(raw, path),
                         timezone_offset_minutes=blf_zone)
                     # 默认按实际需求执行，不回填raw；实际执行策略还进入来源描述和运行证明。
                     # 实际绝对定位进入来源声明身份，不读取路径内容或猜测DBC元数据。
-                    identity_input['dbc_by_channel'] = {channel_text: str(dbc_path)}
+                    if dbc_path is not None:
+                        identity_input['dbc_by_channel'] = {channel_text: str(dbc_path)}
                 else:
                     # missing标记精确匹配，包括空字符串，不strip或猜NA。
                     missing = array_at(raw.get('missing_values', ['']), path + '.missing_values')
@@ -318,7 +322,7 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             raw = object_at(raw, path, ('name', 'field'), optional + ('source','dtype','unit','code_dtype'))
             if 'input_unit' in raw and raw['input_unit'] is None:
                 raise PlanValidationError(path + '.conversion.input_unit',
-                    'input_unit不能为null；未指定输入单位时请省略此字段')
+                    'input_unit cannot be null; leave the field out when there is no input unit')
             if 'dtype' in raw:
                 choice_at(raw['dtype'],tuple(item.value for item in SignalDType),path+'.dtype')
             if 'unit' in raw:
@@ -328,8 +332,8 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             # 不靠相同semantic_id推测来源。
             if source not in source_map:
                 # static也必须唯一定位当前来源。
-                raise PlanValidationError(path + '.source', f'未知来源：{source}','invalid_reference',
-                    hint='填写sources中已声明的name：'+', '.join(source_map))
+                raise PlanValidationError(path + '.source', f'unknown source: {source}','invalid_reference',
+                    hint='write a name defined in sources: '+', '.join(source_map))
             # memory行已在配置内可见时检查实际字段，不为CSV额外读表头。
             config = source_map[source].config
             # 记录DBC是否因没有单位而补成unknown，只用于换算失败时给出具体修法（AI-PROG-01/B3）。
@@ -339,6 +343,8 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             # 数值CAN信号的DBC取值表（FIX-STATE-01）；非DBC信号为空。
             state_labels = ()
             if isinstance(config, (LegacyCANSpec,CANTextSpec)):
+                # 信号要按DBC解码：来源没有DBC时在这里报错（FRAME-CONVERT-01）。
+                require_dbc(sources, source, 'signal ' + str(raw['name']))
                 # 原CAN定位严格复用六字段模型；只保存规范键，不把点号原名变成DSL属性。
                 # 当前来源只有一个DBC通道；省略时继承，显式错误仍由原模型检查。
                 field_raw = raw['field']
@@ -349,7 +355,7 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                                             if 'channel' in field_raw else config.channel)
                 locator = model_at(field_from_dict, path + '.field', field_raw)
                 if locator.channel != config.channel:
-                    raise PlanValidationError(path + '.field.channel', '信号通道必须与来源唯一DBC通道一致')
+                    raise PlanValidationError(path + '.field.channel', 'the signal channel must match the one DBC channel of the source')
                 declared_input_unit = 'input_unit' in raw
                 raw = defaults.fill(raw,config,locator,path,config_version=config_version,need_code=raw['name'] in enum_codes)
                 # 无效值（BUG-AI-009）：原始码按DBC换算并入invalid_values，永远不会命中的invalid_values在此报错。
@@ -379,22 +385,22 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                 # 原始码只对DBC解码的CAN信号有意义；已解码数据直接在invalid_values写原值。
                 if 'invalid_raw_codes' in raw:
                     raise PlanValidationError(path + '.invalid_raw_codes',
-                        'invalid_raw_codes只适用于由DBC解码的CAN信号（ASC、BLF、原始CAN CSV）',
-                        hint='已解码信号表或内存数据请在 invalid_values 写表中的原值')
+                        'invalid_raw_codes only applies to CAN signals decoded with a DBC (ASC, BLF, raw CAN CSV)',
+                        hint='for a decoded signal table or in-memory data, write the values from the table in invalid_values')
                 # 已解码数据没有DBC取值表，自动判定无从谈起；写了就指出，避免误以为已排除无效码。
                 if 'dbc_invalid' in raw:
                     raise PlanValidationError(path + '.dbc_invalid',
-                        'dbc_invalid只适用于由DBC解码的CAN信号（ASC、BLF、原始CAN CSV）',
-                        hint='已解码信号表或内存数据请删除此字段，需要时在 invalid_values 写表中的无效原值')
+                        'dbc_invalid only applies to CAN signals decoded with a DBC (ASC, BLF, raw CAN CSV)',
+                        hint='for a decoded signal table or in-memory data, delete this field; if needed, write the invalid values from the table in invalid_values')
                 # 单位没有可靠的默认来源，仍须填写；类型省略时由程序确定（FIX-DTYPE-01）。
                 if 'unit' not in raw:
-                    raise PlanValidationError(path + '.unit','已解析数据没有DBC元数据，请提供unit', 'missing_field')
+                    raise PlanValidationError(path + '.unit','decoded data have no DBC metadata; give unit', 'missing_field')
                 if 'dtype' not in raw:
                     raw = dict(raw, dtype=decoded_dtype(raw, config, field, path))
             # 空memory无实际字段证明，保留空观测状态供报告。
             if isinstance(config, SourceSpec) and config.rows and not any(field in row.values for row in config.rows):
                 # 不造虚拟字段通过T39。
-                raise PlanValidationError(path + '.field', f'原memory字段不存在：{field}')
+                raise PlanValidationError(path + '.field', f'memory field does not exist: {field}')
             # CAN缺省值已由DBC元数据推导；不扫描日志猜数据类型。
             dtype = choice_at(raw['dtype'], tuple(item.value for item in SignalDType), path + '.dtype')
             # choices用二元JSON数组保存int/bool/str编码类型，避免对象键字符串化。
@@ -404,7 +410,7 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                 # 不接无类型字典编码或错长度配对。
                 if type(pair) is not list or len(pair) != 2:
                     # 核心随后继续检查标签域与重复编码。
-                    raise PlanValidationError(f'{path}.choices[{choice_index}]', 'choices项必须为[原编码, 标签]二元数组')
+                    raise PlanValidationError(f'{path}.choices[{choice_index}]', 'each choices item must be a pair [code, label]')
                 # 仅冻结结构，不做bool truthiness或整数float转换。
                 choices.append(tuple(pair))
             # 范围若存在必须保持二端点原数值。
@@ -422,9 +428,8 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                         affine_conversion(raw["input_unit"], raw["unit"])
                     except ValueError as error:
                         raise PlanValidationError(path + ".conversion",
-                            f'DBC 没有给信号 {dbc_signal_without_unit} 单位，不能自动推导到 {raw["unit"]}',
-                            hint="无量纲信号（如方向、模式、计数）写 conversion: {input_unit: '1'}；"
-                                 "有物理单位时把 conversion.input_unit 写成解码值的单位，程序再换算到 unit") from error
+                            f'the DBC gives signal {dbc_signal_without_unit} no unit, so it cannot be converted to {raw["unit"]}',
+                            hint="for a signal without a unit (direction, mode, count) write conversion: {input_unit: '1'}; with a physical unit, write the unit of the decoded value in conversion.input_unit and it is converted to unit") from error
                 scale, offset, _ = model_at(affine_conversion, path + ".conversion",
                     raw.get("input_unit", raw["unit"]), raw["unit"])
             dtype = model_at(converted_dtype, path + ".dtype", original_dtype, scale, offset).value
@@ -450,3 +455,20 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             collect_node_error(error, path, raw)
     # 全部契约已经冻结，不依赖用户列表生命周期。
     return tuple(result)
+
+
+def require_dbc(sources: 'Iterable[SourcePlan]', name: str, user: str) -> None:
+    """用到CAN来源的DBC前核对它写了dbc_by_channel（FRAME-CONVERT-01：只导出、转换原帧时DBC可以省略）。
+
+    参数:
+        sources (Iterable[SourcePlan]): 计划里按配置先后排列的来源。
+        name (str): 被用到的来源名。
+        user (str): 用到它的配置项说明，例如“信号pack_current”，写进报错。
+    返回: None（来源不是CAN、不存在或写了DBC时都不报错，其余检查由调用方负责）。
+    异常: PlanValidationError，位置为$.sources[序号].dbc_by_channel，说明是哪个配置项要按DBC解码这个来源的报文。
+    """
+    for index, source in enumerate(sources):
+        if source.name == name and getattr(source.config, 'dbc_path', False) is None:
+            raise PlanValidationError(f'$.sources[{index}].dbc_by_channel',
+                f'{user} needs to decode frames of source {name}, but this source has no dbc_by_channel; map its channels to DBC files, '
+                'for example dbc_by_channel: {"1": vehicle.dbc}. It can be left out only when raw frames are just exported or converted', 'missing_field')

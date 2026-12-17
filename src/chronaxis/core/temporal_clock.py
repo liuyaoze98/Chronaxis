@@ -12,14 +12,14 @@ def require_clock_advances(ticks, advances, record_clock, previous):
     返回: None。异常: TypeError/ValueError，不推进任何状态；首点不能虚构前序周期。
     """
     if type(record_clock) is not bool:
-        raise TypeError('record_clock需要bool')
+        raise TypeError('record_clock must be bool')
     if not record_clock:
         if advances is not None:
-            raise ValueError('实际计时不能混入固定周期增量')
+            raise ValueError('Actual timing cannot mix in fixed period steps')
         return
     if type(advances) is not tuple or len(advances) != len(ticks):
-        raise TypeError('记录计时需要与完整组等长的增量tuple')
+        raise TypeError('Record timing needs a tuple of steps as long as the complete groups')
     if any(type(value) is not int or not 0 <= value < (1 << 63) for value in advances):
-        raise ValueError('计时增量需要非负int64整数')
+        raise ValueError('Timing steps must be non-negative int64 integers')
     if previous is None and advances and advances[0] != 0:
-        raise ValueError('首条记录不能增加尚不存在的间隔')
+        raise ValueError('The first record cannot add a gap that does not exist yet')

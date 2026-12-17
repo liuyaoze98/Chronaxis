@@ -140,7 +140,10 @@ class ConfigurationTemplateTests(unittest.TestCase):
                     if template.name=='can-export':
                         import can
                         index=[json.loads(s) for s in (published_file(self.published,'exports.jsonl')).read_text(encoding='utf-8').splitlines()]
-                        frames=export_root(self.published)/index[0]['directory']/'frames.asc'
+                        # 帧文件名由模板里的name给出（FRAME-CONVERT-01），从导出索引里取它的名字。
+                        name,=[item['name'] for item in index[0]['files'] if item['name']!='manifest.json']
+                        self.assertTrue(name.endswith('.asc'))
+                        frames=export_root(self.published)/index[0]['directory']/name
                         with can.ASCReader(str(frames)) as reader:messages=list(reader)
                         # 整会话导出包含3秒的最后一条记录（FIX-TIME-01 D2），共4帧。
                         self.assertEqual([bytes(m.data) for m in messages],[b'\x01\x05',b'\x03\x06',b'\x01\x07',b'\xff'])
@@ -154,10 +157,10 @@ class ConfigurationTemplateTests(unittest.TestCase):
         try:self.assertEqual(json.loads(report.report_path.read_text(encoding='utf-8'))['counts'],
             dict(completed=2,failed=0,cancelled=0))
         finally:report.close()
-        tables=[job.output_dir / entry['name'] for job in report.jobs for entry in json.loads(job.manifest_path.read_text(encoding='utf-8'))['outputs'] if entry['name'].startswith('会话结果_')];self.assertEqual(len(tables),2)
+        tables=[job.output_dir / entry['name'] for job in report.jobs for entry in json.loads(job.manifest_path.read_text(encoding='utf-8'))['outputs'] if entry['name'].startswith('session_results_')];self.assertEqual(len(tables),2)
         for table in tables:
             with table.open(encoding='utf-8-sig',newline='') as stream:rows=list(csv.DictReader(stream))
-            self.assertEqual(float(rows[0]['energy（J）']),38)
+            self.assertEqual(float(rows[0]['energy (J)']),38)
 
 
 

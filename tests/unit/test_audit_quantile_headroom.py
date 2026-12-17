@@ -135,7 +135,7 @@ class QuantileHeadroomTests(unittest.TestCase):
                 budget.reserve_ram(external)
                 try:
                     self.consume(owner, 0, 2)
-                    with self.assertRaisesRegex(BudgetExceededError, 'rank.*必要样本存储'):
+                    with self.assertRaisesRegex(BudgetExceededError, 'rank.*needed sample storage'):
                         owner.finish()
                     self.assertEqual(owner._reduction._quantile._size, 0)
                 finally:

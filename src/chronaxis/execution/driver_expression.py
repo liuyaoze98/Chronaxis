@@ -44,11 +44,11 @@ class DriverExpression:
         """
         if (type(static) is not StaticExpression or type(static.bindings) is not DeclarationBindings
                 or not isinstance(state, LatestSignalState)):
-            raise TypeError('驱动求值需要静态表达式及真实最新状态')
+            raise TypeError('Driver evaluation needs a static expression and the real latest state')
         if backend not in ('reference', 'numpy'):
-            raise ValueError('驱动求值后端需要reference或numpy')
+            raise ValueError('The driver evaluation backend must be reference or numpy')
         if static.root.dtype not in (D.FLOAT64, D.INT64, D.UINT64, D.BOOL,D.ENUM):
-            raise ValueError('驱动求值需要数值、BOOL或ENUM表达式')
+            raise ValueError('Driver evaluation needs a number, BOOL or ENUM expression')
         self._budget, self._state = state.budget, state
         self._held_cost = self._fixed_cost = self._work_cost = 0
         self._closed = self._closing = self._failed = False
@@ -67,9 +67,9 @@ class DriverExpression:
                 (static.root, static.text, static.normalized_ast, static.dependencies, derived)), '_fixed_cost')
             checked = validate_expression(static.text, static.bindings, derived=derived, unit=static.root.unit)
             if checked != static:
-                raise ValueError('驱动表达式与原声明不一致')
+                raise ValueError('The driver expression does not match the declaration')
             if static.bindings.session_id != state.session_id:
-                raise ValueError('驱动表达式不属于当前会话')
+                raise ValueError('The driver expression does not belong to the current session')
             names = set(static.dependencies) | ({driver} if driver is not None else set())
             for name in names:
                 declared = static.bindings.resolve(name)
@@ -78,7 +78,7 @@ class DriverExpression:
                 if declared.valid_for_ns is None and actual is not None:
                     declared = replace(declared, valid_for_ns=actual.valid_for_ns)
                 if actual != declared:
-                    raise ValueError('驱动表达式与实际信号定义不同：' + str(name))
+                    raise ValueError('The driver expression differs from the signal definition: ' + str(name))
             static.bindings.require_synchronized(tuple(sorted(names)))
             # 固定申请已覆盖完整点对及每点16字节的只读列，参考后端直接二分原点对。
             self._static = pack_requested_lookups(checked) if backend == 'numpy' else checked
@@ -103,7 +103,7 @@ class DriverExpression:
                 pending.extend(node.args)
             self._workspace = 65536 + nodes * 4096 + len(self._definitions) * 4096
         except BaseException as exc:
-            _cleanup_owner(self, exc, 'driver_expression_cleanup_owner', '驱动表达式')
+            _cleanup_owner(self, exc, 'driver_expression_cleanup_owner', 'driver expression')
             raise
         finally:
             # 构造失败保留异常栈时，不让临时编译树在退款后继续存活。
@@ -112,7 +112,7 @@ class DriverExpression:
     def _require_open(self):
         """拒绝失败或关闭后的求值。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._closing or self._failed or self._state.closed:
-            raise ResultClosedError('驱动表达式或借用状态已关闭/失败')
+            raise ResultClosedError('The driver expression or the state it uses is closed or failed')
 
     def _context_at(self, time_ns, *, continuous=False):
         """读取当前持有值在实际时刻的有效性。参数: time_ns整数ns。返回: context及未来到期点。异常: 模型/分配错误。"""
@@ -229,7 +229,7 @@ class DriverExpression:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('活动依赖检查费用释放失败：' + type(cleanup).__name__)
+                primary.add_note('Releasing activity input check memory failed: ' + type(cleanup).__name__)
 
     def _output_deadline(self, time, output, deadlines):
         """选取首次可见失效。参数: 当前纳秒、输出、TTL/来源候选末端。
@@ -290,7 +290,7 @@ class DriverExpression:
             if revision == self._last_revision:
                 return None
             if revision != self._last_revision + 1:
-                raise ValueError('驱动求值不能跳过已提交的完整组')
+                raise ValueError('Driver evaluation cannot skip a committed complete group')
             time = self._state.last_time_ns
             previous_time, self._last_group_time = self._last_group_time, time
             self._invalidated_at = None
@@ -360,7 +360,7 @@ class DriverExpression:
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('驱动表达式清理失败：' + type(cleanup).__name__)
+                primary.add_note('Cleaning up the driver expression failed: ' + type(cleanup).__name__)
 
     @property
     def invalidated_at(self):
@@ -383,7 +383,7 @@ class DriverExpression:
         try:
             time = require_int64_ns(time_ns,'expression.query_time')
             if type(continuous) is not bool or self._state.last_time_ns is not None and time < self._state.last_time_ns:
-                raise ValueError('边界查询需要bool视图且不能回读已覆盖的旧状态')
+                raise ValueError('A boundary query needs a bool view and cannot read back an overwritten state')
             _reserve_owned_ram(self,self._workspace,'_work_cost')
             context,deadlines = self._context_at(time,continuous=continuous)
             output = self._evaluate_values(context, unobserved)
@@ -410,7 +410,7 @@ class DriverExpression:
                 self._failed=True
                 if primary is None:
                     raise
-                primary.add_note('规则边界求值费用释放失败：'+type(cleanup).__name__)
+                primary.add_note('Releasing rule boundary evaluation memory failed: '+type(cleanup).__name__)
 
     def evaluate_point_right(self, time_ns: int) -> tuple:
         """一次取得规则需要的点值、右侧保持值及右侧截止。
@@ -424,7 +424,7 @@ class DriverExpression:
             其余时刻两者的上下文完全相同，只求值一次。
         """
         if self._has_where:
-            raise ValueError('where表达式需要分别查询点值与右侧值')
+            raise ValueError('A where expression needs the point value and the right-side value separately')
         self._require_open()
         ends = self._observation_ends or {}
         if any(ends.get(definition.source) == time_ns for _, definition in self._definitions):

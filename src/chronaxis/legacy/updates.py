@@ -38,9 +38,9 @@ def _require_nonnegative_int(value: int, field: str) -> int:
     """
     # 身份整数的协议比共享时间的Integral协议严格，不能隐式接受数组标量。
     if type(value) is not int:
-        raise TypeError(f"{field}必须为原生非布尔整数")
+        raise TypeError(f"{field} must be an int, not bool")
     if value < 0:
-        raise ValueError(f"{field}必须非负")
+        raise ValueError(f"{field} must not be negative")
     return value
 
 
@@ -112,28 +112,28 @@ class LegacyDecodedUpdate:
         # 四个标志各自来自原帧，不用Python真值转换补齐缺失或整数标志。
         for field in ("is_extended", "is_fd", "is_remote", "is_error"):
             if type(getattr(self, field)) is not bool:
-                raise TypeError(f"{field}必须为原生bool")
+                raise TypeError(f"{field} must be bool")
         maximum_id = 0x1FFFFFFF if self.is_extended else 0x7FF
         if self.frame_id > maximum_id:
-            raise ValueError("frame_id超出对应标准帧或扩展帧范围")
+            raise ValueError("frame_id is outside the standard or extended frame range")
 
         # 引用只核对已有类型和来源身份，不把手工引用当作真实旧求值的证明。
         if not isinstance(self.source_ref, SourceRef):
-            raise TypeError("source_ref必须为SourceRef")
+            raise TypeError("source_ref must be a SourceRef")
         if self.source_ref.source_name != self.source:
-            raise ValueError("source_ref.source_name必须与source一致")
+            raise ValueError("source_ref.source_name must match source")
         if not isinstance(self.quality, QualityFlag):
-            raise TypeError("quality必须为QualityFlag")
+            raise TypeError("quality must be a QualityFlag")
 
         # 边遍历边校验并复制，避免先校验后再遍历时混入未经检查的新值。
         if type(self.values) not in (dict, MappingProxyType):
-            raise TypeError("values仅接受精确dict或MappingProxyType")
+            raise TypeError("values only accepts a dict or MappingProxyType")
         copied = {}
         for key, value in self.values.items():
             if type(key) is not str:
-                raise TypeError("values的键必须为原生str")
+                raise TypeError("keys of values must be str")
             if not key:
-                raise ValueError("values的键不能为空")
+                raise ValueError("keys of values cannot be empty")
             require_scalar(value)
             copied[key] = value
 
@@ -169,7 +169,7 @@ class LegacyUntimedUpdate(LegacyDecodedUpdate):
         """
         # 调用方不能把带真实时间的输入误报为未采集时间。
         if self.time_ns is not None:
-            raise TypeError("LegacyUntimedUpdate.time_ns必须为None")
+            raise TypeError("LegacyUntimedUpdate.time_ns must be None")
         self._freeze_fields()
 
 
@@ -248,9 +248,9 @@ class LegacyUpdateOrder:
         """
         # 只接受已验证的更新模型；序号关系不从其他帧对象或原值中猜测。
         if not isinstance(update, LegacyDecodedUpdate):
-            raise TypeError("update必须为LegacyDecodedUpdate")
+            raise TypeError("update must be a LegacyDecodedUpdate")
         if update.source != self._source or update.source_ref.session_id != self._session_id:
-            raise ValueError("update必须属于本会话和来源")
+            raise ValueError("update must belong to this session and source")
 
         # 当前帧身份不含值、质量或section引用，允许同帧多次真实求值。
         frame = (
@@ -260,15 +260,15 @@ class LegacyUpdateOrder:
         last_time, last_sequence, last_evaluation, count, last_frame = self._state
         # count区分空状态和已接受无时间更新；保持原五元状态便于原子复制。
         if count and (last_time is None) != (update.time_ns is None):
-            raise ValueError("同一顺序器不能混用有时间和无时间更新")
+            raise ValueError("One sequencer cannot mix timed and untimed updates")
         if last_time is not None and update.time_ns < last_time:
-            raise ValueError("time_ns不能回退")
+            raise ValueError("time_ns cannot go backwards")
         if last_sequence is not None and update.sequence < last_sequence:
-            raise ValueError("sequence不能回退")
+            raise ValueError("sequence cannot go backwards")
         if last_evaluation is not None and update.evaluation_index <= last_evaluation:
-            raise ValueError("evaluation_index必须严格递增")
+            raise ValueError("evaluation_index must be strictly increasing")
         if update.sequence == last_sequence and frame != last_frame:
-            raise ValueError("同一sequence的原帧身份必须一致")
+            raise ValueError("The frame identity must be the same within one sequence")
 
         # 先完成计数和tuple分配，再以单一写入提交；拒绝路径不接触已有状态。
         next_state = (

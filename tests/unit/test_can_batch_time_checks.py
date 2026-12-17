@@ -27,9 +27,9 @@ from chronaxis.timebase.conversion import (INT64_MIN, INT64_MAX, TimeOverflowErr
 def decimal_reference(value):
     """用独立Decimal算法复现原float入口的结果和错误。参数: 原float。返回: ns/量化。异常: 原类别和文本。"""
     if type(value) is not float:
-        raise TypeError('原CAN时间需要float')
+        raise TypeError('The CAN time must be a float')
     if not math.isfinite(value):
-        raise ValueError('原CAN时间必须有限')
+        raise ValueError('The CAN time must be finite')
     # float64的精确十进制展开最多1074位量级，1200位可覆盖乘十亿的全部有效位。
     with localcontext() as context:
         context.prec = 1200
@@ -156,7 +156,7 @@ class CANBatchTimeCheckTests(unittest.TestCase):
         owner = self.owner((first, second), 11, next_values=(-1.0,))
         CANBatchObservationRead._load_batch(owner)
         self.assertEqual(owner._mapped_times, ((11, True), (11, True)))
-        with self.assertRaisesRegex(SourceReadError, 'CAN原yield时间回退，禁止重排'):
+        with self.assertRaisesRegex(SourceReadError, 'CAN record time goes backwards; records are not reordered'):
             CANBatchObservationRead._load_batch(owner)
         self.assertEqual((owner._first_ns, owner._last_ns, owner._row_count), (11, 11, 2))
 

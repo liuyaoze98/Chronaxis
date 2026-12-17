@@ -1,6 +1,6 @@
 # 配置字段完整参考
 
-> 对应 Chronaxis 0.4.0。
+> 对应 Chronaxis 0.5.0。
 
 先读[配置教程](../configuration.md)。JSON路径含`$defs`的条目是可复用结构；`$ref`指向这些结构。schema描述形状，运行能力由计划解析和AnalysisRunner校验决定，不能据枚举值推断已接线。
 
@@ -2109,8 +2109,7 @@
 {
   "type": "object",
   "required": [
-    "source_type",
-    "dbc_by_channel"
+    "source_type"
   ],
   "additionalProperties": false
 }
@@ -2553,7 +2552,7 @@
     "minLength": 1,
     "pattern": "\\S"
   },
-  "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。"
+  "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。只导出或转换原始报文、不解码信号时可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样。"
 }
 ```
 
@@ -2611,7 +2610,7 @@
     "requested"
   ],
   "default": "requested",
-  "description": "CAN解码尝试范围。默认requested，只解码当前分析需要的报文/字段；all扩大尝试解码的范围。仅can_blf读取路径接受显式字段。省略source_type或使用asc_or_blf时，纯BLF且无逐文件offsets可填写；纯ASC、混合ASC/BLF、纯BLF带逐文件offsets必须省略（省略仍按需解码）。对纯BLF串行接续，strict/partial跳过远程帧和错误帧。all不保证每帧有DBC定义、解码成功或生成逐帧诊断；选择all本身不要求填写dataset.domain。文件并行和time_order只支持requested。"
+  "description": "CAN解码尝试范围。默认requested，只解码当前分析需要的报文/字段；all扩大尝试解码的范围。仅can_blf读取路径接受显式字段。省略source_type或使用asc_or_blf时，纯BLF且无逐文件offsets可填写；纯ASC、混合ASC/BLF、纯BLF带逐文件offsets必须省略（省略仍按需解码）。对纯BLF串行接续，strict/partial跳过远程帧和错误帧。all不保证每帧有DBC定义、解码成功或生成逐帧诊断；选择all本身不要求填写dataset.domain。文件并行和按时间排（merge_by_time）只支持requested。"
 }
 ```
 
@@ -2634,12 +2633,12 @@
 ```json
 {
   "enum": [
-    "auto",
-    "concatenate",
-    "time_order"
+    "strict_validation",
+    "merge_by_time",
+    "move_to_follow"
   ],
-  "default": "auto",
-  "description": "控制同一来源的多个文件如何衔接。auto（默认）在运行开始时决定：BLF读文件头起止时刻，不交叠按paths顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可以比较时按时间归并；结果说明写出实际选择。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
+  "default": "merge_by_time",
+  "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC没有日期、BLF与ASC混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
 }
 ```
 
@@ -2649,8 +2648,7 @@
 {
   "type": "object",
   "required": [
-    "source_type",
-    "dbc_by_channel"
+    "source_type"
   ],
   "additionalProperties": false
 }
@@ -3143,7 +3141,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。"
+  "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。只导出或转换原始报文、不解码信号时可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样。"
 }
 ```
 
@@ -3247,12 +3245,12 @@
 ```json
 {
   "enum": [
-    "auto",
-    "concatenate",
-    "time_order"
+    "strict_validation",
+    "merge_by_time",
+    "move_to_follow"
   ],
-  "default": "auto",
-  "description": "控制同一来源的多个文件如何衔接。auto（默认）在运行开始时决定：BLF读文件头起止时刻，不交叠按paths顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可以比较时按时间归并；结果说明写出实际选择。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
+  "default": "merge_by_time",
+  "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC没有日期、BLF与ASC混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
 }
 ```
 
@@ -3264,7 +3262,6 @@
   "required": [
     "source_type",
     "time",
-    "dbc_by_channel",
     "reader"
   ],
   "additionalProperties": false
@@ -3733,7 +3730,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。"
+  "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。只导出或转换原始报文、不解码信号时可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样。"
 }
 ```
 
@@ -6028,9 +6025,6 @@
 ```json
 {
   "type": "object",
-  "required": [
-    "dbc_by_channel"
-  ],
   "additionalProperties": false,
   "description": "自动选择ASC或BLF读取；格式特有参数由实际来源检查。"
 }
@@ -6512,7 +6506,7 @@
     "minLength": 1,
     "pattern": "\\S"
   },
-  "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。"
+  "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。只导出或转换原始报文、不解码信号时可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样。"
 }
 ```
 
@@ -6631,7 +6625,7 @@
     "requested"
   ],
   "default": "requested",
-  "description": "CAN解码尝试范围。默认requested，只解码当前分析需要的报文/字段；all扩大尝试解码的范围。仅can_blf读取路径接受显式字段。省略source_type或使用asc_or_blf时，纯BLF且无逐文件offsets可填写；纯ASC、混合ASC/BLF、纯BLF带逐文件offsets必须省略（省略仍按需解码）。对纯BLF串行接续，strict/partial跳过远程帧和错误帧。all不保证每帧有DBC定义、解码成功或生成逐帧诊断；选择all本身不要求填写dataset.domain。文件并行和time_order只支持requested。"
+  "description": "CAN解码尝试范围。默认requested，只解码当前分析需要的报文/字段；all扩大尝试解码的范围。仅can_blf读取路径接受显式字段。省略source_type或使用asc_or_blf时，纯BLF且无逐文件offsets可填写；纯ASC、混合ASC/BLF、纯BLF带逐文件offsets必须省略（省略仍按需解码）。对纯BLF串行接续，strict/partial跳过远程帧和错误帧。all不保证每帧有DBC定义、解码成功或生成逐帧诊断；选择all本身不要求填写dataset.domain。文件并行和按时间排（merge_by_time）只支持requested。"
 }
 ```
 
@@ -6654,12 +6648,12 @@
 ```json
 {
   "enum": [
-    "auto",
-    "concatenate",
-    "time_order"
+    "strict_validation",
+    "merge_by_time",
+    "move_to_follow"
   ],
-  "default": "auto",
-  "description": "控制同一来源的多个文件如何衔接。auto（默认）在运行开始时决定：BLF读文件头起止时刻，不交叠按paths顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可以比较时按时间归并；结果说明写出实际选择。concatenate按paths顺序读取，仅在任务要求检查的时间范围内拒绝回退；time_order要求各文件中参与排序的记录时间有序，按记录时间、文件位置、原记录顺序稳定归并。保留重叠报文，不自动平移时间或去重。该选择与进程数无关。"
+  "default": "merge_by_time",
+  "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC没有日期、BLF与ASC混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
 }
 ```
 
@@ -12890,7 +12884,8 @@
 {
   "type": "object",
   "required": [
-    "format"
+    "format",
+    "name"
   ],
   "additionalProperties": false
 }
@@ -12986,6 +12981,16 @@
 }
 ```
 
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.name`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "输出报文文件的名字，必填，不含扩展名（程序按format加上；写了扩展名时须与format一致）。一次写出多个文件时用占位符区分：{source}换成源文件名（split为true且有多个源文件时必须写）；按窗口导出时可用{window}（窗口名）与{n}（这个窗口的第几个片段，从1起）。除占位符外不能写花括号与\\ / : * ? \" < > |，加扩展名后不超过128个字符。例如\"充电全程\"、\"{source}_接续\"、\"{window}_{n}\"。"
+}
+```
+
 ## `$.properties.outputs.properties.can_frames.oneOf[1].properties.scope`
 
 ```json
@@ -13077,6 +13082,94 @@
   "type": "string",
   "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
   "description": "给写出时间整体加的固定偏移，带s/ms/us/ns单位，可正可负；不改变分析时间。来源对齐用的time.offset不进入导出。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.split`
+
+```json
+{
+  "type": "boolean",
+  "default": false,
+  "description": "是否按源文件分开写出。false（默认）：全部源文件合成一个文件。true：每个在导出范围内有报文的源文件写一个文件，文件名由name里的{source}区分；同一份导出里的各文件共用一个日期行，时间接着往下走，在CANoe里一起加载不会叠在一起。分开写出只在直接导出适用时可用，不适用时报错并提示删去split或写false。只为在CANoe里回放分卷修正时间时，也可以用chronaxis can convert。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.filter`
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "description": "按报文ID或通道只写出一部分报文，省略时写出全部。ids、exclude_ids、channels至少写一项，同时写时都要满足。只影响写出的报文，不影响计算用到的信号；重采样时要重建的报文不能被筛掉。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.ids`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "只写出这些报文ID。每项写一个ID或一个范围：整数（例如485），或文字——0x开头按十六进制（例如\"0x1E5\"），否则按十进制；范围写成\"0x100-0x1FF\"（两端都含）。标准帧与扩展帧的ID数值相同时都算。错误帧没有ID，写了ids时不写出。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.ids.items`
+
+```json
+{
+  "type": [
+    "integer",
+    "string"
+  ],
+  "minimum": 0,
+  "maximum": 536870911,
+  "minLength": 1
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.exclude_ids`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "不写出这些报文ID，写法同ids；与ids同时写时先选后去。错误帧没有ID，不受它影响。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.exclude_ids.items`
+
+```json
+{
+  "type": [
+    "integer",
+    "string"
+  ],
+  "minimum": 0,
+  "maximum": 536870911,
+  "minLength": 1
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.channels`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "只写出这些通道的报文，通道从1起（与dbc_by_channel相同）；错误帧也按通道筛选。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.filter.properties.channels.items`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1
 }
 ```
 

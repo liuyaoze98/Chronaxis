@@ -18,7 +18,7 @@ def guide_path(language="zh"):
     异常: 未知语言ValueError；指南缺失FileNotFoundError。只支持普通目录安装。
     """
     if language not in ("zh", "en"):
-        raise ValueError("指南语言应为zh或en")
+        raise ValueError("The guide language must be zh or en")
     package = Path(__file__).resolve().parent
     installed = package / "guide"
     # 已有安装目录时不借源码补齐损坏资源；可编辑/源码布局直接使用人工入口。
@@ -27,10 +27,10 @@ def guide_path(language="zh"):
     else:
         root = package.parent.parent / "Docs/AI"
         if not (root / "inputs.lock.json").is_file():
-            raise FileNotFoundError("安装包缺少用户指南，请重新安装同版本的完整wheel")
+            raise FileNotFoundError("The installed package has no user guide; reinstall the full wheel of the same version")
     entry = root / ("en/README.md" if language == "en" else "README.md")
     if not entry.is_file():
-        raise FileNotFoundError("用户指南入口缺失：" + str(entry))
+        raise FileNotFoundError("User guide entry is missing: " + str(entry))
     return entry.resolve()
 
 
@@ -41,7 +41,7 @@ def manual_path(language="zh"):
     异常: 未知语言ValueError；手册缺失FileNotFoundError。只支持普通目录安装。
     """
     if language not in ("zh", "en"):
-        raise ValueError("手册语言应为zh或en")
+        raise ValueError("The manual language must be zh or en")
     package = Path(__file__).resolve().parent
     installed = package / "manual"
     # 安装包使用构建时写入的manual目录；源码/可编辑布局直接阅读Docs/Current原文。
@@ -50,10 +50,10 @@ def manual_path(language="zh"):
     else:
         root = package.parent.parent / "Docs/Current"
         if not (root / "documentation.json").is_file():
-            raise FileNotFoundError("安装包缺少用户手册，请重新安装同版本的完整wheel")
+            raise FileNotFoundError("The installed package has no user manual; reinstall the full wheel of the same version")
     entry = root / ("en/index.md" if language == "en" else "index.md")
     if not entry.is_file():
-        raise FileNotFoundError("用户手册入口缺失：" + str(entry))
+        raise FileNotFoundError("User manual entry is missing: " + str(entry))
     return entry.resolve()
 
 
@@ -68,7 +68,7 @@ def _installed_archive(root):
         for name in sorted({"manifest.json", *manifest["sha256"]}):
             path = (root / name).resolve()
             if not path.is_relative_to(root.resolve()):
-                raise ValueError("指南成员路径超出资料目录")
+                raise ValueError("A guide file path is outside the guide folder")
             info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
             info.create_system = 3
             info.external_attr = 0o100644 << 16
@@ -85,7 +85,7 @@ def export_guide(output):
     else:
         builder = Path(__file__).resolve().parents[2] / "tools/build_ai_guide.py"
         if not builder.is_file() or not (builder.parent.parent / "Docs/AI/inputs.lock.json").is_file():
-            raise FileNotFoundError("安装包缺少用户指南，请重新安装同版本的完整wheel")
+            raise FileNotFoundError("The installed package has no user guide; reinstall the full wheel of the same version")
         data = run_path(str(builder))["build"]()
     target = Path(output)
     # 独占创建避免覆盖用户资料；只有自己成功创建且写入失败时才移除残件。
@@ -97,6 +97,6 @@ def export_guide(output):
         try:
             target.unlink()
         except OSError as cleanup:
-            error.add_note("未能清理本次未完成的资料文件：" + str(cleanup))
+            error.add_note("Failed to clean up the unfinished guide files of this run: " + str(cleanup))
         raise
     return target

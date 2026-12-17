@@ -174,9 +174,9 @@ class CANPlanningTests(unittest.TestCase):
         self.assertEqual(report.capability_status['interval_execution'], 'implemented')
         for key in ('legacy_sum',):
             self.assertEqual(report.capability_status[key], 'unavailable')
-        for text in ('metadata_status=declared', '实际输入及DBC字段、单位将在读取时核对',
-                     '匹配报文缺少所需信号时记为无效', '其他报文不更新该信号',
-                     '解码策略按本来源配置执行', 'RSS上限', '实际RAM峰值'):
+        for text in ('metadata_status=declared', 'the input, DBC fields and units are checked when reading',
+                     'a matching frame without a needed signal makes it invalid', 'other frames do not update it',
+                     'decoding follows this source\'s settings', 'RSS limit', 'peak RAM'):
             self.assertTrue(any(text in warning for warning in report.warnings), text)
         self.assertFalse(any('由进程退出回收FD' in warning for warning in report.warnings))
         self.assertEqual(explanation.plan_identity, plan.identity)
@@ -271,7 +271,10 @@ class CANPlanningTests(unittest.TestCase):
             config = deepcopy(original)
             del config['sources'][0][removed]
             with self.subTest(removed=removed):
-                self.assert_invalid(config, path_prefix='$.sources[0]', code='missing_field')
+                # dbc_by_channel在schema里可以省略（FRAME-CONVERT-01：只导出原始报文时用不到DBC）；
+                # 这份配置有信号要按DBC解码，由计划阶段在$.sources[0].dbc_by_channel报缺少。
+                self.assert_invalid(config, path_prefix='$.sources[0]', code='missing_field',
+                                    schema_reject=removed != 'dbc_by_channel')
         relative = deepcopy(original)
         del relative['sources'][0]['time']['clock']
         # 单来源可使用自动时间基准；显式空origin仍不是省略。

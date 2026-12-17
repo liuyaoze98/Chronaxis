@@ -69,7 +69,7 @@ _affine_integer(raw, selected, dtype, scale, offset)
 
 调用侧校验类型，分配错误传播；不逐样本用Python算数。
 
-源码：[`src/chronaxis/core/normalize_numpy.py:34`](../../../src/chronaxis/core/normalize_numpy.py#L34)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/normalize_numpy.py:34`](../../../src/chronaxis/core/normalize_numpy.py#L34)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_float_limit"></a>
 ## `_float_limit`
@@ -95,7 +95,7 @@ float端点，大到不可表示的整数按方向得到Inf/最大有限值。
 
 配置类型已校验；数值转换溢出仅表示不可达端点。
 
-源码：[`src/chronaxis/core/normalize_numpy.py:146`](../../../src/chronaxis/core/normalize_numpy.py#L146)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/normalize_numpy.py:146`](../../../src/chronaxis/core/normalize_numpy.py#L146)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_in_range"></a>
 ## `_in_range`
@@ -122,7 +122,7 @@ _in_range(raw, low, high)
 
 无。整数列先把端点收成该dtype内的整数（下界向上取整、上界向下取整），避免NumPy把超宽Python整数或负数与uint64比较时提升为float；浮点列直接比较，端点由与解码相同的换算求得。
 
-源码：[`src/chronaxis/core/normalize_numpy.py:168`](../../../src/chronaxis/core/normalize_numpy.py#L168)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/normalize_numpy.py:168`](../../../src/chronaxis/core/normalize_numpy.py#L168)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-normalize_numpy"></a>
 ## `normalize_numpy`
@@ -157,7 +157,7 @@ MemoryError: 数组分配失败。数值溢出、非有限值或精度损失记�
 
 返回类型：[NumericArray](chronaxis.core.numeric_numpy.md#api-NumericArray)。
 
-源码：[`src/chronaxis/core/normalize_numpy.py:186`](../../../src/chronaxis/core/normalize_numpy.py#L186)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/normalize_numpy.py:186`](../../../src/chronaxis/core/normalize_numpy.py#L186)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-memory_series_numpy"></a>
 ## `memory_series_numpy`
@@ -192,4 +192,4 @@ MemoryError: 装箱、结果或数组分配失败。
 
 返回类型：[SignalSeries](chronaxis.core.state.md#api-SignalSeries)。
 
-源码：[`src/chronaxis/core/normalize_numpy.py:355`](../../../src/chronaxis/core/normalize_numpy.py#L355)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/normalize_numpy.py:355`](../../../src/chronaxis/core/normalize_numpy.py#L355)（行号对应 Chronaxis 0.5.0 源码）。

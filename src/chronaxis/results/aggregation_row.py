@@ -41,13 +41,13 @@ class SummaryAggregationRow:
         for name in ('dataset_id','entity_id','session_id','aggregation_id','source_id'):
             require_identifier(getattr(self,name),name)
         if self.source_kind not in ('calculation','sequence','rule','window'):
-            raise ValueError('聚合来源类型错误')
+            raise ValueError('Wrong aggregation source type')
         if self.operation not in ('count','sum','mean','variance','quantile','median'):
-            raise ValueError('聚合操作错误')
+            raise ValueError('Wrong aggregation operation')
         if type(self.group_keys) is not tuple or type(self.group_values) is not tuple or len(self.group_keys)!=len(self.group_values):
-            raise ValueError('聚合分组键值需要等长tuple')
+            raise ValueError('Aggregation group keys and values must be tuples of the same length')
         if len(set(self.group_keys))!=len(self.group_keys):
-            raise ValueError('聚合分组键不能重复')
+            raise ValueError('Aggregation group keys cannot repeat')
         for key,value in zip(self.group_keys,self.group_values):
             require_identifier(key,'group_key')
             require_text(value,'group_value')
@@ -55,24 +55,24 @@ class SummaryAggregationRow:
                 self.quality_excluded_count,self.included_partial_count,self.matched_count,self.timeout_count,
                 self.insufficient_observation_count,self.pending_count)
         if any(type(x) is not int or not 0<=x<1<<64 for x in counts):
-            raise ValueError('聚合计数需要 uint64 范围原生整数')
+            raise ValueError('Aggregation counts must be int values in the uint64 range')
         if self.candidate_count != self.included_count+self.definition_excluded_count+self.quality_excluded_count or self.included_partial_count>self.included_count:
-            raise ValueError('聚合纳入/排除数量与总体不符')
+            raise ValueError('Aggregation used and excluded counts do not add up to the total')
         if sum(counts[-4:]) != (self.candidate_count if self.source_kind=='sequence' else 0):
-            raise ValueError('请求分类数量与总体不符')
+            raise ValueError('Requested category counts do not add up to the total')
         if type(self.discovery_complete) is not bool or not isinstance(self.quality,Q):
-            raise TypeError('聚合总体完整性或质量错误')
+            raise TypeError('Wrong aggregation completeness or quality')
         if self.status not in ('complete','partial','indeterminate','empty'):
-            raise ValueError('聚合状态错误')
+            raise ValueError('Wrong aggregation status')
         require_text(self.unit,'unit')
         require_text(self.reason,'reason')
         if self.value is not None and (type(self.value) not in (int,float) or type(self.value) is float and not isfinite(self.value)):
-            raise ValueError('聚合数值需要有限数或null')
+            raise ValueError('An aggregation value must be a finite number or null')
         if self.status in ('empty','indeterminate') and self.value is not None or self.status=='complete' and self.value is None:
-            raise ValueError('聚合状态与数值矛盾')
+            raise ValueError('Aggregation status and value do not agree')
         if self.operation=='count' and (self.unit!='1' or self.value is not None and
                 (type(self.value) is not int or self.value!=self.included_count)):
-            raise ValueError('对象计数须为实际纳入数，单位1')
+            raise ValueError('An entity count must be the number used, with unit 1')
 
 
 AGGREGATION_FIELDS = tuple(SummaryAggregationRow.__dataclass_fields__)

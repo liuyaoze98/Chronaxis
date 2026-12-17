@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # runner执行AST去除docstring后按下方稳定格式摘要；源码包无需Git历史。
 # 原基线是d80218d9（DOC-REVIEW-10，摘要02bcf156…）。此后只有FIX-RIGID-01/B（acb2b2b91）经确认改了执行代码：
 # 正式读取前按文件头决定file_merge: auto，失败时报AnalysisError。基线随之更新为acb2b2b91的摘要（BUG-TEST-004）。
-RUNNER_EXECUTION_SHA256 = '3c005a8bf6f21c52b7aab7ce9ed496baee67663fbe0916ff5556d370cbcde664'
+# EN-OUTPUT-01/C2（2026-12-16）把runner的报错与提示改为英文，执行逻辑不变；字符串常量属于执行AST，基线随之更新。
+RUNNER_EXECUTION_SHA256 = 'dc14d35e714674ee6dce9e7c7a6bf1efd15320828f859c422a50997731886031'
 
 
 def execution_ast_digest(text):
@@ -34,6 +35,8 @@ def execution_ast_digest(text):
     参数: Python源码文本。返回: SHA256十六进制字符串。异常: 语法错误传播。
     Python 3.12/3.13均使用节点类型和字段名编码，不使用版本相关的ast.dump格式；
     空type_params等可选字段不参与摘要，列表中的None仍保留其位置和含义。
+    Python 3.15给import语句新增is_lazy字段，普通导入取0、只有lazy import取1；取0时不参与摘要，
+    同一源码在3.12至3.15上得到相同摘要，改成lazy import仍会改变摘要（PY314-01，BUG-TEST-006）。
     """
     tree = ast.parse(text)
     for node in ast.walk(tree):
@@ -47,7 +50,7 @@ def execution_ast_digest(text):
         if isinstance(node, ast.AST):
             return {'node': type(node).__name__, 'fields': {
                 name: encode(value) for name, value in ast.iter_fields(node)
-                if value is not None and value != []}}
+                if value is not None and value != [] and not (name == 'is_lazy' and value == 0)}}
         if isinstance(node, list):
             return [encode(value) for value in node]
         return node
@@ -66,14 +69,14 @@ class ManualAPIReview(unittest.TestCase):
         for value, error in ((False, TypeError), ('missing', ValueError)):
             with self.assertRaises(error):
                 AnalysisRunner(value)
-        with self.assertRaisesRegex(TypeError, 'extensions需要宿主建立的ExtensionRegistry'):
+        with self.assertRaisesRegex(TypeError, 'extensions must be an ExtensionRegistry made by the host'):
             AnalysisRunner(extensions=object())
         registry = ExtensionRegistry()
         plan = load_analysis_plan(ROOT/'Docs/Current/examples/calculation-minimal.yaml', extensions=registry)
         # 即使两个注册表声明相同，静态入口仍要求对象身份相同；错误发生在返回报告前。
         for other in (None, ExtensionRegistry()):
             for method in ('validate', 'explain'):
-                with self.assertRaisesRegex(ValueError, '必须使用同一个宿主注册'):
+                with self.assertRaisesRegex(ValueError, 'must use the same host registry'):
                     getattr(AnalysisRunner(extensions=other), method)(plan)
         runner = AnalysisRunner(extensions=registry)
         self.assertTrue(runner.validate(plan).valid)
@@ -92,7 +95,7 @@ class ManualAPIReview(unittest.TestCase):
                     run_batch(path, 'not-created', **keywords)
             # 同一批合法规格只更换为jobs政策，即可验证total组合检查，不启动进程。
             with patch('chronaxis.fast.batch.prepare_batch', return_value=(*prepared[:2], False)):
-                with self.assertRaisesRegex(ValueError, '仅支持同一分析模板'):
+                with self.assertRaisesRegex(ValueError, 'only supports independent files from one analysis template'):
                     run_batch(path, 'not-created', total=True)
         self.assertIsInstance(FastTotals.from_specs(prepared[1], template=True), FastTotals)
 
@@ -129,7 +132,7 @@ class ManualAPIReview(unittest.TestCase):
         check_runner_contract('api-AnalysisRunner-__init__', original, targets['api-AnalysisRunner-__init__'])
         with self.assertRaisesRegex(ValueError, 'diagnostic is stale'):
             check_runner_contract('api-AnalysisRunner-__init__', original,
-                                  targets['api-AnalysisRunner-__init__'].replace('仅支持auto、', '仅支持'))
+                                  targets['api-AnalysisRunner-__init__'].replace('only supports the auto, ', 'only supports the '))
         source = (ROOT/'Docs/Current/public-api/AnalysisRunner.md').read_text(encoding='utf8')
         member = dict(sections(source)[1])['api-AnalysisRunner-backend']
         check_runner_contract('api-AnalysisRunner-backend', member, targets['api-AnalysisRunner-backend'])

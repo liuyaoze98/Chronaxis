@@ -63,7 +63,7 @@ class RoleContract
 |`version`|str|否|'1'|本公开候选契约版本。|
 |`forbidden_quality`|int|否|511|核心已定义九位基础质量全部禁止。|
 
-源码：[`src/chronaxis/planning/preset_models.py:25`](../../../src/chronaxis/planning/preset_models.py#L25)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:25`](../../../src/chronaxis/planning/preset_models.py#L25)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PresetSpec"></a>
 ## `PresetSpec`
@@ -86,7 +86,7 @@ PresetSpec(id: str, preset_type: str, role_bindings: collections.abc.Mapping, pa
 |`role_bindings`|Mapping|是|无|将业务角色关联到signals中已定义的分析名，例如{"signal": "temperature"}。允许角色由preset_type决定；省略角色时须符合语义声明自动查找要求。|
 |`parameters`|Mapping|是|无|提供所选预设的业务参数字典，例如阈值预设的unit、enter_threshold、exit_threshold。值来自业务阈值和设备单位；各类型字段不能互相套用，完整选项见预设指南。|
 
-源码：[`src/chronaxis/planning/preset_models.py:57`](../../../src/chronaxis/planning/preset_models.py#L57)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:57`](../../../src/chronaxis/planning/preset_models.py#L57)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PresetSpec-__post_init__"></a>
 ### `PresetSpec.__post_init__`
@@ -116,7 +116,7 @@ PlanValidationError为名称、版本、JSON结构或角色别名错误。
 
 - `PlanValidationError`：$.preset。
 
-源码：[`src/chronaxis/planning/preset_models.py:69`](../../../src/chronaxis/planning/preset_models.py#L69)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:69`](../../../src/chronaxis/planning/preset_models.py#L69)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PresetSpec-from_dict"></a>
 ### `PresetSpec.from_dict`
@@ -159,7 +159,7 @@ print(spec.id, spec.preset_type)
 
 ```
 
-源码：[`src/chronaxis/planning/preset_models.py:93`](../../../src/chronaxis/planning/preset_models.py#L93)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:93`](../../../src/chronaxis/planning/preset_models.py#L93)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RoleBinding"></a>
 ## `RoleBinding`
@@ -181,7 +181,7 @@ class RoleBinding
 |`definition`|[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)|是|无|原不可变完整绑定，包含转换证据。|
 |`resolution`|str|是|无|`"explicit"`表示用户通过role_bindings指定了信号；`"semantic_unique"`表示按semantic_id和角色要求恰好找到了一个符合要求的信号。|
 
-源码：[`src/chronaxis/planning/preset_models.py:110`](../../../src/chronaxis/planning/preset_models.py#L110)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:110`](../../../src/chronaxis/planning/preset_models.py#L110)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PresetRule"></a>
 ## `PresetRule`
@@ -211,7 +211,7 @@ class PresetRule
 |`exit_delay_ns`|int|否|0|退出确认等待，纳秒。|
 |`duration_comparison`|str|否|'>='|持续规则的时长比较：>=达到门槛即可，>须严格超过；其他规则类型保持>=。|
 
-源码：[`src/chronaxis/planning/preset_models.py:123`](../../../src/chronaxis/planning/preset_models.py#L123)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:123`](../../../src/chronaxis/planning/preset_models.py#L123)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PresetCalculation"></a>
 ## `PresetCalculation`
@@ -238,7 +238,7 @@ class PresetCalculation
 |`operation`|str|否|'integral'|integral或按实际事件区间计算duration。|
 |`condition`|str &#124; None|否|None|duration可用恒真条件计整个已知活动区间。 None表示没有额外选择条件，统计范围内全部有效值。|
 
-源码：[`src/chronaxis/planning/preset_models.py:144`](../../../src/chronaxis/planning/preset_models.py#L144)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:144`](../../../src/chronaxis/planning/preset_models.py#L144)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PresetAggregation"></a>
 ## `PresetAggregation`
@@ -256,7 +256,7 @@ class PresetAggregation
 |`id`|str|是|无|汇总结果名称，例如charge_energy_total；与其他生成名称和已有节点不能重复。|
 |`calculation`|str|是|无|被汇总的逐段计算名称；汇总按sum求全部段之和，并纳入部分有效的段。|
 
-源码：[`src/chronaxis/planning/preset_models.py:162`](../../../src/chronaxis/planning/preset_models.py#L162)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:162`](../../../src/chronaxis/planning/preset_models.py#L162)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PlanFragment"></a>
 ## `PlanFragment`
@@ -278,7 +278,7 @@ PlanFragment(derived: tuple[chronaxis.core.expression.DerivedDefinition, ...] = 
 |`sequences`|tuple[[SequencePlan](chronaxis.planning.sequences.md#api-SequencePlan), ...]|否|()|读取预设生成的SequencePlan元组；没有配对任务时为空。to_dict()将非空项转换为可合入完整配置的sequences列表。|
 |`aggregations`|tuple[[PresetAggregation](chronaxis.planning.preset_models.md#api-PresetAggregation), ...]|否|()|预设生成的结果汇总，例如充电预设版本2写session_total时的全部充电段总量；为空时展开结果中不写aggregations。|
 
-源码：[`src/chronaxis/planning/preset_models.py:170`](../../../src/chronaxis/planning/preset_models.py#L170)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:170`](../../../src/chronaxis/planning/preset_models.py#L170)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PlanFragment-to_dict"></a>
 ### `PlanFragment.to_dict`
@@ -304,4 +304,4 @@ PlanFragment.to_dict()
 
 无主动异常；实例由build_preset构造。
 
-源码：[`src/chronaxis/planning/preset_models.py:184`](../../../src/chronaxis/planning/preset_models.py#L184)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:184`](../../../src/chronaxis/planning/preset_models.py#L184)（行号对应 Chronaxis 0.5.0 源码）。

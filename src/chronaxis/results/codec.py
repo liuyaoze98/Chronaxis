@@ -43,7 +43,7 @@ def _pack(value, depth: int = 0):
     # 深度限制避免异常嵌套占用无界栈；序列长度由调用侧RAM预估限制。
     try:
         if depth > 32:
-            raise ResultFormatError('结果行嵌套超过32层')
+            raise ResultFormatError('A result row is nested more than 32 levels deep')
         value_type = type(value)
         # 原生叶子直接处理；无效数值仍保留诊断标签，不能变成普通JSON非有限值。
         if value_type is float and not isfinite(value):
@@ -67,7 +67,7 @@ def _pack(value, depth: int = 0):
             for item in value:
                 packed.append(_pack(item, depth + 1))
             return {'tuple': packed}
-        raise ResultFormatError(f'结果行含未注册类型{type(value).__name__}')
+        raise ResultFormatError(f'A result row has an unknown type {type(value).__name__}')
     finally:
         # 显式循环不留下comprehension迭代器；失败TB只断本层参数/新容器。
         value = packed = items = kwargs = field = key = item = None
@@ -83,14 +83,14 @@ def _unpack(value, depth: int = 0):
     # 未标记数组/对象不得绕过tuple和模型校验。
     try:
         if depth > 32:
-            raise ResultFormatError('结果行嵌套超过32层')
+            raise ResultFormatError('A result row is nested more than 32 levels deep')
         # JSON的1e999也会被解析为Inf，不能绕过明确诊断标签。
         if type(value) is float and not isfinite(value):
-            raise ResultFormatError('非有限结果必须使用诊断标签')
+            raise ResultFormatError('A non-finite result must use a diagnostic label')
         if value is None or type(value) in (str, int, bool, float):
             return value
         if type(value) is not dict:
-            raise ResultFormatError('结果结构需要明确类型标签')
+            raise ResultFormatError('A result structure needs a type label')
         if set(value) == {'tuple'} and type(value['tuple']) is list:
             items = []
             for item in value['tuple']:
@@ -102,7 +102,7 @@ def _unpack(value, depth: int = 0):
             # enum原始值不能用bool冒充质量位整数。
             expected = int if value['enum'] == 'QualityFlag' else str
             if type(value['value']) is not expected:
-                raise ResultFormatError('枚举底层值类型错误')
+                raise ResultFormatError('Wrong enum value type')
             return _ENUMS[value['enum']](value['value'])
         if set(value) == {'model', 'fields'} and value['model'] in _MODELS and type(value['fields']) is dict:
             cls = _MODELS[value['model']]
@@ -112,12 +112,12 @@ def _unpack(value, depth: int = 0):
             if cls is ScalarValue and 'partial' not in value['fields']:
                 expected.discard('partial')
             if set(value['fields']) != expected:
-                raise ResultFormatError('结果模型字段缺失或出现未知字段')
+                raise ResultFormatError('Result model fields are missing or unknown')
             kwargs = {}
             for key, item in value['fields'].items():
                 kwargs[key] = _unpack(item, depth + 1)
             return cls(**kwargs)
-        raise ResultFormatError('未知或多余结果类型标签')
+        raise ResultFormatError('Unknown or extra result type label')
     finally:
         # 显式循环不留下comprehension迭代器；失败TB只断本层参数/新容器。
         value = packed = items = kwargs = field = key = item = None
@@ -134,7 +134,7 @@ def _unique_object(pairs):
         result = {}
         for key, value in pairs:
             if key in result:
-                raise ResultFormatError(f'结果JSON重复键{key}')
+                raise ResultFormatError(f'Duplicate key in result JSON: {key}')
             result[key] = value
         return result
     finally:
@@ -156,7 +156,7 @@ def _reject_constant(value):
     参数: value为解析器识别的常量名。返回: 无。
     异常: ResultFormatError始终抛出。
     """
-    raise ResultFormatError(f'结果JSON含非法数值{value}')
+    raise ResultFormatError(f'Invalid number in result JSON: {value}')
 
 
 def estimate_row_bytes(row: ResultRow) -> int:
@@ -179,7 +179,7 @@ def _estimate(value, depth: int = 0) -> int:
     异常: ResultFormatError为类型/深度不支持。
     """
     if depth > 32:
-        raise ResultFormatError('结果行嵌套超过32层')
+        raise ResultFormatError('A result row is nested more than 32 levels deep')
     value_type = type(value)
     if value is None or value_type in (str, int, bool, float):
         return getsizeof(value) + 64
@@ -193,7 +193,7 @@ def _estimate(value, depth: int = 0) -> int:
         return getsizeof(value) + sum(_estimate(item, depth + 1) + 32 for item in value)
     if isinstance(value, Enum) and type(value).__name__ in _ENUMS:
         return 512
-    raise ResultFormatError('不能估算未登记结果对象')
+    raise ResultFormatError('Cannot estimate the size of an unknown result object')
 
 
 def encode_row(row: ResultRow, max_bytes: int) -> bytes:
@@ -207,12 +207,12 @@ def encode_row(row: ResultRow, max_bytes: int) -> bytes:
     try:
         row_table(row)
         if type(max_bytes) is not int or max_bytes <= 0:
-            raise ValueError('max_bytes需正原生int')
+            raise ValueError('max_bytes must be a positive int')
         packed = {'row_schema_version': row_layout(row)[2], 'row': summary_fields(row)}
         payload = (json.dumps(packed, ensure_ascii=False, allow_nan=False, sort_keys=True,
                               separators=(',', ':')) + '\n').encode('utf-8')
         if len(payload) > max_bytes:
-            raise ResultFormatError('结果行超过max_bytes')
+            raise ResultFormatError('A result row is longer than max_bytes')
         return payload
     finally:
         # 原异常/TB和返回值保持；只断本层临时引用，不清调用方帧。
@@ -228,36 +228,36 @@ def decode_row(payload: bytes, max_bytes: int) -> ResultRow:
     """
     try:
         if type(max_bytes) is not int or max_bytes <= 0:
-            raise ValueError('max_bytes需正原生int')
+            raise ValueError('max_bytes must be a positive int')
         if type(payload) is not bytes or len(payload) > max_bytes:
-            raise ResultFormatError('结果行类型或字节限额错误')
+            raise ResultFormatError('Wrong result row type or byte limit')
         try:
             # 禁止重复键、隐式非有限值和未知外层字段。
             packed = json.loads(payload, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
             if type(packed) is not dict or set(packed) != {'row_schema_version', 'row'}:
-                raise ResultFormatError('结果行外层字段错误')
+                raise ResultFormatError('Wrong outer fields in a result row')
             version = packed['row_schema_version']
             if type(version) is int and version in _SUMMARY_VERSIONS:
                 model, names = _SUMMARY_VERSIONS[version]
                 fields_ = packed['row']
                 if (type(fields_) is not dict or set(fields_) != set(names)
                         or type(fields_['quality']) is not int or fields_['quality'] < 0):
-                    raise ResultFormatError('结果字段集合或质量类型错误')
+                    raise ResultFormatError('Wrong result fields or quality type')
                 fields_['quality'] = QualityFlag(fields_['quality'])
                 if version == 15:
                     for name in ('group_keys','group_values'):
                         if type(fields_[name]) is not list:
-                            raise ResultFormatError('聚合分组字段需要JSON数组')
+                            raise ResultFormatError('Aggregation group fields must be a JSON array')
                         fields_[name]=tuple(fields_[name])
                 if version==11:
                     if type(fields_['parent_event_ids']) is not list:
-                        raise ResultFormatError('片段父ID需要JSON数组')
+                        raise ResultFormatError('Window parent IDs must be a JSON array')
                     fields_['parent_event_ids']=tuple(fields_['parent_event_ids'])
                 return model(**fields_)
-            raise ResultFormatError('不支持的结果行版本')
+            raise ResultFormatError('Unsupported result row version')
         except (ValueError, TypeError, OverflowError, RecursionError, UnicodeError) as exc:
             # 保留原模型报错原因，不吞异常或给出正常零。
-            raise ResultFormatError(f'结果行无法解析: {exc}') from exc
+            raise ResultFormatError(f'Cannot read a result row: {exc}') from exc
     finally:
         # 原异常/TB和返回值保持；只断本层临时引用，不清调用方帧。
         packed = payload = row = fields_ = None

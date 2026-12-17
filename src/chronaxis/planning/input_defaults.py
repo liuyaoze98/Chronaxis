@@ -29,9 +29,10 @@ def source_defaults(raw, index, *, inferred_type=None):
         suffixes = {Path(text_at(item, f'{path}.paths[{i}]')).suffix.lower() for i, item in enumerate(paths)}
         if not paths or not suffixes <= {'.asc', '.blf'}:
             raise PlanValidationError(path + '.source_type',
-                '无法唯一识别ASC/BLF格式；CSV或内存输入请明确source_type')
+                'cannot tell whether this is ASC or BLF; for CSV or in-memory input set source_type')
         result['source_type'] = ('can_asc' if suffixes == {'.asc'} else
-            'can_blf' if suffixes == {'.blf'} and 'offsets' not in result and 'starts' not in result else 'asc_or_blf')
+            'can_blf' if suffixes == {'.blf'} and 'offsets' not in result and 'starts' not in result
+            and result.get('file_merge') != 'move_to_follow' else 'asc_or_blf')
     # 不用“or {}”吞掉显式null；用户输入的错误必须仍然报出。
     clock = dict(object_at(result.get('time', {}), path + '.time', (),
                           ('time_type', 'unit', 'origin', 'offset', 'timezone', 'timezone_offset_minutes')))
@@ -56,12 +57,12 @@ def source_reference(raw, sources, path, *, can_only=False):
     active = current_collection()
     if active is not None and active.invalid_sources:
         if 'source' not in raw or (type(raw.get('source')) is str and raw['source'] in active.invalid_sources):
-            raise PlanValidationError(path + '.source', '候选来源声明无效，修复后再确定信号来源', 'blocked_dependency')
+            raise PlanValidationError(path + '.source', 'a candidate source is invalid; fix it, then the signal source can be found', 'blocked_dependency')
     if 'source' in raw:
         # 显式null/空串不表示自动，原名称检查仍生效。
         return text_at(raw['source'], path + '.source', identifier=True)
     candidates = [item.name for item in sources if not can_only or
                   item.source_type in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv')]
     if len(candidates) != 1:
-        raise PlanValidationError(path + '.source', '请指定source；适用来源：' + ', '.join(candidates))
+        raise PlanValidationError(path + '.source', 'set source; sources that fit: ' + ', '.join(candidates))
     return candidates[0]

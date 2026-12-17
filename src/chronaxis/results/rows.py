@@ -20,7 +20,7 @@ def row_table(row: ResultRow) -> str:
     try:
         if type(row) in SUMMARY_MODELS:
             return SUMMARY_MODELS[type(row)][0]
-        raise TypeError('未注册结果行类型')
+        raise TypeError('Unknown result row type')
     finally:
         # 返回名已先求值；原错误/TB只保位置，不替抵费后的借入行继续持有完整refs。
         row = None
@@ -54,7 +54,7 @@ def row_sort_key(row: ResultRow) -> tuple:
         if type(row) in (SummaryEventRow, SummarySequenceRow):
             time = row.start_ns if type(row) is SummaryEventRow else row.decided_ns
             return (row.session_id,row.rule_id,time,row.sequence,row.dataset_id,row.entity_id)
-        raise TypeError('未注册结果排序类型')
+        raise TypeError('Unknown result sort type')
     finally:
         # 正常key元组不变；取消保原TB，但本层不再借持行、事件或片段的完整实体树。
         row = time = None

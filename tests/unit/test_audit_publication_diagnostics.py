@@ -41,8 +41,8 @@ class PublicationDiagnosticTests(unittest.TestCase):
         self.assertEqual((error.errno, error.filename), (errno.EINVAL, str(target)))
         self.assertIsInstance(error.__cause__, OSError)
         self.assertEqual(error.__cause__.errno, errno.EINVAL)
-        self.assertIn('可能', str(error))
-        self.assertIn('路径组合', str(error))
+        self.assertIn('may not support', str(error))
+        self.assertIn('source and target paths', str(error))
         owner.close.assert_called_once_with()
 
 

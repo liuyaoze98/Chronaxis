@@ -17,14 +17,14 @@ from ..legacy.updates import LegacyDecodedUpdate, LegacyUntimedUpdate
 def require_message_keys(keys, *, channel=None):
     """校验有限触发声明。参数: keys完整定位tuple、可选来源通道。返回: 原tuple。异常: ValueError。"""
     if type(keys) is not tuple or len(keys) > 4096:
-        raise ValueError('消息触发定位需要最多4096项tuple')
+        raise ValueError('Frame trigger locations must be a tuple of at most 4096 items')
     for key in keys:
         if (type(key) is not tuple or len(key) != 4 or type(key[0]) is not int or key[0] < 0
                 or type(key[1]) is not int or key[2] is not None and type(key[2]) is not bool
                 or key[3] is not None and type(key[3]) is not bool
                 or not 0 <= key[1] <= (0x7ff if key[2] is False else 0x1fffffff)
                 or channel is not None and key[0] != channel):
-            raise ValueError('消息触发定位需要合法通道、ID、扩展及FD标志，且属于当前来源通道')
+            raise ValueError('Frame trigger locations need a valid channel, ID and extended/FD flags on the current source channel')
     return keys
 
 
@@ -41,7 +41,7 @@ class CANUpdateProjection:
         """
         if (type(fields) is not tuple or type(clock_fields) is not tuple
                 or any(type(field) is not LegacyCANField for field in (*fields,*clock_fields))):
-            raise TypeError('消息投影需要LegacyCANField tuple')
+            raise TypeError('The frame projection must be a tuple of LegacyCANField')
         require_identifier(source, 'message.source')
         require_identifier(session_id, 'message.session_id')
         groups = {}
@@ -55,7 +55,7 @@ class CANUpdateProjection:
             key = (field.channel, field.frame_id, field.is_extended, field.is_fd)
             group = groups.setdefault(key, {})
             if field.signal in group and group[field.signal] != field:
-                raise ValueError('同一报文信号存在不同定位')
+                raise ValueError('Signals of one frame have different locations')
             group[field.signal] = field
         # 引用只标识必需的来源及代表字段，逐帧序号由已有更新模型保存一次。
         self._groups = MappingProxyType({key: (tuple(group.values()),
@@ -117,7 +117,7 @@ class CANUpdateProjection:
                     previous = self._seen.get(identity_key)
                     if previous is not None and previous != actual:
                         missing = 'is_extended' if previous[0] != actual[0] else 'is_fd'
-                        raise ValueError('同一报文绑定匹配多种实际帧，请补充 ' + missing)
+                        raise ValueError('One frame binding matches several frame types; add ' + missing)
                     self._seen[identity_key] = actual
                 fields.update((field, None) for field in selected)
                 reference = reference or item[1]
@@ -159,7 +159,7 @@ class CANUpdateProjection:
         异常: 类型/数值/身份错误原样传播，不缓存前条值补齐缺失。
         """
         if type(canonical_keys) is not bool:
-            raise TypeError('canonical_keys需要bool')
+            raise TypeError('canonical_keys must be bool')
         item = self._matching(frame)
         if item is None:
             return None

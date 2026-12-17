@@ -42,15 +42,15 @@ def expand_source_files(raw, base, where, *, with_starts=False):
     副作用: 仅目录/通配符声明枚举文件名；明确文件不stat、不读数据内容。
     """
     if ('path' in raw) == ('paths' in raw):
-        raise PlanValidationError(where, 'path与paths必须且只能提供一个')
+        raise PlanValidationError(where, 'write exactly one of path and paths')
     # starts只由文件项内的start生成，不接受直接书写的数组，避免与文件顺序脱节。
     if 'starts' in raw:
-        raise PlanValidationError(where + '.starts', 'starts不是配置字段；请在paths的文件项中写start')
+        raise PlanValidationError(where + '.starts', 'starts is not a config field; write start in the file items of paths')
     key = 'path' if 'path' in raw else 'paths'
     value = raw[key]
     entries = [value] if type(value) in (str, dict) else array_at(value, where + '.' + key)
     if not entries:
-        raise PlanValidationError(where + '.' + key, '至少需要一个输入文件或目录')
+        raise PlanValidationError(where + '.' + key, 'needs at least one input file or folder')
     allowed = SOURCE_SUFFIXES.get(raw.get('source_type'), {'.asc', '.blf'})
     result, shifts, has_shifts, starts, has_starts = [], [], False, [], False
     for index, entry in enumerate(entries):
@@ -67,7 +67,7 @@ def expand_source_files(raw, base, where, *, with_starts=False):
             # start是该文件记录开始的当地时刻，只替代ASC日期行或BLF文件头；CSV有自己的时间列。
             if 'start' in item:
                 if not with_starts or raw.get('source_type') in ('signal_csv', 'raw_can_csv'):
-                    raise PlanValidationError(location + '.start', 'start只适用于来源中的ASC/BLF文件')
+                    raise PlanValidationError(location + '.start', 'start only applies to ASC/BLF files in the source')
                 start = local_datetime_at(item['start'], location + '.start')
                 has_starts = True
         else:
@@ -93,20 +93,20 @@ def expand_source_files(raw, base, where, *, with_starts=False):
                     if candidate.suffix.lower() in allowed and candidate.is_file():
                         selected.append(candidate)
                         if len(result) + len(selected) > MAX_INPUT_FILES:
-                            raise PlanValidationError(location, '输入文件超过4096项')
+                            raise PlanValidationError(location, 'more than 4096 input files')
             except OSError as error:
-                raise PlanValidationError(location, '无法枚举输入目录：' + str(error)) from error
+                raise PlanValidationError(location, 'cannot list the input folder: ' + str(error)) from error
             if not selected:
-                raise PlanValidationError(location, '目录或通配符没有匹配的输入文件')
+                raise PlanValidationError(location, 'no input file matches the folder or wildcard')
             selected.sort(key=natural_path_key)
         # 不重排显式列表、不合并不同声明项，也不因内容相同而删除真实文件。
         result.extend(selected)
         shifts.extend([shift] * len(selected))
         starts.extend([start] * len(selected))
         if len(result) > MAX_INPUT_FILES:
-            raise PlanValidationError(location, '输入文件超过4096项')
+            raise PlanValidationError(location, 'more than 4096 input files')
     if has_shifts and 'offsets' in raw:
-        raise PlanValidationError(where, '文件内offset与来源offsets不能同时填写')
+        raise PlanValidationError(where, 'a per-file offset and the source offsets cannot be used together')
     if with_starts:
         return tuple(result), tuple(shifts) if has_shifts else None, tuple(starts) if has_starts else None
     return tuple(result), tuple(shifts) if has_shifts else None

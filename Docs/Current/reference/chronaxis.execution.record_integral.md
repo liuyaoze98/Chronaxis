@@ -86,7 +86,7 @@ class RecordIntegralResult
 |`coverage_status`|str &#124; None|否|None|对明确配置的覆盖门槛给出的结论；独立于数值本身的complete/partial/indeterminate状态。|
 |`coverage`|float &#124; None|否|None|部分有效或有效数据不足时的有效覆盖率，0—1；其余为None。|
 
-源码：[`src/chronaxis/execution/record_integral.py:38`](../../../src/chronaxis/execution/record_integral.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:38`](../../../src/chronaxis/execution/record_integral.py#L38)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-record_integral_cost"></a>
 ## `record_integral_cost`
@@ -114,7 +114,7 @@ int，保守预约的字节数；不创建累计器、不读取输入。
 
 批上限或误差项容量不合法时ValueError；静态元数据原错误继续传播。
 
-源码：[`src/chronaxis/execution/record_integral.py:50`](../../../src/chronaxis/execution/record_integral.py#L50)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:50`](../../../src/chronaxis/execution/record_integral.py#L50)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral"></a>
 ## `RecordIntegral`
@@ -131,7 +131,7 @@ RecordIntegral(budget, spec, input_unit, dtype, step_ns, *, backend='numpy', bat
 继承关系：[RecordPointBuffer](chronaxis.execution.record_point_buffer.md#api-RecordPointBuffer)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/execution/record_integral.py:64`](../../../src/chronaxis/execution/record_integral.py#L64)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:64`](../../../src/chronaxis/execution/record_integral.py#L64)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-__init__"></a>
 ### `RecordIntegral.__init__`
@@ -164,7 +164,7 @@ RecordIntegral.__init__(budget, spec, input_unit, dtype, step_ns, *, backend='nu
 
 配置/预算/取消错误；构造清理失败通过异常的record_integral_cleanup_owner提供重试入口。
 
-源码：[`src/chronaxis/execution/record_integral.py:71`](../../../src/chronaxis/execution/record_integral.py#L71)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:71`](../../../src/chronaxis/execution/record_integral.py#L71)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-_flush"></a>
 ### `RecordIntegral._flush`
@@ -190,7 +190,7 @@ None。
 
 数值结构/预算/取消；清理异常不覆盖原错误，临时申请保留在owner供close重试。
 
-源码：[`src/chronaxis/execution/record_integral.py:120`](../../../src/chronaxis/execution/record_integral.py#L120)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:120`](../../../src/chronaxis/execution/record_integral.py#L120)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-_accept_terms"></a>
 ### `RecordIntegral._accept_terms`
@@ -220,7 +220,7 @@ None。
 
 原误差求和的TypeError、ValueError及IntegralStateLimitError继续传播；数值前缀溢出保存在累计失败状态中，由finish返回失败结果。
 
-源码：[`src/chronaxis/execution/record_integral.py:170`](../../../src/chronaxis/execution/record_integral.py#L170)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:170`](../../../src/chronaxis/execution/record_integral.py#L170)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-consume_terms"></a>
 ### `RecordIntegral.consume_terms`
@@ -250,7 +250,7 @@ None。
 
 关闭或完成时ResultClosedError，结构、间隔不符或混用入口时ValueError；原误差求和的类型、数值及IntegralStateLimitError继续传播；数值前缀溢出保存在累计失败状态中，由finish返回失败结果。调用方负责跨块时间连续性；禁止与点输入或条件路径混用。step_ns必须与本积分器构造时的间隔相同，避免面积按一种间隔计算、却按另一种间隔解释。
 
-源码：[`src/chronaxis/execution/record_integral.py:189`](../../../src/chronaxis/execution/record_integral.py#L189)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:189`](../../../src/chronaxis/execution/record_integral.py#L189)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-accepts_columns"></a>
 ### `RecordIntegral.accepts_columns`
@@ -278,7 +278,7 @@ bool。只有实际间隔、FLOAT64输入两者同时满足时为True：实际�
 
 无。
 
-源码：[`src/chronaxis/execution/record_integral.py:221`](../../../src/chronaxis/execution/record_integral.py#L221)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:221`](../../../src/chronaxis/execution/record_integral.py#L221)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-_accept_columns"></a>
 ### `RecordIntegral._accept_columns`
@@ -305,7 +305,7 @@ None。
 
 求和的原错误。形状：输入长度N，区间N-1个；时间、时长为整数纳秒，面积为输入单位乘秒。做法：对相邻两点之间的每个区间，先按窗口裁剪，再按截止裁剪，有效（且条件为真）才乘以秒数；面积溢出或非零下溢使该区间无效。面积按原顺序进入同一个精确求和，各项时长是整数相加，所以与逐点分批结算的结果相同。
 
-源码：[`src/chronaxis/execution/record_integral.py:232`](../../../src/chronaxis/execution/record_integral.py#L232)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:232`](../../../src/chronaxis/execution/record_integral.py#L232)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-_accept_columns-prepare"></a>
 ### `RecordIntegral._accept_columns.prepare`
@@ -330,7 +330,7 @@ RecordIntegral._accept_columns.prepare(columns)
 
 无。
 
-源码：[`src/chronaxis/execution/record_integral.py:250`](../../../src/chronaxis/execution/record_integral.py#L250)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:250`](../../../src/chronaxis/execution/record_integral.py#L250)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-finish"></a>
 ### `RecordIntegral.finish`
@@ -356,7 +356,7 @@ RecordIntegralResult，重复调用返回同一结果。
 
 预算/数值结构/取消错误，不发布前缀。
 
-源码：[`src/chronaxis/execution/record_integral.py:316`](../../../src/chronaxis/execution/record_integral.py#L316)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:316`](../../../src/chronaxis/execution/record_integral.py#L316)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-closed"></a>
 ### `RecordIntegral.closed`
@@ -384,7 +384,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_integral.py:346`](../../../src/chronaxis/execution/record_integral.py#L346)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:346`](../../../src/chronaxis/execution/record_integral.py#L346)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordIntegral-close"></a>
 ### `RecordIntegral.close`
@@ -410,4 +410,4 @@ None；重复关闭安全。
 
 预算释放失败可重试，不假报已关闭。
 
-源码：[`src/chronaxis/execution/record_integral.py:350`](../../../src/chronaxis/execution/record_integral.py#L350)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_integral.py:350`](../../../src/chronaxis/execution/record_integral.py#L350)（行号对应 Chronaxis 0.5.0 源码）。

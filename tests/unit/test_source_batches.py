@@ -194,7 +194,7 @@ class SourceBatchTests(unittest.TestCase):
         # 同时间不同观测不会被当作重复丢掉。
         validator.accept(SignalBatch('table', 'session', {'current': second}, None, False, None))
         # 未承诺watermark也必须拒绝来源内真实时间倒退。
-        with self.assertRaisesRegex(ValueError, '跨batch时间回退'):
+        with self.assertRaisesRegex(ValueError, 'time goes backwards between batches'):
             # 不能借尚未提交时间组的理由重新排序旧更新。
             validator.accept(SignalBatch('table', 'session', {'current': replace(first, time_ns=np.array([self.start - 1], dtype=np.int64))}, None, False, None))
         # 旧序号跨batch重复拒绝，失败不推进watermark。
@@ -216,7 +216,7 @@ class SourceBatchTests(unittest.TestCase):
                 # 失败前状态仍是start。
                 validator.accept(SignalBatch('table', 'session', {}, watermark, False, None))
         # EOF事实不能替换当前已声明观测范围。
-        with self.assertRaisesRegex(ValueError, 'EOF观测终点'):
+        with self.assertRaisesRegex(ValueError, 'end-of-file data end'):
             # 错误结束不推进ended，后面仍能接受正确EOF。
             validator.accept(SignalBatch('table', 'session', {}, self.start + 4, True, self.start + 4))
         # 最终观测终点与声明一致，whole-source EOF接受。
@@ -370,7 +370,7 @@ class SourceBatchTests(unittest.TestCase):
         # typed输入合法但物理布局无法承载，应在读取失败而不是改身份。
         iterator = adapter.iter_batches(self.request(names=('current',)))
         # 保留来源信息，原OverflowError链可定位。
-        with self.assertRaisesRegex(SourceReadError, 'table:memory批次失败') as caught:
+        with self.assertRaisesRegex(SourceReadError, 'table: memory batch failed') as caught:
             # 第一次实际装箱触发明确失败。
             next(iterator)
         # 数值/存储根因不被finally的登记清理替换。

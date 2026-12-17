@@ -38,11 +38,11 @@ class RecordDiagnostics:
             self._counts=dict.fromkeys(names,0)
             self._hashes={name:hashlib.sha256() for name in names} if plan.diagnostics.integrity else {}
         except BaseException as error:
-            _cleanup_owner(self,error,'record_diagnostics_cleanup_owner','输入诊断');raise
+            _cleanup_owner(self,error,'record_diagnostics_cleanup_owner','input diagnostics');raise
 
     def consume(self,source,sequence,time_ns,record_type,locator,values,quality):
         """借入必要输入，按请求追溯/取摘要。参数: 定位/类型/值/质量。返回: None。异常: 编码/预算/取消。"""
-        if self._closed:raise ResultClosedError('输入诊断已关闭')
+        if self._closed:raise ResultClosedError('Input diagnostics are closed')
         payload=normalized=text=None
         try:
             # 先覆盖编码及非有限标签空间，非法值不偷偷转成有效0。

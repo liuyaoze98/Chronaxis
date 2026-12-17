@@ -112,11 +112,11 @@ class RawCANCSVTests(unittest.TestCase):
         clock = CSVClock(CSVTimeSpec(format='clock',rollover_min_drop_ns=12*3600*10**9))
         self.assertEqual(clock.parse('23:59:59.9')[0],86399900000000)
         self.assertEqual(clock.parse('00:00:00.1')[0],86400100000000)
-        with self.assertRaisesRegex(ValueError,'回退'):
+        with self.assertRaisesRegex(ValueError,'backwards'):
             clock.parse('00:00:00.0')
         plain = CSVClock(CSVTimeSpec(format='clock'))
         plain.parse('23:59:59')
-        with self.assertRaisesRegex(ValueError,'回退'):
+        with self.assertRaisesRegex(ValueError,'backwards'):
             plain.parse('00:00:00')
 
     def test_iso_timezone_and_multidot_requires_explicit_mode(self):
@@ -126,7 +126,7 @@ class RawCANCSVTests(unittest.TestCase):
         self.assertEqual(iso.parse('1970-01-01T08:00:00.000000001')[0],1)
         with self.assertRaises(ValueError):
             CSVClock(CSVTimeSpec(format='iso8601')).parse('1970-01-01T08:00:00')
-        with self.assertRaisesRegex(ValueError,'多段小数'):
+        with self.assertRaisesRegex(ValueError,'several fraction parts'):
             CSVClock(CSVTimeSpec(format='clock')).parse('14:05:40.151.2')
 
     def test_clock_ms_us_keeps_units_not_decimal_digit_concatenation(self):
@@ -154,7 +154,7 @@ class RawCANCSVTests(unittest.TestCase):
         self.assertEqual(clock.parse('00:00:00.0.2')[0],86400000002000)
         plain = CSVClock(CSVTimeSpec(format='clock-ms-us-v1'))
         plain.parse('23:59:59.999.999')
-        with self.assertRaisesRegex(ValueError,'回退'):
+        with self.assertRaisesRegex(ValueError,'backwards'):
             plain.parse('00:00:00.0.0')
         with self.assertRaises(ValueError):
             CSVTimeSpec(format='clock-ms-us-v1',unit='ms')
@@ -222,10 +222,10 @@ class RawCANCSVTests(unittest.TestCase):
         """
         empty = self.fixture([],layout=self.layout(header=False))
         self.assertEqual(list(CANCSVRead(empty,self.budget)),[])
-        with self.assertRaisesRegex(CANTextError,'表头'):
+        with self.assertRaisesRegex(CANTextError,'header'):
             list(CANCSVRead(replace(empty,layout=self.layout()),self.budget))
         skipped = replace(empty,layout=replace(empty.layout,skip_rows=1))
-        with self.assertRaisesRegex(CANTextError,'跳过'):
+        with self.assertRaisesRegex(CANTextError,'skips more records'):
             list(CANCSVRead(skipped,self.budget))
         self.assertEqual(self.budget.ram_bytes,0)
 

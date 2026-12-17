@@ -19,7 +19,7 @@ python -m chronaxis run continuous-parallel.yaml --output result-continuous
 
 `validate` checks configuration, `explain` describes execution, and `run` reads and analyzes the logs. With two files, `source_execution[].file_count` and `read_process_limit` are both 2; four is only the limit. Use `manifest` in the completion summary to locate this run's actual output files. The integral is 38 J; see the [worked result](example-results.md#continuous-parallel-yaml).
 
-Ordinary `explain` reports `read_process_limit` as a bound derived from configuration and source type, not the number of workers already started. For one ASC and configured limit 4, reading takes place in the current process and `read_process_limit` is 0; two files joined in order with that limit yield 2. With the default `file_merge: auto`, `explain` assumes files are joined in order; when the run chooses merging by time, the run is authoritative. With a configured limit of 1, ordinary `time_order` merges a pure BLF source in the current process and reports `read_process_limit` 0; sources that include ASC, or plans that only compute session integrals and whose integration `auto` hands to file workers, still report 1. Fast `worker_process_limit` follows its own scheduling rules and is 0 for inline execution. These are plan facts; actual PIDs can only be established during execution.
+Ordinary `explain` reports `read_process_limit` as a bound derived from configuration and source type, not the number of workers already started. For one ASC and configured limit 4, reading takes place in the current process and `read_process_limit` is 0; two files joined in order with that limit yield 2. When `file_merge` is left out, `explain` assumes files are joined in order; when the run actually sorts them by time, the run is authoritative. With a configured limit of 1, sorting by time (`merge_by_time`) merges a pure BLF source in the current process and reports `read_process_limit` 0; sources that include ASC, or plans that only compute session integrals and whose integration `auto` hands to file workers, still report 1. Fast `worker_process_limit` follows its own scheduling rules and is 0 for inline execution. These are plan facts; actual PIDs can only be established during execution.
 
 Append `--process-count 2` for a temporary override without editing the configuration. A single CSV, memory or multi-source plan uses `process_count: 1`. Independent tasks use the batch-root count; see [execution settings](execution.md).
 
@@ -31,15 +31,16 @@ Append `--process-count 2` for a temporary override without editing the configur
 | `python -m chronaxis config init/convert/resolve/origins` | See [Configuration tools](configuration-tools.md) and [Shared definitions](imports.md). | Generate templates, convert formats, expand configurations, or inspect declared origins. |
 | `python -m chronaxis validate PLAN` | Optional `--backend auto/reference/numpy`, `--process-count INTEGER`, `--format text/json`. | Check the plan; readable text is the default, JSON is available for tools. |
 | `python -m chronaxis explain PLAN` | Same options as `validate`. | List required signals, resource limits, input-check scope, and calculation implementation. |
-| `python -m chronaxis run PLAN` | Required `--output`; optional `--work-dir`, `--backend`, `--process-count`. | Analyze, publish, close, then print a completion summary. |
-| `python -m chronaxis batch run BATCH` | Required `--output`; optional `--process-count`. | Run independent plans and write a per-job report; see [Batch execution](batch.md). |
+| `python -m chronaxis run PLAN` | Required `--output`; optional `--work-dir`, `--backend`, `--process-count`, `--format text/json`. | Analyze, publish, close, then print a completion summary (text by default, JSON for programs). |
+| `python -m chronaxis batch run BATCH` | Required `--output`; optional `--process-count`, `--format text/json`. | Run independent plans and write a per-job report; see [Batch execution](batch.md). |
 | `python -m chronaxis fast validate PLAN` | Plan path | Check the supported same-frame calculation and DBC bindings; prints JSON. |
 | `python -m chronaxis fast explain PLAN` | Plan path | Show the input file, calculation definitions and failure policy as JSON. |
-| `python -m chronaxis fast run PLAN` | Required `--output`; optional `--process-count` | Compute one session from its ASC/BLF volumes and publish a summary. |
-| `python -m chronaxis fast batch BATCH` | Required `--output`; optional `--total` and `--process-count` | Compute independent files. `--total` requests totals for comparable template calculations; see [fast batch](fast-energy.md). |
+| `python -m chronaxis fast run PLAN` | Required `--output`; optional `--process-count`, `--format text/json` | Compute one session from its ASC/BLF volumes and publish a summary. |
+| `python -m chronaxis fast batch BATCH` | Required `--output`; optional `--total`, `--process-count` and `--format text/json` | Compute independent files. `--total` requests totals for comparable template calculations; see [fast batch](fast-energy.md). |
 | `python -m chronaxis guide` | Optional `--language zh/en`, `--output new.zip` | Print the existing README path; save a bilingual ZIP only if output is requested. |
 | `python -m chronaxis manual` | Optional `--language zh/en` | Print the bundled Markdown user manual home page path; writes no files. |
-| `python -m chronaxis inspect FILE...` | Optional `--dbc` (repeatable), `--format text/json`; for CSV also `--encoding`, `--delimiter` | Read-only overview of ASC/BLF or decoded CSV: which messages exist, the time range, DBC signal units and value ranges. Writes no files; see [Inspect input files](#查看输入概览). |
+| `python -m chronaxis can convert INPUT... --name NAME --output DIR` | Optional `--format asc/blf/csv`, `--merge`, `--file-merge`, `--range name=start~end`, `--id`, `--exclude-id`, `--channel`, `--channel-map`, `--time-shift` (the last six repeatable), `--process-count`, `--json`; or a single conversion configuration file | Convert ASC, BLF or raw CAN CSV into ASC, BLF or frame CSV, optionally cutting time ranges, keeping only some frames, or merging files recorded on separate channels; no analysis, no DBC needed. See [Converting log files](frame-convert.md). |
+| `python -m chronaxis inspect INPUT...` | Optional `--dbc` (repeatable), `--format text/json`; for CSV also `--encoding`, `--delimiter` | Read-only overview of ASC/BLF or decoded CSV: recorded start and end date and time, counts per frame type and per channel, which messages exist, DBC signal units and value ranges; for several ASC/BLF volumes also the overlap or gap between neighbours. Writes no files; see [Inspect input files](#查看输入概览). |
 
 Replace `PLAN` and `BATCH` with paths. An installed package also provides the `chronaxis` command. Success returns `0` and cancellation returns `130`. Failure codes `1` and `2` depend on the command and stage, as explained in [Exit codes and failure stages](#退出码与错误位置); “file error” alone does not determine the code. Use `python -m chronaxis --help` and each subcommand's `--help`. The full implementation is in the [CLI reference](../reference/chronaxis.cli.md) (Chinese implementation reference).
 
@@ -54,13 +55,26 @@ For fast run, execution.process_count controls session workers; fast batch uses 
 | `--format` | String | Optional for `validate`/`explain` | `text` | `text` prints readable diagnostics; `json` returns a report object. It does not change result table formats. |
 | `--format` | String | Optional for `config resolve` | Terminal: `yaml`; file: suffix | Expanded configuration as `yaml`/`json`; an explicit value must match the output suffix. |
 | `--format` | String | Optional for `config origins` | `text` | `text` lists origins; `json` gives a field-origin report, not analysis results. |
-| `--format` | String | Optional for `inspect` | `text` | `text` prints a readable overview (in Chinese); `json` returns the same content for programs. |
-| `FILE...` | One or more file paths | `inspect` | None | ASC, BLF or decoded signal CSV (`.csv`/`.txt`), which may be mixed. Write options after all file paths. |
+| `--format` | String | Optional for `inspect` | `text` | `text` prints a readable overview; `json` returns the same content for programs. |
+| `--format` | String | Optional for `run`, `batch run`, `fast run`, `fast batch` | `text` | `text` prints a completion summary for people, one item per line; `json` prints one JSON line for programs; fields in [Completion summaries](#运行结束摘要). |
+| `--format` | String | Optional for `can convert` | `asc` for all-ASC input, `blf` for all-BLF input | Output format `asc`, `blf` or `csv`; required when ASC and BLF are mixed. |
+| `INPUT...` | One or more files, folders or wildcards | `inspect` | None | ASC, BLF or decoded signal CSV (`.csv`/`.txt`), which may be mixed. A folder contributes its ASC and BLF files; a wildcard takes the extension written, such as `run*.asc` or `signals*.csv`; files expanded from one item are in natural order (file2 before file10). Write options after all inputs. |
 | `--dbc` | Text, repeatable | Optional; `inspect` only | No decoding; frame statistics only | A plain DBC path decodes all channels; `CHANNEL=PATH` (e.g. `1=data/power.dbc`) decodes only that channel, counting from 1. Each channel may be given once. |
 | `--encoding` | String | Optional; `inspect` CSV only | `utf-8-sig` | CSV encoding, as for the reader `encoding` in an analysis plan. |
 | `--delimiter` | String | Optional; `inspect` CSV only | Comma | CSV field separator. |
 | `--backend` | String | Optional | Plan's `backend` | `auto` selects from the whole plan; `reference` and `numpy` fix the numerical implementation. This option overrides the plan. Applies to `validate`, `explain`, and `run`. |
-|--output|Directory path|run, batch run, fast run/batch|Required|Reusable result directory; each run creates distinct timestamped files.|
+|--output|Directory path|run, batch run, fast run/batch, can convert|Required|Reusable result directory; each run creates distinct timestamped files. `can convert` writes the converted files directly here, named by `--name`, without overwriting existing files.|
+|INPUT...|Files, folders or wildcards|can convert|None|ASC and BLF files (may be mixed), or one conversion configuration file (`.yaml`, `.yml`, `.json`).|
+|--name|String|can convert (without a configuration file)|None|Output file name without extension; `{source}` becomes the source file name and `{range}` the range name; see [Output file names](frame-convert.md#convert-name).|
+|--merge|Switch without value|Optional, can convert only|One file per source file|Combine everything into one file.|
+|--file-merge|String|Optional, can convert only|`merge_by_time`|How the source files are joined in time: `merge_by_time` sorts by recorded time, `strict_validation` reads in order and stops when time goes back, `move_to_follow` moves each later file after the previous one; see [How several files are joined in time](frame-convert.md#convert-file-merge). Unrelated to `--merge`.|
+|--range|Text, repeatable|Optional, can convert only|Convert all frames|Cut one range as `name=start~end` (`name=` may be omitted for a single range); time forms and 12/24-hour clocks in [Cutting time ranges](frame-convert.md#convert-range).|
+|--id|Text, repeatable|Optional, can convert only|No selection by ID|Write only these message IDs: `0x1E5` (hexadecimal), `485` (decimal) or a range `0x100-0x1FF` (both ends included); rules in [Keeping only some frames](frame-convert.md#convert-filter).|
+|--exclude-id|Text, repeatable|Optional, can convert only|No ID excluded|Do not write these message IDs, written like `--id`; applied after `--id`.|
+|--channel|Integer, repeatable|Optional, can convert only|No selection by channel|Write only frames of these channels, counted from 1; with `--channel-map`, the channels after mapping.|
+|--channel-map|Text, repeatable|Optional, can convert only|No mapping|Put the frames of one file on another channel: `FILE=CHANNEL` maps the whole file (it may have only one channel), `FILE:OLD=NEW` maps one channel; FILE is a file name, path or wildcard; new channels are 1 to 255. See [Merge files recorded on separate channels](frame-convert.md#convert-channels).|
+|--time-shift|Text, repeatable|Optional, can convert only|No shift|Move all frame times of one file: `FILE=TIME`, the time with a unit, for example `B.blf=-0.35s`; the written times move too.|
+|--json|Switch without value|Optional, can convert only|Print a text summary|Print one JSON line for programs instead; its `details` is the full content of the conversion record.|
 | `--work-dir` | Directory path | Optional; ordinary `run` only | Create a dedicated work directory | Holds intermediate data and staged results. An explicit path must not already exist. |
 | `--process-count` | Integer | Optional; run/validate/explain/batch run and fast equivalents | Ordinary analysis: execution.process_count; batch: root process_count; both default 1 | Positive integer. Ordinary analysis limits read/decode workers; fast session workers also evaluate contributions. Both exclude the main process. Batch limits independent analysis workers, excluding their existing CAN subprocesses. |
 | `-h` / `--help` | Flag without a value | Optional | Execute the command | Display help for that level and exit without analysis, e.g. `python -m chronaxis run --help`. |
@@ -96,7 +110,7 @@ Run `chronaxis validate plan.yaml --format json`. When fields can be parsed, it 
 
 Repair malformed YAML/JSON syntax first. An invalid source or signal can prevent dependent checks; blocked_checks explains those checks instead of inventing values. Run validation again after repairs. A configuration error prevents run from starting analysis. Static checks may read DBC metadata when configuration defaults require it, but do not read business message contents.
 
-The run summary returns the actual manifest path; batch run returns the actual report path. Output filenames receive a timestamp suffix; see [result publication](results.md#result-publication). Both summaries also list this run's files and the first 20 result rows; see [Completion summaries](#运行结束摘要).
+The run summary gives the actual manifest path; batch run gives the actual report path. Output filenames receive a timestamp suffix; see [result publication](results.md#result-publication). Both summaries also list this run's files; with `--format json` they also give the first 20 rows of each result table; see [Completion summaries](#运行结束摘要).
 
 <a id="查看输入概览"></a>
 ## Inspect input files
@@ -107,33 +121,117 @@ Before writing an analysis plan, you can see which messages a log contains, wher
 python -m chronaxis inspect data/message-direction.asc --dbc data/message-direction.dbc
 ```
 
-Terminal output (`<examples>` stands for the absolute path of the examples directory; the text overview is printed in Chinese):
+Terminal output (`<examples>` stands for the absolute path of the examples directory):
 
 ```text
-文件：<examples>\data\message-direction.asc
-  ASC：4条记录（错误帧0，远程帧0），时间 0 ~ 3 s（relative），日期参照 2024-01-01T00:00:00
-  - 通道1 0x100 Power：4帧，0 ~ 3 s，间隔 1000.0 ~ 1000.0 ms，DLC [3]
-      Power：W，系数1/0，范围 0 ~ 4000
-      Direction：1，系数1/0，范围 -1 ~ 1
+File: <examples>\data\message-direction.asc
+  ASC, 4 records: data frames 4, CAN FD 0, remote 0, error 0; extended 0
+  Recorded time: 2024-01-01 00:00:00.000 ~ 00:00:03.000
+  Date reference: 2024-01-01 00:00:00 (ASC date line)
+  Channels: channel 1: 4 frames
+  Analysis time (relative): 0 ~ 3 s; write domain and offset in the config with this time
+  - channel 1 0x100 Power: 4 frames, 0 ~ 3 s, period 1000.0 ~ 1000.0 ms, DLC [3]
+      Power: W, scale/offset 1/0, range 0 ~ 4000
+      Direction: 1, scale/offset 1/0, range -1 ~ 1
 ```
 
-The lines read: file; ASC with 4 records (0 error frames, 0 remote frames), time 0 to 3 s (relative), date reference 2024-01-01T00:00:00; channel 1, ID 0x100, DBC message `Power`: 4 frames from 0 to 3 s, interval 1000 to 1000 ms, DLC 3; each signal with its unit, factor/offset and decoded range.
+The lines read: file; ASC with 4 records: 4 data frames, 0 CAN FD frames, 0 remote frames, 0 error frames, of which 0 extended; recorded time 2024-01-01 00:00:00.000 to 00:00:03.000; date reference 2024-01-01 00:00:00 (ASC date line); per channel: channel 1 with 4 frames; analysis time (relative) 0 to 3 s, the coordinate for `domain` and `offset` in a plan; channel 1, ID 0x100, DBC message `Power`: 4 frames from 0 to 3 s, interval 1000 to 1000 ms, DLC 3; each signal with its unit, factor/offset and decoded range.
 
-- **Time** uses the default relative coordinate, the same one used by `dataset.domain` and other time settings in a plan. The date reference is the local date and time recorded by the ASC `date` line or the BLF file header, or “无” (none) when absent. Under relative time a BLF keeps its file timestamps, usually seconds since 1970 (for example 1700000000); write `domain` and `offset` in that coordinate.
-- **Interval** is the smallest and largest gap between consecutive frames of the same message. A maximum much larger than the minimum means frames are missing.
-- **Factor** (系数) is the DBC factor/offset; **range** (范围) is the minimum and maximum after DBC decoding, with the factor already applied. Do not apply it again in the plan.
-- A DBC signal with an empty unit is shown as “无单位” (no unit). Declare its unit yourself when you bind it; see [unit conversion](signals.md#signal-conversion). fast accepts only signals whose units can be verified.
-- Messages present in the log but not in the DBC are marked “（DBC中没有）” (not in the DBC); DBC messages absent from this file are listed at the end. Frames whose payload length does not match the DBC count as decode failures (解码失败). Without `--dbc`, only frame statistics are listed.
+- **Frame counts**: data frames (classic CAN), CAN FD frames, remote frames and error frames add up to the record count; extended frames describe the ID form, independent of the frame type, and are counted separately.
+- **Recorded time** is the time written for the first and last record: with a date, a date and time (the end shows only the clock time on the same day; decimals down to microseconds); without a date, the seconds at the start of each line (ASC) or from the file header (BLF). The `--range` of [log file conversion](frame-convert.md#convert-range) is written in this time.
+- **Date reference** is the ASC date line or the BLF header start time. Both are often only whole seconds, so a volume's date reference can lie slightly before the end of the previous volume; see [volumes](#查看分卷交界) below. Files without a date have no such line.
+- **Channels** lists frame counts by channel; error frames count on their channel.
+- **Analysis time** uses the default relative coordinate, the same one used by `dataset.domain` and other time settings in a plan. Under relative time a BLF keeps its file timestamps, usually seconds since 1970 (for example 1700000000); write `domain` and `offset` in that coordinate.
+- **period** is the smallest and largest gap between consecutive frames of the same message. A maximum much larger than the minimum means frames are missing.
+- **scale/offset** is the DBC factor/offset; **range** is the minimum and maximum after DBC decoding, with the factor already applied. Do not apply it again in the plan.
+- A DBC signal with an empty unit is shown as `no unit`. Declare its unit yourself when you bind it; see [unit conversion](signals.md#signal-conversion). fast accepts only signals whose units can be verified.
+- Messages present in the log but not in the DBC are marked `(not in the DBC)`; DBC messages absent from this file are listed at the end under `messages not in this file`. Frames whose payload length does not match the DBC are counted in `decode failed for N frames`. Without `--dbc`, only frame statistics are listed.
 - For decoded CSV the overview gives the row count, non-empty count per column, and the minimum and maximum of numeric columns. It does not decide which column is time. A raw-frame CSV receives the same column statistics; its frames are not parsed.
 
-`--format json` returns the same content. Each item of the top-level `files` array is one file. ASC/BLF items have `path`, `format`, `date`, `first_s`, `last_s`, `records`, `error_frames`, `remote_frames` and `messages`. Each message has `channel`, `frame_id`, `extended`, `fd`, `count`, `first_s`, `last_s`, `min_interval_ms`, `max_interval_ms` and `dlc`; with a DBC it also has `dbc_message`, `signals` (`name`, `unit`, `unit_missing`, `scale`, `offset`, `choices`, `decoded`, `min`, `max`) and `decode_errors`, and the file-level `dbc` lists `messages_not_in_file`. CSV items have `columns` (`name`, `non_empty`, `numeric`, `min`, `max`, `first`) and `rows`. A file that cannot be read has only `path` and `error`.
+<a id="查看分卷交界"></a>
+### Volumes: overlap or gap between neighbouring files
 
-`inspect` is read-only and writes no files. Each call reads the given files completely, so a large file takes about as long as one read. If one file fails, the other files are still reported and the exit code is 1.
+With two or more ASC/BLF files (folders and wildcards allowed), a final section `Volumes` follows: in the given order, each volume's recorded start and end, whether it overlaps the previous volume or how many seconds lie between them, how `chronaxis run` and `chronaxis can convert` join them when `file_merge` is left out, and how far each volume would move with `file_merge: move_to_follow`. It uses the same decision as the start of a run, reading only the starts and ends of the files. These newer lines are in English. In the examples folder run:
+
+```text
+python -m chronaxis inspect "fast/data/run*.asc"
+```
+
+After the two file overviews comes:
+
+```text
+Volumes: 2 ASC/BLF files, in the given order
+  1  run2.asc
+     2024-01-01 00:00:00.000 ~ 00:00:00.000
+  2  run10.asc (right after the previous volume)
+     2024-01-01 00:00:00.000 ~ 00:00:00.000
+  Without file_merge, chronaxis run and can convert use merge_by_time (frames sorted by recorded time).
+  With file_merge: move_to_follow the files would be moved by:
+  2  run10.asc  +0.000001 s
+  - Warning: the start time of run10.asc has fractions of a second, so the file time is probably exact. Moving it may be wrong; check the result.
+```
+
+That is: 2 ASC/BLF files in the given order; run10.asc follows the previous volume directly. The date lines of these two sample files have fractions of a second, so their times are already exact, and the `move_to_follow` warning says there is no need to move them.
+
+Below is an excerpt from a real recording (ten BLF volumes, not shipped with the manual). CANoe writes the header start time in whole seconds only, so each volume starts 0.15–0.21 s before the previous one ends (overlap), and 0.789 s lie between volumes 6 and 7 (gap):
+
+```text
+Volumes: 10 ASC/BLF files, in the given order
+   1  can_20260703155853_CS.blf
+      2026-07-03 03:59:06.000 ~ 04:02:22.152401
+   2  can_20260703155853_CS_2.blf (overlaps the previous volume by 0.152 s)
+      2026-07-03 04:02:22.000 ~ 04:05:38.154675
+   ...
+   7  can_20260703155853_CS_7.blf (gap after the previous volume: 0.789 s)
+      2026-07-03 04:18:43.000 ~ 04:21:59.165851
+   ...
+  Without file_merge, chronaxis run and can convert use merge_by_time (frames sorted by recorded time).
+  With file_merge: move_to_follow the files would be moved by:
+   2  can_20260703155853_CS_2.blf  +0.152403 s
+   3  can_20260703155853_CS_3.blf  +0.307079 s
+   ...
+  10  can_20260703155853_CS_10.blf  +0.591903 s
+```
+
+When either volume has no date or no frames, the line says `cannot be compared with the previous volume`. When two neighboring volumes overlap by more than 1 second, a warning follows (usually a wrong file order or files from different recordings); a run still sorts them by time.
+
+When two files overlap by more than half of the shorter one, inspect treats them as **recorded at the same time** (for example two loggers each recording one bus) instead of as volumes: no overlap warning and no `move_to_follow` shifts (moving them would put frames that happened together at different times); instead it lists the channels of each file, the IDs on both, and how to remap when they share a channel. See the example in [Merge files recorded on separate channels](frame-convert.md#convert-channels).
+
+`--format json` returns the same content. Each item of the top-level `files` array is one file. ASC/BLF items have `path`, `format`, `date`, `first_s`, `last_s`, `recorded` (`start` and `end` as text, `dated` whether the file has a date), `records`, `data_frames`, `fd_frames`, `remote_frames`, `error_frames`, `extended_frames`, `channels` (items `channel`, `frames`) and `messages`. Each message has `channel`, `frame_id`, `extended`, `fd`, `count`, `first_s`, `last_s`, `min_interval_ms`, `max_interval_ms` and `dlc`; with a DBC it also has `dbc_message`, `signals` (`name`, `unit`, `unit_missing`, `scale`, `offset`, `choices`, `decoded`, `min`, `max`) and `decode_errors`, and the file-level `dbc` lists `messages_not_in_file`. CSV items have `columns` (`name`, `non_empty`, `numeric`, `min`, `max`, `first`) and `rows`. A file that cannot be read has only `path` and `error`. With two or more ASC/BLF files there is also a top-level `volumes`: `files` with `path` and `after_previous_s` (this volume's first record minus the previous volume's last, in seconds; negative means overlap, null when not comparable), `move_to_follow_s` (this volume's shift under `move_to_follow`, `"0"` for the first, null when it cannot be worked out or files were recorded at the same time), `file_merge` the value used when `file_merge` is left out (usually `merge_by_time`, `strict_validation` when the times cannot be compared, null when it would fail), `notes` the notes and warnings, `error` the error a run would report, `move_to_follow` with `notes`, `error` and `skipped` (true when files were recorded at the same time and no shifts are given), and `same_time` the pairs of files recorded at the same time, each with `files` (two names), `overlap_s`, `channels` (the channels of each), `shared_channels`, `shared_ids` and `free_channel` (the suggested new channel, null when no channel is shared).
+
+`inspect` is read-only and writes no files. Each call reads the given files completely, so a large file takes about as long as one read (about 4.5 minutes for ten BLF files of about one million frames each). If one file fails, or a folder or wildcard yields no file, the other files are still reported and the exit code is 1.
 
 <a id="运行结束摘要"></a>
 ## Completion summaries
 
-After a successful `run`, the terminal prints one JSON line. Besides the existing `status`, `manifest`, `row_counts` and other fields, it lists this run's files and results directly, so you need not search the directory or open the result tables:
+After a successful `run`, the terminal prints text by default, one item per line. In the examples folder, `python -m chronaxis run conditional-energy.yaml --output result-conditional-energy` prints (`<result-folder>` stands for the absolute path of the result folder):
+
+```text
+status         completed
+output folder  <result-folder>
+manifest       <result-folder>\run_manifest_20261216_173358_548655.json
+tables         events 1 row
+result files   <result-folder>\event_results_20261216_173358_548655.csv
+outcome        eligible: events found (1)
+note           file_merge is not set and some ASC files have no date, so their times cannot be compared: the files are read in the given order (strict_validation). Write file_merge to choose another way.
+               The DBC value tables of these signals mark no invalid codes, so no value is treated as invalid: state, current, voltage. If the data specification has other invalid codes, write invalid_raw_codes or valid_range.
+preview        first rows of each table: add --format json, or open the result files
+```
+
+The outcome says one qualifying event was found for rule `eligible`; the first note says the files are read in the given order because a file has no date, and the second that these signals have no invalid codes marked in the DBC value tables.
+
+| Line | Content |
+|---|---|
+| `status` | `completed` means analysis, publication and closing all finished |
+| `output folder`, `manifest` | the result folder and this run's manifest |
+| `tables` | row counts of the result tables |
+| `result files` | the result files published by this run, one per line |
+| `exports` | only with frame or signal exports: one line per export (type, scope, segment number, analysis-time start and end), then its files one per line; beyond 20 exports, a note points to the export index file |
+| `outcome` | the outcome of each rule and calculation |
+| `note` | notes on file joining, DBC invalid codes, value-table texts and so on, copied as written |
+| `preview` | a reminder that the first table rows need `--format json`, or open the result files |
+
+With `--format json` the command prints one JSON line for programs instead. Besides the existing `status`, `manifest`, `row_counts` and other fields, it lists this run's files and results directly, so you need not search the directory or open the result tables:
 
 | Field | Content |
 |---|---|
@@ -142,7 +240,7 @@ After a successful `run`, the terminal prints one JSON line. Besides the existin
 | `preview` | The first 20 rows of each result table actually kept by this plan: `events`, `segments`, `sequences`, `calculations`, `aggregations`, `selections`. Each table has `rows` and `more`; `more` is true when the table has more than 20 rows, and the full content is in the result table listed in `files`. |
 | `preview_error` | Present only if reading the preview failed. The results were already published completely; open the result tables from `files`. The exit code remains 0. |
 
-For the [conditional energy](conditional-energy.md) example, `preview` is:
+For the [conditional energy](conditional-energy.md) example with `--format json`, `preview` is:
 
 ```json
 {"events": {"rows": [{"rule_id": "eligible",
@@ -155,13 +253,39 @@ For the [conditional energy](conditional-energy.md) example, `preview` is:
                             "status": "complete", "reason": "ok"}], "more": false}}
 ```
 
-Fields ending in `_s` are seconds in the same time coordinate as the result tables, written as text to stay exact. A calculation row's `parent_id` equals the `event_id` of its event or the `segment_id` of its segment, and is null for session-level calculations. `status` and `reason` are machine values (such as complete and ok) that correspond one-to-one to the words in readable result tables; see [Results](results.md).
+Fields ending in `_s` are seconds in the same time coordinate as the result tables, written as text to stay exact. A calculation row's `parent_id` equals the `event_id` of its event or the `segment_id` of its segment, and is null for session-level calculations. `status` uses the same words as the status columns of readable result tables (such as complete); `reason` is a machine value (such as ok) that readable tables write out as a sentence in the note column; see [Results](results.md).
 
-Completion summaries of the other commands:
+Completion summaries of the other commands (text by default, one JSON line with `--format json`):
 
-- **fast run** also returns `files` (result table and manifest) and `results`. Each item of `results` is one calculation's `name`, `value`, `unit`, `status` and `reason`, the same values as in the result table. For example, `message-minimal.yaml` gives `[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`.
-- **fast batch** also returns `jobs` and `jobs_more`. `jobs` lists the first 20 jobs in report order with `job_id`, `status`, `plan_path`, `input_identity` (the input file of a template job), `manifest_path` and `error_message`; completed jobs also carry that file's `results`. With `--total`, `totals` is added.
-- **batch run** also returns `jobs` and `jobs_more` with the same fields but without per-job values; read those through each job's `manifest_path`.
+**fast run** lists the result values directly. In the examples' `fast` folder, `python -m chronaxis fast run analysis.yaml --output result-asc` prints:
+
+```text
+status         completed
+manifest       <result-folder>\run_manifest_20261216_173359_944656.json
+result files   <result-folder>\results_20261216_173359_944656.csv
+results        energy  800.0 J
+```
+
+Each `results` line is a calculation name, value and unit; a status other than complete follows in parentheses with its reason. The JSON also returns `files` (result table and manifest) and `results`; each item of `results` is one calculation's `name`, `value`, `unit`, `status` and `reason`, the same values as in the result table, for example `[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`.
+
+**fast batch** lists each job's status, input file, results and manifest, plus `totals` with `--total`. `python -m chronaxis fast batch batch.yaml --output result-batch --total` prints:
+
+```text
+status         completed
+report         <result-folder>\batch_report_20261216_173401_374613.json
+jobs           2 shown
+totals         energy  1200.0 J
+  job_1  completed
+    input      <examples>\fast\data\run2.asc
+    results    energy  800.0 J
+    manifest   <result-folder>\job_1_20261216_173401_374613\output\run_manifest_20261216_173402_158840.json
+  job_2  completed
+    ...
+```
+
+The JSON also returns `jobs` and `jobs_more`. `jobs` lists the first 20 jobs in report order with `job_id`, `status`, `plan_path`, `input_identity` (the input file of a template job), `manifest_path` and `error_message`; completed jobs also carry that file's `results`. With `--total`, `totals` is added. A failed job shows an `error` line in the text.
+
+**batch run** lists the number of jobs per status and each job (status, plan, manifest or error), without per-job values; read those through each job's manifest. The JSON also returns `jobs` and `jobs_more` with the same fields.
 
 The summaries read only results already computed by this run and this run's export index. They do not read the inputs again and write no extra files.
 

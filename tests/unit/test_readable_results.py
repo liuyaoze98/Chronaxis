@@ -64,13 +64,13 @@ class ReadableEnergyTests(unittest.TestCase):
             root = Path(temporary)
             with make_result(root, [sample_event(), sample_calculation()]) as result:
                 published = result.write(root / 'output')
-                rows = read_csv(root / 'output' / '事件结果.csv')
+                rows = read_csv(root / 'output' / 'event_results.csv')
                 self.assertEqual(len(rows), 1)
-                self.assertEqual(rows[0]['开始时间（s）'], '862.346858')
-                self.assertEqual(rows[0]['结束时间（s）'], '929.9932')
-                self.assertEqual(rows[0]['energy_kwh（kWh）'], '1.1813362616030807')
-                self.assertEqual(rows[0]['energy_kwh：状态'], '完整')
-                self.assertNotIn('确认时间（s）', rows[0])
+                self.assertEqual(rows[0]['Start (s)'], '862.346858')
+                self.assertEqual(rows[0]['End (s)'], '929.9932')
+                self.assertEqual(rows[0]['energy_kwh (kWh)'], '1.1813362616030807')
+                self.assertEqual(rows[0]['energy_kwh status'], 'complete')
+                self.assertNotIn('Confirmed (s)', rows[0])
                 self.assertEqual(dict(published.row_counts), {'events': 1})
                 self.assertEqual({p.name for p in (root / 'output').iterdir()}, {path.name for path in (*published.output_files, published.manifest_path)})
                 manifest = json.loads(published.manifest_path.read_text(encoding='utf-8'))
@@ -87,11 +87,11 @@ class ReadableEnergyTests(unittest.TestCase):
                                        reason='no_observation', quality=Q.MISSING)
             with make_result(root, [sample_event(), sample_calculation(), extra]) as result:
                 result.write(root / 'output')
-                row = read_csv(root / 'output' / '事件结果.csv')[0]
-                self.assertEqual(row['other（kWh）'], '')
-                self.assertEqual(row['other：状态'], '无法确定')
-                self.assertIn('没有所需观测数据', row['other：说明'])
-                self.assertEqual(row['energy_kwh：状态'], '完整')
+                row = read_csv(root / 'output' / 'event_results.csv')[0]
+                self.assertEqual(row['other (kWh)'], '')
+                self.assertEqual(row['other status'], 'indeterminate')
+                self.assertIn('no data', row['other note'])
+                self.assertEqual(row['energy_kwh status'], 'complete')
 
 
 class ReadableFormattingTests(unittest.TestCase):
@@ -111,11 +111,11 @@ class ReadableFormattingTests(unittest.TestCase):
     def test_quality_and_unknown_do_not_discredit_valid_event(self):
         """参数: 无。返回: None。异常: 断言失败；0只表示无记录原因。"""
         self.assertEqual(quality_text(0), '')
-        self.assertEqual(quality_text(Q.MISSING | Q.STALE | Q.DECODE_ERROR), '数据缺失；数据过期；解码失败')
-        self.assertIn('未达到要求的覆盖率', explanation(dict(reason='ok', quality=0, coverage_status='indeterminate')))
+        self.assertEqual(quality_text(Q.MISSING | Q.STALE | Q.DECODE_ERROR), 'missing; expired; decode failed')
+        self.assertIn('coverage below the required level', explanation(dict(reason='ok', quality=0, coverage_status='indeterminate')))
         messages = outcome_messages(AnalysisOutcome((RuleOutcome('rule', 'events_found', 1, True),), complete=1))
-        self.assertIn('已找到满足要求的事件', messages[0])
-        self.assertIn('不据此否定已输出区间', messages[0])
+        self.assertIn('events found', messages[0])
+        self.assertIn('does not change the status of the events written', messages[0])
 
     def test_zero_null_large_integer_and_ns_valued_metric(self):
         """参数: 无。返回: None。异常: 断言失败；数值单位不能被错当时间坐标。"""
@@ -129,11 +129,11 @@ class ReadableFormattingTests(unittest.TestCase):
                                        operation='min_time', value=123.25, unit='ns')]
             with make_result(root, rows, ('calculations',)) as result:
                 result.write(root / 'output')
-                row = read_csv(root / 'output' / '会话结果.csv')[0]
-                self.assertEqual(row['zero（kWh）'], '0.0')
-                self.assertEqual(row['missing（kWh）'], '')
-                self.assertEqual(row['large（kWh）'], str(2**63+17))
-                self.assertEqual(row['latency_min（ns）'], '123.25')
+                row = read_csv(root / 'output' / 'session_results.csv')[0]
+                self.assertEqual(row['zero (kWh)'], '0.0')
+                self.assertEqual(row['missing (kWh)'], '')
+                self.assertEqual(row['large (kWh)'], str(2**63+17))
+                self.assertEqual(row['latency_min (ns)'], '123.25')
 
     def test_event_termination_and_confirmation_are_not_invented(self):
         """参数: 无。返回: None。异常: 断言失败；事件独立使用时保留确认时间。"""
@@ -144,11 +144,11 @@ class ReadableFormattingTests(unittest.TestCase):
                     sample_event(2, 'c', status='point', confirmed_ns=862346858000, end_ns=None)]
             with make_result(root, rows, ('events',)) as result:
                 result.write(root / 'output')
-                values = read_csv(root / 'output' / '事件结果.csv')
-                self.assertEqual(values[0]['区间状态'], '观测结束，活动尚未确认结束')
-                self.assertEqual(values[0]['确认时间（s）'], '922.346858001')
-                self.assertEqual(values[1]['说明'], '数据过期')
-                self.assertEqual(values[2]['结束时间（s）'], '')
+                values = read_csv(root / 'output' / 'event_results.csv')
+                self.assertEqual(values[0]['Status'], 'still active when the data ended')
+                self.assertEqual(values[0]['Confirmed (s)'], '922.346858001')
+                self.assertEqual(values[1]['Note'], 'expired')
+                self.assertEqual(values[2]['End (s)'], '')
 
     def test_no_events_has_reason_without_zero_row(self):
         """参数: 无。返回: None。异常: 断言失败；无事件不是能量零。"""
@@ -157,10 +157,10 @@ class ReadableFormattingTests(unittest.TestCase):
             outcome = AnalysisOutcome((RuleOutcome('eligible', 'duration_not_met', 0, False),))
             with make_result(root, [], analysis_outcome=outcome) as result:
                 manifest = result.write(root / 'output')
-                self.assertEqual(read_csv(root / 'output' / '事件结果.csv'), [])
+                self.assertEqual(read_csv(root / 'output' / 'event_results.csv'), [])
                 self.assertNotIn('calculations', dict(manifest.row_counts))
                 text = json.loads(manifest.manifest_path.read_text(encoding='utf-8'))['result_messages'][0]
-                self.assertIn('持续时间不满足要求', text)
+                self.assertIn('not long enough', text)
 
 
 class ReadableRelationsTests(unittest.TestCase):
@@ -174,10 +174,10 @@ class ReadableRelationsTests(unittest.TestCase):
                     sample_calculation(2), sample_calculation(3, session_id='second', value=9.0)]
             with make_result(root, rows) as result:
                 result.write(root / 'output')
-                values = {r['会话']: r for r in read_csv(root / 'output' / '事件结果.csv')}
-                self.assertEqual(values['session']['energy_kwh（kWh）'], '1.1813362616030807')
-                self.assertEqual(values['second']['energy_kwh（kWh）'], '9.0')
-                self.assertNotIn('数据集', values['session'])
+                values = {r['Session']: r for r in read_csv(root / 'output' / 'event_results.csv')}
+                self.assertEqual(values['session']['energy_kwh (kWh)'], '1.1813362616030807')
+                self.assertEqual(values['second']['energy_kwh (kWh)'], '9.0')
+                self.assertNotIn('Dataset', values['session'])
 
     def test_window_multiple_parents_pair_and_selections(self):
         """参数: 无。返回: None。异常: 断言失败；同一关系只保留本次编号。"""
@@ -193,17 +193,17 @@ class ReadableRelationsTests(unittest.TestCase):
                         'window-full-id', 900000000001, 2**63+17, 'uint64', '1', True, 'unknown', Q.STALE)]
             with make_result(root, rows, ('events', 'segments', 'sequences', 'calculations', 'selections')) as result:
                 manifest = result.write(root / 'output')
-                window = read_csv(root / 'output' / '窗口结果.csv')[0]
-                self.assertEqual(window['父事件区间'], '1、2')
-                self.assertEqual(window['窗口状态'], '部分有效')
-                self.assertEqual(window['energy_kwh（kWh）'], '1.1813362616030807')
-                pair = read_csv(root / 'output' / '配对结果.csv')[0]
-                self.assertEqual((pair['请求区间'], pair['响应区间'], pair['延迟（s）']), ('1', '2', '0.1'))
-                selected = read_csv(root / 'output' / '选择结果.csv')[0]
-                self.assertEqual(selected['所属区间'], '1')
-                self.assertEqual(selected['值'], str(2**63+17))
-                self.assertEqual(selected['选择状态'], '条件未知')
-                self.assertEqual(selected['时间（s）'], '900.000000001')
+                window = read_csv(root / 'output' / 'window_results.csv')[0]
+                self.assertEqual(window['Event no.'], '1, 2')
+                self.assertEqual(window['Status'], 'partial')
+                self.assertEqual(window['energy_kwh (kWh)'], '1.1813362616030807')
+                pair = read_csv(root / 'output' / 'pair_results.csv')[0]
+                self.assertEqual((pair['Request event no.'], pair['Response event no.'], pair['Delay (s)']), ('1', '2', '0.1'))
+                selected = read_csv(root / 'output' / 'selection_results.csv')[0]
+                self.assertEqual(selected['Event no.'], '1')
+                self.assertEqual(selected['Value'], str(2**63+17))
+                self.assertEqual(selected['Selection status'], 'condition unknown')
+                self.assertEqual(selected['Time (s)'], '900.000000001')
                 self.assertEqual(dict(manifest.row_counts), {'events': 2, 'segments': 1, 'sequences': 1, 'selections': 1})
 
     def test_explicit_trace_contributions_and_quality_are_streamed(self):
@@ -216,13 +216,13 @@ class ReadableRelationsTests(unittest.TestCase):
                                     'source.asc:4', '{"Voltage":null}', Q.MISSING)]
             with make_result(root, rows, ('contributions', 'input_trace'), detailed_diagnostics=True) as result:
                 published = result.write(root / 'output')
-                contribution = read_csv(root / 'output' / '贡献明细.csv')[0]
-                self.assertEqual(contribution['贡献值'], '')
-                self.assertIn('缺少计算输入', contribution['说明'])
-                self.assertNotIn('会话', contribution)
-                trace = read_csv(root / 'output' / '输入追溯.csv')[0]
-                self.assertEqual(trace['时间（s）'], '-0.000000001')
-                self.assertEqual(trace['字段值'], '{"Voltage":null}')
+                contribution = read_csv(root / 'output' / 'contributions.csv')[0]
+                self.assertEqual(contribution['Contribution'], '')
+                self.assertIn('input missing', contribution['Note'])
+                self.assertNotIn('Session', contribution)
+                trace = read_csv(root / 'output' / 'input_trace.csv')[0]
+                self.assertEqual(trace['Time (s)'], '-0.000000001')
+                self.assertEqual(trace['Field value'], '{"Voltage":null}')
                 quality = published_path(root / 'output' / 'quality.jsonl').read_text(encoding='utf-8').splitlines()
                 self.assertEqual(len(quality), 2)
                 manifest = json.loads(published.manifest_path.read_text(encoding='utf-8'))
@@ -250,11 +250,11 @@ class ReadableRelationsTests(unittest.TestCase):
                                        None, 930000000000, None, 'no_response', Q.NONE)]
             with make_result(root, rows, ('events', 'segments', 'sequences')) as result:
                 result.write(root / 'output')
-                window = read_csv(root / 'output' / '窗口结果.csv')[0]
-                pair = read_csv(root / 'output' / '配对结果.csv')[0]
-                self.assertEqual((window['开始时间（s）'], window['结束时间（s）']), ('', ''))
-                self.assertEqual((pair['响应区间'], pair['延迟（s）']), ('', ''))
-                self.assertEqual(pair['配对状态'], '时限内未响应')
+                window = read_csv(root / 'output' / 'window_results.csv')[0]
+                pair = read_csv(root / 'output' / 'pair_results.csv')[0]
+                self.assertEqual((window['Start (s)'], window['End (s)']), ('', ''))
+                self.assertEqual((pair['Response event no.'], pair['Delay (s)']), ('', ''))
+                self.assertEqual(pair['Status'], 'no response in time')
 
 
 class ReadablePublicContractTests(unittest.TestCase):
@@ -292,7 +292,7 @@ class ReadablePublicContractTests(unittest.TestCase):
                         row = json.loads(path.read_text(encoding='utf-8'))['row']
                         self.assertEqual(row['start_ns'], 862346858000)
                     self.assertEqual(row['event_id'], 'long-full-event-identity')
-                    self.assertFalse((root / 'output' / '事件结果.csv').exists())
+                    self.assertFalse((root / 'output' / 'event_results.csv').exists())
 
 
 class ReadableResourceTests(unittest.TestCase):
@@ -329,7 +329,7 @@ class ReadableResourceTests(unittest.TestCase):
                 self.assertEqual(list(root.glob('.cancelled.incomplete-*')), [])
                 self.assertEqual(next(result.iter_calculations()).value, 1.1813362616030807)
                 result.write(root / 'recovered')
-                self.assertEqual(len(read_csv(root / 'recovered' / '事件结果.csv')), 1)
+                self.assertEqual(len(read_csv(root / 'recovered' / 'event_results.csv')), 1)
 
     def test_existing_directory_is_untouched(self):
         """参数: 无。返回: None。异常: 断言失败；不覆盖用户输出。"""
@@ -354,7 +354,7 @@ class ReadableResourceTests(unittest.TestCase):
             with make_result(root, [row], ('selections',)) as result:
                 with patch('chronaxis.results.readable.sqlite3.connect', side_effect=AssertionError('unneeded index')):
                     result.write(root / 'output')
-                self.assertEqual(read_csv(root / 'output' / '选择结果.csv')[0]['值'], 'True')
+                self.assertEqual(read_csv(root / 'output' / 'selection_results.csv')[0]['Value'], 'True')
 
     def test_repeated_close_failure_retains_owner(self):
         """参数: 无。返回: None。异常: 断言失败；不释放仍由索引持有的RAM。"""

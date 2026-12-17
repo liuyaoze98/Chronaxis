@@ -33,7 +33,7 @@ def lock(manual, runtime, device):
     tasks = json.loads((ROOT / "Docs/AI/tasks.json").read_bytes())["tasks"]
     names = {meta, "Docs/Current/public-api.json", "Docs/Current/examples/shared/definitions.yaml",
              "Docs/Current/examples/preset-charge-minimal.yaml",
-             "Docs/Current/examples/results/conditional-energy-yaml/事件结果.csv",
+             "Docs/Current/examples/results/conditional-energy-yaml/event_results.csv",
              "Docs/Current/en/public-api.json",
              "Docs/Current/en/schema-translations.json"}
     # 时序教学计划和宿主程序共享本目录的ASC/DBC；打包时保持全部相对路径。
@@ -51,7 +51,7 @@ def lock(manual, runtime, device):
                      "execution", "inputs", "text-inputs"))
     # 结果链接提供同源实际表和解释，不能只用配置文件充当输出。
     names.update("Docs/Current/examples/results/power-statistics-yaml/" + name
-                 for name in ("result-summary.json", "事件结果.csv", "会话结果.csv", "窗口结果.csv", "聚合结果.csv"))
+                 for name in ("result-summary.json", "event_results.csv", "session_results.csv", "window_results.csv", "aggregation_results.csv"))
     names.update("Docs/Current/examples/" + name for name in
                  ("continuous-time-order.yaml", "message-directions.yaml", "message-energy.yaml", "readability_examples.py",
                   "example_support.py", "execution-comparison.json", "batch/energy.yaml", "batch/voltage.yaml"))
@@ -109,6 +109,7 @@ def lock(manual, runtime, device):
                  "Docs/Release/release-notes-0.3.0.md", "Docs/Release/release-notes-0.3.0.en.md",
                  "Docs/Release/release-notes-0.4.0.md", "Docs/Release/release-notes-0.4.0.en.md",
                  "Docs/Release/release-notes-0.4.0-performance.svg", "Docs/Release/release-notes-0.4.0-performance.en.svg",
+                 "Docs/Release/release-notes-0.5.0.md", "Docs/Release/release-notes-0.5.0.en.md",
                  "requirements/README.md", "requirements/constraints-windows-py312-min.txt",
                  "requirements/constraints-windows-py312-max.txt", "requirements/constraints-windows-py313-min.txt",
                  "requirements/constraints-windows-py313-max.txt",

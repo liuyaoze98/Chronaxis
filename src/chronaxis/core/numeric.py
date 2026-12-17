@@ -62,17 +62,17 @@ def result_dtype(operator: str, left: SignalDType, right: SignalDType, allow_flo
     # 编译语义只接受完整枚举和明确布尔字面量证明。
     if not isinstance(left, SignalDType) or not isinstance(right, SignalDType) or type(allow_float_literal) is not bool:
         # 不以字符串类型名绕过静态门槛。
-        raise TypeError("运算dtype必须显式声明")
+        raise TypeError("The operation dtype must be declared")
     # 未注册函数/运算不能进入数值执行。
     if operator not in ARITHMETIC | COMPARISONS:
         # 幂等未支持项由上层直接拒绝。
-        raise ValueError(f"未支持数值运算：{operator}")
+        raise ValueError(f"Unsupported number operation: {operator}")
     # bool和enum仅支持同类型等值比较。
     if left in (SignalDType.BOOL, SignalDType.ENUM) or right in (SignalDType.BOOL, SignalDType.ENUM):
         # 不将逻辑值转0/1参加一般数值运算。
         if left is not right or operator not in ("eq", "ne"):
             # 枚举排序/算术不是首版契约。
-            raise ValueError("bool/enum仅支持同类型eq/ne")
+            raise ValueError("bool and enum only support == and != with the same type")
         # 逻辑等值比较仍返回显式bool掩码。
         return SignalDType.BOOL
     # 两种定宽整数比较在整数域精确，不能隐藏转float。
@@ -80,13 +80,13 @@ def result_dtype(operator: str, left: SignalDType, right: SignalDType, allow_flo
         # 整数与float混合比较须由编译器给出许可标志；直接调用数值核而不带标志仍拒绝。
         if left is not right and SignalDType.FLOAT64 in (left, right) and not allow_float_literal:
             # 表达式编译器对整数与float64的混用一律给出标志（FIX-DTYPE-01）。
-            raise ValueError("整数/float信号比较需显式归一化")
+            raise ValueError("Comparing integer and float signals needs an explicit conversion")
         # 同型或signed/unsigned比较输出bool。
         return SignalDType.BOOL
     # 不同整数dtype信号也不能隐式promotion算术。
     if left is not right and not (allow_float_literal and SignalDType.FLOAT64 in (left, right)):
         # 配置错误不伪装成样本缺失。
-        raise ValueError("不同dtype信号算术需显式归一化")
+        raise ValueError("Arithmetic on signals of different dtypes needs an explicit conversion")
     # 除法或整数与float64混用的算术使用float64，先检查整数精度。
     return SignalDType.FLOAT64 if operator == "div" or SignalDType.FLOAT64 in (left, right) else left
 
@@ -127,7 +127,7 @@ def to_float_reference(value: ScalarValue) -> ScalarValue:
     # 逻辑bool/enum不能进入数值转换。
     if not isinstance(value, ScalarValue) or value.dtype in (SignalDType.BOOL, SignalDType.ENUM):
         # 不用truthiness或字符串解析实现转换。
-        raise TypeError("float转换需要数值ScalarValue")
+        raise TypeError("float conversion needs a numeric ScalarValue")
     # 无效输入不执行正常转换，原因传递。
     if not value.valid:
         # 输出占位不参与正常算术。
@@ -156,13 +156,13 @@ def binary_reference(operator: str, left: ScalarValue, right: ScalarValue, *, al
     # 运行输入须已经通过逻辑结果构造门槛。
     if not isinstance(left, ScalarValue) or not isinstance(right, ScalarValue):
         # 不把无类型对象直接算作正常数据。
-        raise TypeError("二元运算需要ScalarValue")
+        raise TypeError("A binary operation needs ScalarValue values")
     # 即使数据invalid也先检查静态配置错误。
     dtype = result_dtype(operator, left.dtype, right.dtype, allow_float_literal)
     # enum等值比较须同一公开逻辑域。
     if left.dtype is SignalDType.ENUM and left.labels != right.labels:
         # 不同域的相同标签不证明相同业务含义。
-        raise ValueError("enum比较域不一致")
+        raise ValueError("The enum values of the comparison differ")
     # 原原因全部保留，invalid不进入正常值计算。
     quality = left.quality | right.quality
     # 基础质量禁全部非零位。
@@ -221,7 +221,7 @@ def unary_reference(operator: str, value: ScalarValue) -> ScalarValue:
     # 不接受逻辑值或自由运算名。
     if not isinstance(value, ScalarValue) or value.dtype in (SignalDType.BOOL, SignalDType.ENUM) or operator not in ("abs", "neg"):
         # unary DSL白名单由EXPR静态映射。
-        raise ValueError("unary仅支持数值abs/neg")
+        raise ValueError("unary only supports numeric abs and neg")
     # 无效输入不能通过abs恢复正常。
     if not value.valid:
         # 原原因作为结果质量传播。
@@ -261,7 +261,7 @@ def normalize_reference(definition: SignalDefinition, value, quality: QualityFla
     # 不接无类型转换字典或自由质量值。
     if not isinstance(definition, SignalDefinition) or not isinstance(quality, QualityFlag):
         # 配置校验先于数值操作。
-        raise TypeError("normalize需要SignalDefinition及QualityFlag")
+        raise TypeError("normalize needs a SignalDefinition and a QualityFlag")
     # 输入原生类型检查无副作用，不解析数值字符串。
     require_scalar(value)
     # enum结果域来自已经冻结的编码映射。

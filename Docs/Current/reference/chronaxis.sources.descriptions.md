@@ -60,11 +60,11 @@ TypeError/OverflowError为未声明时基或非法偏移；不读取输入。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：时基身份需要TimebaseSpec。
+- `TypeError`：`The time base identity must be a TimebaseSpec`
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/descriptions.py:23`](../../../src/chronaxis/sources/descriptions.py#L23)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/descriptions.py:23`](../../../src/chronaxis/sources/descriptions.py#L23)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-describe_fields"></a>
 ## `describe_fields`
@@ -97,4 +97,4 @@ TypeError或ValueError: 字段描述或定位信息不符合公共模型要求�
 
 返回类型：tuple[[FieldDescription](chronaxis.sources.models.md#api-FieldDescription), ...]。
 
-源码：[`src/chronaxis/sources/descriptions.py:38`](../../../src/chronaxis/sources/descriptions.py#L38)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/descriptions.py:38`](../../../src/chronaxis/sources/descriptions.py#L38)（行号对应 Chronaxis 0.5.0 源码）。

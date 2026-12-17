@@ -30,6 +30,7 @@
 |[`current_collection`](#api-current_collection)|返回当前构建的集合。|
 |[`collecting`](#api-collecting)|临时接入本次构建。|
 |[`usable_node`](#api-usable_node)|跳过坏节点且记录名称供依赖判断。|
+|[`_mark_invalid`](#api-_mark_invalid)|记下坏节点的名称，供依赖判断阻断而不是再报“未知别名”。|
 |[`collect_node_error`](#api-collect_node_error)|收集单节点失败；非汇总模式保持原抛出行为。|
 |[`require_expression_dependencies`](#api-require_expression_dependencies)|遇到已知坏信号只阻断当前表达式。|
 |[`expression_scope`](#api-expression_scope)|给单项静态诊断选择真实依赖，避免无关坏派生项遮蔽此项。|
@@ -77,7 +78,7 @@ validator。
 
 原生整数检查与带有明确类型的 API一致，不让bool或1.0冒充整数；不访问网络引用。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:22`](../../../src/chronaxis/planning/diagnostic_collection.py#L22)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:22`](../../../src/chronaxis/planning/diagnostic_collection.py#L22)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_host_validator"></a>
 ## `_host_validator`
@@ -105,7 +106,7 @@ _host_validator(validator, extensions)
 
 只复制变化的字典路径；内置操作和无注册的 CLI 始终使用原规范，不改变共享缓存。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:37`](../../../src/chronaxis/planning/diagnostic_collection.py#L37)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:37`](../../../src/chronaxis/planning/diagnostic_collection.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_specific_errors"></a>
 ## `_specific_errors`
@@ -130,7 +131,7 @@ _specific_errors(error)
 
 无。优先匹配已有字段的const/enum判别，再选择错误最少的分支；未知判别值保留父错误。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:55`](../../../src/chronaxis/planning/diagnostic_collection.py#L55)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:55`](../../../src/chronaxis/planning/diagnostic_collection.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DiagnosticCollection"></a>
 ## `DiagnosticCollection`
@@ -142,7 +143,7 @@ DiagnosticCollection(config, schema_name='analysis.schema.json', *, extensions=N
 ```
 
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:89`](../../../src/chronaxis/planning/diagnostic_collection.py#L89)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:101`](../../../src/chronaxis/planning/diagnostic_collection.py#L101)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DiagnosticCollection-__init__"></a>
 ### `DiagnosticCollection.__init__`
@@ -169,7 +170,7 @@ DiagnosticCollection.__init__(config, schema_name='analysis.schema.json', *, ext
 
 资源错误。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:92`](../../../src/chronaxis/planning/diagnostic_collection.py#L92)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:104`](../../../src/chronaxis/planning/diagnostic_collection.py#L104)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DiagnosticCollection-add"></a>
 ### `DiagnosticCollection.add`
@@ -194,7 +195,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:191`](../../../src/chronaxis/planning/diagnostic_collection.py#L191)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:216`](../../../src/chronaxis/planning/diagnostic_collection.py#L216)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DiagnosticCollection-usable"></a>
 ### `DiagnosticCollection.usable`
@@ -219,7 +220,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:196`](../../../src/chronaxis/planning/diagnostic_collection.py#L196)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:221`](../../../src/chronaxis/planning/diagnostic_collection.py#L221)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DiagnosticCollection-block"></a>
 ### `DiagnosticCollection.block`
@@ -245,7 +246,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:201`](../../../src/chronaxis/planning/diagnostic_collection.py#L201)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:226`](../../../src/chronaxis/planning/diagnostic_collection.py#L226)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DiagnosticCollection-stage"></a>
 ### `DiagnosticCollection.stage`
@@ -274,7 +275,7 @@ DiagnosticCollection.stage(path, *, requires=True, check=True)
 
 非配置错误传播。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:208`](../../../src/chronaxis/planning/diagnostic_collection.py#L208)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:233`](../../../src/chronaxis/planning/diagnostic_collection.py#L233)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DiagnosticCollection-finish"></a>
 ### `DiagnosticCollection.finish`
@@ -300,7 +301,7 @@ None。
 
 PlanValidationError。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:225`](../../../src/chronaxis/planning/diagnostic_collection.py#L225)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:250`](../../../src/chronaxis/planning/diagnostic_collection.py#L250)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-DiagnosticCollection-finish-priority"></a>
 ### `DiagnosticCollection.finish.priority`
@@ -325,7 +326,7 @@ DiagnosticCollection.finish.priority(error)
 
 无。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:229`](../../../src/chronaxis/planning/diagnostic_collection.py#L229)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:254`](../../../src/chronaxis/planning/diagnostic_collection.py#L254)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-current_collection"></a>
 ## `current_collection`
@@ -351,7 +352,7 @@ current_collection()
 
 无。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:240`](../../../src/chronaxis/planning/diagnostic_collection.py#L240)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:265`](../../../src/chronaxis/planning/diagnostic_collection.py#L265)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-collecting"></a>
 ## `collecting`
@@ -378,7 +379,7 @@ collecting(collection)
 
 原异常传播，始终恢复上下文。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:246`](../../../src/chronaxis/planning/diagnostic_collection.py#L246)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:271`](../../../src/chronaxis/planning/diagnostic_collection.py#L271)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-usable_node"></a>
 ## `usable_node`
@@ -404,7 +405,36 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:255`](../../../src/chronaxis/planning/diagnostic_collection.py#L255)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:280`](../../../src/chronaxis/planning/diagnostic_collection.py#L280)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-_mark_invalid"></a>
+## `_mark_invalid`
+
+记下坏节点的名称，供依赖判断阻断而不是再报“未知别名”。
+
+```python
+_mark_invalid(active: 'DiagnosticCollection', path: str, raw: object) -> None
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`active`|[DiagnosticCollection](chronaxis.planning.diagnostic_collection.md#api-DiagnosticCollection)|是|无|位置或关键字。当前集合；path (str): 节点路径；raw (object): 节点原声明。|
+|`path`|str|是|无|位置或关键字。path (str): 节点路径|
+|`raw`|object|是|无|位置或关键字。raw (object): 节点原声明。|
+
+### 返回说明
+
+None。
+
+### 异常说明
+
+无。来源记在invalid_sources，信号与派生记在invalid_names，其余有名称的节点记在invalid_nodes。
+
+返回类型：None。
+
+源码：[`src/chronaxis/planning/diagnostic_collection.py:310`](../../../src/chronaxis/planning/diagnostic_collection.py#L310)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-collect_node_error"></a>
 ## `collect_node_error`
@@ -431,7 +461,7 @@ None。
 
 原错误。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:292`](../../../src/chronaxis/planning/diagnostic_collection.py#L292)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:326`](../../../src/chronaxis/planning/diagnostic_collection.py#L326)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-require_expression_dependencies"></a>
 ## `require_expression_dependencies`
@@ -460,7 +490,7 @@ None。
 
 只读取AST名称，不执行表达式；真正的语法、dtype和单位仍由表达式编译器检查。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:307`](../../../src/chronaxis/planning/diagnostic_collection.py#L307)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:346`](../../../src/chronaxis/planning/diagnostic_collection.py#L346)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-expression_scope"></a>
 ## `expression_scope`
@@ -487,7 +517,7 @@ expression_scope(text, bindings, derived)
 
 原模型错误。全计划仍逐项检查所有派生；此处不创建运行计划或修改输入配置。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:334`](../../../src/chronaxis/planning/diagnostic_collection.py#L334)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:373`](../../../src/chronaxis/planning/diagnostic_collection.py#L373)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-diagnose_plan"></a>
 ## `diagnose_plan`
@@ -514,7 +544,7 @@ diagnose_plan(function)
 
 合法输入只构建一次；错误输入从不返回局部计划，且始终恢复上层上下文。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:363`](../../../src/chronaxis/planning/diagnostic_collection.py#L363)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:402`](../../../src/chronaxis/planning/diagnostic_collection.py#L402)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-diagnose_plan-checked"></a>
 ### `diagnose_plan.checked`
@@ -544,7 +574,7 @@ diagnose_plan.checked(cls, config, *args, **kwargs)
 
 汇总配置错误。
 
-源码：[`src/chronaxis/planning/diagnostic_collection.py:369`](../../../src/chronaxis/planning/diagnostic_collection.py#L369)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/diagnostic_collection.py:408`](../../../src/chronaxis/planning/diagnostic_collection.py#L408)（行号对应 Chronaxis 0.5.0 源码）。
 
 ## 内部匿名回调
 
@@ -561,8 +591,8 @@ lambda checker, value: type(value) is int
 |`checker`|校验器传入其类型检查对象和候选 JSON 值，检查只使用后一个实参。|仅原生 int 返回真，拒绝把布尔值或浮点表示当作配置整数。|
 |`value`|校验器传入其类型检查对象和候选 JSON 值，检查只使用后一个实参。|仅原生 int 返回真，拒绝把布尔值或浮点表示当作配置整数。|
 
-<a id="lambda-84"></a>
-### 第84行匿名函数
+<a id="lambda-96"></a>
+### 第96行匿名函数
 
 ```python
 lambda item: item[:3]
@@ -570,4 +600,4 @@ lambda item: item[:3]
 
 |参数|含义|返回/异常|
 |---|---|---|
-|`item`|候选 schema 分支的分数、子错误数量优先级、分支序号及实际错误清单。|只以前三项作为排序键，使分支优先级稳定，避免比较错误对象。|
+|`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|

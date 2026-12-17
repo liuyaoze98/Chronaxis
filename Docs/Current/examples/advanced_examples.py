@@ -28,16 +28,17 @@ def verify(output):
                 entry['events']=[{'start_ns':r.start_ns,'end_ns':r.end_ns,'status':r.status,'trigger':r.trigger} for r in events]
             target=output/name;publication=result.write(target)
             if name=='message-energy':
-                with next(path for path in publication.output_files if path.name.startswith('贡献明细_')).open(encoding='utf-8-sig',newline='') as stream:contributions=list(csv.DictReader(stream))
+                with next(path for path in publication.output_files if path.name.startswith('contributions_')).open(encoding='utf-8-sig',newline='') as stream:contributions=list(csv.DictReader(stream))
                 assert len(contributions)==3,contributions
-                assert any('缺少计算输入' in r['说明'] for r in contributions),contributions
+                assert any('input missing' in r['Note'] for r in contributions),contributions
                 entry['contributions']=contributions
             if name=='dual-grid':
                 resampled=next(target.rglob('resampled.csv'))
                 with resampled.open(encoding='utf8',newline='') as stream:grid=list(csv.DictReader(stream))
                 assert len(grid)==12,grid
                 assert [float(r['value']) for r in grid[:5]]==[3,4,5,6,7]
-                frames=next(target.rglob('frames.asc')).read_text(encoding='utf8').splitlines()
+                # 报文导出默认按源文件分开写出：唯一的源文件data/joint.asc写成导出目录里同名的joint.asc。
+                frames=next(target.rglob('joint.asc')).read_text(encoding='utf8').splitlines()
                 # 排除ASC头部，逐条核对实际生成帧数。
                 frames=[line for line in frames if ' Rx ' in line or ' Tx ' in line]
                 assert len(frames)==5,frames

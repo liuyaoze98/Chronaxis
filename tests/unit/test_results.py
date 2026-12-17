@@ -190,19 +190,19 @@ class ResultCodecTests(unittest.TestCase):
                     self.assertIs(packed, value)
                 self.assertEqual(codec_module._estimate(value, 32), getsizeof(value)+64)
                 for function in (codec_module._pack, codec_module._estimate):
-                    with self.assertRaisesRegex(ResultFormatError, '^结果行嵌套超过32层$'):
+                    with self.assertRaisesRegex(ResultFormatError, '^A result row is nested more than 32 levels deep$'):
                         function(value, 33)
         self.assertEqual(codec_module._pack(-0.0).hex(), '-0x0.0p+0')
         for value in (D.FLOAT64, Q.MISSING | Q.NONFINITE, Truth.UNKNOWN):
             self.assertEqual(codec_module._pack(value), {'enum': type(value).__name__, 'value': value.value})
             self.assertEqual(codec_module._estimate(value), 512)
         for value in (IntegerChild(1), ForeignDirection.POSITIVE):
-            with self.assertRaisesRegex(ResultFormatError, '^结果行含未注册类型'+type(value).__name__+'$'):
+            with self.assertRaisesRegex(ResultFormatError, '^A result row has an unknown type '+type(value).__name__+'$'):
                 codec_module._pack(value)
-            with self.assertRaisesRegex(ResultFormatError, '^不能估算未登记结果对象$'):
+            with self.assertRaisesRegex(ResultFormatError, '^Cannot estimate the size of an unknown result object$'):
                 codec_module._estimate(value)
             for function in (codec_module._pack, codec_module._estimate):
-                with self.assertRaisesRegex(ResultFormatError, '^结果行嵌套超过32层$'):
+                with self.assertRaisesRegex(ResultFormatError, '^A result row is nested more than 32 levels deep$'):
                     function(value, 33)
 
     def test_unknown_source_class_payload_is_released_while_error_traceback_is_held(self):
@@ -236,7 +236,7 @@ class ResultCodecTests(unittest.TestCase):
 
         reference, error = reject_local_source()
         try:
-            self.assertEqual(str(error), '结果行含未注册类型LocalSourceRef')
+            self.assertEqual(str(error), 'A result row has an unknown type LocalSourceRef')
             self.assertIsNotNone(error.__traceback__)
             gc.collect()
             self.assertIsNone(reference())

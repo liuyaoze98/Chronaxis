@@ -61,7 +61,7 @@ def read_block(reader):
             record.frame_layout,str(record.raw.path),getattr(record.raw,'raw_time',None),
             bytes(record.raw.frame.data)))
         if cost>RECORD_RAM_LIMIT:
-            raise ValueError('CAN单条记录对象超过已预约空间')
+            raise ValueError('One CAN record is larger than the reserved space')
         records.append(record)
         record_cost+=cost
         # 加入前不足2MiB，末条至多4MiB，所以整块不足6MiB；原8MiB预付中
@@ -96,7 +96,7 @@ def worker_main(control, data):
     任意时刻取消可由父终止工作进程；不等待满数据管道才能报告错误。
     """
     if type(control) is not ControlChannel:
-        raise TypeError('CAN工作进程需要固定字节控制端点')
+        raise TypeError('The CAN worker process needs a fixed byte control end')
     reader = context = None
     block_number = 0
     columns = False
@@ -127,14 +127,14 @@ def worker_main(control, data):
                 metadata=plain(reader.prepare_metadata())
                 packet=encode_metadata(metadata)
                 if len(packet)>WIRE_LIMIT:
-                    raise ValueError('CAN文件元数据超过传输块上限')
+                    raise ValueError('CAN file metadata is larger than the transfer block limit')
                 # 先给控制通知，父再接有上限的数据，避免等待相反通道造成死锁。
                 control.send(('ready',os.getpid(),len(packet)))
                 data.send_bytes(packet)
                 block_number=0
                 continue
             if command[0]!='next' or reader is None:
-                raise ValueError('CAN工作进程收到非法读取许可')
+                raise ValueError('The CAN worker process got an invalid read permit')
             started=perf_counter()
             if columns:
                 # 列块：同一读取器、同一次解码，只是把记录中分析要用的内容收成数组再发送。
@@ -150,7 +150,7 @@ def worker_main(control, data):
                 packet=encode_block(block_number,records,eof,facts(reader))
             serialized=perf_counter()-started
             if len(packet)>WIRE_LIMIT:
-                raise ValueError('CAN数据块超过字节上限；不能扩大队列或丢弃记录')
+                raise ValueError('A CAN data block is larger than the byte limit; the queue is not enlarged and no records are dropped')
             if eof:
                 # 文件结束确认必须晚于解析器和DBC成功关闭，不能先发送成功EOF再报清理错。
                 reader.close();reader=None
@@ -158,7 +158,7 @@ def worker_main(control, data):
                     context.close();context=None
                 budget.release_ram(BLOCK_RAM)
                 if budget.ram_bytes:
-                    raise RuntimeError('CAN文件结束后仍持有未释放资源')
+                    raise RuntimeError('Resources are still held after the CAN file ended')
             control.send(('block',len(packet),decoded,serialized,wait_seconds))
             started=perf_counter()
             data.send_bytes(packet)

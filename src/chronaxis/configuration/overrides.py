@@ -18,10 +18,10 @@ def apply_overrides(target, document, prefix, locations, origins):
     from pathlib import Path
     raw=target.pop('overrides',{})
     if type(raw) is not dict or set(raw)-set(ALLOWED):
-        _reject(document,(*prefix,'overrides'),'overrides仅允许sources/signals/derived对象')
+        _reject(document,(*prefix,'overrides'),'overrides only allows sources, signals and derived objects')
     for section,items in raw.items():
         where=(*prefix,'overrides',section)
-        if type(items) is not dict:_reject(document,where,'覆盖项须按已有名称索引')
+        if type(items) is not dict:_reject(document,where,'Overrides must be keyed by existing names')
         catalog={}
         if section=='derived':
             catalog={name:(value,(*prefix,section,name)) for name,value in target.get(section,{}).items()}
@@ -32,9 +32,9 @@ def apply_overrides(target, document, prefix, locations, origins):
                 else:catalog[value['name']]=(value,(*prefix,section,index))
         for name,changes in items.items():
             path=(*where,name)
-            if name not in catalog:_reject(document,path,'覆盖目标不存在，不允许新增定义')
+            if name not in catalog:_reject(document,path,'The override target does not exist; overrides cannot add definitions')
             if type(changes) is not dict or not changes or set(changes)-ALLOWED[section]:
-                _reject(document,path,'覆盖字段不在允许列表；不能改名、改绑定或修改自由metadata')
+                _reject(document,path,'The override field is not allowed; overrides cannot rename, change bindings or change free metadata')
             value,target_path=catalog[name]
             # path/paths是同一输入声明的两种形状，只保留用户本次选定的一种。
             if section=='sources':

@@ -55,7 +55,9 @@ class ConfigurationSchemaTests(unittest.TestCase):
         # PRESET-CHARGE-02新增充电预设版本2分支：名称、版本、角色绑定及其三个角色、参数对象及其13个参数、预设类型，共21项，779项。
         # FIX-RIGID-01：故障上下文、请求响应、超阈值三种预设各新增版本2分支（复制版本1全部项并加新参数），file_merge增加auto，共814项。
         # PRESET-ONE-01：预设没有版本，每种只保留一个分支（去掉version与版本1分支）；充电预设mode_value可写单值或列表，共764项。
-        self.assertEqual(count,764)
+        # EXPORT-SPLIT-01：outputs.can_frames新增split（1处），765项。FRAME-CONVERT-01：新增name（1处），766项。
+        # CAN-TOOLS-01：outputs.can_frames新增filter及其ids、exclude_ids、channels（4处），770项。
+        self.assertEqual(count,770)
 
     def test_current_analysis_examples_and_all_three_local_references_validate(self):
         """有效分析、批量和共享定义都能离线标准校验；被引用的当前结构确实生效。参数: 无。返回: None。异常: 断言/引用错误。"""

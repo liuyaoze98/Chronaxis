@@ -91,9 +91,9 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`process_count`|int|否|1|本次生效的文件工作进程上限，正整数；已计入命令行或Python调用对该值的覆盖，不等于实际启动数。|
 |`worker_process_count`|int|否|0|实际启动并完成读取或计算的文件工作进程数，取值在0与process_count之间；0表示全部在主进程内完成。|
 |`selection_origins`|tuple[tuple[str, str], ...]|否|()|被事件计算引用的持续条件规则及实际统计起点，每项为(规则名, onset或confirmed)元组；没有这类规则时为空元组。写入清单时成为规则名到起点的对象。|
-|`file_merge_notes`|tuple[str, ...]|否|()|本次运行file_merge: auto实际选择的衔接方式，以及ASC相对时间分卷自动补偏移的说明，每项一句文字；没有可说明的事项时为空元组。|
+|`file_merge_notes`|tuple[str, ...]|否|()|本次运行文件在时间上怎么接的说明与警告：没写file_merge而按先后读的原因、move_to_follow每个文件挪了多少、ASC相对时间分卷自动补的偏移等，每项一句文字；没有可说明的事项时为空元组。|
 
-源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RunMetadata-__post_init__"></a>
 ### `RunMetadata.__post_init__`
@@ -121,11 +121,11 @@ TypeError/ValueError为结构或事实格式错误。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：结果清单需实际reference/numpy及配置版本1。- `ValueError`：started_at必须带时区。- `TypeError`：session_boundaries需tuple。- `TypeError`：依赖版本需(name,version)tuple。- `TypeError`：贡献输出清单需要ContributionOutputMetadata或None。- `TypeError`：运行绑定清单需SignalDefinition及PresetBindingMetadata tuple。- `ValueError`：运行绑定清单不能重复别名。- `ValueError`：运行绑定清单不能重复预设ID。- `ValueError`：预设最终角色必须引用本清单实际信号别名。- `TypeError`：阈值汇总需ThresholdDurationMetadata tuple。- `ValueError`：阈值汇总必须对应本次预设及生成规则，不能重复。- `TypeError`：独立会话身份需要无重复tuple。- `TypeError`：文本CAN清单需要TextCANSourceMetadata tuple。- `ValueError`：文本CAN清单来源重复。- `TypeError`：CAN运行清单需要CANSourceMetadata tuple。- `ValueError`：CAN运行清单来源重复。- `TypeError`：会话边界需(session_id,start,end)。- `TypeError`：清单会话边界需原生int纳秒。- `TypeError`：清单映射/限制需要非空文本tuple。- `ValueError`：文本CAN清单会话错误。- `ValueError`：文本CAN单位清单必须覆盖实际绑定。- `ValueError`：CAN运行清单会话不属于本次session_boundaries。- `ValueError`：CAN单位清单必须恰好覆盖同来源本次实际绑定别名。- `ValueError`：CAN单位核对别名/来源/input_unit与本次原声明不同。- `ValueError`：CAN帧型提示必须对应本次原信号完整定位。- `ValueError`：requested固定解码集合须覆盖本次实际绑定字段及同来源通道。
+- `ValueError`：`The result manifest needs a real reference/numpy backend and config version 1` - `ValueError`：`started_at must have a time zone` - `TypeError`：`session_boundaries must be a tuple` - `TypeError`：`Dependency versions must be (name, version) tuples` - `TypeError`：`The contribution output manifest needs ContributionOutputMetadata or None` - `TypeError`：`Run bindings must be tuples of SignalDefinition and PresetBindingMetadata` - `ValueError`：`Run bindings cannot repeat an alias` - `ValueError`：`Run bindings cannot repeat a preset ID` - `ValueError`：`Final preset roles must refer to signal aliases in this manifest` - `TypeError`：`Threshold summaries must be a tuple of ThresholdDurationMetadata` - `ValueError`：`Threshold summaries must match the presets and generated rules of this run, without duplicates` - `TypeError`：`Independent session identities must be a tuple without duplicates` - `TypeError`：`The text CAN manifest needs a tuple of TextCANSourceMetadata` - `ValueError`：`Duplicate source in the text CAN manifest` - `TypeError`：`The CAN run manifest needs a tuple of CANSourceMetadata` - `ValueError`：`Duplicate source in the CAN run manifest` - `TypeError`：`A session boundary must be (session_id, start, end)` - `TypeError`：`Manifest session boundaries must be int nanoseconds` - `TypeError`：`Manifest mappings and limits must be tuples of non-empty text` - `ValueError`：`Wrong session in the text CAN manifest` - `ValueError`：`The text CAN unit list must cover the real bindings` - `ValueError`：`A CAN run manifest session is not in this run's session_boundaries` - `ValueError`：`The CAN unit list must cover exactly the aliases bound from this source in this run` - `ValueError`：`CAN unit check alias, source or input_unit differs from this run's declaration` - `ValueError`：`A CAN frame format note must match the full location of a signal in this run` - `ValueError`：`The requested fixed decode set must cover the fields bound in this run and their source channels`
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:78`](../../../src/chronaxis/results/manifest.py#L78)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:78`](../../../src/chronaxis/results/manifest.py#L78)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -153,7 +153,7 @@ RunMetadata.estimated_bytes() -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:223`](../../../src/chronaxis/results/manifest.py#L223)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:223`](../../../src/chronaxis/results/manifest.py#L223)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RunMetadata-to_dict"></a>
 ### `RunMetadata.to_dict`
@@ -181,7 +181,7 @@ RunMetadata.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:235`](../../../src/chronaxis/results/manifest.py#L235)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:235`](../../../src/chronaxis/results/manifest.py#L235)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_metadata_size"></a>
 ## `_metadata_size`
@@ -208,7 +208,7 @@ _metadata_size(value) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:338`](../../../src/chronaxis/results/manifest.py#L338)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:338`](../../../src/chronaxis/results/manifest.py#L338)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-OutputManifest"></a>
 ## `OutputManifest`
@@ -230,7 +230,7 @@ OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Pat
 |`row_counts`|tuple[tuple[str, int], ...]|是|无|各固定结果表的实际行数记录。|
 |`status`|str|否|'completed'|本次发布结果状态，成功为completed。|
 
-源码：[`src/chronaxis/results/manifest.py:365`](../../../src/chronaxis/results/manifest.py#L365)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:365`](../../../src/chronaxis/results/manifest.py#L365)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-OutputManifest-__post_init__"></a>
 ### `OutputManifest.__post_init__`
@@ -258,11 +258,11 @@ TypeError/ValueError为字段错误。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：OutputManifest需completed和Path。- `TypeError`：输出路径需tuple Path。- `ValueError`：输出行数需固定表及非负原生int。
+- `ValueError`：`OutputManifest needs completed and a Path` - `TypeError`：`Output paths must be a tuple of Path` - `ValueError`：`Output row counts need known tables and non-negative int values`
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:375`](../../../src/chronaxis/results/manifest.py#L375)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:375`](../../../src/chronaxis/results/manifest.py#L375)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportManifest"></a>
 ## `ExportManifest`
@@ -281,7 +281,7 @@ ExportManifest(output_dir: pathlib.Path, manifest_path: pathlib.Path, output_fil
 |`manifest_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|本次带时间后缀的完成清单Path，直接使用实际返回路径。|
 |`output_files`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), ...]|是|无|本次导出的数据文件Path元组，不含由manifest_path单独提供的完成清单。|
 
-源码：[`src/chronaxis/results/manifest.py:392`](../../../src/chronaxis/results/manifest.py#L392)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:392`](../../../src/chronaxis/results/manifest.py#L392)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ExportManifest-__post_init__"></a>
 ### `ExportManifest.__post_init__`
@@ -307,4 +307,4 @@ None。
 
 类型或路径错，不访问文件。
 
-源码：[`src/chronaxis/results/manifest.py:399`](../../../src/chronaxis/results/manifest.py#L399)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:399`](../../../src/chronaxis/results/manifest.py#L399)（行号对应 Chronaxis 0.5.0 源码）。

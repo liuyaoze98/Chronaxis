@@ -43,7 +43,7 @@ class IntegralStateLimitError(ValueError)
 继承关系：ValueError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/core/integral_sum.py:15`](../../../src/chronaxis/core/integral_sum.py#L15)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/integral_sum.py:15`](../../../src/chronaxis/core/integral_sum.py#L15)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-require_partial_limit"></a>
 ## `require_partial_limit`
@@ -70,11 +70,11 @@ ValueError 为 bool、非整数或非正数。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：积分误差项容量需要正原生int。
+- `ValueError`：`The integral error term capacity must be a positive int`
 
 返回类型：int。
 
-源码：[`src/chronaxis/core/integral_sum.py:22`](../../../src/chronaxis/core/integral_sum.py#L22)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/integral_sum.py:22`](../../../src/chronaxis/core/integral_sum.py#L22)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-require_sum_finish"></a>
 ## `require_sum_finish`
@@ -102,11 +102,11 @@ TypeError/ValueError 为文字或因子错误；单位维度由外层 calculatio
 
 本函数直接报告的具体错误：
 
-- `ValueError`：积分转换因子需要正有限原生float。
+- `ValueError`：`The integral conversion factor must be a positive finite float`
 
 返回类型：tuple[str, float]。
 
-源码：[`src/chronaxis/core/integral_sum.py:33`](../../../src/chronaxis/core/integral_sum.py#L33)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/integral_sum.py:33`](../../../src/chronaxis/core/integral_sum.py#L33)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-IntegralSumResult"></a>
 ## `IntegralSumResult`
@@ -130,7 +130,7 @@ class IntegralSumResult
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|本次数值归约诊断，输入覆盖质量另保留在 IntegralFacts。|
 |`valid_term_count`|int|是|无|原序有效面积项数，不冒充真实样本计数。|
 
-源码：[`src/chronaxis/core/integral_sum.py:47`](../../../src/chronaxis/core/integral_sum.py#L47)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/integral_sum.py:47`](../../../src/chronaxis/core/integral_sum.py#L47)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-IntegralSumResult-__post_init__"></a>
 ### `IntegralSumResult.__post_init__`
@@ -158,6 +158,6 @@ TypeError/ValueError 为结构或状态不一致。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：积分数值结果需要真实状态、质量和非负整数计数。- `ValueError`：积分数值结果只接受有限float或None。- `ValueError`：积分计算失败需要有效项、None值及明确质量原因。- `ValueError`：积分成功结果的数值、计数或质量不一致。
+- `TypeError`：`An integral result needs a real status, a quality and non-negative integer counts` - `ValueError`：`An integral result only accepts a finite float or None` - `ValueError`：`An integral failure needs valid terms, a None value and a quality reason` - `ValueError`：`A successful integral value, count or quality disagree`
 
-源码：[`src/chronaxis/core/integral_sum.py:60`](../../../src/chronaxis/core/integral_sum.py#L60)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/integral_sum.py:60`](../../../src/chronaxis/core/integral_sum.py#L60)（行号对应 Chronaxis 0.5.0 源码）。

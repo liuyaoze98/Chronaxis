@@ -44,7 +44,7 @@ class RunSession:
         """
         # 类型拒绝不接管调用方计划；其来源与raw_config从未复制或修改。
         if not isinstance(plan, AnalysisPlan) or work_dir is not None and not isinstance(work_dir, (str, Path)):
-            raise TypeError('RunSession需AnalysisPlan及可选新工作路径')
+            raise TypeError('RunSession needs an AnalysisPlan and an optional new work path')
         from ..planning.backend_selection import execution_plan
         self._automatic_backend = plan.execution.backend == 'auto'
         plan = execution_plan(plan)
@@ -99,7 +99,7 @@ class RunSession:
             # 本构造只有自有有限费用与新根；关闭不删除文件，也不向未取得的目录写诊断。
             self._failed = True
             exc.runner_cleanup_owner = self
-            _cleanup_owner(self, exc, 'runner_cleanup_owner', '运行会话构造')
+            _cleanup_owner(self, exc, 'runner_cleanup_owner', 'run session setup')
             raise
 
     def _require_static_derived(self):
@@ -118,14 +118,14 @@ class RunSession:
             if (type(plan.derived) is not tuple or type(plan.derived_expressions) is not tuple
                     or len(plan.derived) != len(plan.derived_expressions)
                     or any(type(item) is not StaticExpression for item in plan.derived_expressions)):
-                raise ValueError('计划派生与静态表达式数量或类型不一致')
+                raise ValueError('The plan derived values and static expressions differ in number or type')
             if not plan.derived and not plan.bindings.derived_names:
                 return
             # 使用协调owner既有费用槽；解析表、遍历栈和展开树都在创建前付款。
             _reserve_owned_ram(self, 65536 + 32 * _metadata_bytes(plan.derived), '_fixed_cost')
             definitions = tuple(item.definition for item in plan.derived)
             if tuple(item.name for item in definitions) != plan.bindings.derived_names:
-                raise ValueError('计划派生与原绑定名称空间不一致')
+                raise ValueError('The plan derived values do not match the binding names')
             total = 0
             for static in plan.derived_expressions:
                 # 与历史阶段同样计共享DAG的展开边，不能按唯一节点低估repr空间。
@@ -134,7 +134,7 @@ class RunSession:
                 while stack:
                     node, expanded = stack.pop()
                     if not isinstance(node, ExprNode):
-                        raise TypeError('计划静态表达式需ExprNode树')
+                        raise TypeError('A plan static expression needs an ExprNode tree')
                     if id(node) in sizes:
                         continue
                     if not expanded:
@@ -152,11 +152,11 @@ class RunSession:
             _reserve_owned_ram(self, (1 + len(definitions)) * total, '_fixed_cost')
             for definition, static in zip(definitions, plan.derived_expressions):
                 if static.text != definition.name:
-                    raise ValueError('计划派生静态表达式需对应原名称')
+                    raise ValueError('A plan derived static expression needs its name')
                 checked = validate_expression(definition.name, plan.bindings,
                     derived=definitions, unit=definition.unit)
                 if checked != static:
-                    raise ValueError('计划派生与原完整静态表达式不一致')
+                    raise ValueError('The plan derived values do not match the full static expressions')
                 checked = None
         finally:
             # 构造失败后最高owner会退款，异常栈先撤掉新树和遍历容器的引用。
@@ -207,7 +207,7 @@ class RunSession:
             附runner_cleanup_owner供公开层统一清理或恢复后close。
         """
         if self._started or self._closed or self._closing or self._failed:
-            raise ResultClosedError('RunSession只能执行一次，且不能在关闭或失败后推进')
+            raise ResultClosedError('RunSession can only run once and cannot continue after closing or failing')
         self._started = True
         try:
             self._run_record_calculations()
@@ -286,7 +286,7 @@ class RunSession:
             threshold_durations=self._record_calculations.threshold_summaries(),input_diagnostics=diagnostic_inputs,
             frame_format_notices=frame_notices,analysis_outcome=analysis_outcome,aggregation_definitions=plan.aggregations,
             file_merge_notes=tuple(note for source in plan.sources for note in getattr(source.config, 'file_merge_notes', ())),
-            limitations=tuple(f'{source}.{notice.alias}: DBC声明CAN FD，按显式经典CAN定位读取；原帧未转换'
+            limitations=tuple(f'{source}.{notice.alias}: the DBC declares CAN FD, but it is read with the explicit classic CAN location; raw frames are not converted'
                               for source, notice in frame_notices),
             trace_requested=plan.diagnostics.trace,integrity_diagnostics=plan.diagnostics.integrity,
             process_count=plan.execution.process_count,
@@ -325,7 +325,7 @@ class RunSession:
                     self._result.status = 'cancelled' if isinstance(exc, (KeyboardInterrupt, SystemExit)) else 'failed'
                 spool._fail(exc)
             except BaseException as diagnostic:
-                exc.add_note(f'运行会话失败诊断附加失败: {type(diagnostic).__name__}')
+                exc.add_note(f'Run session failure diagnostics also failed: {type(diagnostic).__name__}')
 
     @staticmethod
     def _require_closed(owner):
@@ -335,10 +335,10 @@ class RunSession:
             旧深层缺口只据真实槽拒绝，不推测、转移或自行释放未知余额。
         """
         if not (getattr(owner, 'closed', False) or getattr(owner, '_closed', False)):
-            raise AnalysisError('内部资源close返回但没有完成关闭')
+            raise AnalysisError('An internal resource returned from close but did not close')
         for slot in ('_held_cost', '_input_cost', '_state_cost', '_pending_cost', '_cost'):
             if getattr(owner, slot, 0):
-                raise AnalysisError(f'内部资源关闭仍持有{slot}，需恢复后由实际owner处理')
+                raise AnalysisError(f'An internal resource still holds {slot} after closing; its owner must handle it after recovery')
 
     def _close_slot(self, slot):
         """关闭一个最高owner并在成功后才清槽。参数: slot责任名。返回: None。异常: 原关闭错误。
@@ -377,7 +377,7 @@ class RunSession:
         参数: 无。返回: None。异常: AnalysisError表示真实资源或费用残留，不靠差额退费。
         """
         if self._record_calculations is not None:
-            raise AnalysisError('成功前仍有未关闭内部资源')
+            raise AnalysisError('Internal resources are still open before success')
         expected = self._held_cost
         if self._artifact_exports is not None:
             expected += self._artifact_exports.owned_ram
@@ -388,7 +388,7 @@ class RunSession:
         elif self._spool is not None:
             expected += self._spool._held_cost
         if self._budget.ram_bytes != expected:
-            raise AnalysisError('会话实际账本与已登记所有者费用不一致')
+            raise AnalysisError('The session ledger does not match the memory of the registered owners')
 
     def close(self):
         """可重试关闭本次最高资源和协调费用，保留文件及已移交结果。

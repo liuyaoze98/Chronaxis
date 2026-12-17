@@ -40,7 +40,7 @@ def _parameters(spec, signals=()):
         result = {'pre': duration_at(raw.get('pre', '0s'), path + '.pre'), 'post': duration_at(raw.get('post', '0s'), path + '.post'),
                   'emit_initial': choice_at(raw.get('emit_initial', False), (False, True), path + '.emit_initial')}
         if result['pre'] == result['post'] == 0:
-            raise PlanValidationError(path, 'fault_context至少一个pre/post为正')
+            raise PlanValidationError(path, 'fault_context needs pre or post to be positive')
         result['alarm_condition'] = _condition_parameter(spec, raw, 'alarm_condition', 'alarm', path)
     elif spec.preset_type == 'threshold_excursion':
         # 默认高阈值进入、低阈值退出（direction: below相反）；拒绝重叠，不能在阈值相等时猜优先级。
@@ -52,7 +52,7 @@ def _parameters(spec, signals=()):
             alias = spec.role_bindings.get('signal')
             candidates = [item for item in signals if item.name == alias]
             if len(candidates) != 1:
-                raise PlanValidationError('$.preset.role_bindings.signal', '请指定唯一的已绑定信号以继承单位')
+                raise PlanValidationError('$.preset.role_bindings.signal', 'Name exactly one bound signal so its unit can be used')
             unit = candidates[0].unit
         result = dict(unit=unit,
             enter_threshold=number_at(raw['enter_threshold'], path + '.enter_threshold'),
@@ -62,10 +62,10 @@ def _parameters(spec, signals=()):
             # direction: below为“低于报警”（FIX-RIGID-01/C1）：低于等于进入阈值进入、高于等于退出阈值退出。
             direction=choice_at(raw.get('direction', 'above'), ('above', 'below'), path + '.direction'))
         if result['direction'] == 'above' and result['enter_threshold'] <= result['exit_threshold']:
-            raise PlanValidationError(path, '进入阈值必须大于退出阈值；高于报警时高于等于进入、低于等于退出（均含等号）',
-                hint='要做低于报警（欠压、低温等），写direction: below，此时进入阈值须小于退出阈值')
+            raise PlanValidationError(path, 'The enter threshold must be above the exit threshold; for an alarm above the threshold it enters at >= enter and exits at <= exit (both include equality)',
+                hint='For an alarm below the threshold (low voltage, low temperature and so on), write direction: below; then the enter threshold must be below the exit threshold')
         if result['direction'] == 'below' and result['enter_threshold'] >= result['exit_threshold']:
-            raise PlanValidationError(path, '低于报警时进入阈值必须小于退出阈值；低于等于进入、高于等于退出（均含等号）')
+            raise PlanValidationError(path, 'For an alarm below the threshold the enter threshold must be below the exit threshold; it enters at <= enter and exits at >= exit (both include equality)')
     else:
         # request_condition、response_condition可代替布尔角色（FIX-RIGID-01/D1，PRESET-ONE-01起不分版本）。
         raw = object_at(json_value(spec.parameters), path, ('max_delay',), ('min_delay', 'emit_initial', 'max_pending',
@@ -75,7 +75,7 @@ def _parameters(spec, signals=()):
             emit_initial=choice_at(raw.get('emit_initial', False), (False, True), path + '.emit_initial'),
             max_pending=number_at(raw.get('max_pending', 65536), path + '.max_pending', integer=True, minimum=1))
         if result['min_delay'] > result['max_delay']:
-            raise PlanValidationError(path, 'min_delay不能大于max_delay')
+            raise PlanValidationError(path, 'min_delay cannot be greater than max_delay')
         result['request_condition'] = _condition_parameter(spec, raw, 'request_condition', 'request', path)
         result['response_condition'] = _condition_parameter(spec, raw, 'response_condition', 'response', path)
     return result
@@ -92,14 +92,14 @@ def _condition_parameter(spec, raw, key, role, path):
     if key not in raw:
         return None
     if role in spec.role_bindings:
-        raise PlanValidationError(path + '.' + key, f'{key}与role_bindings.{role}只能写一个',
-            hint=f'按条件判断时删除role_bindings中的{role}；绑定布尔信号时删除{key}')
+        raise PlanValidationError(path + '.' + key, f'{key} and role_bindings.{role}: write only one',
+            hint=f'To decide by a condition, delete {role} from role_bindings; to bind a bool signal, delete {key}')
     text = text_at(raw[key], path + '.' + key)
     try:
         ast.parse(text, mode='eval')
     except SyntaxError as error:
-        raise PlanValidationError(path + '.' + key, '条件不是合法表达式：' + str(error.msg),
-            hint='写成与rules.condition相同的表达式，例如 fault_level >= 2') from error
+        raise PlanValidationError(path + '.' + key, 'The condition is not a valid expression: ' + str(error.msg),
+            hint='Write an expression like rules.condition, for example fault_level >= 2') from error
     return text
 
 
@@ -125,14 +125,14 @@ def _charge_parameters(spec, path):
         listed = type(raw['mode_value']) is list
         modes = tuple(array_at(raw['mode_value'], path + '.mode_value')) if listed else (raw['mode_value'],)
         if not modes:
-            raise PlanValidationError(path + '.mode_value', 'mode_value至少写一个状态', hint='不按状态判断时删除mode_value和mode角色')
+            raise PlanValidationError(path + '.mode_value', 'mode_value needs at least one state', hint='If states are not used, delete mode_value and the mode role')
         for index, value in enumerate(modes):
             # bool是int的子类，不能当作状态码；整数码与取值表文字都可以写，与mode信号的对应在展开时检查。
             if type(value) not in (int, str):
                 where = f'{path}.mode_value[{index}]' if listed else path + '.mode_value'
-                raise PlanValidationError(where, '状态须写整数状态码或取值表中的文字')
+                raise PlanValidationError(where, 'A state must be an integer state code or text from the value table')
         if len({(type(value), value) for value in modes}) != len(modes):
-            raise PlanValidationError(path + '.mode_value', 'mode_value中有重复的状态')
+            raise PlanValidationError(path + '.mode_value', 'mode_value has a duplicate state')
     extra = None
     if 'extra_condition' in raw:
         extra = text_at(raw['extra_condition'], path + '.extra_condition')
@@ -140,11 +140,11 @@ def _charge_parameters(spec, path):
         try:
             ast.parse(extra, mode='eval')
         except SyntaxError as error:
-            raise PlanValidationError(path + '.extra_condition', '附加条件不是合法表达式：' + str(error.msg),
-                hint='写成与rules.condition相同的表达式，例如 connection == 1') from error
+            raise PlanValidationError(path + '.extra_condition', 'The extra condition is not a valid expression: ' + str(error.msg),
+                hint='Write an expression like rules.condition, for example connection == 1') from error
     current_min = number_at(raw['current_min'], path + '.current_min') if 'current_min' in raw else None
     if 'current_comparison' in raw and current_min is None:
-        raise PlanValidationError(path + '.current_comparison', 'current_comparison需要同时写current_min')
+        raise PlanValidationError(path + '.current_comparison', 'current_comparison needs current_min too')
     result = dict(
         mode_value=modes, extra_condition=extra, current_min=current_min,
         current_comparison=choice_at(raw.get('current_comparison', '>'), ('>', '>='), path + '.current_comparison'),
@@ -158,10 +158,10 @@ def _charge_parameters(spec, path):
         minimum_coverage=number_at(raw.get('minimum_coverage', 0), path + '.minimum_coverage', minimum=0, maximum=1),
         partial_policy=choice_at(raw['partial_policy'], ('report', 'strict'), path + '.partial_policy') if 'partial_policy' in raw else None)
     if modes is None and current_min is None and extra is None:
-        raise PlanValidationError(path, '至少需要一种充电判定条件', hint='写mode_value（状态）、current_min（电流门槛）或extra_condition（附加条件）')
+        raise PlanValidationError(path, 'At least one charging condition is needed', hint='Write mode_value (states), current_min (current threshold) or extra_condition (extra condition)')
     # 两项计算都为false时只识别充电活动（与只写规则相同），不报错。
     if modes is None and 'mode' in spec.role_bindings:
-        raise PlanValidationError(path + '.mode_value', '绑定了mode角色时须写mode_value', hint='不按状态判断时删除role_bindings中的mode')
+        raise PlanValidationError(path + '.mode_value', 'When the mode role is bound, write mode_value', hint='If states are not used, delete mode from role_bindings')
     return result
 
 
@@ -175,24 +175,24 @@ def _mismatches(definition, contract, *, generic_unit=False):
     # 逐字段诊断方便缺项/歧义时列出候选不满足原因。
     errors = []
     if definition.dtype not in contract.dtypes:
-        errors.append('dtype须为' + '/'.join(item.value for item in contract.dtypes))
+        errors.append('dtype must be ' + '/'.join(item.value for item in contract.dtypes))
     identity_unit = (generic_unit and definition.input_unit == definition.unit
                      and definition.scale == 1 and definition.offset == 0 and definition.direction_factor == 1)
     # 充电预设的状态角色只按值比较状态，单位与是否核实无关；DBC状态信号通常没有单位，不要求补写。
     state_role = contract.role == 'mode'
     if not state_role and (definition.unit != contract.unit or definition.unit_status != 'verified' and not identity_unit):
-        errors.append(f'目标unit须为{contract.unit}且关系verified')
+        errors.append(f'the target unit must be {contract.unit} with relation verified')
     if contract.sign_convention is not None and definition.sign_convention != contract.sign_convention:
-        errors.append('sign_convention须为' + contract.sign_convention)
+        errors.append('sign_convention must be ' + contract.sign_convention)
     # 充电预设的电流角色接受两种方向约定，展开时按约定决定是否取反。
     if contract.role == 'current' and definition.sign_convention not in CHARGE_SIGNS:
-        errors.append('sign_convention须为' + '或'.join(CHARGE_SIGNS))
+        errors.append('sign_convention must be ' + ' or '.join(CHARGE_SIGNS))
     if contract.measurement_location is not None and definition.measurement_location != contract.measurement_location:
-        errors.append('measurement_location须为' + contract.measurement_location)
+        errors.append('measurement_location must be ' + contract.measurement_location)
     # DBC默认有效期在运行启动时核实；声明阶段不为角色校验额外加载DBC。
     if (definition.valid_for_ns is not None and definition.valid_for_ns <= 0
             or definition.sample_policy != 'backward_hold' or definition.identity()[-1] != contract.forbidden_quality):
-        errors.append('正valid_for/backward_hold/固定基础质量策略未满足')
+        errors.append('positive valid_for, backward_hold and the fixed basic quality policy are not all met')
     return tuple(errors)
 
 
@@ -205,12 +205,12 @@ def resolve_preset_roles(spec: PresetSpec, signals: tuple[SignalDefinition, ...]
     边界: 显式别名无需semantic_id，仍检查类型/单位/方向/位置/质量；不选第一个候选。
     """
     if not isinstance(spec, PresetSpec) or not isinstance(signals, tuple) or any(not isinstance(item, SignalDefinition) for item in signals):
-        raise PlanValidationError('$.preset', '需要PresetSpec与SignalDefinition tuple')
+        raise PlanValidationError('$.preset', 'Needs a PresetSpec and a tuple of SignalDefinition')
     parameters = _parameters(spec, signals)
     if spec.preset_type == 'threshold_excursion':
         # 任意物理量显式绑定；未填单位则继承该信号，不猜温度等领域名称。
         if 'signal' not in spec.role_bindings:
-            raise PlanValidationError('$.preset.role_bindings.signal', 'threshold_excursion必须显式指定signal角色')
+            raise PlanValidationError('$.preset.role_bindings.signal', 'threshold_excursion must bind the signal role')
         from .planning.preset_models import RoleContract
         contracts = (RoleContract('signal', (D.INT64, D.UINT64, D.FLOAT64), parameters['unit'], 'threshold.signal'),)
     else:
@@ -218,10 +218,10 @@ def resolve_preset_roles(spec: PresetSpec, signals: tuple[SignalDefinition, ...]
                      'command_response': COMMAND_ROLES}[spec.preset_type]
     catalog = {item.name: item for item in signals}
     if len(catalog) != len(signals):
-        raise PlanValidationError('$.signals', 'signal别名重复')
+        raise PlanValidationError('$.signals', 'Duplicate signal alias')
     unknown = set(spec.role_bindings) - {item.role for item in contracts}
     if unknown:
-        raise PlanValidationError('$.preset.role_bindings', '未知角色：' + ', '.join(sorted(unknown)))
+        raise PlanValidationError('$.preset.role_bindings', 'Unknown role: ' + ', '.join(sorted(unknown)))
     result = []
     for contract in contracts:
         # voltage只在请求能量或明确提供该可选绑定时检查，不强迫无能量任务配置电压。
@@ -237,11 +237,11 @@ def resolve_preset_roles(spec: PresetSpec, signals: tuple[SignalDefinition, ...]
         if contract.role in spec.role_bindings:
             alias = spec.role_bindings[contract.role]
             if alias not in catalog:
-                raise PlanValidationError(path, f'未知别名：{alias}；可用：{", ".join(catalog)}')
+                raise PlanValidationError(path, f'Unknown alias: {alias}; available: {", ".join(catalog)}')
             definition = catalog[alias]
             errors = _mismatches(definition, contract, generic_unit=spec.preset_type == 'threshold_excursion')
             if errors:
-                raise PlanValidationError(path, f'{alias}契约不满足：{"; ".join(errors)}')
+                raise PlanValidationError(path, f'{alias} does not meet the contract: {"; ".join(errors)}')
             result.append(RoleBinding(contract, definition, 'explicit'))
         else:
             # 只取本模块公开候选标识/版本，所有合格候选统计完才决定。
@@ -249,9 +249,9 @@ def resolve_preset_roles(spec: PresetSpec, signals: tuple[SignalDefinition, ...]
             valid = [item for item in candidates if item.semantic_contract_version == contract.version and not _mismatches(item, contract)]
             if len(valid) != 1:
                 details = '; '.join(item.name + ': ' + ', '.join(_mismatches(item, contract) +
-                           (() if item.semantic_contract_version == contract.version else ('semantic_contract_version须为' + contract.version,))) for item in candidates)
-                reason = '歧义候选：' + ', '.join(item.name for item in valid) if valid else '缺少符合契约的候选'
-                raise PlanValidationError(path, reason + f'（{contract.semantic_id} v{contract.version}）；' + details)
+                           (() if item.semantic_contract_version == contract.version else ('semantic_contract_version must be ' + contract.version,))) for item in candidates)
+                reason = 'More than one candidate: ' + ', '.join(item.name for item in valid) if valid else 'No candidate meets the contract'
+                raise PlanValidationError(path, reason + f' ({contract.semantic_id} v{contract.version}); ' + details)
             result.append(RoleBinding(contract, valid[0], 'semantic_unique'))
     return tuple(result)
 
@@ -278,11 +278,11 @@ def _mode_literals(mode, values):
                 bounds = {D.INT64: (INT64_MIN, INT64_MAX), D.UINT64: (0, 2**64-1)}.get(mode.dtype)
                 if (bounds is not None and not bounds[0] <= value <= bounds[1]
                         or mode.valid_range is not None and not mode.valid_range[0] <= value <= mode.valid_range[1]):
-                    raise ValueError(f'状态码{value}超出{mode.name}的整数类型或valid_range')
+                    raise ValueError(f'State code {value} is outside the integer type or valid_range of {mode.name}')
                 found = (value,)
         except ValueError as error:
             raise PlanValidationError(path, str(error),
-                hint='文字须与取值表完全相同（大小写、空格、全角/半角与标点都算）；也可以直接写整数状态码') from error
+                hint='Text must match the value table exactly (case, spaces, full-width or half-width characters and punctuation all count); you can also write the integer state code') from error
         for item in found:
             if not any(type(item) is type(other) and item == other for other in result):
                 result.append(item)
@@ -375,7 +375,7 @@ def build_preset(spec: PresetSpec, signals: tuple[SignalDefinition, ...]) -> Pla
     generated.extend(item.id for item in fragment.aggregations)
     conflicts = set(generated) & {item.name for item in signals}
     if conflicts:
-        raise PlanValidationError('$.preset.name', '生成ID冲突：' + ', '.join(sorted(conflicts)))
+        raise PlanValidationError('$.preset.name', 'Generated IDs clash: ' + ', '.join(sorted(conflicts)))
     return fragment
 
 
@@ -390,7 +390,7 @@ def expand_presets(config, signals):
     """
     raw_derived = config.get('derived', {})
     if type(raw_derived) is not dict:
-        raise PlanValidationError('$.derived', 'derived必须为别名对象')
+        raise PlanValidationError('$.derived', 'derived must map aliases to definitions')
     # 全部当前用户名称及节点ID都保留，生成项不得隐藏覆盖。
     occupied = {item.name for item in signals} | set(raw_derived)
     arrays = {}
@@ -399,9 +399,9 @@ def expand_presets(config, signals):
         arrays[key] = array_at(config.get(key, []), '$.' + key)
         for index, row in enumerate(arrays[key]):
             if type(row) is dict and 'id' in row:
-                raise PlanValidationError(f'$.{key}[{index}].id', '名称字段已统一为name，请替换id', 'unknown_field')
+                raise PlanValidationError(f'$.{key}[{index}].id', 'The name field is now name; replace id', 'unknown_field')
             if type(row) is not dict or 'name' not in row:
-                raise PlanValidationError(f'$.{key}[{index}]', '节点必须包含name')
+                raise PlanValidationError(f'$.{key}[{index}]', 'The node must have a name')
             occupied.add(text_at(row['name'], f'$.{key}[{index}].name', identifier=True))
     specs, bindings, preset_ids = [], [], set()
     for index, raw in enumerate(array_at(config.get('presets', []), '$.presets')):
@@ -409,7 +409,7 @@ def expand_presets(config, signals):
         try:
             spec = PresetSpec.from_dict(raw)
             if spec.id in preset_ids:
-                raise PlanValidationError('$.preset.name', 'preset id重复：' + spec.id)
+                raise PlanValidationError('$.preset.name', 'Duplicate preset id: ' + spec.id)
             fragment = build_preset(spec, signals)
             bound = resolve_preset_roles(spec, signals)
             # to_dict承诺可直接合入用户配置；内部展开再转换到同一解析器形式。
@@ -417,7 +417,7 @@ def expand_presets(config, signals):
             serialized = normalize_configuration({'sources': [], 'signals': [], **fragment.to_dict()})
             generated = set(serialized['derived']) | {item['name'] for key in arrays for item in serialized.get(key, ())}
             if generated & occupied:
-                raise PlanValidationError('$.preset.name', '生成ID冲突：' + ', '.join(sorted(generated & occupied)))
+                raise PlanValidationError('$.preset.name', 'Generated IDs clash: ' + ', '.join(sorted(generated & occupied)))
         except PlanValidationError as error:
             # 外层配置位置替换统一公共spec路径，不丢角色/参数诊断。
             raise PlanValidationError(error.path.replace('$.preset', path, 1), error.message, error.code, hint=error.hint) from error

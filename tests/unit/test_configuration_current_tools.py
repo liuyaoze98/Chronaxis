@@ -25,7 +25,7 @@ class CurrentConfigurationToolTests(unittest.TestCase):
             with self.subTest(command=name):
                 result = self.command('config', name, '--help')
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('当前分析或批量配置', result.stdout)
+                self.assertIn('Analysis or batch config', result.stdout)
                 self.assertNotIn('INI', result.stdout)
 
     def test_unsupported_roots_fail_before_imports_or_output(self):

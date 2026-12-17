@@ -30,7 +30,7 @@ def effective_spec(spec, process_count=None):
     """
     count = spec.get('process_count', 1) if process_count is None else process_count
     if type(count) is not int or count < 1:
-        raise ValueError('process_count需要大于等于1的整数，不接受bool')
+        raise ValueError('process_count must be an integer of at least 1, not bool')
     return dict(spec, process_count=count)
 
 
@@ -136,21 +136,21 @@ class SessionAccumulator:
     def finish_file(self, facts):
         """合并已关闭文件的事实。参数: 文件summary。返回: None。异常: 计数或身份非法。"""
         if type(facts['raw']) is not int or facts['raw'] < 0:
-            raise ValueError('文件原始记录计数非法')
+            raise ValueError('Invalid file record count')
         self.raw += facts['raw']
         for field in ('targets', 'valid', 'selected', 'kinds'):
             values = facts[field]
             if len(values) != len(self.metrics) or any(type(v) is not int or v < 0 for v in values):
-                raise ValueError('文件计算项计数非法')
+                raise ValueError('Invalid file calculation count')
         for i in range(len(self.metrics)):
             if not facts['selected'][i] <= facts['valid'][i] <= facts['targets'][i] <= facts['raw']:
-                raise ValueError('文件目标/有效/入选计数矛盾')
+                raise ValueError('File target, valid and selected counts do not agree')
             self.targets[i] += facts['targets'][i]
             self.valid[i] += facts['valid'][i]
             self.selected[i] += facts['selected'][i]
             self.kinds[i] |= facts['kinds'][i]
             if self.kinds[i].bit_count() > 1:
-                raise ValueError(self.metrics[i].name + '跨文件匹配多种实际帧型，请明确选择')
+                raise ValueError(self.metrics[i].name + ': files match several frame types; choose one')
         self.compatible.update(facts['compatible'])
         # 观测结尾取各文件最后一条记录中最晚的时刻，用来结算最后一帧（FIX-RIGID-02/D1）。
         if facts.get('end_ns') is not None:
@@ -170,7 +170,7 @@ class SessionAccumulator:
             self._settle(i, end)
         for i, metric in enumerate(self.metrics):
             if (metric.matched, metric.selected) != (self.valid[i], self.selected[i]):
-                raise ValueError(metric.name + '贡献未完整且唯一消费')
+                raise ValueError(metric.name + ': contributions were not all used exactly once')
             row = metric.result()
             # 只有确实没有目标帧时才改写原因；全部帧因无效被排除时保留invalid_frames_excluded。
             if row['value'] is None and not metric.matched:
@@ -181,13 +181,13 @@ class SessionAccumulator:
                 row['status'], row['reason'] = 'partial', 'data_gaps'
             if self.gap_ns[i]:
                 hold = self.intervals[i]['max_hold_ns']
-                notes.append(f'{metric.name}：{self.gap_count[i]}处帧间隔超过有效期{hold / 1e9:g}秒，超出部分共{self.gap_ns[i] / 1e9:.6g}秒未计入')
+                notes.append(f'{metric.name}: {self.gap_count[i]} gaps between frames were longer than the expire time of {hold / 1e9:g} s; in total {self.gap_ns[i] / 1e9:.6g} s were not counted')
             if self.unknown_ns[i]:
-                notes.append(f'{metric.name}：无效帧之后到下一条目标帧之间共{self.unknown_ns[i] / 1e9:.6g}秒数值未知，未计入')
+                notes.append(f'{metric.name}: values were unknown for {self.unknown_ns[i] / 1e9:.6g} s between invalid frames and the next target frame, not counted')
             rows.append(row)
-        warnings = [f'{identifier:#x} 按经典 CAN 实录解码 DBC 的 FD 声明' for identifier in sorted(self.compatible)]
+        warnings = [f'{identifier:#x} is recorded as classic CAN and decoded with the DBC FD definition' for identifier in sorted(self.compatible)]
         # 排除的无效帧数写进运行清单警告，结果行只给原因代码（FIX-INVALID-01/E2）。
-        warnings += [f'{metric.name}：排除了{metric.excluded}帧无效数据（DBC取值表无效码或声明的无效值、有效范围）'
+        warnings += [f'{metric.name}: excluded {metric.excluded} frames of invalid data (invalid codes in the DBC value table, or the declared invalid values or valid range)'
                      for metric in self.metrics if metric.excluded]
         return rows, warnings + notes
 
@@ -216,14 +216,14 @@ class FilePool:
         self.worker_cost = 0
         self.digest = sha256(Path(specs[0]['dbc']).read_bytes()).hexdigest()
         if self.digest != specs[0].get('_dbc_digest', self.digest):
-            raise ValueError('编译后DBC内容变化')
+            raise ValueError('The DBC changed after compiling')
 
     def check_cancel(self):
         """传递外部取消。参数: 无。返回: None。异常: InterruptedError。"""
         if self.cancel is not None and self.cancel.is_set():
             if self.stop is not None:
                 self.stop.set()
-            raise InterruptedError('fast会话取消')
+            raise InterruptedError('fast session cancelled')
 
 
     def start(self, count):
@@ -234,7 +234,7 @@ class FilePool:
         """
         from .session_worker import worker_main
         if self._started or self._closing or self._closed:
-            raise RuntimeError('fast工作池已经启动或关闭，不能重复启动')
+            raise RuntimeError('The fast worker pool has already started or closed and cannot start again')
         self._started = True
         try:
             per_worker = 3 * RAM + Path(self.specs[0]['dbc']).stat().st_size * 64
@@ -279,7 +279,7 @@ class FilePool:
                             slot[key] = None
                 self.assign(slot)
         except BaseException as error:
-            _cleanup_owner(self, error, 'fast_pool_cleanup_owner', 'fast工作池启动')
+            _cleanup_owner(self, error, 'fast_pool_cleanup_owner', 'fast worker pool start')
             raise
 
     def assign(self, slot):
@@ -304,7 +304,7 @@ class FilePool:
         quota = self.budget.spool_quota_bytes
         if quota is not None and self.budget.spool_bytes + size > quota:
             if self.ordered:
-                raise BudgetExceededError('time_order必要暂存超过spool_quota_bytes')
+                raise BudgetExceededError('The temporary files needed for time order exceed spool_quota_bytes')
             if not slot.get('paused', False):
                 self.stats['prefetch_pauses'] += 1
                 slot['paused'] = True
@@ -338,7 +338,7 @@ class FilePool:
                 if message is not None and message[0] == 'error':
                     self.message(slot, message)
             if process.exitcode is not None:
-                raise RuntimeError(f'fast工作进程意外退出：{process.pid}，{process.exitcode}') from pipe_error
+                raise RuntimeError(f'A fast worker process exited unexpectedly: {process.pid}, {process.exitcode}') from pipe_error
             if pipe_error is not None:
                 raise pipe_error
             if message is not None:
@@ -346,7 +346,7 @@ class FilePool:
             if slot['phase'] == 'direct' and slot['received'] is None and slot['data'] in ready:
                 packet = slot['data'].recv_bytes(LIMIT)
                 if len(packet) != slot['size']:
-                    raise ValueError('直传贡献长度不符')
+                    raise ValueError('Direct contribution length does not match')
                 slot['received'] = packet
                 self.stats['received_bytes'] += len(packet)
             if slot['phase'] == 'direct' and slot['received'] is not None and slot['delivered']:
@@ -360,21 +360,21 @@ class FilePool:
         """核验工作槽状态及块序号。参数: 槽/控制tuple。返回: None。异常: 错误或协议不符。"""
         tag = message[0]
         if tag == 'error':
-            raise RuntimeError(f"{self.specs[slot['file']]['path']}：{message[1]}：{message[2]}")
+            raise RuntimeError(f"{self.specs[slot['file']]['path']}: {message[1]}: {message[2]}")
         if len(message) < 3 or message[1] != slot['file']:
-            raise ValueError('工作进程文件身份不符')
+            raise ValueError('The worker process file identity does not match')
         state = self.files[slot['file']]
         number = message[2]
         if type(number) is not int or number != state['produced']:
-            raise ValueError('贡献块缺失、重复或顺序错误')
+            raise ValueError('Contribution blocks are missing, repeated or out of order')
         if tag == 'offer' and slot['phase'] == 'computing':
             size = message[3]
             if type(size) is not int or not 0 < size <= LIMIT:
-                raise ValueError('贡献块报价长度非法')
+                raise ValueError('Invalid contribution block offer length')
             slot.update(phase='offered', size=size, paused=False)
         elif tag == 'stored' and slot['phase'] == 'spooling':
             if message[3] != slot['size'] or state['spool'] != number:
-                raise ValueError('暂存提交长度或前缀不符')
+                raise ValueError('The temporary submission length or prefix does not match')
             state['spool'] += 1
             state['produced'] += 1
             self.stats['spool_written_bytes'] += message[3]
@@ -384,16 +384,16 @@ class FilePool:
             slot['control'].send(('next',))
         elif tag == 'delivered' and slot['phase'] == 'direct' and not slot['delivered']:
             if message[3] != slot['size']:
-                raise ValueError('直传提交长度不符')
+                raise ValueError('Direct submission length does not match')
             slot['delivered'] = True
         elif tag == 'eof' and slot['phase'] == 'computing':
             if state['eof'] is not None:
-                raise ValueError('重复文件EOF')
+                raise ValueError('The end of file arrived twice')
             state['eof'] = message[3]
             self.stats['files'].append(dict(file_index=slot['file'], pid=message[5], **message[4]))
             self.assign(slot)
         else:
-            raise ValueError('贡献交付状态与消息不符')
+            raise ValueError('The contribution delivery state does not match the message')
 
     def packet_records(self, index, number, packet):
         """验证块间顺序并展开一块。参数: 文件/块号/bytes。返回: 贡献生成器。异常: 顺序或协议错误。"""
@@ -406,9 +406,9 @@ class FilePool:
         for record in records:
             timestamp, sequence, _ = record
             if sequence <= state['last_sequence']:
-                raise ValueError('贡献记录跨块重复或回退')
+                raise ValueError('Contribution records repeat or go back between blocks')
             if self.ordered and state['last_time'] is not None and timestamp < state['last_time']:
-                raise ValueError('贡献时间跨块回退')
+                raise ValueError('Contribution times go back between blocks')
             state['last_sequence'], state['last_time'] = sequence, timestamp
             yield record
 
@@ -421,7 +421,7 @@ class FilePool:
         with path.open('rb') as stream:
             packet = stream.read(LIMIT + 1)
         if len(packet) > LIMIT:
-            raise ValueError('暂存块过大')
+            raise ValueError('A temporary block is too large')
         path.unlink()
         self.stats['spool_live_bytes'] -= len(packet)
         self.stats['main_spool_read_seconds'] += perf_counter() - started
@@ -442,7 +442,7 @@ class FilePool:
                     direct = True
                 elif state['eof'] is not None:
                     if number != state['produced']:
-                        raise ValueError('文件EOF前贡献未完整消费')
+                        raise ValueError('Not all contributions were used before the end of the file')
                     accumulator.finish_file(state['eof'])
                     break
                 else:
@@ -487,7 +487,7 @@ class FilePool:
                 heapq.heappush(heap, (following[0], index, following[1], following))
         for state in self.files:
             if state['consumed'] != state['produced']:
-                raise ValueError('归并结束后仍缺少贡献块')
+                raise ValueError('Contribution blocks are still missing after merging')
             accumulator.finish_file(state['eof'])
         self.stats['main_merge_and_consume_seconds'] += perf_counter() - started
 
@@ -519,11 +519,11 @@ class FilePool:
                         process.terminate()
                         process.join(5)
                         if success:
-                            raise RuntimeError('fast工作进程未正常关闭')
+                            raise RuntimeError('A fast worker process did not close normally')
                     if process.is_alive():
-                        raise RuntimeError('fast工作进程仍在运行')
+                        raise RuntimeError('A fast worker process is still running')
                     if success and process.exitcode != 0:
-                        raise RuntimeError('fast工作进程关闭失败')
+                        raise RuntimeError('Failed to close a fast worker process')
             except BaseException as error:
                 errors.append(error)
             tree = slot['tree']
@@ -542,7 +542,7 @@ class FilePool:
                         if process.pid is not None:
                             process.join(0)
                             if process.is_alive():
-                                raise RuntimeError('fast写入进程未结束，保留资源责任')
+                                raise RuntimeError('The fast writer process has not finished; its resources are kept')
                         process.close()
                 except BaseException as error:
                     errors.append(error)
@@ -573,10 +573,10 @@ class FilePool:
         if errors:
             first = errors[0]
             for other in errors[1:]:
-                first.add_note('fast工作池另有清理失败: ' + type(other).__name__)
+                first.add_note('Another fast worker pool cleanup failed: ' + type(other).__name__)
             if isinstance(first, (KeyboardInterrupt, SystemExit)):
                 raise first
-            raise RuntimeError('fast进程资源关闭失败') from first
+            raise RuntimeError('Failed to close fast process resources') from first
 
 
 
@@ -596,7 +596,7 @@ class _SessionResources:
         ASC/BLF构造失败均收编实际未关闭的来源owner，直到成功关闭才清槽。
         """
         if self.reader is not None:
-            raise RuntimeError('fast前一读取器尚未关闭')
+            raise RuntimeError('The previous fast reader is not closed yet')
         try:
             self.reader = FileContributions(
                 spec, database, cancel, self._budget, _programs_checked=True)
@@ -618,7 +618,7 @@ class _SessionResources:
         try:
             reader.close()
             if not getattr(reader, 'closed', False):
-                raise RuntimeError('fast读取器close返回但未完成关闭')
+                raise RuntimeError('The fast reader close returned but did not finish closing')
         finally:
             if getattr(reader, 'closed', False):
                 self.reader = None
@@ -648,7 +648,7 @@ class _SessionResources:
                 try:
                     pool.close()
                     if not pool._closed:
-                        raise RuntimeError('fast工作池close返回但未完成关闭')
+                        raise RuntimeError('The fast worker pool close returned but did not finish closing')
                 finally:
                     if pool._closed:
                         self.pool = None
@@ -671,7 +671,8 @@ def run_session(spec, database=None, *, work_dir=None, cancel_event=None, statis
     """
     import cantools
     spec = effective_spec(spec)
-    # file_merge: auto与ASC相对时间分卷对齐在读取前决定，只读文件头（FIX-RIGID-01/B）；说明随提示写入运行清单。
+    # file_merge的执行接法、move_to_follow平移与ASC相对时间分卷对齐在读取前决定，只读文件开头与结尾（VOLUME-JOIN-01）；
+    # 说明与警告随提示写入运行清单。
     from ..sources.file_merge_auto import resolve_fast_file_merge
     spec, merge_notes = resolve_fast_file_merge(spec)
     # 原生低层入口仍完整检查文本；同一会话后续文件只绑定已经核过的指令。
@@ -699,9 +700,9 @@ def run_session(spec, database=None, *, work_dir=None, cancel_event=None, statis
         _reserve_owned_ram(resources, cost, '_fixed_cost')
         accumulator = SessionAccumulator(spec)
         if cancel_event is not None and cancel_event.is_set():
-            raise InterruptedError('fast会话启动前取消')
+            raise InterruptedError('fast session cancelled before it started')
         if '_dbc_digest' in spec and sha256(Path(spec['dbc']).read_bytes()).hexdigest() != spec['_dbc_digest']:
-            raise ValueError('编译后DBC内容变化')
+            raise ValueError('The DBC changed after compiling')
         if database is None:
             database = load_dbc_file(spec['dbc'], cantools)
         if count == 0 and (len(specs) == 1 or spec.get('file_merge', 'concatenate') == 'concatenate'):
@@ -748,7 +749,7 @@ def run_session(spec, database=None, *, work_dir=None, cancel_event=None, statis
         return rows, list(merge_notes) + list(warnings)
     except BaseException as error:
         primary = error
-        _cleanup_owner(resources, error, 'fast_session_cleanup_owner', 'fast会话')
+        _cleanup_owner(resources, error, 'fast_session_cleanup_owner', 'fast session')
         raise
     finally:
         try:
@@ -758,4 +759,4 @@ def run_session(spec, database=None, *, work_dir=None, cancel_event=None, statis
         except BaseException as diagnostic:
             if primary is None:
                 raise
-            primary.add_note('fast资源统计附加失败: ' + type(diagnostic).__name__)
+            primary.add_note('Collecting fast resource statistics also failed: ' + type(diagnostic).__name__)

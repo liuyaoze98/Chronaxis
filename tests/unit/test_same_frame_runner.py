@@ -15,6 +15,10 @@ from chronaxis.execution.same_frame_integrals import SameFrameIntegrals
 import test_record_runner as fixtures
 
 
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
 class SameFrameRunnerTests(unittest.TestCase):
     """每个运行独享工作目录和预算；公开结果是比较对象，不比较私有实现布局。"""
 
@@ -134,7 +138,7 @@ class SameFrameRunnerTests(unittest.TestCase):
                 def edit(raw):
                     """连续文件保留一份会话。参数: 配置。返回: None。异常: 无。"""
                     raw['sources'][0].pop('path')
-                    raw['sources'][0].update(paths=[str(first.absolute()), str(second.absolute())], file_merge=merge)
+                    raw['sources'][0].update(paths=[str(first.absolute()), str(second.absolute())], file_merge=CONFIG_MERGE[merge])
                     raw['execution']['process_count'] = processes
                     for signal in raw['signals']:
                         signal['same_time_policy'] = 'last_by_sequence'

@@ -89,7 +89,7 @@ class DBCLabelTextTests(unittest.TestCase):
         with self.assertRaises(Exception) as caught:
             AnalysisPlan.from_dict(self.config('gbk', 'mode == "充电"'))
         # FIX-STATE-01起报错直接说明取值表中没有这段文字。
-        self.assertIn("取值表中没有文字'充电'", str(caught.exception))
+        self.assertIn("the value table has no text '充电'", str(caught.exception))
         self.assertIn("'充电中'", str(caught.exception))
 
 

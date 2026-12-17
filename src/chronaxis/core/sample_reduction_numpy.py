@@ -69,7 +69,7 @@ class NumpySampleReduction:
         # 有限输入结构和整数交集先验证，禁止跨块更换原值绑定。
         actual = require_sample_series(series, self._spec, self._input_unit, self._dtype)
         if self._identity is not None and self._identity != series.binding_identity:
-            raise ValueError('样本归约不能跨绑定身份累计')
+            raise ValueError('Sample reduction cannot add up across binding identities')
         self._identity = series.binding_identity
         # N个typed原值、有效性与uint16质量独立装箱；无效0只是掩码约束的存储占位。
         column = NumericArray(self._dtype,

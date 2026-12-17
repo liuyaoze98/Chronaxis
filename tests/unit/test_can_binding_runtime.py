@@ -94,7 +94,7 @@ class CANBindingRuntimeTests(unittest.TestCase):
         field = LegacyCANField(0, 'Voltage', 256)
         database = SimpleNamespace(messages=[definition(cycle=100), definition(True, cycle=200)])
         self.assertNotIn('cycle_ns', _field_metadata(database, (field,))[0])
-        with self.assertRaisesRegex(ValueError, '周期不同'):
+        with self.assertRaisesRegex(ValueError, 'periods differ'):
             _field_metadata(database, (field,), cycle_fields=(field,))
         database.messages[1].cycle_time = 100
         self.assertEqual(_field_metadata(database, (field,), cycle_fields=(field,))[0]['cycle_ns'], 100_000_000)
@@ -115,9 +115,9 @@ class CANBindingRuntimeTests(unittest.TestCase):
         """名称不存在不能误导用户补帧型。参数: 无。返回: None。异常: 断言失败。
         """
         database = SimpleNamespace(messages=[definition()])
-        with self.assertRaisesRegex(ValueError, '没有报文ID'):
+        with self.assertRaisesRegex(ValueError, 'Frame ID not in the DBC'):
             dbc_candidates(database, 257, ('Voltage',))
-        with self.assertRaisesRegex(ValueError, '没有唯一的所需信号'):
+        with self.assertRaisesRegex(ValueError, 'no single matching signal'):
             dbc_candidates(database, 256, ('Missing',))
 
     def test_duplicate_id_decode_uses_selected_message(self):

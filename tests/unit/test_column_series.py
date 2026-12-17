@@ -286,7 +286,7 @@ class ColumnSeriesTests(unittest.TestCase):
                 with patch.object(module, 'COLUMN_SESSION', False):
                     old = self.rules.base.h.failure(raw)
                 self.assertEqual(message, old)
-                self.assertIn('同信号同时间冲突', message)
+                self.assertIn('Same signal, same time, different values', message)
 
     def test_typed_signals(self):
         """信号表与内存来源里的整数、枚举、布尔信号（含取值不在映射里的无效值）：两条路径相同。"""

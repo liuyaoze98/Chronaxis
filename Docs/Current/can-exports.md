@@ -4,11 +4,11 @@
 
 ## 完整最小例与网格扩展
 
-[export-can-minimal.yaml](examples/export-can-minimal.yaml)包含joint.asc和joint.dbc的来源、voltage绑定及导出配置。joint.asc没有日期行，导出按经过秒数写出0、1、2、3秒的4条原帧（整会话导出包含最后一条记录）；电压积分13V*s。
+[export-can-minimal.yaml](examples/export-can-minimal.yaml)包含joint.asc和joint.dbc的来源、voltage绑定及导出配置。joint.asc没有日期行，导出按经过秒数写出0、1、2、3秒的4条原帧（整会话导出包含最后一条记录），写在导出目录里的joint.asc中（文件名由`name: joint`给出）；电压积分13V*s。
 
 [export-can-grid.yaml](examples/export-can-grid.yaml)只增加500ms报文网格，重建DBC字段Voltage，其他位取基础帧。6个目标位置中，0、0.5、1、1.5、2秒可写出共5帧，2.5秒因范围内没有右端帧而跳过；积分仍为13V*s。
 
-[export-can-all-windows.yaml](examples/export-can-all-windows.yaml)先定义电压大于5V的活动[1,2)，再定义活动窗口和向前1秒的窗口；can_frames使用scope: {windows: all}，分别导出两个窗口的片段。运行命令为`chronaxis run 文件名.yaml --output 结果目录`，从本次 manifest 的 `exports.index_file` 找到带时间后缀的导出索引，再按窗口/片段身份核对。
+[export-can-all-windows.yaml](examples/export-can-all-windows.yaml)先定义电压大于5V的活动[1,2)，再定义活动窗口和向前1秒的窗口；can_frames使用scope: {windows: all}，分别导出两个窗口的片段；name写`"{window}_{n}"`，两个片段的文件分别是active_1.asc与before_1.asc（窗口名加这个窗口的第几个片段）。运行命令为`chronaxis run 文件名.yaml --output 结果目录`，从本次 manifest 的 `exports.index_file` 找到带时间后缀的导出索引，再按窗口/片段身份核对。
 
 ## 原CAN报文导出
 
@@ -20,11 +20,16 @@
 
 原帧导出不重新解码报文：分析读取结束后，程序直接从来源文件取出范围内的报文写出，见[直接导出与逐帧导出](#export-path)。
 
+只导出原始报文、不解码信号时，来源可以不写`dbc_by_channel`，见[CAN共同字段](inputs.md)；`resampling`要按DBC重写信号，仍须写。只为修正分卷时间、换格式或截一段时间而不做分析时，用[报文文件转换](frame-convert.md)更简单，不用写分析配置。
+
 ```yaml
 outputs:         # 选择额外导出的数据及格式；默认结果表由运行入口提供
   can_frames:    # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
     format: asc  # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+    name: joint  # 填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
 ```
+
+`name`是输出报文文件名，必须写，程序不会自己起名；这里沿用输入文件名joint，写出joint.asc。规则见下表。
 
 ### 扩展设置
 
@@ -34,6 +39,7 @@ outputs:         # 选择额外导出的数据及格式；默认结果表由运�
 outputs:                         # 选择额外导出的数据及格式；默认结果表由运行入口提供
   can_frames:                    # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
     format: asc                  # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+    name: joint                  # 填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
     resampling:                  # 设置重建CAN帧网格；根据DBC重写选定信号，其他位取基础帧
       period: 500ms              # 指定重建CAN帧的网格周期；与信号CSV网格独立
       max_gap: 2s                # 限制重建帧使用的记录间隔；超过上限不伪造连续数据
@@ -49,13 +55,16 @@ outputs:                         # 选择额外导出的数据及格式；默认
 |source|字符串|多个CAN来源时必填|唯一CAN来源自动采用|选择要导出的原始CAN来源，填已有asc_or_blf、can_blf、can_asc或raw_can_csv来源的sources[].name，例如 `"bus"`。|
 |format|字符串|是|无|选择输出文件格式；按后续读取工具的支持情况选择。`"asc"`输出文本CAN日志；`"blf"`输出二进制BLF日志；`"csv"`输出每行一帧的表格，写法与限制见[导出为CSV](#csv-format)。|
 |scope|字符串或对象|否|`session`|选择要导出的时间范围。整会话用session；单窗口用`{window: context}`；全部窗口用`{windows: all}`。窗口名称来自windows[].name，见[共同范围](exports.md#export-scope)。|
-|resampling|对象或null|否|`null`|控制保留原帧还是生成等间隔重建帧。省略或null保留原帧；填写对象则按下面的报文规则重新生成等间隔帧。|
+|name|字符串|是|无|输出报文文件名，不含扩展名，程序按format加`.asc`、`.blf`或`.csv`；写了扩展名时须与format一致。一次写出多个文件时用占位符区分：`{source}`换成源文件名（不含扩展名），`split: true`且有多个源文件时必须写；按窗口导出时可用`{window}`（窗口名）与`{n}`（这个窗口的第几个片段，从1起），每个片段本来就各在自己的导出目录里，不强制。除占位符外不能写花括号与`\ / : * ? " < > |`，加扩展名后不超过128个字符；以花括号开头的值在YAML里要加引号，例如`name: "{source}_接续"`。|
+|split|布尔值|否|`false`|是否按源文件分开写出。`false`：全部源文件合成一个文件，文件名是name加扩展名。`true`：导出范围内有报文的每个源文件写一个文件，name里用`{source}`区分，例如`name: "{source}"`时`can_20260703155853_CS_2.blf`导出ASC写成`can_20260703155853_CS_2.asc`；同一份导出里的各文件共用一个日期行，时间接着往下走，见[分卷导出与在CANoe里回放](#export-split)。只为在CANoe里回放分卷时，用[报文文件转换](frame-convert.md)更简单。|
+|filter|对象|否|写出范围内全部报文|按报文ID或通道只写出一部分，写`ids`（只写出这些ID）、`exclude_ids`（不写出这些ID）、`channels`（只写出这些通道，从1起）三个列表中的一个或几个，例如`filter: {ids: ["0x100-0x1FF"], channels: [1]}`。ID写整数或文字：`0x`开头按十六进制，范围写成`"0x100-0x1FF"`（两端都含）；标准帧与扩展帧数值相同时都算；`ids`与`exclude_ids`同时写时先选后去；错误帧没有ID，写了`ids`时不写出。只影响写出的报文，不影响计算用到的信号；某个范围筛选后没有报文时与本来没有报文时相同，不另报错。导出清单记下`filter`。与[报文文件转换](frame-convert.md#convert-filter)的`--id`、`--exclude-id`、`--channel`规则相同。|
+|resampling|对象或null|否|`null`|控制保留原帧还是生成等间隔重建帧。省略或null保留原帧；填写对象则按下面的报文规则重新生成等间隔帧。重建的报文同样按filter筛选；要重建的报文被filter筛掉时运行前报错。|
 |output_offset|时间字符串|否|`"0s"`|给写出的报文时间整体加一个固定偏移，可正可负；不改变分析时间。来源对齐用的`sources[].time.offset`不进入导出。例如没有日期的记录从0秒计时、实际从08:00开始，写 `"28800s"`；不要用它给已带日期的时间再加一次时区。|
 |source_time_reference|字符串|否|`"auto"`；原始CAN表的绝对时间为`"epoch"`|选择写出时间的依据，一般省略。`"auto"`：来源带日期（ASC日期行、BLF文件头或逐文件start）时写回原记录的当地日期时间，没有日期时写经过秒数；`"relative"`：去掉日期，只写经过秒数，导出BLF仍须填capture_date；`"epoch"`：按记录时钟写出日期时间，来源须带日期，或时间本身就是日历时间（原始CAN表的绝对时间、行首为自1970年起秒数的ASC）；同一来源有的文件带日期、有的没有时，可用它统一写出。|
 |capture_date|字符串或null|没有日期的来源导出BLF时必填|`null`|没有日期的来源写出时使用的当地采集日期，从试验记录取得，格式 `"YYYY-MM-DD"`，例如 `"2026-10-23"`；经过秒数从该日零点起算。来源已带日期时不能填写。|
 |timezone|字符串或null|否|`null`|写出文件中日期时间所属的固定时区，例如`+08:00`或`UTC`。来源在`time`中按absolute声明了timezone时，把原记录时间换到这个时区再写；配合capture_date时只记入清单。来源没有声明时区时不能填写；与来源相同可以省略。|
 
-不设置resampling就保存范围内原报文，包括DBC未定义的ID和同刻的不同帧。公开执行路径输出`frames.asc`或`frames.blf`及该导出的`manifest.json`，不生成`frames.jsonl`原帧副本。配置了重采样后，只对messages中明确列出的报文及其continuous字段重新取值；这里的Voltage是**DBC字段名**，不是分析别名voltage。
+不设置resampling就保存范围内原报文，包括DBC未定义的ID和同刻的不同帧。每份导出的目录里是用name命名的报文文件（写了`split: true`时每个源文件一个）及该导出的`manifest.json`，不生成`frames.jsonl`原帧副本。配置了重采样后，只对messages中明确列出的报文及其continuous字段重新取值；这里的Voltage是**DBC字段名**，不是分析别名voltage。
 
 下表字段相对于`outputs.can_frames.resampling`。
 
@@ -147,7 +156,7 @@ Begin Triggerblock Fri Oct 23 02:05:40.123 pm 2026
 End TriggerBlock
 ```
 
-- 日期行用英文星期和月份、12小时制、小写am/pm及3位毫秒，取首帧所属文件的日期（加output_offset）；毫秒以下的部分并入行首时间。
+- 日期行用英文星期和月份、12小时制、小写am/pm及3位毫秒，取首帧所属文件的日期（加output_offset）；毫秒以下的部分并入行首时间。按源文件分开写出时，同一份导出的各文件都用这一个日期行。
 - 行首时间是写出时刻减去日期行。单个文件导出时与原文件的行首相同，只导出中间一段也相同，方便对照原文件。
 - 能精确到微秒时行首写6位小数，否则写9位，不丢精度。换行为CR+LF。
 - 不写内部事件、`Start of measurement`，也不写冒充CANoe版本的`// version`行。
@@ -171,7 +180,19 @@ Begin Triggerblock Fri Oct 23 02:05:50.123 pm 2026
 End TriggerBlock
 ```
 
-两个分卷一起导出，得到下面的文件；前两行报文来自part1.asc，后两行来自part2.asc：
+两个分卷一起导出、写`split: true`与`name: "{source}"`时，每个分卷写一个文件（见[分卷导出与在CANoe里回放](#export-split)），导出目录里是part1.asc与part2.asc。写出的part2.asc用part1.asc的日期行：
+
+```text
+date Fri Oct 23 02:05:40.123 pm 2026
+base hex  timestamps absolute
+no internal events logged
+Begin Triggerblock Fri Oct 23 02:05:40.123 pm 2026
+  10.500000 1  100             Rx   d 2 01 07  Length = 244000 BitCount = 64 ID = 256
+  11.250000 1  100             Rx   d 2 02 08  Length = 244000 BitCount = 64 ID = 256
+End TriggerBlock
+```
+
+省略split（合成一个文件）、写`name: frames`时，两个分卷合成一个frames.asc；前两行报文来自part1.asc，后两行来自part2.asc：
 
 ```text
 date Fri Oct 23 02:05:40.123 pm 2026
@@ -186,7 +207,7 @@ End TriggerBlock
 ```
 
 - part1.asc的两行与原文件一字不差。
-- part2.asc的两行只有时间变了：0.5、1.25秒加上两个日期行相差的10秒，成为10.5、11.25秒。新时间靠右写在原来的时间位置上，后面各列不移动；原位置写不下时才在行首加宽。
+- part2.asc的两行只有时间变了：0.5、1.25秒加上两个日期行相差的10秒，成为10.5、11.25秒。新时间靠右写在原来的时间位置上，后面各列不移动；原位置写不下时才在行首加宽。分开写出与合成一个文件时，每一行写出的内容相同。
 - `Start of measurement`这类不是报文的行不写出。
 - 原行行尾不是CR+LF时补成CR+LF，其余字符不变。
 - 一个来源里既有ASC又有BLF文件时，ASC文件里的报文保留原行，BLF文件里的报文按生成格式写。
@@ -213,6 +234,7 @@ BLF文件头需要日期。假设确知试验在2026年10月23日08:00开始，�
 outputs:                        # 选择额外导出的数据及格式；默认结果表由运行入口提供
   can_frames:                   # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
     format: blf                 # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+    name: frames                # 填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
     capture_date: '2026-10-23'  # 提供没有日期的来源所用的当地采集日期；经过秒数从该日零点起算
     output_offset: 28800s       # 给写出时间增加固定偏移；这里把零点移到当天08:00
 ```
@@ -221,11 +243,45 @@ outputs:                        # 选择额外导出的数据及格式；默认�
 
 如果原始时间已经是一天中的时刻，例如14:05:40，就不能再加一次14小时；只有原始时间从试验开始计0时，才按真实开始时刻补偏移。来源已带日期时不能填capture_date；BLF文件头无效（读取库给出1970年附近的时间）时，在paths项为该文件写start。这些字段的类型与组合检查见[FrameExportSpec](reference/chronaxis.results.frame_exports.md#api-FrameExportSpec)。
 
-原始报文CSV的相对时间不带日期。这种来源导出BLF而没有写`capture_date`时，`chronaxis validate`和运行一开始就会报“来源没有日期，导出BLF需要capture_date”，不会等到文件读完。
+原始报文CSV的相对时间不带日期。这种来源导出BLF而没有写`capture_date`时，`chronaxis validate`和运行一开始就会报`The source has no date, so BLF export needs capture_date`（来源没有日期，导出BLF需要capture_date），不会等到文件读完。
+
+<a id="export-split"></a>
+### 分卷导出与在CANoe里回放
+
+有的记录仪把一次记录切成多个文件，每个文件的行时间都从0重新开始。把这些原文件一起放进CANoe回放时，各段曲线落在同一段时间轴上，互相叠住。只为解决这个问题、不做分析时，用[报文文件转换](frame-convert.md)最简单，它默认就按源文件分开写出。分析配置里写`split: true`，并在name里用`{source}`，得到同样的写法。
+
+应用位置：以[export-can-minimal.yaml](examples/export-can-minimal.yaml)为基础，用下面的can_frames子项替换同名子项，保留outputs下其他子项；代码中的outputs只表示位置，不重复粘贴父键。
+
+```yaml
+outputs:             # 选择额外导出的数据及格式；默认结果表由运行入口提供
+  can_frames:        # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
+    format: asc      # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+    name: "{source}" # 填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
+    split: true      # 是否按源文件分开写出；true每个源文件写一个文件，省略或false合成一个文件
+```
+
+- 每个在导出范围内有报文的源文件写一个文件，文件名是name里的`{source}`换成源文件名（不含扩展名）再加导出格式的扩展名，例如`name: "{source}_接续"`时`can_2.asc`写成`can_2_接续.asc`。范围内没有报文的源文件不写空文件；一帧都没有时，导出目录里只有`manifest.json`。
+- 同一份导出的各文件共用一个写出依据：ASC各文件的文件头相同，都用这份导出第一帧所在文件的日期行；BLF各文件头的开始时刻都是这份导出第一帧所在的毫秒。所以后面文件的时间接着前面往下走，上节例子里part2.asc的报文写在10.5、11.25秒。
+- 在CANoe里把导出的文件一起加载，时间轴是连续的，每个信号是一条曲线。
+
+例如十个分卷各约196秒，导出后十个文件依次从0、196、392……1765秒开始，合起来约0至1839秒。
+
+需要知道的几点：
+
+- 每个文件里的时间不减。文件之间允许交叠：分卷的日期只到整秒，相邻两卷交界处常交叠0.1至0.3秒，导出照原样保留，不把交叠的报文挪到别的文件。CANoe按文件先后回放时，切换文件处时间会往回退一点。要让交界准确，按采集记录给每卷写[start](inputs.md#file-start)。
+- 分开写出与合成一个文件用同一套时间规则，每帧写出的时刻和内容相同，只是按源文件分到不同的文件里。
+- 按窗口导出时，每个窗口片段一个目录，目录里是这个片段涉及的各源文件。
+- 配置了`resampling`时，新报文写进它所依据的原报文所在源文件的输出文件。
+- 两个源文件会得到同一个输出文件名（不分大小写比较，例如不同目录下都有`x.asc`），或文件名超过128个字符时，运行前报错；请把源文件改名，或删去split合成一个文件。
+- 输出文件名含源文件名。结果目录放得很深、源文件名又很长时，完整路径可能超过Windows默认的260个字符上限，写出时报“找不到文件”；把`--output`的结果目录放浅一些，或删去split合成一个文件。
+- 分开写出只由[直接导出](#export-path)完成；走不了直接导出时报错，提示删去split或写false。
+- 导出清单`manifest.json`里`split`为`true`，`source_files`列出每个输出文件对应的源文件名与帧数。
+
+省略split（默认`false`）时，全部源文件合成一个文件，文件名是name加扩展名，时间规则相同。
 
 ### 多个分卷与写出顺序
 
-没有日期的分卷按逐文件offset接起来：`paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`中两个文件都从0秒计时，写出为0、1、100、101秒。带日期的分卷各自按自己的日期写出。
+没有日期的分卷按逐文件offset接起来：`paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`中两个文件都从0秒计时，写出为0、1、100、101秒。带日期的分卷都从这份导出第一帧所在文件的日期行算起，见上一节。
 
 写出时间一旦倒退就报错，文件不发布，导出不会重新排序原记录。例如相对时间下按offset接续两个文件，但后一个文件的日期比前一个更早。同一来源中有的文件带日期、有的没有时也报错：为没有日期的文件写start；没有日期的文件行首本身就是日历时间（自1970年起的秒数）时，也可设`source_time_reference: epoch`统一按记录时钟写出。
 
@@ -237,16 +293,22 @@ scope为session时，原帧导出到最后一条记录为止，上面joint.asc�
 
 |报错要点|原因|处理|
 |---|---|---|
-|来源已带日期……不能再填capture_date|ASC有日期行、BLF有文件头或写了start，再加日期会把日期算两遍|删去capture_date；需要整体平移写output_offset|
-|BLF文件头已带日期，不能再填capture_date|同上，在检查配置时就能确定|同上；文件头无效时在paths项为该文件写start|
-|来源未声明时区，不能换算到目标时区|导出写了timezone，但来源没有按absolute声明时区|在来源`time`中写`time_type: absolute`和`timezone`，或删去导出的timezone|
-|有的文件带日期、有的没有|同一来源的文件日期情况不一致|为没有日期的文件写start；行首本身是日历时间时可设`source_time_reference: epoch`|
-|写出时间倒退|逐文件offset、start或文件日期与读取顺序矛盾|核对各文件的offset和日期，必要时改用start|
+|The source already has a date …, so capture_date cannot be written|ASC有日期行、BLF有文件头或写了start，再加日期会把日期算两遍|删去capture_date；需要整体平移写output_offset|
+|the BLF file header already has a date, so capture_date cannot be written|同上，在检查配置时就能确定|同上；文件头无效时在paths项为该文件写start|
+|The source has no time zone, so it cannot be converted to the target time zone|导出写了timezone，但来源没有按absolute声明时区|在来源`time`中写`time_type: absolute`和`timezone`，或删去导出的timezone|
+|Some source files have a date and some do not …|同一来源的文件日期情况不一致|为没有日期的文件写start；行首本身是日历时间时可设`source_time_reference: epoch`|
+|Output time goes backwards …|逐文件offset、start或文件日期与读取顺序矛盾|核对各文件的offset和日期，必要时改用start|
+|missing required field: name|报文导出没有默认文件名|写name，例如`name: joint`；多个源文件分开写出时写`name: "{source}"`|
+|Several files will be written, so the file name must contain {source} …|写了`split: true`且有多个源文件，名字一样会重名|name里加`{source}`，或删去split合成一个文件|
+|Placeholder {…} cannot be used here …|整会话导出用了`{window}`、`{n}`，合成一个文件用了`{source}`，或用了只属于转换命令的`{range}`|去掉这个占位符|
+|… get the same output file name …|两个源文件的文件名去掉扩展名后相同（不分大小写）|把其中一个源文件改名，或删去split合成一个文件|
+|Writing one file per source file (split: true) only works when direct export applies …；Writing one file per source file failed …|这次导出走不了直接导出，见[直接导出与逐帧导出](#export-path)|删去split或写false，合成一个文件导出|
+|… needs to decode frames of source …, but this source has no dbc_by_channel …|信号、报文计算或`resampling`要用DBC，来源没写|为来源写`dbc_by_channel`；只导出原始报文时才可以不写|
 
 <a id="csv-format"></a>
 ## 导出为CSV
 
-`format: csv`把报文写成一张表格，每行一帧，文件名是`frames.csv`。BLF、ASC和原始报文CSV三种来源都可以这样导出。
+`format: csv`把报文写成一张表格，每行一帧。默认合成一个文件，文件名是name加`.csv`；写`split: true`时每个源文件写一个。BLF、ASC和原始报文CSV三种来源都可以这样导出。
 
 应用位置：以[dual-grid.yaml](examples/dual-grid.yaml)为基础，找到根级outputs，仅加入或替换其中的`can_frames`子项，保留outputs下其他子项；代码中的outputs只表示位置，不重复粘贴父键。保留未展示的其他根字段，不再添加第二个同名父键。
 
@@ -254,6 +316,7 @@ scope为session时，原帧导出到最后一条记录为止，上面joint.asc�
 outputs:           # 选择额外导出的数据及格式；默认结果表由运行入口提供
   can_frames:      # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
     format: csv    # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+    name: frames   # 填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
 ```
 
 写出的文件用GBK编码，第一行是表头，之后每行一帧，例如：
@@ -267,7 +330,7 @@ outputs:           # 选择额外导出的数据及格式；默认结果表由�
 
 |列|内容|
 |---|---|
-|序号|从0开始，按写出的先后连续编号。|
+|序号|从0开始，按写出的先后连续编号；分开写出时每个文件各自从0编起。|
 |通道|通道编号，从1开始。|
 |传输方向|`接收`或`发送`。|
 |时间戳|写出时刻的“时:分:秒.毫秒.微秒”。毫秒固定三位，微秒不补零：`.000.18`是0毫秒加18微秒，即0.000018秒。它与导出ASC时“日期行加行首时间”是同一个时刻；来源没有日期时是经过时间，从`00:00:00`起。|
@@ -330,17 +393,17 @@ sources:                             # 列出输入来源；每项规定数据�
 
 开着`diagnostics.integrity`或`diagnostics.trace`时同样走直接导出。分析一侧的诊断与没有请求报文导出时相同；开着`diagnostics.integrity`时，导出索引另外记下每个报文文件的SHA-256。只导出、不做分析的配置里，分析不读来源文件，运行清单里没有输入内容的摘要。
 
-**逐帧导出**在分析读取时把每一帧保存下来，再一帧一帧写出。它比直接导出慢得多，文件越大差别越明显；ASC的报文行一律按[生成格式](#asc-format)写，不保留原行。只有下列情况使用逐帧导出：
+**逐帧导出**在分析读取时把每一帧保存下来，再一帧一帧写出。它比直接导出慢得多，文件越大差别越明显；ASC的报文行一律按[生成格式](#asc-format)写，不保留原行；它只能合成一个文件，不能按源文件分开写出。合成一个文件（省略split）时，只有下列情况使用逐帧导出；写了`split: true`时，遇到这些情况报错并提示删去split或写false：
 
 |情况|原因|
 |---|---|
 |有多个来源，被导出的来源不参与任何计算，并且没有写`dataset.domain`|没有写分析范围时，分析范围由各来源的首末时间确定；程序沿用原来的读取方式，保证分析看到的时间范围不变。写了`dataset.domain`时走直接导出|
-|原始报文CSV的布局没有给出`is_extended`、`is_fd`，要靠DBC识别帧类型|直接导出读CSV时不用DBC|
+|原始报文CSV的布局没有给出`is_extended`、`is_fd`，要靠DBC识别帧类型|直接导出读CSV时不用DBC；来源没写DBC时逐帧导出也无从识别，报错并提示补充列映射|
 |ASC文件中途又出现一个`Begin Triggerblock`，并且各行时间从这一块起重新计|直接导出要求一个文件里各行时间用同一个起点|
 |配置了`resampling`，被点名的报文按DBC解码失败，或者实际帧的类型与对应的DBC定义对不上|这两种情况少见，仍由逐帧导出按原来的方式处理|
 |`execution.memory_budget_bytes`剩余的额度不够|直接导出需要约64 MiB的工作内存；重采样另要存下第一遍取出的报文，见[重采样怎样写出](#export-resampling)|
 
-后四种情况要到直接导出开始读文件后才能发现。这时程序删除已经写出的内容，改用逐帧导出把来源重读一遍，不需要用户干预。`format: csv`只有直接导出一种写法：遇到上表的情况时报错并说明原因，见[导出为CSV](#csv-format)。
+后四种情况要到直接导出开始读文件后才能发现。合成一个文件时，程序删除已经写出的内容，改用逐帧导出把来源重读一遍，不需要用户干预；写了`split: true`时，程序删除已经写出的内容并报错。`format: csv`只有直接导出一种写法：遇到上表的情况时报错并说明原因，见[导出为CSV](#csv-format)。
 
 <a id="export-layouts"></a>
 ### 少见写法的ASC与CSV
@@ -386,4 +449,4 @@ BLF来源有一处细微差别：原帧的时刻恰好等于某个网格时刻�
 
 同时导出信号CSV和重建CAN帧、使用DBC周期的完整例子（下载、命令和逐行结果）见[信号导出页的同名小节](signal-exports.md#dbc-grid-example)。
 
-CAN导出使用每条报文自己的DBC周期，因此period只写mode=dbc，不填driver：Power按1秒、Voltage按0.5秒生成。本例[重建ASC](examples/dbc-grid/results/frames.asc)共5帧：Power在0、1秒，Voltage在0、0.5、1秒（20、25、30V）；Voltage的1.5秒网格点需要右侧2秒样本，而2秒是请求范围的排除端点，因此跳过这一点。
+CAN导出使用每条报文自己的DBC周期，因此period只写mode=dbc，不填driver：Power按1秒、Voltage按0.5秒生成。本例[重建ASC](examples/dbc-grid/results/grid.asc)共5帧：Power在0、1秒，Voltage在0、0.5、1秒（20、25、30V）；Voltage的1.5秒网格点需要右侧2秒样本，而2秒是请求范围的排除端点，因此跳过这一点。

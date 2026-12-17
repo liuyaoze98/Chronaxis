@@ -205,7 +205,7 @@ class TimeOrderPointsPublicTests(unittest.TestCase):
         for name, paths in cases.items():
             with self.subTest(case=name):
                 message = self.compare_failure(self.config(paths))
-                self.assertIn('同信号同时间冲突', message)
+                self.assertIn('Same signal, same time, different values', message)
                 self.assertIn('voltage' if name == 'both' else 'current', message)
 
     def test_ttl_domain_invalid_empty_and_no_target_match_serial(self):
@@ -254,13 +254,13 @@ class TimeOrderPointsPublicTests(unittest.TestCase):
             for pure in (True, False):
                 with self.subTest(label=label, pure=pure):
                     raw = self.h.pure_blf_config(paths) if pure else self.config(paths)
-                    raw['sources'][0]['file_merge'] = 'time_order'
+                    raw['sources'][0]['file_merge'] = 'merge_by_time'
                     message = self.compare_failure(raw)
-                    self.assertIn('同一报文绑定匹配多种实际帧，请补充 is_fd', message)
+                    self.assertIn('One frame binding matches several frame types; add is_fd', message)
         paths = self.h.standard_files('blf')
         for count in (1, 4):
             raw = self.h.pure_blf_config(paths, processes=count)
-            raw['sources'][0]['file_merge'] = 'time_order'
+            raw['sources'][0]['file_merge'] = 'merge_by_time'
             for signal in raw['signals']:
                 signal['field'].update(is_fd=False, is_extended=False)
             with self.subTest(processes=count):
@@ -364,8 +364,8 @@ class TimeOrderPointsPublicTests(unittest.TestCase):
         self.assertFalse(work.exists())
         with patch('chronaxis.execution.parallel_integral_pool.worker_main', _crash_worker):
             message = self.h.failure(raw)
-        self.assertIn('积分工作进程意外退出', message)
-        self.assertIn('退出码3', message)
+        self.assertIn('The integral worker process stopped unexpectedly', message)
+        self.assertIn('exit code 3', message)
 
 
 class PointMergeTests(unittest.TestCase):
@@ -466,11 +466,11 @@ class PointMergeTests(unittest.TestCase):
             run(((single(0, values), single(5, values)), (DeferredPointError(5, TypeError, '原文'),)), (classic, classic))
         self.assertEqual(str(raised.exception), '原文')
         conflicted = SameTimeGroupSummary(5, 0, 1, 2, values, other, (None, 1))
-        with self.assertRaisesRegex(ValueError, '同信号同时间冲突：current@5ns'):
+        with self.assertRaisesRegex(ValueError, 'Same signal, same time, different values: current@5ns'):
             run(((conflicted,), (DeferredPointError(5, ValueError, '后到'),)), (classic, classic))
-        with self.assertRaisesRegex(ValueError, '同一报文绑定匹配多种实际帧，请补充 is_fd'):
+        with self.assertRaisesRegex(ValueError, 'One frame binding matches several frame types; add is_fd'):
             run(((single(0, values), single(3, values)), (single(3, values),)), (classic, fd))
-        with self.assertRaisesRegex(ValueError, '同信号同时间冲突'):
+        with self.assertRaisesRegex(ValueError, 'Same signal, same time, different values'):
             run(((single(0, values), conflicted), (single(5, values),)), (classic, fd))
 
     def test_spool_cleanup_keeps_foreign_files(self):

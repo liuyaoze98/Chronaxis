@@ -113,7 +113,7 @@ class AuditInputCompatibilityTests(unittest.TestCase):
         with self.assertRaises(SourceReadError) as caught:
             self.csv_values('time,power,\n0,10,"hidden\nvalue"\n')
         self.assertIn(':3:', str(caught.exception))
-        self.assertIn('匿名列', str(caught.exception))
+        self.assertIn('nameless column', str(caught.exception))
 
     def test_remote_without_dlc_is_distinct_from_explicit_zero(self):
         """参数: 无。返回: None。异常: 断言失败；已有可选DLC字段保留未知，不补造长度。"""
@@ -167,7 +167,7 @@ class AuditInputCompatibilityTests(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(CANTextError) as caught:
                 self.asc_records('0 1 100 Rx d 0\n' + row + '\n')
             self.assertEqual(caught.exception.line_number, 3)
-        with self.assertRaisesRegex(CANTextError, '回退'):
+        with self.assertRaisesRegex(CANTextError, 'backwards'):
             self.asc_records('1 1 100 Rx d 0\n0.9 CAN 1 Status:chip status error active\n')
 
     def test_classic_error_diagnostics_are_error_frames_only(self):

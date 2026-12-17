@@ -46,11 +46,11 @@ Nothing. Creating the runner only records the backend and extension registry cho
 
 `TypeError` for a non-string, non-None backend or for extensions other than ExtensionRegistry or None. `ValueError` for an unknown backend string. The constructor has no plan yet; validate, explain, and run check registry identity when they receive a plan.
 
-Exact diagnostics reported directly by this function (Chinese text is retained):
+Exact diagnostics reported directly by this function:
 
-- `TypeError`: `AnalysisRunner backend需要auto、reference、numpy或None` — backend must be auto, reference, numpy, or None.
-- `ValueError`: `AnalysisRunner仅支持auto、reference与numpy后端` — backend must be auto, reference, or numpy.
-- `TypeError`: `extensions需要宿主建立的ExtensionRegistry` — extensions must be an ExtensionRegistry instance or None.
+- `TypeError`: `AnalysisRunner backend must be auto, reference, numpy or None`
+- `ValueError`: `AnalysisRunner only supports the auto, reference and numpy backends`
+- `TypeError`: `extensions must be an ExtensionRegistry made by the host`
 
 <a id="api-AnalysisRunner-backend"></a>
 ### `AnalysisRunner.backend`
@@ -235,9 +235,9 @@ Register trusted callbacks in Python and pass the same immutable registry when l
 
 ## Source locations
 
-- [`src/chronaxis/runner.py:23`](../../../../src/chronaxis/runner.py#L23) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/runner.py:30`](../../../../src/chronaxis/runner.py#L30) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/runner.py:52`](../../../../src/chronaxis/runner.py#L52) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/runner.py:80`](../../../../src/chronaxis/runner.py#L80) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/runner.py:91`](../../../../src/chronaxis/runner.py#L91) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/runner.py:103`](../../../../src/chronaxis/runner.py#L103) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/runner.py:23`](../../../../src/chronaxis/runner.py#L23) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/runner.py:30`](../../../../src/chronaxis/runner.py#L30) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/runner.py:52`](../../../../src/chronaxis/runner.py#L52) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/runner.py:80`](../../../../src/chronaxis/runner.py#L80) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/runner.py:91`](../../../../src/chronaxis/runner.py#L91) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/runner.py:103`](../../../../src/chronaxis/runner.py#L103) — line number in the Chronaxis 0.5.0 source.

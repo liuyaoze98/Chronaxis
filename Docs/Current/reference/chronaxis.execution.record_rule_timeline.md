@@ -79,7 +79,7 @@ RecordRuleTimeline(plan, request, state, budget, step_ns, driver, observation_en
 ```
 
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:34`](../../../src/chronaxis/execution/record_rule_timeline.py#L34)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:34`](../../../src/chronaxis/execution/record_rule_timeline.py#L34)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-__init__"></a>
 ### `RecordRuleTimeline.__init__`
@@ -113,7 +113,7 @@ RecordRuleTimeline.__init__(plan, request, state, budget, step_ns, driver, obser
 
 原构造错误附record_rule_cleanup_owner。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:37`](../../../src/chronaxis/execution/record_rule_timeline.py#L37)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:37`](../../../src/chronaxis/execution/record_rule_timeline.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-column_capable"></a>
 ### `RecordRuleTimeline.column_capable`
@@ -141,7 +141,7 @@ bool。须同时满足：用的是普通检测器（持续条件、上升沿、�
 
 无。事件能否晚于逐点交付由会话按其他消费者判断，不在这里。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:119`](../../../src/chronaxis/execution/record_rule_timeline.py#L119)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:119`](../../../src/chronaxis/execution/record_rule_timeline.py#L119)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-quiet_capable"></a>
 ### `RecordRuleTimeline.quiet_capable`
@@ -169,7 +169,7 @@ bool。须同时满足：参考或NumPy后端；按实际时间推进（不按�
 
 无。依据：一个时间组的条件点若各项都与上一个相同、当前点与右侧取值也相同，而且它的时刻还没到检测器正在等的截止，那么把它交给检测器只会改“上一个点的时间”——持续条件、边沿、起始规则、防抖与迟滞、开始结束这几种检测器都是在条件变化或到达截止时才改变状态、产生事件；报警时长按“上一个状态乘以经过的时间”累计，中间少一个相同状态的点，总和不变；交给序列的也只是一个没有事件、条件不变的点。按固定间隔或DBC周期推进的规则每个驱动点都要记一步，window_delta每个点都要进窗口，所以不在此列。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:134`](../../../src/chronaxis/execution/record_rule_timeline.py#L134)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:134`](../../../src/chronaxis/execution/record_rule_timeline.py#L134)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-quiet_deadline"></a>
 ### `RecordRuleTimeline.quiet_deadline`
@@ -195,7 +195,7 @@ RecordRuleTimeline.quiet_deadline()
 
 检测器已关闭或失败时的原错误。调用方据此保证：略过的时间组都早于截止（截止时刻要补一个条件点，由下一次before_group照常处理），并且不越过范围终点（越过终点的第一组要由before_group照常收尾）。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:148`](../../../src/chronaxis/execution/record_rule_timeline.py#L148)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:148`](../../../src/chronaxis/execution/record_rule_timeline.py#L148)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-column_carry"></a>
 ### `RecordRuleTimeline.column_carry`
@@ -221,7 +221,7 @@ RecordRuleTimeline.column_carry()
 
 检测器已关闭或失败。两种检测器都用candidate_start表示“当前在TRUE区间内”；上一个连续状态NumPy检测器存状态码，参考检测器存Truth。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:162`](../../../src/chronaxis/execution/record_rule_timeline.py#L162)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:162`](../../../src/chronaxis/execution/record_rule_timeline.py#L162)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-seal_columns"></a>
 ### `RecordRuleTimeline.seal_columns`
@@ -246,7 +246,7 @@ None。
 
 终点不在尚未交付的范围内时的原错误。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:174`](../../../src/chronaxis/execution/record_rule_timeline.py#L174)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:174`](../../../src/chronaxis/execution/record_rule_timeline.py#L174)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-push_columns"></a>
 ### `RecordRuleTimeline.push_columns`
@@ -273,7 +273,7 @@ None。
 
 检测器或事件消费者原错；失败后只能关闭。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:188`](../../../src/chronaxis/execution/record_rule_timeline.py#L188)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:188`](../../../src/chronaxis/execution/record_rule_timeline.py#L188)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-deliver"></a>
 ### `RecordRuleTimeline.deliver`
@@ -298,7 +298,7 @@ None。
 
 消费者原错。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:236`](../../../src/chronaxis/execution/record_rule_timeline.py#L236)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:236`](../../../src/chronaxis/execution/record_rule_timeline.py#L236)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-finish_columns"></a>
 ### `RecordRuleTimeline.finish_columns`
@@ -324,7 +324,7 @@ None。
 
 检测器未见终点等原错；失败后只能关闭。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:245`](../../../src/chronaxis/execution/record_rule_timeline.py#L245)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:245`](../../../src/chronaxis/execution/record_rule_timeline.py#L245)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-extend_observation"></a>
 ### `RecordRuleTimeline.extend_observation`
@@ -349,7 +349,7 @@ None。
 
 回退。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:260`](../../../src/chronaxis/execution/record_rule_timeline.py#L260)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:260`](../../../src/chronaxis/execution/record_rule_timeline.py#L260)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-_open"></a>
 ### `RecordRuleTimeline._open`
@@ -375,7 +375,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:272`](../../../src/chronaxis/execution/record_rule_timeline.py#L272)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:272`](../../../src/chronaxis/execution/record_rule_timeline.py#L272)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-begin"></a>
 ### `RecordRuleTimeline.begin`
@@ -400,7 +400,7 @@ None。
 
 构造/范围错误附可清理owner。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:277`](../../../src/chronaxis/execution/record_rule_timeline.py#L277)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:277`](../../../src/chronaxis/execution/record_rule_timeline.py#L277)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-_snapshot"></a>
 ### `RecordRuleTimeline._snapshot`
@@ -427,7 +427,7 @@ None。
 
 求值原错。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:306`](../../../src/chronaxis/execution/record_rule_timeline.py#L306)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:306`](../../../src/chronaxis/execution/record_rule_timeline.py#L306)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-_commit"></a>
 ### `RecordRuleTimeline._commit`
@@ -455,7 +455,7 @@ None。
 
 成批模式只记账并入队；_must_flush判定需要时再整批推送。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:352`](../../../src/chronaxis/execution/record_rule_timeline.py#L352)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:352`](../../../src/chronaxis/execution/record_rule_timeline.py#L352)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-_must_flush"></a>
 ### `RecordRuleTimeline._must_flush`
@@ -483,7 +483,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:400`](../../../src/chronaxis/execution/record_rule_timeline.py#L400)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:400`](../../../src/chronaxis/execution/record_rule_timeline.py#L400)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-_flush_ticks"></a>
 ### `RecordRuleTimeline._flush_ticks`
@@ -511,7 +511,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:415`](../../../src/chronaxis/execution/record_rule_timeline.py#L415)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:415`](../../../src/chronaxis/execution/record_rule_timeline.py#L415)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-_note_ticks"></a>
 ### `RecordRuleTimeline._note_ticks`
@@ -538,7 +538,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:444`](../../../src/chronaxis/execution/record_rule_timeline.py#L444)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:444`](../../../src/chronaxis/execution/record_rule_timeline.py#L444)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-_drain_before"></a>
 ### `RecordRuleTimeline._drain_before`
@@ -563,7 +563,7 @@ None。
 
 原推进错。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:467`](../../../src/chronaxis/execution/record_rule_timeline.py#L467)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:467`](../../../src/chronaxis/execution/record_rule_timeline.py#L467)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-before_group"></a>
 ### `RecordRuleTimeline.before_group`
@@ -588,7 +588,7 @@ None。
 
 原错。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:481`](../../../src/chronaxis/execution/record_rule_timeline.py#L481)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:481`](../../../src/chronaxis/execution/record_rule_timeline.py#L481)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-after_group"></a>
 ### `RecordRuleTimeline.after_group`
@@ -613,7 +613,7 @@ None。
 
 原求值/事件错误，失败只能关闭。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:496`](../../../src/chronaxis/execution/record_rule_timeline.py#L496)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:496`](../../../src/chronaxis/execution/record_rule_timeline.py#L496)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-clock_group"></a>
 ### `RecordRuleTimeline.clock_group`
@@ -638,7 +638,7 @@ None。
 
 累计顺序/预算错误。不改变事件坐标，也不把请求域外样本算入报警；只借它们确定裁剪分母。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:517`](../../../src/chronaxis/execution/record_rule_timeline.py#L517)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:517`](../../../src/chronaxis/execution/record_rule_timeline.py#L517)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-finish"></a>
 ### `RecordRuleTimeline.finish`
@@ -663,7 +663,7 @@ None。
 
 原错，未完成不发布结果。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:526`](../../../src/chronaxis/execution/record_rule_timeline.py#L526)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:526`](../../../src/chronaxis/execution/record_rule_timeline.py#L526)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-outcome"></a>
 ### `RecordRuleTimeline.outcome`
@@ -691,7 +691,7 @@ RuleOutcome。
 
 有事件时始终保留计数；缺信号和UNKNOWN不被解释成条件为假。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:558`](../../../src/chronaxis/execution/record_rule_timeline.py#L558)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:558`](../../../src/chronaxis/execution/record_rule_timeline.py#L558)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-count_evidence"></a>
 ### `RecordRuleTimeline.count_evidence`
@@ -716,7 +716,7 @@ RecordRuleTimeline.count_evidence(domain)
 
 规则尚未结束或已关闭时沿outcome检查传播。没有声明分析范围时，以实际观测的首末时刻作为请求范围（FIX-RIGID-02/B1，用户批准）：观测到即覆盖请求；期间出现未知、有未观测信号或估计质量时仍不完整。原来此时恒判为不完整，汇总总量因此一律“总体不完整”。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:585`](../../../src/chronaxis/execution/record_rule_timeline.py#L585)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:585`](../../../src/chronaxis/execution/record_rule_timeline.py#L585)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-duration_result"></a>
 ### `RecordRuleTimeline.duration_result`
@@ -744,7 +744,7 @@ tuple或None。
 
 未完成错误。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:606`](../../../src/chronaxis/execution/record_rule_timeline.py#L606)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:606`](../../../src/chronaxis/execution/record_rule_timeline.py#L606)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-closed"></a>
 ### `RecordRuleTimeline.closed`
@@ -772,7 +772,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:615`](../../../src/chronaxis/execution/record_rule_timeline.py#L615)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:615`](../../../src/chronaxis/execution/record_rule_timeline.py#L615)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordRuleTimeline-close"></a>
 ### `RecordRuleTimeline.close`
@@ -798,4 +798,4 @@ None。
 
 原关闭错。
 
-源码：[`src/chronaxis/execution/record_rule_timeline.py:619`](../../../src/chronaxis/execution/record_rule_timeline.py#L619)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_rule_timeline.py:619`](../../../src/chronaxis/execution/record_rule_timeline.py#L619)（行号对应 Chronaxis 0.5.0 源码）。

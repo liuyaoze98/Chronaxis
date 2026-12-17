@@ -1,6 +1,6 @@
 # 支持范围与限制
 
-本手册对应 Chronaxis 0.4.0，分析配置必须使用整数 `config_version: 4`。本版支持单位自动换算、统计、滚动计算和变化率。按[安装说明](installation.md)安装（推荐从 PyPI 安装同版本）后运行示例；旧版用户请先阅读[升级说明](../Release/release-notes-0.4.0.md)。YAML 适合手写配置，JSON 适合程序交换。
+本手册对应 Chronaxis 0.5.0，分析配置必须使用整数 `config_version: 4`。本版支持单位自动换算、统计、滚动计算和变化率。按[安装说明](installation.md)安装（推荐从 PyPI 安装同版本）后运行示例；旧版用户请先阅读[升级说明](../Release/release-notes-0.5.0.md)。YAML 适合手写配置，JSON 适合程序交换。
 
 | 能力 | 当前支持范围 |
 |---|---|
@@ -11,7 +11,7 @@
 | 执行 | Python API与CLI，reference/numpy两种计算实现，独立批量任务、[同一会话多文件并行读取](continuous-files.md)，内存/暂存预算管理。 |
 | 输出 | CSV或JSONL摘要、运行清单、按需贡献/输入追溯、信号CSV与CAN报文导出。 |
 | 配置工具 | 模板生成、YAML/JSON转换、独立配置导出、单层公共定义、字段来源查询。 |
-| 环境 | Python `>=3.12,<3.14`；Windows，以及满足进程与文件系统能力要求的Linux。实际核验环境和未覆盖的平台组合见[安装说明](installation.md)。结果关闭后以统一时间后缀发布，不覆盖旧文件，完成清单最后发布；见[结果发布](results.md#result-publication)。 |
+| 环境 | Python `>=3.12,<3.16`（3.14、3.15只在Windows上测试）；Windows，以及满足进程与文件系统能力要求的Linux。实际核验环境和未覆盖的平台组合见[安装说明](installation.md)。结果关闭后以统一时间后缀发布，不覆盖旧文件，完成清单最后发布；见[结果发布](results.md#result-publication)。 |
 
 ## 需要自行确认的条件
 

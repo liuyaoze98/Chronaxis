@@ -57,16 +57,16 @@ class FastUnitFixTests(unittest.TestCase):
         error = errors[0]
         # 错误代码与位置沿用原判定，只是原因与提示更具体。
         self.assertEqual((error.code, error.path), ('unsupported_fast', '$.message_calculations[0]'))
-        self.assertIn('direction 未验证单位或换算（单位 unknown，输入单位 unknown）', error.message)
-        self.assertIn('DBC 没有给信号 Dir 单位', error.hint)
-        self.assertIn("unit: '1' 和 conversion: {input_unit: '1'}", error.hint)
+        self.assertIn('direction: unit or conversion not verified (unit unknown, input unit unknown)', error.message)
+        self.assertIn('the DBC gives signal Dir no unit', error.hint)
+        self.assertIn("unit: '1' and conversion: {input_unit: '1'}", error.hint)
 
     def test_target_unit_without_input_unit_points_to_conversion(self):
         """只写unit='1'时报换算原因与输入单位写法；分桶引用只记阻断，不再报“未知信号别名”。"""
         self.raw['signals'][1]['unit'] = '1'
         errors, blocked = self.errors()
         self.assertEqual([(e.path, e.message) for e in errors],
-                         [('$.signals[1].conversion', 'DBC 没有给信号 Dir 单位，不能自动推导到 1')])
+                         [('$.signals[1].conversion', 'the DBC gives signal Dir no unit, so it cannot be converted to 1')])
         self.assertIn("conversion: {input_unit: '1'}", errors[0].hint)
         self.assertFalse(any('未知信号别名' in e.message for e in errors))
         # 依赖阻断仍保留下游位置，说明它因上游无效而未检查。
@@ -85,14 +85,14 @@ class FastUnitFixTests(unittest.TestCase):
         self.raw['signals'][0].update(unit='W', conversion={'input_unit': 'kW'})
         self.raw['signals'][1].update(unit='1', conversion={'input_unit': '1'})
         errors, _ = self.errors()
-        self.assertEqual(errors[0].message, 'power 的 DBC 单位 W 与声明的输入单位 kW 不符')
-        self.assertIn('conversion.input_unit 由 DBC 提供，或把它改为 W', errors[0].hint)
+        self.assertEqual(errors[0].message, 'power: the DBC unit W differs from the declared input unit kW')
+        self.assertIn('in signals to use the DBC unit, or change it to W', errors[0].hint)
 
     def test_unknown_labels_message_lists_both_units(self):
         """两个未登记单位之间仍拒绝自动推导，原因中列出两端单位。"""
         with self.assertRaises(ValueError) as raised:
             affine_conversion('foo', 'bar')
-        self.assertEqual(str(raised.exception), '未知单位之间不能自动推导转换（foo → bar），请填写完整scale/offset')
+        self.assertEqual(str(raised.exception), 'A conversion between unknown units cannot be worked out (foo → bar); give the full scale/offset')
 
 
 if __name__ == '__main__':

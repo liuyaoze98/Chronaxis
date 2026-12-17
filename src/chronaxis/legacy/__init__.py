@@ -43,4 +43,4 @@ def __getattr__(name):
         from .message_store import StoredDecodedMessage, DecodedMessageStore, MAX_DECODED_MESSAGE_ROW_BYTES
         return {'StoredDecodedMessage': StoredDecodedMessage, 'DecodedMessageStore': DecodedMessageStore,
                 'MAX_DECODED_MESSAGE_ROW_BYTES': MAX_DECODED_MESSAGE_ROW_BYTES}[name]
-    raise AttributeError(f'chronaxis.legacy没有公开属性{name!r}')
+    raise AttributeError(f'chronaxis.legacy has no public attribute {name!r}')

@@ -24,7 +24,7 @@ class RecordFrameExportTests(unittest.TestCase):
     def export_option(self,raw,scope='session'):
         """请求独立原帧文件。参数: 配置/范围。返回: None。异常: 无。"""
         source=raw['sources'][0]
-        raw['outputs']['can_frames']=dict(source=source['name'],format='asc',scope=scope)
+        raw['outputs']['can_frames']=dict(source=source['name'],format='asc',scope=scope,split=False, name='frames')
         if source['source_type']=='can_blf':
             # BLF文件头是记录时钟；导出写回原时刻，这里明确移回1970-01-01零点用于三格式比较。
             raw['outputs']['can_frames']['output_offset']='-1700000000s'
@@ -153,7 +153,7 @@ class RecordFrameExportTests(unittest.TestCase):
                 self.assertTrue(all(r.frame.data[1:]==bytes.fromhex('aabbccddeeff01') for r in rows))
             finally:owner.close()
             self.assertEqual(budget.ram_bytes,0)
-        with self.assertRaisesRegex(ValueError,'未知报文'):
+        with self.assertRaisesRegex(ValueError,'unknown message'):
             FrameGridSpec(None,0,1000000000,'nearest',100000000)
 
     def test_dbc_missing_cycle_fails_before_reading_and_releases(self):
@@ -170,7 +170,7 @@ class RecordFrameExportTests(unittest.TestCase):
         def capture(owner,*args,**kwargs):
             budgets.append(args[2]);return original(owner,*args,**kwargs)
         with patch.object(FrameDBCContext,'__init__',capture), patch.object(BudgetedTextCANSourceAdapter,'iter_batches',side_effect=AssertionError('首帧前不可打开reader')):
-            with self.assertRaisesRegex(AnalysisError,'周期'):
+            with self.assertRaisesRegex(AnalysisError,'period'):
                 AnalysisRunner().run(self.plan('can_asc',path,'actual',edit),self.root/uuid4().hex)
         self.assertTrue(budgets);self.assertTrue(all(b.ram_bytes==0 for b in budgets))
 
@@ -191,7 +191,7 @@ class RecordFrameExportTests(unittest.TestCase):
                 raw['rules']=[dict(name='edge',rule_type='rising_edge',condition='current >= 12')]
                 raw['windows']=[dict(name=f'w{i}',rule='edge',anchor='point',pre='0.1s',post='0.1s') for i in range(count)]
                 raw['outputs']['can_frames']={'source':raw['sources'][0]['name'],'format':'blf',
-                    'scope':'segments','source_time_reference':'epoch'}
+                    'scope':'segments','source_time_reference':'epoch','split':False, 'name': 'frames'}
                 configs.append(current_fixture(deepcopy(raw)))
             plan=self.plan('can_blf',path,'actual',edit)
             Draft202012Validator(schema).validate(configs[0])

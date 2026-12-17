@@ -84,7 +84,7 @@ class _BatchRegistry:
         """
         # 每批只有一个登记归属，不把重复安装解释为创建第二份预算所有权。
         if result._registry is not None:
-            raise ValueError('时序事件批已登记')
+            raise ValueError('The timing event batch is already registered')
         # 先保留旧首端与归属，外层异常处理能识别并撤销任一部分安装步骤。
         result._previous, result._next, result._registry = None, self._first, self
         if self._first is not None:
@@ -142,7 +142,7 @@ class TemporalEventBatch:
         """读取只读最终事件。参数: 无。返回: Event tuple。异常: ResultClosedError。"""
         # 关闭后的事件已不由本批预算持有，拒绝继续借用其私有引用。
         if self._closed:
-            raise ResultClosedError('时序事件批已关闭')
+            raise ResultClosedError('The timing event batch is closed')
         # 返回冻结tuple，后续core推进或其它批关闭不会改写本批事件。
         return self._events
 
@@ -201,14 +201,14 @@ class BudgetedTemporalDetector:
         # 固定申请之前只接受既有冻结协议，拒绝用任意对象驱动元数据遍历。
         if (not isinstance(budget, ResourceBudget) or not isinstance(rule, TemporalRule)
                 or type(source_refs) is not tuple or any(not isinstance(ref, SourceRef) for ref in source_refs)):
-            raise TypeError('预算时序检测需要ResourceBudget/TemporalRule及SourceRef tuple')
+            raise TypeError('Budgeted timing detection needs a ResourceBudget, a TemporalRule and a SourceRef tuple')
         # 后端选择显式且稳定；无静默回退或模型外数值实现。
         if type(backend) is not str or backend not in ('reference', 'numpy'):
-            raise ValueError('时序后端必须为reference或numpy')
+            raise ValueError('The timing backend must be reference or numpy')
         if stability is not None and not isinstance(stability, StabilitySpec):
-            raise TypeError('防抖参数需要StabilitySpec')
+            raise TypeError('Debounce settings must be a StabilitySpec')
         if start_end is not None and (not isinstance(start_end, StartEndSpec) or stability is not None):
-            raise TypeError('开始结束参数需要独立StartEndSpec，不能混用迟滞')
+            raise TypeError('Start/end settings need their own StartEndSpec and cannot mix with hysteresis')
         # 估算只遍历调用方已提供的冻结模型，不建立事件集合、数组或core状态。
         metadata = _metadata_bytes((rule, source_refs))
         fixed = 32768 + 16 * _metadata_bytes((rule, start_ns, end_ns, source_refs, backend))
@@ -243,14 +243,14 @@ class BudgetedTemporalDetector:
             if self._fixed_cost == 0 and budget.ram_bytes == before + fixed:
                 self._fixed_cost = fixed
             # 部分构造通过同一关闭边界抵销；清理失败不能替换原错或丢失未交付owner。
-            _cleanup_owner(self, exc, 'temporal_detector_cleanup_owner', '预算时序检测器构造')
+            _cleanup_owner(self, exc, 'temporal_detector_cleanup_owner', 'budgeted timing detector setup')
             raise
 
     def _ensure_open(self):
         """拒绝关闭后访问。参数: 无。返回: None。异常: ResultClosedError。"""
         # 资源已归还后不能继续使用私有规则或检测状态。
         if self._closed:
-            raise ResultClosedError('预算时序检测器已关闭')
+            raise ResultClosedError('The budgeted timing detector is closed')
 
     def _ensure_active(self):
         """拒绝关闭或失败后继续推进/读取deadline，不尝试恢复部分core状态。
@@ -260,9 +260,9 @@ class BudgetedTemporalDetector:
         # 先处理资源生命周期，再区分不可重试的部分推进失败。
         self._ensure_open()
         if self._failed:
-            raise AnalysisError('预算时序检测器已失败，禁止重试当前状态')
+            raise AnalysisError('The budgeted timing detector failed; its state is not retried')
         if self._failed_workspace_cost:
-            raise AnalysisError('上次工作区尚未释放，请先关闭预算时序检测器')
+            raise AnalysisError('The last work area is not released; close the budgeted timing detector first')
 
     @property
     def rule(self):
@@ -322,7 +322,7 @@ class BudgetedTemporalDetector:
         self._ensure_active()
         end = require_int64_ns(end_ns, 'observed_end')
         if self._detector.ended or self._detector.finished or end < self._end:
-            raise ValueError('在线观测上界只能在封闭前递增')
+            raise ValueError('The live data upper bound can only increase before sealing')
         self._detector.end_ns = self._end = end
         if isinstance(self._detector, StabilityDetector):
             self._detector._core.end_ns = end
@@ -339,7 +339,7 @@ class BudgetedTemporalDetector:
         detector = self._detector
         if (detector.ended or detector.finished or not self._start <= end <= self._end
                 or detector.last_time is not None and end <= detector.last_time):
-            raise ValueError('观测终点必须在尚未交付的请求范围内')
+            raise ValueError('The data end must be inside the request range not yet delivered')
         detector.end_ns = end
         if isinstance(detector,StabilityDetector):
             detector._core.end_ns = end
@@ -418,7 +418,7 @@ class BudgetedTemporalDetector:
         try:
             self._release_failed_workspace()
         except BaseException as cleanup:
-            original.add_note('时序检测工作区释放失败: ' + type(cleanup).__name__)
+            original.add_note('Releasing the timing detection work area failed: ' + type(cleanup).__name__)
             original.temporal_detector_cleanup_owner = self
 
     def push(self, ticks: tuple[ConditionTick, ...], exit_ticks=None, *, advances=None) -> TemporalEventBatch:
@@ -433,12 +433,12 @@ class BudgetedTemporalDetector:
         # 输入协议检查在core前完成，错误输入不消耗任何检测状态。
         self._ensure_active()
         if type(ticks) is not tuple or any(not isinstance(tick, ConditionTick) for tick in ticks):
-            raise TypeError('预算时序push需要完整ConditionTick tuple')
+            raise TypeError('Budgeted timing push needs a complete ConditionTick tuple')
         if isinstance(self._detector, StartEndDetector) and exit_ticks is None:
-            raise TypeError('start_end必须提供结束条件')
+            raise TypeError('start_end needs an end condition')
         if exit_ticks is not None and (not isinstance(self._detector, (StabilityDetector, StartEndDetector))
                 or type(exit_ticks) is not tuple or any(not isinstance(tick, ConditionTick) for tick in exit_ticks)):
-            raise TypeError('独立结束/退出仅供start_end或迟滞，且需完整ConditionTick tuple')
+            raise TypeError('A separate end or exit is only for start_end or hysteresis and needs a complete ConditionTick tuple')
         cost = self._workspace_cost(ticks, len(ticks))
         from ..core.temporal_clock import require_clock_advances
         require_clock_advances(ticks, advances, self._detector.record_clock, self._detector.last_time)
@@ -462,7 +462,7 @@ class BudgetedTemporalDetector:
             events = self._detector.drain_events()
             # 单规则每tick最多闭合一个活动或生成一个点事件，超过即拒绝未计账输出。
             if len(events) > len(ticks):
-                raise AnalysisError('时序检测输出超过预先申请的每tick一个事件上界')
+                raise AnalysisError('Timing detection gave more than the reserved one event per tick')
             # 取得local后再安装，add中途失败也能精准撤销当前批的链接。
             result = self._register(cost, events)
             self._results.add(result)
@@ -494,7 +494,7 @@ class BudgetedTemporalDetector:
         if (type(columns) is not TickColumns
                 or type(self._detector) not in (NumpyTemporalDetector, ReferenceTemporalDetector)
                 or self._detector.record_clock or type(maximum_events) is not int or maximum_events < 0):
-            raise TypeError('按列push需要TickColumns、事件数上界和按实际时间推进的普通检测器')
+            raise TypeError('Column push needs TickColumns, an event count limit and a normal detector that follows actual time')
         # 每个点各列合计不到32字节，按64字节计入临时掩码与索引；事件部分沿用逐点入口的单价。
         cost = 32768 + 64 * len(columns) + maximum_events * (16384 + 32 * self._event_metadata_cost)
         pointwise = type(self._detector) is ReferenceTemporalDetector
@@ -517,7 +517,7 @@ class BudgetedTemporalDetector:
                 self._detector.push_columns(columns)
             events = self._detector.drain_events()
             if len(events) > maximum_events:
-                raise AnalysisError('时序检测输出超过调用方给出的事件数上界')
+                raise AnalysisError('Timing detection gave more events than the caller\'s limit')
             result = self._register(cost, events)
             self._results.add(result)
             return result
@@ -553,7 +553,7 @@ class BudgetedTemporalDetector:
             events = self._detector.drain_events()
             # 每次push已经交付全部当前输出，finish不得重发事件或另造终点活动。
             if events:
-                raise AnalysisError('预算检测器finish出现未在push中增量交付的事件')
+                raise AnalysisError('The budgeted detector finish gave events that push did not deliver')
             # 在外层可清理引用内完成安装后，才交付终点剩余批。
             result = self._register(cost, events)
             self._results.add(result)

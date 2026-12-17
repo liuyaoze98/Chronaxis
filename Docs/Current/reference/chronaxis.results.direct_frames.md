@@ -44,7 +44,7 @@ class DirectExportUnsupported(Exception)
 继承关系：Exception。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/results/direct_frames.py:26`](../../../src/chronaxis/results/direct_frames.py#L26)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:26`](../../../src/chronaxis/results/direct_frames.py#L26)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameColumns"></a>
 ## `FrameColumns`
@@ -68,7 +68,7 @@ FrameColumns(channel, identifier, flags, dlc, data, special=None)
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('channel', 'identifier', 'flags', 'dlc', 'data', 'special')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 |`_ARRAYS`|tuple[str, ...]|类成员，不作为构造参数填写|('channel', 'identifier', 'flags', 'dlc', 'data')|五个按帧排列的数组列的属性名；首尾相接几批列时按这个次序逐列处理，special另行处理。|
 
-源码：[`src/chronaxis/results/direct_frames.py:30`](../../../src/chronaxis/results/direct_frames.py#L30)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:30`](../../../src/chronaxis/results/direct_frames.py#L30)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameColumns-__init__"></a>
 ### `FrameColumns.__init__`
@@ -98,7 +98,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frames.py:43`](../../../src/chronaxis/results/direct_frames.py#L43)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:43`](../../../src/chronaxis/results/direct_frames.py#L43)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameColumns-empty"></a>
 ### `FrameColumns.empty`
@@ -125,7 +125,7 @@ FrameColumns。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frames.py:49`](../../../src/chronaxis/results/direct_frames.py#L49)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:49`](../../../src/chronaxis/results/direct_frames.py#L49)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameColumns-take"></a>
 ### `FrameColumns.take`
@@ -150,7 +150,7 @@ FrameColumns.take(selection)
 
 无。
 
-源码：[`src/chronaxis/results/direct_frames.py:54`](../../../src/chronaxis/results/direct_frames.py#L54)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:54`](../../../src/chronaxis/results/direct_frames.py#L54)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameColumns-concatenate"></a>
 ### `FrameColumns.concatenate`
@@ -177,7 +177,7 @@ FrameColumns。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frames.py:61`](../../../src/chronaxis/results/direct_frames.py#L61)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:61`](../../../src/chronaxis/results/direct_frames.py#L61)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameBatch"></a>
 ## `FrameBatch`
@@ -200,7 +200,7 @@ FrameBatch(stamp_ns: np.ndarray, kind: np.ndarray, *, buffer: 'np.ndarray | None
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('stamp_ns', 'kind', 'buffer', 'start', 'length', 'field', 'columns', 'origin', 'line')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_frames.py:73`](../../../src/chronaxis/results/direct_frames.py#L73)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:73`](../../../src/chronaxis/results/direct_frames.py#L73)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameBatch-__init__"></a>
 ### `FrameBatch.__init__`
@@ -233,7 +233,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frames.py:85`](../../../src/chronaxis/results/direct_frames.py#L85)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:85`](../../../src/chronaxis/results/direct_frames.py#L85)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameBatch-__len__"></a>
 ### `FrameBatch.__len__`
@@ -259,7 +259,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frames.py:97`](../../../src/chronaxis/results/direct_frames.py#L97)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:97`](../../../src/chronaxis/results/direct_frames.py#L97)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-FrameBatch-take"></a>
 ### `FrameBatch.take`
@@ -286,7 +286,7 @@ FrameBatch.take(selection: 'slice | np.ndarray') -> 'FrameBatch'
 
 返回类型：[FrameBatch](chronaxis.results.direct_frames.md#api-FrameBatch)。
 
-源码：[`src/chronaxis/results/direct_frames.py:101`](../../../src/chronaxis/results/direct_frames.py#L101)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:101`](../../../src/chronaxis/results/direct_frames.py#L101)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-float_seconds_ns"></a>
 ## `float_seconds_ns`
@@ -311,7 +311,7 @@ float_seconds_ns(seconds)
 
 DirectExportUnsupported为出现范围以外的值。算法: 浮点数写成m×2^e（m为53位整数），秒×10^9 = m×5^9÷2^s，其中s=44−（浮点指数）。把m拆成高低两段分别乘，64位整数里不会溢出；余数与一半比较决定进位，恰好一半时向偶数靠。小于2秒的值s过大，逐个用Python整数计算，数量很少。
 
-源码：[`src/chronaxis/results/direct_frames.py:111`](../../../src/chronaxis/results/direct_frames.py#L111)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:111`](../../../src/chronaxis/results/direct_frames.py#L111)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-decimal_digits"></a>
 ## `decimal_digits`
@@ -336,7 +336,7 @@ int64数组，0算1位。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frames.py:150`](../../../src/chronaxis/results/direct_frames.py#L150)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:150`](../../../src/chronaxis/results/direct_frames.py#L150)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-gather_rows"></a>
 ## `gather_rows`
@@ -363,7 +363,7 @@ gather_rows(buffer, start, length)
 
 无。做法: 相邻两行在buffer里首尾相接时合成一段；段数少时逐段复制，段数多（帧来自两个文件、交替出现）时一次算出全部字节的下标再取，避免逐段循环。
 
-源码：[`src/chronaxis/results/direct_frames.py:155`](../../../src/chronaxis/results/direct_frames.py#L155)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:155`](../../../src/chronaxis/results/direct_frames.py#L155)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-write_asc_times"></a>
 ## `write_asc_times`
@@ -391,7 +391,7 @@ None。
 
 无；宽度不够属于调用方错误，调用方须先用asc_time_width核对并加宽。时间文字与原有写出规则相同：能精确到微秒时写6位小数，否则写9位。
 
-源码：[`src/chronaxis/results/direct_frames.py:184`](../../../src/chronaxis/results/direct_frames.py#L184)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:184`](../../../src/chronaxis/results/direct_frames.py#L184)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-asc_time_width"></a>
 ## `asc_time_width`
@@ -416,4 +416,4 @@ int64数组。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frames.py:218`](../../../src/chronaxis/results/direct_frames.py#L218)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/direct_frames.py:218`](../../../src/chronaxis/results/direct_frames.py#L218)（行号对应 Chronaxis 0.5.0 源码）。

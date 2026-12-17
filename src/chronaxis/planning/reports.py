@@ -137,31 +137,31 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
     # 当前只执行配置4；auto须在运行前选定已接入后端，不以raw_config覆盖typed替换。
     errors = []
     if type(plan.config_version) is not int or plan.config_version != 4:
-        errors.append('当前执行只支持config_version=4')
+        errors.append('only config_version=4 can run')
     try:
         require_interval_declarations(plan)
         require_export_options(plan)
         from .record_execution import record_execution_errors
         errors.extend(record_execution_errors(plan))
     except (TypeError, ValueError, KeyError, StopIteration) as error:
-        errors.append('间隔/诊断声明无效：' + str(error))
+        errors.append('invalid interval or diagnostics setting: ' + str(error))
     if plan.execution.backend not in _BACKENDS:
-        errors.append(f'未支持的执行backend：{plan.execution.backend}')
+        errors.append(f'unsupported backend: {plan.execution.backend}')
     # 类型与kind须同时对应实际reader路径，legacy/profile不会借memory配置冒充支持。
     source_types = {'memory': SourceSpec, 'signal_csv': SignalCSVSpec, 'can_blf': LegacyCANSpec,
                     'can_asc':CANTextSpec,'asc_or_blf':CANTextSpec,'raw_can_csv':CANTextSpec}
     if len({source.name for source in plan.sources}) != len(plan.sources):
-        errors.append('来源名称不能重复')
+        errors.append('source names must be unique')
     for source in plan.sources:
         expected = source_types.get(source.source_type)
         if expected is None or not isinstance(source.config, expected):
-            errors.append(f'{source.name}：未支持或不匹配的来源kind：{source.source_type}')
+            errors.append(f'{source.name}: unsupported or mismatched source kind: {source.source_type}')
         elif source.source_type == 'can_blf':
             # typed替换也不能跳过本profile的时间/名称能力限制；不重新读取或解析DBC。
             if not _can_source_available(source):
-                errors.append(f'{source.name}：CAN只支持固定单BLF profile与原秒时间，时区只在absolute时声明')
+                errors.append(f'{source.name}: CAN only supports the fixed single-BLF profile with original seconds; a time zone is only set with absolute')
         elif source.source_type in ('can_asc','asc_or_blf','raw_can_csv') and (source.config.source_type!=source.source_type or source.config.name!=source.name):
-            errors.append(f'{source.name}：文本CAN种类或名称与实际声明不符')
+            errors.append(f'{source.name}: text CAN kind or name does not match the declaration')
     source_map = {source.name: source for source in plan.sources}
     for signal in plan.signals:
         source = source_map.get(signal.definition.source)
@@ -169,18 +169,18 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
             try:
                 field = can_field_from_key(signal.definition.field)
                 if field.channel != source.config.channel:
-                    errors.append(f'{signal.definition.name}：CAN字段通道与来源不符')
+                    errors.append(f'{signal.definition.name}: CAN field channel does not match the source')
             except (TypeError, ValueError):
-                errors.append(f'{signal.definition.name}：CAN字段不是规范六字段定位')
+                errors.append(f'{signal.definition.name}: CAN field is not a standard six-part location')
     # 仅建立当前有限节点引用表，既不重编译表达式，也不访问来源内容。
     rules = {rule.rule_id: rule for rule in plan.rules}
     windows = {window.window_id: window for window in plan.windows}
     # 未支持状态机不能借已经构建的condition冒充可运行规则。
     for rule in plan.rules:
         if rule.rule_type not in _RULES:
-            errors.append(f'{rule.rule_id}：未支持的规则kind：{rule.rule_type}')
+            errors.append(f'{rule.rule_id}: unsupported rule kind: {rule.rule_type}')
     if type(plan.sequences) is not tuple:
-        errors.append('sequences需要冻结tuple')
+        errors.append('sequences must be a frozen tuple')
     else:
         sequence_ids = set(rules) | set(windows) | {item.calculation_id for item in plan.calculations}
         sequence_ids.update(item.calculation_id for item in plan.message_calculations)
@@ -188,19 +188,19 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
             try:
                 sequence_dependencies(sequence, plan.rules, plan.bindings)
                 if sequence.sequence_id in sequence_ids:
-                    raise ValueError('计划ID重复：' + sequence.sequence_id)
+                    raise ValueError('duplicate plan ID: ' + sequence.sequence_id)
                 sequence_ids.add(sequence.sequence_id)
             except (TypeError, ValueError) as error:
-                errors.append('sequences：' + str(error))
+                errors.append('sequences: ' + str(error))
     # 窗口路径和explain沿同一能力判断，缺父引用明确报告而不触发字典索引异常。
     for window in plan.windows:
         if not _window_available(window, rules):
-            errors.append(f'{window.window_id}：未支持的窗口merge/anchor或规则引用')
+            errors.append(f'{window.window_id}: unsupported window merge/anchor or rule reference')
     # 数值与选择仅有明确九种口径，积分固定使用左侧保持；不接受legacy_sum或新插值。
     for calculation in plan.calculations:
         if (calculation.operation not in _CALCULATIONS + (COUNT_OPERATIONS + MOMENTS + SAMPLE_QUANTILES)
                 and (plan.extensions is None or calculation.operation not in plan.extensions.reductions)):
-            errors.append(f'{calculation.calculation_id}：未支持的指标operation：{calculation.operation}')
+            errors.append(f'{calculation.calculation_id}: unsupported calculation operation: {calculation.operation}')
         if calculation.operation in OBJECT_COUNTS:
             # typed计划同样须引用存在且对象类型相符的规则或窗口。
             target = calculation.count_target
@@ -208,19 +208,19 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
             if (calculation.scope != 'session' or calculation.signal is not None or calculation.condition is not None
                     or calculation.unit != '1' or (target not in windows if calculation.operation == 'segment_count'
                     else rule is None or (rule.temporal_rule_type == 'condition_duration') != (calculation.operation == 'activity_count'))):
-                errors.append(f'{calculation.calculation_id}：对象计数来源或范围不合法')
+                errors.append(f'{calculation.calculation_id}: invalid entity count source or scope')
         if calculation.method != ('zoh' if calculation.operation == 'integral' else None):
-            errors.append(f'{calculation.calculation_id}：未支持的指标method：{calculation.method}')
+            errors.append(f'{calculation.calculation_id}: unsupported calculation method: {calculation.method}')
         # 未知范围不进入explain的字典索引，不能让unsupported报告变成KeyError。
         if calculation.scope != 'session':
             scope, separator, target = calculation.scope.partition(':') if type(calculation.scope) is str else ('', '', '')
             known_event = scope == 'event' and target in rules
             known_segment = scope == 'segment' and target in windows
             if not separator or not (known_event or known_segment):
-                errors.append(f'{calculation.calculation_id}：未支持的指标scope：{calculation.scope}')
+                errors.append(f'{calculation.calculation_id}: unsupported calculation scope: {calculation.scope}')
     # 新消息域独立于普通指标；typed替换仍核实际来源、完整定位和原声明身份。
     if type(plan.message_calculations) is not tuple:
-        errors.append('message_calculations需要冻结tuple')
+        errors.append('message_calculations must be a frozen tuple')
     elif plan.message_calculations:
         ids = {item.rule_id for item in plan.rules} | {item.window_id for item in plan.windows}
         ids.update(item.calculation_id for item in plan.calculations)
@@ -229,20 +229,20 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
                 require_message_calculation(calculation, plan.sources, plan.bindings)
             except (TypeError, ValueError) as error:
                 name = calculation.calculation_id if type(calculation) is MessageCalculationPlan else 'message_calculations'
-                errors.append(f'{name}：未支持的逐消息指标：{error}')
+                errors.append(f'{name}: unsupported per-message calculation: {error}')
                 continue
             if calculation.calculation_id in ids:
-                errors.append(f'{calculation.calculation_id}：计划ID重复')
+                errors.append(f'{calculation.calculation_id}: duplicate plan ID')
             ids.add(calculation.calculation_id)
             # 按实际帧间隔累计只在fast实现（FIX-RIGID-02/D1）；普通分析按实际时间积分有calculations的integral。
             if calculation.interval_parameter is not None:
-                errors.append(f'{calculation.calculation_id}：参数{calculation.interval_parameter}写actual只用于fast（python -m chronaxis fast run）；'
-                              '普通分析按实际时间积分请改用calculations中operation: integral')
+                errors.append(f'{calculation.calculation_id}: parameter {calculation.interval_parameter} set to actual only works with fast (python -m chronaxis fast run); '
+                              'for a normal analysis that integrates over actual time, use operation: integral in calculations')
     # 新结果表/清单与原始BLF请求分别检查，不让typed错误靠原raw_config冒充合法。
     if plan.outputs.tables not in ('readable_csv', 'csv', 'jsonl') or plan.outputs.manifest != 'json':
-        errors.append('未支持的结果表或manifest格式')
+        errors.append('unsupported result table or manifest format')
     if type(plan.outputs.contributions) is not str or plan.outputs.contributions not in ('none', 'full'):
-        errors.append('outputs.contributions需要none或full')
+        errors.append('outputs.contributions must be none or full')
     # typed替换不能借旧raw_config绕过requested门禁；这里只收集静态错误，不打开来源。
     try:
         require_can_decode_scope(plan)
@@ -302,23 +302,23 @@ def dbc_invalid_messages(plan):
         definition = item.definition
         status = definition.dbc_invalid_status
         if status == 'found':
-            messages.append(f'{definition.name}：按DBC取值表自动排除{definition.dbc_invalid_note}；'
-                            '不需要时在该信号写 dbc_invalid: ignore。')
+            messages.append(f'{definition.name}: excluded automatically by the DBC value table: {definition.dbc_invalid_note}; '
+                            'if not wanted, write dbc_invalid: ignore for this signal.')
         elif status == 'none' and not definition.invalid_values and definition.valid_range is None:
             unmarked.append(definition.name)
         elif status == 'float':
             floats.append(definition.name)
         elif status == 'unavailable':
-            unavailable.append(f'{definition.name}（{definition.dbc_invalid_note}）')
+            unavailable.append(f'{definition.name} ({definition.dbc_invalid_note})')
     if unmarked:
-        messages.append('这些信号的DBC取值表没有标出无效码，程序不做无效判定：' + ', '.join(unmarked)
-                        + '；如果数据规范另有无效码，写 invalid_raw_codes 或 valid_range。')
+        messages.append('The DBC value tables of these signals mark no invalid codes, so no value is treated as invalid: ' + ', '.join(unmarked)
+                        + '. If the data specification has other invalid codes, write invalid_raw_codes or valid_range.')
     if unavailable:
-        messages.append('这些信号未能读取DBC取值表，没有做无效码判定：' + '、'.join(unavailable)
-                        + '；运行时同样需要这份DBC和信号定义。')
+        messages.append('The DBC value tables of these signals could not be read, so invalid codes were not checked: ' + ', '.join(unavailable)
+                        + '. The run needs this DBC and these signal definitions too.')
     if floats:
-        messages.append('这些信号在DBC中是IEEE浮点数，不按取值表判定无效码：' + ', '.join(floats)
-                        + '；需要时在 invalid_values 写解码后的值或写 valid_range。')
+        messages.append('These signals are IEEE floats in the DBC, so value tables are not used for invalid codes: ' + ', '.join(floats)
+                        + '. If needed, write decoded values in invalid_values, or write valid_range.')
     return messages
 
 
@@ -364,7 +364,7 @@ def state_text_messages(plan):
                                         and isinstance(literal, ast.Constant) and type(literal.value) is str):
                                     note = numeric_text_notice(signals[target.id], literal.value)
                                     if note:
-                                        messages.append(f'{path}.{key}：{note}，写成{target.id} == {literal.value.strip()}。')
+                                        messages.append(f'{path}.{key}: {note}; write it as {target.id} == {literal.value.strip()}.')
     # 充电预设mode_value中的文字：mode角色的实际信号来自本次解析的预设绑定。
     for index, (spec, bindings) in enumerate(zip(plan.presets, plan.preset_bindings)):
         if spec.preset_type != 'charge_session':
@@ -376,7 +376,7 @@ def state_text_messages(plan):
             if mode is not None and type(text) is str:
                 note = numeric_text_notice(mode, text)
                 if note:
-                    messages.append(f'presets[{index}].parameters.mode_value：{note}，写成数字{text.strip()}。')
+                    messages.append(f'presets[{index}].parameters.mode_value: {note}; write it as the number {text.strip()}.')
     return messages
 
 
@@ -397,7 +397,7 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
     # 不把自由配置或类名占位当已校验计划。
     if not isinstance(plan, AnalysisPlan):
         # 用户应先调用严格构建入口。
-        raise TypeError('validate_analysis_plan需要AnalysisPlan')
+        raise TypeError('validate_analysis_plan needs an AnalysisPlan')
     # 限制逐来源保留，不以dataset.domain冒充观测范围。
     errors, warnings = _static_errors(plan) + _extension_backend_errors(plan), []
     # 仅实际会创建受管读取进程的来源检查当前Linux能力；普通串行不需该接口。
@@ -405,13 +405,13 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
     from ..process_capabilities import managed_worker_warnings
     if not errors:
         warnings.extend(managed_worker_warnings(
-            any(item['read_process_limit'] > 0 for item in source_execution_facts(plan)), '本分析计划'))
+            any(item['read_process_limit'] > 0 for item in source_execution_facts(plan)), 'this analysis plan'))
     # 明示待查周期，静态报告不能把None误解为无限保持或完成了DBC核实。
     pending_validity = tuple(item.definition.name for item in plan.signals
                              if item.definition.valid_for_ns is None)
     if pending_validity:
-        warnings.append('这些信号的valid_for将在运行时取DBC周期的3倍：'
-                        + ', '.join(pending_validity) + '；DBC缺少周期时须填写period或valid_for。')
+        warnings.append('valid_for of these signals will be 3 times the DBC period at run time: '
+                        + ', '.join(pending_validity) + '. If the DBC has no period, write period or valid_for.')
     # DBC取值表无效码的识别结果与未标出提醒，run输出同样给出（FIX-INVALID-01/E1）。
     warnings.extend(dbc_invalid_messages(plan))
     # 带引号的数字文字实际选中的状态码（FIX-STATE-01），run输出同样给出。
@@ -421,7 +421,7 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
         try:
             requirements = collect_input_requirements(plan)
         except (TypeError, ValueError) as error:
-            errors += ('输入需求无法确定：' + str(error),)
+            errors += ('cannot work out the input needs: ' + str(error),)
     # 状态来自当前实际接线，没有导入旧reader。
     capabilities = {'configuration_static': 'implemented', 'memory': 'implemented', 'signal_csv': 'implemented',
                     'can_blf': 'implemented', PROFILE_ID: 'implemented', 'can_asc': 'implemented','asc_or_blf':'implemented','raw_can_csv':'implemented',
@@ -432,21 +432,19 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
                     'window_segments': 'implemented', 'start_only': 'implemented'}
     if plan.sequences:
         capabilities['sequence_timeout'] = 'implemented' if not errors else 'unavailable'
-        warnings.append('sequence按点事件FIFO配对；延迟包含两端。只有完整响应观测才能判未响应；缺数据或提前EOF为indeterminate。')
+        warnings.append('sequence pairs instant events first in, first out; the delay limits include both ends. No response is reported only when the response data are complete; missing data or an early end of file gives indeterminate.')
     if any(rule.stability is not None for rule in plan.rules):
         capabilities['stability'] = 'implemented' if not errors else 'unavailable'
-        warnings.append('迟滞/防抖输出转换确认后的活动；中间区间保留前态，无前序证据为UNKNOWN，进出条件重叠时报错。连续文件/批次不重置；当前不能直接作为sequence输入。')
+        warnings.append('Hysteresis and debounce give activities after a change is confirmed; in between the previous state is kept, with no earlier data it is UNKNOWN, and overlapping enter and exit conditions are an error. State is not reset between files or batches; these rules cannot be used as sequence input yet.')
     if any(preset.preset_type == 'threshold_excursion' for preset in plan.presets):
         capabilities['threshold_excursion'] = 'implemented' if not errors else 'unavailable'
-        warnings.append('threshold_excursion：高阈值进入、低阈值退出，均含等号；逐段duration输出秒，'
-            'run.threshold_durations保存同次已知报警累计及未知时长；有未知时完整总数为null，'
-            '无观测为no_observation。自定义单位仅核显式同名无转换，保留unverified状态。')
+        warnings.append('threshold_excursion: enters at the high threshold and exits at the low threshold, both including equality; each event\'s duration is in seconds, and run.threshold_durations keeps the known alarm total and the unknown time of this run. With unknown time the full total is null, and with no data it is no_observation. A custom unit is only checked as the same name without conversion and stays unverified.')
     if any(rule.start_end is not None for rule in plan.rules):
         capabilities['start_end'] = 'implemented' if not errors else 'unavailable'
-        warnings.append('start_end从开始条件的新上升沿记录到结束条件或时限；首次启动可配置。timeout表示可判断结束条件下超时，缺数据保留interrupted/truncated；活动中不排队重复开始，文件/批次不重置。')
+        warnings.append('start_end records from a new rising edge of the start condition to the end condition or the time limit; the first start can be configured. timeout means the time ran out while the end condition could be checked; missing data stays interrupted/truncated. A new start during an activity is not queued, and files or batches do not reset it.')
     if any(rule.rule_type == 'window_delta' for rule in plan.rules):
         capabilities['window_delta'] = 'implemented' if not errors else 'unavailable'
-        warnings.append('window_delta按完整有限ZOH窗口判断；不足或缺口为UNKNOWN。输出为rising点事件，窗口参数保留在原计划；当前不能作为sequence输入。')
+        warnings.append('window_delta is judged over a complete finite window that holds each value until the next one; a short window or a gap gives UNKNOWN. It outputs rising instant events, the window settings stay in the plan, and it cannot be used as sequence input yet.')
     if plan.message_calculations:
         # 只在显式请求新模式时增加能力事实；旧空计划报告不因新模型出现而改变。
         available = type(plan.message_calculations) is tuple
@@ -459,49 +457,45 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
         capabilities.update(legacy_sum='partial',
             legacy_sum_current_message='implemented' if available else 'unavailable',
             legacy_sum_profile_compat='unavailable')
-        scope_text = '按原请求[start,end)逐条匹配' if plan.dataset.domain_explicit else '整文件逐条匹配，不施时间筛选'
-        warnings.append('legacy_sum：仅显式current_message-v1、session范围，' + scope_text + '；'
-            '本条缺值记无效并跳过，不沿用上一条值、不施普通TTL、不再乘真实dt')
-        warnings.append('legacy_sum：profile仅原解码路径；原legacy_evaluation_output=false不变，'
-            '旧ChrgInfo完整触发/缓存兼容未接线，静态通过不证明同次CAN捕获或结果已经验证')
-        warnings.append('legacy_sum：原始贡献不舍入，摘要仅最终round(raw_sum,6)；无求值/全skip为None，'
-            '不填连续时间覆盖率；history_ns只解释普通分析的保持需求')
+        scope_text = 'each frame is matched within the requested [start,end)' if plan.dataset.domain_explicit else 'each frame of the whole file is matched, without a time filter'
+        warnings.append('legacy_sum: only explicit current_message-v1 with session scope, ' + scope_text + '; a frame with a missing value is invalid and skipped, the previous value is not used, no normal TTL is applied, and it is not multiplied by the real dt')
+        warnings.append('legacy_sum: the profile only uses the original decode path; legacy_evaluation_output=false is kept, the old ChrgInfo trigger/cache compatibility is not wired, and passing the static check does not prove the CAN capture or the results')
+        warnings.append('legacy_sum: raw contributions are not rounded, and only the final summary uses round(raw_sum, 6); no evaluation or all skipped gives None, and no time coverage is filled in; history_ns only explains the hold needs of a normal analysis')
         if type(plan.message_calculations) is tuple and any(
                 type(item) is MessageCalculationPlan and item.disjunction is not None for item in plan.message_calculations):
             capabilities['legacy_sum_disjunction'] = 'implemented' if available else 'unavailable'
-            warnings.append('disjunction：按本条原解码字段正负路由原贡献，不取绝对值、不施额外scale/offset；'
-                '零和另一桶跳过，缺方向及非有限方向保原因；静态声明不证明实际桶结果')
+            warnings.append('disjunction: each raw contribution goes to a bucket by the sign of its decoded field, without absolute values or extra scale/offset; zero goes to neither bucket, and a missing or non-finite direction keeps its reason; the static setting does not prove the real bucket results')
     # CSV表头/实际范围尚未打开，memory空也无观测证明。
     for source in plan.sources:
         # 所有来源实际观测范围须由运行进度另证明。
         if plan.dataset.domain_explicit:
-            warnings.append(f'{source.name}：请求domain不证明实际观测范围')
+            warnings.append(f'{source.name}: the requested domain does not prove the real data range')
         else:
-            warnings.append(f'{source.name}：未声明时间筛选；domain=None不表示空文件或无观测数据')
+            warnings.append(f'{source.name}: no time filter set; domain=None does not mean an empty file or no data')
         # file source尚未核实列/文件，metadata声明不等于verified。
         if source.source_type == 'signal_csv':
             # 无额外reader/DBC加载兑现静态字段验证。
-            warnings.append(f'{source.name}：文件存在性与实际表头尚未读取，metadata_status=declared')
+            warnings.append(f'{source.name}: the file and its headers were not read yet, metadata_status=declared')
         elif source.source_type == 'can_blf':
             # 静态声明不能证明实际DBC字段/单位；进程行为由当前来源调度单独报告。
-            warnings.append(f'{source.name}：实际输入及DBC字段、单位将在读取时核对，metadata_status=declared')
-            warnings.append(f'{source.name}：匹配报文缺少所需信号时记为无效，其他报文不更新该信号；解码策略按本来源配置执行')
-            warnings.append(f'{source.name}：内存预算记录本层估算费用，不代表读取库或工作进程的RSS上限')
+            warnings.append(f'{source.name}: the input, DBC fields and units are checked when reading, metadata_status=declared')
+            warnings.append(f'{source.name}: a matching frame without a needed signal makes it invalid, and other frames do not update it; decoding follows this source\'s settings')
+            warnings.append(f'{source.name}: the memory budget counts this layer\'s estimate, not the RSS limit of the reader library or worker processes')
             if isinstance(source.config, LegacyCANSpec) and source.config.decode_scope == 'requested':
-                warnings.append(f'{source.name}：只解码本次结果实际需要的信号和逐消息选择器对应报文；'
-                    '所有报文仍按原顺序读取，其他报文不调用DBC解码；时间按实际消费者处理。')
+                warnings.append(f'{source.name}: only the signals the results need and the frames of per-message selectors are decoded; '
+                    'all frames are still read in their original order and other frames are not decoded; times are handled as their users need.')
             elif isinstance(source.config, LegacyCANSpec) and source.config.decode_scope == 'all':
-                warnings.append(f'{source.name}：显式all解码全部报文，并为本来源全部声明生成普通样本、'
-                    '核对实际字段和单位；history_ns仍只列结果需要的TTL/pre，不表示这些诊断样本已裁剪。')
+                warnings.append(f'{source.name}: all is set, so every frame is decoded, samples are made for every declaration of this source, '
+                    'and real fields and units are checked; history_ns still lists only the TTL/pre the results need, which does not mean these samples were trimmed.')
         elif source.source_type == 'memory' and isinstance(source.config, SourceSpec) and not source.config.rows:
             # 空memory也不伪造字段/覆盖。
-            warnings.append(f'{source.name}：空memory，无实际字段或观测证明')
+            warnings.append(f'{source.name}: empty memory, no real fields or data')
     # 未注册单位标签保留unverified事实。
     for signal in plan.signals:
         # 普通分析允许未知单位标签，但不能称已核实转换。
         if signal.definition.unit_status != 'verified':
             # 预设角色契约后续需要额外严格检查。
-            warnings.append(f'{signal.definition.name}：单位关系unverified')
+            warnings.append(f'{signal.definition.name}: unit relation unverified')
     if requirements is not None:
         # 完整声明仍通过静态检查；这里不把声明、消息字段和实际普通样本混为一谈。
         used = set(requirements.required_aliases)
@@ -514,29 +508,28 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
             if item.definition.name not in used and item.definition.name not in diagnostic_aliases)
         message_only = tuple(name for name in requirements.message_aliases
             if name not in requirements.ordinary_sample_aliases and name not in diagnostic_aliases)
-        warnings.append('信号声明与实际输入需求分开；结果仅在普通分析依赖上需要时序样本，'
-            '逐消息依赖按当前消息求值；本报告尚未核验任何运行时值。')
+        warnings.append('Signal declarations are separate from the real input needs: results need time samples only for normal analysis inputs, and per-message inputs use the current frame. This report has not checked any run-time values.')
         if unused:
-            warnings.append('未被结果引用的信号仅保留静态声明检查，不请求其运行时值：' + '、'.join(unused))
+            warnings.append('Signals no result uses get only the static check; their values are not read: ' + ', '.join(unused))
         if message_only:
-            warnings.append('仅供逐消息计算，不生成普通样本或TTL历史：' + '、'.join(message_only))
+            warnings.append('Used only by per-message calculations, so no normal samples or TTL history: ' + ', '.join(message_only))
         for source_requirement in requirements.sources:
-            warnings.append(f'{source_requirement.source}：input_check={source_requirement.input_check}，'
-                f'time_scope={source_requirement.time_scope}；' + ' '.join(source_requirement.reasons))
+            warnings.append(f'{source_requirement.source}: input_check={source_requirement.input_check}, '
+                f'time_scope={source_requirement.time_scope}; ' + ' '.join(source_requirement.reasons))
             if source_requirement.time_scope == 'none':
-                warnings.append(f'{source_requirement.source}：未采集报文时间，不生成全文件观测时间范围或全部时间校验摘要。')
+                warnings.append(f'{source_requirement.source}: frame times are not collected, so no whole-file data range or full time check summary is made.')
             elif source_requirement.time_scope == 'selected':
-                warnings.append(f'{source_requirement.source}：仅所需记录参与时间筛选，目标记录范围不能冒充全文件观测范围。')
+                warnings.append(f'{source_requirement.source}: only the needed records go through the time filter; their range is not the data range of the whole file.')
             else:
-                warnings.append(f'{source_requirement.source}：保留全来源时间观测；没有信号依赖不代表可以跳过来源。')
+                warnings.append(f'{source_requirement.source}: times of the whole source are kept; having no signal inputs does not mean the source can be skipped.')
     if plan.message_calculations:
-        warnings.append('逐消息计算使用当前记录流；贡献明细仅在outputs.contributions=full时生成。')
+        warnings.append('Per-message calculations use the current record stream; contributions are written only with outputs.contributions=full.')
     # ready只说明代码路径可用；真实输入、实际预算及发布成功仍由运行与write分别验证。
-    warnings.append('公共AnalysisRunner及有限结果暂存/Windows发布已接线；静态可执行不证明输入已读取或实际RAM峰值满足预算')
+    warnings.append('The public AnalysisRunner, bounded temporary results and Windows publishing are wired; passing the static check does not prove the input was read or that peak RAM fits the budget')
     # 所有输出容器只读，调用者不能改能力状态。
     capabilities['interval_execution'] = 'implemented'
     capabilities['demand_lifecycle'] = 'implemented'
-    warnings.append('当前配置默认不生成贡献、追溯或完整性摘要；间隔与按需执行已接线，实际输入及结果仍须运行验证。')
+    warnings.append('By default this config writes no contributions, trace or integrity summary; intervals and on-demand execution are wired, and the real input and results still need a run to check.')
     return ValidationReport(not errors, errors, tuple(warnings), MappingProxyType(capabilities), not errors)
 
 

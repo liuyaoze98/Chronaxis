@@ -217,7 +217,7 @@ bool；须是int或float字面量且能精确表示为float64，与逐点闭包�
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:96`](../../../src/chronaxis/execution/column_session.py#L96)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:96`](../../../src/chronaxis/execution/column_session.py#L96)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_float_operand"></a>
 ## `_float_operand`
@@ -242,7 +242,7 @@ bool；可精确表示的数值常量，或输出为FLOAT64的非常量节点。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:106`](../../../src/chronaxis/execution/column_session.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:106`](../../../src/chronaxis/execution/column_session.py#L106)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Leaf"></a>
 ## `_Leaf`
@@ -258,7 +258,7 @@ _Leaf(node, backend, definitions)
 ```
 
 
-源码：[`src/chronaxis/execution/column_session.py:114`](../../../src/chronaxis/execution/column_session.py#L114)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:114`](../../../src/chronaxis/execution/column_session.py#L114)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Leaf-__init__"></a>
 ### `_Leaf.__init__`
@@ -285,7 +285,7 @@ None。
 
 PointProgram的准备错误。
 
-源码：[`src/chronaxis/execution/column_session.py:122`](../../../src/chronaxis/execution/column_session.py#L122)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:122`](../../../src/chronaxis/execution/column_session.py#L122)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Leaf-_result"></a>
 ### `_Leaf._result`
@@ -310,7 +310,7 @@ _Leaf._result(row)
 
 求值核的原错误。
 
-源码：[`src/chronaxis/execution/column_session.py:148`](../../../src/chronaxis/execution/column_session.py#L148)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:148`](../../../src/chronaxis/execution/column_session.py#L148)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Leaf-__call__"></a>
 ### `_Leaf.__call__`
@@ -336,7 +336,7 @@ _Leaf.__call__(context, count)
 
 求值核的原错误。
 
-源码：[`src/chronaxis/execution/column_session.py:180`](../../../src/chronaxis/execution/column_session.py#L180)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:180`](../../../src/chronaxis/execution/column_session.py#L180)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_compile_array_program"></a>
 ## `_compile_array_program`
@@ -362,7 +362,7 @@ callable(context, count)->(valid, quality, values)。context把信号名映射�
 
 leaf的准备错误。整列子集：FLOAT64与BOOL信号名、可精确表示的数值常量、浮点四则、取负、绝对值、to_float、单位换算、两侧都是FLOAT64的比较、与或非；除BOOL信号名外与参考后端的逐点闭包编译器（same_frame_integrals）逐项相同。信号名的结果就是它当前的取值，所以BOOL信号名直接取上下文里的列。这些节点的取值规则只依赖各子项的(是否有效, 原因, 取值)，所以子项无论由整列程序还是由leaf算出，组合结果都与整棵树逐点求值相同。
 
-源码：[`src/chronaxis/execution/column_session.py:213`](../../../src/chronaxis/execution/column_session.py#L213)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:213`](../../../src/chronaxis/execution/column_session.py#L213)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_compile_array_program-child"></a>
 ### `_compile_array_program.child`
@@ -387,7 +387,7 @@ _compile_array_program.child(arg)
 
 同外层。
 
-源码：[`src/chronaxis/execution/column_session.py:230`](../../../src/chronaxis/execution/column_session.py#L230)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:230`](../../../src/chronaxis/execution/column_session.py#L230)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_compile_array_program-binary"></a>
 ### `_compile_array_program.binary`
@@ -416,7 +416,7 @@ _compile_array_program.binary(context, count, left=left, right=right, op=op)
 
 无；数值失败记为无效原因。
 
-源码：[`src/chronaxis/execution/column_session.py:249`](../../../src/chronaxis/execution/column_session.py#L249)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:249`](../../../src/chronaxis/execution/column_session.py#L249)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_compile_array_program-unary"></a>
 ### `_compile_array_program.unary`
@@ -444,7 +444,7 @@ _compile_array_program.unary(context, count, operand=operand, function=function)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:275`](../../../src/chronaxis/execution/column_session.py#L275)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:275`](../../../src/chronaxis/execution/column_session.py#L275)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_compile_array_program-affine"></a>
 ### `_compile_array_program.affine`
@@ -473,7 +473,7 @@ _compile_array_program.affine(context, count, operand=operand, factor=factor, sh
 
 无；非有限与下溢记为无效原因。
 
-源码：[`src/chronaxis/execution/column_session.py:285`](../../../src/chronaxis/execution/column_session.py#L285)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:285`](../../../src/chronaxis/execution/column_session.py#L285)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_compile_array_program-comparison"></a>
 ### `_compile_array_program.comparison`
@@ -502,7 +502,7 @@ _compile_array_program.comparison(context, count, left=left, right=right, compar
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:306`](../../../src/chronaxis/execution/column_session.py#L306)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:306`](../../../src/chronaxis/execution/column_session.py#L306)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_compile_array_program-negation"></a>
 ### `_compile_array_program.negation`
@@ -529,7 +529,7 @@ _compile_array_program.negation(context, count, operand=operand)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:319`](../../../src/chronaxis/execution/column_session.py#L319)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:319`](../../../src/chronaxis/execution/column_session.py#L319)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_compile_array_program-logic"></a>
 ### `_compile_array_program.logic`
@@ -557,7 +557,7 @@ _compile_array_program.logic(context, count, children=children, deciding=decidin
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:328`](../../../src/chronaxis/execution/column_session.py#L328)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:328`](../../../src/chronaxis/execution/column_session.py#L328)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Moment"></a>
 ## `_Moment`
@@ -574,7 +574,7 @@ _Moment(time_ns)
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('time_ns',)|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/column_session.py:345`](../../../src/chronaxis/execution/column_session.py#L345)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:345`](../../../src/chronaxis/execution/column_session.py#L345)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Moment-__init__"></a>
 ### `_Moment.__init__`
@@ -599,7 +599,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:350`](../../../src/chronaxis/execution/column_session.py#L350)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:350`](../../../src/chronaxis/execution/column_session.py#L350)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Named"></a>
 ## `_Named`
@@ -616,7 +616,7 @@ _Named(name)
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('name',)|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/column_session.py:355`](../../../src/chronaxis/execution/column_session.py#L355)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:355`](../../../src/chronaxis/execution/column_session.py#L355)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Named-__init__"></a>
 ### `_Named.__init__`
@@ -641,7 +641,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:360`](../../../src/chronaxis/execution/column_session.py#L360)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:360`](../../../src/chronaxis/execution/column_session.py#L360)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_GroupNames"></a>
 ## `_GroupNames`
@@ -658,7 +658,7 @@ _GroupNames(time_ns, samples)
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('time_ns', 'samples')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/column_session.py:365`](../../../src/chronaxis/execution/column_session.py#L365)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:365`](../../../src/chronaxis/execution/column_session.py#L365)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_GroupNames-__init__"></a>
 ### `_GroupNames.__init__`
@@ -684,7 +684,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:370`](../../../src/chronaxis/execution/column_session.py#L370)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:370`](../../../src/chronaxis/execution/column_session.py#L370)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_ReplayState"></a>
 ## `_ReplayState`
@@ -699,7 +699,7 @@ _ReplayState(owner)
 ```
 
 
-源码：[`src/chronaxis/execution/column_session.py:375`](../../../src/chronaxis/execution/column_session.py#L375)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:375`](../../../src/chronaxis/execution/column_session.py#L375)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_ReplayState-__init__"></a>
 ### `_ReplayState.__init__`
@@ -724,7 +724,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:382`](../../../src/chronaxis/execution/column_session.py#L382)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:382`](../../../src/chronaxis/execution/column_session.py#L382)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_ReplayState-get"></a>
 ### `_ReplayState.get`
@@ -749,7 +749,7 @@ _Moment，从未观测时为None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:386`](../../../src/chronaxis/execution/column_session.py#L386)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:386`](../../../src/chronaxis/execution/column_session.py#L386)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_ReplayExpression"></a>
 ## `_ReplayExpression`
@@ -770,7 +770,7 @@ _ReplayExpression(owner, item)
 |---|---|---|---|---|
 |`_has_where`|bool|类成员，不作为构造参数填写|False|固定为False：按列驱动不接受含where的条件，规则时间线据此不做where专用的处理。|
 
-源码：[`src/chronaxis/execution/column_session.py:400`](../../../src/chronaxis/execution/column_session.py#L400)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:400`](../../../src/chronaxis/execution/column_session.py#L400)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_ReplayExpression-__init__"></a>
 ### `_ReplayExpression.__init__`
@@ -796,7 +796,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:410`](../../../src/chronaxis/execution/column_session.py#L410)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:410`](../../../src/chronaxis/execution/column_session.py#L410)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_ReplayExpression-load"></a>
 ### `_ReplayExpression.load`
@@ -825,7 +825,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:418`](../../../src/chronaxis/execution/column_session.py#L418)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:418`](../../../src/chronaxis/execution/column_session.py#L418)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_ReplayExpression-evaluate_point_right"></a>
 ### `_ReplayExpression.evaluate_point_right`
@@ -850,7 +850,7 @@ _ReplayExpression.evaluate_point_right(time_ns)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:428`](../../../src/chronaxis/execution/column_session.py#L428)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:428`](../../../src/chronaxis/execution/column_session.py#L428)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_ReplayExpression-actual_update_at"></a>
 ### `_ReplayExpression.actual_update_at`
@@ -875,7 +875,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:439`](../../../src/chronaxis/execution/column_session.py#L439)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:439`](../../../src/chronaxis/execution/column_session.py#L439)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Horizons"></a>
 ## `_Horizons`
@@ -889,7 +889,7 @@ _Horizons(tracks)
 ```
 
 
-源码：[`src/chronaxis/execution/column_session.py:445`](../../../src/chronaxis/execution/column_session.py#L445)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:445`](../../../src/chronaxis/execution/column_session.py#L445)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Horizons-__init__"></a>
 ### `_Horizons.__init__`
@@ -914,7 +914,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:451`](../../../src/chronaxis/execution/column_session.py#L451)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:451`](../../../src/chronaxis/execution/column_session.py#L451)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Horizons-__contains__"></a>
 ### `_Horizons.__contains__`
@@ -939,7 +939,7 @@ _Horizons.__contains__(key)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:455`](../../../src/chronaxis/execution/column_session.py#L455)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:455`](../../../src/chronaxis/execution/column_session.py#L455)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Horizons-__getitem__"></a>
 ### `_Horizons.__getitem__`
@@ -964,7 +964,7 @@ _Horizons.__getitem__(key)
 
 KeyError。
 
-源码：[`src/chronaxis/execution/column_session.py:459`](../../../src/chronaxis/execution/column_session.py#L459)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:459`](../../../src/chronaxis/execution/column_session.py#L459)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes"></a>
 ## `_PacedIndexes`
@@ -982,7 +982,7 @@ _PacedIndexes(indexes: RecordTimeIndexes, tracks: dict)
 ```
 
 
-源码：[`src/chronaxis/execution/column_session.py:465`](../../../src/chronaxis/execution/column_session.py#L465)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:465`](../../../src/chronaxis/execution/column_session.py#L465)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-__init__"></a>
 ### `_PacedIndexes.__init__`
@@ -1008,7 +1008,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:475`](../../../src/chronaxis/execution/column_session.py#L475)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:475`](../../../src/chronaxis/execution/column_session.py#L475)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-_sync"></a>
 ### `_PacedIndexes._sync`
@@ -1033,7 +1033,7 @@ None。
 
 索引的写入或预算错误。
 
-源码：[`src/chronaxis/execution/column_session.py:486`](../../../src/chronaxis/execution/column_session.py#L486)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:486`](../../../src/chronaxis/execution/column_session.py#L486)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-flush"></a>
 ### `_PacedIndexes.flush`
@@ -1059,7 +1059,7 @@ None。
 
 索引的写入或预算错误。
 
-源码：[`src/chronaxis/execution/column_session.py:503`](../../../src/chronaxis/execution/column_session.py#L503)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:503`](../../../src/chronaxis/execution/column_session.py#L503)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-count"></a>
 ### `_PacedIndexes.count`
@@ -1084,7 +1084,7 @@ int。
 
 补写时索引的写入或预算错误；驱动未声明时同RecordTimeIndexes.count。
 
-源码：[`src/chronaxis/execution/column_session.py:510`](../../../src/chronaxis/execution/column_session.py#L510)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:510`](../../../src/chronaxis/execution/column_session.py#L510)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-last"></a>
 ### `_PacedIndexes.last`
@@ -1109,7 +1109,7 @@ int；还没有写入时为None。
 
 补写时索引的写入或预算错误；驱动未声明时同RecordTimeIndexes.last。
 
-源码：[`src/chronaxis/execution/column_session.py:521`](../../../src/chronaxis/execution/column_session.py#L521)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:521`](../../../src/chronaxis/execution/column_session.py#L521)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-at"></a>
 ### `_PacedIndexes.at`
@@ -1135,7 +1135,7 @@ int，实际时间（纳秒）。
 
 补写时索引的写入或预算错误；越界或短读同RecordTimeIndexes.at。
 
-源码：[`src/chronaxis/execution/column_session.py:532`](../../../src/chronaxis/execution/column_session.py#L532)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:532`](../../../src/chronaxis/execution/column_session.py#L532)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-lower"></a>
 ### `_PacedIndexes.lower`
@@ -1161,7 +1161,7 @@ int，条目下标；已写的时刻都早于time_ns时等于已写条数。
 
 补写时索引的写入或预算错误；读取错误同RecordTimeIndexes.lower。
 
-源码：[`src/chronaxis/execution/column_session.py:544`](../../../src/chronaxis/execution/column_session.py#L544)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:544`](../../../src/chronaxis/execution/column_session.py#L544)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-position"></a>
 ### `_PacedIndexes.position`
@@ -1187,7 +1187,7 @@ _PacedIndexes.position(driver: str, time_ns: int)
 
 补写时索引的写入或预算错误；索引为空或读取错误同RecordTimeIndexes.position。
 
-源码：[`src/chronaxis/execution/column_session.py:556`](../../../src/chronaxis/execution/column_session.py#L556)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:556`](../../../src/chronaxis/execution/column_session.py#L556)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_PacedIndexes-shift"></a>
 ### `_PacedIndexes.shift`
@@ -1215,7 +1215,7 @@ _PacedIndexes.shift(driver: str, time_ns: int, offset_ns: int, step_ns: int)
 
 补写时索引的写入或预算错误；索引为空、周期非法或读取错误同RecordTimeIndexes.shift。
 
-源码：[`src/chronaxis/execution/column_session.py:568`](../../../src/chronaxis/execution/column_session.py#L568)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:568`](../../../src/chronaxis/execution/column_session.py#L568)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_column_compilable"></a>
 ## `_column_compilable`
@@ -1240,7 +1240,7 @@ bool。不含where、宿主函数和原码函数的树都可以：整列子集�
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:583`](../../../src/chronaxis/execution/column_session.py#L583)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:583`](../../../src/chronaxis/execution/column_session.py#L583)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_plain_bound"></a>
 ## `_plain_bound`
@@ -1265,7 +1265,7 @@ bool；float一律可以，int须在正负2的53次方以内。
 
 无。bool、文本等其他类型返回False，由调用方退回逐值处理。
 
-源码：[`src/chronaxis/execution/column_session.py:601`](../../../src/chronaxis/execution/column_session.py#L601)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:601`](../../../src/chronaxis/execution/column_session.py#L601)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Normalizer"></a>
 ## `_Normalizer`
@@ -1282,7 +1282,7 @@ _Normalizer(definition, backend)
 ```
 
 
-源码：[`src/chronaxis/execution/column_session.py:610`](../../../src/chronaxis/execution/column_session.py#L610)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:610`](../../../src/chronaxis/execution/column_session.py#L610)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Normalizer-__init__"></a>
 ### `_Normalizer.__init__`
@@ -1308,7 +1308,7 @@ None。
 
 无。声明中的界限若不能在float64上精确比较（超过2的53次方的整数），参考后端整列一律退回逐值处理。
 
-源码：[`src/chronaxis/execution/column_session.py:619`](../../../src/chronaxis/execution/column_session.py#L619)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:619`](../../../src/chronaxis/execution/column_session.py#L619)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Normalizer-columns"></a>
 ### `_Normalizer.columns`
@@ -1335,7 +1335,7 @@ _Normalizer.columns(mode, column, count)
 
 mode为'column'时AnalysisError（适用条件已排除，出现即内部错误）；逐值路径沿用原归一化的类型错误。
 
-源码：[`src/chronaxis/execution/column_session.py:640`](../../../src/chronaxis/execution/column_session.py#L640)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:640`](../../../src/chronaxis/execution/column_session.py#L640)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Normalizer-_numpy"></a>
 ### `_Normalizer._numpy`
@@ -1361,7 +1361,7 @@ _Normalizer._numpy(column, count)
 
 原归一化的类型错误。数组列直接交给normalize_numpy；list列（混有None、文本、超大整数等）交给原打包函数按原类型分组。
 
-源码：[`src/chronaxis/execution/column_session.py:699`](../../../src/chronaxis/execution/column_session.py#L699)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:699`](../../../src/chronaxis/execution/column_session.py#L699)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Normalizer-_packed"></a>
 ### `_Normalizer._packed`
@@ -1387,7 +1387,7 @@ _Normalizer._packed(column, count)
 
 原打包函数的类型错误。打包函数对每个值独立判定，去重不改变任何一行的结果；它也是逐条归组在NumPy后端和枚举信号上调用的函数，参考后端的非枚举信号逐条归组时改用_reference_scalar，两者的取值、有效性和原因相同。去重时区分原值的类型：True与1、1与1.0是不同的原值。
 
-源码：[`src/chronaxis/execution/column_session.py:715`](../../../src/chronaxis/execution/column_session.py#L715)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:715`](../../../src/chronaxis/execution/column_session.py#L715)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_Normalizer-_slow"></a>
 ### `_Normalizer._slow`
@@ -1413,7 +1413,7 @@ _Normalizer._slow(column, count)
 
 原归一化的类型错误。
 
-源码：[`src/chronaxis/execution/column_session.py:745`](../../../src/chronaxis/execution/column_session.py#L745)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:745`](../../../src/chronaxis/execution/column_session.py#L745)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-column_session_reason"></a>
 ## `column_session_reason`
@@ -1438,7 +1438,7 @@ None表示可以按列驱动；否则是一个简短的原因标签，供测试�
 
 无；只读取已建好的对象，不读输入。
 
-源码：[`src/chronaxis/execution/column_session.py:760`](../../../src/chronaxis/execution/column_session.py#L760)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:760`](../../../src/chronaxis/execution/column_session.py#L760)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-column_session_applies"></a>
 ## `column_session_applies`
@@ -1463,7 +1463,7 @@ bool。True时全部会话级计算项由ColumnSession驱动；False时保持原
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:833`](../../../src/chronaxis/execution/column_session.py#L833)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:833`](../../../src/chronaxis/execution/column_session.py#L833)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession"></a>
 ## `ColumnSession`
@@ -1475,7 +1475,7 @@ ColumnSession(session)
 ```
 
 
-源码：[`src/chronaxis/execution/column_session.py:843`](../../../src/chronaxis/execution/column_session.py#L843)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:843`](../../../src/chronaxis/execution/column_session.py#L843)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-__init__"></a>
 ### `ColumnSession.__init__`
@@ -1500,7 +1500,7 @@ None。
 
 预算或编译错误；构造失败时没有需要另行清理的子资源。
 
-源码：[`src/chronaxis/execution/column_session.py:846`](../../../src/chronaxis/execution/column_session.py#L846)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:846`](../../../src/chronaxis/execution/column_session.py#L846)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_register"></a>
 ### `ColumnSession._register`
@@ -1525,7 +1525,7 @@ ColumnSession._register(expression)
 
 编译错误。
 
-源码：[`src/chronaxis/execution/column_session.py:962`](../../../src/chronaxis/execution/column_session.py#L962)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:962`](../../../src/chronaxis/execution/column_session.py#L962)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_compile"></a>
 ### `ColumnSession._compile`
@@ -1550,7 +1550,7 @@ callable(context, count)->(valid, quality, values)。
 
 编译错误。
 
-源码：[`src/chronaxis/execution/column_session.py:980`](../../../src/chronaxis/execution/column_session.py#L980)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:980`](../../../src/chronaxis/execution/column_session.py#L980)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_require_open"></a>
 ### `ColumnSession._require_open`
@@ -1576,7 +1576,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/column_session.py:988`](../../../src/chronaxis/execution/column_session.py#L988)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:988`](../../../src/chronaxis/execution/column_session.py#L988)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-receive"></a>
 ### `ColumnSession.receive`
@@ -1602,7 +1602,7 @@ None。
 
 归组整理的身份、时间错误，归一化的类型错误，或预算错误；失败后不可继续使用。
 
-源码：[`src/chronaxis/execution/column_session.py:993`](../../../src/chronaxis/execution/column_session.py#L993)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:993`](../../../src/chronaxis/execution/column_session.py#L993)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-receive_series"></a>
 ### `ColumnSession.receive_series`
@@ -1627,7 +1627,7 @@ None。
 
 ValueError为来源在已放行的时间组之后又交来不晚于它的样本；预算错误；失败后不可继续使用。放行规则与逐组循环所用的BatchSignalGroups相同：批里带读取进度时，时间不晚于进度的样本可以放行，但迄今最大时间的那一组要留到出现更晚的样本或读取结束（同一时刻的其他信号可能还没到）；没有读取进度的批只存不放。
 
-源码：[`src/chronaxis/execution/column_session.py:1016`](../../../src/chronaxis/execution/column_session.py#L1016)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1016`](../../../src/chronaxis/execution/column_session.py#L1016)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_series_release"></a>
 ### `ColumnSession._series_release`
@@ -1653,7 +1653,7 @@ None。
 
 预算错误。一段更新里每个样本占一行，行按时间排列；同一信号的样本保持到达的先后（同一信号同一时刻有多个样本时由_run按同一时刻政策处理，它看的就是这个先后与各样本的序号）。同一时刻不同信号的行谁先谁后不影响结果：各信号的同一时刻处理、最新值和求值都只看本信号的行。
 
-源码：[`src/chronaxis/execution/column_session.py:1055`](../../../src/chronaxis/execution/column_session.py#L1055)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1055`](../../../src/chronaxis/execution/column_session.py#L1055)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_piece_cost"></a>
 ### `ColumnSession._piece_cost`
@@ -1680,7 +1680,7 @@ int字节数；时间与序号各8字节，每次更新的行位置、有效性�
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1105`](../../../src/chronaxis/execution/column_session.py#L1105)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1105`](../../../src/chronaxis/execution/column_session.py#L1105)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-process"></a>
 ### `ColumnSession.process`
@@ -1705,7 +1705,7 @@ None。
 
 同一时刻冲突、累计器或预算错误；失败后不可继续使用。
 
-源码：[`src/chronaxis/execution/column_session.py:1114`](../../../src/chronaxis/execution/column_session.py#L1114)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1114`](../../../src/chronaxis/execution/column_session.py#L1114)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_join"></a>
 ### `ColumnSession._join`
@@ -1732,7 +1732,7 @@ ColumnSession._join(pieces)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1167`](../../../src/chronaxis/execution/column_session.py#L1167)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1167`](../../../src/chronaxis/execution/column_session.py#L1167)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_slice"></a>
 ### `ColumnSession._slice`
@@ -1761,7 +1761,7 @@ ColumnSession._slice(piece, start, stop)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1190`](../../../src/chronaxis/execution/column_session.py#L1190)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1190`](../../../src/chronaxis/execution/column_session.py#L1190)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_run"></a>
 ### `ColumnSession._run`
@@ -1790,7 +1790,7 @@ None。
 
 同一时刻冲突、累计器或预算错误。
 
-源码：[`src/chronaxis/execution/column_session.py:1206`](../../../src/chronaxis/execution/column_session.py#L1206)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1206`](../../../src/chronaxis/execution/column_session.py#L1206)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_run-updated"></a>
 ### `ColumnSession._run.updated`
@@ -1815,7 +1815,7 @@ bool数组。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1297`](../../../src/chronaxis/execution/column_session.py#L1297)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1297`](../../../src/chronaxis/execution/column_session.py#L1297)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_advance_ordered"></a>
 ### `ColumnSession._advance_ordered`
@@ -1846,7 +1846,7 @@ None。
 
 规则、检测器、事件消费者或事件指标计算的原错误。逐组处理的次序是这样的：处理第k组时，各规则依次提交“上一组及其后间隙”的条件点并交付由此产生的事件（所以一个事件在“晚于它触发时刻的第一组”交付，同组内按规则先后）；每交付一个事件、以及每组把驱动点写进历史之后，都结算一次“右端已有驱动点”的等待事件。检测器在哪个条件点产生事件是确定的：点事件在它的开始时刻，持续事件在它的结束时刻，所以由事件自身就能算出它在第几组交付。这里先让各规则的检测器走完本批，收齐事件，再按（交付所在的组、规则先后、检测先后）排好逐个交付；交付之前把各流“已到达的最后驱动时刻”设成逐组处理到那一刻的值，并先把此前各组里已经可以结算的等待事件按组的先后结算掉。
 
-源码：[`src/chronaxis/execution/column_session.py:1333`](../../../src/chronaxis/execution/column_session.py#L1333)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1333`](../../../src/chronaxis/execution/column_session.py#L1333)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_advance_ordered-horizons"></a>
 ### `ColumnSession._advance_ordered.horizons`
@@ -1871,7 +1871,7 @@ ColumnSession._advance_ordered.horizons(slot)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1372`](../../../src/chronaxis/execution/column_session.py#L1372)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1372`](../../../src/chronaxis/execution/column_session.py#L1372)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_advance_ordered-ready_slot"></a>
 ### `ColumnSession._advance_ordered.ready_slot`
@@ -1896,7 +1896,7 @@ ColumnSession._advance_ordered.ready_slot(item)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1383`](../../../src/chronaxis/execution/column_session.py#L1383)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1383`](../../../src/chronaxis/execution/column_session.py#L1383)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_advance_ordered-settle"></a>
 ### `ColumnSession._advance_ordered.settle`
@@ -1921,7 +1921,7 @@ None。
 
 事件指标计算的原错误。
 
-源码：[`src/chronaxis/execution/column_session.py:1404`](../../../src/chronaxis/execution/column_session.py#L1404)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1404`](../../../src/chronaxis/execution/column_session.py#L1404)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_append_history"></a>
 ### `ColumnSession._append_history`
@@ -1949,7 +1949,7 @@ None。
 
 值和条件的驱动点不一致时ValueError；历史的写入或预算错误。与逐组处理的对应：每组先发失效通知（截断历史里的最后一点），驱动组再追加新点。这里把两个驱动点之间的通知并入前一个点的截止；首个驱动点（含）之前的通知作用于上一批留下的末点。
 
-源码：[`src/chronaxis/execution/column_session.py:1423`](../../../src/chronaxis/execution/column_session.py#L1423)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1423`](../../../src/chronaxis/execution/column_session.py#L1423)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_append_history_points"></a>
 ### `ColumnSession._append_history_points`
@@ -1979,7 +1979,7 @@ None。
 
 历史的写入或预算错误。次序与逐组处理相同：每组先发数值的失效通知、再发条件的失效通知（都作用于历史里的最后一点），驱动组随后追加新点。两个驱动点之间的多次通知取最早的一次，与逐次取小的结果相同。
 
-源码：[`src/chronaxis/execution/column_session.py:1461`](../../../src/chronaxis/execution/column_session.py#L1461)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1461`](../../../src/chronaxis/execution/column_session.py#L1461)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_rows_of"></a>
 ### `ColumnSession._rows_of`
@@ -2007,7 +2007,7 @@ ColumnSession._rows_of(latest, rows)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1487`](../../../src/chronaxis/execution/column_session.py#L1487)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1487`](../../../src/chronaxis/execution/column_session.py#L1487)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_snapshot"></a>
 ### `ColumnSession._snapshot`
@@ -2036,7 +2036,7 @@ dict：times及十个条件点字段的数组（同TickColumns的参数），另
 
 无。点值与右侧值只在来源恰好在该时刻结束时不同：右侧视该来源的信号为已结束，点值仍用保持值。截止只在右侧取值有效时存在：非与或表达式取各可用依赖的最早到期（来源末端已知时也是候选）；含与或的表达式取输出第一次变成未知或变值的候选时刻。
 
-源码：[`src/chronaxis/execution/column_session.py:1492`](../../../src/chronaxis/execution/column_session.py#L1492)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1492`](../../../src/chronaxis/execution/column_session.py#L1492)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_query"></a>
 ### `ColumnSession._query`
@@ -2065,7 +2065,7 @@ ColumnSession._query(item, sliced, moments, end)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1516`](../../../src/chronaxis/execution/column_session.py#L1516)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1516`](../../../src/chronaxis/execution/column_session.py#L1516)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_gaps"></a>
 ### `ColumnSession._gaps`
@@ -2096,7 +2096,7 @@ None。
 
 无。逐组处理在每个到期时刻重新求值一次并取得新的截止，只要新截止仍早于下一组就再求一次；这里照同样的规则，对仍有到期的那些行一轮一轮地整列求值，直到都不再有早于下一点的截止。按目前支持的表达式（四则、比较、与或非），截止时刻的输出必为未知，未知的输出不再有截止，所以实际只会走一轮；保留循环是为了与逐组处理的规则一致，不依赖这一性质。
 
-源码：[`src/chronaxis/execution/column_session.py:1548`](../../../src/chronaxis/execution/column_session.py#L1548)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1548`](../../../src/chronaxis/execution/column_session.py#L1548)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_advance_replay"></a>
 ### `ColumnSession._advance_replay`
@@ -2127,7 +2127,7 @@ None。
 
 规则、检测器、序列、事件消费者或事件指标计算的原错误。原循环处理一个时间组的次序是：各规则依次“组前推进”（提交上一组的条件点，处理到期与等待截止，交付事件）；序列处理早于本组的各时刻；更新最新值状态；把驱动点写进事件历史并结算可结算的事件指标；序列登记驱动信号；会话级计算；各规则依次“组后取样”（对本组求一次条件）。读取结束后各规则依次收尾，序列处理余下的时刻。原循环在来源的末组里每条规则取样后立即收尾；取样只改规则自己的状态（恰在声明的范围终点时规则在取样里自行结束，那一步这里照样发生），不影响别的规则，所以这里统一放到最后一组之后依次收尾，事件的先后不变。这里对每一组照同样的次序调用同样的方法，区别只有：- 最新值状态、事件历史和会话级计算已由本批的整列处理完成，这里不再做；规则时间线向“状态”和“条件表达式”发出的查询改由_ReplayState与_ReplayExpression按当前组回答；- 事件指标“右端已有驱动点才结算”的判断看的是逐组处理到当前组时各流已到达的时刻（_Horizons）。- 事件时长按固定间隔或DBC周期推进时，原循环在每组最开头先把本组的驱动时刻写进驱动时刻索引，再结算右端已有驱动报文的等待事件；这里每组开头把_PacedIndexes的进度拨到本组，有等待中的事件时照样结算一次。- 报警时长按固定间隔或DBC周期累计的规则，原循环在它的组前推进之后登记本组的驱动报文（clock_group）；这里在同一位置调用同一个方法。防抖、迟滞、报警时长、开始结束、window_delta、按固定间隔或DBC周期推进、声明了分析范围等规则形态，以及序列，都是规则时间线和检测器自己的逻辑，照常执行，所以不需要逐一改写。略过安静的时间组：大多数时间组里条件没有变化，把这样的条件点交给规则只会让检测器记下一个新的“上一个点的时间”。允许略过的规则（条目的quiet）每批先算一张表（_quiet_limits），说明从每一组起最远可以直接跳到第几组。逐组循环照常进行，只是对正在略过的规则不调用before_group、after_group：- 第k-1组照常取样，第k组的before_group照常把它交给检测器；这之后若规则没有另外补过条件点、第k组起的条件点与第k-1组完全相同，就问规则检测器在等哪个截止（quiet_deadline），从第k组直接跳到第m组：m不超过表里的上限，早于截止，也不越过规则的范围终点；- 第k到m-1组不取样；第k+1到m组不调用before_group（那几次调用本来只会把一个相同的点交给检测器，两组之间没有到期点可补）；第m组照常取样，第m+1组的before_group照常把它交给检测器，并在截止时刻补点。这样检测器在遇到下一个不同的点或截止之前，收到的最后一个点仍是紧挨着它的那一组。序列原本在每个时间组都收到所需规则的条件点，等待中的请求在“不早于截止的第一个时间组”结算；所需规则在某一组被略过时，由sequences.wake在请求到期的那一组补一个空的处理点，结算的时刻与先后不变。事件指标的结算、序列的其他处理仍然每组都做。最后一组恰在来源末端时，原循环对每条规则是“取样后立即收尾”，再轮到下一条规则；这里照同样的先后做。
 
-源码：[`src/chronaxis/execution/column_session.py:1568`](../../../src/chronaxis/execution/column_session.py#L1568)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1568`](../../../src/chronaxis/execution/column_session.py#L1568)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_asked"></a>
 ### `ColumnSession._asked`
@@ -2154,7 +2154,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1767`](../../../src/chronaxis/execution/column_session.py#L1767)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1767`](../../../src/chronaxis/execution/column_session.py#L1767)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_quiet_reach"></a>
 ### `ColumnSession._quiet_reach`
@@ -2184,7 +2184,7 @@ ColumnSession._quiet_reach(owner, limit, times, row)
 
 检测器已关闭或失败时的原错误。
 
-源码：[`src/chronaxis/execution/column_session.py:1775`](../../../src/chronaxis/execution/column_session.py#L1775)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1775`](../../../src/chronaxis/execution/column_session.py#L1775)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_quiet_limits"></a>
 ### `ColumnSession._quiet_limits`
@@ -2212,7 +2212,7 @@ list[int]，长度等于组数。第k项记为m：m大于k时，第k到m-1组的
 
 无。“完全相同”是指每个条件表达式都满足：当前点与右侧取值相同（同为真、同为假，或原因相同的未知），并且与上一组的取值相同；取值为未知时还要求“依赖是否真实更新”与上一组相同（取值已知时这个标志只在取值变化的那个点上起作用）。恰在来源末端的组及其后一组、每批的第一组（它的上一个点在上一批）不算相同。一组之后、下一组之前有依赖到期时，规则要在到期时刻补一个条件点，所以这一组可以是跳到的终点，不能是被略过的组；每批最后一组的下一组时刻还不知道，同样处理。
 
-源码：[`src/chronaxis/execution/column_session.py:1795`](../../../src/chronaxis/execution/column_session.py#L1795)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1795`](../../../src/chronaxis/execution/column_session.py#L1795)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_truth_codes"></a>
 ### `ColumnSession._truth_codes`
@@ -2239,7 +2239,7 @@ int64数组。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1829`](../../../src/chronaxis/execution/column_session.py#L1829)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1829`](../../../src/chronaxis/execution/column_session.py#L1829)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_replay_query"></a>
 ### `ColumnSession._replay_query`
@@ -2265,7 +2265,7 @@ ColumnSession._replay_query(item, time_ns)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1837`](../../../src/chronaxis/execution/column_session.py#L1837)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1837`](../../../src/chronaxis/execution/column_session.py#L1837)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_scalars"></a>
 ### `ColumnSession._scalars`
@@ -2291,7 +2291,7 @@ list[ScalarValue]。
 
 无。BOOL条件只有“真、假、各种原因的未知”几种，各建一个对象反复使用；其余类型逐行建立。
 
-源码：[`src/chronaxis/execution/column_session.py:1853`](../../../src/chronaxis/execution/column_session.py#L1853)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1853`](../../../src/chronaxis/execution/column_session.py#L1853)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_advance_rule"></a>
 ### `ColumnSession._advance_rule`
@@ -2322,7 +2322,7 @@ None。
 
 规则、检测器或事件消费者的原错误。条件点的来源（按时间先后合并）：- 观测起点早于第一个时间组时，起点处一个“尚无任何观测”的点；- 每个时间组一个点；- 两组之间，上一个点的右侧截止早于下一组时，在截止时刻的点（_gaps）；- 持续条件规则中，候选区间达到确认时长的时刻若没有别的点，补一个点（逐组处理靠它及时确认）；- 最后一批：终点处的点标为会话终点，状态记为未知。每批最后一组之后的间隙留到下一批（那时才知道下一组的时刻），所需的最近更新存在entry['tail']。
 
-源码：[`src/chronaxis/execution/column_session.py:1875`](../../../src/chronaxis/execution/column_session.py#L1875)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1875`](../../../src/chronaxis/execution/column_session.py#L1875)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_blank"></a>
 ### `ColumnSession._blank`
@@ -2347,7 +2347,7 @@ ColumnSession._blank(names)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:1953`](../../../src/chronaxis/execution/column_session.py#L1953)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1953`](../../../src/chronaxis/execution/column_session.py#L1953)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_confirmations"></a>
 ### `ColumnSession._confirmations`
@@ -2377,7 +2377,7 @@ ColumnSession._confirmations(columns, qualifying, carried, pending)
 
 无。逐组处理中，候选未确认时检测器给出“起点加确认时长”的截止；它早于下一个条件点时，在该时刻重新查询一次（取值与此前的保持值相同）。这里对每个TRUE区间检查：截止之前区间未结束、该时刻没有别的点、其后本批还有点，就补一个“TRUE、无更新”的点。截止晚于本批最后一个点的留给下一批。
 
-源码：[`src/chronaxis/execution/column_session.py:1963`](../../../src/chronaxis/execution/column_session.py#L1963)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:1963`](../../../src/chronaxis/execution/column_session.py#L1963)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_same_time"></a>
 ### `ColumnSession._same_time`
@@ -2410,7 +2410,7 @@ ColumnSession._same_time(definition, groups, sequences, valid, quality, values, 
 
 无；冲突由调用方汇总后报错，保证多个信号同时冲突时报的是原循环先遇到的那一条。
 
-源码：[`src/chronaxis/execution/column_session.py:2005`](../../../src/chronaxis/execution/column_session.py#L2005)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2005`](../../../src/chronaxis/execution/column_session.py#L2005)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_expiry"></a>
 ### `ColumnSession._expiry`
@@ -2438,7 +2438,7 @@ ColumnSession._expiry(sample_times, valid_for)
 
 无。到期时刻超出int64的样本永不过期，也不提供截止候选，与逐点判断的结果相同。
 
-源码：[`src/chronaxis/execution/column_session.py:2030`](../../../src/chronaxis/execution/column_session.py#L2030)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2030`](../../../src/chronaxis/execution/column_session.py#L2030)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_context"></a>
 ### `ColumnSession._context`
@@ -2467,7 +2467,7 @@ ColumnSession._context(names, latest, moments, end, right)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:2050`](../../../src/chronaxis/execution/column_session.py#L2050)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2050`](../../../src/chronaxis/execution/column_session.py#L2050)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_evaluate"></a>
 ### `ColumnSession._evaluate`
@@ -2497,7 +2497,7 @@ dict，含rows（驱动点所在的组下标数组）、moments（各驱动点�
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:2079`](../../../src/chronaxis/execution/column_session.py#L2079)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2079`](../../../src/chronaxis/execution/column_session.py#L2079)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_objects"></a>
 ### `ColumnSession._objects`
@@ -2524,7 +2524,7 @@ ColumnSession._objects(result)
 
 无。只走按列入口的表达式不会调用本函数，也就不为每个点建对象。
 
-源码：[`src/chronaxis/execution/column_session.py:2144`](../../../src/chronaxis/execution/column_session.py#L2144)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2144`](../../../src/chronaxis/execution/column_session.py#L2144)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_row"></a>
 ### `ColumnSession._row`
@@ -2552,7 +2552,7 @@ ColumnSession._row(result, index)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:2164`](../../../src/chronaxis/execution/column_session.py#L2164)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2164`](../../../src/chronaxis/execution/column_session.py#L2164)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_logical_deadline"></a>
 ### `ColumnSession._logical_deadline`
@@ -2585,7 +2585,7 @@ ColumnSession._logical_deadline(program, names, latest, candidates, group_times,
 
 无。做法与DriverExpression._output_deadline相同：某个依赖到期不一定改变整体结果（例如已知为假的一侧足以决定“与”），所以要逐个候选重新求值。
 
-源码：[`src/chronaxis/execution/column_session.py:2178`](../../../src/chronaxis/execution/column_session.py#L2178)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2178`](../../../src/chronaxis/execution/column_session.py#L2178)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_deliver"></a>
 ### `ColumnSession._deliver`
@@ -2613,7 +2613,7 @@ None。
 
 值和条件的驱动点不一致时AnalysisError；累计器的原错误。做法：原循环在每个组先发失效通知（作用于上一个驱动点），再交本组的驱动点。这里把两个驱动点之间的失效通知并入前一个点的截止；每一小批的最后一个点仍用显式通知，且小批按累计器的结算节拍切分，所以每次结算时缓冲区内容与逐组处理时相同。
 
-源码：[`src/chronaxis/execution/column_session.py:2222`](../../../src/chronaxis/execution/column_session.py#L2222)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2222`](../../../src/chronaxis/execution/column_session.py#L2222)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_span_fits"></a>
 ### `ColumnSession._span_fits`
@@ -2641,7 +2641,7 @@ bool；跨度小于2的53次方纳秒（约104天）时，整数时长转成floa
 
 无。左端点取缓冲区里最后一个点：按列入口会先把它之前的点按原方式结算掉。
 
-源码：[`src/chronaxis/execution/column_session.py:2290`](../../../src/chronaxis/execution/column_session.py#L2290)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2290`](../../../src/chronaxis/execution/column_session.py#L2290)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_merged_columns"></a>
 ### `ColumnSession._merged_columns`
@@ -2670,7 +2670,7 @@ ColumnSession._merged_columns(result, found, low)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:2301`](../../../src/chronaxis/execution/column_session.py#L2301)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2301`](../../../src/chronaxis/execution/column_session.py#L2301)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_cuts"></a>
 ### `ColumnSession._cuts`
@@ -2698,7 +2698,7 @@ list，每段一项，None表示该段没有失效通知。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:2313`](../../../src/chronaxis/execution/column_session.py#L2313)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2313`](../../../src/chronaxis/execution/column_session.py#L2313)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_segment_minimum"></a>
 ### `ColumnSession._segment_minimum`
@@ -2727,7 +2727,7 @@ ColumnSession._segment_minimum(result, bounds, total)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:2321`](../../../src/chronaxis/execution/column_session.py#L2321)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2321`](../../../src/chronaxis/execution/column_session.py#L2321)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_merged"></a>
 ### `ColumnSession._merged`
@@ -2755,7 +2755,7 @@ ColumnSession._merged(deadline, cut)
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:2338`](../../../src/chronaxis/execution/column_session.py#L2338)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2338`](../../../src/chronaxis/execution/column_session.py#L2338)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_expire"></a>
 ### `ColumnSession._expire`
@@ -2784,7 +2784,7 @@ None。
 
 累计器的原错误。
 
-源码：[`src/chronaxis/execution/column_session.py:2345`](../../../src/chronaxis/execution/column_session.py#L2345)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2345`](../../../src/chronaxis/execution/column_session.py#L2345)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-_install"></a>
 ### `ColumnSession._install`
@@ -2810,7 +2810,7 @@ None。
 
 状态的预算错误。从未有过更新时不改状态。
 
-源码：[`src/chronaxis/execution/column_session.py:2356`](../../../src/chronaxis/execution/column_session.py#L2356)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2356`](../../../src/chronaxis/execution/column_session.py#L2356)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-closed"></a>
 ### `ColumnSession.closed`
@@ -2838,7 +2838,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/column_session.py:2381`](../../../src/chronaxis/execution/column_session.py#L2381)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2381`](../../../src/chronaxis/execution/column_session.py#L2381)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-ColumnSession-close"></a>
 ### `ColumnSession.close`
@@ -2864,7 +2864,7 @@ None。
 
 预算释放错误，可重试。
 
-源码：[`src/chronaxis/execution/column_session.py:2385`](../../../src/chronaxis/execution/column_session.py#L2385)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/column_session.py:2385`](../../../src/chronaxis/execution/column_session.py#L2385)（行号对应 Chronaxis 0.5.0 源码）。
 
 ## 内部匿名回调
 

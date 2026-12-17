@@ -137,7 +137,7 @@ class TextCANDecodeTests(unittest.TestCase):
         """
         parser = self.asc('0 1 100 Rx d 1 01\n')
         reader = self.reader((parser,))
-        with self.assertRaisesRegex(CANTextError,'长度') as context:
+        with self.assertRaisesRegex(CANTextError,'payload length') as context:
             next(reader)
         self.assertIn(str(parser.path),str(context.exception))
         self.assertIn('2',str(context.exception))
@@ -182,7 +182,7 @@ class TextCANDecodeTests(unittest.TestCase):
                 self.assertEqual(series.original_values,(5,None))
                 self.assertEqual(series.valid.tolist(),[True,False])
         reader = self.reader((self.asc('0 1 100 Rx d 2 03 09\n'),))
-        with self.assertRaisesRegex(CANTextError,'解码失败'):
+        with self.assertRaisesRegex(CANTextError,'Failed to decode'):
             next(reader)
         self.assertTrue(reader.closed)
         self.assertEqual(self.budget.ram_bytes,0)
@@ -226,7 +226,7 @@ class TextCANDecodeTests(unittest.TestCase):
             self.assertEqual([(r.input_index,r.record_sequence,r.yield_sequence) for r in series.source_ref],
                              [(0,0,0),(0,1,1),(1,0,2),(1,1,3)])
         reader = self.reader((first,replace(second,offset_ns=0)))
-        with self.assertRaisesRegex(CANTextError,'回退'):
+        with self.assertRaisesRegex(CANTextError,'backwards'):
             tuple(reader)
         self.assertEqual(self.budget.ram_bytes,0)
 

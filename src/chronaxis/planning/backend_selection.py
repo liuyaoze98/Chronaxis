@@ -27,7 +27,7 @@ _STREAMING_OPERATIONS = frozenset(('integral', 'duration', 'time_weighted_mean',
                               'sample_minimum', 'sample_maximum', 'sample_count', 'point_event_count',
                               'activity_count', 'segment_count', 'select'))
 # 已用基准矩阵测量过的计划结构；其余结构（变换、序列、聚合、逐消息计算、宿主扩展）未测，保持 NumPy。
-_STREAMING_REASON = '该计划属于已验证的流式类别（支持规则/窗口），采用 reference'
+_STREAMING_REASON = 'this plan is in a checked streaming class (rules and windows), so reference is used'
 
 
 @dataclass(frozen=True)
@@ -66,10 +66,10 @@ def select_backend(plan: AnalysisPlan) -> BackendSelection:
     """
     requested = plan.execution.backend
     if requested in ('reference', 'numpy'):
-        return BackendSelection(requested, requested, '使用显式指定的数值后端')
+        return BackendSelection(requested, requested, 'the backend set in the config is used')
     if requested != 'auto':
-        return BackendSelection(requested, 'unavailable', '不支持的数值后端')
-    conservative = BackendSelection('auto', 'numpy', '该计划不属于已验证的自动选择类别，沿用 NumPy')
+        return BackendSelection(requested, 'unavailable', 'unsupported backend')
+    conservative = BackendSelection('auto', 'numpy', 'this plan is not in a checked class for automatic choice, so NumPy is kept')
     if (plan.extensions is not None or plan.transforms or plan.aggregations or plan.sequences
             or plan.message_calculations or not plan.calculations):
         return conservative
@@ -99,9 +99,9 @@ def select_backend(plan: AnalysisPlan) -> BackendSelection:
         from ..sources.can_spec import can_field_from_key
         fields = tuple(can_field_from_key(item.field) for item in definitions)
         if len({(f.channel, f.frame_id, f.is_extended, f.is_fd) for f in fields}) == 1:
-            return BackendSelection('auto', 'reference', '同一报文定位的简单实际时间积分采用 reference')
+            return BackendSelection('auto', 'reference', 'a simple actual-time integral from one frame location uses reference')
     if source.source_type == 'signal_csv' and len(definitions) == 1:
-        return BackendSelection('auto', 'reference', '单信号 CSV 实际时间积分采用 reference')
+        return BackendSelection('auto', 'reference', 'an actual-time integral from a single-signal CSV uses reference')
     return _streaming_selection(plan, conservative)
 
 
@@ -123,6 +123,6 @@ def execution_plan(plan: AnalysisPlan) -> AnalysisPlan:
     """
     selected = select_backend(plan)
     if selected.selected == 'unavailable':
-        raise ValueError('未支持的执行backend：' + str(selected.requested))
+        raise ValueError('unsupported backend: ' + str(selected.requested))
     return plan if selected.selected == plan.execution.backend else replace(
         plan, execution=replace(plan.execution, backend=selected.selected))

@@ -246,10 +246,10 @@ class DirectBLFTests(unittest.TestCase):
         for kind in (KIND_ERROR, KIND_FD):
             with self.assertRaises(DirectExportUnsupported):
                 build_blf_objects(*one(kind=kind))
-        with self.assertRaisesRegex(ValueError, '远程帧未提供DLC，不能无损导出BLF'):
+        with self.assertRaisesRegex(ValueError, 'A remote frame has no DLC, so it cannot be exported to BLF without loss'):
             build_blf_objects(*one(kind=KIND_REMOTE, flags=FLAG_REMOTE | FLAG_REMOTE_NO_DLC))
         for channel in (0, 65536):
-            with self.assertRaisesRegex(ValueError, 'BLF需要0至65534的明确整数通道'):
+            with self.assertRaisesRegex(ValueError, 'BLF needs an explicit integer channel from 0 to 65534'):
                 build_blf_objects(*one(channel=channel))
         self.assertEqual(build_blf_objects(FrameColumns.empty(0), np.empty(0, np.uint8), np.empty(0, np.int64))[0].size, 0)
 
@@ -341,7 +341,7 @@ class DirectBLFTests(unittest.TestCase):
         for chunk in (8 * 1024 * 1024, 600):
             with self.assertRaises(CANTextError) as caught:
                 self.scan(BLFSpec(path), chunk_bytes=chunk)
-            self.assertEqual((caught.exception.line_number, caught.exception.reason), (None, '原记录25时间回退'))
+            self.assertEqual((caught.exception.line_number, caught.exception.reason), (None, 'Time goes backwards at record 25'))
             self.assertEqual(self.budget.ram_bytes, 0)
 
     def test_damaged_files_go_back_to_existing_path(self):

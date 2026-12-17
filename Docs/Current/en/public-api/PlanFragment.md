@@ -40,5 +40,5 @@ No explicit parameters; reads the immutable generated declarations. Returns a di
 
 ## Source locations
 
-- [`src/chronaxis/planning/preset_models.py:170`](../../../../src/chronaxis/planning/preset_models.py#L170) — line number in the Chronaxis 0.4.0 source.
-- [`src/chronaxis/planning/preset_models.py:184`](../../../../src/chronaxis/planning/preset_models.py#L184) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/planning/preset_models.py:170`](../../../../src/chronaxis/planning/preset_models.py#L170) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/planning/preset_models.py:184`](../../../../src/chronaxis/planning/preset_models.py#L184) — line number in the Chronaxis 0.5.0 source.

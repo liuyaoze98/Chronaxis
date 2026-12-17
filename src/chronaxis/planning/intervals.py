@@ -33,16 +33,16 @@ class IntervalChoice:
         参数: 无，读取mode、step_ns和driver。返回: None。异常: TypeError/ValueError为模式、纳秒范围或信号名错误。副作用: 无。
         """
         if type(self.mode) is not str or self.mode not in ('actual', 'fixed', 'dbc'):
-            raise ValueError('interval.mode需要actual、fixed或dbc')
+            raise ValueError('interval.mode must be actual, fixed or dbc')
         if self.mode == 'fixed':
             if type(self.step_ns) is not int or not 0 < self.step_ns <= (1 << 63) - 1:
-                raise ValueError('fixed间隔需要int64范围内正整数纳秒')
+                raise ValueError('a fixed interval must be positive integer nanoseconds in the int64 range')
         elif self.step_ns is not None:
-            raise ValueError('只有fixed接受间隔数值')
+            raise ValueError('only fixed accepts an interval value')
         if self.driver is not None:
             require_identifier(self.driver, 'interval.driver')
             if self.mode == 'actual':
-                raise ValueError('actual沿既有更新时间推进，不接受driver')
+                raise ValueError('actual follows the real update times and does not accept driver')
 
 
 @dataclass(frozen=True)
@@ -63,18 +63,18 @@ class IntervalPlan:
         参数: 无，读取default、overrides及resolved。返回: None。异常: TypeError/ValueError为非冻结选择、节点重复或非法名称。副作用: 无。
         """
         if type(self.default) is not IntervalChoice:
-            raise TypeError('intervals.default需要IntervalChoice')
+            raise TypeError('intervals.default must be an IntervalChoice')
         for label, entries in (('overrides', self.overrides), ('resolved', self.resolved)):
             if type(entries) is not tuple:
-                raise TypeError('intervals.' + label + '需要tuple')
+                raise TypeError('intervals.' + label + ' must be a tuple')
             names = set()
             for entry in entries:
                 if (type(entry) is not tuple or len(entry) != 2
                         or type(entry[1]) is not IntervalChoice):
-                    raise TypeError('interval选择需要(node_id, IntervalChoice)')
+                    raise TypeError('an interval choice must be (node_id, IntervalChoice)')
                 require_identifier(entry[0], 'interval.node_id')
                 if entry[0] in names:
-                    raise ValueError('interval节点重复：' + entry[0])
+                    raise ValueError('duplicate interval node: ' + entry[0])
                 names.add(entry[0])
 
 
@@ -96,7 +96,7 @@ class DiagnosticPlan:
         参数: 无，读取三个独立开关。返回: None。异常: TypeError为任一值不是原生bool。副作用: 无。
         """
         if any(type(value) is not bool for value in (self.trace, self.integrity, self.retain_work)):
-            raise TypeError('diagnostics各项需要bool')
+            raise TypeError('every diagnostics item must be bool')
 
 
 def parse_diagnostics(value) -> DiagnosticPlan:
@@ -115,9 +115,9 @@ def _choice(value, path) -> IntervalChoice:
     """
     raw = object_at(value, path, ('mode',), ('value', 'driver'))
     if 'driver' in raw and type(raw['driver']) is not str:
-        raise PlanValidationError(path + '.driver', '显式driver需要原信号名称，不能为null或其他类型')
+        raise PlanValidationError(path + '.driver', 'driver must be a source signal name, not null or another type')
     if (raw['mode'] == 'fixed') != ('value' in raw):
-        raise PlanValidationError(path + '.value', 'fixed必须给value，其他模式不接受value')
+        raise PlanValidationError(path + '.value', 'fixed needs value, and other modes do not accept value')
     step = duration_at(raw['value'], path + '.value', positive=True) if 'value' in raw else None
     return model_at(IntervalChoice, path, raw['mode'], step, raw.get('driver'))
 
@@ -183,18 +183,18 @@ def _resolve(plan, choice, aliases, path):
         for alias in aliases:
             candidates.setdefault(_driver_key(plan, alias), alias)
         if len(candidates) != 1:
-            raise PlanValidationError(path + '.driver', '需要显式指定驱动信号；候选数量=' + str(len(candidates)))
+            raise PlanValidationError(path + '.driver', 'name the driver signal; number of candidates=' + str(len(candidates)))
         driver = next(iter(candidates.values()))
     # 显式驱动允许作为独立时钟信号，但必须是当前原信号，而非派生名称。
     declared = {item.definition.name: item.definition for item in plan.signals}
     if driver not in declared:
-        raise PlanValidationError(path + '.driver', 'driver必须是当前已声明的原信号')
+        raise PlanValidationError(path + '.driver', 'driver must be a declared source signal')
     source = next(item for item in plan.sources if item.name == declared[driver].source)
     # 独立时钟驱动也必须与表达式来源可比较，不能把不同相对起点直接计成同一段。
     model_at(plan.bindings.require_synchronized, path + '.driver',
              tuple(dict.fromkeys((*aliases, driver))))
     if choice.mode == 'dbc' and source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv'):
-        raise PlanValidationError(path + '.mode', 'DBC周期仅适用于原始报文，已解析数据不可选择')
+        raise PlanValidationError(path + '.mode', 'the DBC period only applies to raw frames, not to decoded data')
     return replace(choice, driver=driver)
 
 
@@ -211,9 +211,9 @@ def resolve_intervals(plan, default, overrides) -> IntervalPlan:
     names = {name for name, _ in consumers}
     unknown = set(dict(overrides)) - names
     if unknown:
-        raise PlanValidationError('$.intervals.overrides', '不是间隔消费者：' + ', '.join(sorted(unknown)))
+        raise PlanValidationError('$.intervals.overrides', 'these do not use intervals: ' + ', '.join(sorted(unknown)))
     if not consumers and default != IntervalChoice():
-        raise PlanValidationError('$.intervals.default', '本任务没有普通间隔消费者；legacy_sum保留表达式period')
+        raise PlanValidationError('$.intervals.default', 'nothing in this job uses a normal interval; legacy_sum keeps the expression period')
     lookup = dict(declared.overrides)
     resolved = tuple((name, _resolve(plan, lookup.get(name, default), aliases,
                                     '$.intervals.overrides.' + name)) for name, aliases in consumers)
@@ -222,7 +222,7 @@ def resolve_intervals(plan, default, overrides) -> IntervalPlan:
     for transform in plan.transforms:
         if transform.host_spec is not None and modes[transform.name].mode not in transform.host_spec.interval_modes:
             raise PlanValidationError('$.intervals.overrides.'+transform.name,
-                                      f'宿主时序扩展 {transform.operation} 不支持所选间隔，支持 {transform.host_spec.interval_modes}')
+                                      f'host time-series extension {transform.operation} does not support the chosen interval; it supports {transform.host_spec.interval_modes}')
     return IntervalPlan(default, overrides, resolved)
 
 
@@ -235,7 +235,7 @@ def parse_intervals(value, plan) -> IntervalPlan:
     default = _choice(raw.get('default', {'mode': 'actual'}), '$.intervals.default')
     overrides = raw.get('overrides', {})
     if type(overrides) is not dict:
-        raise PlanValidationError('$.intervals.overrides', '需要以节点ID为键的对象')
+        raise PlanValidationError('$.intervals.overrides', 'must be an object keyed by node ID')
     entries = tuple((name, _choice(choice, '$.intervals.overrides.' + name))
                     for name, choice in overrides.items())
     return model_at(resolve_intervals, '$.intervals', plan, default, entries)
@@ -247,7 +247,7 @@ def require_interval_declarations(plan):
     参数: plan为待验证的AnalysisPlan。返回: None。异常: TypeError/ValueError为版本、新类型或解析结果不一致；引用错误由公共报告收集。副作用: 无，不重编译表达式。
     """
     if type(plan.intervals) is not IntervalPlan or type(plan.diagnostics) is not DiagnosticPlan:
-        raise TypeError('当前计划需要IntervalPlan与DiagnosticPlan')
+        raise TypeError('the plan needs an IntervalPlan and a DiagnosticPlan')
     expected = resolve_intervals(plan, plan.intervals.default, plan.intervals.overrides)
     if expected != plan.intervals:
-        raise ValueError('intervals.resolved与当前消费者或驱动不一致')
+        raise ValueError('intervals.resolved does not match the current users or drivers')

@@ -65,7 +65,7 @@ class ReferenceTimeReduction:
             return None
         result = self._weight_sum.finish('s')
         if result.calculation_failed:
-            raise OverflowError('周期权重累计失败')
+            raise OverflowError('Adding up period weights failed')
         return 0.0 if result.value is None else result.value
 
     @property
@@ -91,9 +91,9 @@ class ReferenceTimeReduction:
         actual = require_time_series(series, self._spec, self._input_unit, self._dtype)
         require_time_options(series, self._step_ns, valid_until_ns, retain_unknown_ranges)
         if type(retain_mean_terms) is not bool or retain_mean_terms and (self._spec.operation != 'time_weighted_mean' or self._denominator is not None):
-            raise ValueError('仅均值首遍可请求必要回读项')
+            raise ValueError('Only the first pass of a mean can ask for read-back items')
         if self._identity is not None and self._identity != series.binding_identity:
-            raise ValueError('时间归约不能跨绑定身份累计')
+            raise ValueError('Time reduction cannot add up across binding identities')
         self._identity = series.binding_identity
         # 仅mean需要浮点精度门槛，极值不把大整数无声转成浮点数。
         values = tuple(to_float_reference(value) for value in series.values) if self._spec.operation == 'time_weighted_mean' or self._moments is not None else series.values
@@ -183,11 +183,11 @@ class ReferenceTimeReduction:
         不接收逐项数值：时长与区间数是整数相加，极值是“先到先得”的比较，与分块方式无关。
         """
         if self._step_ns is not None or self._moments is not None or self._denominator is not None:
-            raise ValueError('合计入口只用于实际间隔的时长、时间极值与均值首遍')
+            raise ValueError('The total entry is only for durations, time extremes and the first mean pass with the actual gap')
         if (any(type(item) is not int for item in (value_duration_ns, selected_duration_ns, terms))
                 or not 0 <= selected_duration_ns <= value_duration_ns or terms < 0
                 or candidate is not None and self._spec.operation not in ('min_time', 'max_time')):
-            raise ValueError('时间统计合计不合法')
+            raise ValueError('Invalid time statistics total')
         if candidate is not None:
             # 与push相同：已有候选在前，相等时保留先到的那个。
             self._candidate = candidate if self._candidate is None else (
@@ -208,10 +208,10 @@ class ReferenceTimeReduction:
             return TimeReductionResult(value, self._unit, quality != Q.NONE, quality, self._terms)
         if self._spec.operation == 'time_weighted_mean':
             if self._denominator is None:
-                raise RuntimeError('时间均值第一遍只收事实，不能生成数值')
+                raise RuntimeError('The first pass of a time mean only collects facts and cannot give a value')
             measured = self._selected_duration if self._step_ns is None else self.selected_weight_seconds
             if measured != self._denominator:
-                raise ValueError('时间均值第二遍有效时长与整窗分母不同')
+                raise ValueError('The valid duration in the second pass of a time mean differs from the whole-window denominator')
             if self._numeric_quality != Q.NONE:
                 return TimeReductionResult(None, self._unit, True, self._numeric_quality, self._terms)
             # 本参考原序核finish直接执行一次转换；输出映射不再乘因子。

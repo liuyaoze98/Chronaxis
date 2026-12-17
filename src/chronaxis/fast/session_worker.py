@@ -19,7 +19,7 @@ def worker_main(control, data, cancel):
     异常: 原错误通过控制通道报告；断管退出，finally释放读取器。
     """
     if type(control) is not ControlChannel:
-        raise TypeError('fast工作进程需要固定字节控制端点')
+        raise TypeError('A fast worker process needs a fixed-byte control end point')
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     reader = None
     database = None
@@ -30,7 +30,7 @@ def worker_main(control, data, cancel):
             if command[0] == 'close':
                 break
             if command[0] not in ('file', 'program_file'):
-                raise ValueError('未知fast文件命令')
+                raise ValueError('Unknown fast file command')
             programs_checked = command[0] == 'program_file'
             _, index, spec, directory, expected_digest = command
             from .stream import FileContributions
@@ -39,11 +39,11 @@ def worker_main(control, data, cancel):
             content = Path(spec['dbc']).read_bytes()
             digest = sha256(content).hexdigest()
             if digest != expected_digest:
-                raise ValueError('运行期间DBC内容变化')
+                raise ValueError('The DBC changed during the run')
             if identity != digest:
                 database = load_dbc_file(spec['dbc'], cantools)
                 if sha256(Path(spec['dbc']).read_bytes()).hexdigest() != digest:
-                    raise ValueError('加载期间DBC内容变化')
+                    raise ValueError('The DBC changed while it was being loaded')
                 identity = digest
             reader = FileContributions(spec, database, cancel, _programs_checked=programs_checked)
             count = 0
@@ -51,7 +51,7 @@ def worker_main(control, data, cancel):
             blocks = iter(batches(reader))
             while True:
                 if cancel.is_set():
-                    raise InterruptedError('fast文件计算取消')
+                    raise InterruptedError('fast file calculation cancelled')
                 started = perf_counter()
                 try:
                     records = next(blocks)
@@ -77,13 +77,13 @@ def worker_main(control, data, cancel):
                     temporary = path.with_suffix('.part')
                     with temporary.open('xb') as output:
                         if output.write(packet) != len(packet):
-                            raise OSError('贡献暂存未完整写入')
+                            raise OSError('The temporary contributions were not written completely')
                     from ..results.platform_files import move_no_replace
                     move_no_replace(temporary,path)
                     clocks['write_seconds'] += perf_counter() - started
                     control.send(('stored', index, count, len(packet)))
                 else:
-                    raise ValueError('未知贡献交付许可')
+                    raise ValueError('Unknown contribution delivery permit')
                 packet = None
                 count += 1
                 # 等待父确认，直传缓冲不能随主进程处理速度无界累积。

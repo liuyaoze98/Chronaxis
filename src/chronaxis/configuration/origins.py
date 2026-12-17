@@ -79,12 +79,12 @@ def configuration_origins(source, *, fields=False):
 
 
 def render_origins(report):
-    """将有限来源记录显示为中文文本。参数: configuration_origins报告。返回: str。异常: 内部报告结构错误。"""
-    lines=['配置来源：'+report['configuration'],
-           '只列显式声明；未读取数据记录。批量任务的子配置需单独查看。']
+    """将有限来源记录显示为英文文本。参数: configuration_origins报告。返回: str。异常: 内部报告结构错误。"""
+    lines=['Config: '+report['configuration'],
+           'Only fields written in the configs are listed; no data were read. Check the configs of batch jobs one by one.']
     for item in report['items']:
         place=item['file']
         if item['line'] is not None:place+=f":{item['line']}:{item['column']}"
         lines.append(item['effective_path']+' ← '+place+' '+item['declared_path'])
-        for path in item.get('resolved_paths',[]):lines.append('  文件路径：'+path)
+        for path in item.get('resolved_paths',[]):lines.append('  File path: '+path)
     return '\n'.join(lines)+'\n'

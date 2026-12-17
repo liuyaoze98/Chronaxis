@@ -22,6 +22,10 @@ def native(value):
     return value
 
 
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
 class RunProcessManifestTests(unittest.TestCase):
     """每项都从真实运行的结果取清单，不手工构造实际启动数。"""
 
@@ -38,7 +42,7 @@ class RunProcessManifestTests(unittest.TestCase):
         """无条件会话积分的计划，满足直接积分与并行积分条件。参数: 分卷、归并方式。返回: AnalysisPlan。"""
         files = [self.file(rows, 'asc') for rows in parts]
         raw = dict(config_version=4, dataset=dict(name='direct'),
-                   sources=[dict(name='bus', paths=[str(p) for p in files], file_merge=merge,
+                   sources=[dict(name='bus', paths=[str(p) for p in files], file_merge=CONFIG_MERGE[merge],
                                  dbc_by_channel={'1': str(self.dbc)})],
                    signals=[dict(name='power', field=dict(frame_id=256, signal='Power'), dtype='float64',
                                  unit='W', valid_for='2s')],

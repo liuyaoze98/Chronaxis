@@ -13,10 +13,10 @@ def validate_code_dtype(dtype, choices):
     同一标签可由多个不同代码表示，此处不反向查找标签。
     """
     if dtype not in (D.INT64, D.UINT64):
-        raise ValueError('枚举 code_dtype 必须是 int64 或 uint64')
+        raise ValueError('The enum code_dtype must be int64 or uint64')
     lower, upper = INTEGER_BOUNDS[dtype]
     if any(type(code) is not int or not lower <= code <= upper for code, _ in choices):
-        raise ValueError('枚举 choices 原码必须是 code_dtype 可表示的整数')
+        raise ValueError('Enum choices codes must be integers that code_dtype can hold')
 
 
 def compile_enum_code(compiler, call):
@@ -27,13 +27,13 @@ def compile_enum_code(compiler, call):
     """
     from .expression import _node
     if len(call.args) != 1 or call.keywords:
-        compiler._error(call, 'enum_code 需要一个枚举信号参数')
+        compiler._error(call, 'enum_code needs one enum signal')
     operand = compiler.visit(call.args[0])
     if operand.operator != 'name' or operand.dtype is not D.ENUM:
-        compiler._error(call, 'enum_code 需要来自声明信号的枚举值')
+        compiler._error(call, 'enum_code needs an enum value from a declared signal')
     dtype = compiler.signals[operand.name].code_dtype
     if dtype is None:
-        compiler._error(call, 'enum_code 需要已核实的整数原码类型，请声明 code_dtype: int64 或 uint64')
+        compiler._error(call, 'enum_code needs a checked integer code type; set code_dtype: int64 or uint64')
     return _node('enum_code', dtype, '1', (operand,))
 
 
@@ -175,7 +175,7 @@ def history_code(definition, sample):
     if sample.value.code is not None:
         return sample.value.code
     if not sample.original_present:
-        raise ValueError('enum_code 需要回读时保留枚举原始整数')
+        raise ValueError('enum_code needs the raw enum integers to be kept when reading back')
     quality = sample.value.quality
     if sample.original_value is not None:
         quality &= ~Q.OUT_OF_RANGE
@@ -207,7 +207,7 @@ def enum_code_reference(node, operand):
         return operand.code
     if operand.code is None and operand.quality & (Q.MISSING | Q.STALE):
         return ScalarValue(None, node.dtype, False, operand.quality)
-    raise ValueError('枚举缺少与声明一致的原码投影，无法从标签还原代码')
+    raise ValueError('The enum has no code projection that matches the declaration, so codes cannot be found from labels')
 
 
 def enum_code_numpy(node, operand):
@@ -223,4 +223,4 @@ def enum_code_numpy(node, operand):
     if operand.code is None and np.all((operand.quality & int(Q.MISSING | Q.STALE)) != 0):
         return NumericArray(node.dtype, np.zeros(len(operand.values), dtype=DTYPES[node.dtype]),
                             operand.valid, operand.quality)
-    raise ValueError('枚举缺少与声明一致的原码投影，无法从标签还原代码')
+    raise ValueError('The enum has no code projection that matches the declaration, so codes cannot be found from labels')

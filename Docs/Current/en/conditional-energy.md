@@ -10,7 +10,7 @@ The supplied ASC logs and DBC are synthetic examples. They do not establish the 
 
 Use [conditional-energy.yaml](../examples/conditional-energy.yaml), [part-1.asc](../examples/data/can/conditional-energy/part-1.asc), [part-2.asc](../examples/data/can/conditional-energy/part-2.asc), and [signals.dbc](../examples/data/can/conditional-energy/signals.dbc). The first log covers 0–89 seconds and the second continues at 90–123 seconds. The teaching DBC defines state, current, and voltage in message `0x100`, with a 1000 ms period.
 
-This example covers Chronaxis 0.4.0. First install it as described in [Installation](installation.md); `pip install "chronaxis==0.4.0"` is recommended. Installation includes the CAN dependencies declared for this version; do not independently install a different `cantools` version. Then change to the manual's [examples directory](installation.md#find-examples) and run:
+This example covers Chronaxis 0.5.0. First install it as described in [Installation](installation.md); `pip install "chronaxis==0.5.0"` is recommended. Installation includes the CAN dependencies declared for this version; do not independently install a different `cantools` version. Then change to the manual's [examples directory](installation.md#find-examples) and run:
 
 ```powershell
 chronaxis validate conditional-energy.yaml --format json
@@ -95,15 +95,15 @@ Exactly 10 A qualifies because this task uses `>=`. The charging preset's `curre
 <a id="实际输出与解释"></a>
 ## 4. Actual output and interpretation
 
-See the supplied [事件结果.csv](../examples/results/conditional-energy-yaml/事件结果.csv) (event results) and [result-summary.json](../examples/results/conditional-energy-yaml/result-summary.json).
+See the supplied [event_results.csv](../examples/results/conditional-energy-yaml/event_results.csv) (event results) and [result-summary.json](../examples/results/conditional-energy-yaml/result-summary.json).
 
-| 区间 | 开始时间（s） | 结束时间（s） | 区间状态 | energy_kwh（kWh） | energy_kwh：状态 | 统计开始（s） |
+| Event no. | Start (s) | End (s) | Status | energy_kwh (kWh) | energy_kwh status | Statistics start (s) |
 |---|---|---|---|---|---|---|
-| 1 | 61 | 122 | 正常结束 | 0.06777777777777777 | 完整 | 61 |
+| 1 | 61 | 122 | ended | 0.06777777777777777 | complete | 61 |
 
-`区间` is the interval number; the next two columns are actual start and end times. `正常结束` means the interval ended normally, and `完整` means the calculation is complete. Only the 61-second activity qualifies. Its calculation range is `[61, 122)`, including the first 60 seconds.
+The table shows only the columns of interest; the full file also has `Rule`, `Note` (interval note) and `energy_kwh note` (calculation note), here `eligible` and empty. `Event no.` is the interval number; the next two columns are actual start and end times. `ended` means the interval ended normally, and `complete` means the calculation is complete. Only the 61-second activity qualifies. Its calculation range is `[61, 122)`, including the first 60 seconds.
 
-The strict threshold is first met at 121.000000001 seconds—the first nanosecond strictly beyond 60 seconds from the onset. That confirmation does not change the integration start. The last column `统计开始（s）` (statistics start) is 61, showing where integration begins; with `selection_origin: confirmed` it becomes 121.000000001 and the energy becomes 0.00111111111 kWh. The ordinary table does not save an extra confirmation timestamp; use `iter_events()` when your task needs it.
+The strict threshold is first met at 121.000000001 seconds—the first nanosecond strictly beyond 60 seconds from the onset. That confirmation does not change the integration start. The last column `Statistics start (s)` is 61, showing where integration begins; with `selection_origin: confirmed` it becomes 121.000000001 and the energy becomes 0.00111111111 kWh. The ordinary table does not save an extra confirmation timestamp; use `iter_events()` when your task needs it.
 
 The manifest's `analysis_outcome.rules` reports one `eligible` event with `has_unknown: false`; `calculations.complete` is 1. These are counts, not energy values. A run marked completed means it ran and published successfully; calculation quality is reported separately.
 
@@ -119,14 +119,14 @@ manifest_path = Path(sys.argv[1])
 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
 path = next(manifest_path.parent / item["name"]
             for item in manifest["outputs"]
-            if item["name"].startswith("事件结果_"))
+            if item["name"].startswith("event_results_"))
 with path.open(encoding="utf-8-sig", newline="") as stream:
     for row in csv.DictReader(stream):
-        print(row["开始时间（s）"], row["结束时间（s）"],
-              row["energy_kwh（kWh）"], "kWh", row["energy_kwh：状态"])
+        print(row["Start (s)"], row["End (s)"],
+              row["energy_kwh (kWh)"], "kWh", row["energy_kwh status"])
 ```
 
-Save this as `show_energy.py` and run `python show_energy.py "the manifest path from the CLI summary"`. The output is `61 122 0.06777777777777777 kWh 完整`. For existing programs that need the original `events` and `calculations` tables, select the [CSV or JSONL interchange format](results.md#choose-an-exchange-format-for-other-software).
+Save this as `show_energy.py` and run `python show_energy.py "the manifest path from the CLI summary"`. The output is `61 122 0.06777777777777777 kWh complete`. For existing programs that need the original `events` and `calculations` tables, select the [CSV or JSONL interchange format](results.md#choose-an-exchange-format-for-other-software).
 
 <a id="换成自己的asc或blf"></a>
 ## 5. Replace the example with your ASC or BLF logs

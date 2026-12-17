@@ -63,7 +63,7 @@ class InputRequirementsTests(unittest.TestCase):
         with static_only():
             report = explain_analysis_plan(plan)
         self.assertEqual(dict(report.history_ns), {'current': 2_000_000_000, 'voltage': 2_000_000_000})
-        self.assertTrue(any('仅保留静态声明检查' in item and 'alarm' in item
+        self.assertTrue(any('get only the static check' in item and 'alarm' in item
             for item in report.validation.warnings))
 
     def test_unused_derived_is_not_a_result_root(self):
@@ -205,7 +205,7 @@ class InputRequirementsTests(unittest.TestCase):
         with static_only():
             report = explain_analysis_plan(plan)
         self.assertEqual(dict(report.history_ns), {})
-        self.assertTrue(any('不生成普通样本或TTL历史' in item for item in report.validation.warnings))
+        self.assertTrue(any('no normal samples or TTL history' in item for item in report.validation.warnings))
 
     def test_observation_raw_and_immutable_source_order(self):
         """无值依赖来源仍保观测，原帧导出单列，有限需求不能被改写。
@@ -216,7 +216,7 @@ class InputRequirementsTests(unittest.TestCase):
         other = deepcopy(config['sources'][0])
         other['name'] = 'observation_only'
         config['sources'].insert(0, other)
-        config['outputs'] = dict(can_frames=dict(source='observation_only', format='blf', source_time_reference='epoch'))
+        config['outputs'] = dict(can_frames=dict(source='observation_only', format='blf', source_time_reference='epoch', name='frames'))
         _, requirements = self.build(config)
         self.assertEqual(requirements.observation_sources, ('observation_only',))
         self.assertEqual(requirements.for_source('bus').time_scope, 'selected')

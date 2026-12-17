@@ -200,7 +200,7 @@ class _SyntaxCompiler:
         # 不接无类型计划或可变派生列表。
         if not isinstance(bindings, (SignalBindings, DecodedBindings, DeclarationBindings, MessageBindings, MessageDeclarations)) or not isinstance(derived, tuple) or any(not isinstance(item, DerivedDefinition) for item in derived):
             # 结构错误先于解析/执行。
-            raise TypeError('解析需要typed真实/声明绑定及tuple DerivedDefinition')
+            raise TypeError('Parsing needs typed real or declared bindings and a tuple of DerivedDefinition')
         # bindings已校验signals唯一/安全别名。
         self.bindings = bindings
         # 版本由绑定定义决定；公开入口另检查显式版本不能重解释旧绑定。
@@ -213,7 +213,7 @@ class _SyntaxCompiler:
         # 重复派生声明不能靠字典覆盖隐藏。
         if len({item.name for item in derived}) != len(derived) or set(item.name for item in derived) != set(bindings.derived_names):
             # 登记名称不等于表达式已经接线。
-            raise ValueError('derived声明与bindings名称不一致或重复')
+            raise ValueError('derived names do not match the bindings, or repeat')
         # 显式派生表自有副本，只读保存。
         self.derived = MappingProxyType({item.name: item for item in derived})
         # 本次缓存没有上次任务的节点/值。
@@ -229,7 +229,7 @@ class _SyntaxCompiler:
         异常: ValueError定位行/列，不自动点号改名。
         """
         # AST位置从0列转用户可读1列；别名只来自当前计划。
-        raise ValueError(f'行{getattr(node, "lineno", 1)}列{getattr(node, "col_offset", 0)+1}：{message}；可用别名：{", ".join((*self.signals, *self.derived, *self.parameters))}')
+        raise ValueError(f'line {getattr(node, "lineno", 1)} column {getattr(node, "col_offset", 0)+1}: {message}; available names: {", ".join((*self.signals, *self.derived, *self.parameters))}')
 
     def parse(self, text, unit=None):
         """解析一个表达式并验证根结果单位/枚举域。
@@ -250,17 +250,17 @@ class _SyntaxCompiler:
             tree = ast.parse(text, mode='eval')
         except SyntaxError as error:
             # 用户语法错是执行前配置错误。
-            raise ValueError(f'表达式语法错误：行{error.lineno}列{error.offset} {error.msg}') from error
+            raise ValueError(f'Expression syntax error: line {error.lineno} column {error.offset} {error.msg}') from error
         # 根声明单位只用于当前层，嵌套未知组合需独立派生声明。
         root = self.visit(tree.body, declared_unit=unit)
         # 原始字符串literal不能作为任意字符串表达式执行。
         if root.dtype is SignalDType.ENUM and not root.labels:
             # 字符串只有显式枚举比较才能获得合法域。
-            self._error(tree.body, '字符串仅允许声明枚举域内的eq/ne')
+            self._error(tree.body, 'Strings can only be compared with == or != against a declared enum')
         # 纯整数根也必须属于64位类型，不定义额外无界输出。
         if root.operator == 'const' and root.dtype in INTEGER_BOUNDS and not INTEGER_BOUNDS[root.dtype][0] <= root.value <= INTEGER_BOUNDS[root.dtype][1]:
             # 超大比较边界已通过特殊节点实现，正常输出不放行。
-            self._error(tree.body, '整数字面量超出结果dtype')
+            self._error(tree.body, 'The integer literal does not fit the result dtype')
         # 有单位结果不能靠unit字段自动做隐式转换。
         root = self._final_unit(root, unit, tree.body)
         # AST仅作为身份结构，不作为运行时eval输入。
@@ -275,7 +275,7 @@ class _SyntaxCompiler:
         """
         # 已知单位由单位编译器换算；此共享接点只核对无法推导的结果标签。
         if unit is not None and root.unit != unit:
-            self._error(node, f'结果单位{root.unit}与声明{unit}不一致，须显式转换')
+            self._error(node, f'result unit {root.unit} differs from the declared {unit}; convert it explicitly')
         return root
 
     def _name(self, node):
@@ -305,11 +305,11 @@ class _SyntaxCompiler:
         # 访问栈包含同名证明环，须执行前拒绝。
         if node.id in self.visiting:
             # 保留完整依赖路径便于配置修正。
-            self._error(node, '派生循环依赖：'+' -> '.join((*self.visiting, node.id)))
+            self._error(node, 'derived signals depend on each other in a loop: '+' -> '.join((*self.visiting, node.id)))
         # 未知名字不能推测原字段或语义名称。
         if node.id not in self.derived:
             # 错误提供当前可用名称。
-            self._error(node, f'未知别名{node.id}')
+            self._error(node, f'unknown name {node.id}')
         # 开始解析当前派生节点的依赖。
         self.visiting.append(node.id)
         # 派生表达式和明确单位必须真正接线。
@@ -340,8 +340,8 @@ class _SyntaxCompiler:
             # 仅裸字符串可进入指定枚举域。
             if other.dtype is not SignalDType.ENUM or literal.operator != 'const' or literal.value not in other.labels:
                 # 未声明标签不自动取第一项；列出可选文字，便于发现DBC编码或拼写问题（FIX-RIGID-01/A1）。
-                choices = '' if other.dtype is not SignalDType.ENUM else '，可选：' + '、'.join(repr(item) for item in other.labels[:30]) + ('等' if len(other.labels) > 30 else '')
-                self._error(node, '枚举字面量不在声明域' + choices)
+                choices = '' if other.dtype is not SignalDType.ENUM else '; choose from: ' + ', '.join(repr(item) for item in other.labels[:30]) + (' and more' if len(other.labels) > 30 else '')
+                self._error(node, 'the enum literal is not among the declared values' + choices)
             # 字符串不作一般单位转换，只保留同域比较。
             return replace(literal, labels=other.labels, unit=other.unit, unit_status=other.unit_status)
         # 数字常量与bool不能混用，bool不是隐式0/1。
@@ -355,7 +355,7 @@ class _SyntaxCompiler:
                 # 目标整数字面量必须可表示，而非算术runtime缺失。
                 if not INTEGER_BOUNDS[other.dtype][0] <= literal.value <= INTEGER_BOUNDS[other.dtype][1]:
                     # 包含uint信号加负整数字面量的配置拒绝。
-                    self._error(node, '整数字面量无法在算术dtype中表示')
+                    self._error(node, 'the integer literal cannot be held in the arithmetic dtype')
                 # 原整数值保持精确，不先变float。
                 return replace(literal, dtype=other.dtype)
             # 纯整数子树只含定宽算术/abs/neg，逐节点重建静态目标dtype。
@@ -367,7 +367,7 @@ class _SyntaxCompiler:
             # 原整数constant域仍需64位，超宽只允许整数精确比较专用节点。
             if literal.operator == 'const' and not INTEGER_BOUNDS[literal.dtype][0] <= literal.value <= INTEGER_BOUNDS[literal.dtype][1]:
                 # 字面量越界是执行前错误。
-                self._error(node, '数值字面量超出64位原类型')
+                self._error(node, 'the number literal does not fit in 64 bits')
             # to_float由两个独立数值后端在runtime检查精确表示。
             return _node('to_float', SignalDType.FLOAT64, literal.unit, (literal,))
         # 显式float字面量对整数保持float，后续有精度mask。
@@ -393,7 +393,7 @@ class _SyntaxCompiler:
             # 已知不同标签也必须额外显式转换，不根据同量纲猜倍率。
             if left.unit != right.unit:
                 # 未知不同标签同样不能假设等价。
-                self._error(node, f'单位{left.unit}/{right.unit}不一致，须显式转换')
+                self._error(node, f'units {left.unit}/{right.unit}; convert it explicitly')
             # 比较结果unit1，算术保留操作数单位。
             return left, right, '1' if operator == 'compare' else left.unit
         # 无量纲乘除不会引入新工程量纲。
@@ -409,7 +409,7 @@ class _SyntaxCompiler:
             # 任意结果标签仍unverified，即使用户标成W。
             return replace(left, unit_status='unverified'), right, declared_unit
         # 已知未支持组合不能用标签覆盖当证明。
-        self._error(node, f'未支持单位组合{left.unit} {operator} {right.unit}，需显式规范化/派生声明')
+        self._error(node, f'unsupported unit combination {left.unit} {operator} {right.unit}; convert explicitly or use a derived signal')
 
     def _state_literal(self, operator, left, right, node):
         """按取值表处理“信号 与 状态码/文字”的比较（FIX-STATE-01）。
@@ -434,7 +434,7 @@ class _SyntaxCompiler:
             if operator not in ('eq', 'ne'):
                 # 文字没有大小顺序；只在信号有取值表、写的是文字时给出专门说明，其余交原规则。
                 if is_text and target.dtype in NUMERIC and state_pairs(definition):
-                    self._error(node, '状态文字只能用==或!=比较')
+                    self._error(node, 'state text can only be compared with == or !=')
                 return None
             try:
                 if is_text and target.dtype in NUMERIC:
@@ -507,13 +507,13 @@ class _SyntaxCompiler:
         # enum比较必须同域，不能直接比较同编码不同标签。
         if left.dtype is SignalDType.ENUM and left.labels != right.labels:
             # 当前首版没有枚举跨域自动归一化。
-            self._error(node, '枚举比较需要相同声明域')
+            self._error(node, 'enum comparison needs the same declared values')
         # 正常算术const叶仍必须在其静态类型内，即使两側都是常量。
         for operand in (left, right):
             # 巨大整数仅在前述特殊比较节点允许。
             if operand.operator == 'const' and operand.dtype in INTEGER_BOUNDS and not INTEGER_BOUNDS[operand.dtype][0] <= operand.value <= INTEGER_BOUNDS[operand.dtype][1]:
                 # 不能在runtime模型构造时才失败。
-                self._error(node, '整数字面量超出运算dtype')
+                self._error(node, 'the integer literal does not fit the operation dtype')
         # 真实依赖/constant状态由统一节点模型汇总。
         return _node(operator, dtype, unit, (left, right), allow_float_literal=float_literal)
 
@@ -531,7 +531,7 @@ class _SyntaxCompiler:
             # 不接受None、bytes、complex或任意对象。
             if type(value) not in (bool, int, float, str) or type(value) is float and not isfinite(value):
                 # 非有限literal同样是配置错误。
-                self._error(node, '仅支持有限数字/bool及枚举字符串literal')
+                self._error(node, 'only finite numbers, bool and enum string literals are supported')
             # 字符串暂存为ENUM，只有后续明确域比较才合法。
             dtype = SignalDType.BOOL if type(value) is bool else SignalDType.ENUM if type(value) is str else SignalDType.FLOAT64 if type(value) is float else SignalDType.INT64 if value <= 2 ** 63 - 1 else SignalDType.UINT64
             # 纯literal无单位、无来源依赖。
@@ -559,7 +559,7 @@ class _SyntaxCompiler:
                 # unary+保留原typed树，neg由独立数值核处理。
                 return child if isinstance(node.op, ast.UAdd) else _node('neg', child.dtype, child.unit, (child,))
             # 位取反等未支持形式拒绝。
-            self._error(node, '未支持一元语法或类型')
+            self._error(node, 'unsupported unary syntax or type')
         # 数值运算仅固定四种。
         if isinstance(node, ast.BinOp) and type(node.op) in BINOPS:
             # 不使用任意Python运算方法。
@@ -569,7 +569,7 @@ class _SyntaxCompiler:
             # 比较类型逐项注册，is/in等均拒绝。
             if any(type(operator) not in CMP for operator in node.ops):
                 # 不能让Python对象身份或容器访问进入DSL。
-                self._error(node, '未支持比较运算')
+                self._error(node, 'unsupported comparison')
             # 中间操作数静态树只编译一次，不执行求值副作用。
             operands = tuple(self.visit(item) for item in (node.left, *node.comparators))
             # 单个比较的类型/单位都先校验。
@@ -583,7 +583,7 @@ class _SyntaxCompiler:
             # 已知False能决定and但不能绕过静态配置错误。
             if any(arg.dtype is not SignalDType.BOOL for arg in args):
                 # 不采用Python返回任意操作数的逻辑语义。
-                self._error(node, 'and/or仅支持bool表达式')
+                self._error(node, 'and/or only work on true/false expressions')
             # TRUE、FALSE和UNKNOWN三种结果的组合规则，由两个解释器各自实现。
             return _node('and' if isinstance(node.op, ast.And) else 'or', SignalDType.BOOL, '1', args)
         # 函数调用必须裸Name且固定注册。
@@ -591,37 +591,37 @@ class _SyntaxCompiler:
             # 属性调用、未注册signal/任意函数禁止。
             if not isinstance(node.func, ast.Name) or node.func.id not in ('abs', 'isclose'):
                 # 不访问用户函数对象，也不隐藏注册自由插件。
-                self._error(node, '函数仅允许注册abs/isclose，属性访问及任意调用禁止')
+                self._error(node, 'only the functions abs and isclose are allowed; attribute access and other calls are not')
             # abs固定一个位置参数，无任意keywords/*args。
             if node.func.id == 'abs':
                 # unpack等AST形式不会满足固定签名。
                 if len(node.args) != 1 or node.keywords:
                     # 不使用库默认自由签名。
-                    self._error(node, 'abs必须为abs(x)')
+                    self._error(node, 'abs must be written abs(x)')
                 # 正常数值类型才能abs。
                 child = self.visit(node.args[0])
                 # bool/enum不可隐式数字化。
                 if child.dtype not in (*INTEGER_BOUNDS, SignalDType.FLOAT64):
                     # 字符串abs拒绝在执行前。
-                    self._error(node, 'abs只支持数值')
+                    self._error(node, 'abs only works on numbers')
                 # signed最小值的runtime质量由数值核处理。
                 return _node('abs', child.dtype, child.unit, (child,))
             # isclose固定两位置参数及完整两个具名容差。
             if len(node.args) != 2 or len(node.keywords) != 2 or {item.arg for item in node.keywords} != {'atol', 'rtol'}:
                 # 不能默默采用NumPy默认容差。
-                self._error(node, 'isclose必须显式atol、rtol及两个位置参数')
+                self._error(node, 'isclose needs two values and explicit atol and rtol')
             # 输入只限数值，不让bool/enum通过float转换。
             a, b = (self.visit(item) for item in node.args)
             # isclose不能通过bool等值合法这一事实绕过数值类型要求。
             if any(item.dtype not in (*INTEGER_BOUNDS, SignalDType.FLOAT64) for item in (a, b)):
                 # 逻辑/枚举不是该函数的数值实参。
-                self._error(node, 'isclose只支持数值实参')
+                self._error(node, 'isclose only works on numbers')
             # isclose需要真正数值常量，不能使用超宽整数比较边界。
             for item in (a, b):
                 # 信号正常值已经由typed模型保证定宽。
                 if item.operator == 'const' and item.dtype in INTEGER_BOUNDS and not INTEGER_BOUNDS[item.dtype][0] <= item.value <= INTEGER_BOUNDS[item.dtype][1]:
                     # 不能把超宽配置literal拖到runtime失败。
-                    self._error(node, 'isclose实参字面量超出64位类型')
+                    self._error(node, 'an isclose literal does not fit in 64 bits')
             # 裸常量首先完成比较单位上下文。
             a, b, _ = self._units('compare', a, b, node)
             # 借等值比较的静态规则检查两侧类型：整数与float64可以混用（判据按float64计算，整数先查精确表示），
@@ -636,7 +636,7 @@ class _SyntaxCompiler:
                 # 大整数只能原64位literal，转换精度仍runtime核查。
                 if tolerance.operator != 'const' or not tolerance.constant or tolerance.dtype not in (*INTEGER_BOUNDS, SignalDType.FLOAT64) or tolerance.value < 0 or tolerance.dtype in INTEGER_BOUNDS and not INTEGER_BOUNDS[tolerance.dtype][0] <= tolerance.value <= INTEGER_BOUNDS[tolerance.dtype][1]:
                     # 表达式/不完整容差直接配置失败。
-                    self._error(keyword.value, 'isclose容差须有限非负数字字面量')
+                    self._error(keyword.value, 'isclose tolerances must be finite non-negative number literals')
                 # atol采用比较单位，rtol无量纲。
                 tolerances[keyword.arg] = replace(tolerance, unit=a.unit if keyword.arg == 'atol' else '1')
             # 数值输入a/b和参数都通过独立float精度核计算判据。
@@ -644,9 +644,9 @@ class _SyntaxCompiler:
         # 点号语法提供位置/原因/别名，而非静默替换下划线。
         if isinstance(node, ast.Attribute):
             # 禁止所有对象访问，不把semantic字符串当属性路径。
-            self._error(node, '禁止ast.Attribute/点号属性访问，请使用已绑定简单别名')
+            self._error(node, 'dotted attribute access is not allowed; use a bound simple name')
         # pow/subscript/comprehension/lambda/starred等统一本白名单拒绝。
-        self._error(node, f'禁止语法{type(node).__name__}')
+        self._error(node, f'syntax not allowed: {type(node).__name__}')
 
 
 def compile_expression(text: str, bindings: SignalBindings | DecodedBindings | MessageBindings, *, derived: tuple[DerivedDefinition, ...] = (), unit: str | None = None, config_version: int | None = None, extensions=None) -> CompiledExpression:
@@ -669,7 +669,7 @@ def compile_expression(text: str, bindings: SignalBindings | DecodedBindings | M
     # 只放行明确可执行绑定；普通或消息声明均不能替代各自实际输入证据。
     if not isinstance(bindings, (SignalBindings, DecodedBindings, MessageBindings)):
         # 静态声明必须走validate_expression，不能生成可执行树。
-        raise TypeError('可执行编译需要真实SignalBindings、DecodedBindings或MessageBindings')
+        raise TypeError('Compiling needs real SignalBindings, DecodedBindings or MessageBindings')
     # 每次使用全新编译状态，隔离绑定和派生节点。
     compiler = _create_compiler(bindings, derived, config_version=config_version, extensions=extensions)
     # 即使派生未被当前根使用也检查配置循环/未知名称。
@@ -704,7 +704,7 @@ def validate_expression(text: str, bindings: DeclarationBindings | MessageDeclar
     # 接口明确拒绝把真实绑定混为纯静态声明。
     if not isinstance(bindings, (DeclarationBindings, MessageDeclarations)):
         # 避免调用侧误把声明身份当执行缓存身份。
-        raise TypeError('静态校验需要DeclarationBindings或MessageDeclarations')
+        raise TypeError('The static check needs DeclarationBindings or MessageDeclarations')
     # 白名单及类型政策共用编译器，不复制另一套宽松DSL。
     compiler = _create_compiler(bindings, derived, config_version=config_version, extensions=extensions)
     # 未被根引用的派生也要检查环和单位。
@@ -733,15 +733,15 @@ def _create_compiler(bindings, derived, *, config_version=None, extensions=None)
     from .unit_conversion import require_config_version
     require_config_version(version)
     if config_version is not None and (type(config_version) is not int or config_version != version):
-        raise ValueError('表达式config_version必须与绑定版本一致')
+        raise ValueError('The expression config_version must match the bindings version')
     bound = getattr(bindings,'extensions',None)
     if extensions is not None and bound is not None and extensions is not bound:
-        raise ValueError('表达式与绑定必须使用同一个宿主ExtensionRegistry')
+        raise ValueError('The expression and the bindings must use the same host ExtensionRegistry')
     registry = bound if extensions is None else extensions
     if registry is not None:
         from ..extensions import ExtensionRegistry
         if type(registry) is not ExtensionRegistry or version != 4:
-            raise ValueError('宿主扩展需要版本4和显式ExtensionRegistry')
+            raise ValueError('Host extensions need version 4 and an explicit ExtensionRegistry')
     # 延迟导入仅解决类型定义依赖，不导入用户配置指定的模块。
     from .expression_v4 import UnitCompiler
     return UnitCompiler(bindings, derived, registry)

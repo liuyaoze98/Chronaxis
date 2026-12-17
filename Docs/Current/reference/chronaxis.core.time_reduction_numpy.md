@@ -50,7 +50,7 @@ NumpyTimeReduction(spec, input_unit, dtype, *, selected_duration_ns=None, partia
 ```
 
 
-源码：[`src/chronaxis/core/time_reduction_numpy.py:29`](../../../src/chronaxis/core/time_reduction_numpy.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_numpy.py:29`](../../../src/chronaxis/core/time_reduction_numpy.py#L29)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTimeReduction-__init__"></a>
 ### `NumpyTimeReduction.__init__`
@@ -81,7 +81,7 @@ NumpyTimeReduction.__init__(spec, input_unit, dtype, *, selected_duration_ns=Non
 
 配置、数组分配错误传播。
 
-源码：[`src/chronaxis/core/time_reduction_numpy.py:36`](../../../src/chronaxis/core/time_reduction_numpy.py#L36)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_numpy.py:36`](../../../src/chronaxis/core/time_reduction_numpy.py#L36)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTimeReduction-selected_weight_seconds"></a>
 ### `NumpyTimeReduction.selected_weight_seconds`
@@ -109,7 +109,7 @@ float或不适用None。
 
 数值故障。
 
-源码：[`src/chronaxis/core/time_reduction_numpy.py:59`](../../../src/chronaxis/core/time_reduction_numpy.py#L59)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_numpy.py:59`](../../../src/chronaxis/core/time_reduction_numpy.py#L59)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTimeReduction-selected_duration_ns"></a>
 ### `NumpyTimeReduction.selected_duration_ns`
@@ -137,7 +137,7 @@ NumpyTimeReduction.selected_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/time_reduction_numpy.py:69`](../../../src/chronaxis/core/time_reduction_numpy.py#L69)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_numpy.py:69`](../../../src/chronaxis/core/time_reduction_numpy.py#L69)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTimeReduction-value_valid_duration_ns"></a>
 ### `NumpyTimeReduction.value_valid_duration_ns`
@@ -165,7 +165,7 @@ NumpyTimeReduction.value_valid_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/time_reduction_numpy.py:74`](../../../src/chronaxis/core/time_reduction_numpy.py#L74)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_numpy.py:74`](../../../src/chronaxis/core/time_reduction_numpy.py#L74)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTimeReduction-push"></a>
 ### `NumpyTimeReduction.push`
@@ -195,9 +195,9 @@ TimeCalculationFacts；数值权重故障与输入覆盖有效性分别记录。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：时间归约不能跨绑定身份累计。
+- `ValueError`：`Time reduction cannot add up across binding identities`
 
-源码：[`src/chronaxis/core/time_reduction_numpy.py:78`](../../../src/chronaxis/core/time_reduction_numpy.py#L78)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_numpy.py:78`](../../../src/chronaxis/core/time_reduction_numpy.py#L78)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-NumpyTimeReduction-finish"></a>
 ### `NumpyTimeReduction.finish`
@@ -225,6 +225,6 @@ RuntimeError为mean第一遍；ValueError为有效时长与全窗分母不符；
 
 本函数直接报告的具体错误：
 
-- `RuntimeError`：时间均值第一遍只收事实，不能生成数值。- `ValueError`：时间均值第二遍有效时长与整窗分母不同。
+- `RuntimeError`：`The first pass of a time mean only collects facts and cannot give a value` - `ValueError`：`The valid duration in the second pass of a time mean differs from the whole-window denominator`
 
-源码：[`src/chronaxis/core/time_reduction_numpy.py:175`](../../../src/chronaxis/core/time_reduction_numpy.py#L175)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/time_reduction_numpy.py:175`](../../../src/chronaxis/core/time_reduction_numpy.py#L175)（行号对应 Chronaxis 0.5.0 源码）。

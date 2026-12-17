@@ -68,7 +68,7 @@ class ReferenceSampleReduction:
         # 输入结构和交集先核对，跨块原表达式绑定身份必须保持。
         actual = require_sample_series(series, self._spec, self._input_unit, self._dtype)
         if self._identity is not None and self._identity != series.binding_identity:
-            raise ValueError('样本归约不能跨绑定身份累计')
+            raise ValueError('Sample reduction cannot add up across binding identities')
         self._identity = series.binding_identity
         # 只有mean走浮点精度门槛，min/max不把大整数舍入为float。
         values = tuple(to_float_reference(value) for value in series.values) if self._spec.operation == 'sample_mean' or self._moments is not None else series.values

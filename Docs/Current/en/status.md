@@ -2,7 +2,7 @@
 
 # Supported features and requirements
 
-This manual describes Chronaxis 0.4.0. Analysis configurations must use the integer `config_version: 4`. This version supports automatic unit conversion, statistics, rolling calculations and rates of change. Follow [Installation](installation.md) to install the matching version (PyPI recommended) before running the examples, and read the [upgrade notes](../../Release/release-notes-0.4.0.en.md) when moving from an earlier version. YAML suits hand-written plans; JSON is also supported.
+This manual describes Chronaxis 0.5.0. Analysis configurations must use the integer `config_version: 4`. This version supports automatic unit conversion, statistics, rolling calculations and rates of change. Follow [Installation](installation.md) to install the matching version (PyPI recommended) before running the examples, and read the [upgrade notes](../../Release/release-notes-0.5.0.en.md) when moving from an earlier version. YAML suits hand-written plans; JSON is also supported.
 
 One continuous ASC/BLF source can use an explicit reading/decoding process limit and stable time merging. See [continuous-file multiprocessing](continuous-files.md) for support and resource limits.
 
@@ -15,7 +15,7 @@ One continuous ASC/BLF source can use an explicit reading/decoding process limit
 | Execution | Python API and CLI; `reference` and `numpy` calculation implementations; independent batch tasks; managed memory and temporary-storage budgets. |
 | Outputs | CSV or JSONL summaries, run manifests, optional contributions/input provenance, signal CSV and CAN message exports. |
 | Configuration tools | Templates, YAML/JSON conversion, standalone configuration export, one level of shared definitions, field origins. |
-| Environment | Python `>=3.12,<3.14`; Windows, and Linux with the required process/filesystem capabilities. The actual review environments and untested platform combinations are listed in [Installation](installation.md). Results are closed before timestamped publication without overwrite; the completion manifest is published last. See [result publication](results.md#result-publication). |
+| Environment | Python `>=3.12,<3.16` (3.14 and 3.15 tested on Windows only); Windows, and Linux with the required process/filesystem capabilities. The actual review environments and untested platform combinations are listed in [Installation](installation.md). Results are closed before timestamped publication without overwrite; the completion manifest is published last. See [result publication](results.md#result-publication). |
 
 <a id="需要自行确认的条件"></a>
 ## Information needed from your data

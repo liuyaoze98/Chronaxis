@@ -17,8 +17,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "resampled_power_export",
       "entity_id": "resampled_power_export",
@@ -45,9 +45,9 @@
       "sha256": "cb3dc21cd8f441713192a2d4c79aee6882b04bbe5797b5c39c2334a1a512f4d0"
     },
     {
-      "path": "会话结果.csv",
-      "bytes": 64,
-      "sha256": "322bb4cd66c4a81aa95d323c365cfd1200b135d7835cc346b9b941ec41297bc8",
+      "path": "session_results.csv",
+      "bytes": 57,
+      "sha256": "73190cccfb99c373284be204244078b0d6c36d7a578254386c8ea7499b59007b",
       "rows": 1
     }
   ]

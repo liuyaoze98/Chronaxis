@@ -181,7 +181,7 @@ class SparseCANTimeTests(unittest.TestCase):
         owner = self.owner(first)
         owner._process = baseline.ControlledProcess([self.batch(first), self.batch(second, (8,), start=32)])
         self.assertTrue(module.CANBatchObservationRead._load_batch(owner))
-        with self.assertRaisesRegex(SourceReadError, 'CAN原yield时间回退，禁止重排'):
+        with self.assertRaisesRegex(SourceReadError, 'CAN record time goes backwards; records are not reordered'):
             module.CANBatchObservationRead._load_batch(owner)
         self.assertEqual((owner._first_ns, owner._last_ns, owner._row_count), (0, 31000000000, 32))
         self.assertIsNone(owner._mapped_times)
@@ -221,7 +221,7 @@ class SparseCANTimeTests(unittest.TestCase):
         owner = self.owner(tuple(float(index) for index in range(32)))
         store = owner._message_store = RecordingStore()
         self.assertTrue(module.CANBatchObservationRead._load_batch(owner))
-        with self.assertRaisesRegex(SourceReadError, '未完成真实EOF'):
+        with self.assertRaisesRegex(SourceReadError, 'did not reach the real end of file'):
             module.CANBatchObservationRead._load_batch(owner)
         self.assertEqual(store.seals, 0)
         self.assertFalse(owner._input_ended)

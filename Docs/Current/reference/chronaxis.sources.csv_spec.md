@@ -72,7 +72,7 @@ class SignalCSVSpec
 |`delimiter`|str|否|','|单字符分隔符，不自动sniff。|
 |`missing_values`|tuple[str, ...]|否|('',)|精确匹配原cell，不strip标记。|
 
-源码：[`src/chronaxis/sources/csv_spec.py:28`](../../../src/chronaxis/sources/csv_spec.py#L28)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/csv_spec.py:28`](../../../src/chronaxis/sources/csv_spec.py#L28)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SignalCSVSpec-__post_init__"></a>
 ### `SignalCSVSpec.__post_init__`
@@ -106,7 +106,7 @@ OverflowError: offset_ns超出整数纳秒范围。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/csv_spec.py:51`](../../../src/chronaxis/sources/csv_spec.py#L51)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/csv_spec.py:51`](../../../src/chronaxis/sources/csv_spec.py#L51)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVSourceRef"></a>
 ## `CSVSourceRef`
@@ -135,7 +135,7 @@ class CSVSourceRef(SourceRef)
 |`value_text`|str|是|无|原字段cell文本，解析异常诊断不丢原文。|
 |`time_quantized`|bool|是|无|时间转换曾按纳秒half-even量化。|
 
-源码：[`src/chronaxis/sources/csv_spec.py:98`](../../../src/chronaxis/sources/csv_spec.py#L98)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/csv_spec.py:98`](../../../src/chronaxis/sources/csv_spec.py#L98)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CSVSourceRef-__post_init__"></a>
 ### `CSVSourceRef.__post_init__`
@@ -163,7 +163,7 @@ TypeError或ValueError: 来源名称、字段、路径、正整数行号或附�
 
 本函数直接报告的具体错误：
 
-- `ValueError`：CSVSourceRef行号/文本/量化类型错误。
+- `ValueError`：`Wrong CSVSourceRef line number, text or quantization type`
 
 #### 副作用说明
 
@@ -171,4 +171,4 @@ TypeError或ValueError: 来源名称、字段、路径、正整数行号或附�
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/csv_spec.py:114`](../../../src/chronaxis/sources/csv_spec.py#L114)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/csv_spec.py:114`](../../../src/chronaxis/sources/csv_spec.py#L114)（行号对应 Chronaxis 0.5.0 源码）。

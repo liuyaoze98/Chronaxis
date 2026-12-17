@@ -17,7 +17,7 @@ Installation may contact package registries; rendering and reading do not requir
 
 ## Reproduce dependency combinations
 
-The source `requirements/` directory contains four complete Windows `pip freeze --all` snapshots for Python 3.12 and 3.13 lower/upper combinations. Install with the matching constraints and record the interpreter, dependency versions and actual test group result. An environment snapshot is not a passing test report. Runtime version ranges live in `pyproject.toml`; `.[test]` does not override them with a narrower jsonschema pin. Keep the existing CI environment below distinct from additional compatibility runs.
+The source `requirements/` directory contains four complete Windows `pip freeze --all` snapshots for Python 3.12 and 3.13 lower/upper combinations. Python 3.14 and 3.15 were tested on Windows with the same lower/upper combinations; no snapshots were saved for them. Install with the matching constraints and record the interpreter, dependency versions and actual test group result. An environment snapshot is not a passing test report. Runtime version ranges live in `pyproject.toml`; `.[test]` does not override them with a narrower jsonschema pin. Keep the existing CI environment below distinct from additional compatibility runs.
 
 <a id="持续测试与发布前检查"></a>
 ## Continuous tests and pre-release checks

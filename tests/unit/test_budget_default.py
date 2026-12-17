@@ -52,8 +52,8 @@ class BudgetDefaultTests(unittest.TestCase):
             budget.reserve_ram(1000)
         message = str(caught.exception)
         # 前半句是原有的排查信息，后半句是给用户的修改办法。
-        self.assertIn('新分析层RAM估算超限: 268435000+1000>268435456', message)
-        self.assertIn('当前内存预算256MiB', message)
+        self.assertIn('Estimated analysis RAM exceeds the budget: 268435000+1000>268435456', message)
+        self.assertIn('The memory budget of 256 MiB', message)
         self.assertIn('execution.memory_budget_bytes', message)
         # 失败的申请不入账，已有的预约保持原值。
         self.assertEqual(budget.ram_bytes, 268435000)

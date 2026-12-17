@@ -37,11 +37,11 @@ def _require_axis(times_ns: np.ndarray) -> None:
     # 缺失坐标不能参加时间索引，masked subclass也不放行。
     if not isinstance(times_ns, np.ndarray) or isinstance(times_ns, np.ma.MaskedArray) or times_ns.dtype != np.dtype("int64"):
         # 不将大整数/float时间先截断为合法坐标。
-        raise TypeError("时间轴必须为完整int64 ndarray")
+        raise TypeError("The time axis must be a full int64 ndarray")
     # 禁止二维广播轴或时间回退，直接比较避免diff溢出。
     if times_ns.ndim != 1 or np.any(times_ns[1:] < times_ns[:-1]):
         # 不排序隐藏上游执行顺序错误。
-        raise ValueError("时间轴必须为一维非递减")
+        raise ValueError("The time axis must be 1-D and must not go backwards")
 
 
 def _readonly(values: np.ndarray) -> np.ndarray:
@@ -86,7 +86,7 @@ class SignalArray:
         # 当前模型需要真实规范序列。
         if not isinstance(self.series, SignalSeries):
             # 不接只有名字的列声明。
-            raise TypeError("SignalArray需要SignalSeries")
+            raise TypeError("SignalArray needs a SignalSeries")
         # 时间完整且非递减，下面进一步要求规范后严格递增。
         _require_axis(self.times_ns)
         # 声明dtype由当前冻结定义提供，不根据NumPy自动类型提升猜测。
@@ -95,47 +95,47 @@ class SignalArray:
         if any(not isinstance(column, np.ndarray) or isinstance(column, np.ma.MaskedArray)
                for column in (self.values, self.valid, self.quality)):
             # 质量不能靠masked数组隐藏缺项。
-            raise TypeError("signal列必须为完整ndarray")
+            raise TypeError("Signal columns must be full ndarrays")
         # 单列形状和实际样本数量必须一致。
         if any(column.shape != self.times_ns.shape for column in (self.values, self.valid, self.quality)) or len(self.times_ns) != len(self.series.samples):
             # 禁止广播补齐短列。
-            raise ValueError("signal列形状/样本数量不一致")
+            raise ValueError("Signal column shape or sample count does not match")
         # 64位整数不为拼表而转换浮点，质量16位足够全部标志。
         if self.values.dtype != DTYPE_TABLE[dtype] or self.valid.dtype != np.dtype("bool") or self.quality.dtype != np.dtype("uint16"):
             # 不隐式cast错误布局。
-            raise TypeError("signal列dtype不匹配声明")
+            raise TypeError("Signal column dtype does not match the declaration")
         # 规范后的历史每时刻最多一次信号提交。
         if np.any(self.times_ns[1:] <= self.times_ns[:-1]):
             # 同时间候选须先在SignalSeries执行政策。
-            raise ValueError("规范历史时间必须严格递增")
+            raise ValueError("Standard history times must be strictly increasing")
         # 数组质量位需为已知非负组合，有效掩码不能与原因矛盾。
         if np.any(self.quality > 511) or np.any(self.valid & (self.quality != 0)) or np.any(~self.valid & (self.quality == 0)):
             # 质量不能被有效性布尔掩码隐藏。
-            raise ValueError("signal有效性与质量矛盾或有未知位")
+            raise ValueError("Signal validity and quality disagree, or there is an unknown bit")
         # 标签元数据只接冻结tuple。
         if not isinstance(self.labels, tuple) or (dtype is not SignalDType.ENUM and self.labels):
             # 业务展示不把主数值列变成object。
-            raise TypeError("labels必须为enum tuple域")
+            raise TypeError("labels must be an enum tuple")
         # enum标签必须与当前定义完全一致，不能更换业务编码含义。
         expected_labels = tuple(dict.fromkeys(label for _, label in self.series.bindings.resolve(self.series.name).choices)) if dtype is SignalDType.ENUM else ()
         # 仅名字相同不足以证明相同业务域。
         if self.labels != expected_labels:
             # 拒绝空域或顺序/标签不匹配的数组声明。
-            raise ValueError("enum标签与当前定义不符")
+            raise ValueError("Enum labels do not match the definition")
         # 布局构造入口再次关联实际历史坐标/掩码，防止伪装另一序列。
         if not np.array_equal(self.times_ns, np.array([item.time_ns for item in self.series.samples], dtype=np.int64)):
             # 不允许数组时间覆盖原身份。
-            raise ValueError("数组时间与原规范观测不符")
+            raise ValueError("Array times do not match the standard data")
         # 当前标志和valid必须来自原观测，不把invalid改为0/有效。
         if not np.array_equal(self.valid, [item.valid for item in self.series.samples]) or not np.array_equal(self.quality, [int(item.quality) for item in self.series.samples]):
             # 原质量在存储转换过程中不能丢失。
-            raise ValueError("数组valid/quality与原观测不符")
+            raise ValueError("Array valid/quality do not match the data")
         # 逻辑有效值同样关联原样本，不能用另一列数值冒充。
         expected_values = [self.labels.index(item.value) if self.labels else item.value for item in self.series.samples if item.valid]
         # 无效占位可不同，但任何有效值必须保持声明和原观测事实。
         if not np.array_equal(self.values[self.valid], np.array(expected_values, dtype=DTYPE_TABLE[dtype])):
             # 不允许存储转换篡改正常观测。
-            raise ValueError("数组有效值与规范观测不符")
+            raise ValueError("Array valid values do not match the standard data")
         # 每列独立复制并只读，调用者原对象不被更改。
         for name in ("times_ns", "values", "valid", "quality"):
             # 只访问本dataclass已声明列，不是表达式对象反射。
@@ -152,7 +152,7 @@ def build_signal_array(series: SignalSeries) -> SignalArray:
     # 不把自由样本字典直接转数组绕过校验。
     if not isinstance(series, SignalSeries):
         # 先形成真正规范序列再接数组层。
-        raise TypeError("build_signal_array需要SignalSeries")
+        raise TypeError("build_signal_array needs a SignalSeries")
     # 冻结定义提供输出存储dtype。
     definition = series.bindings.resolve(series.name)
     # 标签按明示choices首次出现顺序编码，不推断业务含义。
@@ -196,7 +196,7 @@ class AlignedArray:
         # 结果必须关联真实原列。
         if not isinstance(self.history, SignalArray):
             # 不允许无来源的结果列。
-            raise TypeError("aligned需要SignalArray history")
+            raise TypeError("aligned needs a SignalArray history")
         # 查询轴契约与输入严格一致。
         _require_axis(self.times_ns)
         # 所有输出列与当前查询长度一致。
@@ -204,19 +204,19 @@ class AlignedArray:
         # 不接广播列或masked结果。
         if any(not isinstance(column, np.ndarray) or isinstance(column, np.ma.MaskedArray) or column.shape != self.times_ns.shape for column in columns):
             # 结果维度不能靠广播补齐。
-            raise ValueError("aligned结果列形状不一致")
+            raise ValueError("aligned result column shapes do not match")
         # 输出存储dtype保持原信号，索引整数与质量16位独立。
         if tuple(column.dtype for column in columns) != (self.history.values.dtype, np.dtype("bool"), np.dtype("uint16"), np.dtype("int64"), np.dtype("bool")):
             # 不隐藏数据类型提升或缺失索引。
-            raise TypeError("aligned结果dtype不匹配")
+            raise TypeError("aligned result dtype does not match")
         # 无历史索引唯一哨兵为-1，其他位置必须能关联原观测。
         if np.any(self.sample_indices < -1) or np.any(self.sample_indices >= len(self.history.times_ns)):
             # 索引不能越界泄漏另一信号输入。
-            raise ValueError("aligned原样本索引超界")
+            raise ValueError("aligned sample index out of range")
         # 有效结果没有禁止质量，无效必须保留原因。
         if np.any(self.quality > 511) or np.any(self.valid & (self.quality != 0)) or np.any(~self.valid & (self.quality == 0)):
             # 不接受只有bool而无质量的UNKNOWN。
-            raise ValueError("aligned有效性与质量矛盾")
+            raise ValueError("aligned validity and quality disagree")
         # 本结果独立复制，只读历史和调用者轴不被修改。
         for name in ("times_ns", "values", "valid", "quality", "sample_indices", "actual_update"):
             # 访问已声明结构字段，无任意对象执行。
@@ -250,9 +250,9 @@ def align_numpy(history: SignalArray, times_ns: np.ndarray, *, point: bool = Fal
     # 数组入口不接受参考结果或随意字典。
     if not isinstance(history, SignalArray) or any(type(flag) is not bool for flag in (point, strict_before, left_limit)):
         # bool与数值开关区分，避免端点契约误用。
-        raise TypeError("数组对齐需要SignalArray及bool point")
+        raise TypeError("Array alignment needs a SignalArray and a bool point")
     if left_limit and not strict_before:
-        raise ValueError('左侧保持须排除同刻更新')
+        raise ValueError('Left hold must leave out same-time updates')
     # 查询时间不cast，避免大整数精度损失。
     _require_axis(times_ns)
     # 最新历史包含invalid更新，不能先过滤有效点。

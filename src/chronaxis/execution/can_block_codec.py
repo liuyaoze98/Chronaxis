@@ -47,7 +47,7 @@ class _Writer:
         异常: 超过512KiB时CANBlockError。
         """
         if len(self.body) + self.string_bytes + len(data) + 8 > LIMIT:
-            raise CANBlockError('CAN数据块超过512KiB')
+            raise CANBlockError('A CAN data block is larger than 512 KiB')
         self.body.extend(data)
 
     def byte(self, value):
@@ -76,12 +76,12 @@ class _Writer:
         异常: 类型或包长错误。
         """
         if type(value) is not str:
-            raise CANBlockError('CAN文本字段必须是str')
+            raise CANBlockError('CAN text fields must be str')
         index = self.indices.get(value)
         if index is None:
             encoded = value.encode('utf-8', 'surrogatepass')
             if len(self.body) + self.string_bytes + len(encoded) + 16 > LIMIT:
-                raise CANBlockError('CAN字符串表超过512KiB')
+                raise CANBlockError('The CAN string table is larger than 512 KiB')
             index = len(self.strings)
             self.indices[value] = index
             self.strings.append(encoded)
@@ -105,14 +105,14 @@ class _Writer:
             self.byte(3 if value >= 0 else 4)
             width = max(1, (abs(value).bit_length() + 7) // 8)
             if width > LIMIT:
-                raise CANBlockError('CAN整数超过块长')
+                raise CANBlockError('A CAN integer is longer than the block')
             self.uint(width)
             self.add(abs(value).to_bytes(width, 'big'))
         elif kind is float:
             self.byte(5)
             self.add(_F64.pack(value))
         else:
-            raise CANBlockError('CAN原值只接受int/float/bool/None')
+            raise CANBlockError('CAN values must be int, float, bool or None')
 
     def optional_text(self, value):
         """写可空文本。
@@ -147,7 +147,7 @@ class _Writer:
         self.byte(value is not None)
         if value is not None:
             if type(value) is not Decimal or not value.is_finite():
-                raise CANBlockError('CAN精确时间事实需要有限Decimal')
+                raise CANBlockError('An exact CAN time must be a finite Decimal')
             sign, digits, exponent = value.as_tuple()
             self.byte(sign)
             self.scalar(exponent)
@@ -167,10 +167,10 @@ class _Writer:
             table.extend(value)
         size = len(table) + len(self.body)
         if size + 8 > LIMIT:
-            raise CANBlockError('CAN数据块超过512KiB')
+            raise CANBlockError('A CAN data block is larger than 512 KiB')
         table.extend(self.body)
         if magic not in (b'CND1',b'CMT1'):
-            raise CANBlockError('内部CAN格式未知')
+            raise CANBlockError('Unknown internal CAN format')
         return _HEADER.pack(magic, size) + table
 
 
@@ -186,10 +186,10 @@ class _Reader:
         异常: 版本、长度、编码或展开上限错误。
         """
         if type(packet) is not bytes or not 12 <= len(packet) <= LIMIT:
-            raise CANBlockError('CAN数据块长度非法')
+            raise CANBlockError('Invalid CAN data block length')
         magic, size = _HEADER.unpack_from(packet)
         if expected not in (b'CND1',b'CMT1') or magic != expected or size != len(packet) - 8:
-            raise CANBlockError('CAN数据块版本或声明长度不符')
+            raise CANBlockError('The CAN data block version or stated length does not match')
         self.data = memoryview(packet)
         # 数据块仍用原6MiB模型部分。READY固定图最多4096字段、8195文本、
         # 每字段3个整数；4*包长 + 128*8195 + (1024+3*64)*4096 < 8MiB。
@@ -203,7 +203,7 @@ class _Reader:
         try:
             count = self.uint()
             if count > self.remaining // 4 or expected==b'CMT1' and count>8195:
-                raise CANBlockError('CAN字符串表计数超出剩余包')
+                raise CANBlockError('The CAN string table count is larger than the rest of the packet')
             if not strings:
                 # 只跳过字符串内容：长度仍逐项核对，截断照样报错；不分配文本对象。
                 for _ in range(count):
@@ -216,7 +216,7 @@ class _Reader:
                 try:
                     value = bytes(self.take(size)).decode('utf-8', 'surrogatepass')
                 except UnicodeDecodeError as error:
-                    raise CANBlockError('CAN字符串不是有效内部UTF8') from error
+                    raise CANBlockError('A CAN string is not valid internal UTF-8') from error
                 self.strings.append(value)
         except BaseException:
             self.close()
@@ -244,7 +244,7 @@ class _Reader:
         """
         candidate = self.expansion + amount
         if candidate > self.expansion_limit:
-            raise CANBlockError('CAN解码展开超过固定图上界')
+            raise CANBlockError('Decoded CAN data is larger than the fixed limit')
         if self.on_expand is not None:
             self.on_expand(candidate)
         self.expansion = candidate
@@ -267,7 +267,7 @@ class _Reader:
         异常: 长度越界或截断时CANBlockError。
         """
         if size < 0 or size > self.remaining:
-            raise CANBlockError('CAN数据块截断')
+            raise CANBlockError('The CAN data block is cut off')
         offset = self.position
         self.position += size
         return self.data[offset:self.position]
@@ -281,7 +281,7 @@ class _Reader:
         """
         position = self.position
         if position >= len(self.data):
-            raise CANBlockError('CAN数据块截断')
+            raise CANBlockError('The CAN data block is cut off')
         value = self.data[position]
         self.position = position + 1
         return value
@@ -295,7 +295,7 @@ class _Reader:
         """
         position = self.position
         if position + 4 > len(self.data):
-            raise CANBlockError('CAN数据块截断')
+            raise CANBlockError('The CAN data block is cut off')
         value = _U32.unpack_from(self.data, position)[0]
         self.position = position + 4
         return value
@@ -309,7 +309,7 @@ class _Reader:
         """
         value = self.byte()
         if value not in (0, 1):
-            raise CANBlockError('CAN布尔字段非法')
+            raise CANBlockError('Invalid CAN bool field')
         return bool(value)
 
     def text(self):
@@ -321,7 +321,7 @@ class _Reader:
         """
         index = self.uint()
         if index >= len(self.strings):
-            raise CANBlockError('CAN字符串索引越界')
+            raise CANBlockError('A CAN string index is out of range')
         return self.strings[index]
 
     def scalar(self):
@@ -339,16 +339,16 @@ class _Reader:
         if tag in (3, 4):
             width = self.uint()
             if not 1 <= width <= self.remaining:
-                raise CANBlockError('CAN整数长度非法')
+                raise CANBlockError('Invalid CAN integer length')
             self.charge(width * 2 + 64)
             raw = self.take(width)
             value = None
             try:
                 if width > 1 and raw[0] == 0:
-                    raise CANBlockError('CAN整数不能使用非最短表示')
+                    raise CANBlockError('A CAN integer must use its shortest form')
                 value = int.from_bytes(raw, 'big')
                 if tag == 4 and value == 0:
-                    raise CANBlockError('CAN整数不能使用负零表示')
+                    raise CANBlockError('A CAN integer cannot be negative zero')
                 return value if tag == 3 else -value
             finally:
                 # 内层格式错误的异常栈不能通过切片视图继续持有整包。
@@ -356,7 +356,7 @@ class _Reader:
                 raw = value = None
         if tag == 5:
             return _F64.unpack(self.take(8))[0]
-        raise CANBlockError('CAN原值标记未知')
+        raise CANBlockError('Unknown CAN value tag')
 
     def nonnegative(self):
         """读原生非负序号。
@@ -367,7 +367,7 @@ class _Reader:
         """
         value = self.scalar()
         if type(value) is not int or value < 0:
-            raise CANBlockError('CAN序号需要非负整数')
+            raise CANBlockError('A CAN record number must be a non-negative integer')
         return value
 
     def optional_text(self):
@@ -388,7 +388,7 @@ class _Reader:
         """
         count = self.uint()
         if count > maximum or count > self.remaining // 5:
-            raise CANBlockError('CAN字段对计数超限')
+            raise CANBlockError('Too many CAN field pairs')
         self.charge(count * 256)
         return tuple((self.text(), self.scalar()) for _ in range(count))
 
@@ -405,19 +405,19 @@ class _Reader:
         exponent = self.scalar()
         count = self.uint()
         if sign not in (0, 1) or type(exponent) is not int or not count:
-            raise CANBlockError('CAN Decimal结构非法')
+            raise CANBlockError('Invalid CAN Decimal structure')
         self.charge(count * 16 + 256)
         digits = self.take(count)
         value = None
         try:
             if any(value > 9 for value in digits):
-                raise CANBlockError('CAN Decimal数字非法')
+                raise CANBlockError('Invalid CAN Decimal digits')
             try:
                 value = Decimal((sign, tuple(digits), exponent))
             except (ValueError, OverflowError) as error:
-                raise CANBlockError('CAN Decimal指数非法') from error
+                raise CANBlockError('Invalid CAN Decimal exponent') from error
             if not value.is_finite():
-                raise CANBlockError('CAN Decimal必须有限')
+                raise CANBlockError('A CAN Decimal must be finite')
             return value
         finally:
             digits.release()
@@ -455,14 +455,14 @@ def _read_frame(reader, timed):
     timestamp = _F64.unpack(reader.take(8))[0]
     frame_id, flags, direction = reader.uint(), reader.byte(), reader.byte()
     if flags & ~63 or direction not in (0, 1, 2):
-        raise CANBlockError('CAN原帧标志非法')
+        raise CANBlockError('Invalid CAN frame flags')
     channel = reader.text() if reader.boolean() else reader.scalar()
     if channel is not None and type(channel) not in (int, str):
-        raise CANBlockError('CAN通道字段非法')
+        raise CANBlockError('Invalid CAN channel field')
     dlc = reader.scalar()
     size = reader.uint()
     if size > 64:
-        raise CANBlockError('CAN载荷超过64字节')
+        raise CANBlockError('A CAN payload is longer than 64 bytes')
     arguments = dict(timestamp=timestamp, arbitration_id=frame_id, channel=channel,
                      dlc=dlc, data=bytes(reader.take(size)),
                      is_rx=None if direction == 2 else bool(direction),
@@ -484,11 +484,11 @@ def encode_block(number, records, eof, facts):
     """
     from ..sources.raw_can import RawCANRecord
     if type(number) is not int or number < 0 or type(eof) is not bool or len(records) > ROWS:
-        raise CANBlockError('CAN块号、EOF或条数非法')
+        raise CANBlockError('Invalid CAN block number, end of file or count')
     expected = {'count', 'first_ns', 'last_ns', 'decode_calls', 'first_order_time', 'last_order_time',
                 'anchor_ns', 'anchor_fraction'}
     if set(facts) != expected:
-        raise CANBlockError('CAN文件事实字段不符')
+        raise CANBlockError('CAN file fields do not match')
     writer = _Writer()
     writer.scalar(number)
     writer.byte(eof)
@@ -549,7 +549,7 @@ def decode_block(packet):
         facts = _read_facts(reader)
         count = reader.uint()
         if count > ROWS:
-            raise CANBlockError('CAN记录数超过64')
+            raise CANBlockError('More than 64 CAN records')
         reader.charge(count * 2048)
         if count:
             # 集合只引用本块已有字符串；基础空间及扩容峰值在实际分配前计入6MiB。
@@ -559,7 +559,7 @@ def decode_block(packet):
             source, input_index, sequence = reader.text(), reader.nonnegative(), reader.nonnegative()
             status = reader.byte()
             if status >= len(_STATUSES):
-                raise CANBlockError('CAN状态标记未知')
+                raise CANBlockError('Unknown CAN status tag')
             timed = reader.boolean()
             frame = _read_frame(reader, timed)
             path, raw_sequence = Path(reader.text()), reader.nonnegative()
@@ -581,7 +581,7 @@ def decode_block(packet):
             records.append(DecodedCANRecord._from_bound_values(source, input_index, sequence, raw,
                 values, _STATUSES[status], frame_values, frame_layout, known_fields))
         if reader.remaining:
-            raise CANBlockError('CAN数据块含未消费字节')
+            raise CANBlockError('The CAN data block has bytes left over')
         return number, records, eof, facts
     except BaseException:
         # 当前模型的构造诊断可保留该条记录；已经完成但尚未交付的其他记录不属于诊断。
@@ -607,16 +607,16 @@ def _read_facts(reader):
     """
     facts = {name: reader.scalar() for name in ('count', 'first_ns', 'last_ns', 'decode_calls')}
     if any(type(facts[name]) is not int or facts[name] < 0 for name in ('count', 'decode_calls')):
-        raise CANBlockError('CAN文件计数非法')
+        raise CANBlockError('Invalid CAN file count')
     if any(value is not None and (type(value) is not int or not -(2**63) <= value < 2**63)
            for value in (facts['first_ns'], facts['last_ns'])):
-        raise CANBlockError('CAN文件纳秒事实非法')
+        raise CANBlockError('Invalid CAN file nanosecond value')
     for name in ('first_order_time', 'last_order_time'):
         facts[name] = reader.decimal()
     facts['anchor_ns'], facts['anchor_fraction'] = reader.scalar(), reader.scalar()
     if (facts['anchor_ns'] is not None and (type(facts['anchor_ns']) is not int or not -(2**63) <= facts['anchor_ns'] < 2**63)
             or type(facts['anchor_fraction']) is not bool):
-        raise CANBlockError('CAN文件日期参照事实非法')
+        raise CANBlockError('Invalid CAN file date reference')
     return facts
 
 
@@ -652,40 +652,43 @@ def _metadata(value):
         from ..legacy.records import field_from_dict
         # 固定字段已经单独检查；只读校验不再复制整份元数据容器。
         if type(value) is not dict or set(value) != _METADATA_KEYS:
-            raise CANBlockError('CAN元数据根字段不符')
+            raise CANBlockError('The CAN metadata root fields do not match')
         if (value['profile'] != 'can-text-v1' or value['decode_choices'] is not False
                 or value['allow_truncated'] is not True or value['decode_scope'] != 'requested'
                 or value['selected_length_check'] not in ('legacy','partial','exact')
                 or value['record_check_scope'] not in ('source','selected_ids')
                 or value['time_order_check_scope'] not in ('source','selected_ids','none')
                 or type(value['fields']) not in (list,tuple) or len(value['fields']) > 4096):
-            raise CANBlockError('CAN元数据政策或字段数量非法')
-        for name in ('dbc_path','cantools_version'):
+            raise CANBlockError('Invalid CAN metadata policy or field count')
+        # 没有DBC的来源（FRAME-CONVERT-01）dbc_path为None。
+        if value['dbc_path'] is not None and type(value['dbc_path']) is not str:
+            raise CANBlockError('Invalid CAN metadata text')
+        for name in ('cantools_version',):
             if type(value[name]) is not str:
-                raise CANBlockError('CAN元数据文本非法')
+                raise CANBlockError('Invalid CAN metadata text')
         digest = value['dbc_sha256']
         if digest is not None and (type(digest) is not str or len(digest)!=64
                                   or any(c not in '0123456789abcdef' for c in digest)):
-            raise CANBlockError('CAN元数据摘要非法')
+            raise CANBlockError('Invalid CAN metadata digest')
         for item in value['fields']:
             allowed = {'locator','unit','dbc_frames','frame_format_compatibility','cycle_ns'}
             if type(item) is not dict or not {'locator','unit'} <= set(item) or not set(item)<=allowed:
-                raise CANBlockError('CAN字段事实结构非法')
+                raise CANBlockError('Invalid CAN field structure')
             field_from_dict(item['locator'])
             if item['unit'] is not None and type(item['unit']) is not str:
-                raise CANBlockError('CAN单位事实非法')
+                raise CANBlockError('Invalid CAN unit')
             if 'cycle_ns' in item and (type(item['cycle_ns']) is not int or not 0<item['cycle_ns']<2**63):
-                raise CANBlockError('CAN周期事实非法')
+                raise CANBlockError('Invalid CAN period')
             if 'dbc_frames' in item:
                 if type(item['dbc_frames']) not in (list,tuple) or any(type(pair) not in (list,tuple) or len(pair)!=2
                         or any(type(flag) is not bool for flag in pair) for pair in item['dbc_frames']):
-                    raise CANBlockError('CAN DBC帧型事实非法')
+                    raise CANBlockError('Invalid CAN DBC frame type')
             if 'frame_format_compatibility' in item:
                 hint=item['frame_format_compatibility']
                 if (type(hint) is not dict or set(hint)!={'code','dbc_is_fd','requested_is_fd'}
                         or hint['code']!='dbc_fd_classic_selector' or hint['dbc_is_fd'] is not True
                         or hint['requested_is_fd'] is not False):
-                    raise CANBlockError('CAN帧型兼容事实非法')
+                    raise CANBlockError('Invalid CAN frame format note')
         return value
     finally:
         value=item=hint=None
@@ -700,7 +703,7 @@ def encode_metadata(value):
     """
     value=_metadata(value)
     writer=_Writer()
-    writer.text(value['dbc_path'])
+    writer.optional_text(value['dbc_path'])
     writer.optional_text(value['dbc_sha256'])
     writer.text(value['cantools_version'])
     writer.byte(('legacy','partial','exact').index(value['selected_length_check']))
@@ -720,7 +723,7 @@ def encode_metadata(value):
         if flags&1:
             frames=item['dbc_frames']
             if len(frames)>4:
-                raise CANBlockError('DBC帧型组合超过四种')
+                raise CANBlockError('More than four DBC frame type combinations')
             writer.byte(len(frames))
             for extended,fd in frames:
                 writer.byte(int(extended)|(int(fd)<<1))
@@ -740,7 +743,7 @@ def decode_metadata(packet, *, on_expand=None):
     value=fields=item=locator=frames=None
     try:
         reader=_Reader(packet,b'CMT1',on_expand=on_expand)
-        value=dict(profile='can-text-v1',dbc_path=reader.text(),dbc_sha256=reader.optional_text(),
+        value=dict(profile='can-text-v1',dbc_path=reader.optional_text(),dbc_sha256=reader.optional_text(),
             cantools_version=reader.text(),decode_choices=False,allow_truncated=True,decode_scope='requested')
         for name,choices in (
                 ('selected_length_check',('legacy','partial','exact')),
@@ -748,11 +751,11 @@ def decode_metadata(packet, *, on_expand=None):
                 ('time_order_check_scope',('source','selected_ids','none'))):
             index=reader.byte()
             if index>=len(choices):
-                raise CANBlockError('CAN元数据策略索引非法')
+                raise CANBlockError('Invalid CAN metadata policy index')
             value[name]=choices[index]
         count=reader.uint()
         if count>4096 or count>reader.remaining//10:
-            raise CANBlockError('CAN元数据字段数量非法')
+            raise CANBlockError('Invalid CAN metadata field count')
         reader.charge(count*1024)
         fields=[]
         for _ in range(count):
@@ -760,22 +763,22 @@ def decode_metadata(packet, *, on_expand=None):
             for key in ('is_extended','is_fd'):
                 flag=reader.byte()
                 if flag not in (0,1,2):
-                    raise CANBlockError('CAN定位帧型标志非法')
+                    raise CANBlockError('Invalid CAN location frame type flags')
                 if flag!=2:
                     locator[key]=bool(flag)
             item=dict(locator=locator,unit=reader.optional_text())
             flags=reader.byte()
             if flags&~7:
-                raise CANBlockError('CAN字段事实标志未知')
+                raise CANBlockError('Unknown CAN field flag')
             if flags&1:
                 combinations=reader.byte()
                 if combinations>4:
-                    raise CANBlockError('DBC帧型组合超过四种')
+                    raise CANBlockError('More than four DBC frame type combinations')
                 frames=[]
                 for _ in range(combinations):
                     pair=reader.byte()
                     if pair>3:
-                        raise CANBlockError('DBC帧型组合非法')
+                        raise CANBlockError('Invalid DBC frame type combination')
                     frames.append([bool(pair&1),bool(pair&2)])
                 item['dbc_frames']=frames
             if flags&2:
@@ -785,7 +788,7 @@ def decode_metadata(packet, *, on_expand=None):
             fields.append(item)
         value['fields']=fields
         if reader.remaining:
-            raise CANBlockError('CAN元数据含未消费字节')
+            raise CANBlockError('The CAN metadata has bytes left over')
         return _metadata(value)
     finally:
         if reader is not None:

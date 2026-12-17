@@ -33,7 +33,7 @@ class RecordDeltaCondition:
             _reserve_owned_ram(self,65536,'_fixed_cost')
             self._kernel=window_delta_reference if backend=='reference' else window_delta_numpy
         except BaseException as error:
-            _cleanup_owner(self,error,'record_delta_cleanup_owner','窗口变化条件构造')
+            _cleanup_owner(self,error,'record_delta_cleanup_owner','window change condition setup')
             raise
 
     @staticmethod
@@ -82,11 +82,11 @@ class RecordDeltaCondition:
         返回: 两个BOOL ScalarValue。异常: 倒序、预算或原数值错误；失败只能清理。
         """
         if self._closed or self._failed:
-            raise ResultClosedError('窗口变化条件已关闭或失败')
+            raise ResultClosedError('The window change condition is closed or failed')
         spans=point_result=right_result=None
         try:
             if self._last_time is not None and time_ns<self._last_time:
-                raise ValueError('窗口变化时间回退')
+                raise ValueError('Window change time goes backwards')
             self._last_time=time_ns
             if self._step is not None:
                 if driver:

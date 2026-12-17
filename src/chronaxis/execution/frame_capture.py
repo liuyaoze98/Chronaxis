@@ -13,7 +13,7 @@ from ..dbc_loading import load_dbc_file
 
 from ..legacy.records import LegacyCANField
 from ..legacy.binding import dbc_candidates, select_message
-from ..results.budget import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
+from ..results.budget import _reserve_owned_ram,_release_owned_ram,_cleanup_owner,_close_file_handle
 from ..results.errors import ResultClosedError
 from ..results.frame_exports import as_export_frame
 from ..results.frame_patch import DBCFramePatch
@@ -28,7 +28,7 @@ class FrameDBCContext:
     def __init__(self,path,rules,budget,*,cycle_periods=False,integrity=True):
         """加载并核身份，生成连续量/选择器请求。参数: path、规则tuple、budget。返回: owner。异常: DBC/预算/字段/I/O错。
         """
-        if type(integrity) is not bool: raise TypeError("integrity需要bool")
+        if type(integrity) is not bool: raise TypeError("integrity must be bool")
         self.path=Path(path); self.rules=rules; self._budget=budget
         self._held_cost=self._fixed_cost=0; self.closed=self._closed=False
         self.database=self._handle=self._patcher=None; self.sha256=None; self.extra_fields=();self.periods=None
@@ -48,13 +48,13 @@ class FrameDBCContext:
             after_stat=self.path.stat()
             changed=(before_stat.st_size,before_stat.st_mtime_ns,before_stat.st_ino)!=(after_stat.st_size,after_stat.st_mtime_ns,after_stat.st_ino)
             if changed or integrity and self._hash()!=before:
-                raise ValueError('新增编码加载DBC期间内容发生变化')
+                raise ValueError('The DBC changed while it was loaded for encoding')
             self.sha256=before; self.version=cantools.__version__
             fields=[]; candidates=[]
             for rule in rules:
                 choices=dbc_candidates(self.database,rule.frame_id,(*rule.continuous,*rule.protected),rule.is_extended,rule.is_fd)
                 if not choices:
-                    raise ValueError('DBC缺少重建报文或指定信号: '+str(rule.frame_id))
+                    raise ValueError('The DBC lacks a rebuilt frame or a named signal: '+str(rule.frame_id))
                 candidates.append(choices)
                 # 候选定义均须可重建；最终选择等实际帧到达，不按DBC顺序取第一个。
                 for message in choices:
@@ -74,7 +74,7 @@ class FrameDBCContext:
             self._candidates=tuple(candidates)
             self._selected=[None]*len(rules); self._identities=[None]*len(rules)
         except BaseException as error:
-            _cleanup_owner(self,error,'frame_dbc_cleanup_owner','导出DBC上下文')
+            _cleanup_owner(self,error,'frame_dbc_cleanup_owner','export DBC context')
             raise
 
     def _hash(self):
@@ -82,14 +82,14 @@ class FrameDBCContext:
         """
         self._handle=self.path.open('rb')
         digest=file_digest(self._handle,'sha256').hexdigest()
-        self._handle.close(); self._handle=None
+        _close_file_handle(self._handle); self._handle=None
         return digest
 
     def require_open(self):
         """禁止使用已释放DBC。参数: 无。返回: None。异常: ResultClosedError。
         """
         if self.closed:
-            raise ResultClosedError('导出DBC上下文已关闭')
+            raise ResultClosedError('The export DBC context is closed')
 
     def pairs(self):
         """交付规则与同次定义的有限借用。参数: 无。返回: tuple。异常: 已关闭或身份缺失。
@@ -129,11 +129,11 @@ class FrameDBCContext:
             prior=self._identities[index]
             if prior is not None and prior!=identity:
                 differing='is_extended' if prior[0]!=identity[0] else 'is_fd'
-                raise ValueError('报文重建规则匹配到多种实际帧，请补充'+differing)
+                raise ValueError('A frame rebuild rule matches several frame types; add '+differing)
             self._identities[index]=identity; self._selected[index]=message
             selected.append(message)
         if len(selected)>1:
-            raise ValueError('同一实际报文匹配多个重建规则，请收紧帧类型约束')
+            raise ValueError('One frame matches several rebuild rules; narrow the frame type')
         return selected[0] if selected else None
 
     def rule_message(self,index: int,frame: 'LegacyRawFrame'):
@@ -163,7 +163,7 @@ class FrameDBCContext:
         if self.closed:
             return
         if self._handle is not None:
-            self._handle.close(); self._handle=None
+            _close_file_handle(self._handle); self._handle=None
         if self._patcher is not None:
             self._patcher.close(); self._patcher=None
         self.database=None; self.extra_fields=();self.periods=None
@@ -189,16 +189,16 @@ class TextFrameStore:
                 self.sort=getattr(error,'frame_sort_cleanup_owner',None)
                 raise
         except BaseException as error:
-            _cleanup_owner(self,error,'text_frame_store_cleanup_owner','文本原帧暂存构造')
+            _cleanup_owner(self,error,'text_frame_store_cleanup_owner','text raw frame store setup')
             raise
 
     def append(self,record):
         """保原序原时间，不让排序掩盖回退。参数: DecodedCANRecord同次记录。返回: None。异常: 时序/状态/预算/I/O错。
         """
         if self.closed or self.state!='building' or record.sequence!=self.count:
-            raise ValueError('文本原帧仓状态或连续序号不符')
+            raise ValueError('The text raw frame store state or record numbers do not match')
         if self.last_ns is not None and record.raw.time_ns<self.last_ns:
-            raise ValueError('文本原帧时间回退')
+            raise ValueError('Text raw frame time goes backwards')
         _reserve_owned_ram(self,1048576+_metadata_bytes((record.values,record.frame_values,record.frame_layout))*32,'_row_cost')
         try:
             known=record.status!='unknown'
@@ -218,20 +218,20 @@ class TextFrameStore:
         """完整真实EOF后封口。参数: 无。返回: None。异常: 状态/配额/I/O错。
         """
         if self.closed or self.state!='building':
-            raise ResultClosedError('文本原帧仓不能重复封口')
+            raise ResultClosedError('The text raw frame store cannot be sealed twice')
         self.sort.seal(); self.state='sealed'
 
     def iter_samples(self):
         """打开一个有界完整回放，提前关闭不声称完整核验。参数: 无。返回: FrameSample生成器。异常: 仓状态/篡改/I/O错。
         """
         if self.closed or self.state!='sealed':
-            raise ResultClosedError('文本原帧仓不可读')
+            raise ResultClosedError('The text raw frame store cannot be read')
         cursor=self.sort.replay()
         try:
             for _,sequence,packet in cursor:
                 sample=_restore_sample(packet)
                 if sample.record.sequence!=sequence:
-                    raise ValueError('文本原帧暂存序号不一致')
+                    raise ValueError('The text raw frame store record numbers do not match')
                 yield sample
         finally:
             cursor.close()

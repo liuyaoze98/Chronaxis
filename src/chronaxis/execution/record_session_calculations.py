@@ -60,7 +60,7 @@ class RecordSessionCalculations:
         返回: 新owner。异常: 构造原错附record_session_cleanup_owner供父会话接管。
         """
         if type(direct_integrals) is not bool:
-            raise TypeError('直接积分内部选择需要bool')
+            raise TypeError('The direct integration switch must be bool')
         from ..planning.backend_selection import execution_plan
         plan = execution_plan(plan)
         if requirements is None:
@@ -114,7 +114,7 @@ class RecordSessionCalculations:
             self._source_ends = {}
             self._rules = []
         except BaseException as error:
-            _cleanup_owner(self, error, 'record_session_cleanup_owner', '记录流会话构造')
+            _cleanup_owner(self, error, 'record_session_cleanup_owner', 'record stream session setup')
             raise
 
     def _new(self, factory, recovery, *args, **kwargs):
@@ -182,7 +182,7 @@ class RecordSessionCalculations:
                         calculation.consume((row,),**updates)
                     else:
                         if selected is None or selected[0] != row[0]:
-                            raise AnalysisError('值和条件未按同一驱动组求值')
+                            raise AnalysisError('The value and condition were not evaluated in the same driver groups')
                         calculation.consume((row,), conditions=(selected[1],),
                                        condition_valid_until_ns=(selected[2],),**updates)
             for owner in self._rules:
@@ -226,7 +226,7 @@ class RecordSessionCalculations:
         异常: 原始准备、读取或计算错误；保留可重试的record_session_cleanup_owner。
         """
         if self._closed or self._closing or self._failed or self._started:
-            raise ResultClosedError('记录流会话只能执行一次')
+            raise ResultClosedError('The record stream session can only run once')
         self._started = True
         self._spool = spool
         session_values = choices = definitions = source_cursors = state = None
@@ -886,7 +886,7 @@ class RecordSessionCalculations:
             except BaseException as cleanup:
                 if primary is None:
                     raise
-                primary.add_note('目标消息批费用清理失败：' + type(cleanup).__name__)
+                primary.add_note('Cleaning up target frame batch memory failed: ' + type(cleanup).__name__)
 
     def _consume_direct_update(self, update: 'LegacyDecodedUpdate') -> None:
         """向已完成首帧前检查的同帧owner交付更新。参数: 更新。返回: None。异常: 原消费错误。"""
@@ -1022,7 +1022,7 @@ class RecordSessionCalculations:
             except BaseException as cleanup:
                 if primary is None:
                     raise
-                primary.add_note('跨来源同刻组清理失败：'+type(cleanup).__name__)
+                primary.add_note('Cleaning up cross-source same-time groups failed: '+type(cleanup).__name__)
 
     def _close_slot(self, slot):
         """关闭成功才解除责任。参数: 槽名。返回: None。异常: 原关闭错，槽保留以便重试。"""
@@ -1036,7 +1036,7 @@ class RecordSessionCalculations:
     def _require_closed(owner):
         """核实子资源真实关闭再撤槽。参数: owner。返回: None。异常: AnalysisError保留原责任。"""
         if not (getattr(owner, 'closed', False) or getattr(owner, '_closed', False)) or getattr(owner, '_held_cost', 0):
-            raise AnalysisError('记录流子资源仍未关闭或持有费用')
+            raise AnalysisError('Record stream resources are not closed or still hold memory')
 
     def close(self):
         """反向释放自有资源，保留失败槽供父会话重试。

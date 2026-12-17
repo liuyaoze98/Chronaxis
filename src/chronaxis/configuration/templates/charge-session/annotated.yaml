@@ -1,38 +1,38 @@
 %YAML 1.2
 ---
-config_version: 4                          # 声明分析文件采用的字段结构版本；新分析填写整数4
-dataset:                                   # 设置本次分析名称及可选的对象、会话和时间范围
-  name: charge_example                     # 命名本次分析数据集；名称写入结果身份字段
-sources:                                   # 列出输入来源；每项规定数据位置、格式和时间解释方式
-  - path: data/charge-session.asc          # 指定单个输入文件；相对路径从本配置文件所在目录计算
-    dbc_by_channel:                        # 为每个CAN通道指定解码用DBC文件；键是通道编号的字符串
-      '1': data/teaching.dbc               # 为这个通道指定DBC文件；路径相对当前配置文件，通道键须为字符串
-signals:                                   # 把输入字段定义为有名称、类型、单位和有效期的分析信号
-  - name: mode                             # 给分析信号取名称；后续表达式和计算通过此名称引用它
-    field:                                 # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
-      frame_id: '0x201'                    # 选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
-      signal: Mode                         # 填写DBC中的信号名称，大小写须一致
-  - name: current                          # 给分析信号取名称；后续表达式和计算通过此名称引用它
-    field:                                 # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
-      frame_id: '0x201'                    # 选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
-      signal: Current                      # 填写DBC中的信号名称，大小写须一致
-    sign_convention: positive_is_charge    # 声明正负值的业务含义；positive_is_charge表示正电流为充电，不执行取反
-    measurement_location: pack_terminal    # 声明实际测点；pack_terminal表示电池包端，须依据接线和设备定义
-  - name: voltage                          # 给分析信号取名称；后续表达式和计算通过此名称引用它
-    field:                                 # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
-      frame_id: '0x201'                    # 选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
-      signal: Voltage                      # 填写DBC中的信号名称，大小写须一致
-    measurement_location: pack_terminal    # 声明实际测点；pack_terminal表示电池包端，须依据接线和设备定义
-presets:                                   # 选择预先组合好的规则与计算，并提供角色信号和业务参数
-  - name: charging                         # 给本次预设实例取唯一名称；展开的规则/计算名称使用此前缀
-    role_bindings:                         # 明确指定哪条已有信号担任每个角色；角色名由预设定义
-      mode: mode                           # 为mode角色选择上方已定义的分析信号名；仍须符合该角色要求
-      current: current                     # 为current角色选择上方已定义的分析信号名；仍须符合该角色要求
-      voltage: voltage                     # 为voltage角色选择上方已定义的分析信号名；仍须符合该角色要求
-    parameters:                            # 提供本预设的业务参数；各预设支持的字段不同，不能互相套用
-      mode_value: 1                        # 指定表示充电的状态；写整数状态码或取值表文字（须完全相同），多个时写列表
-      current_min: 5                       # 设置充电判断的电流下限；按业务目标填写，单位A
-      minimum_duration: 1s                 # 设置充电条件连续成立多久才确认；按业务要求填写
-    preset_type: charge_session            # 选择业务任务；charge_session充电、fault_context报警上下文、command_response配对、threshold_excursion阈值
-execution:                                 # 设置本次分析的并行处理方式
-  process_count: 4                         # 最多4个文件工作进程；实际并行数不超过输入文件数
+config_version: 4                          # Field structure version of the analysis file; write the integer 4 for a new analysis
+dataset:                                   # Analysis name, plus optional entity, session and time range
+  name: charge_example                     # Name of this analysis dataset; it goes into the result identity fields
+sources:                                   # Input sources; each gives the data location, format and how times are read
+  - path: data/charge-session.asc          # One input file; a relative path starts from this config file's folder
+    dbc_by_channel:                        # DBC file used to decode each CAN channel; the key is the channel number as a string
+      '1': data/teaching.dbc               # DBC file for this channel; the path is relative to this config file, and the channel key must be a string
+signals:                                   # Turns input fields into signals with a name, type, unit and expire time
+  - name: mode                             # Signal name; expressions and calculations below use this name
+    field:                                 # Raw field in the source: the column header for CSV; channel, frame ID and DBC signal name for CAN
+      frame_id: '0x201'                    # Frame ID that carries the signal, from the DBC; an integer or a hex/decimal string
+      signal: Mode                         # Signal name in the DBC, with the same upper and lower case
+  - name: current                          # Signal name; expressions and calculations below use this name
+    field:                                 # Raw field in the source: the column header for CSV; channel, frame ID and DBC signal name for CAN
+      frame_id: '0x201'                    # Frame ID that carries the signal, from the DBC; an integer or a hex/decimal string
+      signal: Current                      # Signal name in the DBC, with the same upper and lower case
+    sign_convention: positive_is_charge    # What positive and negative values mean; positive_is_charge means positive current is charging, and no sign is flipped
+    measurement_location: pack_terminal    # Where the value is measured; pack_terminal means the battery pack terminals. Base it on the wiring and device definitions
+  - name: voltage                          # Signal name; expressions and calculations below use this name
+    field:                                 # Raw field in the source: the column header for CSV; channel, frame ID and DBC signal name for CAN
+      frame_id: '0x201'                    # Frame ID that carries the signal, from the DBC; an integer or a hex/decimal string
+      signal: Voltage                      # Signal name in the DBC, with the same upper and lower case
+    measurement_location: pack_terminal    # Where the value is measured; pack_terminal means the battery pack terminals. Base it on the wiring and device definitions
+presets:                                   # Ready-made rule and calculation sets; give the role signals and business settings
+  - name: charging                         # Unique name of this preset; the rules and calculations it creates start with this name
+    role_bindings:                         # Which defined signal plays each role; the preset defines the role names
+      mode: mode                           # Signal for the mode role, chosen from the signals defined above; it must meet the role's requirements
+      current: current                     # Signal for the current role, chosen from the signals defined above; it must meet the role's requirements
+      voltage: voltage                     # Signal for the voltage role, chosen from the signals defined above; it must meet the role's requirements
+    parameters:                            # Business settings for this preset; each preset has its own fields
+      mode_value: 1                        # States that mean charging: integer state codes or value table text (must match exactly); write a list for several
+      current_min: 5                       # Lowest current that counts as charging; set it for your goal, in A
+      minimum_duration: 1s                 # How long the charging condition must hold before it is confirmed; set it for your needs
+    preset_type: charge_session            # Task type: charge_session charging, fault_context alarm context, command_response request/response pairs, threshold_excursion threshold
+execution:                                 # How this analysis runs in parallel
+  process_count: 4                         # Up to 4 worker processes for files; never more than the number of input files

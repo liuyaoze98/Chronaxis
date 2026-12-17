@@ -123,8 +123,8 @@ class DBCInvalidAutoTests(unittest.TestCase):
         plan = AnalysisPlan.from_dict(self.config())
         current = plan.signals[0].definition
         self.assertEqual(current.dbc_invalid_status, 'found')
-        self.assertIn('16382（保留，解码值1038.2 A）', current.dbc_invalid_note)
-        self.assertIn('16383（无效，解码值1038.3000000000002 A）', current.dbc_invalid_note)
+        self.assertIn('16382 (保留, decoded value 1038.2 A)', current.dbc_invalid_note)
+        self.assertIn('16383 (无效, decoded value 1038.3000000000002 A)', current.dbc_invalid_note)
 
     def test_plan_status_and_validate_messages(self):
         """识别结果冻结在信号定义中，validate逐信号列出；没有无效文字、IEEE浮点与ignore分别处理。"""
@@ -140,9 +140,9 @@ class DBCInvalidAutoTests(unittest.TestCase):
                          ['found', 'none', 'float', 'ignored'])
         self.assertEqual(definitions['mode'].invalid_ranges, ())
         warnings = validate_analysis_plan(plan).warnings
-        self.assertTrue(any(text.startswith('current：按DBC取值表自动排除原始码12001～16381（Reserved~') for text in warnings))
-        self.assertTrue(any('没有标出无效码' in text and 'voltage' in text for text in warnings))
-        self.assertTrue(any('IEEE浮点' in text and 'temperature' in text for text in warnings))
+        self.assertTrue(any(text.startswith('current: excluded automatically by the DBC value table: raw codes 12001~16381 (Reserved~') for text in warnings))
+        self.assertTrue(any('mark no invalid codes' in text and 'voltage' in text for text in warnings))
+        self.assertTrue(any('IEEE floats' in text and 'temperature' in text for text in warnings))
         # 识别结果进入计划身份：关闭判定后计划身份不同，不会复用旧结果。
         self.assertNotEqual(AnalysisPlan.from_dict(self.config(dict(dbc_invalid='ignore'))).identity, plan.identity)
 
@@ -186,7 +186,7 @@ class DBCInvalidAutoTests(unittest.TestCase):
                       calculations=[dict(name='peak', operation='sample_maximum', expr='current', unit='A')])
         with self.assertRaises(Exception) as caught:
             AnalysisPlan.from_dict(config)
-        self.assertIn('dbc_invalid只适用于由DBC解码的CAN信号', str(caught.exception))
+        self.assertIn('dbc_invalid only applies to CAN signals decoded with a DBC', str(caught.exception))
 
     def fast(self, current, name, bucket=None):
         """运行一次fast（每帧固定10ms）。参数: current为电流附加字段；name输出目录名；bucket为可选方向桶。
@@ -212,18 +212,18 @@ class DBCInvalidAutoTests(unittest.TestCase):
         """fast用同一判定：排除10帧后结果部分有效、警告给出帧数；ignore时完整；全部被排除时无法确定。"""
         current, voltage = 5844 * 0.1 - 600, 4370 * 0.1
         row, warnings = self.fast(None, 'fast_auto')
-        self.assertEqual(row[3], '部分有效')
+        self.assertEqual(row[3], 'partial')
         self.assertAlmostEqual(float(row[1]), -current * voltage * 0.01 * 90, delta=1e-6)
-        self.assertIn('energy：排除了10帧无效数据（DBC取值表无效码或声明的无效值、有效范围）', warnings)
+        self.assertIn('energy: excluded 10 frames of invalid data (invalid codes in the DBC value table, or the declared invalid values or valid range)', warnings)
         row, warnings = self.fast(dict(dbc_invalid='ignore'), 'fast_ignore')
-        self.assertEqual(row[3], '完整')
+        self.assertEqual(row[3], 'complete')
         # 声明的valid_range在fast中同样生效（以前会被拒绝）。
         row, _ = self.fast(dict(dbc_invalid='ignore', valid_range=[-600, 600]), 'fast_range')
-        self.assertEqual(row[3], '部分有效')
+        self.assertEqual(row[3], 'partial')
         self.assertAlmostEqual(float(row[1]), -current * voltage * 0.01 * 90, delta=1e-6)
         # 所有帧都被排除时不报正常的0。
         row, _ = self.fast(dict(valid_range=[-600, -500]), 'fast_none')
-        self.assertEqual((row[1], row[3]), ('', '无法确定'))
+        self.assertEqual((row[1], row[3]), ('', 'indeterminate'))
 
 
 if __name__ == '__main__':

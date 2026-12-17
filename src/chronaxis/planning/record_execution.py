@@ -31,22 +31,22 @@ def record_execution_errors(plan):
         source = sources.get(definition.source)
         if definition.valid_for_ns is None and (source is None or
                 source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv')):
-            errors.append(definition.name + '没有DBC周期依据；请填写本信号period或valid_for')
+            errors.append(definition.name + ': no DBC period to go by; write period or valid_for for this signal')
     if not (plan.calculations or plan.message_calculations or plan.rules or plan.outputs.can_frames or plan.outputs.signal_csv) or any((item.scope != 'session' and not item.scope.startswith(('event:','segment:'))) or item.operation not in
             ('integral', 'duration', 'min_time', 'max_time', 'time_weighted_mean','sample_minimum','sample_maximum','sample_mean','select', *COUNT_OPERATIONS, *MOMENTS, *SAMPLE_QUANTILES) and
             (plan.extensions is None or item.operation not in plan.extensions.reductions) for item in plan.calculations):
-        errors.append('当前配置当前接入会话积分及时间统计')
+        errors.append('this config supports session integrals and time statistics')
     choices = dict(plan.intervals.resolved)
     if any(item.calculation_id not in choices for item in plan.calculations if item.operation not in ('sample_minimum','sample_maximum','sample_mean','select', *COUNT_OPERATIONS, *SAMPLE_MOMENTS, *SAMPLE_QUANTILES) and
            (plan.extensions is None or item.operation not in plan.extensions.reductions)):
-        errors.append('当前配置指标缺少已解析间隔选择')
+        errors.append('a calculation in this config has no resolved interval')
     names, value_names = set(), set()
     for request in plan.rules:
         names.update(request.dependencies)
         value_names.update(request.dependencies)
         choice=choices.get(request.rule_id)
         if choice is None and request.rule_type not in ('rising_edge','falling_edge'):
-            errors.append('当前配置规则缺少已解析间隔选择')
+            errors.append('a rule in this config has no resolved interval')
         elif choice is not None and choice.driver is not None:
             names.add(choice.driver)
     for calculation in plan.calculations:
@@ -60,7 +60,7 @@ def record_execution_errors(plan):
     for request in plan.sequences:
         choice=choices.get(request.sequence_id)
         if choice is None:
-            errors.append('当前配置配对缺少已解析间隔选择')
+            errors.append('a sequence in this config has no resolved interval')
         elif choice.driver is not None:
             names.add(choice.driver)
     for window in plan.windows:
@@ -86,5 +86,5 @@ def record_execution_errors(plan):
         needed.update(source.name for source in plan.sources)
     if not needed or any(item.source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv', 'memory', 'signal_csv')
                               for item in plan.sources if item.name in needed):
-        errors.append('当前配置需要已声明且支持的观测来源')
+        errors.append('this config needs a declared, supported data source')
     return tuple(errors)

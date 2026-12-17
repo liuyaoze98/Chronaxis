@@ -94,7 +94,7 @@ class RecordSampleCalculationTests(unittest.TestCase):
                 self.assertEqual(last.selection,'unknown' if unknown else 'true')
                 if unknown:self.assertNotEqual(last.quality,0)
                 output=self.root/uuid4().hex;publication=result.write(output)
-                self.assertTrue((published_file(publication,'选择结果.csv')).exists())
+                self.assertTrue((published_file(publication,'selection_results.csv')).exists())
             self.assertEqual(sorted((r.time_ns,r.value,r.selection) for r in rows),
                              [(0,4.,'true'),(3000000000,8.,'unknown' if unknown else 'true')])
 

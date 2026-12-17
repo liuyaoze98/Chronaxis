@@ -19,9 +19,9 @@ def require_cycle_fields(fields, channel=None):
     """
     if (type(fields) is not tuple or len(fields)>4096
             or any(type(field) is not LegacyCANField for field in fields)):
-        raise TypeError('DBC周期字段需要有限LegacyCANField tuple')
+        raise TypeError('DBC period fields must be a finite tuple of LegacyCANField')
     if len(set(fields)) != len(fields) or channel is not None and any(f.channel != channel for f in fields):
-        raise ValueError('DBC周期字段不能重复且必须属于声明通道')
+        raise ValueError('DBC period fields must be unique and on the declared channel')
     return fields
 
 
@@ -33,15 +33,15 @@ def cycle_time_ns(value):
         非正、非有限、不能精确到纳秒或越界；不为非法值选择默认周期。
     """
     if value is None:
-        raise ValueError('所选DBC报文缺少cycle_time周期，请填写period或valid_for；DBC间隔消费者需改选固定间隔')
+        raise ValueError('The chosen DBC message has no cycle_time; write period or valid_for, and use a fixed gap for intervals that would use the DBC period')
     if type(value) not in (int,float):
-        raise TypeError('DBC报文周期需要数值毫秒，不能为bool或文本')
+        raise TypeError('The DBC message period must be a number of milliseconds, not bool or text')
     if type(value) is float and not isfinite(value) or value <= 0:
-        raise ValueError('DBC报文周期必须为有限正数')
+        raise ValueError('The DBC message period must be a finite positive number')
     if type(value) is int:
         return require_int64_ns(value*1_000_000,'dbc.cycle_ns')
     # 用DBC公开十进制值转换，不引入二进制浮点乘法误差或静默截断。
     ns=Decimal(str(value))*1_000_000
     if ns != ns.to_integral_value():
-        raise ValueError('DBC报文周期不能精确表示为整数纳秒')
+        raise ValueError('The DBC message period cannot be written exactly in integer nanoseconds')
     return require_int64_ns(int(ns),'dbc.cycle_ns')

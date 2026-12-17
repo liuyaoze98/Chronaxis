@@ -42,5 +42,5 @@ def integer_reference(node, args):
             return ScalarValue(None, node.dtype, False, Q.OVERFLOW)
         result = int(value)
     else:
-        raise ValueError('未登记的整数操作')
+        raise ValueError('Unregistered integer operation')
     return ScalarValue(result, node.dtype)

@@ -6,7 +6,7 @@ For separate vehicles or unrelated trials, create an analysis configuration for 
 
 Use a separate batch file with `chronaxis batch run` or `load_batch_plan` / `run_batch`. Its root `process_count: 4` permits up to four independent jobs at once. With two jobs, at most two analysis workers start. Omission still means `1`; the program does not automatically use every CPU.
 
-List different configurations in `jobs`, or apply one `template` to multiple independent `inputs`; these forms are mutually exclusive. Each child uses `execution.process_count: 1` and joins files in order (inside a batch job the default `file_merge: auto` cannot merge by time: overlapping BLF volumes stop with an error and ASC files are joined in order). The outer batch supplies parallelism; a child does not start another file-worker pool.
+List different configurations in `jobs`, or apply one `template` to multiple independent `inputs`; these forms are mutually exclusive. Each child uses `execution.process_count: 1` and reads files in order (a batch job cannot sort by time: a child analysis with several files writes `file_merge: strict_validation` or `move_to_follow`; leaving it out stops with an error and a hint). The outer batch supplies parallelism; a child does not start another file-worker pool.
 
 Put volumes from the same charge in one source's `paths` and use [continuous-file multiprocessing](continuous-files.md). An alarm active at the end of volume one continues into volume two in a continuous analysis; independent batch jobs do not share that state. `execution.batch_rows` separately sets samples per batch, not jobs or worker processes.
 
@@ -29,7 +29,7 @@ process_count: 4              # Up to four independent workers; these two jobs n
 python -m chronaxis batch run batch-extended.yaml --output batch-output
 ```
 
-The command returns this run's batch report path and lists, in `jobs`, each job's status, plan and result manifest path (first 20 jobs; see [completion summaries](cli.md#运行结束摘要)). Check both entries in `jobs`, then read the results through each job's `manifest_path`. Verify 38 J for energy and 13 V·s for voltage integration; their different units mean these values do not form one total.
+The command prints this run's batch report path and lists each job's status, plan and result manifest path (first 20 jobs; with `--format json` this is the `jobs` list of one JSON line; see [completion summaries](cli.md#运行结束摘要)). Check the status of both jobs, then read the results through each job's manifest (`manifest_path` in the JSON). Verify 38 J for energy and 13 V·s for voltage integration; their different units mean these values do not form one total.
 
 Omit job names, `fail_fast`, and backend settings unless you need to change their defaults. Use `jobs[].name` to customize output-directory names.
 

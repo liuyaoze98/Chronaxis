@@ -140,7 +140,7 @@ class CANRunnerTests(unittest.TestCase):
         with self.assertRaises(AnalysisError) as caught:
             self.run_plan(plan, work)
         self.assertIs(type(caught.exception.__cause__), ValueError)
-        self.assertIn('同信号同时间冲突', str(caught.exception.__cause__))
+        self.assertIn('Same signal, same time, different values', str(caught.exception.__cause__))
 
     def test_dbc_nonempty_unit_mismatch_is_rejected(self):
         """DBC写V而声明A须停止，不重复换算。参数: 无。返回: None。异常: 被接受即失败。

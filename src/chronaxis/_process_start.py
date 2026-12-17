@@ -21,10 +21,10 @@ def registered_entry(connection, token, target, args):
         pid = os.getpid()
         connection.send_bytes(b'READY' + token + pid.to_bytes(8, 'big') + os.getpgrp().to_bytes(8, 'big'))
         if connection.recv_bytes(64) != b'PROBE' + token:
-            raise ValueError('进程组登记PROBE不匹配')
+            raise ValueError('Process group registration PROBE does not match')
         connection.send_bytes(b'ACK' + token)
         if connection.recv_bytes(64) != b'GO' + token:
-            raise ValueError('进程组登记GO不匹配')
+            raise ValueError('Process group registration GO does not match')
     except BaseException as error:
         primary = error
         raise
@@ -35,7 +35,7 @@ def registered_entry(connection, token, target, args):
         except BaseException as cleanup:
             if primary is None:
                 raise
-            primary.add_note('启动管道关闭失败: ' + type(cleanup).__name__)
+            primary.add_note('Failed to close the start pipe: ' + type(cleanup).__name__)
     return target(*args)
 
 class StartupGate:
@@ -56,7 +56,7 @@ class StartupGate:
             try:
                 self.close()
             except BaseException as cleanup:
-                error.add_note('启动管道清理失败: ' + type(cleanup).__name__)
+                error.add_note('Failed to clean up the start pipe: ' + type(cleanup).__name__)
                 error.process_start_cleanup_owner = self
             raise
 
@@ -81,8 +81,8 @@ class StartupGate:
         if self.parent in ready:
             return self.parent.recv_bytes(64)
         if process.sentinel in ready:
-            raise ChildProcessError('工作进程在启动登记期间退出')
-        raise TimeoutError('等待工作进程登记超时')
+            raise ChildProcessError('The worker process exited during start registration')
+        raise TimeoutError('Timed out waiting for the worker process to register')
 
     def close_child(self):
         """关闭父进程持有的启动子端副本。
@@ -119,7 +119,7 @@ class StartupGate:
                     setattr(self, name, None)
         if errors:
             for error in errors[1:]:
-                errors[0].add_note('另一启动端点关闭失败: ' + type(error).__name__)
+                errors[0].add_note('Failed to close the other start end point: ' + type(error).__name__)
             raise errors[0]
 
 def spawn_entry(context, target, args):
@@ -132,6 +132,6 @@ def spawn_entry(context, target, args):
     if os.name == 'nt':
         return (target, args, None)
     if not sys.platform.startswith('linux') or not hasattr(os, 'pidfd_open') or (not hasattr(signal, 'pidfd_send_signal')):
-        raise NotImplementedError('进程树管理需要Windows或支持pidfd组信号的Linux 6.9及以上')
+        raise NotImplementedError('Process tree management needs Windows, or Linux 6.9 or later with pidfd group signals')
     gate = StartupGate(context)
     return (registered_entry, (gate.child, gate.token, target, args), gate)

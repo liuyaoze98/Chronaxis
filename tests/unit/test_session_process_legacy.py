@@ -84,7 +84,7 @@ class SessionProcessLegacyTests(unittest.TestCase):
             plan=self.fixture(kinds)
             for count in (1,4):
                 with self.subTest(kinds=kinds,count=count):
-                    with self.assertRaisesRegex(AnalysisError,'长度不一致'):
+                    with self.assertRaisesRegex(AnalysisError,'payload length'):
                         self.run_plan(plan,count)
                     self.assertFalse(multiprocessing.active_children())
 
@@ -92,7 +92,7 @@ class SessionProcessLegacyTests(unittest.TestCase):
         """strict在两种进程上限拒绝短帧，partial允许已存在字段且缺值不贡献。"""
         strict=self.fixture(('blf','blf'),'strict')
         for count in (1,4):
-            with self.assertRaisesRegex(AnalysisError,'长度不一致'):
+            with self.assertRaisesRegex(AnalysisError,'payload length'):
                 self.run_plan(strict,count)
             self.assertFalse(multiprocessing.active_children())
         partial=self.fixture(('blf','blf'),'partial')
@@ -124,7 +124,7 @@ class SessionProcessLegacyTests(unittest.TestCase):
         bad=CANTextSpec(source.name,(ASCSpec(self.root/'invalid.asc'),),source.dbc_path,
                         source.channel,source.timebase,decode_policy='legacy')
         budget=ResourceBudget()
-        with self.assertRaisesRegex(ValueError,'纯BLF'):
+        with self.assertRaisesRegex(ValueError,'BLF-only'):
             CANTextDecodeRead(bad,budget,signals,legacy_blf_decode=True)
         self.assertEqual(budget.ram_bytes,0)
 

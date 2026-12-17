@@ -10,7 +10,7 @@ Download the [ASC plan](../examples/fast/analysis.yaml), [BLF plan](../examples/
 
 ## Install and run
 
-First install Chronaxis 0.4.0 as described in [Installation](installation.md); `pip install "chronaxis==0.4.0"` is recommended. Then change to the `fast` subdirectory of the manual's [examples directory](installation.md#find-examples), keeping its data subdirectory. The commands below assume an activated environment; otherwise replace `python` with the full path of the environment's `python.exe`, as described in [Installation](installation.md#run-without-activation).
+First install Chronaxis 0.5.0 as described in [Installation](installation.md); `pip install "chronaxis==0.5.0"` is recommended. Then change to the `fast` subdirectory of the manual's [examples directory](installation.md#find-examples), keeping its data subdirectory. The commands below assume an activated environment; otherwise replace `python` with the full path of the environment's `python.exe`, as described in [Installation](installation.md#run-without-activation).
 
 ```powershell
 python -m chronaxis fast --help
@@ -55,7 +55,7 @@ execution:                        # File-worker limit for this analysis
 
 Indentation groups the fields in YAML. The DBC maps message 0x100 on channel 1 to the Power signal in W. The formula calls this signal power. The formula parameter `frame_duration` supplies the duration counted for **each matched message**, 0.1 s. Obtain it from the capture or business definition. This current-message calculation needs no held previous value, so its signal declaration omits `period` and `valid_for`. For a time integral based on actual observed intervals, use the general run command with an integral plan.
 
-The first ASC contains two messages at the same timestamp, each at 4000 W. Each contributes 400 J. The CSV energy row therefore contains **800.0 J**, with complete status (完整 in the default Chinese table). The BLF contains the same two power readings and also produces 800 J. The command prints this run's manifest_path together with `files` (absolute paths of the result table and manifest) and `results`: `[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`. The CSV in `files` holds the same values. Repeated runs have distinct output filenames. See [completion summaries](cli.md#运行结束摘要).
+The first ASC contains two messages at the same timestamp, each at 4000 W. Each contributes 400 J. The CSV energy row therefore contains **800.0 J**, with status `complete`. The BLF contains the same two power readings and also produces 800 J. The command prints the absolute paths of this run's manifest and result table and lists the result directly: `results        energy  800.0 J`. The CSV holds the same values. With `--format json` it prints one JSON line with manifest_path, `files` and `results`: `[{"name": "energy", "value": 800.0, "unit": "J", "status": "complete", "reason": null}]`. Repeated runs have distinct output filenames. See [completion summaries](cli.md#运行结束摘要).
 
 <a id="fast-actual-interval"></a>
 ### Accumulate by the actual frame interval
@@ -102,20 +102,20 @@ Start with default memory and staging settings; add the corresponding fields bel
 |Field or option|Purpose and accepted values|
 |---|---|
 |`sources[].paths`|One path, directory, glob or list belonging to one source. Explicit lists retain declaration order; directory/glob expansion uses project natural ordering.|
-|`file_merge: auto`|Default. Chooses one of the two values below from the file headers when the run starts, by the same rules as ordinary analysis (see [continuous files](continuous-files.md)); the choice is written to `warnings` in the run manifest.|
-|`file_merge: concatenate`|Consume files in declaration order and records in their original order. Later files may compute ahead and stage contributions.|
-|`file_merge: time_order`|Merge by mapped timestamps, then file position and original record position. Target candidate data messages within each file must be ordered. This check precedes domain filtering and is independent of sign buckets or zero contributions.|
+|`file_merge: merge_by_time`|Default. Merge by mapped timestamps, then file position and original record position. Target candidate data messages within each file must be ordered. This check precedes domain filtering and is independent of sign buckets or zero contributions. The rules when it is left out are the same as in ordinary analysis (see [Choose the file ordering](continuous-files.md#file-merge)); notes are written to `warnings` in the run manifest.|
+|`file_merge: strict_validation`|Consume files in declaration order and records in their original order. Later files may compute ahead and stage contributions.|
+|`file_merge: move_to_follow`|First move each later file after the previous one (its first frame 1 microsecond after the previous file's last frame, the same rule as ordinary analysis), then consume files in order; the shift of each file is written to `warnings` in the run manifest.|
 |`execution.process_count`|Positive integer; default 1. API/CLI overrides configuration without editing it. 1 runs inline. Larger values cap workers at the file count and exclude the main process. Reject zero, negatives, fractions, strings, booleans and configuration null.|
 |`execution.memory_budget_bytes`|Positive integer; default 1073741824 (1 GiB). Limits estimated managed buffers/state, including merge buffers. It is not a hard whole-process-tree RSS limit. Insufficient space fails explicitly.|
 |`execution.spool_quota_bytes`|Positive integer or null; default null. Limits cumulative temporary-storage reservations. Deleting temporary files does not restore this allowance. Null removes this extra quota, not physical disk limits.|
 
-Only these three execution fields are supported by fast. Explicit ordinary-engine options such as `backend` or `batch_rows` are rejected. Changing worker count does not select a merge mode; write `file_merge: time_order` when BLF volumes of one recording overlap by more than 1 second.
+Only these three execution fields are supported by fast. Explicit ordinary-engine options such as `backend` or `batch_rows` are rejected. Changing worker count does not select a merge mode; overlapping BLF volumes are merged by time by default; write `file_merge: move_to_follow` when the volumes should join end to start (see [Choose the file ordering](continuous-files.md#file-merge)).
 
 **Sign buckets.** A sign (direction) bucket divides messages into two groups by the sign of a direction signal and accumulates only one group, for example only messages with positive current. Enable it with the calculation's `split_by_sign` field; see [split_by_sign in message calculations](message-calculations.md#split-by-sign). Without `split_by_sign`, there is no direction filtering, and the direction-related counts and statuses below do not occur.
 
 Staging writes contributions that have been evaluated but are not yet due for accumulation into temporary files owned by this run. The main process reads them later; raw logs are not copied. Managed memory accounts for estimated buffers and state. The Python interpreter and third-party libraries consume additional memory, so a 256 MiB budget does not limit the whole task to 256 MiB.
 
-When optional concatenate prefetch cannot obtain staging quota, that later file pauses and resumes direct delivery when it becomes current. This can reduce speed. Multi-file time_order requires staging; insufficient quota fails. Actual disk errors, damaged blocks or missing contributions fail the whole session. Each format retains its existing input checks.
+When optional prefetch while reading in order cannot obtain staging quota, that later file pauses and resumes direct delivery when it becomes current. This can reduce speed. Multi-file sorting by time requires staging; insufficient quota fails. Actual disk errors, damaged blocks or missing contributions fail the whole session. Each format retains its existing input checks.
 
 ```powershell
 python -m chronaxis fast validate session.yaml --process-count 4
@@ -129,9 +129,9 @@ Check execution in these places:
 - `worker_process_limit` in the `explain` output is the planned worker limit, not measured activity; it is 0 for inline execution.
 - The completion manifest lists every file in `inputs` and the workers actually started in `execution.worker_pids`.
 - `execution.calculation_counts` in the manifest gives per-calculation target, in-domain valid and sign-bucket selected counts (Python: `manifest["execution"]["calculation_counts"]`).
-- [Invalid codes](signals.md#signal-dbc-invalid), `invalid_values`, `invalid_raw_codes` and `valid_range` of the signals apply here as well: a message with any invalid input is not accumulated, the result shows `部分有效` (partial) with the reason `已排除无效帧` (invalid frames excluded), and the manifest's `warnings` give the number of frames; when every message is invalid the value is empty and the status is `无法确定` (indeterminate).
-- In the default CSV, read the five columns `计算项`, `结果`, `单位`, `状态`, and `说明` (calculation, value, unit, status, reason). Only with an explicitly selected exchange format `outputs.tables: csv` or `jsonl` are the columns `name/value/unit/status/reason`.
-- Status `完整` (complete) means the selected records were all processed; it does not prove the physical recording has no missing messages.
+- [Invalid codes](signals.md#signal-dbc-invalid), `invalid_values`, `invalid_raw_codes` and `valid_range` of the signals apply here as well: a message with any invalid input is not accumulated, the result shows `partial` with the note `invalid frames excluded; see warnings in the run manifest for the count`, and the manifest's `warnings` give the number of frames; when every message is invalid the value is empty and the status is `indeterminate`.
+- In the default CSV, read the five columns `Calculation`, `Result`, `Unit`, `Status` and `Note`. Only with an explicitly selected exchange format `outputs.tables: csv` or `jsonl` are the columns `name/value/unit/status/reason`.
+- Status `complete` means the selected records were all processed; it does not prove the physical recording has no missing messages.
 
 |Whole-session condition for one calculation|Result|
 |---|---|
@@ -155,7 +155,7 @@ process_count: 4               # Up to four independent jobs; two inputs need at
 
 Download [batch-analysis.yaml](../examples/fast/batch-analysis.yaml) as the child template. It uses the same formula as the standalone plan but explicitly sets `execution.process_count: 1`. The outer batch runs files in parallel; children do not start nested pools. The batch CLI accepts `--process-count` to override the root limit.
 
-The report lists run2.asc before run10.asc in natural order; parallel tasks may complete in another order. The first yields 800 J, the second 400 J. The batch command prints report_path and, in `jobs`, each file (`input_identity`) with its status, result manifest and `results` values, so the result tables need not be opened one by one. With `--total`, `totals` in the terminal output and the batch report contains energy = **1200.0 J** and status = complete. To process independent BLFs, select a BLF template and change inputs to `data/*.blf`. The example keeps the duplicate BLF out of the ASC total.
+The report lists run2.asc before run10.asc in natural order; parallel tasks may complete in another order. The first yields 800 J, the second 400 J. The batch command prints the batch report path and each file (input) with its status, result values and result manifest, so the result tables need not be opened one by one (with `--format json`: report_path and `jobs`). With `--total`, the `totals` line in the terminal and `totals` in the batch report contain energy = **1200.0 J** with status = complete. To process independent BLFs, select a BLF template and change inputs to `data/*.blf`. The example keeps the duplicate BLF out of the ASC total.
 
 A complete total requires a valid value from every expected member for that metric. No observed target produces null. Valid targets with no contribution in the requested sign bucket can yield a true zero. An evaluation error such as division by zero fails the file. Fast evaluates the matching formula before selecting its bucket from the original DBC physical reading. Confirm the meaning of current polarity for your device. Multiple paths in an ordinary source describe a continuous recording. Use the batch template when each file is an independent run.
 
@@ -169,7 +169,7 @@ A complete total requires a valid value from every expected member for that metr
 |A named DBC choice, multiplexed or container payload, a held signal from a different ID, or an event window|Use the general engine for the requested feature where supported, or adjust the input format. Fast reports unsupported bindings before it opens the recording.|
 |Managed memory/staging budgets or full contribution evidence|Fast streams files and supports the three execution options above. Full per-message evidence requires ordinary analysis. Neither managed budget is a hard whole-process RSS limit.|
 |Missing or bad readings|No target gives null. A relevant decoding or numeric failure fails the file. The default batch policy continues other independent files. See the individual jobs in the batch report.|
-|A signal without a unit in the DBC|fast accepts only signals whose units can be verified and reports “<signal> 未验证单位或换算” (unit or conversion not verified); the hint names the DBC signal that lacks a unit. For dimensionless signals such as direction or mode, write `unit: '1'` and `conversion: {input_unit: '1'}` in `signals`; see [unit conversion](signals.md#signal-conversion). [inspect](cli.md#查看输入概览) shows which signals have no unit (无单位).|
+|A signal without a unit in the DBC|fast accepts only signals whose units can be verified and reports `<signal>: unit or conversion not verified`; the hint names the DBC signal that lacks a unit. For dimensionless signals such as direction or mode, write `unit: '1'` and `conversion: {input_unit: '1'}` in `signals`; see [unit conversion](signals.md#signal-conversion). [inspect](cli.md#查看输入概览) shows which signals have `no unit`.|
 
 ## Using Python
 

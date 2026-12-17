@@ -1,20 +1,20 @@
 %YAML 1.2
 ---
-config_version: 4             # 声明分析文件采用的字段结构版本；新分析填写整数4
-dataset:                      # 设置本次分析名称及可选的对象、会话和时间范围
-  name: can_blf_example       # 命名本次分析数据集；名称写入结果身份字段
-sources:                      # 列出输入来源；每项规定数据位置、格式和时间解释方式
-  - path: data/sample.blf     # 指定单个输入文件；相对路径从本配置文件所在目录计算
-    dbc_by_channel:           # 为每个CAN通道指定解码用DBC文件；键是通道编号的字符串
-      '1': data/sample.dbc    # 为这个通道指定DBC文件；路径相对当前配置文件，通道键须为字符串
-signals:                      # 把输入字段定义为有名称、类型、单位和有效期的分析信号
-  - name: voltage             # 给分析信号取名称；后续表达式和计算通过此名称引用它
-    field:                    # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
-      signal: Voltage         # 填写DBC中的信号名称，大小写须一致
-      frame_id: '0x100'       # 选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
-calculations:                 # 列出希望获得的统计或积分结果，每项独立选择范围和算法
-  - name: voltage_area        # 为这项计算结果取唯一名称；结果表用它区分计算项
-    expr: voltage             # 指定参与计算的数值或信号表达式；引用前面已定义的信号
-    operation: integral       # 选择计算方法；本例将有效数值乘持续时间后累计，例如功率乘秒得到能量
-execution:                    # 设置本次分析的并行处理方式
-  process_count: 4            # 最多4个文件工作进程；实际并行数不超过输入文件数
+config_version: 4             # Field structure version of the analysis file; write the integer 4 for a new analysis
+dataset:                      # Analysis name, plus optional entity, session and time range
+  name: can_blf_example       # Name of this analysis dataset; it goes into the result identity fields
+sources:                      # Input sources; each gives the data location, format and how times are read
+  - path: data/sample.blf     # One input file; a relative path starts from this config file's folder
+    dbc_by_channel:           # DBC file used to decode each CAN channel; the key is the channel number as a string
+      '1': data/sample.dbc    # DBC file for this channel; the path is relative to this config file, and the channel key must be a string
+signals:                      # Turns input fields into signals with a name, type, unit and expire time
+  - name: voltage             # Signal name; expressions and calculations below use this name
+    field:                    # Raw field in the source: the column header for CSV; channel, frame ID and DBC signal name for CAN
+      signal: Voltage         # Signal name in the DBC, with the same upper and lower case
+      frame_id: '0x100'       # Frame ID that carries the signal, from the DBC; an integer or a hex/decimal string
+calculations:                 # Statistics or integrals you want; each item chooses its own scope and method
+  - name: voltage_area        # Unique name of this calculation; the result tables use it to tell calculations apart
+    expr: voltage             # Value or signal expression to calculate; uses signals defined above
+    operation: integral       # Calculation method; here valid values are multiplied by their duration and added up, for example power times seconds gives energy
+execution:                    # How this analysis runs in parallel
+  process_count: 4            # Up to 4 worker processes for files; never more than the number of input files

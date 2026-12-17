@@ -70,11 +70,11 @@ class RecordTimeCalculation(RecordPointBuffer):
         返回: 新owner。异常: 配置/预算失败；持续清理故障附record_time_cleanup_owner。
         """
         if not isinstance(budget, ResourceBudget) or not isinstance(spec, CalculationDefinition):
-            raise TypeError('记录时间统计需要共享预算和CalculationDefinition')
+            raise TypeError('Record time statistics need a shared budget and a CalculationDefinition')
         if backend not in ('reference', 'numpy') or type(conditioned) is not bool:
-            raise ValueError('时间统计需要明确后端及bool条件开关')
+            raise ValueError('Time statistics need an explicit backend and a bool condition switch')
         if type(batch_intervals) is not int or not 1 <= batch_intervals <= 4096:
-            raise ValueError('记录批上限需要1到4096')
+            raise ValueError('The record batch limit must be from 1 to 4096')
         self._samples=spec.operation in ('sample_count','sample_minimum','sample_maximum','sample_mean', *SAMPLE_MOMENTS, *SAMPLE_QUANTILES)
         # 宿主归约自行管理其状态；只有内建精确分位数在本层预估样本保留费用。
         self._builtin_quantile = hosted is None and spec.operation in SAMPLE_QUANTILES
@@ -84,10 +84,10 @@ class RecordTimeCalculation(RecordPointBuffer):
             scale,shift=conversion(resolve_unit(input_unit),resolve_unit(hosted.input.unit))
             if (not self._samples or step_ns is not None or dtype is not hosted.input.dtype or
                     scale.factor!=1 or scale.pi_power or shift):
-                raise ValueError('宿主样本归约需要声明的输入dtype/单位和真实更新')
+                raise ValueError('Host sample reduction needs the declared input dtype and unit and real updates')
             self._conversion=calculation_conversion(spec,hosted.output.unit)
         elif self._samples:
-            if step_ns is not None:raise ValueError('样本统计不使用固定或DBC周期')
+            if step_ns is not None:raise ValueError('Sample statistics do not use a fixed or DBC period')
             self._conversion=require_sample_config(spec,input_unit,dtype,partial_limit)
         else:
             self._conversion = require_time_config(spec, input_unit, dtype, None, partial_limit, step_ns=step_ns)
@@ -95,7 +95,7 @@ class RecordTimeCalculation(RecordPointBuffer):
         self._work_dir = None
         if spec.operation == 'time_weighted_mean':
             if work_dir is None or not Path(work_dir).is_dir():
-                raise ValueError('均值需要已存在的专用工作目录')
+                raise ValueError('A mean needs an existing work folder')
             self._work_dir = Path(work_dir)
         self._budget, self._spec, self._input_unit, self._dtype = budget, spec, input_unit, dtype
         self._step_ns, self._limit, self._conditioned = step_ns, batch_intervals, conditioned
@@ -125,7 +125,7 @@ class RecordTimeCalculation(RecordPointBuffer):
                     kernel(spec, input_unit, dtype, step_ns=step_ns, partial_limit=partial_limit))
         except BaseException as exc:
             self._reduction=getattr(exc,'hosted_sample_cleanup_owner',self._reduction)
-            _cleanup_owner(self, exc, 'record_time_cleanup_owner', '记录时间统计')
+            _cleanup_owner(self, exc, 'record_time_cleanup_owner', 'record time statistics')
             raise
 
     def _append_mean(self, values, weights):
@@ -149,7 +149,7 @@ class RecordTimeCalculation(RecordPointBuffer):
             while position < len(view):
                 written = self._file.write(view[position:])
                 if type(written) is not int or not 0 < written <= len(view)-position:
-                    raise OSError('均值暂存短写或无写入进展')
+                    raise OSError('The mean store was not fully written or made no progress')
                 position += written
             self._record_count += len(values)
         finally:
@@ -192,10 +192,10 @@ class RecordTimeCalculation(RecordPointBuffer):
                     if self._builtin_quantile:
                         minimum += self._reduction._quantile._append_memory_bytes(1)
                     raise BudgetExceededError(
-                        f'计算项 {self._spec.calculation_id}（{self._spec.operation}）'
-                        f'样本统计工作区不足：最小两点及必要样本存储需要{minimum}字节，当前可用{available}字节；'
-                        '已尝试按可用预算分块，请减少同时运行的计算项或读取批量，'
-                        '核实必要状态后再调整memory_budget_bytes')
+                        f'Calculation {self._spec.calculation_id} ({self._spec.operation}): '
+                        f'not enough work space for sample statistics: two points and the needed sample storage take {minimum} bytes, {available} bytes are free; '
+                        'splitting by the free budget was already tried; run fewer calculations at once or use a smaller read batch, '
+                        'and check the needed state before changing memory_budget_bytes')
                 if count == len(self._rows):
                     self._flush_block()
                     break
@@ -259,7 +259,7 @@ class RecordTimeCalculation(RecordPointBuffer):
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('时间统计临时费用释放失败：'+type(cleanup).__name__)
+                primary.add_note('Releasing time statistics memory failed: '+type(cleanup).__name__)
 
     @property
     def accepts_columns(self):
@@ -363,7 +363,7 @@ class RecordTimeCalculation(RecordPointBuffer):
                 count = min(remaining, self._limit)
                 payload = self._file.read(count*self._codec.size)
                 if len(payload) != count*self._codec.size:
-                    raise ValueError('均值必要暂存数据不完整')
+                    raise ValueError('The mean store data is incomplete')
                 if self._backend == 'reference':
                     pairs = tuple(self._codec.iter_unpack(payload))
                     values, weights = tuple(item[0] for item in pairs), tuple(item[1] for item in pairs)
@@ -381,7 +381,7 @@ class RecordTimeCalculation(RecordPointBuffer):
                     self._mean_sum.push_values(terms, keep)
                 remaining -= count
             if self._file.read(1):
-                raise ValueError('均值必要暂存含未登记数据')
+                raise ValueError('The mean store has unregistered data')
             if quality != Q.NONE:
                 return TimeReductionResult(None, self._unit, True, quality, self._record_count)
             # v4先完成原量纲均值，再由所选后端一次换单位；偏移不能随块数重复。
@@ -437,7 +437,7 @@ class RecordTimeCalculation(RecordPointBuffer):
                 self._failed = True
                 if primary is None:
                     raise
-                primary.add_note('时间统计结算费用释放失败：'+type(cleanup).__name__)
+                primary.add_note('Releasing time statistics result memory failed: '+type(cleanup).__name__)
 
     @property
     def closed(self):

@@ -40,7 +40,7 @@ class SelectionOriginRequiredTests(unittest.TestCase):
 
     def event_table(self, out):
         """读取事件结果CSV。参数: 结果目录。返回: 表头与行列表。异常: 文件缺失时StopIteration。"""
-        with next(Path(out).glob('事件结果_*.csv')).open(encoding='utf-8-sig', newline='') as handle:
+        with next(Path(out).glob('event_results_*.csv')).open(encoding='utf-8-sig', newline='') as handle:
             return list(csv.reader(handle))
 
     def rejected(self, raw):
@@ -102,7 +102,7 @@ class SelectionOriginRequiredTests(unittest.TestCase):
                 self.assertEqual(events[0].start_ns, 0)
                 self.assertEqual(run['selection_origins'], {'activity': origin})
                 header, row = self.event_table(out)[:2]
-                self.assertEqual(header[-1], '统计开始（s）')
+                self.assertEqual(header[-1], 'Statistics start (s)')
                 self.assertEqual(row[-1], start)
 
     def test_rows_without_event_metrics_have_no_statistics_start(self):
@@ -138,7 +138,7 @@ class SelectionOriginRequiredTests(unittest.TestCase):
             self.assertNotIn('selection_origins', result.run_manifest['run'])
             result.write(out)
         rows = self.event_table(out)
-        self.assertEqual(rows[0][-1], '统计开始（s）')
+        self.assertEqual(rows[0][-1], 'Statistics start (s)')
         self.assertEqual(rows[1][-1], f'{events[0].start_ns / 1e9:g}')
 
     def test_metadata_rejects_invalid_selection_origins(self):

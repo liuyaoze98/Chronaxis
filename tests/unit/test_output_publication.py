@@ -131,7 +131,7 @@ class PublicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory); budget=ResourceBudget()
             for _ in range(2):
-                result=export_can_frames([raw(1,0)],FrameExportSpec('asc'),Interval(0,2),root,budget,
+                result=export_can_frames([raw(1,0)],FrameExportSpec('asc', split=False, name='frames'),Interval(0,2),root,budget,
                                          source='bus',device_label='home')
                 self.assertIsInstance(result,ExportManifest)
                 doc=json.loads(result.manifest_path.read_text(encoding='utf-8'))
@@ -184,7 +184,7 @@ class PublicationTests(unittest.TestCase):
                 raise RuntimeError('input failed')
             budget=ResourceBudget()
             with self.assertRaisesRegex(RuntimeError,'input failed'):
-                export_can_frames(records(),FrameExportSpec('asc'),Interval(0,2),target,budget,
+                export_can_frames(records(),FrameExportSpec('asc', split=False, name='frames'),Interval(0,2),target,budget,
                                   source='bus',device_label='home')
             self.assertEqual([p.name for p in root.iterdir()],['output'])
             self.assertEqual((target/'old.txt').read_bytes(),b'keep')
@@ -220,7 +220,7 @@ class PublicationTests(unittest.TestCase):
                     raise OSError('empty cleanup')
                 original(path)
             with patch.object(Path,'rmdir',remove), self.assertRaisesRegex(OSError,'empty cleanup') as error:
-                export_can_frames([raw(1,0)],FrameExportSpec('asc'),Interval(0,2),root/'output',budget,
+                export_can_frames([raw(1,0)],FrameExportSpec('asc', split=False, name='frames'),Interval(0,2),root/'output',budget,
                                   source='bus',device_label='home')
             self.assertTrue(error.exception.completed_manifest.manifest_path.is_file())
             self.assertFalse(list(root.glob('*.incomplete')))

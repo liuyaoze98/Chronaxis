@@ -1,0 +1,4 @@
+﻿Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,cycle_mean (1),cycle_mean status,cycle_mean note,Statistics start (s)
+1,cycle,0,0,2,ended,,10.0,complete,,0
+2,cycle,4,4,9,timed out,,52.0,complete,,4
+3,cycle,11,11,14,ended,,110.0,complete,,11

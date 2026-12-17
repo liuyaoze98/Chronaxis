@@ -56,7 +56,7 @@ published_files(manifest: 'OutputManifest') -> list[str]
 
 返回类型：list[str]。
 
-源码：[`src/chronaxis/results/run_preview.py:29`](../../../src/chronaxis/results/run_preview.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:29`](../../../src/chronaxis/results/run_preview.py#L29)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-export_entries"></a>
 ## `export_entries`
@@ -84,7 +84,7 @@ OSError为索引读取失败；json.JSONDecodeError/KeyError表示索引格式�
 
 返回类型：dict &#124; None。
 
-源码：[`src/chronaxis/results/run_preview.py:39`](../../../src/chronaxis/results/run_preview.py#L39)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:39`](../../../src/chronaxis/results/run_preview.py#L39)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_plain"></a>
 ## `_plain`
@@ -111,7 +111,7 @@ str/int/float/bool/None或其列表；非有限浮点转为文本以免JSON输�
 
 返回类型：str &#124; int &#124; float &#124; bool &#124; list &#124; None。
 
-源码：[`src/chronaxis/results/run_preview.py:67`](../../../src/chronaxis/results/run_preview.py#L67)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:67`](../../../src/chronaxis/results/run_preview.py#L67)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_row"></a>
 ## `_row`
@@ -138,7 +138,7 @@ _row(row: object) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/run_preview.py:88`](../../../src/chronaxis/results/run_preview.py#L88)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:88`](../../../src/chronaxis/results/run_preview.py#L88)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-table_preview"></a>
 ## `table_preview`
@@ -166,4 +166,4 @@ AnalysisError/OSError为结果暂存读取失败，由调用者记录而不影�
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/run_preview.py:106`](../../../src/chronaxis/results/run_preview.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/results/run_preview.py:106`](../../../src/chronaxis/results/run_preview.py#L106)（行号对应 Chronaxis 0.5.0 源码）。

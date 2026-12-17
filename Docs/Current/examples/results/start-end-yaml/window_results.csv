@@ -1,0 +1,4 @@
+﻿Window no.,Window,Start (s),End (s),Status,Event no.,Note
+1,cycle_window,0,2,complete,1,
+2,cycle_window,4,9,complete,2,
+3,cycle_window,11,14,complete,3,

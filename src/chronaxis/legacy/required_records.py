@@ -34,21 +34,21 @@ class RequiredCANFrame:
     def __post_init__(self):
         """检查身份及可选时间。参数: 无。返回: None。异常: 原类型或边界错误。"""
         if self.timestamp is not None and (type(self.timestamp) is not float or not isfinite(self.timestamp)):
-            raise ValueError('所需报文timestamp需要有限float秒或None')
+            raise ValueError('The needed frame timestamp must be finite float seconds or None')
         _integer(self.arbitration_id, 'arbitration_id', maximum=0x1fffffff)
         if self.channel is not None and type(self.channel) not in (int, str):
-            raise TypeError('所需报文channel需要int/str/None')
+            raise TypeError('The needed frame channel must be int, str or None')
         if type(self.channel) is str and len(self.channel) > MAX_WIRE_BYTES:
-            raise ValueError('所需报文channel文本过长')
+            raise ValueError('The needed frame channel text is too long')
         for name in ('is_extended_id', 'is_fd', 'is_remote_frame', 'is_error_frame'):
             if type(getattr(self, name)) is not bool:
-                raise TypeError(name + '需要bool')
+                raise TypeError(name + ' must be bool')
 
 
 def required_frame_to_dict(frame):
     """输出固定身份字段。参数: frame为RequiredCANFrame。返回: dict。异常: TypeError。"""
     if type(frame) is not RequiredCANFrame:
-        raise TypeError('需要RequiredCANFrame')
+        raise TypeError('needs a RequiredCANFrame')
     return {name: getattr(frame, name) for name in _FRAME_FIELDS}
 
 
@@ -64,7 +64,7 @@ class RequiredDecodedFrame:
         """先检查上界再复制外部Mapping。参数: 无。返回: None。异常: 类型、编码或超限错误。"""
         _integer(self.sequence, 'sequence', maximum=(1 << 64)-1)
         if type(self.frame) is not RequiredCANFrame or not isinstance(self.values, Mapping):
-            raise TypeError('按需记录需要RequiredCANFrame与数值Mapping')
+            raise TypeError('An on-demand record needs a RequiredCANFrame and a mapping of values')
         # 外壳与值共用64KiB上限；复制时继续以这次精确余量防止可变Mapping扩大前缀。
         base = _wire_tree({'op': 'item', 'request_id': self.sequence,
             'record': {'sequence': self.sequence, 'frame': required_frame_to_dict(self.frame), 'values': {}}})
@@ -82,7 +82,7 @@ class RequiredDecodedFrame:
 def required_to_dict(record):
     """编码固定按需记录。参数: record为RequiredDecodedFrame。返回: dict。异常: 类型或值错误。"""
     if type(record) is not RequiredDecodedFrame:
-        raise TypeError('需要RequiredDecodedFrame')
+        raise TypeError('needs a RequiredDecodedFrame')
     return {'sequence': record.sequence, 'frame': required_frame_to_dict(record.frame),
             'values': {name: _value_to_wire(value) for name, value in record.values.items()}}
 
@@ -93,7 +93,7 @@ def required_from_dict(value):
     _wire_tree(value)
     _shape(value['frame'], _FRAME_FIELDS, 'required CAN frame')
     if type(value['values']) is not dict:
-        raise TypeError('required decoded values需要dict')
+        raise TypeError('required decoded values must be a dict')
     return RequiredDecodedFrame(value['sequence'], RequiredCANFrame(**value['frame']),
         {name: _value_from_wire(item) for name, item in value['values'].items()})
 
@@ -107,13 +107,13 @@ def required_from_packet(payload):
     parsed = values = frame = None
     try:
         if type(payload) is not bytes or not 0 < len(payload) <= MAX_WIRE_BYTES:
-            raise ValueError('按需记录需要65536字节内bytes')
+            raise ValueError('An on-demand record must be bytes within 65536 bytes')
         parsed = json.loads(payload.decode('utf-8'), object_pairs_hook=_unique_object,
                             parse_constant=_reject_constant)
         _shape(parsed, ('sequence', 'frame', 'values'), 'required decoded frame')
         _shape(parsed['frame'], _FRAME_FIELDS, 'required CAN frame')
         if type(parsed['values']) is not dict:
-            raise TypeError('required decoded values需要dict')
+            raise TypeError('required decoded values must be a dict')
         frame = RequiredCANFrame(**parsed['frame'])
         values = {name: _value_from_wire(item) for name, item in parsed['values'].items()}
         # 所有可接受容器都是固定浅层结构；未知嵌套先拒绝，不需要再次遍历JSON树。

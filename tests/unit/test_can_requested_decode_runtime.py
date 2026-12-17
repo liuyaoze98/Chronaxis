@@ -358,7 +358,7 @@ class RequestedDecodeRuntimeTests(unittest.TestCase):
         requested=replace(base.sources[0],config=replace(base.sources[0].config,decode_scope='requested'))
         mixed=replace(base,sources=(requested,))
         cases=(mixed,replace(mixed,outputs=replace(mixed.outputs,contributions='full')),
-            replace(mixed,outputs=replace(mixed.outputs,can_frames=CANFramesOutput('bus', FrameExportSpec('asc')))))
+            replace(mixed,outputs=replace(mixed.outputs,can_frames=CANFramesOutput('bus', FrameExportSpec('asc', name='frames')))))
         for index,plan in enumerate(cases):
             with self.subTest(case=index):
                 rows,metadata,facts=self.execute(plan,root/('mixed'+str(index)),ordinary=True)
@@ -453,8 +453,8 @@ class RequestedDecodeRuntimeTests(unittest.TestCase):
             root,config,_=self.fixture(contributions=mode)
             config['derived']={'unused_power':{'expr':'power * 2','unit':'W'}}
             base=AnalysisPlan.from_dict(current_fixture(config),base_dir=root)
-            for index,(text,message) in enumerate((('power * 3','原完整静态表达式不一致'),
-                    ('missing_power * 2','未知'),('unused_power','循环'))):
+            for index,(text,message) in enumerate((('power * 3','do not match the full static expressions'),
+                    ('missing_power * 2','unknown name'),('unused_power','in a loop'))):
                 changed=replace(base.derived[0],definition=replace(base.derived[0].definition,expr=text))
                 plan=replace(base,derived=(changed,))
                 with self.subTest(contributions=mode,expression=text),self.assertRaises(AnalysisError) as caught:
@@ -480,8 +480,8 @@ class RequestedDecodeRuntimeTests(unittest.TestCase):
         with patch.object(LegacyCANBatchRead,'start',side_effect=AssertionError('空任务不读取输入')),self.assertRaises(AnalysisError):
             AnalysisRunner().run(base,work_dir=root/'empty-results')
         self.assertFalse((root/'empty-results').exists())
-        for index,(text,message) in enumerate((('power * 3','原完整静态表达式不一致'),
-                ('missing_power * 2','未知'),('unused_power','循环'))):
+        for index,(text,message) in enumerate((('power * 3','do not match the full static expressions'),
+                ('missing_power * 2','unknown name'),('unused_power','in a loop'))):
             definition=replace(base.derived[0].definition,expr=text)
             plan=replace(base,derived=(replace(base.derived[0],definition=definition),))
             with self.subTest(expression=text),\
@@ -516,7 +516,7 @@ class RequestedDecodeRuntimeTests(unittest.TestCase):
             return database
         session=RunSession(plan,root/'bad-dbc');self.addCleanup(session.close)
         with patch.object(text_can_decode,'load_dbc_file',wrong_unit):
-            with self.assertRaisesRegex(ValueError,'单位') as caught:session.execute()
+            with self.assertRaisesRegex(ValueError,'unit') as caught:session.execute()
         self.assertIs(caught.exception.runner_cleanup_owner,session)
         session.close();self.assertEqual(session._budget.ram_bytes,0)
         session=RunSession(plan,root/'cancel');self.addCleanup(session.close)

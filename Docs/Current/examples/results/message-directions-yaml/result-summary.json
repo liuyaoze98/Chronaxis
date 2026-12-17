@@ -18,8 +18,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "messages",
       "entity_id": "messages",
@@ -29,16 +29,16 @@
   "result_messages": [],
   "files": [
     {
-      "path": "会话结果.csv",
-      "bytes": 179,
-      "sha256": "12f6e4ed9e6e3142ed23b26abe14e8465f1ebb4568544b3ac5b71b79368a008b",
-      "rows": 1
+      "path": "contributions.csv",
+      "bytes": 395,
+      "sha256": "6ea1119cbd6d3089dad494724f40d45ec91f97d73c5c084c4214273cbd13e80a",
+      "rows": 6
     },
     {
-      "path": "贡献明细.csv",
-      "bytes": 395,
-      "sha256": "b4b0cf469f748678d59f5da265d5fd6c8172d3fe0e8b783978cbd5039af2b74c",
-      "rows": 6
+      "path": "session_results.csv",
+      "bytes": 165,
+      "sha256": "dd339f2f39639e61d6b927631a7389ad79bd2c81fbb91f81a72bdf695ba3f0fa",
+      "rows": 1
     }
   ]
 }

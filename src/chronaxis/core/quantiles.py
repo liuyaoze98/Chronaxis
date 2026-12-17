@@ -22,11 +22,11 @@ def quantile_probability(operation, q):
     """
     if operation == 'sample_median':
         if q is not None:
-            raise ValueError('sample_median固定使用q=0.5，请省略q')
+            raise ValueError('sample_median always uses q=0.5; leave out q')
         return Fraction(1, 2)
     if (operation != 'sample_quantile' or type(q) not in (int, float) or not 0 <= q <= 1
             or (type(q) is float and not isfinite(q))):
-        raise ValueError('sample_quantile需要有限数值q，范围为0到1')
+        raise ValueError('sample_quantile needs a finite q from 0 to 1')
     return Fraction(str(q))
 
 
@@ -42,7 +42,7 @@ class ExactQuantileBuffer:
         """
         from ..results.budget import ResourceBudget
         if backend not in ('reference','numpy') or dtype not in (D.INT64,D.UINT64,D.FLOAT64):
-            raise ValueError('精确分位数需要数值dtype及已支持后端')
+            raise ValueError('Exact quantiles need a numeric dtype and a supported backend')
         self._q = quantile_probability(operation, q)
         self._dtype, self._backend = dtype, backend
         self._budget = ResourceBudget() if budget is None else budget
@@ -62,7 +62,7 @@ class ExactQuantileBuffer:
         try:
             _reserve_owned_ram(self, amount, slot)
         except BudgetExceededError as error:
-            error.add_note('精确样本分位数的样本存储或排序空间超过可用RAM')
+            error.add_note('Sample storage or sort space for exact quantiles is larger than the available RAM')
             raise
 
     def _append_memory_bytes(self, count):
@@ -88,16 +88,16 @@ class ExactQuantileBuffer:
         """
         if self._failed or self._closed or self._closing:
             from ..results.errors import ResultClosedError
-            raise ResultClosedError('精确分位数缓冲已关闭或失败')
+            raise ResultClosedError('The exact quantile buffer is closed or failed')
         try:
             if self._backend == 'reference':
                 if mask is not None:
-                    raise ValueError('标量分位数仅接已选样本')
+                    raise ValueError('Scalar quantiles only take selected samples')
                 count = len(values)
             else:
                 import numpy as np
                 if mask is None or mask.dtype != np.bool_ or values.shape != mask.shape:
-                    raise ValueError('数组分位数需要同长布尔掩码')
+                    raise ValueError('Array quantiles need a bool mask of the same length')
                 count = int(np.count_nonzero(mask))
             if not count:
                 return
@@ -135,7 +135,7 @@ class ExactQuantileBuffer:
         from ..results.budget import _release_owned_ram
         if self._failed or self._closed or self._closing:
             from ..results.errors import ResultClosedError
-            raise ResultClosedError('精确分位数缓冲已关闭或失败')
+            raise ResultClosedError('The exact quantile buffer is closed or failed')
         if not self._size or self._q in (0, 1):
             return self._extreme, Q.NONE
         if self._size == 1:
@@ -170,7 +170,7 @@ class ExactQuantileBuffer:
                     original.quantile_cleanup_owner = self
                 if failure is None:
                     raise
-                failure.add_note('分位数排序空间释放失败: ' + type(cleanup).__name__)
+                failure.add_note('Releasing the quantile sort space failed: ' + type(cleanup).__name__)
 
     def close(self):
         """放弃样本并退回本实例的全部收费，释放被取消时可再次调用。
@@ -216,5 +216,5 @@ def compute_quantile_series(series, spec, sample_kernel, budget):
         reducer.close()
         return result
     except BaseException as error:
-        _cleanup_owner(reducer._quantile,error,'quantile_cleanup_owner','内存分位数')
+        _cleanup_owner(reducer._quantile,error,'quantile_cleanup_owner','in-memory quantile')
         raise

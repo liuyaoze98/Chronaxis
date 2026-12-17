@@ -76,11 +76,11 @@ class ManualKAPI(unittest.TestCase):
                     self.assertEqual(plan.execution.process_count, count or 1)
                     self.assertEqual(validate_analysis_plan(plan).valid, count != 2)
 
-    def test_time_order_remains_distinct_from_default_concatenation(self):
+    def test_merge_by_time_remains_distinct_from_reading_in_order(self):
         """参数: 无。返回: 无。异常: 单CAN时间归并或多来源限制发生改变时断言失败。"""
         raw = YAML(typ='safe').load((EXAMPLES / 'analysis.yaml').read_text(encoding='utf8'))
         raw.pop('execution', None)
-        raw['sources'][0]['file_merge'] = 'time_order'
+        raw['sources'][0]['file_merge'] = 'merge_by_time'
         plan = AnalysisPlan.from_dict(raw, base_dir=EXAMPLES)
         self.assertTrue(validate_analysis_plan(plan).valid)
         self.assertEqual(explain_analysis_plan(plan).source_execution[0]['read_process_limit'], 1)

@@ -12,11 +12,11 @@ def normalized_mean_terms(values, weights, denominator):
     """
     try:
         if len(values) != len(weights) or not isfinite(denominator) or denominator <= 0:
-            raise ValueError('均值需要同长输入和有限正分母')
+            raise ValueError('A mean needs inputs of the same length and a finite positive denominator')
         terms, quality = [], Q.NONE
         for value, weight in zip(values, weights):
             if not isfinite(value) or not isfinite(weight) or weight <= 0:
-                raise ValueError('均值回读需要有限数值和正权重')
+                raise ValueError('Reading back a mean needs finite values and positive weights')
             term = value * (weight / denominator)
             failure = Q.NONFINITE if not isfinite(term) else Q.PRECISION_LOSS if term == 0 and value != 0 else Q.NONE
             quality |= failure

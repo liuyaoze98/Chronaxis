@@ -17,10 +17,10 @@ time_deltas_reference(times: Sequence[int]) -> tuple[int, ...]
 
 Returns `tuple[int, ...]` of nonnegative int64 spans with length `max(N-1, 0)`.
 
-Raises `TypeError`/`ValueError` for nonintegers or time moving backward, and `TimeOverflowError` for an input or span outside int64 even when each endpoint separately fits. A decreasing sequence specifically raises `ValueError` (“时间序列必须非递减。”: the time sequence must be nondecreasing).
+Raises `TypeError`/`ValueError` for nonintegers or time moving backward, and `TimeOverflowError` for an input or span outside int64 even when each endpoint separately fits. A decreasing sequence specifically raises `ValueError` (`Times must not go backwards`).
 
 No side effects: the Python-integer reference calls no NumPy kernel and neither sorts nor deduplicates input.
 
 ## Source locations
 
-- [`src/chronaxis/timebase/conversion.py:344`](../../../../src/chronaxis/timebase/conversion.py#L344) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/timebase/conversion.py:344`](../../../../src/chronaxis/timebase/conversion.py#L344) — line number in the Chronaxis 0.5.0 source.

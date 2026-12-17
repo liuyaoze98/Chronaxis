@@ -20,6 +20,7 @@ calculations:                # 列出希望获得的统计或积分结果，每�
 outputs:                     # 选择额外导出的数据及格式；默认结果表由运行入口提供
   can_frames:                # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
     format: asc              # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+    name: joint                  # 填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
 metadata:                    # 保存说明性信息；字段不会自动校准数据或更改计算公式
   device_label: lab-pc       # 可选设备标签；任意非空文本，省略为pending，不影响计算或导出
 execution:                   # 设置本次分析的并行处理方式

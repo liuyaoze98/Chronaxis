@@ -20,14 +20,19 @@ class CANTextSpec:
 
     name: str  # 来源安全名称，不是DBC消息名。
     inputs: tuple[ASCSpec | CANCSVSpec | BLFSpec, ...]  # ASC/BLF可混合；CSV需统一布局。
-    dbc_path: Path  # 单次只读加载的DBC，不在构造时核存在性。
-    channel: int  # 0基目标信号通道；其他通道原帧仍向导出层交付。
+    # 单次只读加载的DBC，不在构造时核存在性。None表示来源没有DBC（FRAME-CONVERT-01）：只能导出、转换原帧，
+    # 不解码任何信号；此时channel也为None。
+    dbc_path: Path | None
+    channel: int | None  # 0基目标信号通道；其他通道原帧仍向导出层交付。没有DBC时为None。
     timebase: TimebaseSpec  # 相同ID本身不证明物理同步。
 
     decode_policy: str = 'legacy'  # 旧文本失败停止；新strict/partial解码失败置无效继续。
     input_check: str = 'auto'  # full检查全部帧时间顺序；auto按实际消费者选择。
-    file_merge: str = 'concatenate'  # concatenate按文件顺序；time_order按原时间稳定归并；auto在运行开始时选其一（FIX-RIGID-01/B，配置省略时为auto）。
-    file_merge_notes: tuple = field(default=(), compare=False)  # auto选择与ASC对齐的说明，运行开始时写入，进入运行清单。
+    # 读取声明里的接法（VOLUME-JOIN-01）：unset为配置没写（运行开始时按merge_by_time处理），concatenate对应strict_validation，
+    # time_order对应merge_by_time，move_to_follow为后一个文件平移接在前一个后面；运行开始后为执行用的接法（只有concatenate、time_order）。
+    file_merge: str = 'concatenate'
+    file_merge_notes: tuple = field(default=(), compare=False)  # 对齐、平移的说明与警告，运行开始时写入，进入运行清单。
+    file_merge_choice: str = field(default='', compare=False)  # 显示给用户的取值，运行开始时写入；空为按file_merge换算。
 
     def __post_init__(self):
         """核声明与支持范围。参数: 无。返回: None。异常: 名称/类型/文件集合或时基不合法。
@@ -36,21 +41,26 @@ class CANTextSpec:
         from ..legacy.decode_policy import validate_decode_policy
         validate_decode_policy(self.decode_policy)
         if type(self.input_check) is not str or self.input_check not in ('auto','full'):
-            raise ValueError('文本CAN input_check需要auto或full')
-        if type(self.file_merge) is not str or self.file_merge not in ('auto', 'concatenate', 'time_order'):
-            raise ValueError('file_merge需要auto、concatenate或time_order')
+            raise ValueError('Text CAN input_check must be auto or full')
+        if type(self.file_merge) is not str or self.file_merge not in ('unset', 'concatenate', 'time_order', 'move_to_follow'):
+            raise ValueError('file_merge must be unset, concatenate, time_order or move_to_follow (values inside the program)')
+        if self.file_merge_choice not in ('', 'strict_validation', 'merge_by_time', 'move_to_follow'):
+            raise ValueError('file_merge_choice must be strict_validation, merge_by_time or move_to_follow')
         if type(self.file_merge_notes) is not tuple or any(type(item) is not str for item in self.file_merge_notes):
-            raise TypeError('file_merge_notes需要字符串tuple')
+            raise TypeError('file_merge_notes must be a tuple of strings')
         require_identifier(self.name,'text_can.name')
         if (type(self.inputs) is not tuple or not 1 <= len(self.inputs) <= 4096
                 or any(type(item) not in (ASCSpec,CANCSVSpec,BLFSpec) for item in self.inputs)
                 or any(type(item) is CANCSVSpec for item in self.inputs)
                 and any(type(item) is not CANCSVSpec for item in self.inputs)):
-            raise ValueError('CAN需要1到4096个ASC/BLF或同布局CSV解析声明')
-        if not isinstance(self.dbc_path,Path) or not isinstance(self.timebase,TimebaseSpec):
-            raise TypeError('文本CAN需要DBC Path及TimebaseSpec')
-        if type(self.channel) is not int or self.channel < 0:
-            raise ValueError('文本CAN通道需要非负原生整数')
+            raise ValueError('CAN needs 1 to 4096 ASC/BLF files or CSV files with the same layout')
+        if (self.dbc_path is not None and not isinstance(self.dbc_path,Path)) or not isinstance(self.timebase,TimebaseSpec):
+            raise TypeError('Text CAN needs a DBC Path (or None) and a TimebaseSpec')
+        # DBC与通道成对出现：通道说明DBC对应日志里的哪一路，没有DBC时也没有要解码的通道。
+        if (self.dbc_path is None) != (self.channel is None):
+            raise ValueError('The text CAN DBC and channel must both be given or both left out')
+        if self.channel is not None and (type(self.channel) is not int or self.channel < 0):
+            raise ValueError('The text CAN channel must be a non-negative int')
 
     @property
     def source_type(self):

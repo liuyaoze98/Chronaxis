@@ -32,7 +32,7 @@ def _item_base_size(frame, sequence):
     # channel可能是Unicode/转义文本、int或None，继续使用原精确标量编码规则。
     size += _scalar_size(frame.channel, MAX_WIRE_BYTES)
     if size > MAX_WIRE_BYTES:
-        raise ValueError('wire包超过65536字节')
+        raise ValueError('A packet is larger than 65536 bytes')
     return size
 
 
@@ -48,7 +48,7 @@ def _validate_native_frame(msg, values, sequence):
     fd = rx = bitrate = indicator = name = value = None
     try:
         if len(msg.data) > 64:
-            raise ValueError('原报文data超过64字节，不能先复制再拒绝')
+            raise ValueError('Frame data is longer than 64 bytes; it is refused before copying')
         timestamp = msg.timestamp
         arbitration_id = msg.arbitration_id
         extended = msg.is_extended_id
@@ -63,18 +63,18 @@ def _validate_native_frame(msg, values, sequence):
         bitrate = msg.bitrate_switch
         indicator = msg.error_state_indicator
         if type(timestamp) is not float or not isfinite(timestamp):
-            raise ValueError('原报文timestamp需要有限float秒')
+            raise ValueError('The frame timestamp must be finite float seconds')
         _integer(arbitration_id, 'arbitration_id', maximum=0x1FFFFFFF)
         _integer(dlc, 'dlc', maximum=64)
         if type(data) is not bytes or len(data) > 64:
-            raise ValueError('原报文data需要不超过64字节的bytes')
+            raise ValueError('Frame data must be bytes of at most 64 bytes')
         if channel is not None and type(channel) not in (int, str):
-            raise TypeError('原报文channel需要int/str/None')
+            raise TypeError('The frame channel must be int, str or None')
         if type(channel) is str and len(channel) > MAX_WIRE_BYTES:
-            raise ValueError('原报文channel文本过长')
+            raise ValueError('The frame channel text is too long')
         # 公共原帧先检查可未知方向，再检查其余严格布尔标志。
         if rx is not None and type(rx) is not bool:
-            raise TypeError('is_rx需要bool或未知None')
+            raise TypeError('is_rx must be bool, or None when unknown')
         if not (type(extended) is bool and type(remote) is bool and type(error) is bool
                 and type(fd) is bool and (type(rx) is bool or rx is None) and type(bitrate) is bool
                 and type(indicator) is bool):
@@ -84,12 +84,12 @@ def _validate_native_frame(msg, values, sequence):
                     ('bitrate_switch', bitrate), ('error_state_indicator', indicator)):
                 if name == 'is_rx':
                     if type(value) is not bool and value is not None:
-                        raise TypeError('is_rx需要bool或未知None')
+                        raise TypeError('is_rx must be bool, or None when unknown')
                 elif type(value) is not bool:
-                    raise TypeError(name + '需要bool')
+                    raise TypeError(name + ' must be bool')
         _integer(sequence, 'sequence')
         if not isinstance(values, Mapping):
-            raise TypeError('解码记录需要LegacyRawFrame与数值Mapping')
+            raise TypeError('A decoded record needs a LegacyRawFrame and a mapping of values')
         # 只保存校验结论，没有后续编码或复制；完整上界已足够时无需算出精确长度。
         if _small_item_fits(values, sequence, channel):
             return
@@ -99,7 +99,7 @@ def _validate_native_frame(msg, values, sequence):
             + 35 - (extended + remote + error + fd + (rx is not False) + bitrate + indicator))
         size += _scalar_size(channel, MAX_WIRE_BYTES)
         if size > MAX_WIRE_BYTES:
-            raise ValueError('wire包超过65536字节')
+            raise ValueError('A packet is larger than 65536 bytes')
         _decoded_values_size(values, MAX_WIRE_BYTES - size + 2)
     finally:
         # 上层保留原异常时，traceback不继续占用当前消息、完整值或原payload快照。
@@ -125,7 +125,7 @@ def validate_discarded(msg, values, sequence, *, native_message_type=None):
         frame = _frame(msg)
         _integer(sequence, 'sequence')
         if not isinstance(values, Mapping):
-            raise TypeError('解码记录需要LegacyRawFrame与数值Mapping')
+            raise TypeError('A decoded record needs a LegacyRawFrame and a mapping of values')
         # 外壳已含{}的两个字节，扣除外壳后须还给values这两个字节的可用量。
         available = MAX_WIRE_BYTES - _item_base_size(frame, sequence) + 2
         _decoded_values_size(values, available)

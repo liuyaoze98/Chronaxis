@@ -323,7 +323,7 @@ class IndexEntryTests(unittest.TestCase):
         indexes, _ = self.index()
         indexes.observe_times('a', np.array([3, 8], dtype=np.int64))
         for bad in ([8, 9], [7], [10, 10], [12, 11]):
-            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, '回退或重复'):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, 'goes backwards or repeats'):
                 indexes.observe_times('a', np.array(bad, dtype=np.int64))
         self.assertEqual(indexes.count('a'), 2)
         indexes.observe_times('a', np.zeros(0, dtype=np.int64))

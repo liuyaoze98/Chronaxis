@@ -54,16 +54,16 @@ class ConfigurationTextTests(unittest.TestCase):
         completed=self.command('explain',self.path,'--backend','reference')
         self.assertEqual(completed.returncode,0,completed.stderr)
         self.assertEqual(completed.stderr,'')
-        for text in ('current ← table.raw.current','有效期 valid_for=2s','至少持续 1s',
-                     '每个事件 active','每个窗口片段 activity_context','每个有效样本权重相同',
-                     '按有效持续时间加权','结果表格式=jsonl（配置指定）',
-                     '执行后端=reference（命令行覆盖）','详细追溯=关闭（默认）',
-                     '尚未读取日志','缺口不补零','固定间隔或DBC周期不延长信号有效期'):
+        for text in ('current ← table.raw.current','expire time valid_for=2s','held for at least 1s',
+                     'each event active','each window activity_context','each valid sample has the same weight',
+                     'weighted by valid duration','result table format=jsonl (set in config)',
+                     'backend=reference (set on the command line)','detailed trace=off (default)',
+                     'did not read any log','gaps are not filled with zero','A fixed gap or DBC period does not extend'):
             self.assertIn(text,completed.stdout)
         self.assertFalse(completed.stdout.startswith('{'))
         checked=self.command('validate',self.path)
         self.assertEqual(checked.returncode,0,checked.stderr)
-        self.assertIn('静态检查通过',checked.stdout)
+        self.assertIn('Static check passed',checked.stdout)
         self.assertEqual(sorted(p.name for p in self.root.iterdir()),['plan.yaml'])
 
     def test_json_success_and_error_have_explicit_machine_contract(self):
@@ -79,13 +79,13 @@ class ConfigurationTextTests(unittest.TestCase):
         self.assertFalse(diagnostic['valid'])
         error=diagnostic['errors'][0]
         self.assertEqual((error['code'],error['path'],error['object_name']),
-            ('invalid_duration','$.signals[0].valid_for','信号 current'))
+            ('invalid_duration','$.signals[0].valid_for','signal current'))
         self.assertEqual(error['source'],str(self.path))
         self.assertGreater(error['line'],0);self.assertGreater(error['column'],0)
         self.assertIn('1s',error['hint'])
         human=self.command('validate',self.path)
         self.assertEqual(human.returncode,2)
-        self.assertEqual(human.stdout,'');self.assertIn('信号 current',human.stderr)
+        self.assertEqual(human.stdout,'');self.assertIn('signal current',human.stderr)
         missing=self.command('explain',self.root/'missing.yml','--format','json')
         self.assertEqual(missing.returncode,1)
         self.assertEqual(json.loads(missing.stdout)['errors'][0]['code'],'load_error')
@@ -112,7 +112,7 @@ class ConfigurationTextTests(unittest.TestCase):
             with patch.object(Path,'open',only_configuration),redirect_stdout(output),\
                  patch.object(AnalysisRunner,'run',side_effect=AssertionError('静态不得运行')):
                 self.assertEqual(run_static(args),0)
-            self.assertIn('尚未读取日志',output.getvalue())
+            self.assertIn('did not read any log',output.getvalue())
         self.assertEqual(opened,[self.path,self.path])
 
     def test_current_scenarios_and_message_accumulation_explain_real_fields(self):
@@ -126,17 +126,17 @@ class ConfigurationTextTests(unittest.TestCase):
                 with patch.object(Path,'open',side_effect=AssertionError('说明不能读文件')):
                     text=explanation_text(plan,AnalysisRunner().explain(plan))
                 self.assertIn(plan.dataset.dataset_id,text)
-                self.assertIn('静态检查通过',text)
+                self.assertIn('Static check passed',text)
                 for source in plan.sources:self.assertIn(source.name,text)
                 for rule in plan.rules:
                     if rule.start_end is not None:
-                        line=next(line for line in text.splitlines() if line.startswith('  '+rule.rule_id+'：'))
-                        self.assertIn('首次已知条件触发='+('开启' if rule.start_end.emit_initial else '关闭'),line)
+                        line=next(line for line in text.splitlines() if line.startswith('  '+rule.rule_id+': '))
+                        self.assertIn('trigger on the first known condition='+('on' if rule.start_end.emit_initial else 'off'),line)
         from chronaxis import AnalysisPlan
         plan=AnalysisPlan.from_dict(legacy_config())
         text=explanation_text(plan,AnalysisRunner().explain(plan))
-        self.assertIn('逐消息累计',text)
-        self.assertIn('不额外乘时间间隔',text)
+        self.assertIn('Per-message totals',text)
+        self.assertIn('not multiplied by a time interval',text)
         self.assertEqual(time_text(1000000001),'1000000001ns')
         self.assertEqual(time_text(-1500000),'-1500us')
 

@@ -205,13 +205,13 @@ def normalize_numpy(definition: SignalDefinition, raw: np.ndarray, quality: np.n
     # 不接受object列或隐藏dtype转换，原数值宽度明确。
     if not isinstance(definition, SignalDefinition) or type(raw) is not np.ndarray or raw.ndim != 1 or not (raw.dtype in (np.dtype('int64'), np.dtype('uint64'), np.dtype('float64'), np.dtype('bool')) or raw.dtype.kind == 'U'):
         # I/O适配应先按原类型装箱。
-        raise TypeError('normalize需要声明及1维明确原列类型')
+        raise TypeError('normalize needs a declaration and a 1-D column of an explicit type')
     # 默认上游质量NONE，真实缺失由适配写MISSING。
     reasons = np.zeros(len(raw), dtype=np.uint16) if quality is None else quality
     # 布局不自动广播，不接受未知质量位。
     if type(reasons) is not np.ndarray or reasons.ndim != 1 or reasons.dtype != np.dtype('uint16') or len(reasons) != len(raw) or np.any(reasons > 511):
         # 配置/结构问题不能伪装数据缺失。
-        raise ValueError('上游质量需要同长uint16已知位')
+        raise ValueError('Upstream quality needs uint16 known bits of the same length')
     # 后续只改局部原因副本，不修改调用侧。
     reasons = reasons.copy()
     # 每一层只对还正常的位置新增诊断。

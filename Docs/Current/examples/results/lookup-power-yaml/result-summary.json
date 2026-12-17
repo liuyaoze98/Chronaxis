@@ -17,8 +17,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "calibrated_power",
       "entity_id": "calibrated_power",
@@ -28,9 +28,9 @@
   "result_messages": [],
   "files": [
     {
-      "path": "会话结果.csv",
-      "bytes": 93,
-      "sha256": "debc5858ca958fb593a1e7f3ccb83788b24ec10904b121d3a53a65344a454df0",
+      "path": "session_results.csv",
+      "bytes": 86,
+      "sha256": "128326a5c9eb65ab7a18c4774d5941f8af8417a13d7faa7ecbc55dfb0a73590b",
       "rows": 1
     }
   ]

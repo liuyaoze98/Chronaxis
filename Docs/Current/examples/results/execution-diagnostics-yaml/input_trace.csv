@@ -1,0 +1,4 @@
+﻿Source,Record no.,Time (s),Record type,Input location,Field value,Note
+source_1,1,0,decoded frame,can:0:256:0:0,"{""Power"":0.0}",
+source_1,2,1,decoded frame,can:0:256:0:0,"{""Power"":10.0}",
+source_1,3,4,decoded frame,can:0:256:0:0,"{""Power"":0.0}",

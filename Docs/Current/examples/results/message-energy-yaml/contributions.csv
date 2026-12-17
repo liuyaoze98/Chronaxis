@@ -1,0 +1,4 @@
+﻿Calculation,Source,Record no.,Evaluation no.,Contribution,Note
+energy,source_1,0,0,400.0,counted
+energy,source_1,1,1,400.0,counted
+energy,source_1,2,2,,input missing; missing

@@ -45,12 +45,12 @@ class BuiltinFunctionContract
 |`constants`|str|是|无|说明哪些位置要求常量，以及裸值根据哪个尺度解释。|
 |`output`|str|是|无|描述求值输出的逻辑类型、单位及需要提升数值类型的情况。|
 |`validity`|str|是|无|输入无效、越界或数值失败时如何传播质量的规则。|
-|`updates`|str|否|'普通表达式依赖的真实更新'|规定哪些真实输入变化会成为该结果的新样本。|
+|`updates`|str|否|'real updates of the normal expression inputs'|规定哪些真实输入变化会成为该结果的新样本。|
 |`history_ns`|int|否|0|该函数需要的历史长度，单位为纳秒；这些纯逐点函数不读取窗口历史。|
 |`pure`|bool|否|True|声明相同输入是否有确定输出且不保留上次调用的状态。|
 |`backends`|tuple[str, ...]|否|('reference', 'numpy')|当前内置实现实际提供的后端名称。|
 
-源码：[`src/chronaxis/core/function_contracts.py:11`](../../../src/chronaxis/core/function_contracts.py#L11)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/function_contracts.py:11`](../../../src/chronaxis/core/function_contracts.py#L11)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_catalog"></a>
 ## `_catalog`
@@ -75,7 +75,7 @@ _catalog(version)
 
 内部描述冲突。
 
-源码：[`src/chronaxis/core/function_contracts.py:26`](../../../src/chronaxis/core/function_contracts.py#L26)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/function_contracts.py:26`](../../../src/chronaxis/core/function_contracts.py#L26)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_catalog-add"></a>
 ### `_catalog.add`
@@ -83,7 +83,7 @@ _catalog(version)
 登记单一语义描述。
 
 ```python
-_catalog.add(name, args, inputs, constants, output, validity, updates='普通表达式依赖的真实更新')
+_catalog.add(name, args, inputs, constants, output, validity, updates='real updates of the normal expression inputs')
 ```
 
 #### 参数
@@ -96,7 +96,7 @@ _catalog.add(name, args, inputs, constants, output, validity, updates='普通表
 |`constants`|str|是|无|位置或关键字。说明哪些位置要求常量，以及裸值根据哪个尺度解释。|
 |`output`|str|是|无|位置或关键字。描述求值输出的逻辑类型、单位及需要提升数值类型的情况。|
 |`validity`|str|是|无|位置或关键字。输入无效、越界或数值失败时如何传播质量的规则。|
-|`updates`|str|否|'普通表达式依赖的真实更新'|位置或关键字。规定哪些真实输入变化会成为该结果的新样本。|
+|`updates`|str|否|'real updates of the normal expression inputs'|位置或关键字。规定哪些真实输入变化会成为该结果的新样本。|
 
 #### 返回说明
 
@@ -106,7 +106,7 @@ None。
 
 重复名称。
 
-源码：[`src/chronaxis/core/function_contracts.py:30`](../../../src/chronaxis/core/function_contracts.py#L30)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/function_contracts.py:30`](../../../src/chronaxis/core/function_contracts.py#L30)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-builtin_function_specs"></a>
 ## `builtin_function_specs`
@@ -131,4 +131,4 @@ builtin_function_specs(config_version=4)
 
 未支持版本。
 
-源码：[`src/chronaxis/core/function_contracts.py:70`](../../../src/chronaxis/core/function_contracts.py#L70)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/function_contracts.py:70`](../../../src/chronaxis/core/function_contracts.py#L70)（行号对应 Chronaxis 0.5.0 源码）。

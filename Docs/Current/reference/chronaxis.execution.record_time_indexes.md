@@ -35,6 +35,7 @@ from struct import Struct
 from tempfile import TemporaryFile
 from ..results.errors import ResultClosedError
 from ..results.spool import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
+from ..results.budget import _close_file_handle
 ```
 
 </details>
@@ -49,7 +50,7 @@ RecordTimeIndexes(budget, path, drivers)
 ```
 
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:15`](../../../src/chronaxis/execution/record_time_indexes.py#L15)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:16`](../../../src/chronaxis/execution/record_time_indexes.py#L16)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-__init__"></a>
 ### `RecordTimeIndexes.__init__`
@@ -76,7 +77,7 @@ owner。
 
 原构造错。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:18`](../../../src/chronaxis/execution/record_time_indexes.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:19`](../../../src/chronaxis/execution/record_time_indexes.py#L19)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-observe_group"></a>
 ### `RecordTimeIndexes.observe_group`
@@ -101,7 +102,7 @@ None。
 
 顺序/IO/预算错误。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:35`](../../../src/chronaxis/execution/record_time_indexes.py#L35)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:36`](../../../src/chronaxis/execution/record_time_indexes.py#L36)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-observe_times"></a>
 ### `RecordTimeIndexes.observe_times`
@@ -129,7 +130,7 @@ None。
 
 ResultClosedError为索引已关闭；ValueError为时间回退或重复；OSError为短写；预算错误原样抛出。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:55`](../../../src/chronaxis/execution/record_time_indexes.py#L55)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:56`](../../../src/chronaxis/execution/record_time_indexes.py#L56)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-count"></a>
 ### `RecordTimeIndexes.count`
@@ -154,7 +155,7 @@ int。
 
 未声明驱动。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:85`](../../../src/chronaxis/execution/record_time_indexes.py#L85)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:86`](../../../src/chronaxis/execution/record_time_indexes.py#L86)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-last"></a>
 ### `RecordTimeIndexes.last`
@@ -179,7 +180,7 @@ int或None。
 
 未声明驱动。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:89`](../../../src/chronaxis/execution/record_time_indexes.py#L89)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:90`](../../../src/chronaxis/execution/record_time_indexes.py#L90)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-at"></a>
 ### `RecordTimeIndexes.at`
@@ -205,7 +206,7 @@ int。
 
 越界/短读。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:93`](../../../src/chronaxis/execution/record_time_indexes.py#L93)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:94`](../../../src/chronaxis/execution/record_time_indexes.py#L94)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-lower"></a>
 ### `RecordTimeIndexes.lower`
@@ -231,7 +232,7 @@ RecordTimeIndexes.lower(driver, time_ns)
 
 原读取错。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:106`](../../../src/chronaxis/execution/record_time_indexes.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:107`](../../../src/chronaxis/execution/record_time_indexes.py#L107)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-position"></a>
 ### `RecordTimeIndexes.position`
@@ -257,7 +258,7 @@ RecordTimeIndexes.position(driver, time_ns)
 
 空索引或读取错。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:117`](../../../src/chronaxis/execution/record_time_indexes.py#L117)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:118`](../../../src/chronaxis/execution/record_time_indexes.py#L118)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-shift"></a>
 ### `RecordTimeIndexes.shift`
@@ -285,7 +286,7 @@ RecordTimeIndexes.shift(driver, time_ns, offset_ns, step_ns)
 
 空索引/非法周期/实际读取错。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:141`](../../../src/chronaxis/execution/record_time_indexes.py#L141)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:142`](../../../src/chronaxis/execution/record_time_indexes.py#L142)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-closed"></a>
 ### `RecordTimeIndexes.closed`
@@ -313,7 +314,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:164`](../../../src/chronaxis/execution/record_time_indexes.py#L164)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:165`](../../../src/chronaxis/execution/record_time_indexes.py#L165)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RecordTimeIndexes-close"></a>
 ### `RecordTimeIndexes.close`
@@ -339,4 +340,4 @@ None。
 
 原关闭错。
 
-源码：[`src/chronaxis/execution/record_time_indexes.py:168`](../../../src/chronaxis/execution/record_time_indexes.py#L168)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/execution/record_time_indexes.py:169`](../../../src/chronaxis/execution/record_time_indexes.py#L169)（行号对应 Chronaxis 0.5.0 源码）。

@@ -15,6 +15,10 @@ from chronaxis import AnalysisPlan, AnalysisRunner
 from chronaxis.results import AnalysisError
 
 
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
 class SessionProcessRuntimeTests(unittest.TestCase):
     """一个分析任务维护完整信号/事件状态，文件切换只改变来源定位。"""
 
@@ -48,7 +52,7 @@ class SessionProcessRuntimeTests(unittest.TestCase):
         """
         files=[self.file(rows,kind) for rows in parts]
         raw=dict(config_version=4,dataset=dict(name='continuous'),sources=[dict(name='bus',paths=[str(p) for p in files],
-            file_merge=merge,dbc_by_channel={'1':str(self.dbc)},time=dict(offset='-1700000000s' if kind=='blf' else '0s'))],
+            file_merge=CONFIG_MERGE[merge],dbc_by_channel={'1':str(self.dbc)},time=dict(offset='-1700000000s' if kind=='blf' else '0s'))],
             signals=[dict(name='power',field=dict(frame_id=256,signal='Power'),dtype='float64',unit='W',
                 valid_for='2s',same_time_policy=same_time)],
             rules=[dict(name='active',rule_type='condition_duration', selection_origin='onset',condition='power > 0',
@@ -56,7 +60,7 @@ class SessionProcessRuntimeTests(unittest.TestCase):
             calculations=[dict(name='energy',operation='integral',expr='power',unit='J')],outputs=dict(tables='jsonl'))
         if raw_frames:
             # BLF文件头已带日期，导出写回记录时钟；不再叠加capture_date（FIX-TIME-01 D1）。
-            raw['outputs']['can_frames']=dict(source='bus',format='blf',scope='session')
+            raw['outputs']['can_frames']=dict(source='bus',format='blf',scope='session', name='frames')
             if raw_frames=='grid':
                 raw['outputs']['can_frames']['resampling']=dict(period='500ms',max_gap='2s',
                     messages=[dict(frame_id=256,continuous=['Power'])])
@@ -110,7 +114,7 @@ class SessionProcessRuntimeTests(unittest.TestCase):
         self.assertEqual(baseline[0][0].value,244.)
         self.assertEqual([(e.start_ns,e.end_ns) for e in baseline[1]],[(61*10**9,122*10**9)])
         for merge in ('concatenate','time_order'):
-            raw['sources'][0]['file_merge']=merge
+            raw['sources'][0]['file_merge']=CONFIG_MERGE[merge]
             actual=self.run_plan(AnalysisPlan.from_dict(raw),4)
             self.assertEqual([(r.value,r.unit,r.status) for r in actual[0]],
                              [(r.value,r.unit,r.status) for r in baseline[0]])
@@ -151,7 +155,7 @@ class SessionProcessRuntimeTests(unittest.TestCase):
         """按文件拼接不能掩盖回退；失败不发布结果。参数: 无。返回: None。异常: 断言。
         """
         plan=self.plan([[(0,10),(2,30)],[(1,20),(3,40)]],'asc')
-        with self.assertRaisesRegex(AnalysisError,'时间回退'):
+        with self.assertRaisesRegex(AnalysisError,'goes backwards'):
             self.run_plan(plan,2)
 
     def test_internal_regression_is_not_sorted_away(self):
@@ -308,7 +312,7 @@ class SessionProcessRuntimeTests(unittest.TestCase):
         """
         plan=self.plan([[('1.0000000004',10)],[('1.0000000003',20)]],'asc')
         for count in (1,2):
-            with self.assertRaisesRegex(AnalysisError,'时间回退'):
+            with self.assertRaisesRegex(AnalysisError,'goes backwards'):
                 self.run_plan(plan,count)
 
     def test_public_cancel_reclaims_workers_before_propagating(self):
@@ -338,7 +342,7 @@ class SessionProcessRuntimeTests(unittest.TestCase):
         base=self.plan([[('0',10)]*6000,[('1',20)]],'asc')
         plan=replace(base,execution=replace(base.execution,memory_budget_bytes=64*1048576))
         with patch.object(column_session,'COLUMN_SESSION',False):
-            with self.assertRaisesRegex(AnalysisError,'内存|RAM|预算'):
+            with self.assertRaisesRegex(AnalysisError,'memory|RAM|budget'):
                 self.run_plan(plan,2)
         self.assertFalse(multiprocessing.active_children())
         calculations,events=self.run_plan(plan,2)
@@ -348,7 +352,7 @@ class SessionProcessRuntimeTests(unittest.TestCase):
         tight=replace(base,execution=replace(base.execution,memory_budget_bytes=32*1048576))
         for columns in (True,False):
             with self.subTest(columns=columns),patch.object(column_session,'COLUMN_SESSION',columns):
-                with self.assertRaisesRegex(AnalysisError,'内存|RAM|预算'):
+                with self.assertRaisesRegex(AnalysisError,'memory|RAM|budget'):
                     self.run_plan(tight,2)
             self.assertFalse(multiprocessing.active_children())
 

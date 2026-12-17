@@ -14,12 +14,12 @@ def moment_ddof(operation, value):
     """检查显式自由度。参数: 操作及原生整数或None。返回: 适用的整数或None。异常: 不适用或越界。"""
     if operation not in WITH_DDOF:
         if value is not None:
-            raise ValueError('ddof仅用于方差或标准差')
+            raise ValueError('ddof is only for variance or standard deviation')
         return None
     if value is None:
         return 0
     if type(value) is not int or value not in ((0, 1) if operation in SAMPLE_MOMENTS else (0,)):
-        raise ValueError('样本方差/标准差ddof为整数0或1，时间统计仅接受整数0')
+        raise ValueError('Sample variance and standard deviation take ddof 0 or 1; time statistics only take 0')
     return value
 
 
@@ -27,10 +27,10 @@ def moment_source_unit(operation, unit):
     """推导归约数值的自然单位。参数: 操作及已登记输入Unit。返回: Unit。异常: 未知单位或偏移RMS。"""
     from .unit_registry import resolve_unit, square
     if unit is None:
-        raise ValueError('二阶统计需要已登记单位，无法推导未知量纲')
+        raise ValueError('Second-order statistics need a registered unit; an unknown unit cannot be worked out')
     if operation.endswith('_rms'):
         if unit.offset:
-            raise ValueError('摄氏绝对温度RMS须先显式to_unit(...,"K")')
+            raise ValueError('RMS of an absolute Celsius temperature needs to_unit(...,"K") first')
         return unit
     if unit.temperature_role == 'absolute':
         # 绝对温度的离均差是温差，不在差的平方或标准差上加回摄氏偏移。

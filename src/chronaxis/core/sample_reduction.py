@@ -27,12 +27,12 @@ def _unknown_duration(ranges, actual):
     """
     # 值和条件各自执行本结构检查，不能互相补充另一种覆盖缺口。
     if type(ranges) is not tuple:
-        raise TypeError('样本事实未知范围需要tuple')
+        raise TypeError('Sample fact unknown ranges must be a tuple')
     cursor, total = (actual.start_ns if actual is not None else 0), 0
     for item in ranges:
         if (not isinstance(item, Interval) or actual is None or item.start_ns < cursor
                 or item.start_ns >= item.end_ns or item.end_ns > actual.end_ns):
-            raise ValueError('样本未知范围必须有序、不重叠且在实际窗口内')
+            raise ValueError('Sample unknown ranges must be in order, not overlapping and inside the actual window')
         cursor, total = item.end_ns, total + item.end_ns - item.start_ns
     return total
 
@@ -69,11 +69,11 @@ class SampleCalculationFacts:
         # 结构配置不执行数值转换，只检查样本统计能力与单位。
         require_sample_config(self.spec, self.input_unit, self.dtype, 4096)
         if self.actual_window is not None and not isinstance(self.actual_window, Interval):
-            raise TypeError('样本实际范围需要Interval或None')
+            raise TypeError('The sample actual range must be an Interval or None')
         actual, request = self.actual_window, self.spec.window
         span = 0 if actual is None else actual.end_ns - actual.start_ns
         if actual is not None and not request.start_ns <= actual.start_ns <= actual.end_ns <= request.end_ns:
-            raise ValueError('样本事实实际范围超出原请求')
+            raise ValueError('The sample fact actual range is outside the request')
         durations = (self.value_valid_duration_ns, self.condition_known_duration_ns, self.selected_duration_ns,
                      self.selected_value_unknown_duration_ns, self.false_duration_ns)
         # 原生整数纳秒与计数不能接受bool/浮点；TRUE值未知不能超过全部值未知。
@@ -84,14 +84,14 @@ class SampleCalculationFacts:
                 or self.false_duration_ns > self.condition_known_duration_ns
                 or self.selected_duration_ns + self.selected_value_unknown_duration_ns
                    != self.condition_known_duration_ns - self.false_duration_ns):
-            raise ValueError('样本事实计数、选择与双覆盖交集矛盾')
+            raise ValueError('Sample fact counts, selection and coverage overlap disagree')
         if _unknown_duration(self.value_unknown_ranges, actual) + self.value_valid_duration_ns != span:
-            raise ValueError('样本值有效与未知未完整划分实际窗口')
+            raise ValueError('Valid and unknown sample value ranges do not cover the actual window')
         if _unknown_duration(self.condition_unknown_ranges, actual) + self.condition_known_duration_ns != span:
-            raise ValueError('样本条件已知与未知未完整划分实际窗口')
+            raise ValueError('Known and unknown sample condition ranges do not cover the actual window')
         # 完整来源和质量保持真实类型，不将文件名或自由文字当作来源证据。
         if not isinstance(self.quality, Q) or type(self.source_refs) is not tuple or any(not isinstance(ref, SourceRef) for ref in self.source_refs):
-            raise TypeError('样本事实需要typed质量和完整来源tuple')
+            raise TypeError('Sample facts need a typed quality and a full source tuple')
         require_text(self.binding_identity, 'sample.binding_identity')
 
 
@@ -119,21 +119,21 @@ class SampleReductionResult:
         require_text(self.unit, 'sample.output_unit')
         if self.value is not None and (type(self.value) not in (int, float)
                 or type(self.value) is float and not isfinite(self.value)):
-            raise ValueError('样本结果需要有限int/float或None')
+            raise ValueError('A sample result must be a finite int/float or None')
         if (type(self.calculation_failed) is not bool or not isinstance(self.quality, Q)
                 or type(self.valid_sample_count) is not int or self.valid_sample_count < 0):
-            raise TypeError('样本结果需要真实失败状态、质量和非负原生int计数')
+            raise TypeError('A sample result needs a real failure state, a quality and non-negative int counts')
         # 空样本只能无值；有效失败须有样本及原因，成功不带数值故障位。
         if type(self.insufficient_samples) is not bool:
-            raise TypeError('不足样本标志需要bool')
+            raise TypeError('The too-few-samples flag must be bool')
         if self.insufficient_samples:
             if self.valid_sample_count != 1 or self.value is not None or self.calculation_failed or self.quality != Q.NONE:
-                raise ValueError('自由度不足必须保留一个有效样本及无数值状态')
+                raise ValueError('Too few degrees of freedom must keep one valid sample and a no-value state')
         elif self.calculation_failed:
             if self.value is not None or self.quality == Q.NONE or self.valid_sample_count == 0:
-                raise ValueError('样本数值失败需要有效样本、None与明确原因')
+                raise ValueError('A sample value failure needs valid samples, None and a reason')
         elif self.quality != Q.NONE or (self.valid_sample_count == 0) != (self.value is None):
-            raise ValueError('样本成功结果数值、计数或质量矛盾')
+            raise ValueError('A successful sample result value, count or quality disagree')
 
 
 def require_sample_config(spec, input_unit, dtype, partial_limit):
@@ -144,9 +144,9 @@ def require_sample_config(spec, input_unit, dtype, partial_limit):
     """
     # BOOL/ENUM与时间算子各有独立口径，不在本核中暗自提升或扩展。
     if not isinstance(spec, CalculationDefinition) or spec.operation not in ('sample_count', 'sample_minimum', 'sample_maximum', 'sample_mean', *SAMPLE_MOMENTS, *SAMPLE_QUANTILES):
-        raise TypeError('样本归约需要已支持的样本统计操作')
+        raise TypeError('Sample reduction needs a supported sample statistic')
     if not isinstance(dtype, D) or dtype not in (D.INT64, D.UINT64, D.FLOAT64):
-        raise ValueError('样本统计只接受数值dtype')
+        raise ValueError('Sample statistics only accept numeric dtypes')
     require_text(input_unit, 'sample.input_unit')
     require_partial_limit(partial_limit)
     return calculation_conversion(spec, input_unit)
@@ -160,10 +160,10 @@ def require_sample_series(series, spec, input_unit, dtype):
     """
     # CalculationSeries已校验可选条件列为BOOL；不自动换单位、转dtype或补原值更新。
     if not isinstance(series, CalculationSeries):
-        raise TypeError('样本归约需要CalculationSeries')
+        raise TypeError('Sample reduction needs a CalculationSeries')
     if series.unit != input_unit or series.values[0].dtype is not dtype:
-        raise ValueError('样本归约只接受同unit及同dtype输入')
+        raise ValueError('Sample reduction only accepts input with one unit and one dtype')
     left, right = max(spec.window.start_ns, series.observation.start_ns), min(spec.window.end_ns, series.observation.end_ns)
     if right-left > 2**63-1:
-        raise OverflowError('样本正交集跨度超过int64')
+        raise OverflowError('The sample span is larger than int64')
     return Interval(left, right) if left <= right else None

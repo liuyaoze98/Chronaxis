@@ -30,7 +30,7 @@ def compute_conditional_integral_terms_reference(series, spec, *, step_ns=None, 
     require_conditional_integral_terms(series, spec, step_ns=step_ns, valid_until_ns=valid_until_ns,
                                       condition_valid_until_ns=condition_valid_until_ns)
     if type(retain_unknown_ranges) is not bool:
-        raise TypeError('未知范围保留选项需要bool')
+        raise TypeError('The keep-unknown-ranges option must be bool')
     start = max(series.observation.start_ns, spec.window.start_ns)
     end = min(series.observation.end_ns, spec.window.end_ns)
     actual = Interval(start, end) if start <= end else None

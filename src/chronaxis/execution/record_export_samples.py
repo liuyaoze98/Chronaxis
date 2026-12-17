@@ -8,7 +8,7 @@ from tempfile import TemporaryFile
 from ..core.models import SourceRef
 from ..core.numeric import ScalarValue
 from ..core.types import SignalDType as D,QualityFlag as Q
-from ..results.budget import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
+from ..results.budget import _reserve_owned_ram,_release_owned_ram,_cleanup_owner,_close_file_handle
 from ..results.errors import ResultClosedError
 from .history import _metadata_bytes
 from .record_sample import RecordSample
@@ -32,13 +32,13 @@ class RecordExportSamples:
             self._labels=tuple(tuple(dict.fromkeys(label for _,label in d.choices)) if d.dtype is D.ENUM else () for d in definitions)
             self._codec=Struct('>IqQ8sI')
         except BaseException as error:
-            _cleanup_owner(self,error,'record_export_samples_cleanup_owner','片段导出样本');raise
+            _cleanup_owner(self,error,'record_export_samples_cleanup_owner','window export samples');raise
 
     def append(self,sample):
         """保存一次所选真实更新，保同刻原序号。参数: HistorySample。返回: None。异常: 顺序/预算/短写。"""
-        if self._closed or self._failed:raise ResultClosedError('导出样本已关闭或失败')
+        if self._closed or self._failed:raise ResultClosedError('Export samples are closed or failed')
         try:
-            if self._last is not None and sample.time_ns<self._last:raise ValueError('导出样本时间回退')
+            if self._last is not None and sample.time_ns<self._last:raise ValueError('Export sample time goes backwards')
             index=self._names[sample.name]
             value=sample.array_value if sample.value.valid else 0
             if self._definitions[index].dtype is D.BOOL:value=int(value)
@@ -46,18 +46,18 @@ class RecordExportSamples:
             self._budget.reserve_spool(len(data))
             if self._file is None:self._file=TemporaryFile(mode='w+b',dir=self._path,prefix='export-samples-')
             self._file.seek(0,2)
-            if self._file.write(data)!=len(data):raise OSError('导出样本短写')
+            if self._file.write(data)!=len(data):raise OSError('Export samples were not fully written')
             self._count+=1;self._last=sample.time_ns
         except BaseException:
             self._failed=True;raise
 
     def _fields(self,index):
         """只按已登记位置读取一条。参数: 行号。返回: 解包字段。异常: 越界/短读。"""
-        if self._closed or self._failed:raise ResultClosedError('导出样本已关闭或失败')
-        if not 0<=index<self._count:raise IndexError('导出样本行号越界')
+        if self._closed or self._failed:raise ResultClosedError('Export samples are closed or failed')
+        if not 0<=index<self._count:raise IndexError('Export sample row number out of range')
         self._file.seek(index*self._codec.size)
         payload=self._file.read(self._codec.size)
-        if len(payload)!=self._codec.size:raise ValueError('导出样本短读')
+        if len(payload)!=self._codec.size:raise ValueError('Export samples were not fully read')
         return self._codec.unpack(payload)
 
     def _lower(self,time_ns):
@@ -89,6 +89,6 @@ class RecordExportSamples:
     def close(self):
         """关闭自有临时文件并释放定义；不碰原输入。参数: 无。返回: None。异常: 原关闭错，可重试。"""
         if self._closed:return
-        if self._file is not None:self._file.close();self._file=None
+        if self._file is not None:_close_file_handle(self._file);self._file=None
         self._definitions=self._names=self._refs=self._codes=self._labels=None
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost');self._closed=True

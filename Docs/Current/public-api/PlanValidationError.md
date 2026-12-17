@@ -25,7 +25,7 @@ PlanValidationError(path: str, message: str, code: str = 'invalid_config', *, hi
 继承关系：ValueError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/planning/checks.py:26`](../../../src/chronaxis/planning/checks.py#L26)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:26`](../../../src/chronaxis/planning/checks.py#L26)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PlanValidationError-__init__"></a>
 ### `PlanValidationError.__init__`
@@ -42,7 +42,7 @@ PlanValidationError.__init__(path: str, message: str, code: str='invalid_config'
 |---|---|---|---|---|
 |`path`|str|是|无|位置或关键字。标识配置中的出错字段，例如$.signals[0].unit；由校验器根据实际声明位置生成。|
 |`message`|str|是|无|位置或关键字。解释该字段违反的要求，例如需要正整数；用于面向用户的错误正文，不应包含完整私有输入数据。|
-|`code`|str|否|'invalid_config'|位置或关键字。提供机器可识别的错误类别，默认invalid_config表示无效配置；读取异常时用code分类，不依赖中文message匹配。|
+|`code`|str|否|'invalid_config'|位置或关键字。提供机器可识别的错误类别，默认invalid_config表示无效配置；读取异常时用code分类，不依赖message文字匹配。|
 |`hint`|str 或 None|否|None|仅关键字。可选修正提示，例如有效枚举值或可用名称；提示不会自动修改原配置。|
 |`source`|str 或 None|否|None|仅关键字。配置来源文件或显示名，与字段path分开；没有可靠来源时保留None。|
 |`location`|ConfigurationLocation 或 None|否|None|仅关键字。可证明的原始行列；缺失时只给文件与字段，不猜位置。|
@@ -57,7 +57,7 @@ PlanValidationError.__init__(path: str, message: str, code: str='invalid_config'
 
 无；参数由校验器内部构造。
 
-源码：[`src/chronaxis/planning/checks.py:32`](../../../src/chronaxis/planning/checks.py#L32)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:32`](../../../src/chronaxis/planning/checks.py#L32)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PlanValidationError-refresh_text"></a>
 ### `PlanValidationError.refresh_text`
@@ -83,7 +83,7 @@ PlanValidationError.refresh_text()
 
 无；附加定位后调用。
 
-源码：[`src/chronaxis/planning/checks.py:58`](../../../src/chronaxis/planning/checks.py#L58)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:58`](../../../src/chronaxis/planning/checks.py#L58)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PlanValidationError-to_dict"></a>
 ### `PlanValidationError.to_dict`
@@ -109,7 +109,7 @@ PlanValidationError.to_dict()
 
 无。
 
-源码：[`src/chronaxis/planning/checks.py:78`](../../../src/chronaxis/planning/checks.py#L78)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:78`](../../../src/chronaxis/planning/checks.py#L78)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PlanValidationError-diagnostics"></a>
 ### `PlanValidationError.diagnostics`
@@ -137,7 +137,7 @@ PlanValidationError.diagnostics
 
 无。
 
-源码：[`src/chronaxis/planning/checks.py:86`](../../../src/chronaxis/planning/checks.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:86`](../../../src/chronaxis/planning/checks.py#L86)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PlanValidationError-from_diagnostics"></a>
 ### `PlanValidationError.from_diagnostics`
@@ -165,4 +165,4 @@ PlanValidationError.from_diagnostics(errors, blocked=())
 
 空序列ValueError。
 
-源码：[`src/chronaxis/planning/checks.py:91`](../../../src/chronaxis/planning/checks.py#L91)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/checks.py:91`](../../../src/chronaxis/planning/checks.py#L91)（行号对应 Chronaxis 0.5.0 源码）。

@@ -187,7 +187,7 @@ class StateTests(unittest.TestCase):
         # 不同值是冲突，不是同时间重复帧去重授权。
         observations = ((0, 1, True, QualityFlag.NONE), (0, 2, True, QualityFlag.NONE))
         # 默认不能按遍历顺序选择。
-        with self.assertRaisesRegex(ValueError, "同信号同时间冲突"):
+        with self.assertRaisesRegex(ValueError, "Same signal, same time, different values"):
             # 实际构造门槛拒绝。
             _series(observations)
         # 显式政策允许按稳定原序号选最后项。

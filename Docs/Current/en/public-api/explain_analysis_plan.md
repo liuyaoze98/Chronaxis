@@ -32,4 +32,4 @@ print(explain_analysis_plan(plan))
 
 ## Source locations
 
-- [`src/chronaxis/planning/reports.py:543`](../../../../src/chronaxis/planning/reports.py#L543) — line number in the Chronaxis 0.4.0 source.
+- [`src/chronaxis/planning/reports.py:536`](../../../../src/chronaxis/planning/reports.py#L536) — line number in the Chronaxis 0.5.0 source.

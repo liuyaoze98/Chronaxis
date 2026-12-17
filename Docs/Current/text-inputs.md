@@ -4,7 +4,7 @@
 
 先分清两种CSV。`signal_csv`已经有时间、电压、电流等物理量列；`raw_can_csv`的一行还是报文ID和十六进制字节，必须用DBC把字节解成信号。文件扩展名相同不表示内容相同。
 
-ASC/BLF连续分卷可通过`execution.process_count`并行读取；来源的`file_merge`分别选择按文件接续或按共同时间归并。字段规则、可运行配置和跨文件状态见[连续记录多进程读取](continuous-files.md)。原始CSV不支持多进程读取，也不支持file_merge。
+ASC/BLF连续分卷可通过`execution.process_count`并行读取；来源的`file_merge`选择按记录时间排（`merge_by_time`，默认）、按先后读（`strict_validation`），或把后一个文件挪到前一个后面（`move_to_follow`）。字段规则、可运行配置和跨文件状态见[连续记录多进程读取](continuous-files.md)。原始CSV不支持多进程读取，也不支持file_merge。
 
 **DBC**是CAN报文的字段说明文件：例如ID 0x100的第一个字节表示Voltage、比例是1、单位V。它不提供日志的采集时刻，但可以声明报文周期，供默认有效期等功能使用；它也不替你确认测量位置和电流方向。ASC是文本报文日志，BLF是另一种二进制日志；文本入口和BLF入口都把解码后的信号送入同一个分析引擎。
 
@@ -41,7 +41,7 @@ chronaxis run input-raw-csv-mapping.yaml --output raw-mapping-result
 |source_type|字符串|原始CSV必填；ASC可省略|asc_or_blf|选择原始CAN文本格式。`"can_asc"`读取ASC；`"raw_can_csv"`读取报文CSV。|查看实际文件内容；ASC通常省略source_type；原始报文CSV填raw_can_csv。|
 |path|路径文本或路径列表|与paths二选一|无|指定文件、目录、通配符或显式列表；选择规则与paths相同。|文件实际位置；相对本配置所在目录。|
 |paths|路径文本或路径列表|与path二选一|无|指定文件、目录、通配符或显式列表；展开后1～4096个连续文件；相对配置文件目录。|按采集先后列实际路径；显式列表保持顺序，目录或通配符自然排序。|
-|dbc_by_channel|对象|是|无|指定所选通道的解码定义文件。每个来源必须且只能填写一个通道及其一个DBC，例如 `{"1":"sample.dbc"}`。键为从1开始的十进制正整数文字，不带前导零。|日志通道和匹配的DBC；路径相对配置文件。|
+|dbc_by_channel|对象|解码信号时必填|无|指定所选通道的解码定义文件。填写时每个来源只能填写一个通道及其一个DBC，例如 `{"1":"sample.dbc"}`。键为从1开始的十进制正整数文字，不带前导零。只导出原始报文、不解码信号时可以省略；原始报文CSV省略时，layout里必须给出通道（`channel`写列名或`fixed`），否则报错。|日志通道和匹配的DBC；路径相对配置文件。|
 |time|对象|ASC可省略；CSV需声明单位|relative，ASC单位s|组织这份来源的时间解释和同步设置。由下列时间字段组成。|采集软件设置、日志头及同步记录。|
 |time.time_type|字符串|否|relative|选择相对起点计时还是日历时间。`"relative"`：相对共同起点；`"absolute"`：有日历日期的绝对时间。|日志实际含义；没有可靠日期时不能虚构absolute。|
 |time.unit|字符串|CSV需要；ASC可省略|ASC为s|声明输入时间数字的单位或文本表示。s秒、ms毫秒、us微秒、ns纳秒或ISO8601日期文本。ASC填s；CSV与time_format的组合见下表。|格式说明；ASC秒，CSV按time_format表选择。|
@@ -84,7 +84,7 @@ ASC的time.unit默认s，通常不填写；显式填写也必须为s。reader还
 
 ASC文字通道1在配置中填写1；ID后缀x表示扩展帧，不能只看ID数值大小猜扩展标志。FD的DLC码与实际字节数不同，例如DLC 10代表16字节、15代表64字节。FD零字节数据帧也不能自动当成远程请求帧。方向按规范写`Rx`或`Tx`；部分转换工具写成小写`rx`/`tx`或全大写，大小写不影响含义，可直接读取，导出时统一写`Rx`/`Tx`。
 
-经典数据帧的DLC通常是0～8，等于数据字节数。按CAN标准，经典数据帧的DLC也可以写成9～15（十六进制9～F），同样表示8字节，后面必须正好有8个数据字节，否则报“实际载荷与声明长度不一致”；超过15报越界。读取时保留原DLC编码，与读取同一帧BLF的结果相同；导出原始报文为ASC时也按原编码写出。例如用CANoe/CANalyzer从部分BLF导出的ASC里有`0.000401 1  D4  Rx   d E D6 B4 70 80 01 80 60 00`这样的行，可以直接读取。经典远程帧的DLC仍只能是0～8。
+经典数据帧的DLC通常是0～8，等于数据字节数。按CAN标准，经典数据帧的DLC也可以写成9～15（十六进制9～F），同样表示8字节，后面必须正好有8个数据字节，否则报`The ASC payload does not match the stated length`（实际载荷与声明长度不一致）；超过15报越界。读取时保留原DLC编码，与读取同一帧BLF的结果相同；导出原始报文为ASC时也按原编码写出。例如用CANoe/CANalyzer从部分BLF导出的ASC里有`0.000401 1  D4  Rx   d E D6 B4 70 80 01 80 60 00`这样的行，可以直接读取。经典远程帧的DLC仍只能是0～8。
 
 经典帧的标准统计尾为`Length = 238000 BitCount = 123 ID = 440`。三个字段的数量、顺序和非负十进制数值必须正确，尾部ID还要与主报文ID相同；例如主ID为十六进制`1B8`时，尾部填写十进制`440`。程序在同次读取中识别它，缺项、错序和ID不符仍报错。
 
@@ -137,7 +137,7 @@ ASC里有三个容易混淆的“绝对/相对时间”：
 
 #### 连续分卷
 
-每个分卷都从自己的`date`行起算。`time_type: absolute`时各分卷按日期自动接续。relative时，若没有写任何逐文件`offset`或`start`，运行开始会读每个文件开头到第一条计时行，看各卷是从自己的日期重新计时，还是接着测量开始计时：首条记录更贴近本卷日期时按“本卷日期−首卷日期”自动补逐文件偏移（例如CS_3.asc比首卷晚392秒，就补392秒，与手写`{path: CS_3.asc, offset: 392s}`相同）；更贴近首卷日期时不补，避免平移两次。补了偏移时，运行清单的`file_merge_notes`列出每卷补了多少秒。写了逐文件`offset`或`start`时完全按所写的执行。日期只写到整秒的分卷，交界处可能比上一份结尾早不到1秒；默认`file_merge: auto`对时间可比较的ASC分卷按时间归并，不会因此报错；确知没有交叠、想省去归并暂存时可写`file_merge: concatenate`，也可用[逐文件start](inputs.md#file-start)写出准确开始时刻。规范的分卷注释`// 60.0000 previous log file: part1.asc`会被识别为注释，不参与时间计算。
+每个分卷都从自己的`date`行起算。`time_type: absolute`时各分卷按日期自动接续。relative时，若没有写任何逐文件`offset`或`start`，运行开始会读每个文件开头到第一条计时行，看各卷是从自己的日期重新计时，还是接着测量开始计时：首条记录更贴近本卷日期时按“本卷日期−首卷日期”自动补逐文件偏移（例如CS_3.asc比首卷晚392秒，就补392秒，与手写`{path: CS_3.asc, offset: 392s}`相同）；更贴近首卷日期时不补，避免平移两次。补了偏移时，运行清单的`file_merge_notes`列出每卷补了多少秒。写了逐文件`offset`或`start`时完全按所写的执行。日期只写到整秒的分卷，交界处可能比上一份结尾早不到1秒；默认`file_merge: merge_by_time`按时间排，不会因此报错，但交界处两卷的报文会交替出现；想让各卷首尾接上时写`file_merge: move_to_follow`；确知没有交叠、想省去归并暂存时可写`file_merge: strict_validation`；也可用[逐文件start](inputs.md#file-start)写出准确开始时刻。规范的分卷注释`// 60.0000 previous log file: part1.asc`会被识别为注释，不参与时间计算。
 
 #### 能直接读取的写法
 

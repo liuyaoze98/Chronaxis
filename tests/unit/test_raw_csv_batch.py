@@ -192,7 +192,7 @@ class RawCSVBatchTests(unittest.TestCase):
         expected = self.both(CANCSVSpec(path, device_layout(), time, length_base=16, channel_origin=1))
         self.assertEqual(expected['records'][-1].time_ns, moments[-1] * 1000 + 123)
         plain = self.both(CANCSVSpec(path, device_layout(), CSVTimeSpec(format='clock-ms-us-v1'), length_base=16, channel_origin=1))
-        self.assertIn('跨午夜', plain['error'])
+        self.assertIn('midnight', plain['error'])
 
     def test_emit_frame_ids_matches_filtered_plain_records(self):
         """只交出指定通道与ID：交出的记录等于全部记录按通道与ID筛出的那些，计数、行号、最早最晚时间仍按全部行。参数: 无。返回: None。异常: 断言失败。"""
@@ -248,7 +248,7 @@ class RawCSVBatchTests(unittest.TestCase):
         self.assertEqual(len(expected['records']), 3)
         self.assertTrue(expected['records'][2].frame.is_extended_id)
         missing = self.both(spec)
-        self.assertIn('CSV缺少is_extended或is_fd', missing['error'])
+        self.assertIn('The CSV has no is_extended or is_fd', missing['error'])
 
     def other_layout(self, **options):
         """另一种列布局：按列号取值、没有表头、数字时间。参数: options覆盖字段。返回: CANCSVLayout。异常: 配置错误。"""

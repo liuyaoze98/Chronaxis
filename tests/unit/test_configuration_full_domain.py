@@ -180,7 +180,7 @@ class FullDomainRawTests(unittest.TestCase):
                         """显式请求输出但省略范围。参数: 配置。返回: None。异常: 无。"""
                         raw['dataset'].pop('domain')
                         raw['outputs']['signal_csv']=dict(signals=['current'])
-                        raw['outputs']['can_frames']=dict(source=raw['sources'][0]['name'],format='asc')
+                        raw['outputs']['can_frames']=dict(source=raw['sources'][0]['name'],format='asc', name='frames')
                         raw.setdefault('execution',{})['batch_rows']=1
                     plan=self.plan(kind,path,mode,edit)
                     adapter=BudgetedTextCANSourceAdapter

@@ -178,7 +178,8 @@ class CLIRunTests(unittest.TestCase):
 
     def arguments(self, plan, output, work_dir=None, backend=None):
         """构造公开run参数。参数: plan/output及可选work/backend。返回: list。异常: 无。"""
-        values = ['run', str(plan), '--output', str(output)]
+        # 结束摘要默认是文本（CAN-TOOLS-01）；测试读一行JSON。
+        values = ['run', str(plan), '--output', str(output), '--format', 'json']
         if work_dir is not None:
             values += ['--work-dir', str(work_dir)]
         if backend is not None:
@@ -369,7 +370,7 @@ class CLIRunTests(unittest.TestCase):
                 self.assertIn(token, completed.stderr)
                 if mode == 'bad_csv':
                     # 原reader公开文件/物理行与真实cause，不为测试补读或猜原坏值回显。
-                    for diagnosis in ('SourceReadError', 'ValueError', '非法十进制时间文本', 'InvalidOperation'):
+                    for diagnosis in ('SourceReadError', 'ValueError', 'Invalid decimal time text', 'InvalidOperation'):
                         self.assertIn(diagnosis, completed.stderr)
                 self.assertFalse(output.exists())
         directory, path, _ = self.fixture(suffix='fatal-chain')
@@ -537,7 +538,7 @@ class CLIRunTests(unittest.TestCase):
         self.assertTrue(facts['published'] and facts['close_fault_injected'])
         self.assert_cli_closed(facts)
         self.assertIn('close_after_install_controlled', completed.stderr)
-        self.assertIn('结果已发布，清单：', completed.stderr)
+        self.assertIn('Results published. Manifest: ', completed.stderr)
         self.assertIn(facts['manifest_path'], completed.stderr)
         self.assertEqual(json.loads(Path(facts['manifest_path']).read_text(encoding='utf-8'))['status'], 'completed')
 

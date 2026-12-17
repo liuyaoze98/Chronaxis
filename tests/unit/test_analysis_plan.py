@@ -207,7 +207,7 @@ class AnalysisPlanTests(unittest.TestCase):
         for text in ('battery.current > 5', 'signal("battery.current")', 'current[0]', 'current ** 2', 'missing > 5'):
             with self.subTest(text=text):
                 error = self.assert_invalid(changed(config, ('rules', 0, 'condition'), text), '$.rules[0].condition')
-                self.assertIn('行1列', error.message)
+                self.assertIn('line 1 column', error.message)
         self.assert_invalid(changed(config, ('derived', 'power', 'unit'), 'A'), '$.derived.power.expr')
 
     def test_duplicate_ids_and_unused_derived_cycle(self):
@@ -368,7 +368,7 @@ class AnalysisPlanTests(unittest.TestCase):
         """
         # 同时path/paths及空paths都不能形成可读取的声明。
         error = self.assert_invalid(changed(csv_fixture(), ('sources', 0, 'path'), 'third.csv'), '$.sources[0].path')
-        self.assertEqual(error.message, '当前操作或配置下不能填写字段：path')
+        self.assertEqual(error.message, 'this field cannot be used with this operation or config: path')
         self.assert_invalid(changed(csv_fixture(), ('sources', 0, 'paths'), []), '$.sources[0].paths')
         for key, value in (('delimiter', '\n'), ('encoding', 'nonexistent-codec'), ('missing_values', ['', ''])):
             with self.subTest(key=key):

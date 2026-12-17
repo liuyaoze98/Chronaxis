@@ -24,13 +24,13 @@ def _unknown_duration(ranges, actual):
     返回: 原生int纳秒未知总时长。异常: TypeError/ValueError为结构或不可能范围。
     """
     if type(ranges) is not tuple:
-        raise TypeError('条件积分未知范围需要tuple')
+        raise TypeError('Conditional integral unknown ranges must be a tuple')
     cursor, total = (actual.start_ns if actual is not None else 0), 0
     # 只验证诊断几何，不能按总长度掩盖重复区间或已知缺口。
     for item in ranges:
         if (not isinstance(item, Interval) or actual is None or item.start_ns < cursor
                 or item.start_ns >= item.end_ns or item.end_ns > actual.end_ns):
-            raise ValueError('条件积分未知范围必须有序、不重叠且在实际窗口内')
+            raise ValueError('Conditional integral unknown ranges must be in order, not overlapping and inside the actual window')
         cursor, total = item.end_ns, total + item.end_ns - item.start_ns
     return total
 
@@ -66,36 +66,36 @@ class ConditionalIntegralFacts:
         参数: 无。返回: None。异常: TypeError/ValueError为类型、覆盖或未知几何错误。
         """
         if not isinstance(self.spec, CalculationDefinition) or self.spec.operation != 'integral':
-            raise TypeError('条件积分事实需要integral CalculationDefinition')
+            raise TypeError('Conditional integral facts need an integral CalculationDefinition')
         if self.actual_window is not None and not isinstance(self.actual_window, Interval):
-            raise TypeError('条件积分实际范围需要Interval或None')
+            raise TypeError('The conditional integral actual range must be an Interval or None')
         actual, request = self.actual_window, self.spec.window
         span = 0 if actual is None else actual.end_ns - actual.start_ns
         if actual is not None and not request.start_ns <= actual.start_ns <= actual.end_ns <= request.end_ns:
-            raise ValueError('条件积分实际范围越过原请求')
+            raise ValueError('The conditional integral actual range goes past the request')
         durations = (self.value_valid_duration_ns, self.condition_known_duration_ns, self.selected_duration_ns,
                      self.selected_value_unknown_duration_ns, self.false_duration_ns)
         # 所有时长与样本计数为原生整数，不能把bool或浮点秒作纳秒。
         if any(type(value) is not int or not 0 <= value <= span for value in durations):
-            raise ValueError('条件积分覆盖时长需要实际跨度内的非负原生int')
+            raise ValueError('Conditional integral coverage must be a non-negative int within the actual span')
         if (type(self.valid_sample_count) is not int or not 0 <= self.valid_sample_count <= self.selected_duration_ns
                 or self.selected_duration_ns > self.value_valid_duration_ns
                 or self.selected_value_unknown_duration_ns > span - self.value_valid_duration_ns
                 or self.false_duration_ns > self.condition_known_duration_ns
                 or self.selected_duration_ns + self.selected_value_unknown_duration_ns !=
                    self.condition_known_duration_ns - self.false_duration_ns):
-            raise ValueError('条件积分样本、选择、FALSE与已知时长矛盾')
+            raise ValueError('Conditional integral samples, selection, FALSE and known durations disagree')
         # 分别核对值与条件的完整实际域，不将UNKNOWN当FALSE合并。
         if type(self.ranges_retained) is not bool:
-            raise TypeError('范围保留标志需要bool')
+            raise TypeError('The keep-ranges flag must be bool')
         if not self.ranges_retained and (self.value_unknown_ranges != () or self.condition_unknown_ranges != ()):
-            raise ValueError('未请求范围时不能附带范围明细')
+            raise ValueError('Range details cannot be attached when ranges were not requested')
         if self.ranges_retained and _unknown_duration(self.value_unknown_ranges, actual) + self.value_valid_duration_ns != span:
-            raise ValueError('条件积分值有效与未知未完整划分实际窗口')
+            raise ValueError('Valid and unknown value ranges of the conditional integral do not cover the actual window')
         if self.ranges_retained and _unknown_duration(self.condition_unknown_ranges, actual) + self.condition_known_duration_ns != span:
-            raise ValueError('条件积分已知与条件未知未完整划分实际窗口')
+            raise ValueError('Known and unknown condition ranges of the conditional integral do not cover the actual window')
         if not isinstance(self.quality, Q) or type(self.source_refs) is not tuple or any(not isinstance(ref, SourceRef) for ref in self.source_refs):
-            raise TypeError('条件积分事实需要typed质量和完整来源tuple')
+            raise TypeError('Conditional integral facts need a typed quality and a full source tuple')
         require_text(self.input_unit, 'conditional_integral.input_unit')
         require_text(self.binding_identity, 'conditional_integral.binding_identity')
 
@@ -115,10 +115,10 @@ class ReferenceConditionalIntegralTerms:
         """
         if (type(self.areas) is not tuple or type(self.valid) is not tuple or len(self.areas) != len(self.valid)
                 or not isinstance(self.facts, ConditionalIntegralFacts)):
-            raise TypeError('参考条件积分项需要同长tuple及ConditionalIntegralFacts')
+            raise TypeError('Reference conditional integral terms need tuples of the same length and ConditionalIntegralFacts')
         if any(type(area) is not float or not isfinite(area) or type(keep) is not bool
                or not keep and area != 0 for area, keep in zip(self.areas, self.valid)):
-            raise ValueError('条件积分面积需有限float/bool，无效位置只能存0')
+            raise ValueError('Conditional integral areas must be finite float/bool, with 0 at invalid positions')
 
 
 def require_conditional_integral_terms(series, spec, *, step_ns=None, valid_until_ns=None, condition_valid_until_ns=None):
@@ -130,7 +130,7 @@ def require_conditional_integral_terms(series, spec, *, step_ns=None, valid_unti
     """
     # 仅共享结构门槛；两后端独立计算转换、面积、掩码、时长与样本。
     if not isinstance(series, CalculationSeries) or not isinstance(spec, CalculationDefinition):
-        raise TypeError('条件积分需要CalculationSeries和CalculationDefinition')
+        raise TypeError('A conditional integral needs a CalculationSeries and a CalculationDefinition')
     from .record_intervals import require_record_step
     from .integral_terms import require_valid_until
     require_record_step(step_ns, series.actual_value_updates)
@@ -139,8 +139,8 @@ def require_conditional_integral_terms(series, spec, *, step_ns=None, valid_unti
     if (spec.operation != 'integral' or series.conditions is None
             or series.values[0].dtype not in (D.INT64, D.UINT64, D.FLOAT64)
             or any(value.dtype is not D.BOOL for value in series.conditions)):
-        raise ValueError('条件积分只支持数值integral及显式BOOL选择条件')
+        raise ValueError('A conditional integral only supports a numeric integral with an explicit BOOL condition')
     calculation_unit(spec, series.unit)
     left, right = max(spec.window.start_ns, series.observation.start_ns), min(spec.window.end_ns, series.observation.end_ns)
     if right - left > 2 ** 63 - 1:
-        raise OverflowError('条件积分正交集跨度超过int64')
+        raise OverflowError('The conditional integral span is larger than int64')

@@ -45,7 +45,7 @@ class CANBlockKeyReuseTests(unittest.TestCase):
         invalid = replace(original)
         key, value = invalid.values[0]
         object.__setattr__(invalid, 'values', ((' ' + key, value),))
-        with self.assertRaisesRegex(ValueError, '规范'):
+        with self.assertRaisesRegex(ValueError, 'standard JSON'):
             codec.decode_block(codec.encode_block(1, [invalid], True, facts()))
 
 
@@ -131,19 +131,19 @@ class CANBlockResourceTests(unittest.TestCase):
 
     def test_tail_error_releases_all_completed_records(self):
         """尾部损坏后不让异常保留前八条已完成记录。"""
-        self.check_failure_cleanup('trailing', '未消费')
+        self.check_failure_cleanup('trailing', 'left over')
 
     def test_model_error_keeps_only_failing_record_diagnostic(self):
         """模型错误的self保留原诊断，之前七条记录已释放。"""
-        self.check_failure_cleanup('model', '未解码')
+        self.check_failure_cleanup('model', 'not decoded')
 
     def test_invalid_integer_releases_subview(self):
         """整数编码失败时，内层切片不再持有整个包。"""
-        self.check_failure_cleanup('integer', '非最短')
+        self.check_failure_cleanup('integer', 'shortest form')
 
     def test_invalid_decimal_releases_subview_and_records(self):
         """Decimal数字损坏时关闭内层视图；事实位于记录之前，失败时尚未建成任何记录模型。"""
-        self.check_failure_cleanup('decimal', 'Decimal数字')
+        self.check_failure_cleanup('decimal', 'Decimal digits')
 
 
 class CANFixedReadTests(unittest.TestCase):
@@ -157,7 +157,7 @@ class CANFixedReadTests(unittest.TestCase):
             reader.position = len(packet)-1
             self.assertEqual(reader.byte(), packet[-1])
             self.assertEqual(reader.position, len(packet))
-            with self.assertRaisesRegex(codec.CANBlockError, '^CAN数据块截断$'):
+            with self.assertRaisesRegex(codec.CANBlockError, '^The CAN data block is cut off$'):
                 reader.byte()
             self.assertEqual(reader.position, len(packet))
         finally:
@@ -176,7 +176,7 @@ class CANFixedReadTests(unittest.TestCase):
                         self.assertEqual(reader.uint(), int.from_bytes(packet[-4:], 'big'))
                         self.assertEqual(reader.position, len(packet))
                     else:
-                        with self.assertRaisesRegex(codec.CANBlockError, '^CAN数据块截断$'):
+                        with self.assertRaisesRegex(codec.CANBlockError, '^The CAN data block is cut off$'):
                             reader.uint()
                         self.assertEqual(reader.position, position)
                 finally:

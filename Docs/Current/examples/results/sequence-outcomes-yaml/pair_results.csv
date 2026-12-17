@@ -1,0 +1,4 @@
+﻿Pair no.,Rule,Request event no.,Response event no.,Decided at (s),Delay (s),Status,Note
+1,pair,1,4,2,1,responded,
+2,pair,2,,5,,no response in time,
+3,pair,3,,8,,indeterminate,out of range

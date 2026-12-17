@@ -211,7 +211,7 @@ def _decode_mixed(data, count):
     try:
         values = [reader.scalar() for _ in range(count)]
         if reader.remaining:
-            raise CANBlockError('CAN列块混合列含未消费字节')
+            raise CANBlockError('A mixed CAN column block has unused bytes')
         return values
     finally:
         reader.close()
@@ -259,10 +259,10 @@ def _open_packet(packet):
     参数: packet为完整CNC1 bytes。返回: (事实段bytes, 事实段之后的偏移)。异常: CANBlockError为版本或长度错误。
     """
     if len(packet) < 8 or packet[:4] != _MAGIC:
-        raise CANBlockError('CAN列块版本未知')
+        raise CANBlockError('Unknown CAN column block version')
     size = _LENGTH.unpack_from(packet, 4)[0]
     if size <= 0 or 8 + size > len(packet):
-        raise CANBlockError('CAN列块文件事实段长度非法')
+        raise CANBlockError('Invalid length of the CAN column block file part')
     return packet[8:8 + size], 8 + size
 
 
@@ -285,21 +285,21 @@ def decode_chunk(packet, *, source, path):
     prefix, offset = _open_packet(packet)
     number, eof, facts = decode_block_prefix(prefix)
     if offset + 4 > len(packet):
-        raise CANBlockError('CAN列块表头截断')
+        raise CANBlockError('The CAN column block header is cut short')
     size = _LENGTH.unpack_from(packet, offset)[0]
     offset += 4
     if size <= 0 or offset + size > len(packet):
-        raise CANBlockError('CAN列块表头长度非法')
+        raise CANBlockError('Invalid CAN column block header length')
     try:
         header = json.loads(packet[offset:offset + size].decode('ascii'))
     except ValueError as error:
-        raise CANBlockError('CAN列块表头不是合法JSON') from error
+        raise CANBlockError('The CAN column block header is not valid JSON') from error
     offset += size
     if (type(header) is not dict or type(header.get('rows')) is not int or not 0 <= header['rows'] <= MAX_ROWS
             or type(header.get('missing')) is not bool or type(header.get('layouts')) is not list):
-        raise CANBlockError('CAN列块表头结构非法')
+        raise CANBlockError('Invalid CAN column block header structure')
     if header.get('source') != source or header.get('path') != path:
-        raise CANBlockError('CAN列块来源或原文件身份不符')
+        raise CANBlockError('The CAN column block source or file identity does not match')
     count = header['rows']
     view = memoryview(packet)
 
@@ -307,7 +307,7 @@ def decode_chunk(packet, *, source, path):
         """取包内下一段字节。参数: length为字节数。返回: memoryview。异常: CANBlockError为截断。"""
         nonlocal offset
         if length < 0 or offset + length > len(packet):
-            raise CANBlockError('CAN列块数据截断')
+            raise CANBlockError('The CAN column block data is cut short')
         piece = view[offset:offset + length]
         offset += length
         return piece
@@ -317,16 +317,16 @@ def decode_chunk(packet, *, source, path):
     missing = np.frombuffer(take(count), dtype=np.uint8).astype(bool) if header['missing'] else None
     sequences = np.frombuffer(take(8 * count), dtype='<i8').astype(np.int64)
     if count and int(sequences.min()) < 0:
-        raise CANBlockError('CAN列块序号为负')
+        raise CANBlockError('The CAN column block number is negative')
     described = header['layouts']
     if len(described) > 65535:
-        raise CANBlockError('CAN列块布局过多')
+        raise CANBlockError('Too many CAN column block layouts')
     if len(described) <= 1:
         rows = (np.arange(count, dtype=np.intp),) if described else ()
     else:
         slots = np.frombuffer(take(2 * count), dtype='<u2')
         if count and int(slots.max()) >= len(described):
-            raise CANBlockError('CAN列块布局号越界')
+            raise CANBlockError('The CAN column block layout number is out of range')
         rows = tuple(np.flatnonzero(slots == slot) for slot in range(len(described)))
     layouts, columns = [], []
     for item, layout_rows in zip(described, rows):
@@ -335,27 +335,27 @@ def decode_chunk(packet, *, source, path):
                 or type(item.get('kinds')) is not list or type(item.get('sizes')) is not list
                 or len(item['kinds']) != len(item['keys']) or len(item['sizes']) != len(item['keys'])
                 or item.get('count') != len(layout_rows)):
-            raise CANBlockError('CAN列块布局描述非法')
+            raise CANBlockError('Invalid CAN column block layout')
         channel, frame_id, *flags = item['identity']
         if (channel is not None and type(channel) not in (int, str) or type(frame_id) is not int
                 or any(type(flag) is not bool for flag in flags)):
-            raise CANBlockError('CAN列块帧身份非法')
+            raise CANBlockError('Invalid CAN column block frame identity')
         group = []
         for kind, length in zip(item['kinds'], item['sizes']):
             if kind in _WIRE_DTYPES:
                 if length != 8 * len(layout_rows):
-                    raise CANBlockError('CAN列块数组列长度不符')
+                    raise CANBlockError('The CAN column block array length does not match')
                 group.append(np.frombuffer(take(length), dtype=_WIRE_DTYPES[kind]).astype(_HOST_DTYPES[kind]))
             elif kind == 'x' and type(length) is int:
                 group.append(_decode_mixed(bytes(take(length)), len(layout_rows)))
             else:
-                raise CANBlockError('CAN列块列种类未知')
+                raise CANBlockError('Unknown CAN column block column kind')
         layouts.append((tuple(item['identity']), tuple(item['keys'])))
         columns.append(tuple(group))
     if sum(len(item) for item in rows) != count:
-        raise CANBlockError('CAN列块布局行数合计不符')
+        raise CANBlockError('The CAN column block layout row total does not match')
     if offset != len(packet):
-        raise CANBlockError('CAN列块含未消费字节')
+        raise CANBlockError('The CAN column block has unused bytes')
     return number, CANColumnChunk(times, missing, sequences, tuple(layouts), rows, tuple(columns)), eof, facts
 
 
@@ -477,11 +477,11 @@ def merge_time_order(streams, hold=None):
             if len(chunk):
                 break
         if chunk.missing is not None:
-            raise SourceReadError('按时间归并需要报文时间')
+            raise SourceReadError('Merging by time needs frame times')
         times = chunk.times
         # 文件内必须时间不减；读取器已检查过，这里只防止归并在错误前提下静默给出乱序结果。
         if (last[index] is not None and int(times[0]) < last[index]) or bool(np.any(times[1:] < times[:-1])):
-            raise SourceReadError('CAN归并输出时间回退')
+            raise SourceReadError('The merged CAN output time goes backwards')
         last[index] = int(times[-1])
         loaded[index] = chunk if loaded[index] is None else concat_chunks((loaded[index], chunk))
         if hold is not None:

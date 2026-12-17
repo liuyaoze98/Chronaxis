@@ -57,7 +57,7 @@ class PresetOptionTests(unittest.TestCase):
 
     def test_threshold_errors(self):
         """低于报警阈值顺序写反报错；高于报警阈值顺序写反时提示可用direction: below。参数: 无。返回: None。异常: 断言。"""
-        with self.assertRaisesRegex(PlanValidationError, '低于报警时进入阈值必须小于退出阈值'):
+        with self.assertRaisesRegex(PlanValidationError, 'For an alarm below the threshold the enter threshold must be below the exit threshold'):
             AnalysisPlan.from_dict(self.config(self.threshold(direction='below', enter_threshold=350, exit_threshold=300)))
         with self.assertRaises(PlanValidationError) as caught:
             AnalysisPlan.from_dict(self.config(self.threshold(enter_threshold=300, exit_threshold=350)))
@@ -96,7 +96,7 @@ class PresetOptionTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaises(PlanValidationError) as caught:
                 AnalysisPlan.from_dict(self.config(preset))
             # 结构检查先于预设解析，报“未知字段：version”并提示删除；直接用PresetSpec.from_dict时另有专门说明。
-            self.assertIn('未知字段：version', str(caught.exception))
+            self.assertIn('unknown field: version', str(caught.exception))
 
 
 if __name__ == '__main__':

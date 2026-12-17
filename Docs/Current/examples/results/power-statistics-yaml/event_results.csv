@@ -1,0 +1,5 @@
+﻿Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,load_mean (W),load_mean status,load_mean note,Statistics start (s)
+1,load_start,1,1,,instant,,,not applicable,,
+2,load_start,5,5,,instant,,,not applicable,,
+3,loaded,1,1,4,ended,,10.0,complete,,1
+4,loaded,5,5,7,ended,,20.0,complete,,5

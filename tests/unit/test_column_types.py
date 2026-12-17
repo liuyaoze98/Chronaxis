@@ -250,7 +250,7 @@ class ColumnTypeTests(unittest.TestCase):
         with patch.object(module, 'COLUMN_SESSION', False):
             old = self.h.failure(raw)
         self.assertEqual(message, old)
-        self.assertIn('同信号同时间冲突', message)
+        self.assertIn('Same signal, same time, different values', message)
 
     def test_where_keeps_group_loop(self):
         """含where的表达式仍走原逐组循环并照常得出结果。"""

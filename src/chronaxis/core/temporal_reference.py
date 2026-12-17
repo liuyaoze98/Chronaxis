@@ -27,15 +27,15 @@ def require_batch(ticks, start_ns, end_ns, previous_time_ns, ended):
     # 已归并条件组必须typed，不接半组原信号更新。
     if not isinstance(ticks, tuple) or any(not isinstance(item, ConditionTick) for item in ticks):
         # AtomicUpdateBuffer在上游处理跨batch同时间样本。
-        raise TypeError('检测batch需tuple ConditionTick')
+        raise TypeError('A detection batch must be a tuple of ConditionTick')
     # terminal之后不能继续添加非空证据。
     if ticks and ended:
         # session结束与普通batch尾严格分开。
-        raise ValueError('真实terminal之后不能push')
+        raise ValueError('Nothing can be pushed after the real terminal')
     # 首组要覆盖明示domain起点，不猜遗漏区间。
     if ticks and previous_time_ns is None and ticks[0].time_ns != start_ns:
         # 可以显式UNKNOWN起点，不能省略范围。
-        raise ValueError('首组必须为domain start')
+        raise ValueError('The first group must be the domain start')
     # 静态协议逐组检查，没有truth检测逻辑。
     for index, tick in enumerate(ticks):
         # 前一个完整时间组只用于严格单调检查。
@@ -43,11 +43,11 @@ def require_batch(ticks, start_ns, end_ns, previous_time_ns, ended):
         # 不排序或合并重复条件组来掩盖调用侧错误。
         if prior is not None and tick.time_ns <= prior or not start_ns <= tick.time_ns <= end_ns:
             # 同时间完整组只能提交一次。
-            raise ValueError('条件组重复/回退/超domain')
+            raise ValueError('A condition group repeats, goes back or is outside the domain')
         # 会话终点必须terminal，terminal必须最后且在真实end_ns。
         if tick.terminal != (tick.time_ns == end_ns) or tick.terminal and index != len(ticks)-1:
             # 单文件/batch EOF不允许当session EOF。
-            raise ValueError('terminal与真实domain end不符')
+            raise ValueError('terminal does not match the real domain end')
 
 
 def require_detector(rule, start_ns, end_ns, refs):
@@ -60,7 +60,7 @@ def require_detector(rule, start_ns, end_ns, refs):
     # 每次运行的独立规则不可无类型占位。
     if not isinstance(rule, TemporalRule) or not isinstance(refs, tuple):
         # 后端不能默认某个全局规则。
-        raise TypeError('检测需要TemporalRule及tuple refs')
+        raise TypeError('Detection needs a TemporalRule and tuple refs')
     # 先证明域跨度，数组差值后续才可安全减。
     Interval(start_ns, end_ns)
     # 真来源定位必须同当前会话。
@@ -68,7 +68,7 @@ def require_detector(rule, start_ns, end_ns, refs):
         # 跨会话同名来源不是同一输入。
         if not isinstance(ref, SourceRef) or ref.session_id != rule.session_id:
             # 不静默换session或清空来源。
-            raise ValueError('检测来源session不一致')
+            raise ValueError('The detection source session does not match')
 
 
 class ReferenceTemporalDetector:
@@ -100,7 +100,7 @@ class ReferenceTemporalDetector:
         # record_clock仅接受调用方显式周期增量；实际坐标仍用于事件。
         require_detector(rule, start_ns, end_ns, source_refs)
         if type(record_clock) is not bool:
-            raise TypeError('record_clock需要bool')
+            raise TypeError('record_clock must be bool')
         self.record_clock = record_clock
         self.candidate_elapsed = self.blocked_remaining = 0
         # 当前规则/范围/来源不从全局缓存继承。
@@ -239,7 +239,7 @@ class ReferenceTemporalDetector:
         # finish生命周期不能隐式resume。
         if self.finished:
             # 新会话要新实例，不复用旧状态。
-            raise ValueError('检测器已finish')
+            raise ValueError('The detector has finished')
         # 完整组顺序校验与检测状态分开。
         require_batch(ticks, self.start_ns, self.end_ns, self.last_time, self.ended)
         from .temporal_clock import require_clock_advances
@@ -276,7 +276,7 @@ class ReferenceTemporalDetector:
         # 未到domain end不能把batch尾当EOF收尾。
         if not self.ended or self.finished:
             # 调用者须先收齐真正末组。
-            raise ValueError('finish需已消费真正terminal且不能重复')
+            raise ValueError('finish needs the real terminal to be used and cannot be repeated')
         # 标记封闭实例，防跨任务继承状态。
         self.finished = True
         # 所有pending已在terminal处理；只返回尚未主动drain取走的稳定输出。
@@ -293,7 +293,7 @@ def detect_reference(rule: TemporalRule, timeline: ConditionTimeline, *, batch_r
     # 不接受自由轴或bool批大小。
     if not isinstance(timeline, ConditionTimeline) or type(batch_rows) is not int or batch_rows <= 0:
         # 不能通过广播凑批次或丢最后行。
-        raise TypeError('detect需ConditionTimeline及正int batch_rows')
+        raise TypeError('detect needs a ConditionTimeline and a positive int batch_rows')
     # 每次独立实例，完整源关联与域。
     detector = ReferenceTemporalDetector(rule, timeline.start_ns, timeline.end_ns, timeline.source_refs)
     # batch边界不会触发finish/reset。

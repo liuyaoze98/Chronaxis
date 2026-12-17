@@ -30,7 +30,7 @@ def deliver_message(owner, projection, consumer, frame, sequence, values, time_n
             _release_owned_ram(owner, owner._update_cost, '_update_cost')
         except BaseException as cleanup:
             # 原消费者错误优先；尚未释放的费用留在同一read槽，供外层关闭重试。
-            error.add_note('消息投影费用清理失败：' + type(cleanup).__name__)
+            error.add_note('Cleaning up frame projection memory failed: ' + type(cleanup).__name__)
         raise
     else:
         update = None

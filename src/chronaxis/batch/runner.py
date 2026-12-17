@@ -60,7 +60,7 @@ def _run_job(job, directory, backend, stop, cancel) -> BatchJobResult:
     异常: 普通分析/发布/取消转换成该任务结果；无法构造结果的内部错误交由调度器收尾。
     """
     if stop.is_set() or cancel.is_set():
-        return _cancelled(job, '任务启动前已停止派发')
+        return _cancelled(job, 'Dispatch stopped before the job started')
     started = perf_counter()
     plan = result = manifest = recovery = None
     metadata = {'worker_pid': os.getpid()}
@@ -82,7 +82,7 @@ def _run_job(job, directory, backend, stop, cancel) -> BatchJobResult:
             metadata.update(output_dir=completed.output_dir, manifest_path=completed.manifest_path)
         # 结果已经返回后由本层负责close；未返回的运行恢复owner继续沿AnalysisRunner原协议。
         if result is not None:
-            _cleanup_owner(result, error, 'batch_cleanup_owner', '批量任务结果')
+            _cleanup_owner(result, error, 'batch_cleanup_owner', 'batch job result')
         owner = getattr(error, 'batch_cleanup_owner', None)
         if owner is None:
             owner = getattr(error, 'runner_cleanup_owner', None)
@@ -114,9 +114,9 @@ class BatchRunner:
         返回: None。异常: 参数不合法；构造时不启动进程或读取业务输入。
         """
         if type(process_count) is not int or process_count < 1:
-            raise ValueError('process_count需要正原生int')
+            raise ValueError('process_count must be a positive int')
         if type(fail_fast) is not bool:
-            raise TypeError('fail_fast需要bool')
+            raise TypeError('fail_fast must be bool')
         if backend is not None:
             AnalysisRunner(backend)
         self.process_count, self.fail_fast, self.backend = process_count, fail_fast, backend
@@ -138,18 +138,18 @@ class BatchRunner:
         """
         from .process_transport import ProcessWorker
         if type(jobs) is not tuple or any(not isinstance(j, BatchJob) for j in jobs):
-            raise TypeError('批量任务需要BatchJob tuple')
+            raise TypeError('Batch jobs must be a tuple of BatchJob')
         if len({j.job_id.casefold() for j in jobs}) != len(jobs):
-            raise ValueError('批量job_id不能重复，大小写冲突也拒绝')
+            raise ValueError('Batch job_id values must be unique, also ignoring case')
         if cancel_event is not None and not isinstance(cancel_event, Event):
-            raise TypeError('cancel_event需要threading.Event')
+            raise TypeError('cancel_event must be a threading.Event')
         if type(device_label) is not str or not device_label.strip():
-            raise ValueError('device_label需要非空文本')
+            raise ValueError('device_label must be non-empty text')
         # 有待派发任务的独立batch即使上限为1也会创建受管工作进程。
         # 在创建输出前提示；不修改既有派发、失败报告或退出码。
         from ..process_capabilities import warn_managed_worker
         warn_managed_worker(bool(jobs) and not (cancel_event is not None and cancel_event.is_set()),
-                            '本独立批量任务')
+                            'this independent batch job')
         root = _new_root(output_dir)
         from ..results.publication import PublicationNames
         publication = PublicationNames(root, (*[j.job_id for j in jobs], 'batch_report.json'))
@@ -170,7 +170,7 @@ class BatchRunner:
                                 fast_rows[jobs[index].job_id] = worker.fast_rows
                         elif (fast_specs is not None and (cancel.is_set() or interrupted or infrastructure is not None)
                               and worker.cancel_fast()):
-                            outcome = replace(_cancelled(jobs[index], '取消后工作进程未及时退出，已回收'),
+                            outcome = replace(_cancelled(jobs[index], 'The worker process did not exit in time after cancelling; it was stopped'),
                                               worker_pid=worker.pid,error_type='cancel_timeout')
                         else:
                             continue
@@ -242,7 +242,7 @@ class BatchRunner:
                         error_type=type(error).__name__, error_message=str(error),
                         recovery=CleanupHandle(worker))
                 infrastructure = infrastructure or error
-        reason = '用户取消，尚未启动' if cancel.is_set() or interrupted else '失败或未完成清理后停止派发'
+        reason = 'cancelled by the user before it started' if cancel.is_set() or interrupted else 'dispatch stopped after a failure or an unfinished cleanup'
         report = _report(root, jobs, results, self.process_count, self.fail_fast,
                          cancel.is_set() or interrupted, device_label, reason)
         report = replace(report, worker_process_count=len(workers), _publication=publication)

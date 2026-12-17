@@ -135,7 +135,7 @@ rules:                             # Event detection rules.
 <a id="selection_origin-事件计算的起点"></a>
 With a `minimum_duration` greater than 0, omitting `duration_comparison` produces a missing-field error when loading the configuration. Choose `">="` to include the threshold or `">"` to require strictly longer; the program does not choose this business rule for you.
 
-Without a threshold (`minimum_duration` omitted or `"0s"`), all three fields may be omitted: an activity starts as soon as the condition holds, the confirmation time equals the start, and `onset` and `confirmed` give the same result, so `">="` and `"onset"` are used. For example, to find discharging periods by “current is positive” and integrate their energy, the rule needs only `name`, `rule_type` and `condition`. `config resolve --defaults` writes out the values used; the run manifest and the “统计开始（s）” column of the result table still record the statistics start.
+Without a threshold (`minimum_duration` omitted or `"0s"`), all three fields may be omitted: an activity starts as soon as the condition holds, the confirmation time equals the start, and `onset` and `confirmed` give the same result, so `">="` and `"onset"` are used. For example, to find discharging periods by “current is positive” and integrate their energy, the rule needs only `name`, `rule_type` and `condition`. `config resolve --defaults` writes out the values used; the run manifest and the `Statistics start (s)` column of the result table still record the statistics start.
 
 ### Strictly longer than a duration
 

@@ -229,14 +229,14 @@ class SequenceRunnerTests(unittest.TestCase):
         """
         config = config_fixture()
         config['rules'][0].update(rule_type='condition_duration', duration_comparison='>=', minimum_duration='0ns')
-        with self.assertRaisesRegex(PlanValidationError, '点规则'):
+        with self.assertRaisesRegex(PlanValidationError, 'instant rules'):
             AnalysisPlan.from_dict(current_fixture(config))
         config = config_fixture()
         other = copy.deepcopy(config['sources'][0])
         other.update(name='other', time=dict(time_type='relative', unit='ns', origin='independent'))
         config['sources'].append(other)
         config['signals'][1]['source'] = 'other'
-        with self.assertRaisesRegex(PlanValidationError, '同步'):
+        with self.assertRaisesRegex(PlanValidationError, 'synchronization'):
             AnalysisPlan.from_dict(current_fixture(config))
         plan = AnalysisPlan.from_dict(current_fixture(config_fixture()))
         duplicate = replace(plan, sequences=(replace(plan.sequences[0], sequence_id='request_edge'),))
@@ -262,7 +262,7 @@ class SequenceRunnerTests(unittest.TestCase):
         config['sources'].append(other)
         config['signals'][1]['source'] = 'other'
         config['rules'][0].update(condition='True', emit_initial=True)
-        with self.assertRaisesRegex(PlanValidationError, '时钟'):
+        with self.assertRaisesRegex(PlanValidationError, 'clock'):
             AnalysisPlan.from_dict(current_fixture(config))
 
     def test_optional_pairing_preserves_ordinary_results_and_single_source_scan(self):

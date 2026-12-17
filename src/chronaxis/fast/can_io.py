@@ -36,16 +36,16 @@ def _prepare(spec, db, *, _programs_checked=False):
     for item in spec['metrics']:
         name = item['name']
         if name in metrics:
-            raise ValueError(f'重复的计算项 {name}')
+            raise ValueError(f'Duplicate calculation {name}')
         identifier = item['frame_id']
         if type(identifier) is not int or not 0 <= identifier <= 0x1fffffff:
-            raise ValueError(f'{name} 的 frame_id 超出 CAN 范围')
+            raise ValueError(f'{name}: frame_id is outside the CAN range')
         required = {signal['signal'] for signal in item['signals'].values()}
         if item.get('direction'):
             required.add(item['direction']['signal'])
         ide, fd = item.get('is_extended'), item.get('is_fd')
         if any(flag is not None and type(flag) is not bool for flag in (ide,fd)):
-            raise ValueError(f'{name} 的帧型选择需要布尔值')
+            raise ValueError(f'{name}: the frame type choice must be true or false')
         choices = dbc_candidates(db,identifier,required,ide,fd)
         factory = _prepare_program_metric if _programs_checked else prepare_metric
         metric = metrics[name] = factory(item)
@@ -61,15 +61,15 @@ def _prepare(spec, db, *, _programs_checked=False):
                         by_kind.setdefault(kind,_UNSUPPORTED_FD)
                     continue
                 if message.is_container or message.is_multiplexed():
-                    raise ValueError(f'{name} 的目标报文使用 container 或 multiplex')
+                    raise ValueError(f'{name}: the target message uses container or multiplex')
                 if by_kind.get(kind) is _UNSUPPORTED_FD:
-                    raise ValueError(f'同 ID {identifier:#x} 的计算项对 FD 定义有冲突')
+                    raise ValueError(f'calculations with ID {identifier:#x} conflict on the FD definition')
                 group = by_kind.setdefault(kind,_Group(message))
                 if group.message is not message:
-                    raise ValueError(f'ID {identifier:#x} 在同一实际帧型中对应多个 DBC 定义')
+                    raise ValueError(f'ID {identifier:#x} has several DBC definitions for one frame type')
                 group.entries.append((name,metric,observed))
     if not metrics:
-        raise ValueError('至少需要一个逐消息计算项')
+        raise ValueError('Needs at least one per-message calculation')
     return groups,metrics
 
 
@@ -82,8 +82,8 @@ def run_one(spec, database=None, *, cancel_event=None):
     from .session import run_session
     channel = spec['channel']
     if type(channel) is not int or channel < 1:
-        raise ValueError('配置通道从1开始')
+        raise ValueError('Channels in the config start at 1')
     domain = spec.get('domain_ns')
     if domain is not None and (len(domain) != 2 or any(type(t) is not int for t in domain) or domain[0] >= domain[1]):
-        raise ValueError('domain_ns需要递增的两个整数纳秒')
+        raise ValueError('domain_ns needs two increasing integer nanosecond values')
     return run_session(spec, database, cancel_event=cancel_event)

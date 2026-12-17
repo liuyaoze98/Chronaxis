@@ -18,11 +18,11 @@ def linear_reference(times, left_ns, right_ns, left_value, right_value):
     """
     if (not left_ns < right_ns or any(not left_ns < t < right_ns for t in times)
             or not isfinite(left_value) or not isfinite(right_value)):
-        raise ValueError('插值需要有效有序两端与内部目标')
+        raise ValueError('Interpolation needs valid ordered ends and an inner target')
     left,right = Fraction(left_value),Fraction(right_value)
     result = tuple(float(left+(right-left)*Fraction(t-left_ns,right_ns-left_ns)) for t in times)
     if any(not isfinite(value) for value in result):
-        raise ValueError('插值结果非有限')
+        raise ValueError('The interpolation result is not finite')
     return result
 
 
@@ -33,7 +33,7 @@ def linear_numpy(times, left_ns, right_ns, left_value, right_value):
     """
     if (not left_ns < right_ns or any(not left_ns < t < right_ns for t in times)
             or not isfinite(left_value) or not isfinite(right_value)):
-        raise ValueError('插值需要有效有序两端与内部目标')
+        raise ValueError('Interpolation needs valid ordered ends and an inner target')
     # 先精确减绝对坐标再装箱，按相同时间权重对整块执行真实数组运算。
     relative = np.asarray([t-left_ns for t in times],dtype=np.longdouble)
     span=np.longdouble(right_ns-left_ns)
@@ -50,5 +50,5 @@ def linear_numpy(times, left_ns, right_ns, left_value, right_value):
         alpha=relative/span
         values=np.asarray((1-alpha)*left+alpha*right,dtype=np.float64)
     if not np.all(np.isfinite(values)):
-        raise ValueError('插值结果非有限')
+        raise ValueError('The interpolation result is not finite')
     return values

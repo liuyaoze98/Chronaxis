@@ -35,8 +35,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "power_bench",
       "entity_id": "power_bench",
@@ -44,32 +44,32 @@
     }
   },
   "result_messages": [
-    "load_start：已找到满足要求的事件（2个）",
-    "loaded：已找到满足要求的事件（2个）"
+    "load_start: events found (2)",
+    "loaded: events found (2)"
   ],
   "files": [
     {
-      "path": "事件结果.csv",
-      "bytes": 367,
-      "sha256": "ea003bccc5007f15bdf132571b98dba8671bc093c4e12ee8786eb93d649ad3d8",
+      "path": "aggregation_results.csv",
+      "bytes": 284,
+      "sha256": "e8d55275b98f37468f849d9d9f07f6e410cd2210746c6bcb921a27ff84faefe2",
+      "rows": 1
+    },
+    {
+      "path": "event_results.csv",
+      "bytes": 302,
+      "sha256": "f2a196ed176e69083607a2dfe5e96d56a46cd7bb68eaf9993de1a72b03e8ca8f",
       "rows": 4
     },
     {
-      "path": "会话结果.csv",
-      "bytes": 922,
-      "sha256": "e25d904a948f1ccf86ed61ed42f13d7de31b2fe919f6f8c3b3f4885e16d9fd28",
+      "path": "session_results.csv",
+      "bytes": 838,
+      "sha256": "80c7c5195f335bdcda464723d23d71faec961f547055aea22f2b3138035c1fad",
       "rows": 1
     },
     {
-      "path": "窗口结果.csv",
-      "bytes": 134,
-      "sha256": "bf8ada7c7418794efe5b269c4c80d211f9f3f3cd0c875c435f94fea1de421145",
-      "rows": 1
-    },
-    {
-      "path": "聚合结果.csv",
-      "bytes": 289,
-      "sha256": "5eb2313c81ed64c14191bef2eb21a3d60d4bea26613e179344835ac44b5a3fd4",
+      "path": "window_results.csv",
+      "bytes": 99,
+      "sha256": "100310508357b938fa7fc08a7ed4f4353f9a690d96ddfcbdd44582d83cfcb4ba",
       "rows": 1
     }
   ]

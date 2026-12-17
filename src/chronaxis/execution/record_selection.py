@@ -16,9 +16,9 @@ class RecordSelection(RecordPointBuffer):
                  conditioned=False,consumer=None):
         """预约必要缓冲。参数: 共享预算/选择请求/类型/后端/回调。返回: owner。异常: 配置或预算错。"""
         if spec.operation!='select' or step_ns is not None or backend not in ('reference','numpy') or not callable(consumer):
-            raise ValueError('选择需要select、无周期和明确后端及行消费者')
+            raise ValueError('Selection needs select, no period, an explicit backend and a row consumer')
         if type(batch_intervals) is not int or not 1<=batch_intervals<=4096 or type(conditioned) is not bool:
-            raise ValueError('选择需要合法批大小及条件开关')
+            raise ValueError('Selection needs a valid batch size and condition switch')
         self._budget,self._spec,self._input_unit,self._dtype=budget,spec,input_unit,dtype
         self._consumer,self._backend=consumer,backend
         self._limit,self._conditioned,self._samples=batch_intervals,conditioned,True
@@ -29,7 +29,7 @@ class RecordSelection(RecordPointBuffer):
             _reserve_owned_ram(self,65536+(batch_intervals+1)*4096,'_fixed_cost')
             self._rows=[]
         except BaseException as error:
-            _cleanup_owner(self,error,'record_selection_cleanup_owner','样本选择');raise
+            _cleanup_owner(self,error,'record_selection_cleanup_owner','sample selection');raise
 
     def _flush(self):
         """消费当前正时段，留下右端供下一批。参数: 无。返回: None。异常: 核或输出错误。"""

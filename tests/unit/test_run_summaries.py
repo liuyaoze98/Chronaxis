@@ -25,10 +25,11 @@ EXAMPLES = ROOT / 'Docs/Current/examples'
 
 
 def invoke(*arguments):
-    """进程内运行CLI并解析唯一一行JSON。参数: 命令行参数。返回: (退出码, 摘要dict)。异常: 原JSON错误。"""
+    """进程内运行CLI并解析唯一一行JSON。参数: 命令行参数。返回: (退出码, 摘要dict)。异常: 原JSON错误。
+    结束摘要默认是给人看的文本（CAN-TOOLS-01/D3），这里加--format json读原来的一行JSON。"""
     buffer = io.StringIO()
     with redirect_stdout(buffer):
-        code = main([str(item) for item in arguments])
+        code = main([str(item) for item in arguments] + ['--format', 'json'])
     return code, json.loads(buffer.getvalue())
 
 
@@ -52,10 +53,10 @@ class RunSummaryTests(unittest.TestCase):
         self.assertEqual((event['start_s'], event['end_s']), ('61', '122'))
         # 计算行通过parent_id指向所属事件，数值与发布的可读表逐字相同。
         self.assertEqual(calculation['parent_id'], event['event_id'])
-        table = next(Path(item) for item in summary['files'] if Path(item).name.startswith('事件结果_'))
+        table = next(Path(item) for item in summary['files'] if Path(item).name.startswith('event_results_'))
         with table.open(encoding='utf-8-sig') as handle:
             row, = csv.DictReader(handle)
-        self.assertEqual(repr(calculation['value']), row['energy_kwh（kWh）'])
+        self.assertEqual(repr(calculation['value']), row['energy_kwh (kWh)'])
         self.assertNotIn('exports', summary)
 
     def test_run_lists_exported_frame_files(self):
@@ -66,7 +67,8 @@ class RunSummaryTests(unittest.TestCase):
         self.assertFalse(summary['exports']['more'])
         self.assertEqual((item['type'], item['scope'], item['interval_s']), ('can_frames', 'session', ['0', '3']))
         self.assertTrue(all(Path(path).is_file() for path in item['files']))
-        self.assertIn('frames.asc', [Path(path).name for path in item['files']])
+        # 文件名由配置的name给出（FRAME-CONVERT-01）：示例写name: joint，写出joint.asc。
+        self.assertIn('joint.asc', [Path(path).name for path in item['files']])
 
     def test_preview_marks_more_rows_without_counting_all(self):
         """上限为0时不返回行但标出还有更多；预览只读已有结果，结果仍可正常发布。"""
@@ -98,7 +100,7 @@ class RunSummaryTests(unittest.TestCase):
         with table.open(encoding='utf-8-sig') as handle:
             row, = csv.DictReader(handle)
         self.assertEqual((result['name'], repr(result['value']), result['unit'], result['status']),
-                         (row['计算项'], row['结果'], row['单位'], 'complete'))
+                         (row['Calculation'], row['Result'], row['Unit'], 'complete'))
 
     def test_fast_batch_lists_each_file_with_values_and_total(self):
         """fast批量：不加--total也逐文件给出数值和输入文件；加--total时总计等于各文件之和。"""

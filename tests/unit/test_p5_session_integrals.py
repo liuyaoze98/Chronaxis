@@ -18,6 +18,10 @@ from chronaxis.core.types import QualityFlag
 from chronaxis.results.errors import AnalysisError
 
 
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
 class P5SessionIntegralTests(unittest.TestCase):
     """同一连续会话在1/4进程下应保留面积、状态、质量和原错误顺序。"""
 
@@ -71,7 +75,7 @@ class P5SessionIntegralTests(unittest.TestCase):
         if mode == 'fixed':
             interval['value'] = '0.125s'
         return dict(config_version=4, dataset=dataset,
-            sources=[dict(name='bus', paths=deepcopy(paths), file_merge=merge,
+            sources=[dict(name='bus', paths=deepcopy(paths), file_merge=CONFIG_MERGE[merge],
                           dbc_by_channel={'1': str(self.dbc)})],
             signals=[dict(name=name, source='bus', dtype='float64', valid_for=ttl,
                           same_time_policy=policy, field=dict(frame_id='0x100', signal=signal))
@@ -242,7 +246,7 @@ class P5SessionIntegralTests(unittest.TestCase):
         for count in (1, 4):
             with self.subTest(processes=count):
                 message = self.failure(self.config(paths, processes=count))
-                self.assertIn('同信号同时间冲突', message)
+                self.assertIn('Same signal, same time, different values', message)
                 self.assertIn('voltage', message)
 
     def test_equal_cross_file_same_time_is_not_an_extra_interval(self):
@@ -270,7 +274,7 @@ class P5SessionIntegralTests(unittest.TestCase):
         for count in (1, 4):
             with self.subTest(processes=count):
                 message = self.failure(self.config([first, second], processes=count))
-                self.assertIn('同信号同时间冲突', message)
+                self.assertIn('Same signal, same time, different values', message)
                 self.assertIn('voltage', message)
 
     def test_subnanosecond_cross_file_regression_is_not_hidden_by_rounding(self):
@@ -280,7 +284,7 @@ class P5SessionIntegralTests(unittest.TestCase):
         for count in (1, 4):
             with self.subTest(processes=count):
                 message = self.failure(self.config([first, second], processes=count))
-                self.assertIn('时间回退', message)
+                self.assertIn('goes backwards', message)
 
     def test_time_order_keeps_existing_results(self):
         """时间归并不进入连续面积并行，结果不变。PERF-P5-ORDER-01起1/4进程都由组点并行会话完成，
@@ -370,7 +374,7 @@ class P5SessionIntegralTests(unittest.TestCase):
             with self.subTest(processes=count):
                 selected = self.failure(self.config(paths, processes=count, mode='dbc'))
                 general = self.failure(self.config(paths, processes=count, mode='dbc'), 'reference')
-                self.assertIn('缺少cycle_time周期', selected)
+                self.assertIn('has no cycle_time', selected)
                 self.assertEqual(selected, general)
 
     def test_parallel_source_requests_dbc_driver_cycle_like_general_cursor(self):
@@ -415,7 +419,7 @@ class P5SessionIntegralTests(unittest.TestCase):
         mixed = deepcopy(raw)
         mixed['calculations'][1]['interval'] = {'mode': 'actual'}
         mixed_plan = AnalysisPlan.from_dict(mixed)
-        with self.assertRaisesRegex(ValueError, '共用'):
+        with self.assertRaisesRegex(ValueError, 'use the actual gap'):
             direct_integral_interval(mixed_plan)
 
     def test_fixed_non_applicable_intervals_keep_general_path(self):
@@ -527,7 +531,7 @@ class P5SessionIntegralTests(unittest.TestCase):
         for count in (1, 4):
             with self.subTest(policy='strict', payload='extra', processes=count):
                 message = self.failure(self.pure_blf_config(padded, processes=count))
-                self.assertIn('载荷长度不一致', message)
+                self.assertIn('payload length', message)
 
     def test_cross_file_frame_identity_matches_general_path(self):
         """BUG-P5-005：DBC标FD且未写is_fd时，前后文件分别为FD帧与经典帧（及反向），
@@ -565,7 +569,7 @@ class P5SessionIntegralTests(unittest.TestCase):
                     with general:
                         expected = self.failure(raw)
                     self.assertEqual(message, expected)
-                    self.assertIn('同一报文绑定匹配多种实际帧，请补充 is_fd', message)
+                    self.assertIn('One frame binding matches several frame types; add is_fd', message)
 
     def test_dbc_fd_classic_automatic_and_explicit_notices(self):
         """DBC标FD而原帧为经典CAN时，显式/自动绑定均保留两条真实兼容提示。"""
@@ -640,7 +644,7 @@ class P5SessionIntegralTests(unittest.TestCase):
             raw = self.config(paths, processes=count)
             raw['sources'][0]['reader'] = dict(input_check='full')
             with self.subTest(processes=count):
-                self.assertIn('时间回退', self.failure(raw))
+                self.assertIn('goes backwards', self.failure(raw))
 
     def test_session_fixed_cost_rejects_before_owner_construction(self):
         """只提高P5声明估算，公共预算仍供旧路径运行；会话owner不得创建且结果仍为2700J。"""

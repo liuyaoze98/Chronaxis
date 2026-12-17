@@ -43,7 +43,7 @@ class FrameExportTests(unittest.TestCase):
     def export(self,records,*,format='asc',interval=None,offset=0,target='out',cancel=None,reference='relative',date=None,zone=None):
         """调用实际导出。参数: records和格式/范围/偏移/目录/取消覆盖。返回: Path。异常: 原导出错。
         """
-        return export_can_frames(records,FrameExportSpec(format,offset,reference,date,zone),interval or Interval(0,1000),
+        return export_can_frames(records,FrameExportSpec(format,offset,reference,date,zone, split=False, name='frames'),interval or Interval(0,1000),
             self.root/target,self.budget,source='bus',device_label='home',check_cancel=cancel)
 
     def test_asc_precise_ns_all_frames_and_identity(self):
@@ -140,9 +140,9 @@ class FrameExportTests(unittest.TestCase):
             self.assertEqual(list(reader),[])
         finally:
             reader.stop()
-        with self.assertRaisesRegex(ValueError,'日期'):
+        with self.assertRaisesRegex(ValueError,'date'):
             self.export([raw(10,0)],format='blf')
-        with self.assertRaisesRegex(ValueError,'日期'):
+        with self.assertRaisesRegex(ValueError,'date'):
             self.export([],format='blf',offset=1700000000*10**9)
         self.assertFalse((self.root/'out').exists())
         self.assertEqual(self.budget.ram_bytes,0)
@@ -158,7 +158,7 @@ class FrameExportTests(unittest.TestCase):
     def test_late_rollback_and_cancel_never_publish_partial_files(self):
         """先写前缀再遇回退或取消，整个导出不安装。参数: 无。返回: None。异常: 断言失败。
         """
-        with self.assertRaisesRegex(ValueError,'回退'):
+        with self.assertRaisesRegex(ValueError,'backwards'):
             self.export([raw(2,0),raw(1,1)])
         with self.assertRaises(KeyboardInterrupt):
             self.export([raw(1,0)],cancel=Mock(side_effect=KeyboardInterrupt('cancel')))
@@ -203,11 +203,11 @@ class FrameExportTests(unittest.TestCase):
         self.assertEqual((packet['source_time_ns'],packet['output_time_ns']),(time,1700028800*10**9+123))
         self.assertEqual((info['time_basis'],info['date_origin_ns']),('capture_date',1700006400*10**9))
         # capture_date可单独填写；时区只在来源时区已知时用于换算。
-        FrameExportSpec('blf',0,'relative','2023-11-15',None)
+        FrameExportSpec('blf',0,'relative','2023-11-15',None, split=False, name='frames')
         for date,zone,reference in (('2023-02-29',0,'relative'),('2023-11-15',1440,'relative'),
                 ('2023-11-15',0,'epoch'),(None,480,'auto'),(None,None,'other')):
             with self.assertRaises(ValueError):
-                FrameExportSpec('blf' if reference!='auto' else 'asc',0,reference,date,zone)
+                FrameExportSpec('blf' if reference!='auto' else 'asc',0,reference,date,zone, split=False, name='frames')
         with self.assertRaisesRegex(ValueError,'1990'):
             self.export([raw(1,0)],format='blf',target='early',reference='epoch')
         self.assertEqual(self.budget.ram_bytes,0)
@@ -217,7 +217,7 @@ class FrameExportTests(unittest.TestCase):
         """
         from chronaxis.results.export_files import ExportFiles
         base=1700000000*10**9
-        with self.assertRaisesRegex(ValueError,'通道'):
+        with self.assertRaisesRegex(ValueError,'channel'):
             self.export([raw(base,0,channel=None)],format='blf',reference='epoch',interval=Interval(base,base+1))
         original=Path.open; failures=[True]; wrappers=[]
         class HeldFile:

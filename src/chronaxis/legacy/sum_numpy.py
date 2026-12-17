@@ -35,7 +35,7 @@ def sum_numpy(carry: float, values: tuple[float, ...]) -> float:
             prefixes = np.add.accumulate(chain, dtype=np.float64)
         # 全列检查能发现中途溢出，不能只看最终值或允许后续项抵消故障。
         if not np.all(np.isfinite(prefixes)):
-            raise OverflowError("legacy_sum中间累计非有限，整批拒绝")
+            raise OverflowError("A legacy_sum running total is not finite; the whole batch is refused")
         return float(prefixes[-1])
     finally:
         # 异常被外部保留时也不能经本层frame保活未计费数组或选值tuple；

@@ -67,12 +67,12 @@ def require_calculation_plan(compiled, spec, condition):
     # 配置必须真实已编译，不用metadata名称冒充运行。
     if not isinstance(compiled, CompiledExpression) or not isinstance(spec, CalculationDefinition):
         # 不隐式编译任意代码文本。
-        raise TypeError('memory指标需CompiledExpression及CalculationDefinition')
+        raise TypeError('A memory calculation needs a CompiledExpression and a CalculationDefinition')
     # duration只收BOOL；select可读取全部dtype；其他数值统计不将bool/enum当编码。
     allowed = tuple(D) if spec.operation == 'select' else (D.BOOL,) if spec.operation == 'duration' else (D.INT64, D.UINT64, D.FLOAT64)
     if compiled.root.dtype not in allowed:
         # 程序错误不降为未知值。
-        raise ValueError('指标表达式dtype与算子不匹配')
+        raise ValueError('The calculation expression dtype does not match the operation')
     if spec.operation == 'select':
         # 在回读和申请预算前校验输出；块中仍是原值，两个选择核各自在交付行时换算一次。
         calculation_conversion(spec, compiled.root.unit).dtype(compiled.root.dtype)
@@ -81,7 +81,7 @@ def require_calculation_plan(compiled, spec, condition):
         # 只合法三值BOOL，与同名但不同值的绑定区分。
         if not isinstance(condition, CompiledExpression) or condition.root.dtype is not D.BOOL or condition.bindings.identity != compiled.bindings.identity:
             # 不自动重绑定或取第一个候选。
-            raise ValueError('指标条件需BOOL且真实binding identity相同')
+            raise ValueError('The calculation condition must be BOOL with the same binding identity')
     # 合并静态依赖，不改变原旧路径调用/扫描范围。
     names = tuple(dict.fromkeys(compiled.dependencies + (() if condition is None else condition.dependencies)))
     # 多来源同步必须明确，单纯offset没有证明作用。

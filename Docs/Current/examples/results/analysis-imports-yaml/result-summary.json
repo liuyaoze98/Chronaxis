@@ -17,8 +17,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "imported_energy",
       "entity_id": "imported_energy",
@@ -28,9 +28,9 @@
   "result_messages": [],
   "files": [
     {
-      "path": "会话结果.csv",
-      "bytes": 316,
-      "sha256": "261ae974e17c11c87d958486b1f20676469d02bdee2a1430627b36b28320be72",
+      "path": "session_results.csv",
+      "bytes": 288,
+      "sha256": "6a9a9e70294f87a481bf955b7648b401db910f102c74971faaef6fb9bc45737c",
       "rows": 1
     }
   ]

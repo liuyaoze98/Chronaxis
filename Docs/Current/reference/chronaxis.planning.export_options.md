@@ -18,6 +18,8 @@
 |[`CANFramesOutput.__post_init__`](#api-CANFramesOutput-__post_init__)|校验来源、独立规格和重建规则。|
 |[`_typed_scope`](#api-_typed_scope)|核带有明确类型的范围与窗口配对。|
 |[`require_export_options`](#api-require_export_options)|核带有明确类型的选项引用当前来源/信号/窗口，不读DBC。|
+|[`check_frame_names`](#api-check_frame_names)|在计划阶段核对报文导出的文件名（FRAME-CONVERT-01），不等读完文件才失败。|
+|[`source_file_paths`](#api-source_file_paths)|取出一个CAN来源按配置先后展开后的各个文件路径，供分开写出时命名。|
 |[`_scope`](#api-_scope)|核会话或单个显式窗口引用。|
 |[`_grid`](#api-_grid)|解析显式单位的全局网格。|
 |[`_signal_grid_driver`](#api-_signal_grid_driver)|同一信号网格使用一个明确DBC周期；多报文不能擅自选最快周期。|
@@ -33,7 +35,8 @@ from dataclasses import dataclass
 from ..core.types import SignalDType
 from ..results.signal_exports import SignalCSVExportSpec
 from ..results.signal_grid import SignalGridSpec
-from ..results.frame_exports import FrameExportSpec
+from ..results.frame_exports import FrameExportSpec, split_output_names
+from ..results.frame_names import HINT, fill_name, name_template
 from ..results.frame_rebuild import FrameGridSpec
 from ..results.frame_patch import FrameRebuildRule
 from .checks import PlanValidationError, array_at, choice_at, coordinate_at, duration_at, fixed_zone_minutes, model_at, object_at, text_at
@@ -60,7 +63,7 @@ class SignalCSVOutput
 |`window`|str &#124; None|否|None|已有窗口的id，例如 `"context"`。scope为session时省略或填null，不填写窗口名。|
 |`period_driver`|str &#124; None|否|None|仅DBC信号网格，已解析的原始报文别名。|
 
-源码：[`src/chronaxis/planning/export_options.py:21`](../../../src/chronaxis/planning/export_options.py#L21)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:22`](../../../src/chronaxis/planning/export_options.py#L22)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-SignalCSVOutput-__post_init__"></a>
 ### `SignalCSVOutput.__post_init__`
@@ -88,9 +91,9 @@ SignalCSVOutput.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `TypeError`：signal_csv需要SignalCSVExportSpec。
+- `TypeError`：`signal_csv needs a SignalCSVExportSpec`
 
-源码：[`src/chronaxis/planning/export_options.py:29`](../../../src/chronaxis/planning/export_options.py#L29)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:30`](../../../src/chronaxis/planning/export_options.py#L30)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CANFramesOutput"></a>
 ## `CANFramesOutput`
@@ -112,7 +115,7 @@ class CANFramesOutput
 |`resampling`|[FrameGridSpec](chronaxis.results.frame_rebuild.md#api-FrameGridSpec) &#124; None|否|None|可选FrameGridSpec；None保留原始采样，不创建网格帧。|
 |`rules`|tuple[[FrameRebuildRule](chronaxis.results.frame_patch.md#api-FrameRebuildRule), ...]|否|()|FrameRebuildRule元组；每项声明报文身份、连续字段和禁止修改的字段。|
 
-源码：[`src/chronaxis/planning/export_options.py:42`](../../../src/chronaxis/planning/export_options.py#L42)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:43`](../../../src/chronaxis/planning/export_options.py#L43)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-CANFramesOutput-__post_init__"></a>
 ### `CANFramesOutput.__post_init__`
@@ -140,9 +143,9 @@ CANFramesOutput.__post_init__()
 
 本函数直接报告的具体错误：
 
-- `TypeError`：can_frames需要冻结帧规格与可选网格。- `TypeError`：重建规则需要有限FrameRebuildRule tuple。- `ValueError`：未启用重采样不能配置重建规则。- `ValueError`：重建规则重复或没有可执行规则。
+- `TypeError`：`can_frames needs a frozen frame spec and an optional grid` - `TypeError`：`rebuild rules must be a finite tuple of FrameRebuildRule` - `ValueError`：`rebuild rules need resampling to be on` - `ValueError`：`duplicate rebuild rules, or no rule that can run`
 
-源码：[`src/chronaxis/planning/export_options.py:52`](../../../src/chronaxis/planning/export_options.py#L52)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:53`](../../../src/chronaxis/planning/export_options.py#L53)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_typed_scope"></a>
 ## `_typed_scope`
@@ -171,9 +174,9 @@ _typed_scope(scope, window, *, allow_all=False)
 
 本函数直接报告的具体错误：
 
-- `ValueError`：导出范围错误。
+- `ValueError`：`Invalid export range`
 
-源码：[`src/chronaxis/planning/export_options.py:67`](../../../src/chronaxis/planning/export_options.py#L67)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:68`](../../../src/chronaxis/planning/export_options.py#L68)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-require_export_options"></a>
 ## `require_export_options`
@@ -200,9 +203,66 @@ require_export_options(plan)
 
 本函数直接报告的具体错误：
 
-- `ValueError`：导出窗口未在当前计划声明。- `ValueError`：导出信号未在当前计划声明。- `ValueError`：状态/枚举信号不能线性插值。- `ValueError`：报文导出需要本计划CAN来源。- `ValueError`：重建报文通道与来源不同。
+- `ValueError`：`the export window is not defined in this plan` - `ValueError`：`the exported signal is not defined in this plan` - `ValueError`：`state and enum signals cannot be linearly interpolated` - `ValueError`：`frame export needs a CAN source of this plan` - `ValueError`：`the rebuilt frame channel differs from the source`
 
-源码：[`src/chronaxis/planning/export_options.py:76`](../../../src/chronaxis/planning/export_options.py#L76)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:77`](../../../src/chronaxis/planning/export_options.py#L77)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-check_frame_names"></a>
+## `check_frame_names`
+
+在计划阶段核对报文导出的文件名（FRAME-CONVERT-01），不等读完文件才失败。
+
+```python
+check_frame_names(spec: FrameExportSpec, source: 'SourcePlan', scope: str, windows: 'Iterable') -> None
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`spec`|[FrameExportSpec](chronaxis.results.frame_exports.md#api-FrameExportSpec)|是|无|位置或关键字。写出规格，name为用户给的名字。|
+|`source`|SourcePlan|是|无|位置或关键字。被导出的CAN来源。|
+|`scope`|str|是|无|位置或关键字。'session'整会话或'segments'按窗口片段。|
+|`windows`|Iterable|是|无|位置或关键字。计划里的窗口（WindowPlan或窗口名文字），按窗口导出时用来试填{window}。|
+
+### 返回说明
+
+None。
+
+### 异常说明
+
+ValueError为没有名字；名字不合frame_names.name_template的规则（整会话不能用{window}、{n}，合成一个文件不能用{source}，多个源文件分开写出必须有{source}）；填入后过长、含不允许的字符或各源文件的名字重名。做法: 窗口名与片段号要到运行时才确定，这里用计划里最长的窗口名与“9999”试填，核对长度与字符；{range}只属于转换命令，这里不可用。
+
+返回类型：None。
+
+源码：[`src/chronaxis/planning/export_options.py:109`](../../../src/chronaxis/planning/export_options.py#L109)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-source_file_paths"></a>
+## `source_file_paths`
+
+取出一个CAN来源按配置先后展开后的各个文件路径，供分开写出时命名。
+
+```python
+source_file_paths(source: 'SourcePlan') -> 'tuple[Path, ...]'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`source`|SourcePlan|是|无|位置或关键字。source为CAN来源的SourcePlan（配置为CANTextSpec或LegacyCANSpec）。|
+
+### 返回说明
+
+Path元组。
+
+### 异常说明
+
+无；不读取文件。CANTextSpec的inputs是逐文件声明；显式can_blf的LegacyCANSpec用input_paths（只有一个文件时为它的path）。
+
+返回类型：tuple[Path, ...]。
+
+源码：[`src/chronaxis/planning/export_options.py:137`](../../../src/chronaxis/planning/export_options.py#L137)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_scope"></a>
 ## `_scope`
@@ -230,7 +290,7 @@ _scope(raw, path, windows, *, allow_all=False)
 
 配置错。
 
-源码：[`src/chronaxis/planning/export_options.py:106`](../../../src/chronaxis/planning/export_options.py#L106)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:151`](../../../src/chronaxis/planning/export_options.py#L151)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_grid"></a>
 ## `_grid`
@@ -256,7 +316,7 @@ period/origin/max_gap整数ns。
 
 时间错。
 
-源码：[`src/chronaxis/planning/export_options.py:120`](../../../src/chronaxis/planning/export_options.py#L120)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:165`](../../../src/chronaxis/planning/export_options.py#L165)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_signal_grid_driver"></a>
 ## `_signal_grid_driver`
@@ -285,7 +345,7 @@ _signal_grid_driver(definitions, sources, continuous, driver, path)
 
 类型/格式/歧义。
 
-源码：[`src/chronaxis/planning/export_options.py:127`](../../../src/chronaxis/planning/export_options.py#L127)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:172`](../../../src/chronaxis/planning/export_options.py#L172)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_signal_output"></a>
 ## `parse_signal_output`
@@ -313,7 +373,7 @@ SignalCSVOutput或None。
 
 定位配置错。
 
-源码：[`src/chronaxis/planning/export_options.py:150`](../../../src/chronaxis/planning/export_options.py#L150)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:195`](../../../src/chronaxis/planning/export_options.py#L195)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_require_frame_direction"></a>
 ## `_require_frame_direction`
@@ -330,7 +390,7 @@ _require_frame_direction(source)
 |---|---|---|---|---|
 |`source`|SourcePlan|是|无|位置或关键字。选定原帧导出来源，检查原始CSV是否提供报文方向所需声明。|
 
-源码：[`src/chronaxis/planning/export_options.py:185`](../../../src/chronaxis/planning/export_options.py#L185)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:230`](../../../src/chronaxis/planning/export_options.py#L230)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_blf_only"></a>
 ## `_blf_only`
@@ -357,7 +417,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/export_options.py:193`](../../../src/chronaxis/planning/export_options.py#L193)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:238`](../../../src/chronaxis/planning/export_options.py#L238)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_frame_output"></a>
 ## `parse_frame_output`
@@ -384,4 +444,18 @@ CANFramesOutput或None。
 
 定位配置错。
 
-源码：[`src/chronaxis/planning/export_options.py:201`](../../../src/chronaxis/planning/export_options.py#L201)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/export_options.py:246`](../../../src/chronaxis/planning/export_options.py#L246)（行号对应 Chronaxis 0.5.0 源码）。
+
+## 内部匿名回调
+
+
+<a id="lambda-341"></a>
+### 第341行匿名函数
+
+```python
+lambda ranges: any((low <= rule.frame_id <= high for low, high in ranges))
+```
+
+|参数|含义|返回/异常|
+|---|---|---|
+|`ranges`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|

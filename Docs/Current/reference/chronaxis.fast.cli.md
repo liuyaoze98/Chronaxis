@@ -20,6 +20,7 @@ fast单会话及独立批量命令的JSON响应；静态命令不读取报文文
 |[`_plain_row`](#api-_plain_row)|把fast结果行限定为结果表的五个字段，供摘要输出。|
 |[`_job_summaries`](#api-_job_summaries)|按报告顺序列出前limit个任务的状态、结果位置和（如有）结果行。|
 |[`_batch`](#api-_batch)|执行一份独立文件清单。CLI 保留实际报告位置，失败和取消返回非零。|
+|[`_print_batch`](#api-_print_batch)|打印fast batch的结束摘要（CAN-TOOLS-01/D3）。|
 
 <details><summary>导入与重导出来源（展开）</summary>
 
@@ -48,7 +49,7 @@ execute(args)
 |---|---|---|---|---|
 |`args`|argparse.Namespace|是|无|位置或关键字。命令行解析出的 fast 操作、配置路径、输出和总量选项。|
 
-源码：[`src/chronaxis/fast/cli.py:20`](../../../src/chronaxis/fast/cli.py#L20)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:20`](../../../src/chronaxis/fast/cli.py#L20)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_published"></a>
 ## `_published`
@@ -75,7 +76,7 @@ _published(manifest_path: str | Path) -> list[str]
 
 返回类型：list[str]。
 
-源码：[`src/chronaxis/fast/cli.py:64`](../../../src/chronaxis/fast/cli.py#L64)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:69`](../../../src/chronaxis/fast/cli.py#L69)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_plain_row"></a>
 ## `_plain_row`
@@ -102,7 +103,7 @@ _plain_row(row: dict) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/fast/cli.py:81`](../../../src/chronaxis/fast/cli.py#L81)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:86`](../../../src/chronaxis/fast/cli.py#L86)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_job_summaries"></a>
 ## `_job_summaries`
@@ -131,7 +132,7 @@ _job_summaries(data: dict, rows: dict, limit: int=JOB_LIMIT) -> tuple[list[dict]
 
 返回类型：tuple[list[dict], bool]。
 
-源码：[`src/chronaxis/fast/cli.py:86`](../../../src/chronaxis/fast/cli.py#L86)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:91`](../../../src/chronaxis/fast/cli.py#L91)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_batch"></a>
 ## `_batch`
@@ -148,4 +149,32 @@ _batch(args)
 |---|---|---|---|---|
 |`args`|argparse.Namespace|是|无|位置或关键字。命令行解析出的 fast 操作、配置路径、输出和总量选项。|
 
-源码：[`src/chronaxis/fast/cli.py:103`](../../../src/chronaxis/fast/cli.py#L103)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:108`](../../../src/chronaxis/fast/cli.py#L108)（行号对应 Chronaxis 0.5.0 源码）。
+
+<a id="api-_print_batch"></a>
+## `_print_batch`
+
+打印fast batch的结束摘要（CAN-TOOLS-01/D3）。
+
+```python
+_print_batch(response: dict, args: 'argparse.Namespace') -> None
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`response`|dict|是|无|位置或关键字。原来的一行JSON内容；args (argparse.Namespace): 命令行参数，format为text时打印文本。|
+|`args`|argparse.Namespace|是|无|位置或关键字。args (argparse.Namespace): 命令行参数，format为text时打印文本。|
+
+### 返回说明
+
+None。
+
+### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/fast/cli.py:135`](../../../src/chronaxis/fast/cli.py#L135)（行号对应 Chronaxis 0.5.0 源码）。

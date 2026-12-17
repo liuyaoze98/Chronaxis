@@ -1,0 +1,4 @@
+﻿Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note
+1,pressed,1,1,,instant,
+2,pressed,3,3,,instant,
+3,pressed,6,6,,instant,

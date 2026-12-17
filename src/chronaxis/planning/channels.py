@@ -21,13 +21,13 @@ def channel_index(value, path, *, key=False):
     # 映射键不能靠int接受空格、符号、前导零或其他进制；bool也不是通道整数。
     if key:
         if type(value) is not str or re.fullmatch(r'[1-9][0-9]*', value) is None:
-            raise PlanValidationError(path, '配置CAN通道从1开始，DBC通道键须为无前导零的正整数文本',
-                hint='按采集通道编号填写无前导零的正整数文本；第一路写字符串"1"，原始文件中的通道列保持原样')
+            raise PlanValidationError(path, 'CAN channels in the config start at 1; a DBC channel key must be positive integer text without leading zeros',
+                hint='write the logger channel number as positive integer text without leading zeros; the first channel is the string "1", and channel columns in raw files stay as they are')
         try:
             value = int(value)
         except ValueError as error:
-            raise PlanValidationError(path, '通道键超过当前整数能力') from error
+            raise PlanValidationError(path, 'the channel key is too large') from error
     elif type(value) is not int or value < 1:
-        raise PlanValidationError(path, '配置CAN通道须为从1开始的整数',
-            hint='填写从1开始的整数，第一路写1；省略时采用所选来源的唯一通道')
+        raise PlanValidationError(path, 'a CAN channel in the config must be an integer starting from 1',
+            hint='write an integer starting from 1 (the first channel is 1); when left out, the one channel of the chosen source is used')
     return value - 1

@@ -105,7 +105,7 @@ class ConfigurationCSVTests(unittest.TestCase):
 
     def test_exports_require_direction_before_reading(self):
         """公共输出和底层写出都拒绝未知方向，不会默认为Tx。"""
-        self.raw['outputs']={'can_frames':{'format':'asc'}}
+        self.raw['outputs']={'can_frames':{'format':'asc', 'name': 'frames'}}
         with self.assertRaisesRegex(PlanValidationError,'is_rx'):AnalysisPlan.from_dict(self.raw)
         self.raw['sources'][0]['reader']['layout']['fields']['is_rx']={'fixed':True}
         AnalysisPlan.from_dict(self.raw)

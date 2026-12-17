@@ -58,7 +58,7 @@ class FrameRebuildTests(unittest.TestCase):
             self.assertEqual(facts,(('Voltage',10.25,20,10.0,-0.25),))
             frame,_=owner.patch(base,{'Voltage':10.75},())
             self.assertEqual(frame.data[:2],b'\x16\x00')
-            with self.assertRaisesRegex(ValueError,'物理值越界'):
+            with self.assertRaisesRegex(ValueError,'physical value is out of range'):
                 owner.patch(base,{'Voltage':1001},())
         finally:
             owner.close()
@@ -93,7 +93,7 @@ class FrameRebuildTests(unittest.TestCase):
             owner.close()
         owner=self.patcher(self.message(' SG_ V : 0|8@1+ (1,0) [0|1000] "V" Node\n'),('V',))
         try:
-            with self.assertRaisesRegex(ValueError,'位宽'):
+            with self.assertRaisesRegex(ValueError,'bit width'):
                 owner.patch(raw(0,0,data=b'abcdefgh').frame,{'V':256},())
         finally:
             owner.close()
@@ -111,9 +111,9 @@ class FrameRebuildTests(unittest.TestCase):
             self.assertEqual(owner.selected((('Mux',2),)),('T',))
         finally:
             owner.close()
-        with self.assertRaisesRegex(ValueError,'选择器'):
+        with self.assertRaisesRegex(ValueError,'multiplexer selector'):
             self.patcher(msg,('Mux',))
-        with self.assertRaisesRegex(ValueError,'保护'):
+        with self.assertRaisesRegex(ValueError,'protected'):
             FrameRebuildRule(0,291,('V',),False,False,('V',))
         self.assertEqual(self.budget.ram_bytes,0)
 
@@ -264,7 +264,7 @@ class FrameRebuildTests(unittest.TestCase):
         for backend in ('reference','numpy'):
             samples=[self.sample(10,0,10),self.sample(120,1,120)]
             owner=self.rebuild(samples,backend=backend)
-            target=export_can_frames(owner,FrameExportSpec('asc'),Interval(0,131),self.root/backend,self.budget,source='bus',device_label='home')
+            target=export_can_frames(owner,FrameExportSpec('asc', split=False, name='frames'),Interval(0,131),self.root/backend,self.budget,source='bus',device_label='home')
             with ASCRead(ASCSpec(published_file(target,'frames.asc')),self.budget) as reader:
                 frames=list(reader)
             actual={r.time_ns:r.frame.data for r in frames}
@@ -331,10 +331,10 @@ class FrameRebuildTests(unittest.TestCase):
         finally:
             plain.close()
         states='VAL_ 291 V 0 "Normal" 1 "Level 1 Fault" 2 "Level 2 Fault" 3 "Invalid" ;\n'
-        with self.assertRaisesRegex(ValueError,'不能当连续量: V（取值表里有状态名：Normal、Level 1 Fault、Level 2 Fault；'):
+        with self.assertRaisesRegex(ValueError,'cannot be used as a continuous signal: V \\(its value table has state names: Normal, Level 1 Fault, Level 2 Fault; '):
             self.patcher(self.message(' SG_ V : 0|8@1+ (1,0) [0|255] "V" Node\n'+states),('V',))
         # “10%”这类带别的字符的文字是档位名，不算数字说明。
-        with self.assertRaisesRegex(ValueError,'状态名：10%'):
+        with self.assertRaisesRegex(ValueError,'state names: 10%'):
             self.patcher(self.message(' SG_ V : 0|8@1+ (1,0) [0|255] "V" Node\nVAL_ 291 V 1 "10%" 255 "Invalid" ;\n'),('V',))
         self.assertEqual(self.budget.ram_bytes,0)
 
@@ -477,7 +477,7 @@ class FrameRebuildTests(unittest.TestCase):
         samples=[self.sample(10*10**6,0,10,data=bytes((10,))+b'abcdefghijk',is_fd=True,bitrate_switch=True,is_rx=False),
             self.sample(120*10**6,1,120,data=bytes((120,))+b'ABCDEFGHIJK',is_fd=True,bitrate_switch=True,is_rx=False)]
         owner=self.rebuild(samples,grid=FrameGridSpec(10*10**6,0,110*10**6),interval=Interval(0,130*10**6),rules=((rule,message),))
-        path=export_can_frames(owner,FrameExportSpec('blf',capture_date='2023-11-15',timezone_offset_minutes=480),
+        path=export_can_frames(owner,FrameExportSpec('blf',capture_date='2023-11-15',timezone_offset_minutes=480, split=False, name='frames'),
             Interval(0,130*10**6),self.root/'blf',self.budget,source='bus',device_label='home')
         reader=can.BLFReader(published_file(path,'frames.blf'))
         try:
@@ -570,7 +570,7 @@ class FrameRebuildTests(unittest.TestCase):
             return stream
         owner=self.rebuild([self.sample(0,0,0),self.sample(10,1,10)])
         with patch.object(Path,'open',opened):
-            with self.assertRaisesRegex(ResultFormatError,'修改') as caught:
+            with self.assertRaisesRegex(ResultFormatError,'was changed') as caught:
                 owner.prepare()
         self.assertIs(caught.exception.frame_rebuild_cleanup_owner,owner)
         self.assertFalse(streams[0].stream.closed)

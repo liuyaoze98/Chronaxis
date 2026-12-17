@@ -14,7 +14,7 @@ def _run_file(packet, directory, cancel):
     facts = dict(job_id=packet['job_id'],plan_path=packet['path'],input_identity=str(spec['path']))
     try:
         if cancel.is_set():
-            raise InterruptedError('文件启动前收到取消请求')
+            raise InterruptedError('Cancelled before the file started')
         database = None
         if packet['total']:
             # 求和要求同一份解码声明。核对本进程实际加载的 DBC，变动则该成员失败。
@@ -23,7 +23,7 @@ def _run_file(packet, directory, cancel):
             before = _dbc_digest(dbc)
             database = load_dbc_file(dbc, cantools)
             if before != spec['_dbc_digest'] or _dbc_digest(dbc) != before:
-                raise ValueError('求总量期间模板的 DBC 内容发生改变')
+                raise ValueError('The template DBC changed while adding up the totals')
         directory.mkdir(exist_ok=False)
         # 是否回传结果小行由rows单独决定（省略时沿用total）；求总量时调度方同时请求小行。
         value = run_prepared(spec,directory/'output',engine='base_hpc_v1',

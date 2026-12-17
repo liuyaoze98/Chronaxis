@@ -67,7 +67,7 @@ class BLFSerialProjectionTests(unittest.TestCase):
                 with self.assertRaises(Exception) as caught:AnalysisRunner().run(plan,root/"run")
                 chain=[];error=caught.exception
                 while error is not None:chain.append(str(error));error=error.__cause__
-                self.assertTrue(any("时间" in text and ("回退" in text or "递减" in text) for text in chain),chain)
+                self.assertTrue(any("Time" in text and "backwards" in text for text in chain),chain)
 
 
 class BLFPostDecodeChecks(unittest.TestCase):

@@ -45,13 +45,13 @@
 - 默认`relative`即可处理同一次记录的多个分卷，一般不需要写`offset`或`start`：
   - BLF：读取时沿用文件头的日期时刻，多个分卷按文件头自动接上。不要给BLF分卷加`offset`，否则时间会被再平移一次，跨文件的事件会被拆成每个文件一段。
   - ASC：各分卷从自己的`date`行重新计时时，程序在运行开始按“本卷日期−首卷日期”自动补逐文件偏移；行时间接着测量开始计时时不补。不要手写`offset`，写了任何逐文件`offset`或`start`就完全按所写的执行，不再自动补。
-- 默认`file_merge: auto`：BLF分卷交界交叠不超过1秒（文件头只到整秒时常见）自动按时间归并；时间可比较的ASC分卷按时间归并。运行清单的`file_merge_notes`写出实际选择，向用户报告结果时一并说明。交叠超过1秒会报错，先请用户核对文件顺序和是否属于同一次记录，确认后才写`file_merge: time_order`。不要用`start`或`offset`去补交界的差，它们会移动整份文件所有报文的时间。
+- 默认`file_merge: merge_by_time`：所有报文按记录时间排，文件时间不改。分卷的日期只记到整秒时，交界处会交叠零点几秒，这段里两卷的报文交替出现；用户要首尾接上时，经同意写`file_merge: move_to_follow`（后一个文件整体挪到前一个后面，第一帧在前一个文件最后一帧之后1微秒）。`strict_validation`按先后读，时间回退就报错。不写时：单个文件、有ASC没有日期或BLF与ASC混用时按先后读并写说明；多来源、批量任务内、`reader.decode_scope: all`时报错，提示写`strict_validation`或`move_to_follow`。旧取值`concatenate`、`time_order`、`auto`会报错。运行清单的`file_merge_notes`写出说明、每个文件挪了多少和英文警告（相邻文件交叠超过1秒、文件开头时刻有小数秒、往前挪或往后挪超过1秒、文件没有日期），向用户报告结果时一并说明；有警告时请用户核对文件顺序和是否属于同一次记录。不要用`start`或`offset`去补交界的差，它们会移动整份文件所有报文的时间。
 - `time_type: absolute`时，ASC日期行和BLF文件头都是不带时区的当地时间，必须写`time.timezone`（如`'+08:00'`）。结果表中的时刻是自1970年起的UTC秒数，按用户要求换算回当地时间再报告。
 - 文件没有日期、或用户确认日期写错时（例如记录仪把下午写成上午），才在文件项写`start`。原帧导出自动写回原记录的日期和时间；来源带日期时不要填`capture_date`。
 
 **读结果。**
 
-- 先读终端返回的那一行JSON：`files`是本次全部文件的绝对路径，`preview`按表给出前20行（事件起止`start_s`/`end_s`、计算的`value`/`unit`/`status`/`reason`，计算行用`parent_id`对应事件的`event_id`）；`fast run`给`results`，`fast batch`给每个文件的`jobs[].results`和`--total`时的`totals`。只有`more`为true时才需要打开`files`中的结果表；不要再列目录查找文件。
+- 运行`run`、`fast run`、`fast batch`、`batch run`时加`--format json`（不加时打印给人看的文字），先读终端返回的那一行JSON：`files`是本次全部文件的绝对路径，`preview`按表给出前20行（事件起止`start_s`/`end_s`、计算的`value`/`unit`/`status`/`reason`，计算行用`parent_id`对应事件的`event_id`）；`fast run`给`results`，`fast batch`给每个文件的`jobs[].results`和`--total`时的`totals`。只有`more`为true时才需要打开`files`中的结果表；不要再列目录查找文件。
 - 引用规则的计算每个事件一行；要总量时把各行相加，并说明总量是相加得到的。
 - 先看每项的“状态”和“说明”列。空值表示没有可计算的数据，不等于0；没有事件也不等于能量为0。
 
@@ -101,7 +101,7 @@ execution:                     # 本次分析的执行方式
   process_count: 4             # 文件工作进程上限4；是否启动及数量由输入和归并方式决定
 ```
 
-普通分析的工作进程读取和解码；满足[执行语义](semantics.md)中的连续积分条件时，`concatenate`下还会求表达式和计算文件内面积，`time_order`下还会把同一时刻的报文整理成组，由主进程处理跨文件状态并按原序累计。其他分析继续由主进程延续事件及计算。高性能积分器的工作进程还计算同帧贡献。单个ASC按默认接续方式在当前进程读取，普通`explain`的`read_process_limit`为0；上限为1时，纯BLF的`time_order`在当前进程内存归并，含ASC的`time_order`仍使用一个文件子进程。计划上限不等于已测PID数量。它不是所有机器上的最优值，增加进程会增加资源使用，应结合实际输入调整。
+普通分析的工作进程读取和解码；满足[执行语义](semantics.md)中的连续积分条件时，按先后读（`strict_validation`、`move_to_follow`，或不写时按先后读）时还会求表达式和计算文件内面积，按时间排（`merge_by_time`）时还会把同一时刻的报文整理成组，由主进程处理跨文件状态并按原序累计。其他分析继续由主进程延续事件及计算。高性能积分器的工作进程还计算同帧贡献。单个ASC按默认接续方式在当前进程读取，普通`explain`的`read_process_limit`为0；上限为1时，纯BLF按时间排在当前进程内存归并，含ASC的按时间排仍使用一个文件子进程。计划上限不等于已测PID数量。它不是所有机器上的最优值，增加进程会增加资源使用，应结合实际输入调整。
 
 独立试验使用批量配置根级 `process_count: 4`，子计划保留 `execution.process_count: 1`，避免再建立文件进程池。CSV、内存、多来源或`decode_scope: all`的单个计划目前将进程上限设为1，在当前进程读取；独立试验可在外层批量并行，不能为了并行拆开连续会话。Python运行须放在 `if __name__ == "__main__":` 内，附带的 `run_analysis.py` 已这样处理。
 
@@ -129,7 +129,7 @@ python run_analysis.py ../Current/examples/conditional-energy.yaml result-energy
 
 这个例子连续读取两卷ASC，用DBC解码状态、电流和电压，要求`state == 0x2 and current >= 10`连续严格超过60秒，再对整个合格事件积分。恰好60秒的第一段被排除；第二段跨越分卷，实际区间为[61,122)秒，结果4000×61/3600000＝0.06777777777777777kWh。默认从条件开始时刻积分，包括最初60秒；`confirmed_ns=121000000001`表示严格超过60秒的确认时刻，不是积分起点。完整配置位于任务`CONDITION_ENERGY`；预设`CHARGE`采用不同电流比较时，不能替代这个任务。
 
-- 结果文件：结果目录可以重复使用；本次结果文件统一增加时间后缀。默认readable_csv在`事件结果_<本次时间>.csv`同一行给出精确秒起止和energy_kwh（kWh），先检查每项指标的状态和说明。[查看教学示例的实际结果表](../Current/examples/results/conditional-energy-yaml/事件结果.csv)。
+- 结果文件：结果目录可以重复使用；本次结果文件统一增加时间后缀。默认readable_csv在事件结果表`event_results_<本次时间>.csv`同一行给出精确秒起止（`Start (s)`、`End (s)`）和`energy_kwh (kWh)`，先检查每项指标的状态列`energy_kwh status`和说明列`energy_kwh note`。[查看教学示例的实际结果表](../Current/examples/results/conditional-energy-yaml/event_results.csv)。
 - 找到本次文件：CLI返回的`files`直接列出本次全部文件的绝对路径；API从返回清单的manifest_path读取，再从outputs找到本次实际文件。
 - 交换格式：原程序交换格式须显式设置outputs.tables为csv或jsonl，才按parent_id关联原表。
 - 没有事件时：CLI与清单中的`analysis_outcome`区分无观测、未知、条件未成立、时长不足和已有事件。没有事件不等于能量为0。
@@ -147,16 +147,16 @@ python run_analysis.py ../Current/examples/conditional-energy.yaml result-energy
 
 ## 安装Chronaxis及默认运行依赖
 
-普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.4.0：
+普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.5.0：
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.4.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.5.0"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-已有同版 wheel 时，把安装命令中的 `"chronaxis==0.4.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
+已有同版 wheel 时，把安装命令中的 `"chronaxis==0.5.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
 
-在后续命令中用同一个 `.venv\Scripts\python.exe`；无需激活环境。Python支持3.12和3.13。默认CAN依赖为 `python-can==4.6.1`、`cantools>=39.4.3,<46`、`natsort==8.4.0`，以所安装wheel的元数据为准。NumPy在Python3.12要求 `>=1.26.3,<2.6`，在Python3.13要求 `>=2.1,<2.6`；jsonschema要求 `>=4.25.1,<4.27`。源码 `requirements/` 保存四个Windows精确环境快照；允许范围不代表所有中间版本及交叉组合都经过测试。按用户指定的发布版本或wheel安装，离线安装须事先备齐依赖；不要为解决安装错误更改信号、阈值或DBC。
+在后续命令中用同一个 `.venv\Scripts\python.exe`；无需激活环境。Python支持3.12至3.15（3.14、3.15只在Windows上测试）；0.4.0及更早的版本只接受3.12和3.13，在3.14、3.15上安装它们时pip报 `No matching distribution found`。默认CAN依赖为 `python-can==4.6.1`、`cantools>=39.4.3,<46`、`natsort==8.4.0`，以所安装wheel的元数据为准。NumPy在Python3.12要求 `>=1.26.3,<2.6`，在Python3.13要求 `>=2.1,<2.6`，在Python3.14要求 `>=2.3.2,<2.6`，在Python3.15要求 `>=2.5.2,<2.6`；jsonschema要求 `>=4.25.1,<4.27`。源码 `requirements/` 保存四个Windows精确环境快照；允许范围不代表所有中间版本及交叉组合都经过测试。按用户指定的发布版本或wheel安装，离线安装须事先备齐依赖；不要为解决安装错误更改信号、阈值或DBC。
 
 `dependency_missing` 表示运行环境缺少 CAN 依赖，不是信号绑定内容错误；在同一环境中按原安装方式重新安装（PyPI、本地 wheel 或源码）即可修复。即使全部信号元数据已经手填、静态校验通过，实际运行仍需要相应读取/解码依赖。

@@ -26,11 +26,11 @@ def _scalar(value, label, *, limit=MAX_FIXED_TEXT):
     """
     # 不允许任意对象/浮点/None进入配置，也不把bool按int处理。
     if type(value) not in (str, int, bool):
-        raise TypeError(label + '需要str/int/bool')
+        raise TypeError(label + ' must be str, int or bool')
     if type(value) is str and len(value) > limit:
-        raise ValueError(label + '文本过长')
+        raise ValueError(label + ' text is too long')
     if type(value) is int and not -(2**63) <= value <= 2**64-1:
-        raise ValueError(label + '整数超出64位范围')
+        raise ValueError(label + ' integer is out of the 64-bit range')
     return value
 
 
@@ -39,9 +39,9 @@ def _fields(value, allowed, required, label):
     """
     # JSON形状必须明确；未知拼写不能静默变成另一种来源配置。
     if type(value) is not dict or any(type(key) is not str for key in value):
-        raise TypeError(label + '需要字符串键dict')
+        raise TypeError(label + ' must be a dict with string keys')
     if set(value) - set(allowed) or set(required) - set(value):
-        raise ValueError(label + '包含未知键或缺少必需键')
+        raise ValueError(label + ' has unknown keys or is missing required keys')
     return value
 
 
@@ -53,15 +53,15 @@ def _physical_value(name, value):
     # 布尔和帧种类先核实实际含义；数值文字由原始CSV读取器按声明进制转换。
     if name in BOOL_FIELDS:
         if type(value) is not bool:
-            raise ValueError('CSV标志需要显式bool映射: ' + name)
+            raise ValueError('A CSV flag needs an explicit true/false mapping: ' + name)
     elif name == 'frame_kind':
         if type(value) is not str or value not in ('data', 'remote', 'error'):
-            raise ValueError('CSV帧种类需要data/remote/error映射')
+            raise ValueError('The CSV frame kind must map to data, remote or error')
     elif name == 'data':
         if type(value) is not str:
-            raise ValueError('CSV载荷需要明确的十六进制文本')
+            raise ValueError('The CSV payload must be hex text')
     elif type(value) not in (str, int):
-        raise ValueError('CSV字段需要文本或整数: ' + name)
+        raise ValueError('A CSV field must be text or an integer: ' + name)
 
 
 def _common_value(name, value):
@@ -94,29 +94,29 @@ class ColumnMapping:
         """
         # None只代表未指定；不能用真假判断而误拒固定的False、0或空载荷。
         if (self.column is None) == (self.fixed is None):
-            raise ValueError('列映射必须且只能指定column或fixed')
+            raise ValueError('A column mapping needs exactly one of column and fixed')
         if self.column is not None:
             if type(self.column) is int:
                 if not 1 <= self.column <= MAX_COLUMNS:
-                    raise ValueError('列号从1开始且不超过4096')
+                    raise ValueError('Column numbers start at 1 and go up to 4096')
             elif type(self.column) is not str or not self.column or len(self.column) > 256:
-                raise ValueError('列名需非空且不超过256字符')
+                raise ValueError('A column name must be non-empty and at most 256 characters')
         else:
             _scalar(self.fixed, 'fixed')
         # 查表行为提前冻结；被调用方随后改写的字典不能影响同一分析计划。
         if type(self.strip) is not bool:
-            raise TypeError('strip需要bool')
+            raise TypeError('strip must be bool')
         if self.value_map is not None:
             if not isinstance(self.value_map, Mapping) or not 1 <= len(self.value_map) <= 256:
-                raise ValueError('value_map需要1到256项映射')
+                raise ValueError('value_map needs 1 to 256 entries')
             values = {}
             for key, value in self.value_map.items():
                 if type(key) is not str or len(key) > 256:
-                    raise ValueError('value_map键需不超过256字符的文本')
+                    raise ValueError('value_map keys must be text of at most 256 characters')
                 # strip发生在查表前；拒绝永远匹配不到的边缘空白键。
                 if self.strip and key != key.strip():
-                    raise ValueError('strip模式的映射键不能有边缘空白')
-                values[key] = _scalar(value, 'value_map值', limit=256)
+                    raise ValueError('With strip, mapping keys cannot start or end with spaces')
+                values[key] = _scalar(value, 'value_map value', limit=256)
             object.__setattr__(self, 'value_map', MappingProxyType(values))
 
     @classmethod
@@ -154,26 +154,26 @@ class CANCSVLayout:
         """
         # 明确格式与编码/分隔方式，禁止依文件名猜测或遇错换编码。
         if self.layout_version != 'raw-can-csv-layout-v1':
-            raise ValueError('不支持的原始报文CSV布局版本')
+            raise ValueError('Unsupported raw frame CSV layout version')
         if type(self.encoding) is not str or not self.encoding:
-            raise TypeError('CSV编码必须明确')
+            raise TypeError('The CSV encoding must be given')
         codecs.lookup(self.encoding)
         if (type(self.delimiter) is not str or len(self.delimiter) != 1
                 or self.delimiter in ('\r', '\n', '\x00', '"')):
-            raise ValueError('CSV分隔符需一个非换行/引号/NUL字符')
+            raise ValueError('The CSV delimiter must be one character that is not a line break, quote or NUL')
         if type(self.has_header) is not bool or type(self.skip_rows) is not int or not 0 <= self.skip_rows <= 100000:
-            raise ValueError('CSV需要bool表头开关和0到100000的跳过记录数')
+            raise ValueError('The CSV needs a true/false header switch and a skip count from 0 to 100000')
         # 长度可由载荷取得；显式长度和DLC仍分别检查，不能互相替代。
         if not isinstance(self.fields, Mapping):
-            raise TypeError('CSV fields需要映射')
+            raise TypeError('CSV fields must be a mapping')
         if (any(type(key) is not str for key in self.fields) or set(self.fields) - ALL_FIELDS
                 or REQUIRED_FIELDS - set(self.fields)):
-            raise ValueError('CSV物理字段缺失或未知')
+            raise ValueError('A CSV field is missing or unknown')
         copied = dict(self.fields)
         if any(type(value) is not ColumnMapping for value in copied.values()):
-            raise TypeError('CSV fields值需要ColumnMapping')
+            raise TypeError('CSV fields values must be ColumnMapping')
         if not self.has_header and any(type(value.column) is str for value in copied.values()):
-            raise ValueError('无表头CSV不能按列名取值')
+            raise ValueError('A CSV without a header cannot use column names')
         # 普通数据帧和未置位的FD选项使用默认值；收发方向不补造。
         for name in ('bitrate_switch', 'error_state_indicator'):
             copied.setdefault(name, ColumnMapping(fixed=False))
@@ -187,7 +187,7 @@ class CANCSVLayout:
                 value = mapping.fixed
                 if mapping.value_map is not None:
                     if type(value) is not str or value not in mapping.value_map:
-                        raise ValueError('CSV固定值未在value_map声明: ' + name)
+                        raise ValueError('A fixed CSV value is not in value_map: ' + name)
                     value = mapping.value_map[value]
                 else:
                     value = _common_value(name, value)
@@ -201,7 +201,7 @@ class CANCSVLayout:
         # 使用同一静态校验创建实例，解释/运行不会各用一套宽松规则。
         _fields(value, ('fields', 'encoding', 'delimiter', 'has_header', 'skip_rows', 'layout_version'), ('fields',), 'raw_csv_layout')
         if type(value['fields']) is not dict:
-            raise TypeError('raw_csv_layout.fields需要dict')
+            raise TypeError('raw_csv_layout.fields must be a dict')
         options = {key:item for key,item in value.items() if key != 'fields'}
         return cls({key:ColumnMapping.from_dict(item) for key,item in value['fields'].items()}, **options)
 
@@ -220,27 +220,27 @@ class CANCSVLayout:
         # 表头每次来源绑定只检查一次，有界列数防止构造无限名称索引。
         if self.has_header:
             if type(header) not in (tuple, list) or not 1 <= len(header) <= MAX_COLUMNS:
-                raise ValueError('CSV表头需要1到4096列')
+                raise ValueError('The CSV header needs 1 to 4096 columns')
             if any(type(item) is not str or len(item) > 256 for item in header):
-                raise ValueError('CSV表头需要有限文本')
+                raise ValueError('The CSV header must be finite text')
             # 允许未使用的空表头（仓库制表样例尾列）；非空重复名不能有歧义。
             names = [item for item in header if item]
             if len(names) != len(set(names)):
-                raise ValueError('CSV表头存在重复列名')
+                raise ValueError('The CSV header has a duplicate column name')
             header = tuple(header)
         elif header is not None:
-            raise ValueError('无表头配置不能另传表头')
+            raise ValueError('A setting without a header cannot be given a header')
         # 名称按原样匹配；整数只在这里从1基转成0基，后续逐行不再搜索表头。
         bound = []
         for name, mapping in self.fields.items():
             if type(mapping.column) is str:
                 if mapping.column not in header:
-                    raise ValueError('CSV缺少映射列: ' + mapping.column)
+                    raise ValueError('The CSV is missing a mapped column: ' + mapping.column)
                 position = header.index(mapping.column)
             elif type(mapping.column) is int:
                 position = mapping.column - 1
                 if header is not None and position >= len(header):
-                    raise ValueError('CSV映射列号超出表头')
+                    raise ValueError('A mapped CSV column number is outside the header')
             else:
                 position = None
             bound.append((name, mapping, position))
@@ -258,23 +258,23 @@ class BoundCANCSVLayout:
         """
         # 公开构造也要守住字段唯一性和列范围；这只是结构检查，不冒充实际表头证据。
         if type(self.bindings) is not tuple or not len(REQUIRED_FIELDS) <= len(self.bindings) <= len(ALL_FIELDS):
-            raise ValueError('CSV绑定数量错误')
+            raise ValueError('Wrong number of CSV bindings')
         names = set()
         for entry in self.bindings:
             if type(entry) is not tuple or len(entry) != 3:
-                raise ValueError('CSV绑定需要字段/映射/位置三元组')
+                raise ValueError('A CSV binding must be a (field, mapping, position) triple')
             name, mapping, position = entry
             if type(name) is not str or name not in ALL_FIELDS or name in names or type(mapping) is not ColumnMapping:
-                raise ValueError('CSV绑定字段或映射错误')
+                raise ValueError('Wrong CSV binding field or mapping')
             if (mapping.column is None) != (position is None):
-                raise ValueError('CSV固定值与列位置矛盾')
+                raise ValueError('A fixed CSV value conflicts with a column position')
             if position is not None and (type(position) is not int or not 0 <= position < MAX_COLUMNS):
-                raise ValueError('CSV绑定列位置错误')
+                raise ValueError('Wrong CSV binding column position')
             if type(mapping.column) is int and position != mapping.column - 1:
-                raise ValueError('CSV绑定列号与位置矛盾')
+                raise ValueError('The CSV binding column number conflicts with its position')
             names.add(name)
         if REQUIRED_FIELDS - names:
-            raise ValueError('CSV绑定缺少物理字段')
+            raise ValueError('A CSV binding is missing a field')
 
     def map_row(self, row, *, names=None):
         """提取并明确映射一条表记录。参数: row为list/tuple单元格；names为内部按需字段集合，省略时提取声明全部列。
@@ -284,7 +284,7 @@ class BoundCANCSVLayout:
         """
         # 只触碰有消费者的列，未选择的列不做内容类型检查或数值转换。
         if type(row) not in (tuple, list) or len(row) > MAX_COLUMNS:
-            raise ValueError('CSV记录需要不超过4096列')
+            raise ValueError('A CSV record can have at most 4096 columns')
         result = {}
         for name, mapping, position in self.bindings:
             if names is not None and name not in names:
@@ -293,14 +293,14 @@ class BoundCANCSVLayout:
                 value = mapping.fixed
             else:
                 if position >= len(row) or type(row[position]) is not str:
-                    raise ValueError('CSV缺少所需文本列: ' + name)
+                    raise ValueError('The CSV is missing a needed text column: ' + name)
                 value = row[position].strip() if mapping.strip else row[position]
                 if len(value) > MAX_FIXED_TEXT:
-                    raise ValueError('CSV所需单元格过长: ' + name)
+                    raise ValueError('A needed CSV cell is too long: ' + name)
             # 声明了值表就必须匹配，不能在未知中文状态上回退成某个默认身份。
             if mapping.value_map is not None:
                 if type(value) is not str or value not in mapping.value_map:
-                    raise ValueError('CSV值未在value_map声明: ' + name)
+                    raise ValueError('A CSV value is not in value_map: ' + name)
                 value = mapping.value_map[value]
             else:
                 value = _common_value(name, value)

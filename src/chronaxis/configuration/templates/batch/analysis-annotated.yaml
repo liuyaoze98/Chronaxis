@@ -1,20 +1,20 @@
 %YAML 1.2
 ---
-config_version: 4               # 配置格式版本，不是业务参数
-dataset:                        # 只保留本次任务名称；省略domain表示读取完整输入
-  name: batch_energy_example    # 为此分析对象取名称，供表达式、规则或结果引用
-sources:                        # 输入报文路径与对应DBC；格式按扩展名识别
-  - path: data/power.asc        # 相对本配置所在目录的输入路径
-    dbc_by_channel:             # 把日志通道对应到实际DBC；不能靠名称猜测
+config_version: 4               # Config format version, not a business setting
+dataset:                        # Only the job name here; leaving out domain reads the whole input
+  name: batch_energy_example    # Name of this item, used by expressions, rules or results
+sources:                        # Input frame files and their DBC; the format comes from the extension
+  - path: data/power.asc        # Input path, relative to this config file's folder
+    dbc_by_channel:             # Maps log channels to their DBC files; nothing is guessed from names
       '1': data/teaching.dbc
-signals:                        # 只声明本次分析使用的信号
-  - name: power                 # 为此分析对象取名称，供表达式、规则或结果引用
-    field:                      # 按报文ID和DBC信号名定位
-      frame_id: '0x200'         # 0x为十六进制；无前缀为十进制
-      signal: Power             # DBC里的原信号名
-calculations:                   # 需要输出的计算结果
-  - name: energy                # 为此分析对象取名称，供表达式、规则或结果引用
-    operation: integral         # 选择统计或积分方法
-    expr: power                 # 使用分析信号名或白名单表达式
-execution:                      # 设置本次分析的并行处理方式
-  process_count: 1              # 批量外层负责并行；子任务保持1，避免嵌套进程池
+signals:                        # Only the signals this analysis uses
+  - name: power                 # Name of this item, used by expressions, rules or results
+    field:                      # Located by frame ID and DBC signal name
+      frame_id: '0x200'         # 0x means hex; no prefix means decimal
+      signal: Power             # Signal name in the DBC
+calculations:                   # Calculation results to output
+  - name: energy                # Name of this item, used by expressions, rules or results
+    operation: integral         # Statistic or integral method
+    expr: power                 # A signal name or an allowed expression
+execution:                      # How this analysis runs in parallel
+  process_count: 1              # The batch runs jobs in parallel; keep 1 here to avoid nested process pools

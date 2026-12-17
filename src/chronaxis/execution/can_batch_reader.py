@@ -25,9 +25,9 @@ def _float_seconds_ns(value):
     边界: 整数比精确保留float已有位值；负零、负半值和次正规数均不先乘float。
     """
     if type(value) is not float:
-        raise TypeError('原CAN时间需要float')
+        raise TypeError('The CAN time must be a float')
     if not isfinite(value):
-        raise ValueError('原CAN时间必须有限')
+        raise ValueError('The CAN time must be finite')
     numerator, denominator = value.as_integer_ratio()
     quotient, remainder = divmod(abs(numerator) * 1000000000, denominator)
     if remainder * 2 > denominator or remainder * 2 == denominator and quotient & 1:
@@ -35,7 +35,7 @@ def _float_seconds_ns(value):
     # 上面的原生float整数比与divmod只产生Python int，无需重复Integral类型分流。
     ns = -quotient if numerator < 0 else quotient
     if not INT64_MIN <= ns <= INT64_MAX:
-        raise TimeOverflowError('time_ns超出int64纳秒范围')
+        raise TimeOverflowError('time_ns is out of the int64 nanosecond range')
     return ns, remainder != 0
 
 
@@ -53,9 +53,9 @@ def _dense_time_tail(owner, timestamps, offset, mapped_times):
             ns, quantized = _float_seconds_ns(timestamp)
             mapped = ns + offset
             if not INT64_MIN <= mapped <= INT64_MAX:
-                raise TimeOverflowError('shifted_time_ns超出int64纳秒范围')
+                raise TimeOverflowError('shifted_time_ns is out of the int64 nanosecond range')
             if mapped < owner._last_ns:
-                raise SourceReadError('CAN原yield时间回退，禁止重排')
+                raise SourceReadError('CAN record time goes backwards; records are not reordered')
             owner._last_ns, owner._row_count = mapped, owner._row_count + 1
             mapped_times.append((mapped, quantized))
         return tuple(mapped_times)
@@ -107,9 +107,9 @@ def _sparse_batch_times(owner, batch):
         offset = require_int64_ns(owner._spec.offset_ns, 'offset_ns') - _zone_ns(owner._spec)
         mapped = ns + offset
         if not INT64_MIN <= mapped <= INT64_MAX:
-            raise TimeOverflowError('shifted_time_ns超出int64纳秒范围')
+            raise TimeOverflowError('shifted_time_ns is out of the int64 nanosecond range')
         if owner._last_ns is not None and mapped < owner._last_ns:
-            raise SourceReadError('CAN原yield时间回退，禁止重排')
+            raise SourceReadError('CAN record time goes backwards; records are not reordered')
         if owner._first_ns is None:
             owner._first_ns = mapped
         owner._last_ns, owner._row_count = mapped, owner._row_count + 1
@@ -183,7 +183,7 @@ class CANBatchObservationRead(CANObservationRead):
                 batch = next(self._process)
             except StopIteration:
                 if not self._process.finished:
-                    raise SourceReadError('CAN批进程未完成真实EOF及关闭')
+                    raise SourceReadError('The CAN batch process did not reach the real end of file and close')
                 self._input_ended = True
                 if self._raw_store is not None:
                     self._raw_store.seal()
@@ -193,9 +193,9 @@ class CANBatchObservationRead(CANObservationRead):
                 return False
             self._incoming = batch
             if batch.start_sequence != self._row_count:
-                raise SourceReadError('CAN批次原序跨度不连续')
+                raise SourceReadError('The CAN batch record numbers are not continuous')
             if batch.time_scope != self._owner.time_scope:
-                raise SourceReadError('CAN批次时间范围与实际来源不同')
+                raise SourceReadError('The CAN batch time range differs from the source')
             self._retained_record_count += len(batch.records)
             self._full_check_count += batch.full_check_count or 0
             if batch.time_scope != 'source':
@@ -208,7 +208,7 @@ class CANBatchObservationRead(CANObservationRead):
                     ns, quantized = _float_seconds_ns(record.frame.timestamp)
                     mapped = checked_add_ns(ns, self._spec.offset_ns - _zone_ns(self._spec))
                     if self._last_ns is not None and mapped < self._last_ns:
-                        raise SourceReadError('CAN所需记录时间回退，禁止重排')
+                        raise SourceReadError('A needed CAN record time goes backwards; records are not reordered')
                     if self._first_ns is None:
                         self._first_ns = mapped
                     self._last_ns = mapped
@@ -231,9 +231,9 @@ class CANBatchObservationRead(CANObservationRead):
                     offset = require_int64_ns(self._spec.offset_ns, 'offset_ns') - _zone_ns(self._spec)
                 mapped = ns + offset
                 if not INT64_MIN <= mapped <= INT64_MAX:
-                    raise TimeOverflowError('shifted_time_ns超出int64纳秒范围')
+                    raise TimeOverflowError('shifted_time_ns is out of the int64 nanosecond range')
                 if self._last_ns is not None and mapped < self._last_ns:
-                    raise SourceReadError('CAN原yield时间回退，禁止重排')
+                    raise SourceReadError('CAN record time goes backwards; records are not reordered')
                 if self._first_ns is None:
                     self._first_ns = mapped
                 self._last_ns, self._row_count = mapped, self._row_count + 1

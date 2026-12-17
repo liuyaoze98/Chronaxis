@@ -39,13 +39,13 @@ def require_memory_rule(compiled, rule):
     # 无类型计划/规则不进入执行链。
     if not isinstance(compiled, CompiledExpression) or not isinstance(rule, TemporalRule):
         # 不能根据类名猜测协议。
-        raise TypeError('memory时序需CompiledExpression及TemporalRule')
+        raise TypeError('Memory timing needs a CompiledExpression and a TemporalRule')
     if not isinstance(compiled.bindings, SignalBindings):
-        raise TypeError('memory时序需要真实内存SignalBindings，不能使用解码历史绑定')
+        raise TypeError('Memory timing needs real in-memory SignalBindings, not decoded history bindings')
     # 时序条件必须为三值布尔，数值没有隐式truthiness。
     if compiled.root.dtype is not D.BOOL or rule.session_id != compiled.bindings.session.session_id:
         # 不跨session借用绑定或把数值当条件。
-        raise ValueError('时序条件需BOOL且规则与绑定session一致')
+        raise ValueError('The timing condition must be BOOL, with the rule and bindings in the same session')
 
 
 def _evidence(compiled, histories, times):

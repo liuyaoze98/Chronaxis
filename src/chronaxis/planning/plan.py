@@ -147,8 +147,8 @@ class AnalysisPlan:
         """
         # 先检查顶层必填项和允许项；附加信息只能放在metadata中。
         if type(config) is dict and 'imports' in config:
-            raise PlanValidationError('$.imports','from_dict不读取公共定义文件','unresolved_imports',
-                                      hint='使用load_analysis_plan加载配置文件，或传入config resolve展开后的字典')
+            raise PlanValidationError('$.imports','from_dict does not read shared definition files','unresolved_imports',
+                                      hint='load the config file with load_analysis_plan, or pass the dictionary from config resolve')
         collection = current_collection()
         if type(config) is not dict or any(key not in config for key in ('config_version','dataset','sources','signals')):
             collection.finish()
@@ -175,7 +175,7 @@ class AnalysisPlan:
         # 只接受Path或文本路径；这里不读取目标或解析符号链接。
         if base_dir is not None and not isinstance(base_dir, (Path, str)):
             # 拒绝其他对象，避免配置触发自定义路径转换代码。
-            raise PlanValidationError('$', 'base_dir必须为Path或文本')
+            raise PlanValidationError('$', 'base_dir must be a Path or text')
         # 省略base_dir时使用当前工作目录，否则将基准转为绝对路径。
         base = Path.cwd() if base_dir is None else Path(base_dir).absolute()
         # 解析来源配置，保存定位和格式声明；此时仍不打开CSV。
@@ -399,7 +399,7 @@ def load_analysis_plan(path: Path | str, *, extensions=None) -> AnalysisPlan:
     # 与from_dict一致，只接受Path或文本配置路径。
     if not isinstance(path, (Path, str)):
         # 类型错误直接定位到配置路径参数。
-        raise PlanValidationError('$', '配置路径必须为Path或文本')
+        raise PlanValidationError('$', 'the config path must be a Path or text')
     # 转为绝对路径，用于打开指定配置及关联错误位置。
     target = Path(path).absolute()
     # 将文件读取、编码、语法和配置检查错误统一关联到该文件。

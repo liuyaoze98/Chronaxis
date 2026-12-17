@@ -44,7 +44,7 @@ def _wire_metadata_bytes(value):
         return getsizeof(value) + sum(32 + _wire_metadata_bytes(item) for item in value)
     if value is None or type(value) in (str, int, bool, float):
         return getsizeof(value) + 64
-    raise TypeError('旧CAN元数据只接受已校验JSON树')
+    raise TypeError('Legacy CAN metadata only accepts a checked JSON tree')
 
 
 def _freeze(value):
@@ -76,7 +76,7 @@ class RemoteLegacyError(RuntimeError):
         module = facts.get('module', 'unknown')
         error_type = facts.get('type', 'unknown')
         message = facts.get('message', '')
-        super().__init__(f'旧CAN子进程{phase}失败: {module}.{error_type}: {message}')
+        super().__init__(f'Legacy CAN child process {phase} failed: {module}.{error_type}: {message}')
 
 
 class LegacyCANProcessRead:
@@ -97,9 +97,9 @@ class LegacyCANProcessRead:
         """
         # 限定初始化包的结构规模，超出当前声明能力时明确拒绝。
         if not isinstance(request, LegacyCANRequest) or not isinstance(budget, ResourceBudget):
-            raise TypeError('旧CAN读取需要LegacyCANRequest和ResourceBudget')
+            raise TypeError('Legacy CAN reading needs a LegacyCANRequest and a ResourceBudget')
         if len(request.fields) > 256:
-            raise ValueError('当前单CAN来源最多声明256个字段，且初始化包不能超过64KiB')
+            raise ValueError('One CAN source can declare at most 256 fields, and the setup packet cannot be larger than 64 KiB')
         # 第一次预算回调前建立全部真实责任槽，覆盖未返回构造的取消。
         self._budget, self._request = budget, request
         self._worker_target = worker_main if _worker_target is None else _worker_target
@@ -117,7 +117,7 @@ class LegacyCANProcessRead:
             _reserve_owned_ram(self, 1048576, '_fixed_cost')
         except BaseException as exc:
             self._failed = True
-            _cleanup_owner(self, exc, 'can_process_read_cleanup_owner', '旧CAN进程read构造')
+            _cleanup_owner(self, exc, 'can_process_read_cleanup_owner', 'legacy CAN process read setup')
             raise
 
     @property
@@ -163,7 +163,7 @@ class LegacyCANProcessRead:
         """
         self._require_open()
         if self._metadata is None:
-            raise RuntimeError('start完成前没有旧CAN运行元数据')
+            raise RuntimeError('There is no legacy CAN run metadata before start finishes')
         return self._metadata
 
     def _require_open(self):
@@ -173,9 +173,9 @@ class LegacyCANProcessRead:
             SourceReadError为失败后继续推进；close仍可重试。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('旧CAN进程read已关闭或正在关闭')
+            raise ResultClosedError('The legacy CAN process read is closed or closing')
         if self._failed:
-            raise SourceReadError('失败的旧CAN进程read只允许关闭')
+            raise SourceReadError('A failed legacy CAN process read can only be closed')
 
     def _fail(self, exc, stage):
         """以原父错误为主关闭实际owner，必要时包装来源位置。
@@ -189,9 +189,9 @@ class LegacyCANProcessRead:
         if isinstance(exc, (KeyboardInterrupt, SystemExit, AnalysisError, SourceReadError)):
             failure = exc
         else:
-            failure = SourceReadError(f'旧CAN进程{stage}失败: {exc}')
+            failure = SourceReadError(f'Legacy CAN process {stage} failed: {exc}')
             failure.__cause__ = exc
-        _cleanup_owner(self, failure, 'can_process_read_cleanup_owner', '旧CAN进程read')
+        _cleanup_owner(self, failure, 'can_process_read_cleanup_owner', 'legacy CAN process read')
         if failure is exc:
             raise failure
         raise failure from exc
@@ -232,7 +232,7 @@ class LegacyCANProcessRead:
             self._started = True
             return self
         except BaseException as exc:
-            self._fail(exc, '初始化')
+            self._fail(exc, 'setup')
 
     def _check_ready(self, packet):
         """核INIT回应来自同一真实PID和同一字段请求，不猜元数据。
@@ -246,7 +246,7 @@ class LegacyCANProcessRead:
                 or packet.get('profile') != self._request.profile
                 or type(packet.get('worker_pid')) is not int
                 or packet.get('worker_pid') != self._worker_pid):
-            raise SourceReadError('旧CAN READY身份、版本或实际PID不符')
+            raise SourceReadError('The legacy CAN READY identity, version or PID does not match')
         self._check_ready_metadata(packet)
 
     def _check_ready_metadata(self, packet, *, cycle_fields=(), metadata_fields=()):
@@ -260,36 +260,36 @@ class LegacyCANProcessRead:
         expected_fields = tuple(dict.fromkeys((*self._request.fields,*cycle_fields,*metadata_fields)))
         fields = packet.get('fields')
         if not isinstance(fields, list) or len(fields) != len(expected_fields):
-            raise SourceReadError('旧CAN READY字段数量不符')
+            raise SourceReadError('The legacy CAN READY field count does not match')
         for actual, expected in zip(fields, expected_fields):
             if (not isinstance(actual, dict)
                     or set(actual) - ({'cycle_ns'} if expected in cycle_fields else set()) - {'dbc_frames'} not in
                        ({'locator', 'unit'}, {'locator', 'unit', 'frame_format_compatibility'})
                     or actual['unit'] is not None and type(actual['unit']) is not str):
-                raise SourceReadError('旧CAN READY没有对应原请求的字段定位')
+                raise SourceReadError('The legacy CAN READY has no field location for the request')
             if expected in cycle_fields and (type(actual.get('cycle_ns')) is not int
                     or not 0 < actual['cycle_ns'] <= (1 << 63)-1):
-                raise SourceReadError('DBC周期元数据缺失或不是正int64纳秒')
+                raise SourceReadError('The DBC period metadata is missing or not positive int64 nanoseconds')
             # dict相等会把False与0混同；先按原生int/bool合同重建，再比较定位。
             try:
                 locator = field_from_dict(actual['locator'])
             except (TypeError, ValueError) as exc:
-                raise SourceReadError('旧CAN READY字段定位类型非法') from exc
+                raise SourceReadError('Invalid legacy CAN READY field location type') from exc
             if locator != expected:
-                raise SourceReadError('旧CAN READY没有对应原请求的字段定位')
+                raise SourceReadError('The legacy CAN READY has no field location for the request')
             needs_candidates = locator.is_extended is None or locator.is_fd is None
             if ('dbc_frames' in actual) != needs_candidates:
-                raise SourceReadError('旧CAN READY候选帧型与省略参数声明不符')
+                raise SourceReadError('The legacy CAN READY candidate frame types do not match the left-out settings')
             if 'dbc_frames' in actual:
                 pairs = actual['dbc_frames']
                 if (type(pairs) is not list or not 1 <= len(pairs) <= 4
                         or any(type(pair) is not list or len(pair) != 2
                                or any(type(flag) is not bool for flag in pair) for pair in pairs)):
-                    raise SourceReadError('旧CAN READY候选帧型非法')
+                    raise SourceReadError('Invalid legacy CAN READY candidate frame type')
                 if len({tuple(pair) for pair in pairs}) != len(pairs) or any(
                         locator.is_extended is not None and pair[0] != locator.is_extended
                         or locator.is_fd is True and pair[1] is not True for pair in pairs):
-                    raise SourceReadError('旧CAN READY候选帧型与显式参数冲突或重复')
+                    raise SourceReadError('The legacy CAN READY candidate frame types conflict with the settings or repeat')
             if 'frame_format_compatibility' in actual:
                 # 只承认固定单向提示，不将0/1当bool，也不接受其他兼容或额外字段。
                 notice = actual['frame_format_compatibility']
@@ -298,11 +298,11 @@ class LegacyCANProcessRead:
                         or type(notice['code']) is not str or notice['code'] != 'dbc_fd_classic_selector'
                         or notice['dbc_is_fd'] is not True or notice['requested_is_fd'] is not False
                         or locator.is_fd is not False):
-                    raise SourceReadError('旧CAN READY帧型兼容提示非法或与原定位不同')
+                    raise SourceReadError('The legacy CAN READY frame format note is invalid or differs from the location')
         # 安装范围由包元数据约束；父子必须使用同一解释器与实际依赖版本。
         expected_versions = runtime_dependency_versions()
         if packet['dependency_versions'] != expected_versions:
-            raise SourceReadError('CAN READY依赖版本与父进程不一致')
+            raise SourceReadError('The CAN READY dependency versions differ from the parent process')
 
     def _exchange(self, packet):
         """完成一个有界请求/回应；STATUS/ACK也不隐含PULL许可。
@@ -327,7 +327,7 @@ class LegacyCANProcessRead:
         payload = None
         try:
             if self._connection is None or self._waiting:
-                raise SourceReadError('旧CAN连接不可用或已有一个在途请求')
+                raise SourceReadError('The legacy CAN connection is not available or already has a pending request')
             payload = encode_packet(packet)
             self._waiting = True
             self._connection.send_bytes(payload)
@@ -344,11 +344,11 @@ class LegacyCANProcessRead:
         reply = facts = remote = None
         try:
             if self._connection is None or not self._waiting:
-                raise SourceReadError('旧CAN连接没有对应的在途请求')
+                raise SourceReadError('The legacy CAN connection has no matching pending request')
             # poll不授予读取许可；子进程意外退出也不能当成真实EOF。
             while not self._connection.poll(0.05):
                 if self._process is not None and not self._process.is_alive():
-                    raise SourceReadError(f'旧CAN进程未交付完整协议回应便退出: {self._process.exitcode}')
+                    raise SourceReadError(f'The legacy CAN process exited before sending a complete reply: {self._process.exitcode}')
             reply = self._receive_reply()
             self._waiting = False
             if reply.get('op') == 'error':
@@ -361,9 +361,9 @@ class LegacyCANProcessRead:
                         or any(type(facts[key]) is not str for key in ('module', 'type', 'message', 'traceback'))
                         or type(facts['notes']) is not list
                         or any(type(note) is not str for note in facts['notes'])):
-                    raise SourceReadError('旧CAN远端错误包缺少明确事实')
+                    raise SourceReadError('The legacy CAN remote error packet is missing details')
                 if reply['request_id'] != packet.get('request_id'):
-                    raise SourceReadError('旧CAN远端错误不属于当前请求')
+                    raise SourceReadError('The legacy CAN remote error does not belong to the current request')
                 remote = RemoteLegacyError(facts, reply.get('phase'), reply.get('request_id'))
                 raise SourceReadError(str(remote)) from remote
             return reply
@@ -407,33 +407,33 @@ class LegacyCANProcessRead:
             self._pulls_issued += 1
             reply = self._exchange({'op': 'pull', 'request_id': request_id})
             if type(reply.get('request_id')) is not int or reply.get('request_id') != request_id:
-                raise SourceReadError('旧CAN回应不是本次唯一许可序号')
+                raise SourceReadError('The legacy CAN reply does not have this request\'s permit number')
             if reply.get('op') == 'eof':
                 if (set(reply) != {'op', 'request_id', 'frame_count'}
                         or type(reply.get('frame_count')) is not int
                         or reply.get('frame_count') != self._items_accepted):
-                    raise SourceReadError('旧CAN EOF原帧计数不符')
+                    raise SourceReadError('The legacy CAN end-of-file frame count does not match')
                 self._eof_received = True
                 self.close()
                 if self._exit_code != 0:
-                    raise SourceReadError('旧CAN虽然发EOF，但没有正常退出')
+                    raise SourceReadError('The legacy CAN process sent end of file but did not exit normally')
                 self._finished = True
             elif reply.get('op') == 'item':
                 if set(reply) != {'op', 'request_id', 'record'}:
-                    raise SourceReadError('旧CAN ITEM字段缺失或多余')
+                    raise SourceReadError('Legacy CAN ITEM fields are missing or extra')
                 self._items_returned += 1
                 raw = reply.get('record')
                 _reserve_owned_ram(self, 4096 + 16 * _wire_metadata_bytes(raw), '_current_cost')
                 self._current = decoded_from_dict(raw)
                 if self._current.sequence != request_id:
-                    raise SourceReadError('旧CAN原yield序号不连续，禁止重排或补号')
+                    raise SourceReadError('Legacy CAN item numbers are not continuous; they are not reordered or filled in')
                 self._items_accepted += 1
                 self._pending_reply = None
                 return self._current
             else:
-                raise SourceReadError('旧CAN PULL必须得到ITEM或真实EOF')
+                raise SourceReadError('A legacy CAN PULL must get an ITEM or a real end of file')
         except BaseException as exc:
-            self._fail(exc, '逐帧读取')
+            self._fail(exc, 'frame reading')
         # 正常StopIteration不进入失败清理，已关闭read也能重复返回EOF。
         raise StopIteration
 
@@ -476,7 +476,7 @@ class LegacyCANProcessRead:
                     process.join(timeout=5.0)
                 exit_code = process.exitcode
                 if exit_code is None:
-                    failure = SourceReadError('尚未确认旧CAN子进程退出，不能结束关闭责任')
+                    failure = SourceReadError('The legacy CAN child process has not been confirmed to exit, so closing cannot finish')
                     failure.can_process_exit_state = {'pid': self._worker_pid,
                         'exit_code': None, 'join_wait_limits_seconds': (0.5, 0.5, 5.0)}
                     raise failure

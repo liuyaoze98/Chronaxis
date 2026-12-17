@@ -32,11 +32,11 @@ class SequencePlan:
         参数: 无。返回: None。异常: TypeError/ValueError为名称或整数边界错误。
         """
         for name in (self.sequence_id, self.start_rule, self.response_rule):
-            require_identifier(name, 'sequence节点名称')
+            require_identifier(name, 'sequence node name')
         if any(type(value) is not int for value in (self.min_delay_ns, self.max_delay_ns, self.max_pending)):
-            raise TypeError('sequence延迟和容量须为原生整数')
+            raise TypeError('sequence delays and capacity must be int values')
         if not 0 <= self.min_delay_ns <= self.max_delay_ns or self.max_pending < 1:
-            raise ValueError('sequence需要0<=min_delay<=max_delay及正max_pending')
+            raise ValueError('sequence needs 0 <= min_delay <= max_delay and a positive max_pending')
         require_int64_ns(self.min_delay_ns, 'min_delay_ns')
         require_int64_ns(self.max_delay_ns, 'max_delay_ns')
 
@@ -48,13 +48,13 @@ def sequence_dependencies(item, rules, bindings):
     返回: 去重且稳定排序的别名tuple。异常: TypeError/ValueError为不支持的引用或时钟。
     """
     if type(item) is not SequencePlan:
-        raise TypeError('sequences需要SequencePlan')
+        raise TypeError('sequences needs a SequencePlan')
     catalog = {rule.rule_id: rule for rule in rules}
     dependencies = set()
     for name in (item.start_rule, item.response_rule):
         rule = catalog.get(name)
         if rule is None or rule.rule_type not in ('rising_edge', 'falling_edge', 'start_only'):
-            raise ValueError('sequence只引用本计划rising/falling/start_only点规则：' + name)
+            raise ValueError('a sequence can only use rising, falling or start_only instant rules of this plan: ' + name)
         dependencies.update(rule.condition.dependencies)
     result = tuple(sorted(dependencies))
     bindings.require_synchronized(result)
@@ -68,7 +68,7 @@ def sequence_dependencies(item, rules, bindings):
             mapped = (source.timebase == declared.timebase or source.name in evidenced
                 or source.timebase.time_type is TimeType.ABSOLUTE and declared.timebase.time_type is TimeType.ABSOLUTE)
             if not mapped:
-                raise ValueError('常量规则与响应/请求信号没有共同dataset时钟：' + source.name)
+                raise ValueError('a constant rule has no common dataset clock with the request/response signals: ' + source.name)
     return result
 
 

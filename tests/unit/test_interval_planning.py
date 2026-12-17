@@ -118,7 +118,7 @@ class IntervalPlanningTests(unittest.TestCase):
         config['signals'].append(dict(name='tick', source='clock', field='raw', dtype='float64', unit='W', valid_for='1s'))
         plan = self.build(config)
         choice = IntervalChoice('fixed', 100_000_000, 'tick')
-        with self.assertRaisesRegex(PlanValidationError, '同步依据'):
+        with self.assertRaisesRegex(PlanValidationError, 'synchronization basis'):
             resolve_intervals(plan, choice, ())
         evidence = SynchronizationEvidence('clock', plan.bindings.timebase, 'synthetic known common origin')
         synced = replace(plan, bindings=replace(plan.bindings, synchronization=(evidence,)))
@@ -131,7 +131,7 @@ class IntervalPlanningTests(unittest.TestCase):
         """
         plain = fixture()
         plain['intervals'] = {'default':{'mode':'dbc'}}
-        with self.assertRaisesRegex(PlanValidationError, '原始报文'):
+        with self.assertRaisesRegex(PlanValidationError, 'raw frames'):
             self.build(plain)
         config = legacy_config()
         config.update(config_version=4)
@@ -267,7 +267,7 @@ class IntervalPlanningTests(unittest.TestCase):
         """
         plan=self.build(fixture())
         bad=replace(plan,intervals=IntervalPlan(resolved=(('energy',IntervalChoice('fixed',1,'power')),)))
-        self.assertTrue(any('不一致' in value for value in validate_analysis_plan(bad).errors))
+        self.assertTrue(any('does not match' in value for value in validate_analysis_plan(bad).errors))
         changed=replace(plan,diagnostics=None)
         self.assertFalse(validate_analysis_plan(changed).execution_ready)
 

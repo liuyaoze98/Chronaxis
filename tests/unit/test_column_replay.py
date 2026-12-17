@@ -330,7 +330,7 @@ class ColumnReplayTests(unittest.TestCase):
                 with patch.object(module, 'COLUMN_SESSION', False):
                     old = self.rules.base.h.failure(raw)
                 self.assertEqual(message, old)
-                self.assertIn('迟滞进入和退出条件同时成立', message)
+                self.assertIn('enter and exit conditions both hold at once', message)
 
     def test_failure_while_writing_event_results_keeps_original_error(self):
         """事件范围计算的结果写不进暂存（磁盘满）：两条路径报出同一个原始错误，不被收尾步骤的报错盖住。

@@ -69,9 +69,9 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 现象 | 检查步骤 | 修正动作 |
 |---|---|---|
 | 配置校验通过但run提示文件/列不存在 | 静态检查没有读取业务文件；相对路径以声明文件目录为起点 | 用config origins查看声明位置；核对path、time_column、field的实际拼写。 |
-| 连续文件时间回退或交叠超过1秒 | paths顺序错误，文件不属于同一次记录，或显式写了`file_merge: concatenate`而分卷交界交叠 | 只有连续试验才放在同一来源。默认`file_merge: auto`已自动处理交叠不超过1秒的分卷和ASC各卷从0重新计时；仍报错时先核对文件顺序和来源，确属同一次记录再写`time_order`或[逐文件start](inputs.md#file-start)，不能任意增加时间掩盖回退。 |
+| 连续文件时间回退，或交叠超过1秒的警告 | paths顺序错误，文件不属于同一次记录，或写了`file_merge: strict_validation`而分卷交界交叠 | 只有连续试验才放在同一来源。默认`file_merge: merge_by_time`按时间排，不会因交叠报错，ASC各卷从0重新计时也会自动对齐；分卷日期只记到整秒、交界处数值来回跳时改用`move_to_follow`，或用[逐文件start](inputs.md#file-start)写准确开始时刻。交叠超过1秒时先核对文件顺序和来源；两份文件几乎整段重叠时多半是同时录制的不同通道，见[分通道录制的文件合成一个](frame-convert.md#convert-channels)。不能任意增加时间掩盖回退。 |
 | BLF按absolute读取时要求time.timezone | BLF文件头是不带时区的当地时间 | 写记录设备所在的时区，例如+08:00；要保持0.1.0及以前的结果写UTC。文件头无效时写[逐文件start](inputs.md#file-start)。 |
-| 导出报“不能再填capture_date” | 来源已带日期（ASC日期行、BLF文件头或start） | 删去capture_date；需要整体平移写output_offset，见[导出的日期和时间](can-exports.md#export-time)。 |
+| 导出报`capture_date cannot be written`（不能再填capture_date） | 来源已带日期（ASC日期行、BLF文件头或start） | 删去capture_date；需要整体平移写output_offset，见[导出的日期和时间](can-exports.md#export-time)。 |
 | 导出的BLF时间差了几个小时 | 原来用0.1.0及以前版本把文件头写成了UTC，或读取时把文件头时区声明错了 | 当前版本按原记录的当地时间写文件头；读取时把time.timezone写成记录设备所在的时区。 |
 | 两来源不能联合计算 | time.time_type/time.clock/单位或偏移不能证明同一时刻 | 使用真实同步依据设置共同时间基准，见[时间同步](inputs.md)。 |
 | CAN报文不能解码 | 通道、标准/扩展帧、FD标志、ID或DBC定义不相符 | 核对field中的channel、frame_id、signal和DBC映射；帧型通常自动识别，提示歧义时才补充is_extended或is_fd。再检查实际帧长度。 |
@@ -111,9 +111,9 @@ fast run的任一分卷失败都会终止本次会话，不发布正常成功汇
 |现象|检查与处理|
 |---|---|
 |进程数无效或嵌套进程被拒绝|execution.process_count填写正整数；独立batch模板内省略该字段或填1，批量并发在根级process_count设置。|
-|目标报文时间回退|核对文件时间、通道和目标ID。time_order检查各分卷目标候选报文，范围外记录也检查；不要通过平移时间或去重隐藏问题。|
-|必要暂存额度不足|time_order多文件归并需要暂存全部贡献。根据输入规模提高execution.spool_quota_bytes及可用磁盘；删除已读暂存不返还累计额度。|
-|后续文件预读暂停|concatenate模式的可选预读额度不足时暂停，轮到该文件后直接读取；通常只影响速度。实际写盘失败仍会终止会话。|
+|目标报文时间回退|核对文件时间、通道和目标ID。按时间排（merge_by_time）时检查各分卷目标候选报文，范围外记录也检查；不要通过平移时间或去重隐藏问题。|
+|必要暂存额度不足|按时间排的多文件归并需要暂存全部贡献。根据输入规模提高execution.spool_quota_bytes及可用磁盘；删除已读暂存不返还累计额度。|
+|后续文件预读暂停|按先后读时可选预读额度不足会暂停，轮到该文件后直接读取；通常只影响速度。实际写盘失败仍会终止会话。|
 |贡献块缺失、损坏、重复或worker退出|保留完整异常链，核对磁盘和进程环境后重新运行；不使用残留文件作为完整结果。|
 |Python主动取消|cancel_event.set()后run抛InterruptedError；本次进程和暂存会回收，不发布成功清单。|
 

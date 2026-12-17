@@ -51,17 +51,17 @@ class WindowSpec:
         object.__setattr__(self, 'pre_ns', require_int64_ns(self.pre_ns, 'pre_ns'))
         object.__setattr__(self, 'post_ns', require_int64_ns(self.post_ns, 'post_ns'))
         if self.pre_ns < 0 or self.post_ns < 0 or self.anchor not in ('point', 'activity') or self.merge not in ('none', 'overlap', 'overlap_and_adjacent', 'exit_delay'):
-            raise ValueError('窗口锚点、扩展或合并政策错误')
+            raise ValueError('Wrong window anchor, extension or merge policy')
         # 点本身没有持续长度，必须明确扩展出窗口。
         if self.anchor == 'point' and self.pre_ns == self.post_ns == 0:
-            raise ValueError('point窗口至少一个扩展为正')
+            raise ValueError('A point window needs at least one positive extension')
         # single只有退出延迟扩展，不能再附加同值post。
         if self.merge == 'exit_delay':
             object.__setattr__(self, 'exit_delay_ns', require_int64_ns(self.exit_delay_ns, 'exit_delay_ns'))
             if self.anchor != 'activity' or self.post_ns != 0 or self.exit_delay_ns < 0:
-                raise ValueError('exit_delay要求activity、post=0及非负delay')
+                raise ValueError('exit_delay needs activity, post=0 and a non-negative delay')
         elif self.exit_delay_ns is not None:
-            raise ValueError('exit_delay_ns仅用于exit_delay合并')
+            raise ValueError('exit_delay_ns is only for exit_delay merging')
 
 
 @dataclass(frozen=True)
@@ -98,27 +98,27 @@ class Segment:
         require_identifier(self.dataset_id, 'dataset_id')
         require_identifier(self.session_id, 'session_id')
         if not isinstance(self.window, WindowSpec) or not isinstance(self.requested, Interval) or self.requested.duration_ns() == 0:
-            raise TypeError('Segment需WindowSpec及正请求Interval')
+            raise TypeError('A window needs a WindowSpec and a positive requested Interval')
         # 交集必须在原请求内，不能外推或接受自由对象。
         if self.actual is not None and (not isinstance(self.actual, Interval) or self.actual.start_ns < self.requested.start_ns or self.actual.end_ns > self.requested.end_ns):
-            raise ValueError('Segment实际范围必须是请求子区间')
+            raise ValueError('The window actual range must be inside the request')
         actual_duration = 0 if self.actual is None else self.actual.duration_ns()
         # 完整/部分/空范围由真实边界判定，不仅靠浮点比值。
         expected_status = 'complete' if self.actual == self.requested else 'partial' if actual_duration else 'empty'
         if self.status != expected_status or type(self.requested_coverage) not in (int, float) or not isfinite(self.requested_coverage) or not 0 <= self.requested_coverage <= 1:
-            raise ValueError('Segment状态或覆盖错误')
+            raise ValueError('Wrong window status or coverage')
         # 独立float64比值只容许相对舍入差；绝对容差为0，极小正覆盖不能伪报为0。
         if not isclose(self.requested_coverage, actual_duration / self.requested.duration_ns(), rel_tol=1e-15, abs_tol=0.):
-            raise ValueError('Segment覆盖与时间事实不一致')
+            raise ValueError('Window coverage does not match the time facts')
         # 每个原事件都有唯一ID与保留的结束状态。
         if not isinstance(self.parent_event_ids, tuple) or not self.parent_event_ids or len(set(self.parent_event_ids)) != len(self.parent_event_ids):
-            raise ValueError('Segment需非空唯一parent_event_ids')
+            raise ValueError('A window needs non-empty unique parent_event_ids')
         for identity in self.parent_event_ids:
             require_text(identity, 'parent_event_id')
         if not isinstance(self.event_statuses, tuple) or len(self.event_statuses) != len(self.parent_event_ids) or any(status not in ('closed', 'timeout', 'interrupted', 'truncated', 'point') for status in self.event_statuses):
-            raise ValueError('Segment事件状态需同长完整tuple')
+            raise ValueError('Window event states must be a full tuple of the same length')
         if not isinstance(self.quality, Q) or not isinstance(self.source_refs, tuple) or any(not isinstance(ref, SourceRef) for ref in self.source_refs):
-            raise TypeError('Segment质量与来源需typed模型')
+            raise TypeError('Window quality and sources must be typed models')
 
 
 def require_windows(events, spec, observation):
@@ -130,23 +130,23 @@ def require_windows(events, spec, observation):
     """
     # 上层负责取得真实观测，不以请求domain补齐EOF。
     if not isinstance(events, tuple) or not isinstance(spec, WindowSpec) or not isinstance(observation, Interval) or any(not isinstance(event, Event) for event in events):
-        raise TypeError('窗口执行需Event tuple/WindowSpec/Interval')
+        raise TypeError('Running a window needs a tuple of Event, a WindowSpec and an Interval')
     identities = set()
     previous = None
     for event in events:
         # 同一窗口仅使用同一规则/数据集/会话；不重新排序以掩盖回退。
         if event.rule.rule_id != spec.event_rule_id or event.event_type != spec.anchor or event.event_id in identities:
-            raise ValueError('窗口事件规则、锚点或唯一性不匹配')
+            raise ValueError('Window event rule, anchor or uniqueness does not match')
         # start_only的固定结束与抑制时长是同一声明，不能额外合并或改变post。
         if event.rule.rule_type == 'start_only' and (spec.merge != 'none' or spec.post_ns != event.rule.window_duration_ns):
-            raise ValueError('start_only窗口需merge=none且post等于固定时长')
+            raise ValueError('A start_only window needs merge=none and post equal to the fixed duration')
         if previous is not None and (event.start_ns < previous.start_ns or (event.rule.dataset_id, event.rule.session_id) != (previous.rule.dataset_id, previous.rule.session_id)):
-            raise ValueError('窗口事件不能回退或跨会话合并')
+            raise ValueError('Window events cannot go back or merge across sessions')
         # 相同持续规则的真实活动不能重叠；点同刻不同规则已被上面拒绝。
         if previous is not None and spec.anchor == 'activity' and event.start_ns < previous.end_ns:
-            raise ValueError('同一规则真实活动不能重叠')
+            raise ValueError('Real activities of one rule cannot overlap')
         if event.start_ns < observation.start_ns or (event.start_ns if event.end_ns is None else event.end_ns) > observation.end_ns:
-            raise ValueError('事件事实超出实际观测范围')
+            raise ValueError('Event facts are outside the data range')
         identities.add(event.event_id)
         previous = event
 
@@ -172,14 +172,14 @@ def require_resolved_windows(events,bounds,compact):
     返回: None。异常: 类型/长度/边界错误。副作用: 不构造另一时间轴。
     """
     if type(compact) is not bool:
-        raise TypeError('compact需要bool')
+        raise TypeError('compact must be bool')
     if bounds is None:
         return
     if not compact or type(bounds) is not tuple or len(bounds)!=len(events):
-        raise ValueError('已解析边界仅用于精简窗口且需同长tuple')
+        raise ValueError('Resolved boundaries are only for compact windows and must be tuples of the same length')
     for item in bounds:
         if type(item) is not tuple or len(item)!=4 or any(type(v) is not bool for v in item[2:]):
-            raise TypeError('窗口边界需起止与两侧裁剪标识')
+            raise TypeError('Window boundaries need a start, an end and trim flags on both sides')
         Interval(item[0],item[1])
 
 

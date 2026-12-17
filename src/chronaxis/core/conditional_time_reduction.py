@@ -24,12 +24,12 @@ def _unknown_duration(ranges, actual):
     """
     # 各未知分区独立检查，不靠总长度掩盖重复位置或跨越实际边界。
     if type(ranges) is not tuple:
-        raise TypeError('条件时间未知范围需要tuple')
+        raise TypeError('Conditional time unknown ranges must be a tuple')
     cursor, total = (actual.start_ns if actual is not None else 0), 0
     for item in ranges:
         if (not isinstance(item, Interval) or actual is None or item.start_ns < cursor
                 or item.start_ns >= item.end_ns or item.end_ns > actual.end_ns):
-            raise ValueError('条件时间未知范围必须有序、不重叠且在实际窗口内')
+            raise ValueError('Conditional time unknown ranges must be in order, not overlapping and inside the actual window')
         cursor, total = item.end_ns, total + item.end_ns - item.start_ns
     return total
 
@@ -69,16 +69,16 @@ class ConditionalTimeCalculationFacts:
         # 配置门槛只验证typed算子、单位、dtype，不计算浮点数值。
         require_time_config(self.spec, self.input_unit, self.dtype, None, 4096)
         if self.actual_window is not None and not isinstance(self.actual_window, Interval):
-            raise TypeError('条件时间实际范围需要Interval或None')
+            raise TypeError('The conditional time actual range must be an Interval or None')
         actual, request = self.actual_window, self.spec.window
         span = 0 if actual is None else actual.end_ns - actual.start_ns
         if actual is not None and not request.start_ns <= actual.start_ns <= actual.end_ns <= request.end_ns:
-            raise ValueError('条件时间实际范围越过原请求')
+            raise ValueError('The conditional time actual range goes past the request')
         durations = (self.value_valid_duration_ns, self.condition_known_duration_ns, self.selected_duration_ns,
                      self.selected_value_unknown_duration_ns, self.false_duration_ns, self.selected_false_duration_ns)
         # 计数与纳秒必须原生int；bool不能通过整数继承关系冒充时长。
         if any(type(value) is not int or not 0 <= value <= span for value in durations):
-            raise ValueError('条件时间覆盖需要实际跨度内原生非负int')
+            raise ValueError('Conditional time coverage must be a non-negative int within the actual span')
         if (type(self.valid_sample_count) is not int or not 0 <= self.valid_sample_count <= self.selected_duration_ns
                 or self.selected_duration_ns + self.selected_false_duration_ns > self.value_valid_duration_ns
                 or self.selected_value_unknown_duration_ns > span - self.value_valid_duration_ns
@@ -86,18 +86,18 @@ class ConditionalTimeCalculationFacts:
                 or self.selected_duration_ns + self.selected_false_duration_ns + self.selected_value_unknown_duration_ns
                    != self.condition_known_duration_ns - self.false_duration_ns
                 or self.spec.operation != 'duration' and self.selected_false_duration_ns != 0):
-            raise ValueError('条件时间样本、选择、有效FALSE及已知交集矛盾')
+            raise ValueError('Conditional time samples, selection, valid FALSE and known overlap disagree')
         # 值和外条件分别完整划分实际域；不能用另一种未知补缺口。
         if type(self.ranges_retained) is not bool or not self.ranges_retained and (self.value_unknown_ranges or self.condition_unknown_ranges):
-            raise ValueError('精简条件时间事实不能携带未知范围')
+            raise ValueError('Compact conditional time facts cannot carry unknown ranges')
         value_unknown = _unknown_duration(self.value_unknown_ranges, actual)
         condition_unknown = _unknown_duration(self.condition_unknown_ranges, actual)
         if self.ranges_retained and value_unknown + self.value_valid_duration_ns != span:
-            raise ValueError('条件时间值有效与未知未完整划分实际窗口')
+            raise ValueError('Valid and unknown value ranges of conditional time do not cover the actual window')
         if self.ranges_retained and condition_unknown + self.condition_known_duration_ns != span:
-            raise ValueError('条件时间已知与外条件未知未完整划分实际窗口')
+            raise ValueError('Known and unknown condition ranges of conditional time do not cover the actual window')
         if not isinstance(self.quality, Q) or type(self.source_refs) is not tuple or any(not isinstance(ref, SourceRef) for ref in self.source_refs):
-            raise TypeError('条件时间需要typed质量和完整来源tuple')
+            raise TypeError('Conditional time needs a typed quality and a full source tuple')
         require_text(self.binding_identity, 'conditional_time.binding_identity')
 
 
@@ -109,10 +109,10 @@ def require_conditional_time_series(series, spec, input_unit, dtype):
     """
     # BOOL条件已由CalculationSeries验证；缺条件不能被默认为全TRUE或全FALSE。
     if not isinstance(series, CalculationSeries):
-        raise TypeError('条件时间归约需要CalculationSeries')
+        raise TypeError('Conditional time reduction needs a CalculationSeries')
     if series.conditions is None or series.unit != input_unit or series.values[0].dtype is not dtype:
-        raise ValueError('条件时间归约需要同单位同dtype及显式BOOL条件')
+        raise ValueError('Conditional time reduction needs one unit, one dtype and an explicit BOOL condition')
     left, right = max(spec.window.start_ns, series.observation.start_ns), min(spec.window.end_ns, series.observation.end_ns)
     if right - left > 2**63 - 1:
-        raise OverflowError('条件时间正交集跨度超过int64')
+        raise OverflowError('The conditional time span is larger than int64')
     return Interval(left, right) if left <= right else None

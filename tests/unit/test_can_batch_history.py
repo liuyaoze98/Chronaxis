@@ -196,7 +196,7 @@ class NeededCANHistoryTests(unittest.TestCase):
                 writer.on_message_received(can.Message(timestamp=1700000000.0 + stamp,
                     arbitration_id=999, data=b'x', is_extended_id=False, channel=0))
         read = self.read(aliases=0)
-        with self.assertRaisesRegex(Exception, '时间回退'):
+        with self.assertRaisesRegex(Exception, 'goes backwards'):
             list(read)
         self.assertFalse(read.finished)
         self.assertTrue(read.failed)
@@ -230,7 +230,7 @@ class NeededCANHistoryTests(unittest.TestCase):
         lines[0] = lines[0][:-1] + b' ' * original_limit + b'\n'
         store.file_path.write_bytes(b''.join(lines))
         with patch.object(message_store_module, '_decode_row', wraps=message_store_module._decode_row) as decode:
-            with self.assertRaisesRegex(Exception, '封口实测上限'):
+            with self.assertRaisesRegex(Exception, 'sealed or hard limit'):
                 next(store.iter_records())
             decode.assert_not_called()
         self.assertEqual(store.line_limit, original_limit)

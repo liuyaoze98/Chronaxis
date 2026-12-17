@@ -10,6 +10,7 @@ import numpy as np
 
 from ..results.errors import ResultClosedError
 from ..results.spool import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
+from ..results.budget import _close_file_handle
 
 
 class RecordTimeIndexes:
@@ -29,26 +30,26 @@ class RecordTimeIndexes:
             self._counts=dict.fromkeys(drivers,0)
             self._last=dict.fromkeys(drivers)
         except BaseException as error:
-            _cleanup_owner(self,error,'record_time_indexes_cleanup_owner','必要驱动索引构造')
+            _cleanup_owner(self,error,'record_time_indexes_cleanup_owner','driver index setup')
             raise
 
     def observe_group(self,group):
         """每驱动每实际同刻组只写一次。参数: 完整组。返回: None。异常: 顺序/IO/预算错误。"""
         if self._closed:
-            raise ResultClosedError('驱动索引已关闭')
+            raise ResultClosedError('The driver index is closed')
         names={sample.name for sample in group.samples}
         for driver in self._counts:
             if driver not in names:
                 continue
             if self._last[driver] is not None and group.time_ns<=self._last[driver]:
-                raise ValueError('驱动索引时间回退或重复')
+                raise ValueError('Driver index time goes backwards or repeats')
             if driver not in self._files:
                 self._files[driver]=TemporaryFile(mode='w+b',dir=self._path,prefix='driver-times-')
             self._budget.reserve_spool(8)
             handle=self._files[driver]
             handle.seek(0,2)
             if handle.write(self._codec.pack(group.time_ns))!=8:
-                raise OSError('驱动索引短写')
+                raise OSError('The driver index was not fully written')
             self._counts[driver]+=1
             self._last[driver]=group.time_ns
 
@@ -64,13 +65,13 @@ class RecordTimeIndexes:
         异常: ResultClosedError为索引已关闭；ValueError为时间回退或重复；OSError为短写；预算错误原样抛出。
         """
         if self._closed:
-            raise ResultClosedError('驱动索引已关闭')
+            raise ResultClosedError('The driver index is closed')
         count=len(times)
         if not count:
             return
         # 与observe_group相同的顺序检查：每个时刻都要晚于前一个已写时刻。
         if (self._last[driver] is not None and int(times[0])<=self._last[driver]) or (count>1 and bool((times[1:]<=times[:-1]).any())):
-            raise ValueError('驱动索引时间回退或重复')
+            raise ValueError('Driver index time goes backwards or repeats')
         if driver not in self._files:
             self._files[driver]=TemporaryFile(mode='w+b',dir=self._path,prefix='driver-times-')
         self._budget.reserve_spool(8*count)
@@ -78,7 +79,7 @@ class RecordTimeIndexes:
         handle.seek(0,2)
         # 与Struct('>q')逐条写出的字节相同：大端有符号64位整数。
         if handle.write(times.astype('>i8').tobytes())!=8*count:
-            raise OSError('驱动索引短写')
+            raise OSError('The driver index was not fully written')
         self._counts[driver]+=count
         self._last[driver]=int(times[-1])
 
@@ -93,14 +94,14 @@ class RecordTimeIndexes:
     def at(self,driver,index):
         """只读取一个时间整数。参数: 驱动/索引。返回: int。异常: 越界/短读。"""
         if self._closed:
-            raise ResultClosedError('驱动索引已关闭')
+            raise ResultClosedError('The driver index is closed')
         if not 0<=index<self._counts[driver]:
-            raise IndexError('驱动索引越界')
+            raise IndexError('Driver index out of range')
         handle=self._files[driver]
         handle.seek(index*8)
         data=handle.read(8)
         if len(data)!=8:
-            raise ValueError('驱动索引短读')
+            raise ValueError('The driver index was not fully read')
         return self._codec.unpack(data)[0]
 
     def lower(self,driver,time_ns):
@@ -120,7 +121,7 @@ class RecordTimeIndexes:
         参数: 驱动/实际时间。返回: (Fraction记录位置,是否超出观测)。异常: 空索引或读取错。
         """
         if not self.count(driver):
-            raise ValueError('记录位置需要真实驱动')
+            raise ValueError('A record position needs a real driver')
         count=self.count(driver)
         right=self.lower(driver,time_ns)
         if right==count:
@@ -146,7 +147,7 @@ class RecordTimeIndexes:
         异常: 空索引/非法周期/实际读取错。
         """
         if step_ns<=0 or not self.count(driver):
-            raise ValueError('周期选窗需要正周期及真实驱动记录')
+            raise ValueError('Period windows need a positive period and real driver records')
         count=self.count(driver)
         position,outside=self.position(driver,time_ns)
         target=position+Fraction(offset_ns,step_ns)
@@ -170,7 +171,7 @@ class RecordTimeIndexes:
         if self._closed:
             return
         for driver in tuple(self._files):
-            self._files[driver].close()
+            _close_file_handle(self._files[driver])
             del self._files[driver]
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost')
         self._closed=True

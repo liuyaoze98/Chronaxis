@@ -51,29 +51,29 @@ batch_index只标识传输批次，不作为事件身份或绑定身份。
         """
         # 批次号为非负原生整数，不能用bool或任意精度增长隐藏开销。
         if type(self.batch_index) is not int or not 0 <= self.batch_index < 2 ** 63:
-            raise ValueError('历史batch_index需要非负int64')
+            raise ValueError('History batch_index must be a non-negative int64')
         if not isinstance(self.value, ScalarValue) or type(self.unit) is not str:
-            raise TypeError('历史需要ScalarValue和字符串单位')
+            raise TypeError('History needs a ScalarValue and a string unit')
         # 核心样本检查时间、别名、原序号、质量与来源；不依赖某一数值后端。
         SignalSample(self.name, self.time_ns, self.value.value, self.value.valid,
                      self.value.quality, self.source_ref, self.sequence)
         expected = {SignalDType.INT64: int, SignalDType.UINT64: int,
                     SignalDType.FLOAT64: float, SignalDType.BOOL: bool, SignalDType.ENUM: int}[self.value.dtype]
         if type(self.array_value) is not expected or (type(self.array_value) is float and not isfinite(self.array_value)):
-            raise TypeError('历史物理值必须符合固定数组类型且有限')
+            raise TypeError('History raw values must fit the fixed array type and be finite')
         # 数组即使无效也具有合法物理类型；无效占位仍由valid/quality明确解释。
         physical_dtype = SignalDType.INT64 if self.value.dtype is SignalDType.ENUM else self.value.dtype
         ScalarValue(self.array_value, physical_dtype)
         if self.value.valid:
             logical = self.value.labels[self.array_value] if self.value.dtype is SignalDType.ENUM and 0 <= self.array_value < len(self.value.labels) else self.array_value
             if type(logical) is not type(self.value.value) or logical != self.value.value:
-                raise ValueError('历史物理值与正常逻辑值矛盾')
+                raise ValueError('A history raw value disagrees with the normal value')
         # 原诊断存在性必须独立，不能把None强制解释为缺列。
         if type(self.original_present) is not bool:
-            raise TypeError('original_present需要bool')
+            raise TypeError('original_present must be bool')
         require_scalar(self.original_value)
         if not self.original_present and self.original_value is not None:
-            raise ValueError('缺原诊断列时不能附带诊断值')
+            raise ValueError('Diagnostic values cannot be attached without the diagnostic column')
 
 
 @dataclass(frozen=True)
@@ -97,11 +97,11 @@ class HistoryProgress:
         # 空批合法，计数不能为负，也不能把bool当成1。
         for count in (self.batch_index, self.sample_count):
             if type(count) is not int or not 0 <= count < 2 ** 63:
-                raise ValueError('历史计数需要非负int64')
+                raise ValueError('History counts must be non-negative int64')
         require_identifier(self.source, 'history.source')
         require_identifier(self.session_id, 'history.session_id')
         if type(self.source_eof) is not bool:
-            raise TypeError('source_eof需要bool')
+            raise TypeError('source_eof must be bool')
         for time in (self.watermark_ns, self.observed_end_ns):
             if time is not None:
                 require_int64_ns(time)
@@ -142,7 +142,7 @@ def record_values(record: HistoryRecord) -> tuple:
     if type(record) is HistoryProgress:
         return (record.batch_index, record.source, record.session_id, record.sample_count,
                 record.watermark_ns, record.source_eof, record.observed_end_ns)
-    raise TypeError('未知历史记录类型')
+    raise TypeError('Unknown history record type')
 
 
 # 这些是固定结构的费用，不包含任何当前样本值或来源文本。
@@ -199,7 +199,7 @@ def encode_record(record: HistoryRecord, max_bytes: int) -> bytes:
               'values': _pack(record_values(record))}
     payload = (json.dumps(packed, ensure_ascii=False, allow_nan=False, separators=(',', ':'), sort_keys=True) + '\n').encode('utf-8')
     if len(payload) > max_bytes:
-        raise ResultFormatError('历史单行超过有限读取上限')
+        raise ResultFormatError('A history line is longer than the read limit')
     return payload
 
 
@@ -211,19 +211,19 @@ def decode_record(payload: bytes, max_bytes: int) -> HistoryRecord:
     """
     # readline由调用侧限长；这里再核对完整边界，不接收最后的半行。
     if len(payload) > max_bytes or not payload.endswith(b'\n'):
-        raise ResultFormatError('历史行过长或未完整写入')
+        raise ResultFormatError('A history line is too long or not fully written')
     try:
         packed = json.loads(payload, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
         if type(packed) is not dict or set(packed) != {'history_version', 'record_type', 'values'} or type(packed['history_version']) is not int or packed['history_version'] not in (1, 2, 3, 4):
-            raise ResultFormatError('历史版本或字段错误')
+            raise ResultFormatError('Wrong history version or fields')
         values = _unpack(packed['values'])
         cls = {'sample': HistorySample, 'progress': HistoryProgress}.get(packed['record_type'])
         if cls is None or type(values) is not tuple:
-            raise ResultFormatError('历史record_type或值容器错误')
+            raise ResultFormatError('Wrong history record_type or value container')
         if packed['history_version'] == 2:
             # v2只能是明确CSV样本，未知标签/额外定位字段不能降级成基础来源。
             if cls is not HistorySample or len(values) != 10 or type(values[7]) is not tuple or len(values[7]) != 7 or values[7][0] != 'csv_source_ref' or type(values[7][1]) is not SourceRef:
-                raise ResultFormatError('历史v2需要完整CSV固定定位')
+                raise ResultFormatError('History v2 needs a full fixed CSV location')
             base = values[7][1]
             reference = CSVSourceRef(base.session_id, base.source_name, base.field, *values[7][2:])
             values = values[:7] + (reference,) + values[8:]
@@ -232,7 +232,7 @@ def decode_record(payload: bytes, max_bytes: int) -> HistoryRecord:
             if (cls is not HistorySample or len(values) != 10 or type(values[7]) is not tuple
                     or len(values[7]) != 12 or values[7][0] != 'can_source_ref'
                     or type(values[7][1]) is not SourceRef):
-                raise ResultFormatError('历史v3需要完整CAN固定定位')
+                raise ResultFormatError('History v3 needs a full fixed CAN location')
             base = values[7][1]
             reference = CANSourceRef(base.session_id, base.source_name, base.field, *values[7][2:])
             values = values[:7] + (reference,) + values[8:]
@@ -241,14 +241,14 @@ def decode_record(payload: bytes, max_bytes: int) -> HistoryRecord:
             if (cls is not HistorySample or len(values) != 10 or type(values[7]) is not tuple
                     or len(values[7]) != 10 or values[7][0] != 'text_can_source_ref'
                     or type(values[7][1]) is not SourceRef):
-                raise ResultFormatError('历史v4需要完整文本CAN定位')
+                raise ResultFormatError('History v4 needs a full text CAN location')
             base = values[7][1]
             reference = CANTextSourceRef(base.session_id, base.source_name, base.field, *values[7][2:])
             values = values[:7] + (reference,) + values[8:]
         elif cls is HistorySample and len(values) == 10 and type(values[7]) in (CANSourceRef,CANTextSourceRef):
             # 结果模型注册不能为历史v1另开CAN入口；CAN仅接受上述v3固定定位。
-            raise ResultFormatError('CAN历史定位必须使用对应v3/v4固定格式')
+            raise ResultFormatError('CAN history locations must use the v3/v4 fixed format')
         return cls(*values)
     except (TypeError, ValueError, OverflowError, UnicodeError, KeyError, IndexError) as exc:
         # 不把坏行当空批跳过，保留具体解析原因。
-        raise ResultFormatError('历史记录结构/模型非法') from exc
+        raise ResultFormatError('Invalid history record structure or model') from exc

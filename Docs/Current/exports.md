@@ -24,7 +24,7 @@ outputs是配置顶层的可选对象。例如YAML写法`outputs: {tables: jsonl
 |manifest|字符串|否|`"json"`|选择运行清单的格式，用于查询本次输入、设置和输出表。运行清单格式，当前填json或省略。|
 |contributions|字符串|否|`"none"`|控制是否保存逐消息的每次求值与跳过明细；需要逐条排查时选full。`"full"`保留每条目标消息的计算明细；`"none"`只累计汇总，不额外保留逐次明细计数。普通计算不使用逐消息贡献开关。|
 |signal_csv|对象或null|否|`null`，关闭|控制额外导出哪些信号及是否重采样；填写下级配置启用。导出所选原信号，全部字段见[信号导出](signal-exports.md)。|
-|can_frames|对象或null|否|`null`，关闭|控制额外导出哪个CAN来源及格式/重建；填写下级配置启用。导出一个CAN来源的报文，全部字段见[CAN导出](can-exports.md)。|
+|can_frames|对象或null|否|`null`，关闭|控制额外导出哪个CAN来源及格式/重建；填写下级配置启用。导出一个CAN来源的报文，至少写format与输出文件名name，全部字段见[CAN导出](can-exports.md)。|
 
 BLF、ASC和原始报文CSV的报文导出均配置在`outputs.can_frames`中，使用下文的来源、格式和范围字段。
 

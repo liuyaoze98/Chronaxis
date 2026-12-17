@@ -47,7 +47,7 @@ class CSVFileScanner:
             TypeError为spec类型不对；OSError为打不开文件。
         """
         if type(spec) is not CANCSVSpec:
-            raise TypeError('CSVFileScanner需要CANCSVSpec')
+            raise TypeError('CSVFileScanner needs a CANCSVSpec')
         self.spec, self._budget, self._block_bytes = spec, budget, int(block_bytes)
         self._check_cancel, self._pool = check_cancel, pool
         self._held_cost = self._ahead_cost = 0
@@ -65,7 +65,7 @@ class CSVFileScanner:
             reader.close()
         if record is not None:
             if type(record.frame.is_rx) is not bool:
-                raise DirectExportUnsupported('CSV报文没有收发方向，不能直接写出')
+                raise DirectExportUnsupported('CSV frames have no direction, so they cannot be written directly')
             self.empty, self.first_key, self.first_line = False, record.time_ns, record.line_number
 
     def _reader(self):
@@ -122,7 +122,7 @@ class CSVFileScanner:
             try:
                 _reserve_owned_ram(self, RECORD_BATCH * _RECORD_COST, '_ahead_cost')
             except BudgetExceededError as error:
-                raise DirectExportUnsupported('内存预算不够直接导出') from error
+                raise DirectExportUnsupported('The memory budget is not enough for direct export') from error
             for record in reader:
                 if skip:
                     skip -= 1
@@ -157,7 +157,7 @@ class CSVFileScanner:
             kinds.append(kind)
             if kind in (KIND_DATA, KIND_REMOTE):
                 if type(frame.is_rx) is not bool:
-                    raise DirectExportUnsupported('CSV报文没有收发方向，不能直接写出')
+                    raise DirectExportUnsupported('CSV frames have no direction, so they cannot be written directly')
                 channels.append(frame.channel + 1)
                 identifiers.append(frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0))
                 flags.append((0 if frame.is_rx else FLAG_TX) | (FLAG_REMOTE if kind == KIND_REMOTE else 0))
@@ -192,7 +192,7 @@ class CSVFileScanner:
                     return record.line_number
         finally:
             reader.close()
-        raise ValueError('CSV文件在导出期间发生了变化')
+        raise ValueError('The CSV file changed during the export')
 
     def _batch(self, block: 'CSVBlock', pieces: list) -> FrameBatch:
         """把一块的各段拼成一批帧。参数: block为CSVBlock；pieces为CANCSVRead.column_pieces交出的段列表。
@@ -229,7 +229,7 @@ class CSVFileScanner:
             rows, times, extended = piece[0], piece[1], piece[2]
             direction = block.rx[rows]
             if bool((direction < 0).any()):
-                raise DirectExportUnsupported('CSV报文没有收发方向，不能直接写出')
+                raise DirectExportUnsupported('CSV frames have no direction, so they cannot be written directly')
             stamps.append(times)
             kinds.append(np.zeros(rows.size, dtype=np.uint8))
             channels.append(block.channel[rows] + 1)
@@ -284,9 +284,9 @@ def build_csv_lines(columns: FrameColumns, kind: np.ndarray, value_ns: np.ndarra
     """
     count = int(value_ns.size)
     if count and int(kind.max()) > KIND_REMOTE:
-        raise ValueError('导出为CSV只能写经典数据帧与远程帧；来源里有错误帧或CAN FD帧，请改为导出asc或blf')
+        raise ValueError('CSV export can only write classic data frames and remote frames; the source has error frames or CAN FD frames, so export asc or blf instead')
     if first_sequence + count > 10**12:
-        raise ValueError('导出为CSV的序号超过12位')
+        raise ValueError('A CSV export row number has more than 12 digits')
     table = np.full((count, _LINE_WIDTH), 44, dtype=np.uint8)
     keep = np.ones((count, _LINE_WIDTH), dtype=bool)
 

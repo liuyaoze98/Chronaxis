@@ -31,7 +31,7 @@ def exact_float(value):
     if type(value) is float:
         return (value, Q.NONE) if isfinite(value) else (None, Q.NONFINITE)
     if type(value) is not int:
-        raise TypeError('逐点浮点转换需要原生数值')
+        raise TypeError('Point-wise float conversion needs a number')
     magnitude = abs(value)
     shift = max(0, magnitude.bit_length() - 53)
     # 超出有限float64的幅度先归类，不能把无穷转换误报为一般精度失败。
@@ -51,7 +51,7 @@ def exact_float(value):
 def to_float_point(value):
     """无损转换当前数值。参数: ScalarValue。返回: FLOAT64值。异常: 非数值类型。"""
     if value.dtype not in (*INTEGER_BOUNDS, D.FLOAT64):
-        raise TypeError('逐点浮点转换需要数值类型')
+        raise TypeError('Point-wise float conversion needs a numeric type')
     if not value.valid:
         return failed(D.FLOAT64, value.quality)
     number, quality = exact_float(value.value)
@@ -66,7 +66,7 @@ def checked_result(number, dtype):
                 else failed(dtype, Q.OVERFLOW))
     if dtype is D.FLOAT64:
         return ScalarValue(number, dtype) if isfinite(number) else failed(dtype, Q.NONFINITE)
-    raise TypeError('逐点数值结果类型不合法')
+    raise TypeError('Invalid point-wise result type')
 
 
 def binary_point(op, left, right, dtype):
@@ -79,7 +79,7 @@ def binary_point(op, left, right, dtype):
     if quality:
         return failed(dtype, quality)
     if left.dtype is D.ENUM and left.labels != right.labels:
-        raise ValueError('枚举比较需要相同标签域')
+        raise ValueError('Enum comparison needs the same labels')
     a, b = left.value, right.value
     floating = dtype is D.FLOAT64 or op in _COMPARE and D.FLOAT64 in (left.dtype, right.dtype)
     if floating:
@@ -102,7 +102,7 @@ def unary_point(op, value):
         return failed(value.dtype, value.quality)
     number = abs(value.value) if op == 'abs' else -value.value if op == 'neg' else None
     if number is None:
-        raise ValueError('未登记的逐点单目运算')
+        raise ValueError('Unregistered point-wise unary operation')
     return checked_result(number, value.dtype)
 
 
@@ -116,7 +116,7 @@ def affine_point(value, scale, offset, dtype):
         return failed(dtype, value.quality)
     if dtype in INTEGER_BOUNDS:
         if value.dtype not in INTEGER_BOUNDS or type(scale) is not int or type(offset) is not int:
-            raise ValueError('整数仿射转换需要整数输入及系数')
+            raise ValueError('Integer affine conversion needs integer input and factors')
         return checked_result(value.value * scale + offset, dtype)
     number, nq = exact_float(value.value)
     factor, fq = exact_float(scale)
@@ -139,7 +139,7 @@ def logic_point(op, values):
         value = values[0]
         return ScalarValue(not value.value, D.BOOL) if value.valid else failed(D.BOOL, value.quality)
     if op not in ('and', 'or'):
-        raise ValueError('未登记的逐点逻辑操作')
+        raise ValueError('Unregistered point-wise logic operation')
     deciding = op == 'or'
     quality = Q.NONE
     for value in values:
@@ -172,7 +172,7 @@ def math_point(op, values):
         result = lower if first.value < lower.value else upper if first.value > upper.value else first
         return ScalarValue(result.value, first.dtype)
     if op not in ('minimum', 'maximum'):
-        raise ValueError('未登记的逐点数值函数')
+        raise ValueError('Unregistered point-wise number function')
     if quality:
         return failed(first.dtype, quality)
     number = first.value
@@ -205,7 +205,7 @@ def integer_point(node, values):
         bits = ((number & ((1 << 64) - 1)) >> start) & ((1 << width) - 1)
         return ScalarValue(bool(bits) if node.dtype is D.BOOL else bits, node.dtype)
     if node.operator not in ('to_int64', 'to_uint64'):
-        raise ValueError('未登记的逐点整数操作')
+        raise ValueError('Unregistered point-wise integer operation')
     if value.dtype is D.FLOAT64 and not number.is_integer():
         return failed(node.dtype, Q.PRECISION_LOSS)
     number = int(number)

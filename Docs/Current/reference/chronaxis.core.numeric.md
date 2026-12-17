@@ -82,7 +82,7 @@ ValueError: 运算未注册、逻辑类型不支持该运算，或混合类型�
 
 返回类型：[SignalDType](chronaxis.core.types.md#api-SignalDType)。
 
-源码：[`src/chronaxis/core/numeric.py:46`](../../../src/chronaxis/core/numeric.py#L46)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:46`](../../../src/chronaxis/core/numeric.py#L46)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_exact_float"></a>
 ## `_exact_float`
@@ -109,7 +109,7 @@ float值及NONE，或None及PRECISION_LOSS/NONFINITE。
 
 返回类型：tuple[float &#124; None, [QualityFlag](chronaxis.core.types.md#api-QualityFlag)]。
 
-源码：[`src/chronaxis/core/numeric.py:94`](../../../src/chronaxis/core/numeric.py#L94)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:94`](../../../src/chronaxis/core/numeric.py#L94)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-to_float_reference"></a>
 ## `to_float_reference`
@@ -136,11 +136,11 @@ TypeError/ValueError为结构或逻辑dtype。
 
 本函数直接报告的具体错误：
 
-- `TypeError`：float转换需要数值ScalarValue。
+- `TypeError`：`float conversion needs a numeric ScalarValue`
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/numeric.py:120`](../../../src/chronaxis/core/numeric.py#L120)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:120`](../../../src/chronaxis/core/numeric.py#L120)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-binary_reference"></a>
 ## `binary_reference`
@@ -170,7 +170,7 @@ TypeError、ValueError: 输入模型、运算类型或枚举比较域不符合�
 
 本函数直接报告的具体错误：
 
-- `TypeError`：二元运算需要ScalarValue。- `ValueError`：enum比较域不一致。
+- `TypeError`：`A binary operation needs ScalarValue values` - `ValueError`：`The enum values of the comparison differ`
 
 ### 流程说明
 
@@ -178,7 +178,7 @@ TypeError、ValueError: 输入模型、运算类型或枚举比较域不符合�
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/numeric.py:141`](../../../src/chronaxis/core/numeric.py#L141)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:141`](../../../src/chronaxis/core/numeric.py#L141)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-unary_reference"></a>
 ## `unary_reference`
@@ -206,11 +206,11 @@ TypeError/ValueError为输入或未支持逻辑/运算。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：unary仅支持数值abs/neg。
+- `ValueError`：`unary only supports numeric abs and neg`
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/numeric.py:214`](../../../src/chronaxis/core/numeric.py#L214)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:214`](../../../src/chronaxis/core/numeric.py#L214)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-normalize_reference"></a>
 ## `normalize_reference`
@@ -239,7 +239,7 @@ TypeError: 声明、质量或原生标量结构不合法。数值转换失败记
 
 本函数直接报告的具体错误：
 
-- `TypeError`：normalize需要SignalDefinition及QualityFlag。
+- `TypeError`：`normalize needs a SignalDefinition and a QualityFlag`
 
 ### 流程说明
 
@@ -247,7 +247,7 @@ TypeError: 声明、质量或原生标量结构不合法。数值转换失败记
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/core/numeric.py:243`](../../../src/chronaxis/core/numeric.py#L243)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:243`](../../../src/chronaxis/core/numeric.py#L243)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-memory_series_reference"></a>
 ## `memory_series_reference`
@@ -280,4 +280,4 @@ SignalSeries。保存正常转换值或无效原值，以及质量、时间、�
 
 返回类型：[SignalSeries](chronaxis.core.state.md#api-SignalSeries)。
 
-源码：[`src/chronaxis/core/numeric.py:357`](../../../src/chronaxis/core/numeric.py#L357)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/core/numeric.py:357`](../../../src/chronaxis/core/numeric.py#L357)（行号对应 Chronaxis 0.5.0 源码）。

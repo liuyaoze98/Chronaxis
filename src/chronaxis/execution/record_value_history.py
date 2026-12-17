@@ -12,6 +12,7 @@ from ..core.numeric import ScalarValue
 from ..core.types import SignalDType as D,QualityFlag as Q
 from ..results.errors import ResultClosedError
 from ..results.spool import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
+from ..results.budget import _close_file_handle
 
 
 class RecordValueHistory:
@@ -31,9 +32,9 @@ class RecordValueHistory:
         self._closed=self._failed=False
         try:
             _reserve_owned_ram(self,65536,'_fixed_cost')
-            if type(sample_updates) is not bool:raise TypeError('样本标志开关需要bool')
+            if type(sample_updates) is not bool:raise TypeError('The sample flag switch must be bool')
             if dtype is D.ENUM:
-                if type(labels) is not tuple or not labels:raise ValueError('枚举历史需要共享标签域')
+                if type(labels) is not tuple or not labels:raise ValueError('Enum history needs shared labels')
                 _reserve_owned_ram(self,4096+sum(1024+64*len(label) for label in labels),'_fixed_cost')
             code={D.FLOAT64:'d',D.INT64:'q',D.UINT64:'Q',D.BOOL:'?',D.ENUM:'I'}[dtype]
             self._codec=Struct('>q'+code+'?Iq?'+('??Iq?' if conditioned else '')+('?' if sample_updates else ''))
@@ -44,9 +45,9 @@ class RecordValueHistory:
                 if conditioned:fields+=[('c','?'),('cok','?'),('cq','>u4'),('cd','>i8'),('chd','?')]
                 if sample_updates:fields+=[('u','?')]
                 self._layout=np.dtype(fields)
-                if self._layout.itemsize!=self._codec.size:raise ValueError('必要计算历史的数组布局与记录格式不一致')
+                if self._layout.itemsize!=self._codec.size:raise ValueError('The calculation history array layout does not match the record format')
         except BaseException as error:
-            _cleanup_owner(self,error,'record_value_history_cleanup_owner','必要计算历史构造')
+            _cleanup_owner(self,error,'record_value_history_cleanup_owner','calculation history setup')
             raise
 
     @property
@@ -62,7 +63,7 @@ class RecordValueHistory:
     def _open(self):
         """拒绝失败/关闭后使用。参数: 无。返回: None。异常: ResultClosedError。"""
         if self._closed or self._failed:
-            raise ResultClosedError('必要计算历史已关闭或失败')
+            raise ResultClosedError('The calculation history is closed or failed')
 
     def append(self,row,condition=None,*,actual_update=False):
         """写前一点并留下新点；输入是本执行器已验证的求值结果。
@@ -72,10 +73,10 @@ class RecordValueHistory:
         """
         self._open()
         try:
-            if type(actual_update) is not bool:raise TypeError('真实更新标志需要bool')
+            if type(actual_update) is not bool:raise TypeError('The real update flag must be bool')
             time,value,deadline=row
             if self._last is not None and time<=self._last[0]:
-                raise ValueError('必要计算历史时间须递增')
+                raise ValueError('Calculation history times must increase')
             self._store_last()
             self._last=(time,value,deadline,None if condition is None else condition[1],
                         None if condition is None else condition[2])+((actual_update,) if self._sample_updates else ())
@@ -100,7 +101,7 @@ class RecordValueHistory:
         self._budget.reserve_spool(len(payload))
         self._file.seek(0,2)
         if self._file.write(payload)!=len(payload):
-            raise OSError('必要计算历史短写')
+            raise OSError('The calculation history was not fully written')
         self._count+=1
 
     def append_columns(self,times,value,last,*,condition=None,updates=None):
@@ -118,13 +119,13 @@ class RecordValueHistory:
         try:
             if (self._layout is None or (condition is not None)!=self._conditioned
                     or (updates is not None)!=self._sample_updates):
-                raise ValueError('必要计算历史不支持按列入口，或条件、样本标志与构造不一致')
+                raise ValueError('The calculation history does not support column input, or the condition or sample flags do not match its setup')
             count=len(times)
             if not count:
                 return
             if (self._last is not None and int(times[0])<=self._last[0]
                     or count>1 and not bool((times[1:]>times[:-1]).all()) or last[0]!=int(times[-1])):
-                raise ValueError('必要计算历史时间须递增')
+                raise ValueError('Calculation history times must increase')
             # 先把原来留在内存的末点写入，再整批写入本批除末点以外的点。
             self._store_last()
             if count>1:
@@ -147,7 +148,7 @@ class RecordValueHistory:
                     self._file=TemporaryFile(mode='w+b',dir=self._path,prefix='calculation-values-')
                 self._file.seek(0,2)
                 if self._file.write(payload)!=len(payload):
-                    raise OSError('必要计算历史短写')
+                    raise OSError('The calculation history was not fully written')
                 self._count+=count-1
             self._last=last
         except BaseException:
@@ -166,7 +167,7 @@ class RecordValueHistory:
         """
         self._open()
         if type(limit) is not int or limit<=0:
-            raise ValueError('分块上限需要正整数')
+            raise ValueError('The block limit must be a positive integer')
         if self._layout is None or not self.count:
             return None
         first=self.lower(start_ns)
@@ -193,10 +194,10 @@ class RecordValueHistory:
                 self._file.seek(index*self._codec.size)
                 payload=self._file.read((stored-index)*self._codec.size)
                 if len(payload)!=(stored-index)*self._codec.size:
-                    raise ValueError('必要计算历史短读')
+                    raise ValueError('The calculation history was not fully read')
                 records=np.frombuffer(payload,dtype=self._layout)
                 if (records['q']>>31).any() or self._conditioned and (records['cq']>>31).any():
-                    raise ValueError('按列读取遇到带部分标记的记录')
+                    raise ValueError('Reading by column found a record with a partial flag')
                 parts.append((records['t'].astype(np.int64),
                     (records['ok'],records['q'].astype(np.uint16),records['v'].astype(np.float64 if self._dtype is D.FLOAT64 else bool),
                      records['hd'],records['d'].astype(np.int64)),
@@ -226,7 +227,7 @@ class RecordValueHistory:
         if self._last is None:
             return
         if time_ns<self._last[0]:
-            raise ValueError('必要计算历史截止回退')
+            raise ValueError('The calculation history end goes backwards')
         index=4 if condition else 2
         old=self._last[index]
         self._last=self._last[:index]+(time_ns if old is None else min(old,time_ns),)+self._last[index+1:]
@@ -235,13 +236,13 @@ class RecordValueHistory:
         """读取一个实际记录，不全量扫描。参数: 已登记索引。返回: 点及条件五元组。异常: 越界/短读。"""
         self._open()
         if not 0<=index<self.count:
-            raise IndexError('必要计算历史索引越界')
+            raise IndexError('Calculation history index out of range')
         if index==self._count:
             return self._last
         self._file.seek(index*self._codec.size)
         payload=self._file.read(self._codec.size)
         if len(payload)!=self._codec.size:
-            raise ValueError('必要计算历史短读')
+            raise ValueError('The calculation history was not fully read')
         fields=self._codec.unpack(payload)
         t,v,valid,quality,deadline,has_deadline=fields[:6]
         value=ScalarValue((self._labels[v] if self._dtype is D.ENUM else v) if valid else None,
@@ -287,7 +288,7 @@ class RecordValueHistory:
         if self._closed:
             return
         if self._file is not None:
-            self._file.close()
+            _close_file_handle(self._file)
             self._file=None
         self._last=None
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost')

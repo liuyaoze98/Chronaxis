@@ -173,7 +173,7 @@ class RecordIntegralTermsTests(unittest.TestCase):
                     compute(series, spec, step_ns=period)
             for flags in ((False, True), (True, False)):
                 synthetic = replace(series, actual_value_updates=flags)
-                with self.assertRaisesRegex(ValueError, '合成边界'):
+                with self.assertRaisesRegex(ValueError, 'made-up boundaries'):
                     compute(synthetic, spec, step_ns=100)
                 self.assertTrue(tuple(compute(synthetic, spec).valid)[0])
 

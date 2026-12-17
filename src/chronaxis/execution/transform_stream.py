@@ -63,14 +63,14 @@ class TransformStage:
                 self.driver=getattr(error,'driver_expression_cleanup_owner',None)
             if self.state is None:
                 self.state=getattr(error,'state_cleanup_owner',None)
-            _cleanup_owner(self,error,'transform_cleanup_owner','时序变换')
+            _cleanup_owner(self,error,'transform_cleanup_owner','time transform')
             raise
 
     def _ensure_active(self):
         """拒绝关闭或失败后的继续推进，避免重发未完成网格。参数: 无。返回: None。异常: 生命周期错误。"""
         from ..results.errors import ResultClosedError
         if self.closed or self.failed:
-            raise ResultClosedError('时序变换已关闭或失败')
+            raise ResultClosedError('The time transform is closed or failed')
 
     def bounds(self):
         """取得实际可观测起点和已知终点。参数: 无。返回: 起点/可选终点。异常: 游标错误。"""
@@ -220,7 +220,7 @@ class TransformStage:
                         original.transform_cleanup_owner = self
                         if failure is None:
                             raise
-                        failure.add_note('时序变换网格工作区释放失败: ' + type(cleanup).__name__)
+                        failure.add_note('Releasing the time transform grid work area failed: ' + type(cleanup).__name__)
                 self.next_grid+=self.item.step_ns
             self._deliver(group if clock==when else None,when,value)
             if clock==when:

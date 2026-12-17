@@ -25,8 +25,8 @@
   "presentation": {
     "version": 1,
     "time_unit": "s",
-    "time_coordinates": "保留原分析时间坐标，不从零重排，不推断日期或时区",
-    "empty_cell": "无数值；请结合本指标状态和说明，不等于0",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
     "common_identity": {
       "dataset_id": "signal_example",
       "entity_id": "signal_example",
@@ -34,13 +34,13 @@
     }
   },
   "result_messages": [
-    "activated：已找到满足要求的事件（1个）"
+    "activated: events found (1)"
   ],
   "files": [
     {
-      "path": "事件结果.csv",
-      "bytes": 134,
-      "sha256": "d034733fae16479cc571640befbaa1edb91f0452067cfb825d0417736f285060",
+      "path": "event_results.csv",
+      "bytes": 94,
+      "sha256": "698568ceb61de75c252c89aa66a02b81d93df3391afe7764902fd0a78d9925c8",
       "rows": 1
     }
   ]

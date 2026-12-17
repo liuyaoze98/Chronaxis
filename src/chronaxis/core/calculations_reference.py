@@ -46,16 +46,16 @@ def require_calculation(series, spec, *, step_ns=None):
     # 后端共享typed协议，不复用被测数值。
     if not isinstance(series, CalculationSeries) or not isinstance(spec, CalculationDefinition):
         # 不猜dict内不完整状态。
-        raise TypeError('指标执行需CalculationSeries和CalculationDefinition')
+        raise TypeError('Running a calculation needs a CalculationSeries and a CalculationDefinition')
     # 行流具有独立返回类型，不能作为标量统计执行。
     if spec.operation == 'select':
-        raise ValueError('select需选择行流入口')
+        raise ValueError('select needs the selection row stream entry')
     # 布尔只用于TRUE时长；数值统计不接受布尔或枚举编码。
     allowed = (D.BOOL,) if spec.operation == 'duration' else (D.INT64, D.UINT64, D.FLOAT64)
     if series.values[0].dtype not in allowed:
-        raise ValueError('指标算子与输入dtype不匹配')
+        raise ValueError('The calculation operation does not match the input dtype')
     if step_ns is not None and spec.operation not in ('integral', 'duration', 'time_weighted_mean', 'min_time', 'max_time', *TIME_MOMENTS):
-        raise ValueError('样本统计不接受记录对周期')
+        raise ValueError('Sample statistics do not accept record pair periods')
     require_record_step(step_ns, series.actual_value_updates)
 
 

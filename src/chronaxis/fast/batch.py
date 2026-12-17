@@ -26,7 +26,7 @@ def prepare_batch(plan_path):
     try:
         plan = BatchPlan.from_dict(raw,base_dir=path.parent)
         if 'backend' in raw:
-            raise PlanValidationError('$.backend','fast 批量入口已确定执行方式，不能指定 backend')
+            raise PlanValidationError('$.backend','the fast batch entry decides how to run; backend cannot be set')
     except PlanValidationError as exc:
         raise locate_error(exc,document)
     template = 'template' in raw
@@ -39,7 +39,7 @@ def prepare_batch(plan_path):
             else:
                 specs[job.job_id] = compile_config(job.plan)
             if specs[job.job_id].get('process_count', 1) != 1:
-                raise PlanValidationError('$.execution.process_count','独立fast批量任务内部不能请求多进程')
+                raise PlanValidationError('$.execution.process_count','an independent fast batch job cannot ask for several processes')
         except PlanValidationError as exc:
             errors.extend(exc.diagnostics)
             blocked.extend(exc.blocked_checks)
@@ -71,7 +71,7 @@ def _run_batch(plan_path: str | Path, output: str | Path, *, process_count: int 
     """
     _job_rows = job_rows
     if type(total) is not bool:
-        raise TypeError('total 需要布尔值')
+        raise TypeError('total must be true or false')
     plan, specs, template = prepare_batch(plan_path)
     accumulator = outcomes = None
     # 摘要或求总量任一需要时才让工作进程回传小行；两者都不需要时保持原调度。
@@ -98,7 +98,7 @@ def _run_batch(plan_path: str | Path, output: str | Path, *, process_count: int 
                 path = _write_batch_report(report,extra)
                 exc.batch_report = replace(report,report_path=path)
             except BaseException as publication_error:
-                exc.add_note('无法完成批量失败报告：' + str(publication_error))
+                exc.add_note('Cannot finish the batch failure report: ' + str(publication_error))
         raise
     if _job_rows is not None:
         # 交给命令行摘要的是同一批已发布结果行；报告内容不因此增加。
@@ -108,7 +108,7 @@ def _run_batch(plan_path: str | Path, output: str | Path, *, process_count: int 
             try:
                 extra['totals'] = accumulator.finish(outcomes)
             except OverflowError as exc:
-                report = replace(report,infrastructure_error='总量溢出：'+str(exc))
+                report = replace(report,infrastructure_error='Total overflow: '+str(exc))
         return _write_batch_report(report,extra)
     finally:
         report.close()

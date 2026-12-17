@@ -36,14 +36,14 @@ def _common_unit(compiler, args, call):
         other = units.resolve_unit(arg.unit)
         if origin is None or other is None:
             if arg.unit != first.unit:
-                compiler._error(call, '不同的未知单位不能自动比较')
+                compiler._error(call, 'different unknown units cannot be compared automatically')
             continue
         try:
             units.conversion(origin, other)
         except ValueError as error:
             compiler._error(call, str(error))
         if has_bare and (other.scale, other.offset) != (origin.scale, origin.offset):
-            compiler._error(call, '裸数值存在多个声明尺度，请使用quantity指定单位')
+            compiler._error(call, 'a bare number has several declared scales; use quantity to give the unit')
     # 所有锚点的尺度已相同，或没有裸常量；已知量种选择的目标与参数顺序无关。
     annotated = (replace(arg, unit=first.unit, unit_status=first.unit_status) if arg.constant else arg
                  for arg in args)
@@ -63,7 +63,7 @@ def _common_dtype(compiler, args, call):
     if any(arg.dtype is D.FLOAT64 for arg in args):
         dtype = D.FLOAT64
     elif len(fixed_types) > 1:
-        compiler._error(call, '数值函数输入的信号dtype不兼容')
+        compiler._error(call, 'the signal dtypes of the function inputs are not compatible')
     elif fixed_types:
         dtype = next(iter(fixed_types))
     else:
@@ -75,7 +75,7 @@ def _common_dtype(compiler, args, call):
         child = compiler._context(arg, anchor, call, arithmetic=True)
         if child.dtype is not dtype:
             if dtype is not D.FLOAT64:
-                compiler._error(call, '数值函数输入无法使用共同的整数dtype')
+                compiler._error(call, 'the function inputs cannot share one integer dtype')
             child = compiler._known_node(_node('to_float', D.FLOAT64, child.unit, (child,)))
         result.append(child)
     return tuple(result)
@@ -96,7 +96,7 @@ def check_integer_leaves(compiler, args, call):
         seen.add(id(child))
         if (child.operator == 'const' and child.dtype in INTEGER_BOUNDS
                 and not INTEGER_BOUNDS[child.dtype][0] <= child.value <= INTEGER_BOUNDS[child.dtype][1]):
-            compiler._error(call, '数值函数输入的整数常量超出64位范围')
+            compiler._error(call, 'an integer constant in the function input does not fit in 64 bits')
         pending.extend(child.args)
 
 
@@ -110,13 +110,13 @@ def compile_math(compiler, call):
     name = call.func.id
     count = len(call.args)
     if name not in MATH_FUNCTIONS or call.keywords:
-        compiler._error(call, '数学函数仅支持已登记名称与显式位置参数')
+        compiler._error(call, 'math functions only support registered names with values in order')
     if ((name in ('minimum', 'maximum') and count < 2) or (name == 'clip' and count != 3)
             or (name in ('sqrt', 'square') and count != 1)):
-        compiler._error(call, f'{name}位置参数数量不正确')
+        compiler._error(call, f'{name} has the wrong number of values')
     args = tuple(compiler.visit(arg) for arg in call.args)
     if any(arg.dtype not in (*INTEGER_BOUNDS, D.FLOAT64) for arg in args):
-        compiler._error(call, f'{name}的全部参数必须为数值')
+        compiler._error(call, f'{name}: all values must be numbers')
     check_integer_leaves(compiler, args, call)
 
     if name in ('square', 'sqrt'):
@@ -124,7 +124,7 @@ def compile_math(compiler, call):
         child = args[0]
         unit = units.resolve_unit(child.unit)
         if unit is None or unit.offset:
-            compiler._error(call, f'{name}需要已登记的无偏移单位，摄氏度须先显式转换为K')
+            compiler._error(call, f'{name} needs a registered unit without an offset; convert Celsius to K first')
         if name == 'square':
             return compiler._binary('mul', child, child, call)
         # mA*A先换成A²再开方，根号内倍率不必恰为有理数的平方。
@@ -143,5 +143,5 @@ def compile_math(compiler, call):
         cache = {}
         lower, upper = (_evaluate(bound, {}, cache).value for bound in args[1:])
         if lower.valid and upper.valid and lower.value > upper.value:
-            compiler._error(call, 'clip的静态下界大于上界')
+            compiler._error(call, 'the clip lower limit is above the upper limit')
     return compiler._known_node(_node(name, args[0].dtype, args[0].unit, args))

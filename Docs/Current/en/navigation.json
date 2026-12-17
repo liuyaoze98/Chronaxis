@@ -153,6 +153,10 @@
           "title": "CAN frame export"
         },
         {
+          "path": "frame-convert.md",
+          "title": "Converting CAN log files"
+        },
+        {
           "path": "cli.md",
           "title": "Command-line reference"
         },

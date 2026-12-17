@@ -86,9 +86,9 @@ class RecordCalculationTests(unittest.TestCase):
         for compute in self.backends:
             result = compute(series, CalculationDefinition('energy', 'integral', Interval(300_000_000, 400_000_000)), step_ns=100_000_000)
             self.assertIsNone(result.value)
-            with self.assertRaisesRegex(ValueError, '样本统计'):
+            with self.assertRaisesRegex(ValueError, 'Sample statistics'):
                 compute(series, CalculationDefinition('average', 'sample_mean', series.observation), step_ns=100_000_000)
-            with self.assertRaisesRegex(ValueError, '合成边界'):
+            with self.assertRaisesRegex(ValueError, 'made-up boundaries'):
                 compute(replace(series, actual_value_updates=(True, False, True)),
                         CalculationDefinition('energy', 'integral', series.observation), step_ns=100_000_000)
 

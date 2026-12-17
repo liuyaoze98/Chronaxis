@@ -7,10 +7,7 @@ from importlib import import_module
 
 
 CAN_INSTALL_HINT = (
-    '请在运行分析的同一个 Python 环境重新安装本地 wheel，默认会安装 CAN 依赖：'
-    'python -m pip install "./chronaxis-<版本>-py3-none-any.whl"。'
-    '将文件路径替换为实际收到的安装包；离线时需备齐该 wheel 声明版本的依赖。'
-    '不要通过修改信号字段解决环境缺依赖，也不要仅安装未核实版本的 cantools。'
+    'Reinstall the local wheel in the same Python environment that runs the analysis; it installs the CAN dependencies by default: python -m pip install "./chronaxis-<version>-py3-none-any.whl". Replace the path with the package you received; offline, also have the dependency versions that wheel needs. Do not change signal fields to work around missing dependencies, and do not install a cantools version that is not checked.'
 )
 
 
@@ -23,7 +20,7 @@ class CANDependencyError(ImportError):
         """保存缺项及安装建议。参数: module_name 为缺失模块名。返回: None。异常: 无。"""
         self.module_name = module_name
         self.hint = CAN_INSTALL_HINT
-        super().__init__(f'缺少 CAN 读取/解码依赖：{module_name}。{self.hint}')
+        super().__init__(f'Missing CAN read/decode dependency: {module_name}. {self.hint}')
 
 
 def import_can_dependency(module_name):
@@ -34,7 +31,7 @@ def import_can_dependency(module_name):
     其他 ImportError 原样传播，避免将损坏或不兼容安装误报成信号错误。
     """
     if module_name not in ('can', 'cantools', 'natsort'):
-        raise ValueError('不是已声明的 CAN 依赖')
+        raise ValueError(' is not a declared CAN dependency')
     try:
         return import_module(module_name)
     except ModuleNotFoundError as error:

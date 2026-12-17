@@ -24,7 +24,7 @@ def load_batch_plan(path: str | Path) -> BatchPlan:
     副作用:
         读取批量文件，template模式还读取模板与必要DBC、枚举输入集合；不创建输出目录。"""
     if not isinstance(path, (str, Path)):
-        raise PlanValidationError('$', '批量配置路径必须为Path或文本')
+        raise PlanValidationError('$', 'the batch config path must be a Path or text')
     target = Path(path).absolute()
     try:
         document = load_configuration(target)

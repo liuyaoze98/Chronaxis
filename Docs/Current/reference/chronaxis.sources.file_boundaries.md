@@ -4,7 +4,8 @@
 
 输入为前后两个精确时刻、时间种类及读取器已经取得的日期参照（不带时区的当地时间纳秒）。
 相对时间下每个文件从自己的日期起算，按日期差给出逐文件offset建议；日期只精确到秒
-造成的不到1秒重叠单独说明；其余情况提示核对顺序或改用按时间归并。串行与并行读取共用。
+造成的不到1秒重叠单独说明；其余情况提示核对顺序或改用按时间排。串行与并行读取共用。
+VOLUME-JOIN-01（2026-12-15）：提示里的取值改为新名字merge_by_time、move_to_follow（EN-OUTPUT-01把整句改为英文）。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
@@ -48,7 +49,7 @@ _seconds_text(value: Decimal) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_boundaries.py:13`](../../../src/chronaxis/sources/file_boundaries.py#L13)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_boundaries.py:14`](../../../src/chronaxis/sources/file_boundaries.py#L14)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-boundary_message"></a>
 ## `boundary_message`
@@ -73,7 +74,7 @@ boundary_message(previous: Decimal, current: Decimal, *, relative: bool, name: s
 
 ### 返回说明
 
-一句中文说明。
+一句英文说明。
 
 ### 异常说明
 
@@ -81,4 +82,4 @@ boundary_message(previous: Decimal, current: Decimal, *, relative: bool, name: s
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_boundaries.py:20`](../../../src/chronaxis/sources/file_boundaries.py#L20)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/sources/file_boundaries.py:21`](../../../src/chronaxis/sources/file_boundaries.py#L21)（行号对应 Chronaxis 0.5.0 源码）。

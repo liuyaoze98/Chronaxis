@@ -20,14 +20,14 @@ def run_prepared(spec: dict, output: str | Path, *, engine: str, database: objec
     """
     table_format = spec.get('table_format','jsonl')
     if table_format not in ('jsonl','csv','readable_csv'):
-        raise ValueError('fast仅支持readable_csv、csv或jsonl汇总')
+        raise ValueError('fast only supports readable_csv, csv or jsonl results')
     root = output_root(output)
     from .session import run_session
     execution = {}
     rows,warnings = run_session(spec,database,cancel_event=cancel_event,work_dir=work_dir,
                                statistics=execution,_programs_checked=_programs_checked)
     if cancel_event is not None and cancel_event.is_set():
-        raise InterruptedError('发布结果前取消')
+        raise InterruptedError('Cancelled before publishing the results')
     table = 'results.jsonl' if table_format == 'jsonl' else 'results.csv'
     manifest = 'run_manifest.json'
     names = PublicationNames(root, (table,manifest))
@@ -37,15 +37,15 @@ def run_prepared(spec: dict, output: str | Path, *, engine: str, database: objec
             with (temp/table).open('x',encoding='utf-8',newline='') as out:
                 if table_format == 'readable_csv':
                     writer = csv.writer(out)
-                    writer.writerow(['计算项','结果','单位','状态','说明'])
-                    reasons = {'no_target_frames':'没有目标报文','no_target_in_domain':'分析范围内没有目标报文',
-                               'empty_file':'文件无观测数据','no_selected_direction':'有效目标帧均未进入该方向桶',
-                               'invalid_frames_excluded':'已排除无效帧，帧数见运行清单warnings',
-                               'data_gaps':'帧间隔超过有效期的部分未计入，详见运行清单warnings'}
-                    statuses = {'complete': '完整', 'partial': '部分有效'}
+                    writer.writerow(['Calculation','Result','Unit','Status','Note'])
+                    reasons = {'no_target_frames':'no target frames','no_target_in_domain':'no target frames in the analysis range',
+                               'empty_file':'no data in the file','no_selected_direction':'no valid target frame went into this direction',
+                               'invalid_frames_excluded':'invalid frames excluded; see warnings in the run manifest for the count',
+                               'data_gaps':'gaps between frames longer than the expire time were not counted; see warnings in the run manifest'}
+                    statuses = {'complete': 'complete', 'partial': 'partial'}
                     for row in rows:
                         writer.writerow([row['name'],row['value'],row['unit'],
-                                         statuses.get(row['status'], '无法确定'),
+                                         statuses.get(row['status'], 'indeterminate'),
                                          reasons.get(row.get('reason'),'')])
                 elif table_format == 'csv':
                     writer = csv.DictWriter(out,fieldnames=['name','value','unit','status','reason'])

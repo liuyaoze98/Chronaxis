@@ -285,7 +285,7 @@ def _numeric_dtype(signal):
         return 'int64'
     if 0 <= limits[0] and limits[1] < 2**64:
         return 'uint64'
-    raise ValueError('DBC缩放后的整数超出64位，请显式选择dtype并核对数值范围')
+    raise ValueError('the scaled DBC integer does not fit in 64 bits; choose a dtype and check the value range')
 
 
 def _enum_choices(signal, readable=None):
@@ -296,16 +296,16 @@ def _enum_choices(signal, readable=None):
     异常: ValueError为缺少枚举、解码码值含小数或标签为空。
     """
     if not signal.choices:
-        raise ValueError('DBC没有该信号的枚举表，请提供choices或选择数值dtype')
+        raise ValueError('the DBC has no value table for this signal; give choices or choose a numeric dtype')
     result = []
     for code, label in signal.choices.items():
         value = signal.conversion.raw_to_scaled(code, decode_choices=False)
         # 核心枚举编码保持int/bool/str契约；不把浮点物理值截断成整数码。
         if type(value) is not int or signal.is_float:
-            raise ValueError('DBC枚举缩放产生浮点值，当前枚举编码不支持；请使用数值dtype，不会截断或重复缩放')
+            raise ValueError('the DBC enum scaling gives decimal values, which enum codes do not support; use a numeric dtype (values are not cut or scaled twice)')
         text = str(label) if readable is None else readable.get(int(code), str(label))
         if not text:
-            raise ValueError('DBC枚举标签为空，请提供明确choices')
+            raise ValueError('the DBC enum labels are empty; give choices')
         result.append([value,text])
     return result
 
@@ -351,26 +351,26 @@ def _unreachable(value, signals):
     signal = signals[0]
     low, high = _raw_limits(signal)
     raw, exact = _nearest(value, signal)
-    tail = '；也可以用 valid_range 按换算后的有效范围排除无效码'
+    tail = '; you can also exclude invalid codes with valid_range on the decoded values'
     # 数值相等只差类型：原比对按类型与值精确匹配，5.0不会命中整数5。
     if raw is not None and exact == value:
-        kind = '整数' if type(exact) is int else '浮点数'
-        return (f'invalid_values中的{value!r}与DBC解码值的类型不同，永远不会命中',
-                f'DBC把信号{signal.name}解码为{kind}，请写成{exact!r}' + tail)
+        kind = 'an integer' if type(exact) is int else 'a decimal number'
+        return (f'{value!r} in invalid_values has a different type from the decoded DBC values, so it never matches',
+                f'the DBC decodes signal {signal.name} as {kind}; write {exact!r}' + tail)
     # 写的是DBC取值表里的原始码：它在位长范围内，但解码后是另一个值。
     if type(value) is int and low <= value <= high:
         code = _scaled(signal, value)
-        return (f'invalid_values中的{value}不是信号{signal.name}解码后能得到的值，永远不会命中',
-                f'{value}看起来是DBC原始码，它解码为{code!r}。按原始码写 invalid_raw_codes: [{value}]，'
-                f'或在 invalid_values 写 {code!r}' + tail)
+        return (f'{value} in invalid_values is not a value signal {signal.name} can decode to, so it never matches',
+                f'{value} looks like a raw DBC code; it decodes to {code!r}. Write it as a raw code with invalid_raw_codes: [{value}], '
+                f'or write {code!r} in invalid_values' + tail)
     # 接近某个原始码的解码值，但没有完全相等（例如把1038.3000000000002写成1038.3）。
     if raw is not None:
-        return (f'invalid_values中的{value!r}不是信号{signal.name}解码后能得到的值，永远不会命中',
-                f'最接近的可解码值是{exact!r}（原始码{raw}）。要排除该码，写 invalid_raw_codes: [{raw}]，'
-                f'或在 invalid_values 写 {exact!r}' + tail)
+        return (f'{value!r} in invalid_values is not a value signal {signal.name} can decode to, so it never matches',
+                f'the nearest value it can decode to is {exact!r} (raw code {raw}). To exclude that code, write invalid_raw_codes: [{raw}], '
+                f'or write {exact!r} in invalid_values' + tail)
     ends = sorted((_scaled(signal, low), _scaled(signal, high)))
-    return (f'invalid_values中的{value!r}超出信号{signal.name}解码后的范围{ends[0]!r}～{ends[1]!r}，永远不会出现',
-            '检查是否写错了信号或单位' + tail)
+    return (f'{value!r} in invalid_values is outside the decoded range {ends[0]!r}~{ends[1]!r} of signal {signal.name}, so it never occurs',
+            'check whether the signal or unit is wrong' + tail)
 
 
 # 表示“无效数据”的取值表文字（不分大小写）。Fault、Error、Init、Default、Unknown是故障/状态信号的正常取值，不在其中。
@@ -490,7 +490,7 @@ def _decoded_interval(signal, first, last):
 
 def _raw_text(first, last, label):
     """诊断中一段原始码的写法。参数: 区间两端与文字。返回: 如“12001～16381（Reserved~）”。异常: 无。"""
-    return (f'{first}' if first == last else f'{first}～{last}') + f'（{label}）'
+    return (f'{first}' if first == last else f'{first}~{last}') + f' ({label})'
 
 
 class DBCDefaults:
@@ -540,10 +540,10 @@ class DBCDefaults:
                     values = [_numeric_dtype(signal) for signal in signals]
                 elif name == 'code_dtype':
                     if any(signal.is_float or signal.scale != 1 or signal.offset != 0 for signal in signals):
-                        raise ValueError('enum_code 需要原整数；该 DBC 已缩放或提供浮点解码值')
+                        raise ValueError('enum_code needs the raw integer; this DBC is scaled or gives decimal decoded values')
                     values = ['int64' if signal.is_signed else 'uint64' for signal in signals]
                     if 'code_dtype' in raw and any(value != raw['code_dtype'] for value in values):
-                        raise ValueError('code_dtype 与 DBC 原始整数有符号性不符')
+                        raise ValueError('code_dtype does not match the signedness of the raw DBC integer')
                 elif name in ('unit', 'input_unit'):
                     # 无单位定义时标未知，不冒称已核实为V/A或无量纲。
                     values = [signal.unit or ('1' if result.get('dtype') in ('enum','bool') else 'unknown') for signal in signals]
@@ -551,7 +551,7 @@ class DBCDefaults:
                     _, readable = self._signals(config, field, path, readable=True)
                     values = [_enum_choices(signal, labels) for signal, labels in zip(signals, readable)]
                 if any(value != values[0] for value in values[1:]):
-                    raise ValueError(f'候选DBC的{name}不同，请补充帧类型或显式{name}')
+                    raise ValueError(f'the candidate DBC definitions differ in {name}; add the frame type or write {name}')
                 result[name] = values[0]
         except PlanValidationError:
             # 该DBC此前已加载失败（_signals报告），保持原来的阻塞诊断，不再包一层“无法补充”。
@@ -559,10 +559,10 @@ class DBCDefaults:
         except CANDependencyError as error:
             # 这是来源的安装环境缺项，不要求用户反复修改当前信号字段。
             raise PlanValidationError('$.sources', str(error), error.code,
-                hint=error.hint, object_name='来源 ' + config.name) from error
+                hint=error.hint, object_name='source ' + config.name) from error
         except Exception as error:
             # 不吞文件/解析错误，不用猜测值替代无法读取的元数据。
-            raise PlanValidationError(path,'无法从DBC补充信号声明：'+str(error)) from error
+            raise PlanValidationError(path,'cannot fill in the signal settings from the DBC: '+str(error)) from error
         return result
 
     def _signals(self, config, field, path, *, readable=False):
@@ -574,7 +574,7 @@ class DBCDefaults:
         """
         key = str(config.dbc_path)
         if key in self.failures:
-            raise PlanValidationError(path, 'DBC加载已失败，先修复 ' + self.failures[key], 'blocked_dependency')
+            raise PlanValidationError(path, 'loading the DBC already failed; first fix ' + self.failures[key], 'blocked_dependency')
         if key not in self.databases:
             if key in self.load_errors:
                 # 无效码自动判定先试过并失败时不再打开；在本信号位置报告同一原错误（FIX-RIGID-01核对FIX-INVALID-01）。
@@ -607,9 +607,9 @@ class DBCDefaults:
         except CANDependencyError as error:
             # 与补全元数据相同：安装环境缺项归到来源，不要求修改信号字段。
             raise PlanValidationError('$.sources', str(error), error.code,
-                hint=error.hint, object_name='来源 ' + config.name) from error
+                hint=error.hint, object_name='source ' + config.name) from error
         except Exception as error:
-            raise PlanValidationError(path, '无法从DBC读取信号定义以核对无效值：' + str(error)) from error
+            raise PlanValidationError(path, 'cannot read the signal definitions from the DBC to check invalid values: ' + str(error)) from error
 
     def dbc_invalid(self, raw, config, field, path):
         """识别DBC取值表中表示无效的码（FIX-INVALID-01/E1，默认开启）。
@@ -623,15 +623,15 @@ class DBCDefaults:
         """
         policy = raw.get('dbc_invalid', 'auto')
         if policy not in ('auto', 'ignore'):
-            raise PlanValidationError(path + '.dbc_invalid', 'dbc_invalid只能是auto或ignore',
-                hint='省略或写auto按DBC取值表自动判定无效码；写ignore不判定')
+            raise PlanValidationError(path + '.dbc_invalid', 'dbc_invalid must be auto or ignore',
+                hint='leave it out or write auto to find invalid codes from the DBC value table; write ignore to skip this')
         if policy == 'ignore':
             return (), 'ignored', None
         # 自动判定是默认行为，不能借它把原来由运行时读取链报出的错误（DBC不存在、报文/信号缺失、帧类型不符）
         # 提前成计划错误；读不到时记为unavailable并在validate说明，运行时仍按原路径报错。
         key = str(config.dbc_path)
         if key in self.failures:
-            return (), 'unavailable', 'DBC此前加载失败'
+            return (), 'unavailable', 'loading the DBC failed earlier'
         try:
             signals, readable = self._signals(config, field, path, readable=True)
         except Exception as error:  # noqa: BLE001 - 任何读取/定位失败都只是“未判定”，不改变原错误出处
@@ -646,16 +646,16 @@ class DBCDefaults:
                    for signal, segments in zip(signals, found)]
         # 多份候选定义须标出相同的无效解码值，否则不知道运行时按哪一份判定。
         if any(item != decoded[0] for item in decoded[1:]):
-            raise PlanValidationError(path + '.field', f'同ID的多份DBC定义对信号{signals[0].name}标出的无效码不同',
-                hint='在 field 中写明帧类型（is_fd、is_extended），使定位只对应一份定义；或写 dbc_invalid: ignore')
+            raise PlanValidationError(path + '.field', f'DBC definitions with the same ID mark different invalid codes for signal {signals[0].name}',
+                hint='write the frame type (is_fd, is_extended) in field so the location matches one definition only; or write dbc_invalid: ignore')
         if not found[0]:
             return (), 'none', None
         unit = (' ' + signals[0].unit) if signals[0].unit else ''
         parts = []
         for (first, last, label), (low, high) in zip(found[0], decoded[0]):
-            value = f'{low!r}' if low == high else f'{low!r}～{high!r}'
-            parts.append(_raw_text(first, last, label)[:-1] + f'，解码值{value}{unit}）')
-        return decoded[0], 'found', '原始码' + '、'.join(parts)
+            value = f'{low!r}' if low == high else f'{low!r}~{high!r}'
+            parts.append(_raw_text(first, last, label)[:-1] + f', decoded value {value}{unit})')
+        return decoded[0], 'found', 'raw codes ' + ', '.join(parts)
 
     def state_labels(self, config, field, path):
         """取数值CAN信号的DBC取值表，供条件中按状态文字比较（FIX-STATE-01）。
@@ -708,23 +708,23 @@ class DBCDefaults:
         for index, code in enumerate(codes):
             where = f'{path}.invalid_raw_codes[{index}]'
             if type(code) is not int:
-                raise PlanValidationError(where, 'invalid_raw_codes须为整数原始码，即DBC取值表中的数字')
+                raise PlanValidationError(where, 'invalid_raw_codes must be integer raw codes, the numbers in the DBC value table')
             results = []
             for signal in signals:
                 # IEEE浮点信号的报文位就是浮点数，没有可按取值表理解的整数原始码。
                 if signal.is_float:
-                    raise PlanValidationError(where, f'DBC信号{signal.name}是IEEE浮点数，没有整数原始码',
-                        hint='在 invalid_values 写解码后的值，或用 valid_range')
+                    raise PlanValidationError(where, f'DBC signal {signal.name} is an IEEE float and has no integer raw codes',
+                        hint='write decoded values in invalid_values, or use valid_range')
                 low, high = _raw_limits(signal)
                 if not low <= code <= high:
-                    sign = '有符号' if signal.is_signed else '无符号'
-                    raise PlanValidationError(where, f'原始码{code}超出信号{signal.name}的{signal.length}位{sign}范围{low}～{high}',
-                        hint='核对DBC取值表中的原始码与信号定位')
+                    sign = 'signed' if signal.is_signed else 'unsigned'
+                    raise PlanValidationError(where, f'raw code {code} is outside the {signal.length}-bit {sign} range {low}~{high} of signal {signal.name}',
+                        hint='check the raw codes in the DBC value table and the signal location')
                 results.append(_scaled(signal, code))
             # 多份候选定义须换算到同一类型与数值，否则不知道运行时按哪一份比较。
             if any(type(item) is not type(results[0]) or item != results[0] for item in results[1:]):
-                raise PlanValidationError(where, f'原始码{code}在同ID的多份DBC定义中解码为不同的值：{results!r}',
-                    hint='在 field 中写明帧类型（is_fd、is_extended），使定位只对应一份定义')
+                raise PlanValidationError(where, f'raw code {code} decodes to different values in DBC definitions with the same ID: {results!r}',
+                    hint='write the frame type (is_fd, is_extended) in field so the location matches one definition only')
             decoded.append(results[0])
         for index, value in enumerate(values):
             # bool是int的子类；只检查数值项，字符串、布尔与null保持原样。

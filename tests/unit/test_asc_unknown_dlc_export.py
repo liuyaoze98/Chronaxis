@@ -36,7 +36,7 @@ class UnknownRemoteDLCExportTests(unittest.TestCase):
         """两种明细模式均保留省略DLC，明确零仍为零。参数: 无。返回: None。异常: 断言。"""
         for compact in (True, False):
             with self.subTest(compact=compact):
-                manifest = export_can_frames(self.records, FrameExportSpec(), Interval(0, 200000000),
+                manifest = export_can_frames(self.records, FrameExportSpec(split=False, name='frames'), Interval(0, 200000000),
                     self.root / str(compact), self.budget, source='bus', device_label='试验台', compact=compact)
                 with ASCRead(ASCSpec(published_file(manifest, 'frames.asc')), self.budget) as reader:
                     actual = tuple(reader)
@@ -58,8 +58,8 @@ class UnknownRemoteDLCExportTests(unittest.TestCase):
     def test_blf_refuses_unknown_length_and_releases_resources(self):
         """BLF不能表达未知长度时拒绝发布，不编造DLC。参数: 无。返回: None。异常: 断言。"""
         destination = self.root / 'blf'
-        spec = FrameExportSpec('blf', 0, 'relative', '2026-11-11', 480)
-        with self.assertRaisesRegex(ValueError, '未提供DLC'):
+        spec = FrameExportSpec('blf', 0, 'relative', '2026-11-11', 480, split=False, name='frames')
+        with self.assertRaisesRegex(ValueError, 'has no DLC'):
             export_can_frames(self.records, spec, Interval(0, 200000000), destination,
                 self.budget, source='bus', device_label='lab-pc')
         self.assertFalse(destination.exists())
@@ -99,7 +99,7 @@ class UnknownRemoteDLCExportTests(unittest.TestCase):
         interval = Interval(records[0].time_ns, records[-1].time_ns + 1)
         for format_name in ('asc', 'blf'):
             with self.subTest(format=format_name):
-                spec = FrameExportSpec(format_name, source_time_reference='epoch')
+                spec = FrameExportSpec(format_name, source_time_reference='epoch', split=False, name='frames')
                 manifest = export_can_frames(records, spec, interval, self.root / format_name,
                     self.budget, source='bus', device_label='lab-pc', compact=True)
                 path = published_file(manifest, 'frames.' + format_name)

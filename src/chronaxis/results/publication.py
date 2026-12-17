@@ -18,7 +18,7 @@ def output_root(value):
     root = Path(value).absolute()
     require_publication_platform()
     if root.is_symlink() or root.is_junction() or (root.exists() and not root.is_dir()):
-        raise FileExistsError('输出目标必须为目录：' + str(root))
+        raise FileExistsError('The output target must be a folder: ' + str(root))
     return root
 
 
@@ -41,7 +41,7 @@ class PublicationNames:
         self.completed = False
         names = tuple(names)
         if any(Path(n).name != n or n in ('.', '..') for n in names):
-            raise ValueError('发布名称必须是单层文件或目录名')
+            raise ValueError('An output name must be a single file or folder name')
         base = datetime.now().astimezone().strftime('%Y%m%d_%H%M%S_%f')
         index = 0
         permission_retry = False
@@ -79,7 +79,7 @@ class PublicationNames:
                 try:
                     self.close()
                 except BaseException as cleanup:
-                    error.add_note('命名锁释放失败：' + str(cleanup))
+                    error.add_note('Failed to release the name lock: ' + str(cleanup))
                 raise
             self.stamp = stamp
             return
@@ -88,25 +88,25 @@ class PublicationNames:
         """先移数据再移清单。参数: temporary临时目录、last完成文件、installer可选rename、only本次子集。返回: None。异常: IO/取消。"""
         move = move_no_replace if installer is None else installer
         if directory_identity(self.root)!=self._root_identity:
-            raise ValueError('发布根目录身份已变化')
+            raise ValueError('The identity of the output folder changed')
         temporary_identity=directory_identity(Path(temporary))
         # 同一报告再次写出时，既有成功移动不属于此次失败的回滚范围。
         self.moved = []
         self.completed = False
         selected = tuple(self.names) if only is None else tuple(only)
         if last not in selected or any(name not in self.names for name in selected):
-            raise ValueError('发布子集必须属于本次命名并包含完成清单')
+            raise ValueError('The published files must belong to this run\'s names and include the completion manifest')
         try:
             for name in (*[n for n in selected if n != last], last):
                 if directory_identity(Path(temporary))!=temporary_identity or directory_identity(self.root)!=self._root_identity:
-                    raise ValueError('发布父目录身份已变化')
+                    raise ValueError('The identity of the output parent folder changed')
                 source, target = Path(temporary) / name, self.root / self.names[name]
                 identity = _identity(source)
                 # 先登记候选身份，覆盖系统调用已完成却在返回前取消的情况。
                 self.moved.append((source, target, identity))
                 move(source, target)
                 if _identity(target)!=identity:
-                    raise ValueError('移动后的发布对象身份已变化')
+                    raise ValueError('The identity of a published object changed after it was moved')
             # 释放失败也进入回滚，不能留下completed却报告本次没有发布。
             self.close()
             self.completed = True
@@ -120,12 +120,12 @@ class PublicationNames:
                         move_no_replace(target, source)
                     elif target.name == self.names[last]:
                         # 外部替换的清单可能仍引用本次数据；不能删除其依赖。
-                        error.add_note('完成清单已被替换，保留已发布文件供调用者核对')
+                        error.add_note('The completion manifest was replaced; the published files are kept for checking')
                         break
                 except BaseException as cleanup:
                     if not rollback_started and isinstance(cleanup, FileNotFoundError):
                         continue
-                    error.add_note('发布回滚未完成：' + str(cleanup))
+                    error.add_note('Publish rollback did not finish: ' + str(cleanup))
                     if target.name == self.names[last]:
                         # rename可能已完成，随后目录fd关闭才报错；按实际文件身份判断。
                         try:
@@ -138,21 +138,21 @@ class PublicationNames:
                             except FileNotFoundError:
                                 source_identity = None
                         except BaseException as inspection:
-                            error.add_note('无法确认完成清单位置，保留数据：' + str(inspection))
+                            error.add_note('Cannot confirm where the completion manifest is; the data are kept: ' + str(inspection))
                             break
                         if target_identity is None and source_identity == identity:
-                            error.add_note('完成清单已撤回临时目录，继续撤回其数据文件')
+                            error.add_note('The completion manifest was moved back to the temporary folder; its data files are moved back next')
                             continue
                         self.completed = target_identity == identity
                         if self.completed:
-                            error.add_note('完成清单仍已发布，其数据文件完整保留')
+                            error.add_note('The completion manifest is still published; its data files are all kept')
                         else:
-                            error.add_note('完成清单位置或身份已变化，保留数据供核对')
+                            error.add_note('The place or identity of the completion manifest changed; the data are kept for checking')
                         break
             try:
                 self.close()
             except BaseException as cleanup:
-                error.add_note('发布锁释放失败：' + str(cleanup))
+                error.add_note('Failed to release the publish lock: ' + str(cleanup))
             raise
 
     def close(self):

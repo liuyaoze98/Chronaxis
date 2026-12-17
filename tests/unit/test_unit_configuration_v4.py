@@ -100,7 +100,7 @@ class UnitConfigurationV4Tests(unittest.TestCase):
         signal = AnalysisPlan.from_dict(raw).signals[0].definition
         self.assertEqual((signal.scale, signal.offset, signal.unit_status), (1, 0, 'unverified'))
         raw['signals'][0]['unit'] = 'V'
-        with self.assertRaisesRegex(PlanValidationError, '完整scale/offset'):
+        with self.assertRaisesRegex(PlanValidationError, 'full scale/offset'):
             AnalysisPlan.from_dict(raw)
         # 明确系数可以保留，但不能把未知关系标成verified。
         raw['signals'][0]['conversion'].update(scale=2, offset=3)

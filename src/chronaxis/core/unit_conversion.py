@@ -22,7 +22,7 @@ def require_config_version(version: int) -> int:
     """
     # 版本在计划内冻结，不能从全局状态隐式切换。
     if type(version) is not int or version != 4:
-        raise ValueError('当前仅支持config_version=4；请按当前配置重新填写旧版本')
+        raise ValueError('Only config_version=4 is supported; rewrite older configurations in the current format')
     return version
 
 
@@ -52,7 +52,7 @@ def affine_conversion(input_unit: str, unit: str) -> tuple[int | float, int | fl
     if source is None or target is None:
         if input_unit != unit:
             # 列出两端单位，用户可直接核对哪一端不在登记表中（AI-PROG-01/B3）。
-            raise ValueError(f'未知单位之间不能自动推导转换（{input_unit} → {unit}），请填写完整scale/offset')
+            raise ValueError(f'A conversion between unknown units cannot be worked out ({input_unit} → {unit}); give the full scale/offset')
         return 1, 0, 'unverified'
     scale, offset = conversion(source, target)
     factor = (scale.factor.numerator if scale.pi_power == 0 and scale.factor.denominator == 1
@@ -83,7 +83,7 @@ def validate_conversion_v4(input_unit: str, unit: str, scale: int | float,
         factor_matches = type(scale) is float and scale == expected.to_float() * direction_factor
     offset_matches = Fraction(str(offset)) == shift or type(offset) is float and offset == float(shift)
     if not factor_matches or not offset_matches:
-        raise ValueError(f'已知单位转换系数与{input_unit}→{unit}不一致')
+        raise ValueError(f'The known unit conversion factor does not match {input_unit}→{unit}')
     return 'verified'
 
 
@@ -96,7 +96,7 @@ def converted_dtype(dtype: SignalDType, scale: int | float, offset: int | float)
     """
     # 提升与样本值无关；大整数是否可精确转float仍由实际数值核检查。
     if not isinstance(dtype, SignalDType):
-        raise TypeError('dtype必须为SignalDType')
+        raise TypeError('dtype must be a SignalDType')
     require_number(scale, 'scale')
     require_number(offset, 'offset')
     if dtype in (SignalDType.INT64, SignalDType.UINT64):

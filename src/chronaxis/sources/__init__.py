@@ -23,7 +23,7 @@ def __getattr__(name: str) -> object:
     """按公开名称返回原对象；未知名称抛 AttributeError，不导入其他来源。"""
     module = _EXPORTS.get(name)
     if module is None:
-        raise AttributeError(f'chronaxis.sources没有公开属性{name!r}')
+        raise AttributeError(f'chronaxis.sources has no public attribute {name!r}')
     value = getattr(import_module('.'+module,__name__),name)
     globals()[name] = value
     return value

@@ -27,6 +27,7 @@ outputs:                           # 选择额外导出的数据及格式；默�
       max_gap: 2s                  # 限制用于插值的相邻记录间隔；按允许缺测程度选择
   can_frames:                      # 配置原始或重建CAN帧的额外导出；与信号CSV分别设置
     format: asc                    # 选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+    name: joint                        # 填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
     resampling:                    # 设置重建CAN帧网格；根据DBC重写选定信号，其他位取基础帧
       period: 500ms                # 指定重建CAN帧的网格周期；与信号CSV网格独立
       max_gap: 2s                  # 限制重建帧使用的记录间隔；超过上限不伪造连续数据

@@ -71,7 +71,7 @@ class SampleBudgetBatchingTests(unittest.TestCase):
         try:
             owner.consume(((0, ScalarValue(2, D.INT64)), (2, ScalarValue(3, D.INT64))),
                           actual_value_updates=(True, True))
-            with self.assertRaisesRegex(BudgetExceededError, 'peak_current.*样本统计工作区不足'):
+            with self.assertRaisesRegex(BudgetExceededError, 'peak_current.*not enough work space for sample statistics'):
                 owner.finish()
         finally:
             owner.close()

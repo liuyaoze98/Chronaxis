@@ -21,7 +21,7 @@
 | calculations | 否，缺省为空 | 声明要算出哪些结果；每项用operation选算法，用scope选会话、事件或片段范围，用expr/condition选输入 |
 | message_calculations | 否，缺省为空 | 按原消息累计一次表达式贡献，与普通时间积分分开 |
 | intervals | 否，默认actual | intervals.default提供统一间隔；节点自己的interval就地覆盖，不另写overrides名称表 |
-| outputs | 否 | 默认中文可读CSV与JSON运行清单；需要原交换字段时显式tables: csv或jsonl；贡献明细、信号导出和CAN导出默认关闭 |
+| outputs | 否 | 默认可读CSV（英文列名）与JSON运行清单；需要原交换字段时显式tables: csv或jsonl；贡献明细、信号导出和CAN导出默认关闭 |
 | execution | 否 | 控制文件读取进程数、计算实现、资源使用及数据不全时的处理，各项都可省略。见[执行设置](execution.md) |
 | diagnostics | 否，全为false | 选择是否额外记录逐项定位信息、完整性校验以及保留临时文件；按排错需求启用，详见[诊断](execution.md#diagnostics) |
 | metadata | 否，空对象 | 保存附加信息；device_label控制运行清单设备标签，分析和导出均缺省pending，填写时须为非空文本。见[运行说明](execution.md)，其他备注不改变计算 |

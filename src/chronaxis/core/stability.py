@@ -29,11 +29,11 @@ class StabilitySpec:
     def __post_init__(self):
         """拒绝负值、bool及超int64时长。参数: 无。返回: None。异常: 类型/范围错误。"""
         if type(self.track_duration) is not bool:
-            raise TypeError('track_duration必须bool')
+            raise TypeError('track_duration must be bool')
         for name in ('enter_ns', 'exit_ns'):
             value = require_int64_ns(getattr(self, name), name)
             if value < 0:
-                raise ValueError('防抖时长不能为负')
+                raise ValueError('The debounce time cannot be negative')
             object.__setattr__(self, name, value)
 
 
@@ -44,7 +44,7 @@ def invert_tick(tick):
     异常: TypeError为非ConditionTick；不修改输入。
     """
     if not isinstance(tick, ConditionTick):
-        raise TypeError('防抖条件需要ConditionTick')
+        raise TypeError('The debounce condition must be a ConditionTick')
     opposite = {Truth.TRUE: Truth.FALSE, Truth.FALSE: Truth.TRUE, Truth.UNKNOWN: Truth.UNKNOWN}
     return replace(tick, state=opposite[tick.state], point_state=opposite[tick.point_state])
 
@@ -66,9 +66,9 @@ class StabilityDetector:
         """
         require_detector(rule, start_ns, end_ns, source_refs)
         if not isinstance(spec, StabilitySpec) or rule.rule_type != 'condition_duration' or rule.minimum_duration_ns != 0:
-            raise ValueError('迟滞需要StabilitySpec及duration=0活动规则')
+            raise ValueError('Hysteresis needs a StabilitySpec and an activity rule with duration=0')
         if backend not in ('reference', 'numpy'):
-            raise ValueError('迟滞后端需reference或numpy')
+            raise ValueError('The hysteresis backend must be reference or numpy')
         # 参考入口不导入NumPy；两者共用状态转换协议，活动核独立执行。
         detector_type = ReferenceTemporalDetector
         if backend == 'numpy':
@@ -110,7 +110,7 @@ class StabilityDetector:
         if not self.spec.track_duration:
             return None
         if not self.finished:
-            raise ValueError('迟滞累计只能在finish后读取')
+            raise ValueError('Hysteresis totals can only be read after finish')
         return self._active_ns, self._known_ns
 
     @property
@@ -129,7 +129,7 @@ class StabilityDetector:
         返回: Truth或None（中间区间）。异常: ValueError为同时满足进出条件。
         """
         if enter is Truth.TRUE and exit is Truth.TRUE:
-            raise ValueError('迟滞进入和退出条件同时成立，请设置不重叠的条件')
+            raise ValueError('The hysteresis enter and exit conditions both hold at once; set conditions that do not overlap')
         if enter is Truth.UNKNOWN or exit is Truth.UNKNOWN:
             return Truth.UNKNOWN
         if enter is Truth.TRUE:
@@ -188,7 +188,7 @@ class StabilityDetector:
         异常: 输入/顺序/同刻冲突/finish后推进错误；发生错误后调用方应丢弃实例。
         """
         if self.finished:
-            raise ValueError('迟滞检测器已finish')
+            raise ValueError('The hysteresis detector has finished')
         require_batch(ticks, self.start_ns, self.end_ns, self.last_time, self.ended)
         from .temporal_clock import require_clock_advances
         require_clock_advances(ticks, advances, self.record_clock, self.last_time)
@@ -196,7 +196,7 @@ class StabilityDetector:
             exit_ticks = tuple(invert_tick(tick) for tick in ticks)
         require_batch(exit_ticks, self.start_ns, self.end_ns, self.last_time, self.ended)
         if len(ticks) != len(exit_ticks) or any(a.time_ns != b.time_ns for a, b in zip(ticks, exit_ticks)):
-            raise ValueError('迟滞两个条件必须在相同的完整时间组求值')
+            raise ValueError('Both hysteresis conditions must be evaluated in the same complete time groups')
         output = []
         for index, (enter, exit) in enumerate(zip(ticks, exit_ticks)):
             time_ns = int(enter.time_ns)

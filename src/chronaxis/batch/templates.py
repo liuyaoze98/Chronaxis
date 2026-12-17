@@ -21,16 +21,16 @@ def template_jobs(raw, base):
     template=expand_document_imports(load_configuration(path)).data
     sources=template.get('sources',[]) if type(template) is dict else []
     if type(sources) is not list or any(type(source) is not dict for source in sources):
-        raise PlanValidationError('$.template','模板sources必须为来源对象数组')
+        raise PlanValidationError('$.template','template sources must be a list of source objects')
     selector=raw.get('source')
     if selector is not None:selector=text_at(selector,'$.source',identifier=True)
     candidates=[i for i,s in enumerate(sources) if selector is None or s.get('name',f'source_{i+1}')==selector]
     if len(candidates)!=1:
-        raise PlanValidationError('$.source','模板必须能唯一确定要替换文件的来源；多来源时填写source')
+        raise PlanValidationError('$.source','the template must name one source whose files are replaced; with several sources write source')
     index=candidates[0]
     selected=sources[index]
     if selected.get('source_type')=='memory':
-        raise PlanValidationError('$.source','目录批量模板不能替换内存来源')
+        raise PlanValidationError('$.source','a folder batch template cannot replace an in-memory source')
     files,shifts=expand_source_files(dict(paths=raw['inputs'],source_type=selected.get('source_type')),base,'$.inputs')
     jobs=[]
     for number,file in enumerate(files,1):

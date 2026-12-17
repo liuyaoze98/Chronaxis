@@ -29,8 +29,8 @@ def initialize_configuration(scene, output, *, style='annotated'):
     except BaseException as error:
         for path in reversed(created_files):
             try:path.unlink()
-            except OSError as cleanup:error.add_note('未能清理本次文件 '+str(path)+': '+str(cleanup))
+            except OSError as cleanup:error.add_note('Failed to clean up this run\'s file '+str(path)+': '+str(cleanup))
         for directory in reversed(created_directories):
             try:directory.rmdir()
-            except OSError as cleanup:error.add_note('未能清理本次空目录 '+str(directory)+': '+str(cleanup))
+            except OSError as cleanup:error.add_note('Failed to clean up this run\'s empty folder '+str(directory)+': '+str(cleanup))
         raise

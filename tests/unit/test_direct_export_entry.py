@@ -93,7 +93,7 @@ class DirectExportEntryTests(unittest.TestCase):
                    sources=[dict(paths=paths, dbc_by_channel={'1': str(self.dbc)})],
                    signals=[dict(name='voltage', field=dict(frame_id=256, signal='Voltage'), dtype='float64', unit='V', valid_for='3s')],
                    calculations=[dict(name='area', operation='integral', expr='voltage')],
-                   outputs=dict(can_frames=dict(format='asc')))
+                   outputs=dict(can_frames=dict(format='asc', name='frames')))
         for key, value in changes.items():
             if key.startswith('export_'):
                 raw['outputs']['can_frames'][key[7:]] = value
@@ -125,7 +125,7 @@ class DirectExportEntryTests(unittest.TestCase):
         except ModuleNotFoundError as error:
             self.skipTest('缺可选CAN依赖: ' + error.name)
         binaries = self.blf_files(can)
-        common = dict(source_file_merge='time_order', source_time=dict(offset='-1700000000s'), execution=dict(process_count=1))
+        common = dict(source_file_merge='merge_by_time', source_time=dict(offset='-1700000000s'), execution=dict(process_count=1))
 
         def declared(plan):
             """取计划的(读取进程上限, 是否写归并暂存)。参数: plan为AnalysisPlan。返回: 二元组。异常: 无。"""
@@ -167,38 +167,38 @@ class DirectExportEntryTests(unittest.TestCase):
             texts.append(str(path))
         binaries = self.blf_files(can)
         # ASC来源：逐文件声明原样取用，合并方式为运行开始时确定的那一种。
-        plan = self.plan(texts, source_file_merge='concatenate')
+        plan = self.plan(texts, source_file_merge='strict_validation')
         found = direct_frame_source(plan)
         self.assertIs(type(found), DirectFrameSource)
         self.assertEqual((found.files, found.file_merge, found.fallback), (plan.sources[0].config.inputs, 'concatenate', None))
         self.assertTrue(all(type(item) is ASCSpec for item in found.files))
         self.assertIs(found.option, plan.outputs.can_frames)
         # BLF来源：整个来源共用一个偏移与时区，逐文件声明与来源游标建立的相同。
-        plan = self.plan(binaries, source_file_merge='time_order', source_time=dict(offset='-1700000000s'))
+        plan = self.plan(binaries, source_file_merge='merge_by_time', source_time=dict(offset='-1700000000s'))
         found = direct_frame_source(plan)
         self.assertEqual(found.file_merge, 'time_order')
         self.assertEqual(found.files, tuple(BLFSpec(Path(path), -1700000000 * 10**9, None) for path in binaries))
         # ASC与BLF混在一个来源里也适用。
-        found = direct_frame_source(self.plan([texts[0], binaries[0]], source_file_merge='concatenate',
+        found = direct_frame_source(self.plan([texts[0], binaries[0]], source_file_merge='strict_validation',
                                               source_time=dict(offset='-1700000000s'), export_source_time_reference='epoch'))
         self.assertEqual([type(item) for item in found.files], [ASCSpec, BLFSpec])
         # 重采样：未知报文原样保留（默认，FIX-EXPORT-02）与取最近邻（FIX-EXPORT-03/N4）时都适用。
         rules = [{'channel': 1, 'frame_id': 256, 'is_extended': False, 'is_fd': False, 'continuous': ['Voltage'], 'protected': ['Mode']}]
-        resampled = self.plan(texts, source_file_merge='concatenate', calculations=[], export_resampling={
+        resampled = self.plan(texts, source_file_merge='strict_validation', calculations=[], export_resampling={
             'period': '0.5s', 'max_gap': '5s', 'messages': rules})
         self.assertIs(direct_frame_source(resampled).option, resampled.outputs.can_frames)
-        nearest = self.plan(texts, source_file_merge='concatenate', calculations=[], export_resampling={
+        nearest = self.plan(texts, source_file_merge='strict_validation', calculations=[], export_resampling={
             'period': '0.5s', 'max_gap': '5s', 'unknown_policy': 'nearest', 'max_distance': '1s', 'messages': rules})
         self.assertIs(direct_frame_source(nearest).option, nearest.outputs.can_frames)
         # 开完整性核对或追溯也适用（FIX-EXPORT-03/A2）。
         for diagnostics in (dict(integrity=True), dict(trace=True)):
-            checked = self.plan(texts, source_file_merge='concatenate', diagnostics=diagnostics)
+            checked = self.plan(texts, source_file_merge='strict_validation', diagnostics=diagnostics)
             self.assertIs(direct_frame_source(checked).option, checked.outputs.can_frames)
         # 不适用：没有原帧导出、合并方式尚未确定、总开关关闭。
-        plan = self.plan(texts, source_file_merge='concatenate')
+        plan = self.plan(texts, source_file_merge='strict_validation')
         self.assertIsNone(direct_frame_source(replace(plan, outputs=replace(plan.outputs, can_frames=None))))
         source = plan.sources[0]
-        pending = replace(plan, sources=(replace(source, config=replace(source.config, file_merge='auto')),))
+        pending = replace(plan, sources=(replace(source, config=replace(source.config, file_merge='unset')),))
         self.assertIsNone(direct_frame_source(pending))
         with mock.patch.object(record_exports, 'DIRECT_EXPORT_ENABLED', False):
             self.assertIsNone(direct_frame_source(plan))

@@ -52,7 +52,7 @@ class PointProgram:
         异常: 内部未支持节点、结构或分配错误；不执行任何宿主回调。
         """
         if type(root) is not ExprNode:
-            raise TypeError('逐点准备需要已编译表达式节点')
+            raise TypeError('Point-wise setup needs compiled expression nodes')
         self.root = root
         self._constants, self._tables, self._names, self._nodes = {}, {}, {}, {}
         pending = [root]
@@ -67,14 +67,14 @@ class PointProgram:
                 continue
             if node.operator not in known and not (
                     node.operator.startswith('int_literal_') and node.operator[12:] in _COMPARE):
-                raise ValueError('未登记的生产逐点操作：' + node.operator)
+                raise ValueError('Unregistered point-wise operation: ' + node.operator)
             # 混合浮点字面量的许可只影响静态类型关系；在准备时核实一次，
             # 每个有效值仍须通过独立数值核的无损float转换，不能据许可放宽精度。
             if node.operator in {'add', 'sub', 'mul', 'div', *_COMPARE}:
                 expected = result_dtype(node.operator, node.args[0].dtype, node.args[1].dtype,
                                         node.allow_float_literal)
                 if expected is not node.dtype:
-                    raise ValueError('逐点运算结果类型与已编译节点不同')
+                    raise ValueError('The point-wise result type differs from the compiled node')
             self._nodes[key] = node
             if node.operator == 'const':
                 self._constants[key] = ScalarValue(node.value, node.dtype, labels=node.labels)
@@ -109,7 +109,7 @@ class PointProgram:
         if key in cache:
             return cache[key]
         if self._nodes.get(key) is not node:
-            raise ValueError('逐点节点不属于当前准备对象')
+            raise ValueError('A point-wise node does not belong to this setup')
         op = node.operator
         if op == 'const':
             result = Evaluation(self._constants[key], Q.NONE)
@@ -132,7 +132,7 @@ class PointProgram:
             elif value.code is None and value.quality & (Q.MISSING | Q.STALE):
                 code = failed(node.dtype, value.quality)
             else:
-                raise ValueError('枚举缺少与声明一致的原码投影，无法从标签还原代码')
+                raise ValueError('The enum has no code projection that matches the declaration, so codes cannot be found from labels')
             result = Evaluation(code, code.quality)
         else:
             children = tuple(self._evaluate(arg, context, cache) for arg in node.args)

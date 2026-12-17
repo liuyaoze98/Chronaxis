@@ -26,11 +26,11 @@ def _output(packet):
     if (packet['op'] != 'init' or type(packet['version']) is not int or packet['version'] != 1
             or type(packet['profile']) is not str or packet['profile'] != PROFILE_ID
             or type(packet['path']) is not str):
-        raise ValueError('原CAN写出需要init/version1及固定profile路径')
+        raise ValueError('CAN writing needs init/version1 and the fixed profile path')
     path = Path(packet['path']).resolve()
     # 先取得实际目标，再检查后缀和存在性；独占创建仍由写入器执行。
     if path.suffix.lower() != '.blf':
-        raise ValueError('原CAN写出仅支持新的BLF文件')
+        raise ValueError('CAN writing only supports a new BLF file')
     if path.exists():
         raise FileExistsError(path)
     if not path.parent.is_dir():
@@ -46,7 +46,7 @@ def _message(can, frame):
     异常: 原can.Message构造错误；不以新层猜测修正旧格式限制。
     """
     if frame.is_rx is None:
-        raise ValueError('BLF写出需要收发方向is_rx')
+        raise ValueError('BLF writing needs the direction is_rx')
     return can.Message(timestamp=frame.timestamp, arbitration_id=frame.arbitration_id,
         is_extended_id=frame.is_extended_id, is_remote_frame=frame.is_remote_frame,
         is_error_frame=frame.is_error_frame, channel=frame.channel, dlc=frame.dlc,
@@ -82,7 +82,7 @@ def worker_main(connection):
             if packet.get('op') == 'finish':
                 _exact(packet, ('op', 'frame_count'))
                 if type(packet['frame_count']) is not int or packet['frame_count'] != frame_count:
-                    raise ValueError('FINISH帧数与本次原writer确认数量不符')
+                    raise ValueError('The FINISH frame count does not match the writer\'s count')
                 phase, stop_attempted = 'stop', True
                 writer.finish()
                 writer = None
@@ -92,7 +92,7 @@ def worker_main(connection):
             candidate = packet['request_id']
             request_id = candidate if type(candidate) is int and candidate >= 0 else None
             if packet['op'] != 'put' or request_id is None or request_id != frame_count:
-                raise ValueError('PUT许可必须从0严格连续且为原生int')
+                raise ValueError('PUT permits must be int values counting up from 0 without gaps')
             phase = 'frame'
             frame = frame_from_dict(packet['frame'])
             message = _message(can, frame)
@@ -117,8 +117,8 @@ def worker_main(connection):
                     failure = cleanup
                     _report_error(connection, cleanup, 'stop', request_id)
                 else:
-                    failure.add_note('原writer.stop附加失败: ' + type(cleanup).__name__)
-        for resource, label in ((connection, '子连接'),):
+                    failure.add_note('writer.stop also failed: ' + type(cleanup).__name__)
+        for resource, label in ((connection, 'child connection'),):
             if resource is not None:
                 try:
                     resource.close()
@@ -126,6 +126,6 @@ def worker_main(connection):
                     if failure is None:
                         failure = cleanup
                     else:
-                        failure.add_note(label + '关闭附加失败: ' + type(cleanup).__name__)
+                        failure.add_note(label + ' close also failed: ' + type(cleanup).__name__)
     if failure is not None:
         raise SystemExit(1)

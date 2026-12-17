@@ -36,7 +36,7 @@ def _source_paths(source, base, path, document):
         if 'dbc_by_channel' in source:
             values=source['dbc_by_channel']
             if type(values) is not dict:
-                _reject(document,(*path,'dbc_by_channel'),'DBC通道映射必须为对象')
+                _reject(document,(*path,'dbc_by_channel'),'The DBC channel map must be a mapping')
             source['dbc_by_channel']={key:str(absolute_path(value,base,field_path_text((*path,'dbc_by_channel',key))))
                                       for key,value in values.items()}
     except PlanValidationError as error:
@@ -54,17 +54,17 @@ def _append_definitions(data, prefix, document, source_prefix, merged, locations
         expected=dict if section=='derived' else list
         if type(values) is not expected:
             _reject(document,(*source_prefix,section),
-                    'derived必须为名称到表达式的对象' if section=='derived' else '来源/信号定义必须为数组')
+                    'derived must map names to expressions' if section=='derived' else 'Source and signal definitions must be lists')
         offset=len(merged[section])
         entries=values.items() if section=='derived' else enumerate(values)
         for index,value in entries:
             path=(*source_prefix,section,index)
             if section!='derived' and type(value) is not dict:
-                _reject(document,path,'每项公共定义必须为对象')
+                _reject(document,path,'Each shared definition must be an object')
             if section=='signals' and 'signals' in value:
                 children=value['signals']
                 if type(children) is not list or any(type(child) is not dict for child in children):
-                    _reject(document,(*path,'signals'),'组内signals必须为信号对象数组')
+                    _reject(document,(*path,'signals'),'signals in a group must be a list of signal objects')
                 declarations=[(child.get('name'),(*path,'signals',child_index,'name'))
                               for child_index,child in enumerate(children)]
             else:
@@ -72,13 +72,13 @@ def _append_definitions(data, prefix, document, source_prefix, merged, locations
                 declarations=[(name,path if section=='derived' else (*path,'name'))]
             for name,name_path in declarations:
                 if type(name) is not str or not name:
-                    _reject(document,name_path,'每项公共定义必须明确填写非空名称')
+                    _reject(document,name_path,'Each shared definition needs a non-empty name')
                 # 集中声明和普通信号仍共用一个名字空间，组本身没有额外名称。
                 identity=('sources' if section=='sources' else 'signals/derived',name)
                 if identity in names:
                     first_source,first_path=names[identity]
-                    _reject(document,name_path,'重复定义 '+name,'duplicate_definition',
-                            '删除或改名；首次声明在 '+first_source+' '+field_path_text(first_path))
+                    _reject(document,name_path,'Duplicate definition '+name,'duplicate_definition',
+                            'Delete or rename it; it is first defined in '+first_source+' '+field_path_text(first_path))
                 names[identity]=(document.source,name_path)
             copied=deepcopy(value)
             if section=='sources':_source_paths(copied,Path(document.source).parent,path,document)
@@ -109,7 +109,7 @@ def expand_document_imports(document):
     if type(analysis.get('config_version')) is not int or analysis['config_version'] != 4:return document
     entries=analysis['imports']
     if type(entries) is not list:
-        _reject(document,(*prefix,'imports'),'imports必须为本地配置路径数组')
+        _reject(document,(*prefix,'imports'),'imports must be a list of local config paths')
     # 定义数组重新构造；先清除被移动数组的旧位置，避免缺失字段误用旧索引行列。
     raw=deepcopy(data)
     target=raw
@@ -122,15 +122,15 @@ def expand_document_imports(document):
     for index,entry in enumerate(entries):
         path=(*prefix,'imports',index)
         if type(entry) is not str or not entry.strip() or '://' in entry or any(char in entry for char in '*?[]'):
-            _reject(document,path,'导入路径必须为明确的本地JSON/YAML文件，不支持URL、通配符或空值')
+            _reject(document,path,'An import path must be a local JSON/YAML file; URLs, wildcards and empty values are not supported')
         imported=load_configuration(Path(document.source).parent/entry)
         fragment=imported.data
         if type(fragment) is not dict or not fragment:
-            _reject(imported,(),'公共定义文件必须是非空对象，只能包含sources、signals、derived')
+            _reject(imported,(),'A shared definitions file must be a non-empty object with only sources, signals and derived')
         unknown=set(fragment)-set(SECTIONS)
         if unknown:
             key=next(key for key in fragment if key in unknown)
-            _reject(imported,(key,),'公共定义只允许sources、signals、derived；不支持嵌套imports或版本包装')
+            _reject(imported,(key,),'Shared definitions only allow sources, signals and derived; nested imports and version wrappers are not supported')
         _append_definitions(fragment,prefix,imported,(),merged,locations,origins,names)
     _append_definitions(analysis,prefix,document,prefix,merged,locations,origins,names)
     # 展开后不保留imports，执行计划只见一份普通配置；来源位置只在加载期使用。

@@ -21,7 +21,7 @@ def run_batch(plan: BatchPlan, output_dir, *, process_count: int | None = None, 
         当次实际报告，可检查已完成任务并调用close重试清理。
     """
     if not isinstance(plan, BatchPlan):
-        raise TypeError('run_batch需要BatchPlan')
+        raise TypeError('run_batch needs a BatchPlan')
     if process_count is not None:
         plan = replace(plan, process_count=process_count)
     runner = BatchRunner(plan.process_count, fail_fast=plan.fail_fast, backend=plan.backend)
@@ -39,8 +39,8 @@ def run_batch(plan: BatchPlan, output_dir, *, process_count: int | None = None, 
                 if hasattr(diagnostic, 'published_report_path'):
                     report = replace(report, report_path=diagnostic.published_report_path)
                     error.batch_report = report
-                error.add_note(('批量报告已发布但收尾失败: ' if hasattr(diagnostic, 'published_report_path')
-                                else '批量失败报告未发布: ') + type(diagnostic).__name__)
+                error.add_note(('The batch report was published but cleanup failed: ' if hasattr(diagnostic, 'published_report_path')
+                                else 'The batch failure report was not published: ') + type(diagnostic).__name__)
         raise
     try:
         report = replace(report, report_path=write_batch_report(report))

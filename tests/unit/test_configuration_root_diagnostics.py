@@ -179,7 +179,7 @@ class RootDiagnosticTests(unittest.TestCase):
             errors = self.diagnostics(value)
             with self.subTest(update=update):
                 match = next(error for error in errors if error.path.endswith(suffix))
-                self.assertIn('不能填写', match.message)
+                self.assertIn('cannot be used', match.message)
                 self.assertNotIn('should not', match.message)
         value = configuration()
         value['calculations'][0]['operation'] = 'sample_quantile'
@@ -217,7 +217,7 @@ class RootDiagnosticTests(unittest.TestCase):
         with patch('chronaxis.planning.diagnostic_collection.schema_validator', return_value=validator):
             errors = DiagnosticCollection({}).errors
         self.assertEqual(len(errors), 1)
-        self.assertEqual(errors[0].message, '值或字段组合不符合当前配置要求')
+        self.assertEqual(errors[0].message, 'the value or field combination does not fit this config')
         self.assertNotIn('properties', errors[0].message)
 
     def test_duration_comparison_is_required_only_for_duration_rule(self):

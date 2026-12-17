@@ -15,6 +15,7 @@ from ..results.codec import decode_row
 from ..core.types import QualityFlag as Q
 from ..results.errors import ResultClosedError,ResultFormatError
 from ..results.spool import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
+from ..results.budget import _close_file_handle
 from .history import _metadata_bytes
 
 
@@ -48,7 +49,7 @@ class RecordWindows:
                     duration_comparison=rule.duration_comparison)
             self._build=build_segments_reference if plan.execution.backend=='reference' else build_segments_numpy
         except BaseException as error:
-            _cleanup_owner(self,error,'record_windows_cleanup_owner','按需窗口构造')
+            _cleanup_owner(self,error,'record_windows_cleanup_owner','window setup')
             raise
 
     def _bounds(self,window,event):
@@ -144,7 +145,7 @@ class RecordWindows:
                 if primary is None:
                     raise
                 # 真实写出/计算错误优先；未退费用仍在本owner，交由父会话恢复。
-                primary.add_note('窗口工作区清理附加失败：'+type(cleanup).__name__)
+                primary.add_note('Cleaning up the window work area also failed: '+type(cleanup).__name__)
 
     def finish(self,cursors,spool):
         """所有来源结束后只读一次最终事件表，并生成片段。
@@ -153,7 +154,7 @@ class RecordWindows:
         未请求窗口时调用方不创建本对象，空事件不建立额外中间仓。
         """
         if self._closed or self._failed:
-            raise ResultClosedError('窗口已关闭或失败')
+            raise ResultClosedError('The window is closed or failed')
         if not spool.counts.get('events',0):
             return
         row=event=payload=None
@@ -185,10 +186,10 @@ class RecordWindows:
                 if not payload:
                     break
                 if len(payload)>maximum or not payload.endswith(b'\n'):
-                    raise ResultFormatError('窗口事件输入短读或行超限')
+                    raise ResultFormatError('Window event input was not fully read or a line is too long')
                 row=decode_row(payload,maximum)
                 if type(row) is not SummaryEventRow:
-                    raise ResultFormatError('窗口需要同次精简事件表')
+                    raise ResultFormatError('The window needs the compact event table from the same run')
                 count+=1
                 event=Event(row.event_id,self._rules[row.rule_id],'point' if row.end_ns is None else 'activity',
                     row.start_ns,row.confirmed_ns,row.end_ns,row.status,row.trigger,
@@ -197,7 +198,7 @@ class RecordWindows:
                     if window.event!=row.rule_id:
                         continue
                     if window.window_id not in self._observation:
-                        raise ValueError('有事件却没有实际窗口观测范围')
+                        raise ValueError('There are events but no window data range')
                     cost=8192+32*_metadata_bytes(event)
                     _reserve_owned_ram(self,cost,'_parents_cost')
                     bounds=self._bounds(window,event)
@@ -207,8 +208,8 @@ class RecordWindows:
                         self._process(window)
                 row=event=payload=None
             if count!=spool.counts['events']:
-                raise ResultFormatError('窗口事件表记录缺失')
-            self._handle.close();self._handle=None
+                raise ResultFormatError('Window event table records are missing')
+            _close_file_handle(self._handle);self._handle=None
             _release_owned_ram(self,self._reader_cost,'_reader_cost')
             for window in self._plan.windows:
                 self._process(window,final=True)
@@ -228,7 +229,7 @@ class RecordWindows:
         if self._closed:
             return
         if self._handle is not None:
-            self._handle.close();self._handle=None
+            _close_file_handle(self._handle);self._handle=None
         self._parents.clear()
         self._plan=self._consumer=self._indexes=None
         for slot in ('_parents_cost','_workspace_cost','_reader_cost','_fixed_cost'):

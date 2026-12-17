@@ -35,7 +35,7 @@ TimeOverflowError: 输入或跨度超界，即使两端各自合法。
 
 本函数直接报告的具体错误：
 
-- `ValueError`：时间序列必须非递减。
+- `ValueError`：`Times must not go backwards`
 
 ### 副作用说明
 
@@ -43,4 +43,4 @@ TimeOverflowError: 输入或跨度超界，即使两端各自合法。
 
 返回类型：tuple[int, ...]。
 
-源码：[`src/chronaxis/timebase/conversion.py:344`](../../../src/chronaxis/timebase/conversion.py#L344)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:344`](../../../src/chronaxis/timebase/conversion.py#L344)（行号对应 Chronaxis 0.5.0 源码）。

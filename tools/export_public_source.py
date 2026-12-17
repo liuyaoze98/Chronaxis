@@ -33,7 +33,7 @@ PUBLIC_TOOLS = {
     'test_manual_example_comments.py', 'test_manual_r2.py',
     'export_public_source.py', 'pypi_readme.py', 'ai_resource_bytes.py', 'check_documented_calls.py',
     'test_ai_result_bytes.py', 'public_api_catalog.py', 'public_api_notes.py', 'public_api_english.py',
-    'annotate_manual_examples.py', 'manual_example_comments.py',
+    'annotate_manual_examples.py', 'manual_example_comments.py', 'template_comments_en.py',
     'run_ci_tests.py',
     'example_inventory.py', 'test_manual_j_generation.py', 'test_manual_j_inputs.py',
     'test_manual_j_api.py', 'test_manual_j_examples.py',

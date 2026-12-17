@@ -75,7 +75,7 @@ class AggregationTests(unittest.TestCase):
                     self.assertEqual((p.definition_excluded_count,p.quality_excluded_count),(0,1))
                     output=result.write(Path(folder)/'out')
                     files=[p for p in output.output_files if p.is_file() and p.suffix=='.csv']
-                    self.assertTrue(any('参与数' in p.read_text('utf-8-sig').splitlines()[0] for p in files))
+                    self.assertTrue(any('Used' in p.read_text('utf-8-sig').splitlines()[0] for p in files))
 
     def simple_plan(self):
         """创建有限标量指标和四种不同参与政策。参数: 无。返回: 真实计划。异常: 配置错误。"""

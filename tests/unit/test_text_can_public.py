@@ -164,7 +164,7 @@ class TextCANPublicTests(unittest.TestCase):
         config['outputs']={'signal_csv':{'signals':['voltage'],'resampling':{
             'continuous':['voltage'],'period':'250ms','max_gap':'2s'}},
             'can_frames':{'source':'bus','format':'asc','resampling':{'period':'500ms','max_gap':'2s',
-                'messages':[dict(channel=1,frame_id=256,is_extended=False,is_fd=False,continuous=['Voltage'])]}}}
+                'messages':[dict(channel=1,frame_id=256,is_extended=False,is_fd=False,continuous=['Voltage'])]}, 'name': 'frames'}}
         for signal in config['signals']:
             signal['conversion']={'input_unit':signal['unit']}
         # 计划编译按AGENTS 8.4.2读一次DBC定义（判定取值表无效码，FIX-INVALID-01）；这里只统计运行与重发的解码加载。
@@ -219,8 +219,8 @@ class TextCANPublicTests(unittest.TestCase):
         source=config['sources'][0]; source['source_type']='raw_can_csv'
         source['time']['offset']='-50740.151002s'
         source['reader']={'layout':parser.layout.to_dict(),'time_format':'clock-ms-us-v1','id_base':parser.id_base}
-        config['outputs']={'can_frames':{'source':'bus','format':'blf',
-            'capture_date':'2026-10-23','timezone_offset_minutes':480}}
+        config['outputs']={'can_frames':{'source':'bus','format':'blf','split':False,
+            'capture_date':'2026-10-23','timezone_offset_minutes':480, 'name': 'frames'}}
         result=AnalysisRunner().run(AnalysisPlan.from_dict(current_fixture(config)),work_dir=self.root/'clock-blf-run')
         budget=result.spool.budget
         try:
@@ -289,7 +289,7 @@ class TextCANPublicTests(unittest.TestCase):
         parser=self.asc('100 1 100 Rx d 2 01 05\n101 1 100 Rx d 2 03 06\n102 1 777 Rx d 1 ff\n')
         config=self.config(parser); config['dataset']['domain']['end']='2s'
         config['sources'][0]['time']['offset']='-100s'
-        config['outputs']={'can_frames':{'source':'bus','format':'asc'}}
+        config['outputs']={'can_frames':{'source':'bus','format':'asc','split':False, 'name': 'frames'}}
         for mode in ('original','resampled'):
             if mode=='resampled':
                 config['outputs']['can_frames']['resampling']={'period':'500ms','max_gap':'2s','messages':[
@@ -324,7 +324,7 @@ class TextCANPublicTests(unittest.TestCase):
         source['time']['offset']='-1700000000s'
         config['outputs']={'can_frames':{'source':'bus','format':'asc','source_time_reference':'epoch',
             'resampling':{'period':'500ms','max_gap':'2s','messages':[dict(channel=1,frame_id=256,
-                is_extended=False,is_fd=False,continuous=['Voltage'])]}}}
+                is_extended=False,is_fd=False,continuous=['Voltage'])]}, 'name': 'frames'}}
         result=AnalysisRunner().run(AnalysisPlan.from_dict(current_fixture(config)),work_dir=self.root/'run-blf-rebuild')
         budget=result.spool.budget
         try:
@@ -345,7 +345,7 @@ class TextCANPublicTests(unittest.TestCase):
         config['rules']=[dict(name='active',rule_type='condition_duration', duration_comparison='>=',condition='voltage > 5',minimum_duration='0s')]
         config['windows']=[dict(name='alarm',rule='active',anchor='activity',pre='0s',post='0s',merge='none')]
         config['outputs']={'signal_csv':{'signals':['voltage'],'scope':'segments','window':'alarm'},
-            'can_frames':{'source':'bus','format':'asc','scope':'segments','window':'alarm'}}
+            'can_frames':{'source':'bus','format':'asc','scope':'segments','window':'alarm', 'name': 'frames'}}
         result=AnalysisRunner().run(AnalysisPlan.from_dict(current_fixture(config)),work_dir=self.root/'window-run')
         try:
             destination=self.root/'window-published'; published=result.write(destination)
@@ -364,7 +364,7 @@ class TextCANPublicTests(unittest.TestCase):
         parser=self.asc('')
         config=self.config(parser)
         config['outputs']={'signal_csv':{'signals':['voltage']},'can_frames':{
-            'source':'bus','format':'blf','capture_date':'2023-11-15','timezone_offset_minutes':480}}
+            'source':'bus','format':'blf','capture_date':'2023-11-15','timezone_offset_minutes':480, 'name': 'frames'}}
         schema=json.loads(Path('Docs/Schema/analysis.schema.json').read_text(encoding='utf-8'))
         validator=Draft202012Validator(schema); validator.check_schema(schema); validator.validate(current_fixture(config))
         with patch.object(Path,'open',side_effect=AssertionError('静态不能打开输入')):
@@ -410,7 +410,7 @@ class TextCANPublicTests(unittest.TestCase):
         destination=self.root/'cli-published'
         # 测试按UTF-8读取输出；显式要求子进程UTF-8输出，不依赖启动终端是否设置PYTHONIOENCODING（BUG-ENV-005）。
         completed=subprocess.run([sys.executable,'-B','-m','chronaxis','run',str(path),'--output',str(destination),
-            '--work-dir',str(self.root/'cli-run')],env=dict(os.environ,PYTHONIOENCODING='utf-8'),
+            '--work-dir',str(self.root/'cli-run'),'--format','json'],env=dict(os.environ,PYTHONIOENCODING='utf-8'),
             capture_output=True,text=True,encoding='utf-8')
         self.assertEqual(completed.returncode,0,completed.stderr[-2000:])
         manifest=json.loads(Path(json.loads(completed.stdout)['manifest']).read_text(encoding='utf-8'))
@@ -537,7 +537,7 @@ class TextCANPublicTests(unittest.TestCase):
         parser=self.asc('0 1 100 Rx d 2 01 05\n1 1 100 Rx d 2 03 06\n2 1 777 Rx d 1 ff\n')
         config=self.config(parser); config['signals']=[]; config['calculations']=[]
         config['outputs']={'can_frames':{'source':'bus','format':'asc','resampling':{'period':'500ms','max_gap':'2s',
-            'messages':[dict(channel=1,frame_id=256,is_extended=False,is_fd=False,continuous=['Voltage'])]}}}
+            'messages':[dict(channel=1,frame_id=256,is_extended=False,is_fd=False,continuous=['Voltage'])]}, 'name': 'frames'}}
         result=AnalysisRunner().run(AnalysisPlan.from_dict(current_fixture(config)),work_dir=self.root/'frames-only-run')
         try:
             self.assertEqual(list(result.iter_calculations()),[])
@@ -556,7 +556,7 @@ class TextCANPublicTests(unittest.TestCase):
         """空输入保空值及无观测范围，导出不补日期或信号。参数: 无。返回: None。异常: 断言失败。
         """
         parser=self.asc(''); config=self.config(parser)
-        config['outputs']={'signal_csv':{'signals':['voltage']},'can_frames':{'source':'bus','format':'asc'}}
+        config['outputs']={'signal_csv':{'signals':['voltage']},'can_frames':{'source':'bus','format':'asc', 'name': 'frames'}}
         result=AnalysisRunner().run(AnalysisPlan.from_dict(current_fixture(config)),work_dir=self.root/'empty-run')
         try:
             self.assertIsNone(list(result.iter_calculations())[0].value)

@@ -66,23 +66,23 @@ class BudgetedTextCANSourceAdapter:
         传入（后者仍决定解码哪些字段），且不能与原帧保存或完整性核对同时使用。
         """
         if type(spec) is not CANTextSpec or backend not in ('reference','numpy') or type(retain_raw_frames) is not bool:
-            raise ValueError('文本CAN来源配置或后端非法')
+            raise ValueError('Invalid text CAN source settings or backend')
         from ..sources.can_updates import require_message_keys
         require_message_keys(message_keys, channel=spec.channel)
         if message_keys and message_consumer is None:
-            raise ValueError('消息触发定位必须有实际消费者')
+            raise ValueError('Frame-triggered locations need a consumer')
         if message_consumer is not None and not callable(message_consumer):
-            raise TypeError('message_consumer需要同步可调用对象')
+            raise TypeError('message_consumer must be a callable')
         if retain_raw_frames and work_dir is None:
-            raise ValueError('显式原帧保存需要新工作目录')
+            raise ValueError('Keeping raw frames needs a new work folder')
         if column_consumer is not None and (not callable(column_consumer) or message_consumer is None
                                             or retain_raw_frames or integrity):
-            raise ValueError('按块消费者需要同步可调用对象和消息消费者，且不能与原帧保存或完整性核对同用')
+            raise ValueError('A block consumer needs a callable and a frame consumer, and cannot be used with raw frame keeping or integrity checks')
         from ..legacy.dbc_cycles import require_cycle_fields
         require_cycle_fields(cycle_fields,spec.channel)
         require_cycle_fields(metadata_fields,spec.channel)
         if retain_raw_frames and time_frame_ids is not None:
-            raise ValueError('原帧导出需要完整时间顺序检查')
+            raise ValueError('Raw frame export needs a full time order check')
         self._process_count = process_count
         self._emit_frame_ids = emit_frame_ids
         self._blf_time_scope=blf_time_scope
@@ -122,16 +122,17 @@ class BudgetedTextCANSourceAdapter:
                 from ..sources.can_updates import CANUpdateProjection
                 from ..sources.can_spec import can_field_from_key
                 self._update_projection=CANUpdateProjection(spec.name,session_id,tuple(can_field_from_key(s.field) for s in signals),message_keys=message_keys,clock_fields=metadata_fields)
-            locator={'paths':tuple(str(i.path) for i in spec.inputs),'dbc_path':str(spec.dbc_path),
+            # 没有DBC的来源（FRAME-CONVERT-01）定位里DBC为None。
+            locator={'paths':tuple(str(i.path) for i in spec.inputs),'dbc_path':None if spec.dbc_path is None else str(spec.dbc_path),
                 'channel':spec.channel,'profile':'can-text-v1','offset_ns':0,'time_unit':'ns',
                 'source_timebase_sha256':source_timebase_identity(spec.timebase,0)}
             self._description=SourceDescription(spec.name,describe_fields(spec.name,signals,locator),
                 spec.timebase.timebase_id,None,None,SourceCapabilities(True,True,True,False,
-                    ('ASC/CSV按文本转换时间并保原行；混合BLF沿用库浮点秒转纳秒并以记录序号定位；CSV按ID筛选时仅观测保留记录',),
-                    (('所需通道/ID按声明顺序时间非递减；其他帧仅参与来源范围统计；DBC缺单位仍未核实'
-                      if time_frame_ids is not None else '输入必须按声明顺序时间非递减；DBC缺单位仍未核实'),)),legacy_profile='can-text-v1')
+                    ('ASC/CSV times are converted from text and rows are kept; mixed BLF keeps the library float seconds to nanoseconds and locates by record number; when CSV is filtered by ID only kept records are counted',),
+                    (('Times of the needed channels/IDs must not go backwards in the declared order; other frames only count toward the source range; missing DBC units are not checked'
+                      if time_frame_ids is not None else 'Input times must not go backwards in the declared order; missing DBC units are not checked'),)),legacy_profile='can-text-v1')
         except BaseException as error:
-            _cleanup_owner(self,error,'text_can_source_cleanup_owner','文本CAN来源构造')
+            _cleanup_owner(self,error,'text_can_source_cleanup_owner','text CAN source setup')
             raise
 
     @property
@@ -144,7 +145,7 @@ class BudgetedTextCANSourceAdapter:
         """拒绝使用已关闭适配器。参数: 无。返回: None。异常: SourceClosedError。
         """
         if self._closed:
-            raise SourceClosedError('文本CAN来源已关闭')
+            raise SourceClosedError('The text CAN source is closed')
 
     def describe(self):
         """返回静态字段及时间声明。参数: 无。返回: SourceDescription。异常: 已关闭。
@@ -157,7 +158,7 @@ class BudgetedTextCANSourceAdapter:
         """
         self._ensure_open()
         if self._pending is not None:
-            raise ResultClosedError('文本CAN仍有未返回read待清理')
+            raise ResultClosedError('Text CAN still has reads to clean up')
         try:
             self._pending=TextCANObservationRead(self,request)
             read=self._pending
@@ -166,7 +167,7 @@ class BudgetedTextCANSourceAdapter:
             return read
         except BaseException as error:
             self._pending=self._pending or getattr(error,'text_can_observation_cleanup_owner',None)
-            _cleanup_owner(self._pending,error,'text_can_observation_cleanup_owner','文本CAN读取登记') if self._pending is not None else None
+            _cleanup_owner(self._pending,error,'text_can_observation_cleanup_owner','text CAN read registration') if self._pending is not None else None
             if self._pending is not None and self._pending.closed:
                 self._pending=None
             if self._pending is not None:
@@ -202,10 +203,10 @@ class TextCANObservationRead:
         """
         owner._ensure_open()
         if type(request) is not ReadRequest or request.session_id!=owner.session_id:
-            raise ValueError('文本CAN读取需要原会话ReadRequest')
+            raise ValueError('Reading text CAN needs the ReadRequest of the session')
         definitions={s.name:s for s in owner.signals}
         if not set(request.signal_names)<=set(definitions):
-            raise ValueError('文本CAN请求包含未声明信号')
+            raise ValueError('The text CAN request has undeclared signals')
         self._owner=owner
         self._request=request
         self._budget=owner.budget
@@ -260,7 +261,7 @@ class TextCANObservationRead:
                     self._raw_store=getattr(error,'text_frame_store_cleanup_owner',None)
                     raise
         except BaseException as error:
-            _cleanup_owner(self,error,'text_can_observation_cleanup_owner','文本CAN观测构造')
+            _cleanup_owner(self,error,'text_can_observation_cleanup_owner','text CAN data setup')
             raise
 
     @property
@@ -294,7 +295,7 @@ class TextCANObservationRead:
         """仅交付本read已完成的真实观测。参数: 无。返回: CANObservation。异常: 未完成/失败。
         """
         if not self._exhausted or self._failed or self._observation is None:
-            raise ResultClosedError('文本CAN观测尚未完成')
+            raise ResultClosedError('Text CAN data has not finished')
         return self._observation
 
     @property
@@ -304,7 +305,7 @@ class TextCANObservationRead:
         参数: 无。返回: (first,last)，空输入为None。异常: 失败/关闭状态拒绝借读。
         """
         if self._closed or self._failed:
-            raise ResultClosedError('文本CAN观测已关闭或失败')
+            raise ResultClosedError('Text CAN data is closed or failed')
         if self._observation is not None:
             return self._observation.first_ns,self._observation.last_ns
         return self._decoder.first_ns,self._decoder.last_ns
@@ -322,7 +323,7 @@ class TextCANObservationRead:
         参数: 无。返回: 冻结DBC事实。异常: 关闭/失败或启动原错；清理由本read负责。
         """
         if self._closed or self._failed or self._decoder is None:
-            raise ResultClosedError('文本CAN读取已关闭或失败')
+            raise ResultClosedError('Text CAN reading is closed or failed')
         try:
             facts = self._decoder.prepare_metadata()
             if self._binding_projection is None and self._owner._update_projection is not None:
@@ -330,7 +331,7 @@ class TextCANObservationRead:
             return facts
         except BaseException as error:
             self._failed = True
-            _cleanup_owner(self, error, 'text_can_observation_cleanup_owner', '文本CAN初始化')
+            _cleanup_owner(self, error, 'text_can_observation_cleanup_owner', 'text CAN start')
             raise
 
     def __iter__(self):
@@ -437,7 +438,7 @@ class TextCANObservationRead:
         if self._closed or self._exhausted:
             raise StopIteration
         if self._failed:
-            raise ResultClosedError('失败的文本CAN读取只能清理')
+            raise ResultClosedError('A failed text CAN read can only be cleaned up')
         try:
             self._owner._ensure_open()
             self._current=None
@@ -468,14 +469,14 @@ class TextCANObservationRead:
             raise
         except BaseException as error:
             self._failed=True
-            _cleanup_owner(self,error,'text_can_observation_cleanup_owner','文本CAN观测读取')
+            _cleanup_owner(self,error,'text_can_observation_cleanup_owner','text CAN data read')
             raise
 
     def _finish(self):
         """封口可选原帧仓，解析器真正关闭后提交完整事实。参数: 无。返回: None。异常: 封口/关闭/预算错。
         """
         if not self._decoder.exhausted:
-            raise ValueError('文本原始解析器没有真正到达EOF')
+            raise ValueError('The text parser did not reach the real end of file')
         raw=self._decoder
         fact=CANObservation(self._owner.spec.name,self._request.session_id,self._request,self.identity,
             raw.first_ns,raw.last_ns,raw.count,True,
@@ -499,7 +500,7 @@ class TextCANObservationRead:
         """
         self.observation
         if self._raw_store is None or self._raw_store.state!='sealed' or getattr(receiver,slot,None) is not None:
-            raise ValueError('文本原帧仓不能移交')
+            raise ValueError('The text raw frame store cannot be handed over')
         setattr(receiver,slot,self._raw_store)
         self._raw_store=None
 

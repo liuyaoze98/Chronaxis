@@ -30,7 +30,7 @@ PresetSpec(id: str, preset_type: str, role_bindings: collections.abc.Mapping, pa
 |`role_bindings`|Mapping|是|无|将业务角色关联到signals中已定义的分析名，例如{"signal": "temperature"}。允许角色由preset_type决定；省略角色时须符合语义声明自动查找要求。|
 |`parameters`|Mapping|是|无|提供所选预设的业务参数字典，例如阈值预设的unit、enter_threshold、exit_threshold。值来自业务阈值和设备单位；各类型字段不能互相套用，完整选项见预设指南。|
 
-源码：[`src/chronaxis/planning/preset_models.py:57`](../../../src/chronaxis/planning/preset_models.py#L57)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:57`](../../../src/chronaxis/planning/preset_models.py#L57)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-PresetSpec-from_dict"></a>
 ### `PresetSpec.from_dict`
@@ -73,4 +73,4 @@ print(spec.id, spec.preset_type)
 
 ```
 
-源码：[`src/chronaxis/planning/preset_models.py:93`](../../../src/chronaxis/planning/preset_models.py#L93)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:93`](../../../src/chronaxis/planning/preset_models.py#L93)（行号对应 Chronaxis 0.5.0 源码）。

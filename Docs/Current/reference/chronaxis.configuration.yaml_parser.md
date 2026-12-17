@@ -55,7 +55,7 @@ parse_yaml(text, source)
 
 受限语法错误。
 
-源码：[`src/chronaxis/configuration/yaml_parser.py:8`](../../../src/chronaxis/configuration/yaml_parser.py#L8)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/configuration/yaml_parser.py:8`](../../../src/chronaxis/configuration/yaml_parser.py#L8)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_yaml-Yaml12"></a>
 ### `parse_yaml.Yaml12`
@@ -69,7 +69,7 @@ class parse_yaml.Yaml12(YAML)
 继承关系：YAML。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/configuration/yaml_parser.py:18`](../../../src/chronaxis/configuration/yaml_parser.py#L18)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/configuration/yaml_parser.py:18`](../../../src/chronaxis/configuration/yaml_parser.py#L18)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_yaml-Yaml12-version"></a>
 ### `parse_yaml.Yaml12.version`
@@ -96,7 +96,7 @@ None。
 
 明确配置版本错误。
 
-源码：[`src/chronaxis/configuration/yaml_parser.py:22`](../../../src/chronaxis/configuration/yaml_parser.py#L22)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/configuration/yaml_parser.py:22`](../../../src/chronaxis/configuration/yaml_parser.py#L22)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_yaml-location"></a>
 ### `parse_yaml.location`
@@ -121,7 +121,7 @@ parse_yaml.location(event)
 
 无。
 
-源码：[`src/chronaxis/configuration/yaml_parser.py:35`](../../../src/chronaxis/configuration/yaml_parser.py#L35)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/configuration/yaml_parser.py:35`](../../../src/chronaxis/configuration/yaml_parser.py#L35)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_yaml-reject"></a>
 ### `parse_yaml.reject`
@@ -138,7 +138,7 @@ parse_yaml.reject(event, path, code, message)
 |---|---|---|---|---|
 |`event`|ruamel.yaml事件对象|是|无|位置或关键字。安全YAML解析器产生的一个词法事件，包含类型和原位置；不实例化用户自定义对象。|
 |`path`|tuple[str 或 int, ...]|是|无|位置或关键字。从配置根开始的字段键/数组下标序列；只表示当前值的位置，不是操作系统文件路径。|
-|`code`|str|是|无|位置或关键字。稳定的错误分类代码，例如duplicate_key；供程序判断问题类型，不依赖中文消息。|
+|`code`|str|是|无|位置或关键字。稳定的错误分类代码，例如duplicate_key；供程序判断问题类型，不依赖消息文字。|
 |`message`|str|是|无|位置或关键字。说明为什么拒绝当前字段的文字；保留原条件，不把未知项自动改成猜测值。|
 
 #### 返回说明
@@ -149,7 +149,7 @@ parse_yaml.reject(event, path, code, message)
 
 ConfigurationError。
 
-源码：[`src/chronaxis/configuration/yaml_parser.py:39`](../../../src/chronaxis/configuration/yaml_parser.py#L39)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/configuration/yaml_parser.py:39`](../../../src/chronaxis/configuration/yaml_parser.py#L39)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_yaml-check"></a>
 ### `parse_yaml.check`
@@ -175,7 +175,7 @@ None。
 
 定位配置错误。
 
-源码：[`src/chronaxis/configuration/yaml_parser.py:43`](../../../src/chronaxis/configuration/yaml_parser.py#L43)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/configuration/yaml_parser.py:43`](../../../src/chronaxis/configuration/yaml_parser.py#L43)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_yaml-scalar"></a>
 ### `parse_yaml.scalar`
@@ -201,7 +201,7 @@ parse_yaml.scalar(event, path)
 
 不支持类型或非有限数。
 
-源码：[`src/chronaxis/configuration/yaml_parser.py:49`](../../../src/chronaxis/configuration/yaml_parser.py#L49)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/configuration/yaml_parser.py:49`](../../../src/chronaxis/configuration/yaml_parser.py#L49)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-parse_yaml-value"></a>
 ### `parse_yaml.value`
@@ -228,4 +228,4 @@ parse_yaml.value(event, path=(), depth=0)
 
 受限语法或嵌套超限。
 
-源码：[`src/chronaxis/configuration/yaml_parser.py:77`](../../../src/chronaxis/configuration/yaml_parser.py#L77)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/configuration/yaml_parser.py:77`](../../../src/chronaxis/configuration/yaml_parser.py#L77)（行号对应 Chronaxis 0.5.0 源码）。

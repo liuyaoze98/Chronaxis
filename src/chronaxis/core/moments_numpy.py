@@ -26,7 +26,7 @@ class NumpyMoments:
         x = np.asarray(values, dtype=np.float64)
         w = None if weights is None else np.asarray(weights, dtype=np.float64)
         if w is not None and (w.shape != x.shape or np.any(w <= 0) or not np.all(np.isfinite(w))):
-            raise ValueError('二阶统计需要同长正有限权重列')
+            raise ValueError('Second-order statistics need positive finite weight columns of the same length')
         weight = float(len(x)) if w is None else float(np.sum(w))
         peak = float(np.max(np.abs(x)))
         # 用2的整数幂共同缩放，保留高基数输入的相邻浮点差距。

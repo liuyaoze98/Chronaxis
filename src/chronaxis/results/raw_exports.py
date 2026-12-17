@@ -24,7 +24,7 @@ from ..core.models import Interval
 from ..core.validation import require_identifier
 from ..legacy.records import MAX_WIRE_BYTES, encode_packet, decode_packet
 from ..timebase.conversion import INT64_MAX, require_int64_ns
-from .budget import ResourceBudget
+from .budget import ResourceBudget, _close_file_handle
 from .errors import ResultClosedError, ResultFormatError
 from .spool import _cleanup_owner, _reserve_owned_ram, _release_owned_ram
 
@@ -44,9 +44,9 @@ def _integer(value, name, maximum=INT64_MAX):
     异常: TypeError/ValueError为类型或范围错误；不截断、不转换。
     """
     if type(value) is not int:
-        raise TypeError(name + '需要原生int')
+        raise TypeError(name + ' must be an int')
     if not 0 <= value <= maximum:
-        raise ValueError(name + '超出允许范围')
+        raise ValueError(name + ' is out of range')
     return value
 
 
@@ -57,9 +57,9 @@ def _text(value, name, *, identifier=False):
     异常: TypeError/ValueError为非原生str、空白、控制字符、过长或名称非法。
     """
     if type(value) is not str:
-        raise TypeError(name + '需要原生str')
+        raise TypeError(name + ' must be a str')
     if not value.strip() or len(value) > MAX_WIRE_BYTES or any(ord(char) < 32 or ord(char) == 127 for char in value):
-        raise ValueError(name + '为空、含控制字符或超过有界文本能力')
+        raise ValueError(name + ' is empty, has control characters or is too long')
     if identifier:
         require_identifier(value, name)
     return value
@@ -72,14 +72,14 @@ def _interval(value, name):
     异常: TypeError/ValueError/OverflowError为类型、顺序或整数范围非法。
     """
     if type(value) is not Interval:
-        raise TypeError(name + '需要Interval')
+        raise TypeError(name + ' must be an Interval')
     for endpoint in (value.start_ns, value.end_ns):
         if type(endpoint) is not int:
-            raise TypeError(name + '端点需要原生int64')
+            raise TypeError(name + ' end points must be int64 values')
         require_int64_ns(endpoint, name)
     require_int64_ns(value.end_ns - value.start_ns, name + '.duration')
     if value.end_ns < value.start_ns:
-        raise ValueError(name + '不能反向')
+        raise ValueError(name + ' cannot run backwards')
     return value
 
 
@@ -129,23 +129,23 @@ class RawExportRecord:
         if self.actual is not None:
             _interval(self.actual, 'raw_export.actual')
             if self.actual.start_ns < self.requested.start_ns or self.actual.end_ns > self.requested.end_ns:
-                raise ValueError('raw_export.actual必须落在原requested内')
+                raise ValueError('raw_export.actual must be inside requested')
         if type(self.status) is not str or self.status not in ('exported', 'empty_range', 'no_observation'):
-            raise ValueError('原始导出状态非法')
+            raise ValueError('Invalid raw export status')
         if self.status == 'exported':
             if self.actual is None or self.actual.start_ns == self.actual.end_ns:
-                raise ValueError('exported需正长实际范围')
+                raise ValueError('exported needs a positive actual range')
             if type(self.file_name) is not str or self.file_name != f'raw_segments/{self.index:012d}.blf':
-                raise ValueError('原始导出文件名必须对应当前连续索引')
+                raise ValueError('The raw export file name must match the current index')
             if type(self.sha256) is not str or fullmatch(r'[0-9a-fA-F]{64}', self.sha256) is None:
-                raise ValueError('原始导出SHA需64位十六进制')
+                raise ValueError('The raw export SHA must be 64 hex digits')
         else:
             expected = self.actual is None if self.status == 'no_observation' else self.actual is not None and self.actual.start_ns == self.actual.end_ns
             if not expected or self.file_name is not None or self.sha256 is not None or self.frame_count or self.byte_count:
-                raise ValueError('无观测/零范围必须保原actual且不得带文件、SHA或帧字节数')
+                raise ValueError('No data or a zero range must keep actual and cannot have a file, SHA or frame byte count')
         # 在模型边界按现有wire能力校整包，避免多个单独合法长文本拼成无界行。
         if len(encode_packet(_packet(self))) + 1 > MAX_WIRE_BYTES:
-            raise ValueError('原始导出索引行超过64KiB')
+            raise ValueError('A raw export index line is longer than 64 KiB')
 
 
 def _decode(payload):
@@ -157,19 +157,19 @@ def _decode(payload):
     try:
         value = decode_packet(payload)
         if set(value) != set(_FIELDS):
-            raise ValueError('原始导出索引字段缺失或多余')
+            raise ValueError('Raw export index fields are missing or extra')
         for name in ('requested', 'actual'):
             interval = value[name]
             if interval is None and name == 'actual':
                 continue
             if type(interval) is not dict or set(interval) != {'start_ns', 'end_ns'}:
-                raise ValueError('索引范围必须精确含start_ns/end_ns')
+                raise ValueError('The index range must contain exactly start_ns and end_ns')
             if type(interval['start_ns']) is not int or type(interval['end_ns']) is not int:
-                raise TypeError('索引范围端点必须为原生int')
+                raise TypeError('Index range end points must be int')
             value[name] = Interval(interval['start_ns'], interval['end_ns'])
         return RawExportRecord(**value)
     except (TypeError, ValueError, OverflowError, UnicodeError) as exc:
-        raise ResultFormatError('原始导出索引行非法: ' + str(exc)) from exc
+        raise ResultFormatError('Invalid raw export index line: ' + str(exc)) from exc
 
 
 def _write_all(handle, payload):
@@ -182,7 +182,7 @@ def _write_all(handle, payload):
     while view:
         written = handle.write(view)
         if type(written) is not int or not 0 < written <= len(view):
-            raise OSError('原始导出文件写入未正确推进')
+            raise OSError('The raw export file write made no progress')
         view = view[written:]
 
 
@@ -203,12 +203,12 @@ class RawExportStore:
         返回: building仓。异常: 原声明/路径/预算/IO/取消；持续清理失败附最高恢复owner。
         """
         if not isinstance(budget, ResourceBudget) or not isinstance(work_dir, (str, Path)):
-            raise TypeError('原始导出仓需ResourceBudget及显式新目录')
+            raise TypeError('The raw export store needs a ResourceBudget and an explicit new folder')
         _text(source, 'raw_exports.source', identifier=True)
         _text(session_id, 'raw_exports.session_id', identifier=True)
         _text(device_label, 'raw_exports.device_label')
         if sum(len(part) for part in Path(work_dir).parts) > MAX_WIRE_BYTES:
-            raise ValueError('原始导出工作路径超过有界能力')
+            raise ValueError('The raw export work path is too long')
         self.budget = self._budget = budget
         self.source, self.session_id, self.device_label = source, session_id, device_label
         self.path = self.inventory_path = self._raw_path = None
@@ -250,9 +250,9 @@ class RawExportStore:
         参数: state为building/sealed。返回: None。异常: ResultClosedError/RuntimeError。
         """
         if self._closed or self._closing:
-            raise ResultClosedError('原始导出仓已关闭或正在清理')
+            raise ResultClosedError('The raw export store is closed or being cleaned up')
         if self.state != state:
-            raise RuntimeError('原始导出仓状态不允许操作: ' + self.state)
+            raise RuntimeError('The raw export store cannot do this in state: ' + self.state)
 
     def _fail(self, exc):
         """保原主错/取消、failed状态和最高恢复owner，清理副错只记note。
@@ -261,7 +261,7 @@ class RawExportStore:
         """
         self.state = 'failed'
         exc.raw_export_store_cleanup_owner = self
-        _cleanup_owner(self, exc, 'raw_export_store_cleanup_owner', '原始导出仓')
+        _cleanup_owner(self, exc, 'raw_export_store_cleanup_owner', 'raw export store')
 
     def next_path(self):
         """计算当前记录对应BLF路径，不创建文件、不跳过无观测索引。
@@ -279,10 +279,10 @@ class RawExportStore:
         参数: record为冻结记录；index为当前预期号。返回: None。异常: TypeError/ValueError。
         """
         if type(record) is not RawExportRecord:
-            raise TypeError('原始导出仓仅接受RawExportRecord')
+            raise TypeError('The raw export store only accepts RawExportRecord')
         if (record.index != index or record.source != self.source or record.session_id != self.session_id
                 or record.device_label != self.device_label):
-            raise ValueError('原始导出记录索引/来源/会话/设备不属于本仓')
+            raise ValueError('The raw export record index, source, session or device does not belong to this store')
 
     def _close_fd(self, slot):
         """真实FD关闭后才撤槽，关闭后抛错也依据actual.closed处理。
@@ -292,7 +292,7 @@ class RawExportStore:
         handle = getattr(self, slot)
         if handle is not None:
             try:
-                handle.close()
+                _close_file_handle(handle)
             finally:
                 if handle.closed:
                     setattr(self, slot, None)
@@ -304,7 +304,7 @@ class RawExportStore:
         异常: 原预算/IO/取消或ResultFormatError；所有当前FD仍从本store可达。
         """
         if self._input_fd is not None or self._output_fd is not None or self._io_cost:
-            raise ResultClosedError('原始导出仓有未完成文件资源待清理')
+            raise ResultClosedError('The raw export store has unfinished file resources to clean up')
         _reserve_owned_ram(self, _IO_COST, '_io_cost')
         try:
             self._input_fd = (self.path / record.file_name).open('rb', buffering=0)
@@ -322,14 +322,14 @@ class RawExportStore:
                 break
             count += len(self._chunk)
             if count > record.byte_count:
-                exc = ResultFormatError('原始BLF字节数超过索引')
+                exc = ResultFormatError('Raw BLF byte count is more than the index says')
                 self._fail(exc)
                 raise exc
             digest.update(self._chunk)
             if self._output_fd is not None:
                 _write_all(self._output_fd, self._chunk)
         if count != record.byte_count or digest.hexdigest() != record.sha256.lower():
-            exc = ResultFormatError('原始BLF字节数或SHA与索引不符')
+            exc = ResultFormatError('Raw BLF byte count or SHA does not match the index')
             self._fail(exc)
             raise exc
         if self._output_fd is not None:
@@ -349,7 +349,7 @@ class RawExportStore:
         异常: 原打开/read/close/取消或ResultFormatError；当前真实FD留在本owner槽。
         """
         if self._input_fd is not None or not self._io_cost:
-            raise ResultClosedError('发布文件回读需空输入槽和已预约IO空间')
+            raise ResultClosedError('Reading back a published file needs a free input slot and reserved IO space')
         self._input_fd = path.open('rb', buffering=0)
         digest, count = sha256(), 0
         while True:
@@ -358,10 +358,10 @@ class RawExportStore:
                 break
             count += len(self._chunk)
             if count > expected_bytes:
-                raise ResultFormatError('发布文件字节数超过封口事实')
+                raise ResultFormatError('A published file has more bytes than when it was sealed')
             digest.update(self._chunk)
         if count != expected_bytes or digest.hexdigest() != expected_sha.lower():
-            raise ResultFormatError('发布文件字节数或SHA与封口事实不符')
+            raise ResultFormatError('A published file byte count or SHA differs from when it was sealed')
         self._close_fd('_input_fd')
         self._chunk = None
 
@@ -416,7 +416,7 @@ class RawExportStore:
         """
         self._require('sealed')
         if self._pending_reader is not None:
-            raise ResultClosedError('原始导出仓有未返回reader待清理')
+            raise ResultClosedError('The raw export store has a reader to clean up')
         try:
             reader = _RawExportReader(self)
             self._pending_reader = None
@@ -436,13 +436,13 @@ class RawExportStore:
         self._require('sealed')
         self.recover_copy()
         if not isinstance(destination, Path):
-            raise TypeError('原始导出发布根需要Path')
+            raise TypeError('The raw export output folder must be a Path')
         if sum(len(part) for part in destination.parts) > MAX_WIRE_BYTES:
-            raise ValueError('原始导出发布路径超过有界能力')
+            raise ValueError('The raw export output path is too long')
         target = destination.resolve()
         raw_path, inventory = target / 'raw_segments', target / 'raw_segments.jsonl'
         if raw_path.exists() or inventory.exists():
-            raise FileExistsError('原始导出发布目录或索引已存在')
+            raise FileExistsError('The raw export output folder or index already exists')
         try:
             _reserve_owned_ram(self, _ROW_COST + 32 * len(str(target)), '_copy_cost')
             target.mkdir(parents=True, exist_ok=True)
@@ -463,7 +463,7 @@ class RawExportStore:
                 count += 1
             if (not self._copy_reader.verified_eof or count != self.record_count
                     or files != self.file_count or digest.hexdigest() != self.sha256):
-                exc = ResultFormatError('原始导出复制索引未完整匹配封口事实')
+                exc = ResultFormatError('The copied raw export index does not fully match what was sealed')
                 self._fail(exc)
                 raise exc
             self._copy_reader = None
@@ -482,7 +482,7 @@ class RawExportStore:
                     self._close_copy_resources()
                     break
                 except BaseException as cleanup:
-                    exc.add_note(f'原始导出复制清理第{attempt + 1}次失败: {type(cleanup).__name__}')
+                    exc.add_note(f'Raw export copy cleanup failed (attempt {attempt + 1}): {type(cleanup).__name__}')
             raise
 
     def recover_copy(self):
@@ -517,7 +517,7 @@ class RawExportStore:
                 if failure is None:
                     failure = exc
                 else:
-                    failure.add_note('原始导出本次复制FD关闭附加失败: ' + type(exc).__name__)
+                    failure.add_note('Closing the raw export copy file handle also failed: ' + type(exc).__name__)
         if self._copy_reader is None and all(getattr(self, slot) is None for slot in ('_input_fd', '_output_fd', '_inventory_fd')):
             self._payload = self._chunk = None
             for slot in ('_io_cost', '_copy_cost'):
@@ -527,7 +527,7 @@ class RawExportStore:
                     if failure is None:
                         failure = exc
                     else:
-                        failure.add_note('原始导出本次复制费用抵销附加失败: ' + type(exc).__name__)
+                        failure.add_note('Releasing the raw export copy budget also failed: ' + type(exc).__name__)
         if failure is not None:
             failure.raw_export_store_cleanup_owner = self
             raise failure
@@ -556,7 +556,7 @@ class RawExportStore:
                 if failure is None:
                     failure = exc
                 else:
-                    failure.add_note('原始导出reader关闭附加失败: ' + type(exc).__name__)
+                    failure.add_note('Closing the raw export reader also failed: ' + type(exc).__name__)
         if self._copy_reader is not None and self._copy_reader.closed:
             self._copy_reader = None
         for slot in ('_writer', '_input_fd', '_output_fd', '_inventory_fd'):
@@ -566,7 +566,7 @@ class RawExportStore:
                 if failure is None:
                     failure = exc
                 else:
-                    failure.add_note('原始导出FD关闭附加失败: ' + type(exc).__name__)
+                    failure.add_note('Closing the raw export file handle also failed: ' + type(exc).__name__)
         if (self._pending_reader is None and not self._readers and self._copy_reader is None
                 and all(getattr(self, slot) is None for slot in ('_writer', '_input_fd', '_output_fd', '_inventory_fd'))):
             self._payload = self._chunk = None
@@ -577,7 +577,7 @@ class RawExportStore:
                     if failure is None:
                         failure = exc
                     else:
-                        failure.add_note('原始导出费用抵销附加失败: ' + type(exc).__name__)
+                        failure.add_note('Releasing the raw export budget also failed: ' + type(exc).__name__)
             if self._held_cost == 0:
                 self._closed = True
         if failure is not None:
@@ -633,19 +633,19 @@ class _RawExportReader:
             raise StopIteration
         self.owner._require('sealed')
         if self._closing:
-            raise ResultClosedError('原始导出reader正在清理')
+            raise ResultClosedError('The raw export reader is being cleaned up')
         try:
             payload = self.handle.readline(MAX_WIRE_BYTES + 1)
             if payload:
                 if len(payload) > MAX_WIRE_BYTES or not payload.endswith(b'\n'):
-                    raise ResultFormatError('原始导出索引行超限或缺完整换行')
+                    raise ResultFormatError('A raw export index line is too long or has no line break')
                 if self._count >= self.owner.record_count:
-                    raise ResultFormatError('原始导出索引出现额外后缀')
+                    raise ResultFormatError('The raw export index has extra content at the end')
                 record = _decode(payload[:-1])
                 try:
                     self.owner._relation(record, self._count)
                 except (TypeError, ValueError) as exc:
-                    raise ResultFormatError('原始导出索引归属或序号非法') from exc
+                    raise ResultFormatError('Invalid raw export index owner or number') from exc
                 self._digest.update(payload)
                 self._count += 1
                 self._files += int(record.status == 'exported')
@@ -653,7 +653,7 @@ class _RawExportReader:
                 return record
             if (self._count != self.owner.record_count or self._files != self.owner.file_count
                     or self._bytes != self.owner.inventory_bytes or self._digest.hexdigest() != self.owner.sha256):
-                raise ResultFormatError('原始导出索引EOF数量或SHA不匹配')
+                raise ResultFormatError('Raw export index count or SHA does not match at the end of the file')
             self.close()
         except BaseException as exc:
             if not self._copy or isinstance(exc, ResultFormatError):
@@ -674,7 +674,7 @@ class _RawExportReader:
         self._closing = True
         try:
             if self.handle is not None and not self.handle.closed:
-                self.handle.close()
+                _close_file_handle(self.handle)
             _release_owned_ram(self, self._fixed_cost, '_fixed_cost')
             self.owner._readers.discard(self)
             if self.owner._pending_reader is self:

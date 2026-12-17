@@ -25,6 +25,10 @@ from publication_fixtures import published_path
 from workspace_fixtures import TemporaryDirectory
 
 
+# 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
+CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
 class ProcessCapabilityTests(unittest.TestCase):
     """系统调用只接本进程及信号0，未知结果不能被改成明确不支持。"""
 
@@ -93,7 +97,7 @@ class ProcessCapabilityTests(unittest.TestCase):
         with patch.object(capabilities.sys, 'platform', 'linux'), \
                 patch.object(capabilities, '_pidfd_group_capability',
                              side_effect=[('unknown', 'errno=1'), ('supported', '')]) as probe:
-            self.assertIn('尚无法确认', capabilities.managed_worker_warnings(True, 'worker')[0])
+            self.assertIn('cannot confirm', capabilities.managed_worker_warnings(True, 'worker')[0])
             self.assertEqual(capabilities.managed_worker_warnings(True, 'worker'), ())
             self.assertEqual(probe.call_count, 2)
 
@@ -120,7 +124,7 @@ class ProcessCapabilityEntryTests(unittest.TestCase):
                 for merge in ('concatenate', 'time_order'):
                     raw = config()
                     raw['sources'][0]['paths'] = raw['sources'][0]['paths'][:files]
-                    raw['sources'][0]['file_merge'] = merge
+                    raw['sources'][0]['file_merge'] = CONFIG_MERGE[merge]
                     raw['execution'] = {'process_count': count}
                     plan = AnalysisPlan.from_dict(raw)
                     with self.subTest(files=files, count=count, merge=merge), ExitStack() as stack:
@@ -174,7 +178,7 @@ class ProcessCapabilityEntryTests(unittest.TestCase):
                 warnings.simplefilter('always')
                 with self.assertRaisesRegex(OSError, 'stop before output'):
                     BatchRunner(1)._run((job,), 'unused', cancel_event=None, device_label='pending', fast_specs=fast_specs)
-            hints.assert_called_once_with(True, '本独立批量任务')
+            hints.assert_called_once_with(True, 'this independent batch job')
             self.assertEqual(str(recorded[0].message), 'batch pidfd warning')
             create.assert_called_once()
 

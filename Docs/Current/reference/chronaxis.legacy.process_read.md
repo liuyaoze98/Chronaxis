@@ -93,9 +93,9 @@ TypeError为内部未校验类型；不借用只接受冻结tuple的历史元数
 
 本函数直接报告的具体错误：
 
-- `TypeError`：旧CAN元数据只接受已校验JSON树。
+- `TypeError`：`Legacy CAN metadata only accepts a checked JSON tree`
 
-源码：[`src/chronaxis/legacy/process_read.py:33`](../../../src/chronaxis/legacy/process_read.py#L33)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:33`](../../../src/chronaxis/legacy/process_read.py#L33)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-_freeze"></a>
 ## `_freeze`
@@ -120,7 +120,7 @@ _freeze(value)
 
 原分配错误传播；本函数不读取文件或保留进程对象。
 
-源码：[`src/chronaxis/legacy/process_read.py:50`](../../../src/chronaxis/legacy/process_read.py#L50)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:50`](../../../src/chronaxis/legacy/process_read.py#L50)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RemoteLegacyError"></a>
 ## `RemoteLegacyError`
@@ -134,7 +134,7 @@ RemoteLegacyError(facts, phase, request_id)
 继承关系：RuntimeError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/legacy/process_read.py:64`](../../../src/chronaxis/legacy/process_read.py#L64)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:64`](../../../src/chronaxis/legacy/process_read.py#L64)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-RemoteLegacyError-__init__"></a>
 ### `RemoteLegacyError.__init__`
@@ -161,7 +161,7 @@ RemoteLegacyError.__init__(facts, phase, request_id)
 
 原分配/格式错误，不执行清理。
 
-源码：[`src/chronaxis/legacy/process_read.py:67`](../../../src/chronaxis/legacy/process_read.py#L67)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:67`](../../../src/chronaxis/legacy/process_read.py#L67)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead"></a>
 ## `LegacyCANProcessRead`
@@ -177,7 +177,7 @@ LegacyCANProcessRead(request, budget, *, _worker_target=None)
 ```
 
 
-源码：[`src/chronaxis/legacy/process_read.py:82`](../../../src/chronaxis/legacy/process_read.py#L82)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:82`](../../../src/chronaxis/legacy/process_read.py#L82)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-__init__"></a>
 ### `LegacyCANProcessRead.__init__`
@@ -206,9 +206,9 @@ LegacyCANProcessRead.__init__(request, budget, *, _worker_target=None)
 
 本函数直接报告的具体错误：
 
-- `TypeError`：旧CAN读取需要LegacyCANRequest和ResourceBudget。- `ValueError`：当前单CAN来源最多声明256个字段，且初始化包不能超过64KiB。
+- `TypeError`：`Legacy CAN reading needs a LegacyCANRequest and a ResourceBudget` - `ValueError`：`One CAN source can declare at most 256 fields, and the setup packet cannot be larger than 64 KiB`
 
-源码：[`src/chronaxis/legacy/process_read.py:90`](../../../src/chronaxis/legacy/process_read.py#L90)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:90`](../../../src/chronaxis/legacy/process_read.py#L90)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-closed"></a>
 ### `LegacyCANProcessRead.closed`
@@ -236,7 +236,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无，不触碰已关闭Process属性。
 
-源码：[`src/chronaxis/legacy/process_read.py:124`](../../../src/chronaxis/legacy/process_read.py#L124)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:124`](../../../src/chronaxis/legacy/process_read.py#L124)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-finished"></a>
 ### `LegacyCANProcessRead.finished`
@@ -264,7 +264,7 @@ bool；提前close或失败永远不伪装EOF。
 
 无。
 
-源码：[`src/chronaxis/legacy/process_read.py:132`](../../../src/chronaxis/legacy/process_read.py#L132)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:132`](../../../src/chronaxis/legacy/process_read.py#L132)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-worker_pid"></a>
 ### `LegacyCANProcessRead.worker_pid`
@@ -292,7 +292,7 @@ int或None。
 
 无，不重新启动进程。
 
-源码：[`src/chronaxis/legacy/process_read.py:140`](../../../src/chronaxis/legacy/process_read.py#L140)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:140`](../../../src/chronaxis/legacy/process_read.py#L140)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-counters"></a>
 ### `LegacyCANProcessRead.counters`
@@ -320,7 +320,7 @@ LegacyCANProcessRead.counters
 
 原小字典分配错误。
 
-源码：[`src/chronaxis/legacy/process_read.py:148`](../../../src/chronaxis/legacy/process_read.py#L148)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:148`](../../../src/chronaxis/legacy/process_read.py#L148)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-metadata"></a>
 ### `LegacyCANProcessRead.metadata`
@@ -350,9 +350,9 @@ ResultClosedError为关闭中/已关闭，RuntimeError为尚未READY。
 
 本函数直接报告的具体错误：
 
-- `RuntimeError`：start完成前没有旧CAN运行元数据。
+- `RuntimeError`：`There is no legacy CAN run metadata before start finishes`
 
-源码：[`src/chronaxis/legacy/process_read.py:158`](../../../src/chronaxis/legacy/process_read.py#L158)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:158`](../../../src/chronaxis/legacy/process_read.py#L158)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_require_open"></a>
 ### `LegacyCANProcessRead._require_open`
@@ -380,9 +380,9 @@ ResultClosedError为已关/正在关；SourceReadError为失败后继续推进�
 
 本函数直接报告的具体错误：
 
-- `ResultClosedError`：旧CAN进程read已关闭或正在关闭。- `SourceReadError`：失败的旧CAN进程read仅接受关闭。
+- `ResultClosedError`：`The legacy CAN process read is closed or closing` - `SourceReadError`：`A failed legacy CAN process read can only be closed`
 
-源码：[`src/chronaxis/legacy/process_read.py:169`](../../../src/chronaxis/legacy/process_read.py#L169)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:169`](../../../src/chronaxis/legacy/process_read.py#L169)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_fail"></a>
 ### `LegacyCANProcessRead._fail`
@@ -408,7 +408,7 @@ LegacyCANProcessRead._fail(exc, stage)
 
 父KI/SystemExit、预算及来源错误原对象传播；其他错误作为SourceReadError的cause，清理副错只附note/真实恢复owner。
 
-源码：[`src/chronaxis/legacy/process_read.py:180`](../../../src/chronaxis/legacy/process_read.py#L180)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:180`](../../../src/chronaxis/legacy/process_read.py#L180)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-start"></a>
 ### `LegacyCANProcessRead.start`
@@ -434,7 +434,7 @@ self，重复成功调用不重启/重载DBC。
 
 启动、协议、远端或预算错误；父取消保原对象和关闭责任。
 
-源码：[`src/chronaxis/legacy/process_read.py:199`](../../../src/chronaxis/legacy/process_read.py#L199)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:199`](../../../src/chronaxis/legacy/process_read.py#L199)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_check_ready"></a>
 ### `LegacyCANProcessRead._check_ready`
@@ -461,9 +461,9 @@ SourceReadError为profile/版本/PID/字段位置不符。
 
 本函数直接报告的具体错误：
 
-- `SourceReadError`：旧CAN READY身份、版本或实际PID不符。
+- `SourceReadError`：`The legacy CAN READY identity, version or PID does not match`
 
-源码：[`src/chronaxis/legacy/process_read.py:237`](../../../src/chronaxis/legacy/process_read.py#L237)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:237`](../../../src/chronaxis/legacy/process_read.py#L237)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_check_ready_metadata"></a>
 ### `LegacyCANProcessRead._check_ready_metadata`
@@ -492,9 +492,9 @@ LegacyCANProcessRead._check_ready_metadata(packet, *, cycle_fields=(), metadata_
 
 本函数直接报告的具体错误：
 
-- `SourceReadError`：旧CAN READY字段数量不符。- `SourceReadError`：旧CAN READY依赖版本不符合已验证profile。- `SourceReadError`：旧CAN READY原样vendor哈希不符。- `SourceReadError`：旧CAN READY没有对应原请求的字段定位。- `SourceReadError`：旧CAN READY字段定位类型非法。- `SourceReadError`：旧CAN READY帧型兼容提示非法或与原定位不同。
+- `SourceReadError`：`The legacy CAN READY field count does not match` - `SourceReadError`：`The legacy CAN READY dependency versions do not match the checked profile` - `SourceReadError`：`The legacy CAN READY vendor hash does not match` - `SourceReadError`：`The legacy CAN READY has no field location for the request` - `SourceReadError`：`Invalid legacy CAN READY field location type` - `SourceReadError`：`The legacy CAN READY frame format note is invalid or differs from the location`
 
-源码：[`src/chronaxis/legacy/process_read.py:252`](../../../src/chronaxis/legacy/process_read.py#L252)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:252`](../../../src/chronaxis/legacy/process_read.py#L252)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_exchange"></a>
 ### `LegacyCANProcessRead._exchange`
@@ -523,7 +523,7 @@ LegacyCANProcessRead._exchange(packet)
 
 最多一项在途，父每50ms回到Python检查取消；本方法发送后立即等待。
 
-源码：[`src/chronaxis/legacy/process_read.py:307`](../../../src/chronaxis/legacy/process_read.py#L307)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:307`](../../../src/chronaxis/legacy/process_read.py#L307)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_send_request"></a>
 ### `LegacyCANProcessRead._send_request`
@@ -550,13 +550,13 @@ LegacyCANProcessRead._send_request(packet)
 
 本函数直接报告的具体错误：
 
-- `SourceReadError`：旧CAN连接不可用或已有一个在途请求。
+- `SourceReadError`：`The legacy CAN connection is not available or already has a pending request`
 
 #### 边界说明
 
 原逐条入口立即接收；批次入口可在消费当前批时保留这一项在途请求。
 
-源码：[`src/chronaxis/legacy/process_read.py:320`](../../../src/chronaxis/legacy/process_read.py#L320)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:320`](../../../src/chronaxis/legacy/process_read.py#L320)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_receive_response"></a>
 ### `LegacyCANProcessRead._receive_response`
@@ -583,13 +583,13 @@ LegacyCANProcessRead._receive_response(packet)
 
 本函数直接报告的具体错误：
 
-- `SourceReadError`：旧CAN连接没有对应的在途请求。- `SourceReadError`：旧CAN远端错误包缺少明确事实。- `SourceReadError`：旧CAN远端错误不属于当前请求。
+- `SourceReadError`：`The legacy CAN connection has no matching pending request` - `SourceReadError`：`The legacy CAN remote error packet is missing details` - `SourceReadError`：`The legacy CAN remote error does not belong to the current request`
 
 #### 边界说明
 
 必须已有一个在途请求；没有真实协议EOF的退出仍是错误。
 
-源码：[`src/chronaxis/legacy/process_read.py:337`](../../../src/chronaxis/legacy/process_read.py#L337)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:337`](../../../src/chronaxis/legacy/process_read.py#L337)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_receive_reply"></a>
 ### `LegacyCANProcessRead._receive_reply`
@@ -619,7 +619,7 @@ LegacyCANProcessRead._receive_reply()
 
 原逐条入口仍只接收64KiB；子类不能绕过共享接收流程的在途及远端错误检查。
 
-源码：[`src/chronaxis/legacy/process_read.py:374`](../../../src/chronaxis/legacy/process_read.py#L374)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:374`](../../../src/chronaxis/legacy/process_read.py#L374)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-__iter__"></a>
 ### `LegacyCANProcessRead.__iter__`
@@ -645,7 +645,7 @@ LegacyCANProcessRead.__iter__()
 
 原错误只在实际next/start时报告。
 
-源码：[`src/chronaxis/legacy/process_read.py:384`](../../../src/chronaxis/legacy/process_read.py#L384)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:384`](../../../src/chronaxis/legacy/process_read.py#L384)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-__next__"></a>
 ### `LegacyCANProcessRead.__next__`
@@ -673,9 +673,9 @@ StopIteration为已确认EOF；源/预算/协议错误或父原取消。
 
 本函数直接报告的具体错误：
 
-- `SourceReadError`：旧CAN回应不是本次唯一许可序号。- `SourceReadError`：旧CAN EOF原帧计数不符。- `SourceReadError`：旧CAN虽然发EOF，但没有正常退出。- `SourceReadError`：旧CAN PULL必须得到ITEM或真实EOF。- `SourceReadError`：旧CAN ITEM字段缺失或多余。- `SourceReadError`：旧CAN原yield序号不连续，禁止重排或补号。
+- `SourceReadError`：`The legacy CAN reply does not have this request's permit number` - `SourceReadError`：`The legacy CAN end-of-file frame count does not match` - `SourceReadError`：`The legacy CAN process sent end of file but did not exit normally` - `SourceReadError`：`A legacy CAN PULL must get an ITEM or a real end of file` - `SourceReadError`：`Legacy CAN ITEM fields are missing or extra` - `SourceReadError`：`Legacy CAN item numbers are not continuous; they are not reordered or filled in`
 
-源码：[`src/chronaxis/legacy/process_read.py:391`](../../../src/chronaxis/legacy/process_read.py#L391)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:391`](../../../src/chronaxis/legacy/process_read.py#L391)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_close_connection"></a>
 ### `LegacyCANProcessRead._close_connection`
@@ -700,7 +700,7 @@ LegacyCANProcessRead._close_connection(slot)
 
 原close错误；未关闭对象仍在同槽，费用稍后单独归还。
 
-源码：[`src/chronaxis/legacy/process_read.py:440`](../../../src/chronaxis/legacy/process_read.py#L440)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:440`](../../../src/chronaxis/legacy/process_read.py#L440)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_close_process"></a>
 ### `LegacyCANProcessRead._close_process`
@@ -730,7 +730,7 @@ join/terminate/kill/close错误保原process和停止确认状态以便重试。
 
 三次显式join最多约6秒；Windows kill仍是TerminateProcess，必须实际取得exitcode，不能把终止请求成功当作进程已经退出。
 
-源码：[`src/chronaxis/legacy/process_read.py:455`](../../../src/chronaxis/legacy/process_read.py#L455)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:455`](../../../src/chronaxis/legacy/process_read.py#L455)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-_release_closed_state"></a>
 ### `LegacyCANProcessRead._release_closed_state`
@@ -756,7 +756,7 @@ LegacyCANProcessRead._release_closed_state()
 
 原预算回调错误；费用槽保留实际入账事实，同一close可继续恢复。
 
-源码：[`src/chronaxis/legacy/process_read.py:489`](../../../src/chronaxis/legacy/process_read.py#L489)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:489`](../../../src/chronaxis/legacy/process_read.py#L489)（行号对应 Chronaxis 0.5.0 源码）。
 
 <a id="api-LegacyCANProcessRead-close"></a>
 ### `LegacyCANProcessRead.close`
@@ -786,4 +786,4 @@ None，完成后重复调用幂等。
 
 关管道令等待命令的child退出；在途旧IO不响应时有限等待后终止，不为关闭继续next，也不把强制退出当正常分析完成。
 
-源码：[`src/chronaxis/legacy/process_read.py:501`](../../../src/chronaxis/legacy/process_read.py#L501)（行号对应 Chronaxis 0.4.0 源码）。
+源码：[`src/chronaxis/legacy/process_read.py:501`](../../../src/chronaxis/legacy/process_read.py#L501)（行号对应 Chronaxis 0.5.0 源码）。

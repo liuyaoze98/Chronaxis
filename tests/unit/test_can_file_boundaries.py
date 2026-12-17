@@ -26,28 +26,28 @@ class FileBoundaryMessageTests(unittest.TestCase):
         """相对时间且两文件有日期时给出按日期差的offset。参数: 无。返回: None。异常: 断言失败。"""
         text = boundary_message(Decimal('196.154'), Decimal('0'), relative=True, name='CS_3.asc',
                                 current_anchor=392 * 10**9 + 7, first_anchor=7, current_fraction=False)
-        self.assertIn('回退196.154秒', text)
+        self.assertIn('backwards by 196.154 s', text)
         self.assertIn('{path: CS_3.asc, offset: 392s}', text)
         self.assertIn('time_type: absolute', text)
-        self.assertIn('仍可能重叠不到1秒', text)
+        self.assertIn('may still overlap by less than 1 s', text)
         # 日期写到秒以下时不附加整秒重叠的提示。
         text = boundary_message(Decimal('1'), Decimal('0'), relative=True, name='CS_3.asc',
                                 current_anchor=392 * 10**9 + 7, first_anchor=7, current_fraction=True)
-        self.assertNotIn('只精确到秒', text)
+        self.assertNotIn('only accurate to the second', text)
 
     def test_seconds_only_dates_explain_overlap(self):
         """日期只到秒且回退不足1秒时说明重叠并给出两种办法。参数: 无。返回: None。异常: 断言失败。"""
         text = boundary_message(Decimal('100.154'), Decimal('100'), relative=False, name='b.blf',
                                 current_anchor=5, first_anchor=1, current_fraction=False)
-        self.assertIn('回退0.154秒', text)
-        self.assertIn('只精确到秒', text)
-        self.assertIn('file_merge: time_order', text)
+        self.assertIn('backwards by 0.154 s', text)
+        self.assertIn('only accurate to the second', text)
+        self.assertIn('file_merge: merge_by_time', text)
         # 日期写到秒以下或回退超过1秒时不能归因于整秒日期。
         for fraction, current in ((True, Decimal('100')), (False, Decimal('98'))):
             with self.subTest(fraction=fraction, current=current):
                 text = boundary_message(Decimal('100.154'), current, relative=False, name=None,
                                         current_anchor=5, first_anchor=1, current_fraction=fraction)
-                self.assertTrue(text.endswith('请核对文件顺序与时间，或显式选择file_merge: time_order'))
+                self.assertTrue(text.endswith('check the file order and times, or set file_merge: merge_by_time'))
 
     def test_low_decimal_precision_does_not_round_message(self):
         """调用方低精度Decimal上下文不改变说明中的秒数。参数: 无。返回: None。异常: 断言失败。"""
@@ -55,7 +55,7 @@ class FileBoundaryMessageTests(unittest.TestCase):
             context.prec = 2
             text = boundary_message(Decimal('196.154'), Decimal('0.000000001'), relative=True, name='x.asc',
                                     current_anchor=392_500_000_001, first_anchor=1, current_fraction=False)
-        self.assertIn('回退196.153999999秒', text)
+        self.assertIn('backwards by 196.153999999 s', text)
         self.assertIn('offset: 392.5s', text)
 
 
@@ -89,20 +89,25 @@ class FileBoundaryRunTests(unittest.TestCase):
         return str(caught.exception)
 
     def test_relative_and_absolute_messages_match_in_serial_and_parallel(self):
-        """FIX-RIGID-01/B：显式concatenate时，相对时间已按日期自动补196秒偏移、不再建议写offset，相对与绝对时间都只剩整秒
-        日期造成的0.154秒交叠；默认auto两者都按时间归并完成并在运行清单说明。参数: 无。返回: None。异常: 断言失败。"""
+        """FIX-RIGID-01/B与VOLUME-JOIN-01：显式strict_validation时，相对时间已按日期自动补196秒偏移、不再建议写offset，
+        相对与绝对时间都只剩整秒日期造成的0.154秒交叠；不写file_merge（merge_by_time）两者都完成；move_to_follow把第二卷后移
+        0.154秒加1微秒后完成，并在运行清单写出平移量。参数: 无。返回: None。异常: 断言失败。"""
         absolute = "    time:\n      time_type: absolute\n      timezone: '+08:00'\n"
         for processes in (1, 2):
             for time in ('', absolute):
                 with self.subTest(processes=processes, absolute=bool(time)):
-                    message = self.run_error(self.plan(time, '    file_merge: concatenate\n'), processes)
-                    self.assertIn('连续文件时间回退0.154秒', message)
-                    self.assertIn('只精确到秒', message)
+                    message = self.run_error(self.plan(time, '    file_merge: strict_validation\n'), processes)
+                    self.assertIn('Time goes backwards by 0.154 s', message)
+                    self.assertIn('only accurate to the second', message)
                     self.assertNotIn('offset: 196s', message)
                     with AnalysisRunner().run(self.plan(time), self.root / f'work-auto-{processes}-{bool(time)}',
                                               process_count=processes) as result:
                         self.assertEqual(len(tuple(result.iter_calculations())), 1)
-                        self.assertTrue(any('按时间归并' in note for note in result.metadata.file_merge_notes))
+                    with AnalysisRunner().run(self.plan(time, '    file_merge: move_to_follow\n'),
+                                              self.root / f'work-follow-{processes}-{bool(time)}', process_count=processes) as result:
+                        self.assertEqual(len(tuple(result.iter_calculations())), 1)
+                        self.assertTrue(any(note.startswith('move_to_follow: ') and 'moved by +0.154' in note
+                                            for note in result.metadata.file_merge_notes))
 
     def test_suggested_offset_makes_relative_files_continuous(self):
         """照建议写offset后相对时间分卷可以接续。参数: 无。返回: None。异常: 断言失败。"""
