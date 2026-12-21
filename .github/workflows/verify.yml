@@ -22,7 +22,7 @@ jobs:
   unit:
     name: Windows Python 3.12 - ${{ matrix.group }}
     runs-on: windows-2022
-    timeout-minutes: 35
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

@@ -1,5 +1,5 @@
 {
-  "source_revision": "23a39d742ddd7480da0fb4b9c0257a2fa162547f",
+  "source_revision": "cb17a0046fc83d59aeda73517150b9ceaf51032e",
   "author": "liuyaoze",
   "transformed_markdown": [
     "Docs/AI/README.md",
@@ -573,7 +573,7 @@
     ".gitattributes": "e2c0af276777499c877879946f5373095e62a5c8fb00b81f411eb57865855fbb",
     ".github/workflows/pages.yml": "67fc42a113bc880e676c0965c9d944db9646fb7cc8d31a731b3c0983854d2a03",
     ".github/workflows/pypi-publish.yml": "e65f695c6c0585d687bd185c816cf6dd5305e500c5350cbf4dd6cb40aa53e512",
-    ".github/workflows/verify.yml": "779aba441db244d6004e391af2b873f3a1578974eeecf351d5d2d4ba49c99e5e",
+    ".github/workflows/verify.yml": "020963fdecd6d2455a3c9f288156641930f6e6ffbc720fa3674c303b3d31211d",
     ".gitignore": "5a7a62d05f88d8aa2264e8bceb140754cc013c8ae034fef410638714d4d58c2c",
     "Docs/AI/README.md": "31c73602cc564ef887549aa3de01d7ad6f40c8efa29c80c82378bed87f13918f",
     "Docs/AI/en/README.md": "2d82482dd661c24312936d76d610848132994d66e3f6edb5986caaadd86558bb",
