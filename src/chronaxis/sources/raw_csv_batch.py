@@ -25,6 +25,10 @@ CSVClock.parse、_csv_frame）读出的值相同。只要有一处拿不准—�
 - 只认经典数据帧：帧类型为data，不是CAN FD，BRS/ESI为False，标准帧ID不超过0x7ff，DLC与数据字节数相符（DLC 9至15对应8字节）。
 - 非ASCII字节只能出现在上面逐字节比对过的文字字段里；别处出现的（可能是编码错误）交原解析。
 
+只解析用得到的行（PERF-ROUND3-01/G4）：scan_csv_block给了selected（调用方只用得到的报文ID）时，先对全部行只读ID，
+ID读得出又不在selected里的行不再解析其余字段，也不再核对写法；其余的行照上面的规则完整解析。真实文件里用得到的报文
+通常只占百分之几，这样一块的解析时间约减到三分之一。
+
 本模块不读文件、不保存状态，scan_csv_block可以在线程里对不同的块同时调用。时间先后、跨午夜、行号与计数由调用方处理。
 """
 
@@ -195,17 +199,24 @@ class CSVBlock:
     time_begin、time_length为时间单元格（未去空格）在raw里的位置，取时间原文用。
     skip_ok为这一行是否可以只凭ID就跳过（按ID跳行的入口用）：整批读通，或者整行是干净的ASCII且ID读得出。
     id_ok为ID是否读得出（skip_ok为True而fast为False的行，identifier也有意义）。
+    rows为None，或“只解析用得到的行”时实际完整解析了的块内行号（升序）；其余的行除identifier、id_ok、skip_ok外没有意义。
     """
 
     __slots__ = ('raw', 'count', 'start', 'newline', 'has_quote', 'fast', 'skip_ok', 'id_ok', 'stamp', 'identifier', 'channel',
-                 'extended', 'rx', 'dlc', 'size', 'data', 'time_begin', 'time_length')
+                 'extended', 'rx', 'dlc', 'size', 'data', 'time_begin', 'time_length', 'rows')
 
 
-def scan_csv_block(plan: CSVBatchPlan, raw: bytes) -> CSVBlock:
+def scan_csv_block(plan: CSVBatchPlan, raw: bytes, selected: 'np.ndarray | None' = None, edges: bool = False) -> CSVBlock:
     """整批处理一块CSV文本。
 
-    参数: plan为CSVBatchPlan；raw为bytes，须以换行符结尾（调用方按行切块），其中不含表头与要跳过的行。
+    参数: plan为CSVBatchPlan；raw为bytes，须以换行符结尾（调用方按行切块），其中不含表头与要跳过的行；
+        selected为None，或调用方只用得到的报文ID（升序int64数组，PERF-ROUND3-01/G4）；
+        edges为True时这一块的第一行与最后一行也完整解析（调用方靠它们统计来源的首末时间），只在给了selected时有意义。
     返回: CSVBlock。异常: 无；任何不完全符合规范写法的行只是fast为False，由调用方交原逐行解析。
+    给了selected时分两步：先对全部行只读报文ID；ID读得出、又不在selected里的行就此跳过，不再解析也不再核对它的时间、
+    通道、数据、长度和其余单元格（其中的写法错误不再发现）；其余的行——ID在selected里的、ID读不出的、以及edges要的首末行——
+    照常解析并核对全部字段，行号记在rows里。被跳过的行在返回的各数组里除identifier、id_ok、skip_ok外没有意义。
+    分隔符可能是多字节字符的后一个字节时（如竖线）不这样做，全部行完整解析，rows为None。
     """
     block = CSVBlock()
     block.raw = raw
@@ -218,6 +229,7 @@ def scan_csv_block(plan: CSVBatchPlan, raw: bytes) -> CSVBlock:
         start[1:] = newline[:-1] + 1
     block.start, block.newline = start, newline
     block.has_quote = b'"' in raw
+    block.rows = None
     if block.has_quote or not count:
         block.fast = block.skip_ok = block.id_ok = np.zeros(count, dtype=bool)
         return block
@@ -232,229 +244,301 @@ def scan_csv_block(plan: CSVBatchPlan, raw: bytes) -> CSVBlock:
     if not marks.size:
         marks = np.zeros(1, dtype=np.int64)
     last_mark = marks.size - 1
-    # 控制字符（行尾的回车、换行、作分隔符的制表符除外）与非ASCII字节按行统计。
-    odd = (buffer < 32) | (buffer == 127)
-    odd[newline] = False
-    odd[stop[carriage]] = False
-    if plan.delimiter < 32:
-        odd[buffer == plan.delimiter] = False
-    line_odd = np.add.reduceat(odd, start, dtype=np.int32) > 0 if odd.any() else np.zeros(count, dtype=bool)
-    high = buffer >= 128
-    any_high = bool(high.any())
-    line_high = np.add.reduceat(high, start, dtype=np.int32) if any_high else np.zeros(count, dtype=np.int32)
-    matched_high = np.zeros(count, dtype=np.int32)
-    clean = ~line_odd & ((newline - start) < MAX_LINE_BYTES) & (cells <= 4096)
-    fast = clean & (cells >= plan.width)
+    def quality(rows: 'np.ndarray | None') -> tuple:
+        """按行统计控制字符（行尾的回车、换行、作分隔符的制表符除外）与非ASCII字节。
 
-    def cell(position: int, strip: bool) -> tuple:
-        """取每行第position列的单元格。参数: position为列号；strip为是否去掉两端空格。
-        返回: (起点, 长度, 是否可用)；没有这一列、或两端空格多到整批去不完的行，可用为False。异常: 无。"""
-        present = cells > position
-        begin = start if position == 0 else np.where(present, marks[np.minimum(first + position - 1, last_mark)] + 1, 0)
-        end = np.where(cells > position + 1, marks[np.minimum(first + position, last_mark)], stop)
-        length = np.where(present, end - begin, 0)
-        if not strip:
-            return begin, length, present
-        for _ in range(_TRIM_STEPS):
-            lead = (length > 0) & (buffer[np.minimum(begin, top)] == 32)
-            if not lead.any():
-                break
-            begin = begin + lead
-            length = length - lead
-        for _ in range(_TRIM_STEPS):
-            tail = (length > 0) & (buffer[np.minimum(begin + length - 1, top)] == 32)
-            if not tail.any():
-                break
-            length = length - tail
-        edge = (length > 0) & ((buffer[np.minimum(begin, top)] == 32) | (buffer[np.minimum(begin + np.maximum(length, 1) - 1, top)] == 32))
-        return begin, length, present & ~edge
+        参数: rows为None（全部行），或块内行号数组（只看这些行，其余行的字节不读）。
+        返回: (这一行是否干净的bool数组, 各行非ASCII字节数的int32数组)，与rows等长；rows为None时与全部行等长。
+        异常: 无。干净指没有控制字符、长度不到一条记录的上限、单元格不超过4096个。
+        """
+        if rows is None:
+            odd = (buffer < 32) | (buffer == 127)
+            odd[newline] = False
+            odd[stop[carriage]] = False
+            if plan.delimiter < 32:
+                odd[buffer == plan.delimiter] = False
+            line_odd = np.add.reduceat(odd, start, dtype=np.int32) > 0 if odd.any() else np.zeros(count, dtype=bool)
+            high = buffer >= 128
+            line_high = np.add.reduceat(high, start, dtype=np.int32) if high.any() else np.zeros(count, dtype=np.int32)
+            return ~line_odd & ((newline - start) < MAX_LINE_BYTES) & (cells <= 4096), line_high
+        if not rows.size:
+            return np.zeros(0, dtype=bool), np.zeros(0, dtype=np.int32)
+        # 把这些行的字节（各含行尾的换行符，保证每段非空）依次取出来，再按段统计。
+        begin, lengths = start[rows], newline[rows] - start[rows] + 1
+        offsets = np.cumsum(lengths) - lengths
+        piece = buffer[np.repeat(begin - offsets, lengths) + np.arange(int(lengths.sum()), dtype=np.int64)]
+        odd = (piece < 32) | (piece == 127)
+        odd[offsets + lengths - 1] = False
+        returned = carriage[rows]
+        odd[(offsets + stop[rows] - begin)[returned]] = False
+        if plan.delimiter < 32:
+            odd[piece == plan.delimiter] = False
+        line_odd = np.add.reduceat(odd, offsets, dtype=np.int32) > 0
+        line_high = np.add.reduceat(piece >= 128, offsets, dtype=np.int32)
+        return ~line_odd & ((lengths - 1) < MAX_LINE_BYTES) & (cells[rows] <= 4096), line_high
 
-    def at(begin: np.ndarray, offset: 'int | np.ndarray') -> np.ndarray:
-        """取每个单元格第offset个字节。参数: begin为起点数组；offset为整数或数组。返回: int64数组。异常: 无。"""
-        return buffer[np.minimum(begin + offset, top)].astype(np.int64)
+    def fields(start: np.ndarray, stop: np.ndarray, first: np.ndarray, cells: np.ndarray, clean: 'np.ndarray | None',
+               only_id: bool) -> dict:
+        """解析一批行的各个字段。
 
-    def decimal(begin: np.ndarray, length: np.ndarray, digits: int) -> tuple:
-        """读一批十进制数。参数: begin为各单元格的起点；length为各单元格的字节数；digits为允许的最多位数。返回: (值, 是否合格)。异常: 无。"""
-        value = np.zeros(count, dtype=np.int64)
-        good = (length >= 1) & (length <= digits)
-        for position in range(int(min(length.max(initial=0), digits))):
-            inside = position < length
-            digit = at(begin, position) - 48
-            good &= ~inside | ((digit >= 0) & (digit <= 9))
-            value = np.where(inside, value * 10 + digit, value)
-        return value, good
+        参数: start为这批行各自的行首位置（可以是全部行，也可以是其中一部分）；stop为各行的行尾位置；
+            first为各行第一个分隔符的序号；cells为各行的单元格数；clean为这批行是否干净（只读报文ID时不用，可为None）；
+            only_id为True时只读报文ID。这几个数组等长。
+        返回: dict——id_ok、identifier；only_id为False时另有fast、matched_high、stamp、time_begin、time_length、channel、
+            extended、rx、dlc、size、data。
+        异常: 无。
+        """
+        count = int(start.size)
+        matched_high = np.zeros(count, dtype=np.int32)
+        fast = np.ones(count, dtype=bool) if only_id else clean & (cells >= plan.width)
 
-    def hexadecimal(begin: np.ndarray, length: np.ndarray, digits: int, prefix: str) -> tuple:
-        """读一批十六进制数。参数: begin为各单元格的起点；length为各单元格的字节数；digits为允许的最多位数；
-        prefix为'optional'（可带0x）、'required'（必须带0x）或'none'（不带）。返回: (值, 是否合格)。异常: 无。"""
-        marked = (length >= 3) & (at(begin, 0) == 48) & ((at(begin, 1) | 32) == 120)
-        if prefix == 'none':
-            marked = np.zeros(count, dtype=bool)
-        begin = begin + 2 * marked
-        length = length - 2 * marked
-        value = np.zeros(count, dtype=np.int64)
-        good = (length >= 1) & (length <= digits)
-        if prefix == 'required':
-            good &= marked
-        for position in range(int(min(length.max(initial=0), digits))):
-            inside = position < length
-            digit = _HEX[buffer[np.minimum(begin + position, top)]].astype(np.int64)
-            good &= ~inside | (digit >= 0)
-            value = np.where(inside, value * 16 + digit, value)
-        return value, good
-
-    def number(begin: np.ndarray, length: np.ndarray, base: 'int | str', digits: int) -> tuple:
-        """按声明的进制读一批非负整数（规则同原读取器的_uint）。参数: begin为各单元格的起点；length为各单元格的字节数；base为10、16或'auto'；
-        digits为十六进制时允许的最多位数。返回: (值, 是否合格)。异常: 无。"""
-        if base == 16:
-            return hexadecimal(begin, length, digits, 'optional')
-        plain, fine = decimal(begin, length, 10)
-        if base == 10:
-            return plain, fine
-        # 自动进制：0x开头按十六进制，纯数字按十进制；0b开头的二进制交原解析。
-        hexed, marked = hexadecimal(begin, length, digits, 'required')
-        return np.where(marked, hexed, plain), marked | fine
-
-    def word(begin: np.ndarray, length: np.ndarray, table: list) -> tuple:
-        """把一批文字单元格与对照表逐字节比对。参数: begin为各单元格的起点；length为各单元格的字节数；table为_table()的结果。
-        返回: (命中的表项序号，没有命中为-1; 命中项的非ASCII字节数)。异常: 无。"""
-        found = np.full(count, -1, dtype=np.int64)
-        extra = np.zeros(count, dtype=np.int32)
-        for index, (text, _, weight) in enumerate(table):
-            same = (length == len(text)) & (found < 0)
-            for position, char in enumerate(text):
-                if not same.any():
+        def cell(position: int, strip: bool) -> tuple:
+            """取每行第position列的单元格。参数: position为列号；strip为是否去掉两端空格。
+            返回: (起点, 长度, 是否可用)；没有这一列、或两端空格多到整批去不完的行，可用为False。异常: 无。"""
+            present = cells > position
+            begin = start if position == 0 else np.where(present, marks[np.minimum(first + position - 1, last_mark)] + 1, 0)
+            end = np.where(cells > position + 1, marks[np.minimum(first + position, last_mark)], stop)
+            length = np.where(present, end - begin, 0)
+            if not strip:
+                return begin, length, present
+            for _ in range(_TRIM_STEPS):
+                lead = (length > 0) & (buffer[np.minimum(begin, top)] == 32)
+                if not lead.any():
                     break
-                same &= buffer[np.minimum(begin + position, top)] == char
-            found[same] = index
-            extra[same] = weight
-        return found, extra
+                begin = begin + lead
+                length = length - lead
+            for _ in range(_TRIM_STEPS):
+                tail = (length > 0) & (buffer[np.minimum(begin + length - 1, top)] == 32)
+                if not tail.any():
+                    break
+                length = length - tail
+            edge = (length > 0) & ((buffer[np.minimum(begin, top)] == 32) | (buffer[np.minimum(begin + np.maximum(length, 1) - 1, top)] == 32))
+            return begin, length, present & ~edge
 
-    def flag(name: str) -> np.ndarray:
-        """读一个布尔字段。参数: name为规范字段名。返回: int8数组，1为True、0为False、-1为布局没有这个字段；
-        读不出的行已从fast里去掉。异常: 无。"""
-        nonlocal fast, matched_high
-        entry = plan.flags[name]
-        if entry[0] == 'absent':
-            return np.full(count, -1, dtype=np.int8)
-        if entry[0] == 'fixed':
-            return np.full(count, int(entry[1]), dtype=np.int8)
-        begin, length, usable = cell(entry[1], entry[2])
-        found, extra = word(begin, length, entry[3])
-        fast &= usable & (found >= 0)
-        matched_high += extra
-        values = np.array([int(item[1]) for item in entry[3]] + [0], dtype=np.int8)
-        return values[found]
+        def at(begin: np.ndarray, offset: 'int | np.ndarray') -> np.ndarray:
+            """取每个单元格第offset个字节。参数: begin为起点数组；offset为整数或数组。返回: int64数组。异常: 无。"""
+            return buffer[np.minimum(begin + offset, top)].astype(np.int64)
 
-    # 时间。
-    begin, length, usable = cell(plan.time[0], False)
-    block.time_begin, block.time_length = begin, length
-    begin, length, usable = cell(*plan.time)
-    if plan.time_format == 'numeric':
-        # “整数[.小数]”：小数位数不超过单位到纳秒的位数，才不会发生舍入。
-        scale = plan.unit_digits
-        dot = np.full(count, -1, dtype=np.int64)
-        for position in range(int(min(length.max(initial=0), 19))):
-            hit = (dot < 0) & (position < length) & (at(begin, position) == 46)
-            dot[hit] = position
-        whole_length = np.where(dot >= 0, dot, length)
-        whole, good = decimal(begin, whole_length, min(18, 19 - scale))
-        # 换成纳秒后须仍在int64内（自1970年起的秒数是10位整数，在范围内）；更大的交原解析报越界。
-        good &= whole <= (2**63 - 1) // 10**scale - 1
-        fraction_length = np.where(dot >= 0, length - dot - 1, 0)
-        fraction, fine = decimal(begin + whole_length + 1, np.where(dot >= 0, fraction_length, 1), max(scale, 1))
-        good &= (dot < 0) | (fine & (fraction_length >= 1) & (fraction_length <= scale))
-        stamp = whole * 10**scale + np.where(dot >= 0, fraction * 10**np.clip(scale - fraction_length, 0, 18), 0)
-    else:
-        good = (at(begin, 2) == 58) & (at(begin, 5) == 58) & (length >= 8)
-        parts = [at(begin, position) - 48 for position in (0, 1, 3, 4, 6, 7)]
-        for part in parts:
-            good &= (part >= 0) & (part <= 9)
-        hour, minute, second = parts[0] * 10 + parts[1], parts[2] * 10 + parts[3], parts[4] * 10 + parts[5]
-        good &= (hour <= 23) & (minute <= 59) & (second <= 59)
-        stamp = (hour * 3600 + minute * 60 + second) * 10**9
-        if plan.time_format == 'clock':
-            # 可选的小数：1至9位，按十进制小数换成纳秒，不舍入。
-            fraction_length = length - 9
-            fraction, fine = decimal(begin + 9, np.maximum(fraction_length, 1), 9)
-            good &= (length == 8) | ((at(begin, 8) == 46) & fine & (fraction_length >= 1) & (fraction_length <= 9))
-            stamp = stamp + np.where(length > 8, fraction * 10**np.clip(9 - fraction_length, 0, 18), 0)
+        def decimal(begin: np.ndarray, length: np.ndarray, digits: int) -> tuple:
+            """读一批十进制数。参数: begin为各单元格的起点；length为各单元格的字节数；digits为允许的最多位数。返回: (值, 是否合格)。异常: 无。"""
+            value = np.zeros(count, dtype=np.int64)
+            good = (length >= 1) & (length <= digits)
+            for position in range(int(min(length.max(initial=0), digits))):
+                inside = position < length
+                digit = at(begin, position) - 48
+                good &= ~inside | ((digit >= 0) & (digit <= 9))
+                value = np.where(inside, value * 10 + digit, value)
+            return value, good
+
+        def hexadecimal(begin: np.ndarray, length: np.ndarray, digits: int, prefix: str) -> tuple:
+            """读一批十六进制数。参数: begin为各单元格的起点；length为各单元格的字节数；digits为允许的最多位数；
+            prefix为'optional'（可带0x）、'required'（必须带0x）或'none'（不带）。返回: (值, 是否合格)。异常: 无。"""
+            marked = (length >= 3) & (at(begin, 0) == 48) & ((at(begin, 1) | 32) == 120)
+            if prefix == 'none':
+                marked = np.zeros(count, dtype=bool)
+            begin = begin + 2 * marked
+            length = length - 2 * marked
+            value = np.zeros(count, dtype=np.int64)
+            good = (length >= 1) & (length <= digits)
+            if prefix == 'required':
+                good &= marked
+            for position in range(int(min(length.max(initial=0), digits))):
+                inside = position < length
+                digit = _HEX[buffer[np.minimum(begin + position, top)]].astype(np.int64)
+                good &= ~inside | (digit >= 0)
+                value = np.where(inside, value * 16 + digit, value)
+            return value, good
+
+        def number(begin: np.ndarray, length: np.ndarray, base: 'int | str', digits: int) -> tuple:
+            """按声明的进制读一批非负整数（规则同原读取器的_uint）。参数: begin为各单元格的起点；length为各单元格的字节数；base为10、16或'auto'；
+            digits为十六进制时允许的最多位数。返回: (值, 是否合格)。异常: 无。"""
+            if base == 16:
+                return hexadecimal(begin, length, digits, 'optional')
+            plain, fine = decimal(begin, length, 10)
+            if base == 10:
+                return plain, fine
+            # 自动进制：0x开头按十六进制，纯数字按十进制；0b开头的二进制交原解析。
+            hexed, marked = hexadecimal(begin, length, digits, 'required')
+            return np.where(marked, hexed, plain), marked | fine
+
+        def word(begin: np.ndarray, length: np.ndarray, table: list) -> tuple:
+            """把一批文字单元格与对照表逐字节比对。参数: begin为各单元格的起点；length为各单元格的字节数；table为_table()的结果。
+            返回: (命中的表项序号，没有命中为-1; 命中项的非ASCII字节数)。异常: 无。"""
+            found = np.full(count, -1, dtype=np.int64)
+            extra = np.zeros(count, dtype=np.int32)
+            for index, (text, _, weight) in enumerate(table):
+                same = (length == len(text)) & (found < 0)
+                for position, char in enumerate(text):
+                    if not same.any():
+                        break
+                    same &= buffer[np.minimum(begin + position, top)] == char
+                found[same] = index
+                extra[same] = weight
+            return found, extra
+
+        def flag(name: str) -> np.ndarray:
+            """读一个布尔字段。参数: name为规范字段名。返回: int8数组，1为True、0为False、-1为布局没有这个字段；
+            读不出的行已从fast里去掉。异常: 无。"""
+            nonlocal fast, matched_high
+            entry = plan.flags[name]
+            if entry[0] == 'absent':
+                return np.full(count, -1, dtype=np.int8)
+            if entry[0] == 'fixed':
+                return np.full(count, int(entry[1]), dtype=np.int8)
+            begin, length, usable = cell(entry[1], entry[2])
+            found, extra = word(begin, length, entry[3])
+            fast &= usable & (found >= 0)
+            matched_high += extra
+            values = np.array([int(item[1]) for item in entry[3]] + [0], dtype=np.int8)
+            return values[found]
+
+        if not only_id:
+            # 时间。
+            begin, length, usable = cell(plan.time[0], False)
+            time_begin, time_length = begin, length
+            begin, length, usable = cell(*plan.time)
+            if plan.time_format == 'numeric':
+                # “整数[.小数]”：小数位数不超过单位到纳秒的位数，才不会发生舍入。
+                scale = plan.unit_digits
+                dot = np.full(count, -1, dtype=np.int64)
+                for position in range(int(min(length.max(initial=0), 19))):
+                    hit = (dot < 0) & (position < length) & (at(begin, position) == 46)
+                    dot[hit] = position
+                whole_length = np.where(dot >= 0, dot, length)
+                whole, good = decimal(begin, whole_length, min(18, 19 - scale))
+                # 换成纳秒后须仍在int64内（自1970年起的秒数是10位整数，在范围内）；更大的交原解析报越界。
+                good &= whole <= (2**63 - 1) // 10**scale - 1
+                fraction_length = np.where(dot >= 0, length - dot - 1, 0)
+                fraction, fine = decimal(begin + whole_length + 1, np.where(dot >= 0, fraction_length, 1), max(scale, 1))
+                good &= (dot < 0) | (fine & (fraction_length >= 1) & (fraction_length <= scale))
+                stamp = whole * 10**scale + np.where(dot >= 0, fraction * 10**np.clip(scale - fraction_length, 0, 18), 0)
+            else:
+                good = (at(begin, 2) == 58) & (at(begin, 5) == 58) & (length >= 8)
+                parts = [at(begin, position) - 48 for position in (0, 1, 3, 4, 6, 7)]
+                for part in parts:
+                    good &= (part >= 0) & (part <= 9)
+                hour, minute, second = parts[0] * 10 + parts[1], parts[2] * 10 + parts[3], parts[4] * 10 + parts[5]
+                good &= (hour <= 23) & (minute <= 59) & (second <= 59)
+                stamp = (hour * 3600 + minute * 60 + second) * 10**9
+                if plan.time_format == 'clock':
+                    # 可选的小数：1至9位，按十进制小数换成纳秒，不舍入。
+                    fraction_length = length - 9
+                    fraction, fine = decimal(begin + 9, np.maximum(fraction_length, 1), 9)
+                    good &= (length == 8) | ((at(begin, 8) == 46) & fine & (fraction_length >= 1) & (fraction_length <= 9))
+                    stamp = stamp + np.where(length > 8, fraction * 10**np.clip(9 - fraction_length, 0, 18), 0)
+                else:
+                    # 第二个点在第10、11或12个字节上：它前面是1至3位毫秒，后面是1至3位微秒，两段各按整数解释。
+                    dot = np.where(at(begin, 10) == 46, 10, np.where(at(begin, 11) == 46, 11, 12))
+                    tail = length - dot - 1
+                    good &= (at(begin, 8) == 46) & (at(begin, dot) == 46) & (length <= 16) & (tail >= 1) & (tail <= 3)
+                    milli, fine = decimal(begin + 9, dot - 9, 3)
+                    micro, exact = decimal(begin + dot + 1, np.clip(tail, 1, 3), 3)
+                    good &= fine & exact
+                    stamp = stamp + milli * 10**6 + micro * 1000
+            fast &= usable & good
+        # ID：标准帧与扩展帧共用29位上限，标准帧的11位上限在知道帧格式后再核对。
+        begin, length, usable = cell(*plan.identifier)
+        identifier, good = number(begin, length, plan.id_base, 8)
+        id_ok = usable & good & (identifier <= 0x1fffffff)
+        if only_id:
+            return dict(id_ok=id_ok, identifier=identifier)
+        fast &= id_ok
+        # 通道：原表的编号减去声明的起点。
+        if plan.channel[0] == 'fixed':
+            channel = np.full(count, plan.channel[1], dtype=np.int64)
         else:
-            # 第二个点在第10、11或12个字节上：它前面是1至3位毫秒，后面是1至3位微秒，两段各按整数解释。
-            dot = np.where(at(begin, 10) == 46, 10, np.where(at(begin, 11) == 46, 11, 12))
-            tail = length - dot - 1
-            good &= (at(begin, 8) == 46) & (at(begin, dot) == 46) & (length <= 16) & (tail >= 1) & (tail <= 3)
-            milli, fine = decimal(begin + 9, dot - 9, 3)
-            micro, exact = decimal(begin + dot + 1, np.clip(tail, 1, 3), 3)
-            good &= fine & exact
-            stamp = stamp + milli * 10**6 + micro * 1000
-    fast &= usable & good
-    block.stamp = stamp
-    # ID：标准帧与扩展帧共用29位上限，标准帧的11位上限在知道帧格式后再核对。
-    begin, length, usable = cell(*plan.identifier)
-    identifier, good = number(begin, length, plan.id_base, 8)
-    block.id_ok = usable & good & (identifier <= 0x1fffffff)
-    block.identifier = identifier
-    fast &= block.id_ok
-    block.skip_ok = clean & (line_high == 0) & block.id_ok
-    # 通道：原表的编号减去声明的起点。
-    if plan.channel[0] == 'fixed':
-        channel = np.full(count, plan.channel[1], dtype=np.int64)
-    else:
-        begin, length, usable = cell(plan.channel[1], plan.channel[2])
-        channel, good = decimal(begin, length, 6)
-        fast &= usable & good & (channel <= 65536)
-        channel = channel - plan.channel_origin
-        fast &= channel >= 0
-    block.channel = channel
-    # 帧类型只认数据帧；CAN FD、BRS、ESI只认False。
-    if plan.kind[0] == 'column':
-        begin, length, usable = cell(plan.kind[1], plan.kind[2])
-        found, extra = word(begin, length, plan.kind[3])
-        matched_high += extra
-        kinds = np.array([item[1] == 'data' for item in plan.kind[3]] + [False], dtype=bool)
-        fast &= usable & (found >= 0) & kinds[found]
-    for name in ('is_fd', 'bitrate_switch', 'error_state_indicator'):
-        fast &= flag(name) != 1
-    extended = block.extended = flag('is_extended')
-    fast &= (extended != 0) | (identifier <= 0x7ff)
-    block.rx = flag('is_rx')
-    # 数据：最多8个字节。
-    begin, length, usable = cell(*plan.data)
-    step = 2 if plan.contiguous else 3
-    size = length // 2 if plan.contiguous else (length + 1) // 3
-    good = usable & (size <= 8) & ((length % 2 == 0) if plan.contiguous else ((length == 0) | (length % 3 == 2)))
-    data = np.zeros((count, 8), dtype=np.uint8)
-    for index in range(int(min(size.max(initial=0), 8))):
-        inside = index < size
-        upper = _HEX[buffer[np.minimum(begin + step * index, top)]].astype(np.int64)
-        lower = _HEX[buffer[np.minimum(begin + step * index + 1, top)]].astype(np.int64)
-        good &= ~inside | ((upper >= 0) & (lower >= 0))
-        if not plan.contiguous:
-            between = inside & (index + 1 < size)
-            good &= ~between | (buffer[np.minimum(begin + 3 * index + 2, top)] == 32)
-        data[:, index] = np.where(inside & (upper >= 0) & (lower >= 0), upper * 16 + lower, 0)
-    fast &= good
-    size = np.minimum(size, 8)
-    # 长度与DLC：声明了就必须与实际字节数相符（DLC 9至15对应8个字节）。
-    dlc = size.copy()
-    if plan.length[0] == 'fixed':
-        fast &= size == plan.length[1]
-    elif plan.length[0] == 'column':
-        begin, length, usable = cell(plan.length[1], plan.length[2])
-        declared, good = number(begin, length, plan.length_base, 2)
-        fast &= usable & good & (declared == size)
-    if plan.code[0] == 'fixed':
-        dlc = np.full(count, plan.code[1], dtype=np.int64)
-        fast &= np.minimum(dlc, 8) == size
-    elif plan.code[0] == 'column':
-        begin, length, usable = cell(plan.code[1], plan.code[2])
-        dlc, good = number(begin, length, plan.length_base, 2)
-        fast &= usable & good & (dlc <= 15) & (np.minimum(dlc, 8) == size)
-    block.dlc, block.size, block.data = dlc, size, data
-    # 非ASCII字节只能出现在逐字节比对过的文字字段里。
-    if any_high:
-        fast &= line_high == matched_high
-    block.fast = fast
-    block.skip_ok |= fast
+            begin, length, usable = cell(plan.channel[1], plan.channel[2])
+            channel, good = decimal(begin, length, 6)
+            fast &= usable & good & (channel <= 65536)
+            channel = channel - plan.channel_origin
+            fast &= channel >= 0
+        # 帧类型只认数据帧；CAN FD、BRS、ESI只认False。
+        if plan.kind[0] == 'column':
+            begin, length, usable = cell(plan.kind[1], plan.kind[2])
+            found, extra = word(begin, length, plan.kind[3])
+            matched_high += extra
+            kinds = np.array([item[1] == 'data' for item in plan.kind[3]] + [False], dtype=bool)
+            fast &= usable & (found >= 0) & kinds[found]
+        for name in ('is_fd', 'bitrate_switch', 'error_state_indicator'):
+            fast &= flag(name) != 1
+        extended = flag('is_extended')
+        fast &= (extended != 0) | (identifier <= 0x7ff)
+        rx = flag('is_rx')
+        # 数据：最多8个字节。
+        begin, length, usable = cell(*plan.data)
+        step = 2 if plan.contiguous else 3
+        size = length // 2 if plan.contiguous else (length + 1) // 3
+        good = usable & (size <= 8) & ((length % 2 == 0) if plan.contiguous else ((length == 0) | (length % 3 == 2)))
+        data = np.zeros((count, 8), dtype=np.uint8)
+        for index in range(int(min(size.max(initial=0), 8))):
+            inside = index < size
+            upper = _HEX[buffer[np.minimum(begin + step * index, top)]].astype(np.int64)
+            lower = _HEX[buffer[np.minimum(begin + step * index + 1, top)]].astype(np.int64)
+            good &= ~inside | ((upper >= 0) & (lower >= 0))
+            if not plan.contiguous:
+                between = inside & (index + 1 < size)
+                good &= ~between | (buffer[np.minimum(begin + 3 * index + 2, top)] == 32)
+            data[:, index] = np.where(inside & (upper >= 0) & (lower >= 0), upper * 16 + lower, 0)
+        fast &= good
+        size = np.minimum(size, 8)
+        # 长度与DLC：声明了就必须与实际字节数相符（DLC 9至15对应8个字节）。
+        dlc = size.copy()
+        if plan.length[0] == 'fixed':
+            fast &= size == plan.length[1]
+        elif plan.length[0] == 'column':
+            begin, length, usable = cell(plan.length[1], plan.length[2])
+            declared, good = number(begin, length, plan.length_base, 2)
+            fast &= usable & good & (declared == size)
+        if plan.code[0] == 'fixed':
+            dlc = np.full(count, plan.code[1], dtype=np.int64)
+            fast &= np.minimum(dlc, 8) == size
+        elif plan.code[0] == 'column':
+            begin, length, usable = cell(plan.code[1], plan.code[2])
+            dlc, good = number(begin, length, plan.length_base, 2)
+            fast &= usable & good & (dlc <= 15) & (np.minimum(dlc, 8) == size)
+        return dict(fast=fast, id_ok=id_ok, identifier=identifier, matched_high=matched_high, stamp=stamp, time_begin=time_begin,
+                    time_length=time_length, channel=channel, extended=extended, rx=rx, dlc=dlc, size=size, data=data)
+
+    # 只读ID就跳过无关的行，要求分隔符不会是多字节字符的后一个字节（逗号、分号、制表符等都满足）；
+    # 否则靠文字字段确认非ASCII字节的位置之后才能按字节切列，那就全部行都完整解析。
+    if selected is None or plan.delimiter >= 64:
+        clean, line_high = quality(None)
+        found = fields(start, stop, first, cells, clean, False)
+        fast = found['fast']
+        # 非ASCII字节只能出现在逐字节比对过的文字字段里。
+        if line_high.any():
+            fast &= line_high == found['matched_high']
+        block.time_begin, block.time_length, block.stamp = found['time_begin'], found['time_length'], found['stamp']
+        block.identifier, block.id_ok, block.channel = found['identifier'], found['id_ok'], found['channel']
+        block.extended, block.rx = found['extended'], found['rx']
+        block.dlc, block.size, block.data = found['dlc'], found['size'], found['data']
+        block.fast = fast
+        block.skip_ok = (clean & (line_high == 0) & found['id_ok']) | fast
+        return block
+    glance = fields(start, stop, first, cells, None, True)
+    identifier, id_ok = glance['identifier'], glance['id_ok']
+    # 要完整解析的行：ID在selected里的、ID读不出的（交逐行解析报错），以及edges要的首末两行。
+    need = ~id_ok | np.isin(identifier, selected)
+    if edges:
+        need[0] = need[-1] = True
+    rows = block.rows = np.flatnonzero(need)
+    clean, line_high = quality(rows)
+    found = fields(start[rows], stop[rows], first[rows], cells[rows], clean, False)
+    part = found['fast']
+    if line_high.any():
+        part &= line_high == found['matched_high']
+
+    def spread(values: np.ndarray, fill: int = 0) -> np.ndarray:
+        """把只在rows上算出的一列放回全部行的位置，其余行填fill。参数: values为rows上的数组；fill为填充值。返回: 全长数组。异常: 无。"""
+        whole = np.full((count,) + values.shape[1:], fill, dtype=values.dtype)
+        whole[rows] = values
+        return whole
+    block.time_begin, block.time_length, block.stamp = spread(found['time_begin']), spread(found['time_length']), spread(found['stamp'])
+    block.identifier, block.id_ok, block.channel = identifier, id_ok, spread(found['channel'])
+    block.extended, block.rx = spread(found['extended'], -1), spread(found['rx'], -1)
+    block.dlc, block.size, block.data = spread(found['dlc']), spread(found['size']), spread(found['data'])
+    block.fast = spread(part, False)
+    skip = np.ones(count, dtype=bool)
+    skip[rows] = (clean & (line_high == 0) & found['id_ok']) | part
+    block.skip_ok = skip
     return block

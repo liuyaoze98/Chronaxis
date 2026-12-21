@@ -34,6 +34,7 @@ from .signal_validity import declared_valid_for
 from .input_defaults import source_defaults, source_reference
 from .input_paths import expand_source_files
 from .dbc_defaults import DBCDefaults
+from .bit_signals import bit_locator
 
 
 def decoded_dtype(raw: dict, config: SourceSpec | SignalCSVSpec, field: str, path: str) -> str:
@@ -86,12 +87,14 @@ def decoded_dtype(raw: dict, config: SourceSpec | SignalCSVSpec, field: str, pat
     return 'int64'
 
 
-def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
+def parse_sources(value, base: Path, bit_users: 'dict | None' = None) -> tuple[SourcePlan, ...]:
     """按声明顺序解析内存、已解码CSV或原始CAN规格，不读取分析文件。
 
     参数:
         value (list): sources配置数组，每项含名称、来源种类和时间声明。
         base (Path): 相对CSV、BLF及DBC路径的词法解释基准。
+        bit_users (dict | None): bit_signals.bit_signal_users的结果，{来源名: [(通道原值或None, 配置位置), ...]}，
+            列出用了位段信号（field.bits，BIT-SIGNAL-01）的来源；None或空表示没有位段信号。
     返回:
         tuple[SourcePlan, ...]。至少含一个来源；路径转为绝对定位并保留原顺序。
         内存原行按声明顺序构造，CSV/CAN仅构造配置，文件、表头及DBC尚未核实。
@@ -131,14 +134,16 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                 # 逐文件start以内部starts随原序文件传递，只由文件项生成，用户不能直接书写。
                 if starts is not None:
                     raw['starts'] = list(starts)
-            # 默认仅识别ASC/BLF，CSV/内存保持明确种类；省略时间不代表自动校时。
-            raw = source_defaults(raw, index)
+            # 这个来源里位段信号写的通道（BIT-SIGNAL-01）；来源名没写时与source_defaults相同取source_序号。
+            users = (bit_users or {}).get(raw['name'] if type(raw.get('name')) is str else f'source_{index + 1}', ())
+            # 默认仅识别ASC/BLF，CSV/内存保持明确种类；省略时间不代表自动校时。有位段信号的纯BLF来源取通用入口。
+            raw = source_defaults(raw, index, bit_fields=bool(users))
             # 解析补齐后的来源类型，未知值仍由统一选择检查报告。
             source_type = choice_at(raw.get('source_type'), ('memory', 'signal_csv', 'can_asc', 'asc_or_blf', 'can_blf', 'legacy_raw_csv','raw_can_csv'), path + '.source_type')
             if source_type in ('can_asc','asc_or_blf','raw_can_csv'):
                 # 新路径独立声明格式和连续文件，不冒充旧profile或把原始表当信号表。
                 from .text_inputs import parse_text_source
-                source=parse_text_source(raw,base,path)
+                source=parse_text_source(raw,base,path,bit_channel=_bit_channel(users, raw, path))
                 if source.name in names:
                     raise PlanValidationError(path+'.name','duplicate source: '+source.name)
                 names.add(source.name); result.append(source)
@@ -149,6 +154,11 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
                 raise PlanValidationError(path + '.source_type', f'{source_type} is not supported; use a raw_can_csv source for raw CSV', 'capability_unavailable')
             # 格式特有字段必须按种类严格限定。
             if source_type == 'can_blf':
+                # BLF专用入口不取位段（BIT-SIGNAL-01）；这里只会是用户显式写了source_type: can_blf。
+                if users:
+                    raise PlanValidationError(path + '.source_type',
+                        'signals of this source take bits straight from the frame (field.bits), which source_type: can_blf does not read',
+                        hint='delete source_type; the general ASC/BLF reader is then chosen and reads the same BLF files')
                 # 逐文件start由ASC/BLF连续来源处理；显式can_blf没有逐文件声明。
                 if 'starts' in raw:
                     raise PlanValidationError(path + '.source_type', 'per-file start needs an asc_or_blf source; leave out source_type to choose it automatically')
@@ -283,6 +293,25 @@ def parse_sources(value, base: Path) -> tuple[SourcePlan, ...]:
     return tuple(result)
 
 
+def _bit_channel(users: 'list | tuple', raw: dict, path: str) -> 'int | None':
+    """没有dbc_by_channel的文本CAN来源，从位段信号取得要解码的通道（BIT-SIGNAL-01）。
+
+    参数: users为这个来源里位段信号的(通道原值或None, 通道的配置位置)；raw为来源配置；path为来源的配置位置。
+    返回: 0基通道；来源写了dbc_by_channel、没有位段信号，或位段信号都没写通道时为None
+        （都没写通道的情况由parse_signals在信号位置报“要写channel”）。
+    异常: PlanValidationError为通道写法不合法，或同一来源的位段信号写了不同的通道。
+    """
+    if not users or 'dbc_by_channel' in raw:
+        return None
+    from .channels import channel_index
+    found = sorted({channel_index(value, where) for value, where in users if value is not None})
+    if len(found) > 1:
+        raise PlanValidationError(path, 'bit-field signals of this source are on several channels: ' + ', '.join(str(item + 1) for item in found)
+                                  + '; one source decodes one channel',
+                                  hint='write one source per channel (the same files can be listed in both) and give each signal its source')
+    return found[0] if found else None
+
+
 def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int = 4,
                   enum_codes=(), state_text=()) -> tuple[SignalPlan, ...]:
     """检查原字段到简单别名的转换与有效期声明。
@@ -320,6 +349,10 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             continue
         try:
             raw = object_at(raw, path, ('name', 'field'), optional + ('source','dtype','unit','code_dtype'))
+            # time、elapsed、time_of_day是规则条件里的时间名（TIME-COND-01），信号不能用；写法不合规的名字留给后面的名称检查。
+            if type(raw['name']) is str:
+                from .time_conditions import require_not_time_name
+                require_not_time_name(raw['name'], path + '.name', 'signal')
             if 'input_unit' in raw and raw['input_unit'] is None:
                 raise PlanValidationError(path + '.conversion.input_unit',
                     'input_unit cannot be null; leave the field out when there is no input unit')
@@ -342,20 +375,44 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             invalid_ranges, dbc_invalid_status, dbc_invalid_note = (), None, None
             # 数值CAN信号的DBC取值表（FIX-STATE-01）；非DBC信号为空。
             state_labels = ()
+            # 位段信号（BIT-SIGNAL-01）：field里用bits代替signal，不查DBC；DBC信号与非CAN来源保持None。
+            bit_field = None
             if isinstance(config, (LegacyCANSpec,CANTextSpec)):
-                # 信号要按DBC解码：来源没有DBC时在这里报错（FRAME-CONVERT-01）。
-                require_dbc(sources, source, 'signal ' + str(raw['name']))
+                field_raw = raw['field']
+                if type(field_raw) is dict:
+                    # bits换成定位模型里的signal文字；没有bits时只核signal没有占用位段的保留前缀。
+                    field_raw, bit_field = bit_locator(field_raw, path + '.field')
+                if bit_field is None:
+                    # 信号要按DBC解码：来源没有DBC时在这里报错（FRAME-CONVERT-01）。
+                    require_dbc(sources, source, 'signal ' + str(raw['name']))
+                elif 'period' in raw:
+                    # 位段信号声明的周期随定义一起传给读取器，相当于DBC报文的周期：计算间隔选“按报文周期”时用它。
+                    from dataclasses import replace as _with
+                    bit_field = _with(bit_field, period_ns=duration_at(raw['period'], path + '.period', positive=True))
+                    field_raw = dict(field_raw, signal=bit_field.name)
                 # 原CAN定位严格复用六字段模型；只保存规范键，不把点号原名变成DSL属性。
                 # 当前来源只有一个DBC通道；省略时继承，显式错误仍由原模型检查。
-                field_raw = raw['field']
                 if type(field_raw) is dict:
                     field_raw = dict(field_raw)
                     from .channels import channel_index
+                    if 'channel' not in field_raw and config.channel is None and bit_field is not None:
+                        # 没有DBC的来源没有可继承的通道：位段信号必须自己写（来源编译时已从这些通道取得解码通道）。
+                        raise PlanValidationError(path + '.field.channel',
+                            f'source {source} has no dbc_by_channel, so the channel of this signal must be written', 'missing_field',
+                            hint='write channel in field (or on the frame group), for example channel: 1; the first channel is 1')
                     field_raw['channel'] = (channel_index(field_raw['channel'], path + '.field.channel')
                                             if 'channel' in field_raw else config.channel)
                 locator = model_at(field_from_dict, path + '.field', field_raw)
                 if locator.channel != config.channel:
-                    raise PlanValidationError(path + '.field.channel', 'the signal channel must match the one DBC channel of the source')
+                    raise PlanValidationError(path + '.field.channel', 'the signal channel must match the one DBC channel of the source'
+                        if config.dbc_path is not None else 'all bit-field signals of one source must be on the same channel')
+                if bit_field is not None:
+                    # 位段信号没有DBC可查：单位就是用户写的unit；无效码自动判定靠DBC取值表，这里没有。
+                    if 'dbc_invalid' in raw:
+                        raise PlanValidationError(path + '.dbc_invalid', 'dbc_invalid only applies to signals decoded with a DBC; a bit-field signal has no value table',
+                            hint='delete this field; write the invalid raw codes in invalid_raw_codes, or use valid_range')
+                    if 'input_unit' not in raw and 'unit' in raw:
+                        raw = dict(raw, input_unit=raw['unit'])
                 declared_input_unit = 'input_unit' in raw
                 raw = defaults.fill(raw,config,locator,path,config_version=config_version,need_code=raw['name'] in enum_codes)
                 # 无效值（BUG-AI-009）：原始码按DBC换算并入invalid_values，永远不会命中的invalid_values在此报错。
@@ -365,14 +422,15 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                         invalid_values=array_at(raw.get('invalid_values', []), path + '.invalid_values'),
                         invalid_raw_codes=array_at(raw.get('invalid_raw_codes', []), path + '.invalid_raw_codes')),
                         config, locator, path)))
-                # 默认按DBC取值表自动判定无效码；写dbc_invalid: ignore时不读取取值表。
-                invalid_ranges, dbc_invalid_status, dbc_invalid_note = defaults.dbc_invalid(raw, config, locator, path)
+                # 默认按DBC取值表自动判定无效码；写dbc_invalid: ignore时不读取取值表。位段信号没有取值表，不判定。
+                if bit_field is None:
+                    invalid_ranges, dbc_invalid_status, dbc_invalid_note = defaults.dbc_invalid(raw, config, locator, path)
                 # 取值表供条件中写状态文字；枚举信号的文字已在choices中，这里只为数值信号保留。
                 # 只为条件或预设中实际与文字比较的信号读取，没有用到时不打开DBC（按需读取）。
                 if raw.get('dtype') != 'enum' and raw['name'] in state_text:
                     state_labels = defaults.state_labels(config, locator, path)
                 # 用户未写输入单位且公共补全得到unknown，说明DBC未给单位；不改变补全结果本身。
-                if not declared_input_unit and raw.get('input_unit') == 'unknown':
+                if bit_field is None and not declared_input_unit and raw.get('input_unit') == 'unknown':
                     dbc_signal_without_unit = locator.signal
                 try:
                     # 规范定位也受CAN读取协议的有界JSON约束；生成失败仍归为当前位置的配置错误。
@@ -416,8 +474,9 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             # 范围若存在必须保持二端点原数值。
             valid_range = tuple(array_at(raw['valid_range'], path + '.valid_range')) if 'valid_range' in raw else None
             # 用户有效期优先；信号周期乘三只决定保持上限，不改报文实际时间。
+            # 位段信号没有DBC周期可借：valid_for与period至少写一个（BIT-SIGNAL-01）。
             valid_for_ns = declared_valid_for(raw, path,
-                dbc_available=isinstance(config, (LegacyCANSpec, CANTextSpec)))
+                dbc_available=isinstance(config, (LegacyCANSpec, CANTextSpec)) and bit_field is None)
             # 只在两个系数均省略时生成完整换算；显式一个系数则其余按身份默认。
             scale, offset = raw.get("scale", 1), raw.get("offset", 0)
             original_dtype = SignalDType(dtype)

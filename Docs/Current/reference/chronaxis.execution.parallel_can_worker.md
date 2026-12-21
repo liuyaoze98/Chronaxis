@@ -30,7 +30,7 @@ from dataclasses import replace
 from time import perf_counter
 from .._control_wire import ControlChannel
 from .can_block_codec import encode_block, encode_metadata
-from .can_columns import ChunkBuilder, encode_chunk
+from .can_columns import ChunkBuilder, encode_chunk, split_rows
 from ..results.budget import ResourceBudget
 from ..sources.text_can_decode import CANTextDecodeRead
 ```
@@ -60,7 +60,7 @@ plain(value)
 
 无。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:27`](../../../src/chronaxis/execution/parallel_can_worker.py#L27)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:27`](../../../src/chronaxis/execution/parallel_can_worker.py#L27)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-facts"></a>
 ## `facts`
@@ -85,7 +85,7 @@ dict。
 
 无。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:37`](../../../src/chronaxis/execution/parallel_can_worker.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:37`](../../../src/chronaxis/execution/parallel_can_worker.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-read_block"></a>
 ## `read_block`
@@ -110,7 +110,7 @@ read_block(reader)
 
 单条记录超过原4MiB估算上限或读取失败；不丢弃、回读或重排记录。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:46`](../../../src/chronaxis/execution/parallel_can_worker.py#L46)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:46`](../../../src/chronaxis/execution/parallel_can_worker.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-read_columns"></a>
 ## `read_columns`
@@ -135,7 +135,7 @@ read_columns(reader)
 
 读取失败原样传播；不丢弃、回读或重排记录。行数上限与估算字节目标由ChunkBuilder.full掌握，一块编码后远低于512KiB传输上限。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:74`](../../../src/chronaxis/execution/parallel_can_worker.py#L74)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:74`](../../../src/chronaxis/execution/parallel_can_worker.py#L74)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-worker_main"></a>
 ## `worker_main`
@@ -163,4 +163,4 @@ None。
 
 生命周期由父拥有；正常文件结束关闭解析器，异常先发错误控制消息再关闭。任意时刻取消可由父终止工作进程；不等待满数据管道才能报告错误。
 
-源码：[`src/chronaxis/execution/parallel_can_worker.py:92`](../../../src/chronaxis/execution/parallel_can_worker.py#L92)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_worker.py:103`](../../../src/chronaxis/execution/parallel_can_worker.py#L103)（行号对应 Chronaxis 0.6.0 源码）。

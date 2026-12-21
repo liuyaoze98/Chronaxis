@@ -58,7 +58,7 @@ class StartEndSpec
 |`timeout_ns`|int &#124; None|否|None|从开始时刻算起；正纳秒或显式不限时。 None表示不设置超时上限，等待结束条件或实际观测结束。|
 |`emit_initial`|bool|否|True|首次已知开始条件为TRUE时允许启动。|
 
-源码：[`src/chronaxis/core/start_end.py:18`](../../../src/chronaxis/core/start_end.py#L18)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:18`](../../../src/chronaxis/core/start_end.py#L18)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndSpec-__post_init__"></a>
 ### `StartEndSpec.__post_init__`
@@ -88,7 +88,7 @@ StartEndSpec.__post_init__()
 
 - `TypeError`：`emit_initial must be bool` - `ValueError`：`The start_end time limit must be positive or None`
 
-源码：[`src/chronaxis/core/start_end.py:24`](../../../src/chronaxis/core/start_end.py#L24)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:24`](../../../src/chronaxis/core/start_end.py#L24)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector"></a>
 ## `StartEndDetector`
@@ -104,7 +104,7 @@ StartEndDetector(rule, start_ns, end_ns, spec, source_refs=(), *, backend='refer
 ```
 
 
-源码：[`src/chronaxis/core/start_end.py:35`](../../../src/chronaxis/core/start_end.py#L35)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:35`](../../../src/chronaxis/core/start_end.py#L35)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector-__init__"></a>
 ### `StartEndDetector.__init__`
@@ -139,7 +139,7 @@ None；初始化实例状态。
 
 - `ValueError`：`start_end needs a StartEndSpec and an output rule with duration=0` - `ValueError`：`The start_end backend must be reference or numpy`
 
-源码：[`src/chronaxis/core/start_end.py:43`](../../../src/chronaxis/core/start_end.py#L43)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:43`](../../../src/chronaxis/core/start_end.py#L43)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector-next_deadline_ns"></a>
 ### `StartEndDetector.next_deadline_ns`
@@ -167,7 +167,7 @@ int或None。
 
 无。
 
-源码：[`src/chronaxis/core/start_end.py:67`](../../../src/chronaxis/core/start_end.py#L67)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:67`](../../../src/chronaxis/core/start_end.py#L67)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector-_close"></a>
 ### `StartEndDetector._close`
@@ -194,7 +194,7 @@ StartEndDetector._close(time_ns, status, quality=Q.NONE)
 
 Event结构或分配错误；失败后调用方丢弃实例。
 
-源码：[`src/chronaxis/core/start_end.py:71`](../../../src/chronaxis/core/start_end.py#L71)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:71`](../../../src/chronaxis/core/start_end.py#L71)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector-_unknown_status"></a>
 ### `StartEndDetector._unknown_status`
@@ -221,7 +221,7 @@ str。
 
 无。
 
-源码：[`src/chronaxis/core/start_end.py:85`](../../../src/chronaxis/core/start_end.py#L85)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:85`](../../../src/chronaxis/core/start_end.py#L85)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector-_advance"></a>
 ### `StartEndDetector._advance`
@@ -252,7 +252,7 @@ StartEndDetector._advance(start_condition, end_condition, advance=None)
 
 跨过时限前未出现其它组，表示此前连续结束条件已知不成立；同一时刻未知则不能证明截止点没有end_condition，保留未知/EOF原因。
 
-源码：[`src/chronaxis/core/start_end.py:90`](../../../src/chronaxis/core/start_end.py#L90)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:90`](../../../src/chronaxis/core/start_end.py#L90)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector-push"></a>
 ### `StartEndDetector.push`
@@ -283,7 +283,7 @@ StartEndDetector.push(ticks, end_ticks, *, advances=None)
 
 - `ValueError`：`The start_end detector has finished` - `ValueError`：`Both start_end conditions must be evaluated in the same complete time groups`
 
-源码：[`src/chronaxis/core/start_end.py:137`](../../../src/chronaxis/core/start_end.py#L137)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:137`](../../../src/chronaxis/core/start_end.py#L137)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector-drain_events"></a>
 ### `StartEndDetector.drain_events`
@@ -309,7 +309,7 @@ Event tuple。
 
 分配错误。
 
-源码：[`src/chronaxis/core/start_end.py:158`](../../../src/chronaxis/core/start_end.py#L158)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:158`](../../../src/chronaxis/core/start_end.py#L158)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StartEndDetector-finish"></a>
 ### `StartEndDetector.finish`
@@ -339,4 +339,4 @@ StartEndDetector.finish()
 
 - `ValueError`：`start_end needs one finish after the real terminal`
 
-源码：[`src/chronaxis/core/start_end.py:164`](../../../src/chronaxis/core/start_end.py#L164)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/start_end.py:164`](../../../src/chronaxis/core/start_end.py#L164)（行号对应 Chronaxis 0.6.0 源码）。

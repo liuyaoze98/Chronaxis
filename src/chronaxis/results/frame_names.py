@@ -5,7 +5,8 @@
 写了扩展名时必须与导出格式一致。一次导出写出多个文件时，名字里用占位符让各文件名字不同：
     {source}  源文件名（不含扩展名），按源文件分开写出时每个文件填自己的源文件名；
     {range}   截取段的名字（转换命令）；
-    {window}  窗口名，{n} 这个窗口的第几个片段（从1起）（分析配置按窗口导出）。
+    {window}  窗口名，{n} 这个窗口的第几个片段（从1起）（分析配置按窗口导出）；
+    {piece}   切成几份时这一份的序号（从1起；同一路切出10份及以上时补零到同样位数）（转换命令，CAN-TOOLS-02）。
 除占位符外不能写花括号。哪些占位符可用、哪些必须出现，由调用方按场景给出（见name_template）。
 本模块只处理文字，不读写文件。
 """
@@ -14,12 +15,12 @@ import re
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-PLACEHOLDERS = ('source', 'range', 'window', 'n')  # 全部占位符的名字。
+PLACEHOLDERS = ('source', 'range', 'window', 'n', 'piece')  # 全部占位符的名字。
 NAME_LIMIT = 128  # 加上扩展名后文件名的最大字符数，与导出目录里单个文件名的上限相同。
 FORMATS = ('asc', 'blf', 'csv')  # 报文导出的格式，也是文件的扩展名。
 _FORBIDDEN = frozenset('\\/:*?"<>|')  # Windows文件名里不能出现的字符。
 _TOKEN = re.compile(r'\{([^{}]*)\}')  # 一个占位符：花括号里不再含花括号。
-HINT = 'when several files are written at once, add {source} to the name (replaced by each source file name); when cutting several ranges, also add {range} (replaced by the range name)'
+HINT = 'when several files are written at once, add {source} to the name (replaced by each source file name); when cutting several ranges, also add {range} (replaced by the range name); when cutting into pieces, add {piece} (replaced by the piece number)'
 
 
 def name_template(value: object, export_format: str, *, allowed: Iterable[str] = (), required: Iterable[str] = ()) -> str:
@@ -89,6 +90,24 @@ def fill_name(template: str, export_format: str, **values: object) -> str:
     if len(name) > NAME_LIMIT:
         raise ValueError(f'The file name "{name}" is longer than {NAME_LIMIT} characters; write a shorter one')
     return name
+
+
+def partial_name(template: str, **values: object) -> str:
+    """只填名字里给了内容的占位符，其余占位符原样留下（不加扩展名）。
+
+    参数:
+        template (str): name_template返回的名字（不带扩展名）。
+        values (object): 要填的占位符内容，例如source='can_2'；值为None的占位符不填。
+    返回: 填过的名字，仍不带扩展名，例如'can_2_{piece}'。
+    异常: 无（是否还有没填的占位符由之后的fill_name核对）。
+    用途: 切成几份时（CAN-TOOLS-02）{piece}要到写出时才知道，先把{source}等填好。
+    """
+    def replace(match: re.Match) -> str:
+        """换一个占位符或原样留下。参数: match为_TOKEN的匹配。返回: 文字。异常: 无。"""
+        key = match.group(1)
+        return match.group(0) if values.get(key) is None else str(values[key])
+
+    return _TOKEN.sub(replace, template)
 
 
 def unique_names(names: Sequence[str], owners: Sequence[str]) -> None:

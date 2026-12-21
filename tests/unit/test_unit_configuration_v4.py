@@ -35,10 +35,11 @@ def configuration(version=4):
     异常: 无；构造本函数不解析计划。
     """
     # 没有额外分析节点，专门核对声明编译，不把计划通过冒充运行验收。
+    # 信号名用elapsed_s而不是elapsed：TIME-COND-01起elapsed是规则条件里的时间名，信号不能用。
     return dict(config_version=version, dataset=dict(name='units'),
         sources=[dict(name='table', source_type='memory',
             rows=[dict(time='0s', values={'raw': 1500})])],
-        signals=[dict(name='elapsed', field='raw', dtype='int64', unit='s',
+        signals=[dict(name='elapsed_s', field='raw', dtype='int64', unit='s',
             valid_for='1s', conversion=dict(input_unit='ms'))])
 
 
@@ -148,9 +149,9 @@ class UnitConfigurationV4Tests(unittest.TestCase):
         with self.assertRaises(PlanValidationError):
             AnalysisPlan.from_dict(configuration(3))
         with self.assertRaises(ValueError):
-            SignalDefinition('elapsed', 'table', 'raw', D.FLOAT64, 's', 1,
+            SignalDefinition('elapsed_s', 'table', 'raw', D.FLOAT64, 's', 1,
                 input_unit='ms', config_version=4)
-        low = SignalDefinition('elapsed', 'table', 'raw', D.FLOAT64, 's', 1,
+        low = SignalDefinition('elapsed_s', 'table', 'raw', D.FLOAT64, 's', 1,
             input_unit='ms', scale=.001, config_version=4)
         self.assertFalse(low.unit_conversion_promoted)
 

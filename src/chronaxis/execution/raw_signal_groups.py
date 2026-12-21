@@ -20,8 +20,10 @@ from ..legacy.updates import LegacyDecodedUpdate
 from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..results.errors import ResultClosedError
 from ..sources.can_spec import can_field_from_key
+from ..sources.bit_fields import is_bit_field
 from ..sources.packing import pack_message_values
 from .groups import DecodedTimeGroup
+from .can_columns import _typed
 from .history import _metadata_bytes
 from .record_sample import _record_from_validated_fields
 from .calculation_values import _scalar_from_validated_column
@@ -48,6 +50,24 @@ def _reference_scalar(definition: 'SignalDefinition', original: 'int | float | b
         return _scalar_from_validated_fields(normalized.value, definition.dtype)
     # 无效值的原值只用于诊断，数组往返本来就丢弃它；这里同样只留原因。
     return _scalar_from_validated_fields(None, definition.dtype, False, normalized.quality)
+
+
+def _merged_update(entry: tuple, positions: 'np.ndarray', column: object) -> tuple:
+    """把同一个信号在另一种报文布局里的更新并进已有的一项（column_updates用）。
+
+    参数: entry为已有的(定义, 来源引用, 取值方式, 行位置数组, 原值列)；positions为另一种布局里该信号更新所在的
+        保留行下标（升序int64数组）；column为与positions等长的原值列（float64数组、int64数组、list），或None表示全部缺值。
+    返回: 同样形状的一项：行位置为两部分合并后升序，原值列按相同顺序排列。
+    异常: 无。一行报文只属于一种布局，所以两部分的行位置不会重复。
+    原值逐个保留，不改类型：先各自还原成Python值的list再合并，最后由列块同一个_typed决定能否收成数组。
+    """
+    definition, ref, mode, first_positions, first_column = entry
+    joined = np.concatenate((first_positions, positions))
+    order = np.argsort(joined, kind='stable')
+    values = []
+    for part, count in ((first_column, len(first_positions)), (column, len(positions))):
+        values.extend([None] * count if part is None else part.tolist() if hasattr(part, 'dtype') else part)
+    return definition, ref, mode, joined[order], _typed([values[index] for index in order.tolist()])
 
 
 class _FrameIdentity:
@@ -80,6 +100,9 @@ class RawSignalGroups:
         self._held_cost = self._fixed_cost = self._group_cost = self._work_cost = 0
         self._closed = self._closing = self._failed = self._finished = False
         self._consumer = self._fields = self._samples = None
+        # 按列驱动要导出信号CSV时置真：column_updates另给出各信号每次更新在所属报文里的次序（update_ranks）。
+        self.want_ranks = False
+        self.update_ranks = {}
         self._time = None
         self._clock_values=None
         self._clock_candidates={}
@@ -100,7 +123,8 @@ class RawSignalGroups:
             for definition in definitions:
                 field = can_field_from_key(definition.field)
                 # 自动类型需辨别“不是本帧字段”；显式类型的低层缺键仍表示缺值。
-                if field.is_extended is None or field.is_fd is None:
+                # 位段信号（BIT-SIGNAL-01）同样按“更新里有没有它”判断：only_if不符或帧太短的帧不带它，不能记成缺值。
+                if field.is_extended is None or field.is_fd is None or is_bit_field(field.signal):
                     self._automatic_names.add(definition.name)
                 key = (definition.source, field.channel, field.frame_id, field.is_extended, field.is_fd)
                 ref = SourceRef(session_id, definition.source, definition.field)
@@ -399,11 +423,33 @@ class RawSignalGroups:
             if len(kept):
                 self._time = int(times[-1])
             updates = []
+            entry_of = {}
+            ranks = {}
             for slot, plan in plans.items():
                 positions = np.searchsorted(kept, chunk.rows[slot]).astype(np.int64)
+                if self.want_ranks:
+                    # 一条报文生成的各个样本的先后就是它在安排里的次序；导出信号CSV按这个先后写行。
+                    for index, item in enumerate(plan):
+                        ranks.setdefault(item[0].name, []).append((positions, index))
                 for definition, ref, position, mode in plan:
-                    updates.append((definition, ref, mode, positions,
-                                    None if position is None else chunk.columns[slot][position]))
+                    column = None if position is None else chunk.columns[slot][position]
+                    at = entry_of.get(definition.name)
+                    if at is None:
+                        entry_of[definition.name] = len(updates)
+                        updates.append((definition, ref, mode, positions, column))
+                    else:
+                        # 同一个信号出现在本批的两种报文布局里：位段信号（BIT-SIGNAL-01）的only_if与帧长
+                        # 使同一报文ID的帧带的字段不同。下游每个信号只认一项，所以并成一项、行位置升序。
+                        updates[at] = _merged_update(updates[at], positions, column)
+            if self.want_ranks:
+                found = {}
+                for name, items in ranks.items():
+                    joined = np.concatenate([np.full(len(part), index, dtype=np.int64) for part, index in items])
+                    if len(items) > 1:
+                        # 同一个信号出现在两种布局里：按行位置升序排，与_merged_update合并更新时相同。
+                        joined = joined[np.argsort(np.concatenate([part for part, _ in items]), kind='stable')]
+                    found[name] = joined
+                self.update_ranks = found
             return times, chunk.sequences[kept], updates
         except BaseException as exc:
             primary = exc

@@ -16,6 +16,7 @@
 
 |对象|用途|
 |---|---|
+|[`quoted_argument`](#api-quoted_argument)|找出命令行参数里带引号字符的一项（WIN-PATH-01），给出报错文字。|
 |[`_parser`](#api-_parser)|定义已交付命令，未知命令和缺参数由argparse定位。|
 |[`main`](#api-main)|执行共享CLI并给出固定退出码，完整事实保在报告和原异常中。|
 
@@ -26,6 +27,34 @@ from pathlib import Path
 ```
 
 </details>
+
+<a id="api-quoted_argument"></a>
+## `quoted_argument`
+
+找出命令行参数里带引号字符的一项（WIN-PATH-01），给出报错文字。
+
+```python
+quoted_argument(arguments: 'list[str]', *, windows: bool=os.name == 'nt') -> 'str | None'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`arguments`|list[str]|是|无|位置或关键字。命令名之后的全部参数（与sys.argv[1:]相同）。|
+|`windows`|bool|否|os.name == 'nt'|仅关键字。是否按Windows处理；省略时看当前系统。不是Windows时不检查（那里的文件名可以含引号， 也没有“结尾的反斜杠吞掉引号”的问题）。|
+
+### 返回说明
+
+报错文字（一行，含修改提示）；没有问题时为None。
+
+### 异常说明
+
+无。Windows的路径、报文名、时间段、ID等参数本来都不能含引号；参数里有引号只会是引号里以\结尾造成的，所以不分参数种类，只要有就报错。参数是“--选项=值”或跟在“--选项”后面时报出选项名，否则报出它是第几个参数。
+
+返回类型：str &#124; None。
+
+源码：[`src/chronaxis/cli.py:20`](../../../src/chronaxis/cli.py#L20)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_parser"></a>
 ## `_parser`
@@ -53,7 +82,7 @@ ArgumentParser，不读取任何配置或来源。
 
 返回类型：argparse.ArgumentParser。
 
-源码：[`src/chronaxis/cli.py:14`](../../../src/chronaxis/cli.py#L14)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/cli.py:50`](../../../src/chronaxis/cli.py#L50)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-main"></a>
 ## `main`
@@ -84,4 +113,4 @@ argparse帮助/参数错误按标准抛SystemExit；MemoryError及内部编程�
 
 返回类型：int。
 
-源码：[`src/chronaxis/cli.py:104`](../../../src/chronaxis/cli.py#L104)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/cli.py:143`](../../../src/chronaxis/cli.py#L143)（行号对应 Chronaxis 0.6.0 源码）。

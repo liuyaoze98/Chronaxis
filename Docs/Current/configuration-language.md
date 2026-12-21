@@ -70,6 +70,32 @@ calculations:               # 列出希望获得的统计或积分结果，每�
 
 表达式另有语法。例如 `condition: enabled == True` 中，整段 `enabled == True` 是表达式文本，`True` 是表达式中的布尔文字。它与 YAML 本身的 `true` 分开解释。表达式不会执行任意 Python 代码，支持内容见[表达式](expressions.md)。
 
+<a id="windows-paths"></a>
+## 路径的写法
+
+配置里的文件与目录路径（来源的`paths`、`path`、`dbc_by_channel`，`imports`，批量配置的`plan`、`template`）可以照常写Windows路径，但要注意引号：
+
+| 写法 | 例子 | 能不能用 |
+|---|---|---|
+| 不加引号 | `paths: C:\Users\liuya\Desktop\can_1.asc` | 能用（推荐） |
+| 单引号 | `paths: 'C:\Users\liuya\Desktop\can_1.asc'` | 能用（推荐；路径里有` #`或以特殊字符开头时用它） |
+| 正斜杠 | `paths: C:/Users/liuya/Desktop/can_1.asc` | 能用 |
+| 双引号，每个`\`写成`\\` | `paths: "C:\\Users\\liuya\\Desktop\\can_1.asc"` | 能用 |
+| 双引号，`\`只写一个 | `paths: "C:\Users\liuya\Desktop\can_1.asc"` | **不能用** |
+
+YAML的双引号里，`\`开头的是转义：`\n`是换行、`\t`是制表符、`\U`后面要跟8位十六进制数。所以双引号里照抄Windows路径时：
+
+- 大多数情况报语法错误，例如`"C:\Users\..."`报`expected escape sequence of 8 hexdecimal numbers`，`"C:\Chronaxis-Work\..."`报`found unknown escape character 'C'`；提示一行会写明改法。
+- 碰巧都是合法转义时不报语法错误，但路径被悄悄改了：`"data\new\tdata.asc"`里的`\n`、`\t`变成换行和制表符。程序检查配置时会报`the path contains control characters (line break, tab)`，并写出路径被读成了什么。
+
+不加引号时注意：` #`（空格后跟`#`）会被当作注释的开始，`C:\试验 #1\can_1.asc`只剩`C:\试验`；这种路径加单引号。
+
+JSON配置里字符串都用双引号，`\`要写成`\\`，或改用`/`：`"paths": "C:\\Users\\liuya\\can_1.asc"`、`"paths": "C:/Users/liuya/can_1.asc"`。写成`"C:\Users\..."`时报`Invalid \escape`。
+
+配置里的相对路径以**配置文件所在的目录**为准，与在哪个目录运行命令无关；命令行参数里的相对路径（例如`chronaxis run`的配置文件路径、`--output`）以**运行命令时的当前目录**为准。
+
+命令行参数里的路径带空格时加双引号，**引号里不要以`\`结尾**：写`--output "C:\my out"`，不写`--output "C:\my out\"`。Windows把结尾的`\"`当作一个普通的引号字符，路径就多了一个引号，后面的参数也会被并进这个参数；程序发现参数里有引号时报`Argument error: --output has a quotation mark`，写明改法。
+
 ## 配置、API与Schema要分开读
 
 | 看到的内容 | 应怎样使用 |

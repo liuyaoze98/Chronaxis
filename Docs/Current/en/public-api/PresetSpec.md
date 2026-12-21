@@ -57,5 +57,5 @@ print(spec.id, spec.preset_type)
 
 ## Source locations
 
-- [`src/chronaxis/planning/preset_models.py:57`](../../../../src/chronaxis/planning/preset_models.py#L57) — line number in the Chronaxis 0.5.0 source.
-- [`src/chronaxis/planning/preset_models.py:93`](../../../../src/chronaxis/planning/preset_models.py#L93) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/planning/preset_models.py:57`](../../../../src/chronaxis/planning/preset_models.py#L57) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/planning/preset_models.py:93`](../../../../src/chronaxis/planning/preset_models.py#L93) — line number in the Chronaxis 0.6.0 source.

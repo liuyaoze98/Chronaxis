@@ -26,6 +26,7 @@
 |[`LegacySumAccumulator._candidate`](#api-LegacySumAccumulator-_candidate)|在已预付空间内生成独立候选，返回时不保留逐次值临时列。|
 |[`LegacySumAccumulator._release_failed_batch`](#api-LegacySumAccumulator-_release_failed_batch)|有限重试本批实际费用，清理副错只附注原异常，不关闭正常累计状态。|
 |[`LegacySumAccumulator.consume`](#api-LegacySumAccumulator-consume)|整批核验并累计，临时差额实际释放成功后才一次安装全部候选事实。|
+|[`LegacySumAccumulator.consume_rows`](#api-LegacySumAccumulator-consume_rows)|consume的按行入口：一批同一种帧的求值结果，不建逐条贡献对象（PERF-ROUND3-01）。|
 |[`LegacySumAccumulator.snapshot`](#api-LegacySumAccumulator-snapshot)|返回调用方拥有的独立冻结快照，不舍入、不封口或证明来源EOF。|
 |[`LegacySumAccumulator.close`](#api-LegacySumAccumulator-close)|释放本累计器实际费用，可在释放前后取消或持续失败后重试同一owner。|
 
@@ -69,7 +70,7 @@ class LegacySkipReason(Enum)
 |`EVALUATION_ERROR`|[LegacySkipReason](chronaxis.legacy.sum.md#api-LegacySkipReason)|类成员，不作为构造参数填写|'evaluation_error'|本次表达式求值失败，保留失败原因而不填零贡献。|
 |`NONFINITE_INPUT`|[LegacySkipReason](chronaxis.legacy.sum.md#api-LegacySkipReason)|类成员，不作为构造参数填写|'nonfinite_input'|输入出现NaN或无穷等非有限值，本次消息不能作为有限贡献累计。|
 
-源码：[`src/chronaxis/legacy/sum.py:31`](../../../src/chronaxis/legacy/sum.py#L31)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:31`](../../../src/chronaxis/legacy/sum.py#L31)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_require_contribution"></a>
 ## `_require_contribution`
@@ -101,7 +102,7 @@ TypeError为类型不符；ValueError为非有限数值或贡献/原因关系矛
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/sum.py:48`](../../../src/chronaxis/legacy/sum.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:48`](../../../src/chronaxis/legacy/sum.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumContribution"></a>
 ## `LegacySumContribution`
@@ -124,7 +125,7 @@ class LegacySumContribution
 |`value`|float &#124; None|是|无|已计算一次的贡献，不再施加时间或单位倍率。|
 |`skip_reason`|[LegacySkipReason](chronaxis.legacy.sum.md#api-LegacySkipReason) &#124; None|否|None|仅None贡献需要明确原因。|
 
-源码：[`src/chronaxis/legacy/sum.py:72`](../../../src/chronaxis/legacy/sum.py#L72)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:72`](../../../src/chronaxis/legacy/sum.py#L72)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumContribution-__post_init__"></a>
 ### `LegacySumContribution.__post_init__`
@@ -156,7 +157,7 @@ TypeError为非模型或数值/原因类型不符；ValueError为结构或有限
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/sum.py:84`](../../../src/chronaxis/legacy/sum.py#L84)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:84`](../../../src/chronaxis/legacy/sum.py#L84)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumSnapshot"></a>
 ## `LegacySumSnapshot`
@@ -186,7 +187,7 @@ class LegacySumSnapshot
 |`skip_counts`|Mapping[[LegacySkipReason](chronaxis.legacy.sum.md#api-LegacySkipReason), int]|是|无|固定四键的独立冻结映射。|
 |`reason`|str &#124; None|是|无|no_evaluations/all_skipped；有贡献时为None。|
 
-源码：[`src/chronaxis/legacy/sum.py:98`](../../../src/chronaxis/legacy/sum.py#L98)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:98`](../../../src/chronaxis/legacy/sum.py#L98)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumSnapshot-__post_init__"></a>
 ### `LegacySumSnapshot.__post_init__`
@@ -214,7 +215,7 @@ TypeError为字段类型不符；ValueError为计数、原因域或结果关系�
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/sum.py:117`](../../../src/chronaxis/legacy/sum.py#L117)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:117`](../../../src/chronaxis/legacy/sum.py#L117)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_sum_reference"></a>
 ## `_sum_reference`
@@ -246,7 +247,7 @@ OverflowError为任一中间累计非有限；取消及内存发生异常时直�
 
 返回类型：float。
 
-源码：[`src/chronaxis/legacy/sum.py:169`](../../../src/chronaxis/legacy/sum.py#L169)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:169`](../../../src/chronaxis/legacy/sum.py#L169)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator"></a>
 ## `LegacySumAccumulator`
@@ -264,7 +265,7 @@ LegacySumAccumulator(budget: ResourceBudget, session_id: str, source: str, *, le
 ```
 
 
-源码：[`src/chronaxis/legacy/sum.py:190`](../../../src/chronaxis/legacy/sum.py#L190)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:190`](../../../src/chronaxis/legacy/sum.py#L190)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator-__init__"></a>
 ### `LegacySumAccumulator.__init__`
@@ -295,7 +296,7 @@ LegacySumAccumulator.__init__(budget: ResourceBudget, session_id: str, source: s
 
 TypeError/ValueError为配置不符；预算及取消原错传播。构造清理持续失败时，原异常的legacy_sum_cleanup_owner保留真实未返回owner。
 
-源码：[`src/chronaxis/legacy/sum.py:200`](../../../src/chronaxis/legacy/sum.py#L200)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:200`](../../../src/chronaxis/legacy/sum.py#L200)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator-closed"></a>
 ### `LegacySumAccumulator.closed`
@@ -325,7 +326,7 @@ bool；
 
 返回类型：bool。
 
-源码：[`src/chronaxis/legacy/sum.py:252`](../../../src/chronaxis/legacy/sum.py#L252)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:252`](../../../src/chronaxis/legacy/sum.py#L252)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator-_ensure_open"></a>
 ### `LegacySumAccumulator._ensure_open`
@@ -357,7 +358,7 @@ ResultClosedError为已关闭或正在清理。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/sum.py:256`](../../../src/chronaxis/legacy/sum.py#L256)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:256`](../../../src/chronaxis/legacy/sum.py#L256)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator-_candidate"></a>
 ### `LegacySumAccumulator._candidate`
@@ -384,7 +385,7 @@ TypeError/ValueError为贡献或顺序错误；OverflowError为中间累计溢�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/legacy/sum.py:264`](../../../src/chronaxis/legacy/sum.py#L264)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:264`](../../../src/chronaxis/legacy/sum.py#L264)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator-_release_failed_batch"></a>
 ### `LegacySumAccumulator._release_failed_batch`
@@ -411,7 +412,7 @@ None；持续未释费用设置_closing，禁止覆盖该责任槽。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/sum.py:303`](../../../src/chronaxis/legacy/sum.py#L303)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:303`](../../../src/chronaxis/legacy/sum.py#L303)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator-consume"></a>
 ### `LegacySumAccumulator.consume`
@@ -438,7 +439,38 @@ TypeError/ValueError为类型、批上限、来源或顺序；OverflowError为�
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/sum.py:321`](../../../src/chronaxis/legacy/sum.py#L321)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:321`](../../../src/chronaxis/legacy/sum.py#L321)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-LegacySumAccumulator-consume_rows"></a>
+### `LegacySumAccumulator.consume_rows`
+
+consume的按行入口：一批同一种帧的求值结果，不建逐条贡献对象（PERF-ROUND3-01）。
+
+```python
+LegacySumAccumulator.consume_rows(times: list | None, sequences: list, identity: tuple, values: list, reasons: list) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`times`|list &#124; None|是|无|位置或关键字。各行时间（int纳秒或None）；整批没有时间时可传None。|
+|`sequences`|list|是|无|位置或关键字。各行原帧序号。|
+|`identity`|tuple|是|无|位置或关键字。(通道, 报文ID, 是否扩展帧, 是否FD, 是否远程帧, 是否错误帧)。|
+|`values`|list|是|无|位置或关键字。各行贡献值（float），跳过的行为None。|
+|`reasons`|list|是|无|位置或关键字。各行跳过原因（LegacySkipReason），有贡献的行为None。|
+
+#### 返回说明
+
+None；成功提交全部行，任何失败不推进原数值、计数或顺序。
+
+#### 异常说明
+
+ValueError为批上限或顺序；OverflowError为累计非有限；其余与consume相同。与consume的关系: 顺序核对、计数、求和用的是同一套规则与同一个求和函数，结果相同。
+
+返回类型：None。
+
+源码：[`src/chronaxis/legacy/sum.py:358`](../../../src/chronaxis/legacy/sum.py#L358)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator-snapshot"></a>
 ### `LegacySumAccumulator.snapshot`
@@ -466,7 +498,7 @@ ResultClosedError为关闭中；分配或取消原样传播并附真实恢复own
 
 返回类型：[LegacySumSnapshot](chronaxis.legacy.sum.md#api-LegacySumSnapshot)。
 
-源码：[`src/chronaxis/legacy/sum.py:358`](../../../src/chronaxis/legacy/sum.py#L358)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:407`](../../../src/chronaxis/legacy/sum.py#L407)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacySumAccumulator-close"></a>
 ### `LegacySumAccumulator.close`
@@ -494,4 +526,4 @@ None；只有所有自有槽实际归零才closed=True，重复close无操作。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/sum.py:382`](../../../src/chronaxis/legacy/sum.py#L382)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/sum.py:431`](../../../src/chronaxis/legacy/sum.py#L431)（行号对应 Chronaxis 0.6.0 源码）。

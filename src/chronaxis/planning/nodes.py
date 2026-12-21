@@ -19,13 +19,15 @@ from ..core.moments import MOMENTS, WITH_DDOF, moment_ddof
 from ..core.quantiles import SAMPLE_QUANTILES, quantile_probability
 from ..core.stability import StabilitySpec
 from ..core.start_end import StartEndSpec
+from ..core.transition import TransitionSpec
 # 严格JSON字段与可定位异常。
 from .diagnostic_collection import usable_node, collect_node_error
 from .checks import PlanValidationError, array_at, choice_at, duration_at, model_at, number_at, object_at, text_at
 from .models import CalculationPlan, RulePlan, WindowPlan
+from .time_conditions import rule_time_source
 
 
-def expression_at(text, path, bindings, derived, *, boolean=False, unit=None):
+def expression_at(text, path, bindings, derived, *, boolean=False, unit=None, time_conditions: bool = False):
     """检查表达式声明，并将语法、类型或时钟错误关联到配置位置。
 
     参数:
@@ -35,6 +37,7 @@ def expression_at(text, path, bindings, derived, *, boolean=False, unit=None):
         derived (tuple): 全部派生定义，供依赖展开和循环检查。
         boolean (bool): 默认False；True时要求结果为布尔类型。
         unit (str | None): 可选输出单位，默认None，按表达式推导。
+        time_conditions (bool): 仅关键字，默认False；True表示这是规则的条件字段，可与常量比较time、elapsed、time_of_day（TIME-COND-01）。
     返回:
         StaticExpression。保留类型、单位和依赖，尚未读取数据或执行计算。
     异常:
@@ -43,8 +46,8 @@ def expression_at(text, path, bindings, derived, *, boolean=False, unit=None):
     from .diagnostic_collection import require_expression_dependencies, expression_scope
     require_expression_dependencies(text, path, derived)
     bindings, derived = expression_scope(text, bindings, derived)
-    # 所有静态配置表达式走同一严格白名单。
-    result = model_at(validate_expression, path, text, bindings, derived=derived, unit=unit)
+    # 所有静态配置表达式走同一严格白名单；只有规则条件开放时间比较。
+    result = model_at(validate_expression, path, text, bindings, derived=derived, unit=unit, time_conditions=time_conditions)
     # 不借数值truthiness生成条件。
     if boolean and result.root.dtype is not D.BOOL:
         # 编译完成也必须符合所在节点角色。
@@ -79,7 +82,62 @@ def register_id(raw, path, ids) -> str:
     return name
 
 
-def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
+def _transition_side(raw: dict, side: str, path: str, bindings: 'DeclarationBindings', derived: tuple) -> tuple:
+    """解析跳转规则的一侧状态：一条真假条件，或“某个信号没有报文”。
+
+    参数: raw为已检查键的规则对象；side为'from'或'to'；path为规则位置；bindings为当前的来源与名称声明；derived为全部派生定义。
+    返回: (条件表达式, 无报文的信号名或None)。无报文一侧的条件是该信号的有值条件：信号有值时为真，
+        没有值时未知；检测器再按未知的原因分出“过期”。
+    异常: PlanValidationError为两种写法都写或都没写、信号不存在、不是signals里定义的信号、或该类型不支持。
+    """
+    condition_key, missing_key = side + '_condition', side + '_no_data'
+    if (condition_key in raw) == (missing_key in raw):
+        raise PlanValidationError(path + '.' + condition_key,
+            f'write exactly one of {condition_key} and {missing_key}', 'missing_field' if condition_key not in raw else 'invalid_config',
+            hint=f'{condition_key} is a true/false condition; {missing_key} names a signal and means "this signal has no data"')
+    if condition_key in raw:
+        return expression_at(raw[condition_key], path + '.' + condition_key, bindings, derived, boolean=True, time_conditions=True), None
+    name = text_at(raw[missing_key], path + '.' + missing_key, identifier=True)
+    # 只接受signals里定义的信号：派生信号没有自己的有效期，说不清“没有报文”从哪一刻开始。
+    if name not in {definition.name for definition in bindings.signals}:
+        raise PlanValidationError(path + '.' + missing_key,
+            f'{missing_key} needs a signal defined under signals: {name}',
+            hint='name one signal from signals; a derived signal has no expiry of its own')
+    # 信号与自身比较：有值时必为真，过期、缺失或取值无效时为未知，未知的原因随条件点带给检测器。
+    return expression_at(f'{name} == {name}', path + '.' + missing_key, bindings, derived, boolean=True), name
+
+
+def _transition_rule(raw: dict, path: str, bindings: 'DeclarationBindings', derived: tuple, ids: set, sources: tuple = ()) -> RulePlan:
+    """解析一条跳转规则。
+
+    参数: raw为规则对象；path为规则位置；bindings为当前的来源与名称声明；derived为全部派生定义；ids为计划节点ID集合；
+        sources (tuple): 已解析的SourcePlan序列，用来确定条件里时间比较的来源（TIME-COND-01）。
+    返回: RulePlan，condition是起始条件，exit_condition是目标条件，transition保存两个保持时长与无报文一侧。
+    异常: PlanValidationError为字段、ID、条件类型、时长、两侧写法或时间比较的来源错误。
+    """
+    raw = object_at(raw, path, ('name', 'rule_type'),
+                    ('from_condition', 'from_no_data', 'to_condition', 'to_no_data', 'from_minimum_duration', 'to_minimum_duration',
+                     'time_source'))
+    rule_id = register_id(raw['name'], path + '.name', ids)
+    if 'from_no_data' in raw and 'to_no_data' in raw:
+        raise PlanValidationError(path + '.to_no_data', 'from_no_data and to_no_data cannot be used together',
+            hint='a transition needs a condition on at least one side')
+    start, start_missing = _transition_side(raw, 'from', path, bindings, derived)
+    target, target_missing = _transition_side(raw, 'to', path, bindings, derived)
+    # 两个条件分别合法之后，联合判断仍须证明所用来源的时钟可以比较。
+    model_at(bindings.require_synchronized, path, tuple(sorted(set(start.dependencies + target.dependencies))))
+    spec = model_at(TransitionSpec, path,
+                    duration_at(raw.get('from_minimum_duration', '0s'), path + '.from_minimum_duration'),
+                    duration_at(raw.get('to_minimum_duration', '0s'), path + '.to_minimum_duration'),
+                    start_missing, target_missing)
+    # 无报文一侧没有条件字段，不会含时间比较；只按用户写了条件的一侧核对。
+    fields = tuple((key, expression) for key, expression in (('from_condition', start), ('to_condition', target)) if key in raw)
+    time_source = rule_time_source(raw, path, fields, bindings, sources)
+    return model_at(RulePlan, path, rule_id, 'transition', start, None, None, False, None,
+                    exit_condition=target, transition=spec, time_source=time_source)
+
+
+def parse_rules(value, bindings, derived, ids, *, sources: tuple = ()) -> tuple[RulePlan, ...]:
     """检查普通布尔规则或数值窗口规则，保存参数与静态依赖。
 
     参数:
@@ -87,10 +145,12 @@ def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
         bindings (DeclarationBindings): 当前来源和名称声明关系。
         derived (tuple): 完整派生定义。
         ids (set[str]): 本计划节点ID集合，成功登记的规则ID加入其中。
+        sources (tuple): 仅关键字，已解析的SourcePlan序列；用来确定条件里time、elapsed、time_of_day按哪个来源换算，
+            并核对时间常量与来源相符（TIME-COND-01）。默认空元组，这时条件里写了时间的规则报“来源不在已解析的来源里”。
     返回:
         tuple[RulePlan, ...]。保持规则顺序，参数按kind互斥；不产生事件或活动状态。
     异常:
-        PlanValidationError: 字段、ID、kind、条件类型、初始触发或持续参数错误。
+        PlanValidationError: 字段、ID、kind、条件类型、初始触发、持续参数或时间比较（写法、来源、time_source）错误。
     """
     # 不排序规则，结果保持声明次序。
     result = []
@@ -107,35 +167,41 @@ def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
                 # 不将字符串规则当自由DSL。
                 raise PlanValidationError(path, 'rule must be an object')
             # 仅接受下列支持的规则类型，未知类型在加载配置时拒绝。
-            rule_type = choice_at(raw.get('rule_type'), ('condition_duration', 'rising_edge', 'falling_edge', 'start_only', 'window_delta', 'debounce', 'hysteresis', 'start_end'), path + '.rule_type')
+            rule_type = choice_at(raw.get('rule_type'), ('condition_duration', 'rising_edge', 'falling_edge', 'start_only', 'window_delta', 'debounce', 'hysteresis', 'start_end', 'transition'), path + '.rule_type')
+            if rule_type == 'transition':
+                result.append(_transition_rule(raw, path, bindings, derived, ids, sources))
+                continue
             if rule_type == 'start_end':
-                raw = object_at(raw, path, ('name', 'rule_type', 'start_condition', 'end_condition'), ('timeout', 'emit_initial'))
+                raw = object_at(raw, path, ('name', 'rule_type', 'start_condition', 'end_condition'), ('timeout', 'emit_initial', 'time_source'))
                 rule_id = register_id(raw['name'], path + '.name', ids)
-                condition = expression_at(raw['start_condition'], path + '.start_condition', bindings, derived, boolean=True)
-                end_condition = expression_at(raw['end_condition'], path + '.end_condition', bindings, derived, boolean=True)
+                condition = expression_at(raw['start_condition'], path + '.start_condition', bindings, derived, boolean=True, time_conditions=True)
+                end_condition = expression_at(raw['end_condition'], path + '.end_condition', bindings, derived, boolean=True, time_conditions=True)
                 model_at(bindings.require_synchronized, path, tuple(sorted(set(condition.dependencies + end_condition.dependencies))))
                 timeout = raw.get('timeout')
                 timeout_ns = None if timeout is None else duration_at(timeout, path + '.timeout', positive=True)
                 spec = StartEndSpec(timeout_ns, choice_at(raw.get('emit_initial', True), (False, True), path + '.emit_initial'))
+                time_source = rule_time_source(raw, path, (('start_condition', condition), ('end_condition', end_condition)), bindings, sources)
                 result.append(model_at(RulePlan, path, rule_id, rule_type, condition, None, None, False, None,
-                                       exit_condition=end_condition, start_end=spec))
+                                       exit_condition=end_condition, start_end=spec, time_source=time_source))
                 continue
             if rule_type in ('debounce', 'hysteresis'):
                 # 迟滞用明确的两个BOOL条件；普通防抖只需要一个条件和相反方向。
                 required = ('name', 'rule_type', 'condition') if rule_type == 'debounce' else ('name', 'rule_type', 'enter_condition', 'exit_condition')
-                raw = object_at(raw, path, required, ('enter_delay', 'exit_delay'))
+                raw = object_at(raw, path, required, ('enter_delay', 'exit_delay', 'time_source'))
                 rule_id = register_id(raw['name'], path + '.name', ids)
                 field = 'condition' if rule_type == 'debounce' else 'enter_condition'
-                condition = expression_at(raw[field], path + '.' + field, bindings, derived, boolean=True)
-                exit_condition = (expression_at(raw['exit_condition'], path + '.exit_condition', bindings, derived, boolean=True)
+                condition = expression_at(raw[field], path + '.' + field, bindings, derived, boolean=True, time_conditions=True)
+                exit_condition = (expression_at(raw['exit_condition'], path + '.exit_condition', bindings, derived, boolean=True, time_conditions=True)
                                   if rule_type == 'hysteresis' else None)
                 dependencies = condition.dependencies + (() if exit_condition is None else exit_condition.dependencies)
                 # 两条件即使分别合法，联合判断仍须证明时钟可比较。
                 model_at(bindings.require_synchronized, path, tuple(sorted(set(dependencies))))
                 spec = StabilitySpec(duration_at(raw.get('enter_delay', '0s'), path + '.enter_delay'),
                                      duration_at(raw.get('exit_delay', '0s'), path + '.exit_delay'))
+                fields = ((field, condition),) + (() if exit_condition is None else (('exit_condition', exit_condition),))
+                time_source = rule_time_source(raw, path, fields, bindings, sources)
                 result.append(model_at(RulePlan, path, rule_id, rule_type, condition, None, None, False, None,
-                                       stability=spec, exit_condition=exit_condition))
+                                       stability=spec, exit_condition=exit_condition, time_source=time_source))
                 continue
             if rule_type == 'window_delta':
                 # 数值窗口先生成条件，重触发另由边沿检测承担；不向DSL加入有状态函数。
@@ -157,12 +223,14 @@ def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
             # 设了大于0的门槛时比较符在下方单独要求。
             required = ('name', 'rule_type', 'condition') + (('window_duration',) if rule_type == 'start_only' else ())
             # condition_duration不接emit_initial，避免错误活动政策。
-            raw = object_at(raw, path, required, ('minimum_duration', 'duration_comparison', 'selection_origin')
-                            if rule_type == 'condition_duration' else ('emit_initial',))
+            raw = object_at(raw, path, required, (('minimum_duration', 'duration_comparison', 'selection_origin')
+                            if rule_type == 'condition_duration' else ('emit_initial',)) + ('time_source',))
             # ID和DSL都静态校验，不读取来源。
             rule_id = register_id(raw['name'], path + '.name', ids)
-            # 条件必须为bool，并检查依赖来源是否声明共同时间基准；这不核实真实时钟误差。
-            condition = expression_at(raw['condition'], path + '.condition', bindings, derived, boolean=True)
+            # 条件必须为bool，并检查依赖来源是否声明共同时间基准；这不核实真实时钟误差。条件里可以与常量比较时间（TIME-COND-01）。
+            condition = expression_at(raw['condition'], path + '.condition', bindings, derived, boolean=True, time_conditions=True)
+            # 时间比较按哪个来源换算；没有时间比较时为None。
+            time_source = rule_time_source(raw, path, (('condition', condition),), bindings, sources)
             # 仅condition_duration使用选择起点。
             selection = choice_at(raw.get('selection_origin', 'onset'), ('onset', 'confirmed'), path + '.selection_origin') if rule_type == 'condition_duration' else None
             # 开关严格bool，不能把文本false当True。
@@ -184,41 +252,72 @@ def parse_rules(value, bindings, derived, ids) -> tuple[RulePlan, ...]:
             comparison = (choice_at(raw.get('duration_comparison', '>='), ('>=', '>'), path + '.duration_comparison')
                           if rule_type == 'condition_duration' else '>=')
             result.append(RulePlan(rule_id, rule_type, condition, duration, selection, emit, fixed,
-                                   duration_comparison=comparison))
+                                   duration_comparison=comparison, time_source=time_source))
         except PlanValidationError as error:
             collect_node_error(error, path, raw)
     # 不保留用户可变数组。
     return tuple(result)
 
 
-def require_selection_origin(rules: tuple[RulePlan, ...], calculations: tuple[CalculationPlan, ...], raw_rules: tuple | list) -> None:
-    """持续条件规则被计算按事件统计时，必须明确写出统计起点。
+def require_selection_origin(rules: tuple[RulePlan, ...], calculations: tuple[CalculationPlan, ...], raw_rules: tuple | list,
+                             edits: tuple = ()) -> None:
+    """持续条件规则被计算按事件统计、或被改写的when引用时，必须明确写出起点。
 
-    onset从条件首次成立算起，confirmed从持续确认算起，同一数据可能得到相差很大的积分和时长，
-    因此不提供静默默认值。只检查真正受影响的组合：被calculations的scope.rule引用的condition_duration规则；
-    不设时长门槛（0秒）且比较为>=时确认时刻等于开始时刻，两种起点结果相同，可以省略（FIX-RIGID-03，用户批准方案B）；
-    窗口、配对、导出和单纯列出事件的规则不受影响，仍可省略；预设生成的规则自带显式值。
+    onset从条件首次成立算起，confirmed从持续确认算起：计算会得到相差很大的积分和时长，改写会改到不同的帧，
+    因此不提供静默默认值。只检查真正受影响的组合：被calculations的scope.rule引用、或被outputs.can_frames.edits的
+    when: {rule: 名}引用的condition_duration规则（CAN-TOOLS-03/D3，决定第36项）；不设时长门槛（0秒）且比较为>=时
+    确认时刻等于开始时刻，两种起点结果相同，可以省略（FIX-RIGID-03，用户批准方案B）；
+    窗口（改写经when: {window: 名}引用时也是）、配对、导出和单纯列出事件的规则不受影响，仍可省略；
+    预设生成的规则自带显式值。一条规则只报一条：只被计算引用时沿用原来的文字，被改写引用时文字里点到各条改写。
 
-    参数: rules为已解析RulePlan；calculations为已解析CalculationPlan；raw_rules为合入预设后的原规则节点。
+    参数: rules (tuple[RulePlan, ...]): 已解析的规则；calculations (tuple[CalculationPlan, ...]): 已解析的计算项；
+        raw_rules (tuple | list): 合入预设后的原规则节点，用来判断原配置里写没写selection_origin、定位报错；
+        edits (tuple): 分析配置里的改写（results.frame_edit.EditRequest元组，按配置先后，第1条称edit 1）；
+            没写改写、或outputs那一段解析失败时为空元组，此时按没有改写引用处理。
     返回: None。异常: PlanValidationError逐条收集，非汇总模式抛第一条。
     """
+    # 原配置（合入预设后）里写了selection_origin的规则不用再查。
     explicit = {row['name'] for row in raw_rules if type(row) is dict and 'name' in row and 'selection_origin' in row}
+    # 每条规则被哪些计算项按事件统计（按计算项先后）。
     consumers = {}
     for item in calculations:
         if item.scope.startswith('event:'):
             consumers.setdefault(item.scope[len('event:'):], []).append(item.calculation_id)
+    # 每条规则被哪几条改写的when: {rule: 名}引用（编号从1起，与检查结果摘要里的edit 1相同）；经窗口引用的不算。
+    edited = {}
+    for number, item in enumerate(edits, 1):
+        if item.when is not None and item.when[0] == 'rule':
+            edited.setdefault(item.when[1], []).append(number)
+    # 不是持续条件、写了起点、没被计算或改写引用的规则跳过；不设门槛且比较为>=时两种起点相同，也跳过。
     for rule in rules:
-        if rule.rule_type != 'condition_duration' or rule.rule_id in explicit or rule.rule_id not in consumers:
+        if (rule.rule_type != 'condition_duration' or rule.rule_id in explicit
+                or rule.rule_id not in consumers and rule.rule_id not in edited):
             continue
         if rule.minimum_duration_ns == 0 and rule.duration_comparison == '>=':
             continue
         # 路径指向原配置位置；同名规则在原节点中唯一，重复名称已由规则解析拒绝。
         index, raw = next((i, row) for i, row in enumerate(raw_rules)
                           if type(row) is dict and row.get('name') == rule.rule_id)
-        names = ', '.join(consumers[rule.rule_id])
-        error = PlanValidationError(f'$.rules[{index}].selection_origin',
-            f'rule {rule.rule_id} is counted per event by calculations {names}, and the statistics start changes the results, so write selection_origin: '
-            'onset starts when the condition first holds, confirmed starts when it is confirmed', 'missing_field',
+        origins = 'onset starts when the condition first holds, confirmed starts when it is confirmed'
+        # 只被计算引用：沿用原来的文字（已有测试与手册报错表按它写）。
+        if rule.rule_id not in edited:
+            names = ', '.join(consumers[rule.rule_id])
+            message = (f'rule {rule.rule_id} is counted per event by calculations {names}, and the statistics start changes the results, '
+                       f'so write selection_origin: {origins}')
+        # 被改写引用（也可能同时被计算引用）：点到各条改写，说明起点不同改到的帧就不同。
+        else:
+            numbers = edited[rule.rule_id]
+            label = (f'edit {numbers[0]} changes' if len(numbers) == 1
+                     else 'edits ' + ', '.join(str(number) for number in numbers) + ' change')
+            scope = f'{label} frames only while rule {rule.rule_id} is active (when: {{rule: {rule.rule_id}}})'
+            if rule.rule_id in consumers:
+                names = ', '.join(consumers[rule.rule_id])
+                message = (f'rule {rule.rule_id} is counted per event by calculations {names}, and {scope}; '
+                           f'where each activity starts changes both the results and which frames are edited, so write selection_origin: {origins}')
+            else:
+                message = (f'{scope}, and where each activity starts changes which frames are edited, '
+                           f'so write selection_origin: {origins}')
+        error = PlanValidationError(f'$.rules[{index}].selection_origin', message, 'missing_field',
             hint='add selection_origin: onset or selection_origin: confirmed to this rule')
         collect_node_error(error, f'$.rules[{index}]', raw)
 

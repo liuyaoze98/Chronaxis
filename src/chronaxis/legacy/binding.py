@@ -2,7 +2,11 @@
 
 本模块只使用调用方已加载的数据库，不打开 DBC 或日志。候选表仅覆盖当前
 请求字段；每次运行保存有限的已见身份，避免省略帧型时混合两种同 ID 报文。
+位段字段（BIT-SIGNAL-01，signal为sources.bit_fields的规范文字）不查DBC：解析器按文字还原位段参数，
+各自持有一条单信号解码定义；哪一帧带它只看通道、报文ID与帧型，取位用与DBC信号相同的解码函数。
 """
+
+from ..sources.bit_fields import BitField, is_bit_field
 
 
 def field_matches(field, frame):
@@ -67,7 +71,8 @@ class FrameBindingResolver:
     """
 
     def __init__(self, db, fields):
-        """建立有限候选表。参数: db已有DBC、fields字段tuple。返回: None。异常: 定位错误。
+        """建立有限候选表。参数: db已有DBC（来源没有DBC时为None，此时fields只能是位段字段）、fields字段tuple。
+        返回: None。异常: 定位错误；没有DBC却有DBC信号字段时为ValueError。
         """
         # 候选与缓存只属于本次读取；按ID缩小逐帧工作范围，不保存原帧内容。
         self.by_id = {}
@@ -75,9 +80,18 @@ class FrameBindingResolver:
         self.candidates = {}
         self.seen = {}
         self.resolved = {}
+        # 位段字段 → (位段参数, 单信号解码定义)。没有位段字段时为空，逐帧路径据此不进入位段分支。
+        self.bits = {}
         for field in dict.fromkeys(fields):
-            self.candidates[field] = dbc_candidates(db, field.frame_id, (field.signal,),
-                                                    field.is_extended, field.is_fd)
+            if is_bit_field(field.signal):
+                bit_field = BitField.parse(field.signal)
+                self.bits[field] = (bit_field, bit_field.decoder())
+                self.candidates[field] = ()
+            else:
+                if db is None:
+                    raise ValueError('The source has no DBC, so this DBC signal cannot be found: ' + field.signal)
+                self.candidates[field] = dbc_candidates(db, field.frame_id, (field.signal,),
+                                                        field.is_extended, field.is_fd)
             self.by_id.setdefault(field.frame_id, []).append(field)
 
     def fields_for(self, frame):
@@ -94,7 +108,9 @@ class FrameBindingResolver:
         # 对每个实际包含目标信号的候选检查身份；无关类型不清掉原信号的有效值。
         result = []
         for field in self.by_id.get(frame.arbitration_id, ()):
-            if not field_matches(field, frame) or select_message(self.candidates[field], frame) is None:
+            # 位段字段没有DBC候选要核：通道、报文ID与帧型相符就属于这一帧（是否真的带值在解码时看only_if与帧长）。
+            if not field_matches(field, frame) or (field not in self.bits
+                                                   and select_message(self.candidates[field], frame) is None):
                 continue
             identity = (frame.is_extended_id, frame.is_fd)
             previous = self.seen.get(field)
@@ -118,12 +134,42 @@ class FrameBindingResolver:
             return self.resolved[key][1]
         messages = []
         for field in fields:
+            # 位段字段各有自己的解码定义，不参与“同一帧共用一条DBC定义”的核对。
+            if field in self.bits:
+                continue
             message = select_message(self.candidates[field], frame)
             if message is not None and all(message is not other for other in messages):
                 messages.append(message)
         if len(messages) > 1:
             raise ValueError('Signals of one frame point to several DBC definitions, so it cannot be decoded')
         return messages[0] if messages else None
+
+    def bit_values(self, frame: 'LegacyRawFrame', fields: tuple, short: dict) -> list:
+        """解出这一帧实际带有的位段字段（BIT-SIGNAL-01）。
+
+        参数: frame为实际数据帧；fields为fields_for给出的本帧字段（其中的DBC字段被跳过）；
+            short为调用方持有的计数表{字段: 帧数}，帧比位段所需字节短时在这里加1。
+        返回: [(字段, 解码值), ...]，只含这一帧带有的位段字段，顺序同fields。
+        异常: cantools解码错误原样传出。
+        规则: 先看only_if——指定字节不都等于给定值的帧不带这个信号，不计数、不交付；
+            再看帧长——数据比位段所需的字节短时同样不交付，并计入short（运行结束时告诉用户）。
+            两种情况都不产生更新，信号的前值保留到有效期结束。
+        """
+        data = frame.data
+        result = []
+        for field in fields:
+            entry = self.bits.get(field)
+            if entry is None:
+                continue
+            bit_field, decoder = entry
+            if not bit_field.matches(data):
+                continue
+            if len(data) < bit_field.needed_bytes:
+                short[field] = short.get(field, 0) + 1
+                continue
+            # 与DBC信号相同的调用与参数；结果字典以位段的规范文字（即field.signal）为键。
+            result.append((field, decoder.decode(data, decode_choices=False, allow_truncated=True)[field.signal]))
+        return result
 
     def missing_flags(self, channel, frame_id, extended, fd):
         """为缺少帧型列的原始CSV寻找唯一声明，绝不按小ID或短载荷猜经典帧。

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ..configuration import load_configuration
 from ..configuration.imports import expand_document_imports
-from ..planning.checks import PlanValidationError, text_at
+from ..planning.checks import PlanValidationError, check_path_text, text_at
 from ..planning.input_paths import expand_source_files
 
 
@@ -16,7 +16,9 @@ def template_jobs(raw, base):
     """参数为批量对象和路径基准；返回独立BatchJob列表。配置错误抛PlanValidationError，不写文件。"""
     from .models import BatchJob
     from ..planning.plan import AnalysisPlan
-    path=base/Path(text_at(raw['template'],'$.template'))
+    # 模板路径同样检查控制字符（WIN-PATH-01）；输入路径在expand_source_files里经absolute_path检查。
+    check_path_text(text_at(raw['template'],'$.template'),'$.template')
+    path=base/Path(raw['template'])
     path=path.absolute()
     template=expand_document_imports(load_configuration(path)).data
     sources=template.get('sources',[]) if type(template) is dict else []

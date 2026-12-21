@@ -18,7 +18,7 @@
 
 ## 相关类型
 
-[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[BudgetExceededError](chronaxis.results.errors.md#api-BudgetExceededError)、[SourceReadError](chronaxis.sources.protocol.md#api-SourceReadError)
+[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[BudgetExceededError](chronaxis.results.errors.md#api-BudgetExceededError)、[CANColumnChunk](chronaxis.execution.can_columns.md#api-CANColumnChunk)、[SourceReadError](chronaxis.sources.protocol.md#api-SourceReadError)
 
 ## 对象导航
 
@@ -39,6 +39,9 @@
 |[`SerialTimeOrderDecodeRead._wrapped`](#api-SerialTimeOrderDecodeRead-_wrapped)|按工作进程原有格式包装单个文件的读取错误。|
 |[`SerialTimeOrderDecodeRead.prepare_metadata`](#api-SerialTimeOrderDecodeRead-prepare_metadata)|按文件顺序打开全部读取器并取得同次DBC元数据，不读取报文。|
 |[`SerialTimeOrderDecodeRead._push`](#api-SerialTimeOrderDecodeRead-_push)|为一个文件取下一条记录放入堆；文件EOF时保留其事实并关闭读取器。|
+|[`SerialTimeOrderDecodeRead._file_chunks`](#api-SerialTimeOrderDecodeRead-_file_chunks)|一个文件的列块流：能整块解码时直接取列块，否则逐条收成列块；文件读完时保留其事实并关闭读取器。|
+|[`SerialTimeOrderDecodeRead._hold`](#api-SerialTimeOrderDecodeRead-_hold)|归并中暂存的行所占字节超过已预留的部分时补预留。|
+|[`SerialTimeOrderDecodeRead.next_columns`](#api-SerialTimeOrderDecodeRead-next_columns)|按块读取：交出按“时间、文件位置、文件内序号”归并好的下一个列块（PERF-ROUND3-01/G6）。|
 |[`SerialTimeOrderDecodeRead.__iter__`](#api-SerialTimeOrderDecodeRead-__iter__)|返回本次游标。|
 |[`SerialTimeOrderDecodeRead.__next__`](#api-SerialTimeOrderDecodeRead-__next__)|返回按时间、文件位置、文件内序号归并的下一条记录。|
 |[`SerialTimeOrderDecodeRead.close`](#api-SerialTimeOrderDecodeRead-close)|关闭全部读取器并释放自有费用；关闭失败保留读取器供重试。|
@@ -87,7 +90,7 @@ bool；按时间归并、实际读取进程为1且全部输入为BLF时为True�
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:29`](../../../src/chronaxis/execution/serial_time_order.py#L29)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:29`](../../../src/chronaxis/execution/serial_time_order.py#L29)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead"></a>
 ## `SerialTimeOrderDecodeRead`
@@ -99,7 +102,7 @@ SerialTimeOrderDecodeRead(spec: 'CANTextSpec', budget: 'ResourceBudget', signals
 ```
 
 
-源码：[`src/chronaxis/execution/serial_time_order.py:44`](../../../src/chronaxis/execution/serial_time_order.py#L44)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:44`](../../../src/chronaxis/execution/serial_time_order.py#L44)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-__init__"></a>
 ### `SerialTimeOrderDecodeRead.__init__`
@@ -132,7 +135,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:47`](../../../src/chronaxis/execution/serial_time_order.py#L47)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:47`](../../../src/chronaxis/execution/serial_time_order.py#L47)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-closed"></a>
 ### `SerialTimeOrderDecodeRead.closed`
@@ -160,7 +163,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:85`](../../../src/chronaxis/execution/serial_time_order.py#L85)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:88`](../../../src/chronaxis/execution/serial_time_order.py#L88)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-exhausted"></a>
 ### `SerialTimeOrderDecodeRead.exhausted`
@@ -188,7 +191,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:90`](../../../src/chronaxis/execution/serial_time_order.py#L90)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:93`](../../../src/chronaxis/execution/serial_time_order.py#L93)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-worker_process_count"></a>
 ### `SerialTimeOrderDecodeRead.worker_process_count`
@@ -216,7 +219,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:95`](../../../src/chronaxis/execution/serial_time_order.py#L95)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:98`](../../../src/chronaxis/execution/serial_time_order.py#L98)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-metadata"></a>
 ### `SerialTimeOrderDecodeRead.metadata`
@@ -244,7 +247,7 @@ SerialTimeOrderDecodeRead.metadata
 
 未开始时SourceReadError。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:100`](../../../src/chronaxis/execution/serial_time_order.py#L100)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:103`](../../../src/chronaxis/execution/serial_time_order.py#L103)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-_file_facts"></a>
 ### `SerialTimeOrderDecodeRead._file_facts`
@@ -270,7 +273,7 @@ list。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:106`](../../../src/chronaxis/execution/serial_time_order.py#L106)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:109`](../../../src/chronaxis/execution/serial_time_order.py#L109)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-count"></a>
 ### `SerialTimeOrderDecodeRead.count`
@@ -298,7 +301,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:112`](../../../src/chronaxis/execution/serial_time_order.py#L112)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:115`](../../../src/chronaxis/execution/serial_time_order.py#L115)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-decode_calls"></a>
 ### `SerialTimeOrderDecodeRead.decode_calls`
@@ -326,7 +329,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:117`](../../../src/chronaxis/execution/serial_time_order.py#L117)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:120`](../../../src/chronaxis/execution/serial_time_order.py#L120)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-first_ns"></a>
 ### `SerialTimeOrderDecodeRead.first_ns`
@@ -354,7 +357,7 @@ int或None。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:122`](../../../src/chronaxis/execution/serial_time_order.py#L122)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:125`](../../../src/chronaxis/execution/serial_time_order.py#L125)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-last_ns"></a>
 ### `SerialTimeOrderDecodeRead.last_ns`
@@ -382,7 +385,7 @@ int或None。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:128`](../../../src/chronaxis/execution/serial_time_order.py#L128)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:131`](../../../src/chronaxis/execution/serial_time_order.py#L131)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-_wrapped"></a>
 ### `SerialTimeOrderDecodeRead._wrapped`
@@ -410,7 +413,7 @@ SourceReadError。与工作进程路径相同，只带“路径: 类型: 原因�
 
 返回类型：[SourceReadError](chronaxis.sources.protocol.md#api-SourceReadError)。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:133`](../../../src/chronaxis/execution/serial_time_order.py#L133)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:136`](../../../src/chronaxis/execution/serial_time_order.py#L136)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-prepare_metadata"></a>
 ### `SerialTimeOrderDecodeRead.prepare_metadata`
@@ -436,7 +439,7 @@ SerialTimeOrderDecodeRead.prepare_metadata()
 
 打开、DBC或元数据不一致SourceReadError；预算错误原样；清理由本对象负责。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:144`](../../../src/chronaxis/execution/serial_time_order.py#L144)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:147`](../../../src/chronaxis/execution/serial_time_order.py#L147)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-_push"></a>
 ### `SerialTimeOrderDecodeRead._push`
@@ -463,7 +466,85 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:190`](../../../src/chronaxis/execution/serial_time_order.py#L190)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:193`](../../../src/chronaxis/execution/serial_time_order.py#L193)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-SerialTimeOrderDecodeRead-_file_chunks"></a>
+### `SerialTimeOrderDecodeRead._file_chunks`
+
+一个文件的列块流：能整块解码时直接取列块，否则逐条收成列块；文件读完时保留其事实并关闭读取器。
+
+```python
+SerialTimeOrderDecodeRead._file_chunks(index: int)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`index`|int|是|无|位置或关键字。文件在列表中的位置。|
+
+#### 返回说明
+
+生成器，按文件内顺序交出CANColumnChunk（序号列为文件内的帧序号）。
+
+#### 异常说明
+
+读取错误按工作进程格式包装；预算错误原样。
+
+源码：[`src/chronaxis/execution/serial_time_order.py:221`](../../../src/chronaxis/execution/serial_time_order.py#L221)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-SerialTimeOrderDecodeRead-_hold"></a>
+### `SerialTimeOrderDecodeRead._hold`
+
+归并中暂存的行所占字节超过已预留的部分时补预留。
+
+```python
+SerialTimeOrderDecodeRead._hold(held: int) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`held`|int|是|无|位置或关键字。held为当前暂存字节数。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+预算错误。
+
+返回类型：None。
+
+源码：[`src/chronaxis/execution/serial_time_order.py:259`](../../../src/chronaxis/execution/serial_time_order.py#L259)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-SerialTimeOrderDecodeRead-next_columns"></a>
+### `SerialTimeOrderDecodeRead.next_columns`
+
+按块读取：交出按“时间、文件位置、文件内序号”归并好的下一个列块（PERF-ROUND3-01/G6）。
+
+```python
+SerialTimeOrderDecodeRead.next_columns()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+CANColumnChunk（至少一行），序号列为全来源归并后的连续序号；全部文件读完返回None。
+
+#### 异常说明
+
+读取、预算错误由本对象登记清理后抛出。各文件各出一条列块流（能整块解码就整块，否则逐条收集），由merge_time_order归并；输出的行及其先后与__next__逐条出堆相同。同一个对象上按块读取与逐条读取不混用。
+
+源码：[`src/chronaxis/execution/serial_time_order.py:265`](../../../src/chronaxis/execution/serial_time_order.py#L265)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-__iter__"></a>
 ### `SerialTimeOrderDecodeRead.__iter__`
@@ -489,7 +570,7 @@ self。
 
 无。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:218`](../../../src/chronaxis/execution/serial_time_order.py#L218)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:300`](../../../src/chronaxis/execution/serial_time_order.py#L300)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-__next__"></a>
 ### `SerialTimeOrderDecodeRead.__next__`
@@ -515,7 +596,7 @@ DecodedCANRecord，带全来源归并后的文件位置和序号。
 
 StopIteration为全部文件读完；读取、预算错误由本对象登记清理后抛出。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:222`](../../../src/chronaxis/execution/serial_time_order.py#L222)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:304`](../../../src/chronaxis/execution/serial_time_order.py#L304)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SerialTimeOrderDecodeRead-close"></a>
 ### `SerialTimeOrderDecodeRead.close`
@@ -541,4 +622,4 @@ None。
 
 读取器关闭或预算退款的原错误。
 
-源码：[`src/chronaxis/execution/serial_time_order.py:255`](../../../src/chronaxis/execution/serial_time_order.py#L255)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/serial_time_order.py:337`](../../../src/chronaxis/execution/serial_time_order.py#L337)（行号对应 Chronaxis 0.6.0 源码）。

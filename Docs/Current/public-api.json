@@ -1,6 +1,6 @@
 {
   "device_label": "school",
-  "updated_at": "2026-12-17T11:26:04+08:00",
+  "updated_at": "2026-12-21T19:30:51+08:00",
   "objects": [
     {
       "name": "TimeConversion",
@@ -843,7 +843,7 @@
       "qualified": "RunMetadata",
       "group": "执行与结果",
       "kind": "class",
-      "signature": "(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = (), file_merge_notes: tuple[str, ...] = ()) -> None",
+      "signature": "(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = (), file_merge_notes: tuple[str, ...] = (), transition_times: tuple[tuple[str, int, bool, bool, int | None], ...] = (), time_condition_notes: tuple[str, ...] = (), frame_edits: tuple[dict, ...] = (), frame_protection: tuple[dict, ...] = (), event_report: object = None) -> None",
       "parameters": [
         {
           "name": "run_id",
@@ -1075,6 +1075,41 @@
           "type": "tuple[str, ...]",
           "required": false,
           "default": "()"
+        },
+        {
+          "name": "transition_times",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[tuple[str, int, bool, bool, int | None], ...]",
+          "required": false,
+          "default": "()"
+        },
+        {
+          "name": "time_condition_notes",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[str, ...]",
+          "required": false,
+          "default": "()"
+        },
+        {
+          "name": "frame_edits",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[dict, ...]",
+          "required": false,
+          "default": "()"
+        },
+        {
+          "name": "frame_protection",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[dict, ...]",
+          "required": false,
+          "default": "()"
+        },
+        {
+          "name": "event_report",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "object",
+          "required": false,
+          "default": "None"
         }
       ],
       "target": "public-api/RunMetadata.md#api-RunMetadata"
@@ -1530,7 +1565,7 @@
       "qualified": "convert_can_files",
       "group": "执行与结果",
       "kind": "function",
-      "signature": "(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, name: 'str | None' = None, format: 'str | None' = None, merge: bool = False, file_merge: 'str | None' = None, ranges: 'list[str | dict] | None' = None, ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None, channels: 'list[int | str] | None' = None, channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None, process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None) -> chronaxis.can_convert.ConvertResult",
+      "signature": "(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, name: 'str | None' = None, format: 'str | None' = None, merge: bool = False, file_merge: 'str | None' = None, ranges: 'list[str | dict] | None' = None, ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None, channels: 'list[int | str] | None' = None, channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None, piece_duration: 'str | None' = None, piece_frames: 'int | str | None' = None, dbc_by_channel: 'dict | None' = None, edits: 'list[dict] | None' = None, fix_counter_checksum: 'bool | None' = None, protection: 'list[dict] | None' = None, process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None) -> chronaxis.can_convert.ConvertResult",
       "parameters": [
         {
           "name": "inputs",
@@ -1617,6 +1652,48 @@
           "default": "None"
         },
         {
+          "name": "piece_duration",
+          "kind": "KEYWORD_ONLY",
+          "type": "'str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "piece_frames",
+          "kind": "KEYWORD_ONLY",
+          "type": "'int | str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "dbc_by_channel",
+          "kind": "KEYWORD_ONLY",
+          "type": "'dict | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "edits",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[dict] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "fix_counter_checksum",
+          "kind": "KEYWORD_ONLY",
+          "type": "'bool | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "protection",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[dict] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
           "name": "process_count",
           "kind": "KEYWORD_ONLY",
           "type": "'int | None'",
@@ -1680,6 +1757,179 @@
         }
       ],
       "target": "public-api/ConvertResult.md#api-ConvertResult"
+    },
+    {
+      "name": "decode_can_files",
+      "import_module": "chronaxis",
+      "import_name": "decode_can_files",
+      "module": "chronaxis.can_decode",
+      "qualified": "decode_can_files",
+      "group": "执行与结果",
+      "kind": "function",
+      "signature": "(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, dbc_by_channel: 'dict | None' = None, name: 'str | None' = None, messages: 'list[str | int] | None' = None, signals: 'list[dict] | None' = None, values: 'str | None' = None, datetime: 'bool | None' = None, ranges: 'list[str | dict] | None' = None, ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None, channels: 'list[int | str] | None' = None, file_merge: 'str | None' = None, channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None, process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None) -> chronaxis.can_decode.DecodeResult",
+      "parameters": [
+        {
+          "name": "inputs",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "'str | Path | list[str | Path]'",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "output",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "'str | Path'",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "dbc_by_channel",
+          "kind": "KEYWORD_ONLY",
+          "type": "'dict | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "name",
+          "kind": "KEYWORD_ONLY",
+          "type": "'str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "messages",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[str | int] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "signals",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[dict] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "values",
+          "kind": "KEYWORD_ONLY",
+          "type": "'str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "datetime",
+          "kind": "KEYWORD_ONLY",
+          "type": "'bool | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "ranges",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[str | dict] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "ids",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[str | int] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "exclude_ids",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[str | int] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "channels",
+          "kind": "KEYWORD_ONLY",
+          "type": "'list[int | str] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "file_merge",
+          "kind": "KEYWORD_ONLY",
+          "type": "'str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "channel_map",
+          "kind": "KEYWORD_ONLY",
+          "type": "'dict | list[str] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "time_shift",
+          "kind": "KEYWORD_ONLY",
+          "type": "'dict | list[str] | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "process_count",
+          "kind": "KEYWORD_ONLY",
+          "type": "'int | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "check_cancel",
+          "kind": "KEYWORD_ONLY",
+          "type": "'Callable[[], None] | None'",
+          "required": false,
+          "default": "None"
+        }
+      ],
+      "target": "public-api/decode_can_files.md#api-decode_can_files"
+    },
+    {
+      "name": "DecodeResult",
+      "import_module": "chronaxis",
+      "import_name": "DecodeResult",
+      "module": "chronaxis.can_decode",
+      "qualified": "DecodeResult",
+      "group": "执行与结果",
+      "kind": "class",
+      "signature": "(tables: tuple, signals: pathlib.Path, record: pathlib.Path, details: dict) -> None",
+      "parameters": [
+        {
+          "name": "tables",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "signals",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "pathlib.Path",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "record",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "pathlib.Path",
+          "required": true,
+          "default": null
+        },
+        {
+          "name": "details",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "dict",
+          "required": true,
+          "default": null
+        }
+      ],
+      "target": "public-api/DecodeResult.md#api-DecodeResult"
     },
     {
       "name": "fast.run",
@@ -2019,5 +2269,5 @@
     "unchanged": true,
     "note": "另3个继承内建异常类没有inspect.signature，沿用异常类入口，不捏造签名。"
   },
-  "baseline": "f19c888ccff57e0995d1aa0f27a124ccba037e25"
+  "baseline": "201981206940c971b59966f3ba5b5d11da32d6d8"
 }

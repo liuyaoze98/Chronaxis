@@ -156,6 +156,31 @@ class _MessageStats:
         self.count += 1
         self.dlcs.add(dlc)
 
+    def add_many(self, times: 'np.ndarray', dlcs: 'np.ndarray') -> None:
+        """计入同一报文按文件顺序排好的一批帧，结果与逐帧调用add相同。
+
+        参数: times为各帧的分析时刻（int64纳秒数组，至少一项）；dlcs为各帧的DLC（等长整数数组）。
+        返回: None。异常: 无。
+        """
+        import numpy as np
+        first, last = int(times[0]), int(times[-1])
+        low = high = None
+        if self.last is not None:
+            low = high = first - self.last
+        if len(times) > 1:
+            gaps = np.diff(times)
+            inner_low, inner_high = int(gaps.min()), int(gaps.max())
+            low = inner_low if low is None else min(low, inner_low)
+            high = inner_high if high is None else max(high, inner_high)
+        if low is not None:
+            self.min_gap = low if self.min_gap is None else min(self.min_gap, low)
+            self.max_gap = high if self.max_gap is None else max(self.max_gap, high)
+        if self.first is None:
+            self.first = first
+        self.last = last
+        self.count += len(times)
+        self.dlcs.update(np.unique(dlcs).tolist())
+
     def decoded(self, values: dict) -> None:
         """计入一帧解码后的信号值。参数: values为信号名到数值的dict。返回: None。异常: 无。"""
         for name, value in values.items():
@@ -165,6 +190,153 @@ class _MessageStats:
             if isinstance(value, (int, float)) and not isinstance(value, bool):
                 entry[1] = value if entry[1] is None else min(entry[1], value)
                 entry[2] = value if entry[2] is None else max(entry[2], value)
+
+
+class _Scan:
+    """一个ASC/BLF文件的概览累计量：逐帧计入（record）或按块计入（blocks），两种方式得到的各项相同。
+
+    状态: stats为(通道, ID, 扩展帧, FD)到_MessageStats；records、errors、remotes、fds、extended_count为各类帧的计数；
+        channels为通道到帧数；first/last为第一条与最后一条记录的分析时刻；recorded_first/recorded_last为它们的记录时间；
+        clock_anchor为第一条记录的日期参照。不保存逐帧数据。
+    """
+
+    def __init__(self, indexes: dict) -> None:
+        """建立空累计量。参数: indexes为{通道或None: {(ID, 扩展帧): DBC报文}}。返回: None。异常: 无。"""
+        self.indexes = indexes
+        self.stats, self.channels = {}, {}
+        self.records = self.errors = self.remotes = self.fds = self.extended_count = 0
+        self.first = self.last = self.recorded_first = self.recorded_last = self.clock_anchor = None
+
+    def record(self, record: object) -> None:
+        """计入一条记录。参数: record为读取器交出的RawCANRecord。返回: None。异常: 无（解码失败只计数）。"""
+        frame = record.frame
+        self.records += 1
+        self.first = record.time_ns if self.first is None else self.first
+        self.last = record.time_ns
+        # 记录时间：有日期时为日期参照加报文自带时间，没有日期时为报文自带的秒数；首条报文时取日期参照。
+        if self.recorded_first is None:
+            self.recorded_first, self.clock_anchor = record.source_time_ns, record.clock_anchor_ns
+        self.recorded_last = record.source_time_ns
+        # 通道对外从1开始，与配置中的dbc_by_channel一致；错误帧也有通道，计入各通道帧数。
+        channel = frame.channel + 1 if isinstance(frame.channel, int) else frame.channel
+        self.channels[channel] = self.channels.get(channel, 0) + 1
+        # 错误帧与远程帧没有可解码载荷，只计数。
+        if frame.is_error_frame:
+            self.errors += 1
+            return
+        # 扩展帧是ID的写法，与帧型独立：远程帧、数据帧与CAN FD帧都可能是扩展帧。
+        self.extended_count += bool(frame.is_extended_id)
+        if frame.is_remote_frame:
+            self.remotes += 1
+            return
+        self.fds += bool(frame.is_fd)
+        key = (channel, frame.arbitration_id, frame.is_extended_id, frame.is_fd)
+        item = self.stats.setdefault(key, _MessageStats())
+        item.add(record.time_ns, frame.dlc)
+        index = self.indexes.get(channel, self.indexes.get(None))
+        message = None if index is None else index.get((frame.arbitration_id, frame.is_extended_id))
+        if message is not None:
+            try:
+                item.decoded(message.decode(frame.data, decode_choices=False, scaling=True))
+            except Exception:  # noqa: BLE001 - 载荷与DBC长度/复用不符时计数，不中断概览
+                item.decode_errors += 1
+
+    def columns(self, columns: dict) -> None:
+        """计入ASC读取器整段解析出的一批经典数据帧（PERF-ROUND3-01/G5）。
+
+        参数: columns为ASCRead的plain_sink给出的dict（各帧的分析时刻、记录时间、通道、ID、是否扩展帧、DLC、数据字节原文与日期参照）。
+        返回: None。异常: 无（解码失败只计数）。
+        这些行都是经典数据帧，没有远程帧、错误帧与CAN FD帧；其余的行由读取器照常作为记录交出，走record。
+        """
+        import numpy as np
+        times, source, payloads = columns['time_ns'], columns['source_ns'], columns['payloads']
+        if not self.records:
+            self.first, self.recorded_first, self.clock_anchor = int(times[0]), int(source[0]), columns['anchor']
+        self.last, self.recorded_last = int(times[-1]), int(source[-1])
+        self.records += len(times)
+        self._frames(times, columns['channel'] + 1, columns['arbitration_id'], columns['extended'], columns['dlc'], np.arange(len(times)),
+                     lambda chosen, sizes: (bytes.fromhex(payloads[index].decode('ascii')) for index in chosen.tolist()))
+
+    def _frames(self, times: 'np.ndarray', channel: 'np.ndarray', identifier: 'np.ndarray', extended: 'np.ndarray', dlc: 'np.ndarray',
+                keep: 'np.ndarray', data: object) -> None:
+        """按报文分组计入一批经典帧，结果与逐帧调用record相同。
+
+        参数:
+            times: 各帧的分析时刻，int64纳秒，按文件先后。
+            channel: 各帧的通道（对外从1开始）。
+            identifier: 各帧的报文ID（不含扩展位）。
+            extended: 各帧是否扩展帧（bool数组）。
+            dlc: 各帧的DLC。
+            keep: 要计入各报文统计的帧下标（数据帧；远程帧不在内），升序。
+            data: callable(下标数组, 这些帧的DLC数组)，按顺序给出这些帧的数据字节（bytes），只在有DBC时调用。
+        返回: None。异常: 无（解码失败只计数）。
+        通道帧数与扩展帧数按全部帧计（远程帧也有通道、也可能是扩展帧）；各报文的帧数、首末时刻、相邻间隔、DLC只计数据帧。
+        分组键是通道、是否扩展帧、报文ID拼成的整数；稳定排序保持组内的文件先后。
+        """
+        import numpy as np
+        for value, count in zip(*(item.tolist() for item in np.unique(channel, return_counts=True))):
+            self.channels[value] = self.channels.get(value, 0) + count
+        self.extended_count += int(extended.sum())
+        if not keep.size:
+            return
+        codes = (channel[keep] << 30) | (extended[keep].astype(np.int64) << 29) | identifier[keep]
+        order = np.argsort(codes, kind='stable')
+        keep, codes = keep[order], codes[order]
+        starts = np.flatnonzero(np.concatenate(([True], codes[1:] != codes[:-1])))
+        stops = np.concatenate((starts[1:], [len(codes)]))
+        group_times, group_dlc = times[keep], dlc[keep]
+        for start, stop, code in zip(starts.tolist(), stops.tolist(), codes[starts].tolist()):
+            key = (code >> 30, code & 0x1FFFFFFF, bool(code >> 29 & 1), False)
+            item = self.stats.get(key)
+            if item is None:
+                item = self.stats[key] = _MessageStats()
+            item.add_many(group_times[start:stop], group_dlc[start:stop])
+            index = self.indexes.get(key[0], self.indexes.get(None))
+            message = None if index is None else index.get((key[1], key[2]))
+            if message is not None:
+                for payload in data(keep[start:stop], group_dlc[start:stop]):
+                    try:
+                        item.decoded(message.decode(payload, decode_choices=False, scaling=True))
+                    except Exception:  # noqa: BLE001 - 载荷与DBC长度/复用不符时计数，不中断概览
+                        item.decode_errors += 1
+
+    def blocks(self, reader: object) -> bool:
+        """按块统计一个BLF文件的全部帧（PERF-ROUND3-01/G5），不为每一帧建记录对象。
+
+        参数: reader为刚打开、还没读过帧的BLFRead。
+        返回: True表示整个文件已按块统计完；None表示读取器不支持按块读（文件还没读过，调用方直接逐帧统计）；
+            False表示中途遇到不是经典CAN帧的内容——文件已经读过一段，调用方要丢掉本对象、重新打开文件逐帧统计。
+        异常: 与逐帧读取同一文件时相同的读取错误。
+        各帧的分析时刻、记录时间与逐帧读取用同一个算式：读取库的秒按最近偶数舍入成纳秒，再加分析平移或记录时间差。
+        每块按(通道, ID, 扩展帧)分组，组内保持文件里的先后，所以各报文的帧数、首末时刻、相邻间隔和DLC与逐帧统计相同。
+        """
+        import numpy as np
+        from .sources.blf_blocks import seconds_to_ns
+        from .timebase.conversion import checked_add_ns
+        found = reader.frame_blocks(block_bytes=4 << 20)
+        if found is None:
+            return None
+        shift, delta, anchor = reader.time_shift_ns, reader.export_delta, reader.anchor_ns
+        for block in found:
+            if block.classic is None or not bool(np.isfinite(block.seconds).all()):
+                return False
+            flags, dlc, raw_id = block.classic
+            raw_ns = seconds_to_ns(block.seconds)
+            # 首末两个值加平移不越界，中间的就都不越界（逐帧读取对每一帧做同样的检查）。
+            for value in (int(raw_ns.min()), int(raw_ns.max())):
+                checked_add_ns(value, shift)
+                checked_add_ns(value, delta)
+            times = raw_ns + shift
+            if not self.records:
+                self.first, self.recorded_first, self.clock_anchor = int(times[0]), int(raw_ns[0]) + delta, anchor
+            self.last, self.recorded_last = int(times[-1]), int(raw_ns[-1]) + delta
+            self.records += block.count
+            remote = (flags & 0x80) != 0
+            self.remotes += int(remote.sum())
+            # 经典帧最多8个数据字节；DLC写成9到15时读取库同样只给8个字节，DLC本身照原样计入。
+            self._frames(times, block.channel + 1, block.arbitration_id, (raw_id & 0x80000000) != 0, dlc, np.flatnonzero(~remote),
+                         lambda chosen, sizes: (row[:size].tobytes() for row, size in zip(block.payloads(chosen), np.minimum(sizes, 8).tolist())))
+        return True
 
 
 def _decoder_index(database: 'cantools.database.can.Database') -> dict:
@@ -192,54 +364,36 @@ def _scan_can(path: Path, dbc: dict[int | None, Path] | None) -> tuple:
     from .results.budget import ResourceBudget
     # 读取器与正式分析相同，默认relative时间参照；另取记录时间（文件里写的时间），供记录起止与分卷比较。
     # 不修改输入、不做排序或去重。
-    if path.suffix.lower() == '.asc':
+    blf = path.suffix.lower() != '.asc'
+    databases = {key: load_dbc(value) for key, value in (dbc or {}).items()}
+    indexes = {key: _decoder_index(database) for key, database in databases.items()}
+    scan = _Scan(indexes)
+    if not blf:
         from .sources.asc import ASCRead, ASCSpec
-        reader = ASCRead(ASCSpec(path), ResourceBudget(), retain_original=False, retain_source_time=True)
+        # 连续的经典数据帧行由读取器整段解析成列交给scan.columns，其余的行照常作为记录交出（PERF-ROUND3-01/G5）。
+        reader = ASCRead(ASCSpec(path), ResourceBudget(), retain_original=False, retain_source_time=True, plain_sink=scan.columns)
     else:
         from .sources.blf import BLFRead, BLFSpec
         reader = BLFRead(BLFSpec(path), ResourceBudget(), retain_source_time=True)
-    databases = {key: load_dbc(value) for key, value in (dbc or {}).items()}
-    indexes = {key: _decoder_index(database) for key, database in databases.items()}
-    stats, records, errors, remotes, fds, extended_count, channels = {}, 0, 0, 0, 0, 0, {}
-    first = last = recorded_first = recorded_last = clock_anchor = None
     # 两种读取器都有close；BLF读取器没有上下文协议，统一用finally在完成、失败或取消时关闭。
     try:
-        for record in reader:
-            frame = record.frame
-            records += 1
-            first = record.time_ns if first is None else first
-            last = record.time_ns
-            # 记录时间：有日期时为日期参照加报文自带时间，没有日期时为报文自带的秒数；首条报文时取日期参照。
-            if recorded_first is None:
-                recorded_first, clock_anchor = record.source_time_ns, record.clock_anchor_ns
-            recorded_last = record.source_time_ns
-            # 通道对外从1开始，与配置中的dbc_by_channel一致；错误帧也有通道，计入各通道帧数。
-            channel = frame.channel + 1 if isinstance(frame.channel, int) else frame.channel
-            channels[channel] = channels.get(channel, 0) + 1
-            # 错误帧与远程帧没有可解码载荷，只计数。
-            if frame.is_error_frame:
-                errors += 1
-                continue
-            # 扩展帧是ID的写法，与帧型独立：远程帧、数据帧与CAN FD帧都可能是扩展帧。
-            extended_count += bool(frame.is_extended_id)
-            if frame.is_remote_frame:
-                remotes += 1
-                continue
-            fds += bool(frame.is_fd)
-            key = (channel, frame.arbitration_id, frame.is_extended_id, frame.is_fd)
-            item = stats.setdefault(key, _MessageStats())
-            item.add(record.time_ns, frame.dlc)
-            index = indexes.get(channel, indexes.get(None))
-            message = None if index is None else index.get((frame.arbitration_id, frame.is_extended_id))
-            if message is not None:
-                try:
-                    item.decoded(message.decode(frame.data, decode_choices=False, scaling=True))
-                except Exception:  # noqa: BLE001 - 载荷与DBC长度/复用不符时计数，不中断概览
-                    item.decode_errors += 1
+        outcome = scan.blocks(reader) if blf else None
+        if outcome is not True:
+            if outcome is False:
+                # 按块统计中途遇到不能按列处理的内容（CAN FD、错误帧等）：文件已经读过一段，丢掉已有的统计，重新打开文件逐帧统计。
+                reader.close()
+                reader = BLFRead(BLFSpec(path), ResourceBudget(), retain_source_time=True)
+                scan = _Scan(indexes)
+            for record in reader:
+                scan.record(record)
         # 日期参照在读到首个计时记录后才确定；没有日期的文件为None。
         anchor = reader.anchor_ns
     finally:
         reader.close()
+    stats, records, errors, remotes, fds, extended_count, channels = (
+        scan.stats, scan.records, scan.errors, scan.remotes, scan.fds, scan.extended_count, scan.channels)
+    first, last, recorded_first, recorded_last, clock_anchor = (
+        scan.first, scan.last, scan.recorded_first, scan.recorded_last, scan.clock_anchor)
     messages = []
     # 按通道、报文ID数值、帧类型排序；非整数通道（极少见）排在整数通道之后，按文本比较。
     order = lambda pair: ((0, pair[0][0], '') if isinstance(pair[0][0], int) else (1, 0, str(pair[0][0])),) + pair[0][1:]
@@ -285,6 +439,56 @@ def _scan_can(path: Path, dbc: dict[int | None, Path] | None) -> tuple:
     return result, (recorded_first, recorded_last)
 
 
+def _csv_cell(column: dict, value: str) -> None:
+    """把一个单元格计入它所在列的统计。参数: column为这一列的累计dict；value为单元格原文。返回: None。异常: 无。"""
+    text = value.strip()
+    if not text:
+        return
+    column['non_empty'] += 1
+    if column['first'] is None:
+        column['first'] = text
+    if not column['numeric']:
+        return
+    try:
+        number = float(text)
+    except ValueError:
+        column['numeric'] = False
+        return
+    if number != number or number in (float('inf'), float('-inf')):
+        column['numeric'] = False
+        return
+    column['min'] = number if column['min'] is None else min(column['min'], number)
+    column['max'] = number if column['max'] is None else max(column['max'], number)
+
+
+def _csv_column(column: dict, texts: tuple) -> bool:
+    """把一批单元格整列计入统计；这一批不能整列处理时什么都不改并返回False，由调用方逐个单元格处理。
+
+    参数: column为这一列的累计dict；texts为这一批各行在这一列的原文（至少一项）。
+    返回: bool。
+    异常: 无。
+    能整列处理的情形: 这一列到目前为止是数值列，这一批每个单元格都能转成有限的数（没有空单元格、没有文字）。
+    结果与逐个处理相同：非空数加上行数；首个非空值取第一格去掉两端空白的原文；最小、最大值相等时保留先出现的那个
+    （正零与负零相等），与逐个比较相同。
+    """
+    import numpy as np
+    if not column['numeric']:
+        return False
+    try:
+        numbers = np.fromiter(map(float, texts), dtype=np.float64, count=len(texts))
+    except ValueError:
+        return False
+    if not bool(np.isfinite(numbers).all()):
+        return False
+    column['non_empty'] += len(texts)
+    if column['first'] is None:
+        column['first'] = texts[0].strip()
+    for name, extreme, pick in (('min', numbers.min(), min), ('max', numbers.max(), max)):
+        candidate = float(numbers[np.argmax(numbers == extreme)])
+        column[name] = candidate if column[name] is None else pick(column[name], candidate)
+    return True
+
+
 def overview_csv(path: Path, *, encoding: str = 'utf-8-sig', delimiter: str = ',') -> dict:
     """统计已解码信号CSV的表头、行数及各列非空数与数值范围。
 
@@ -299,27 +503,23 @@ def overview_csv(path: Path, *, encoding: str = 'utf-8-sig', delimiter: str = ',
         # 每列只保存计数与范围；数值列指全部非空值都能解析为有限数的列。
         columns = [dict(name=name, non_empty=0, numeric=True, min=None, max=None, first=None) for name in header]
         rows = 0
-        for row in reader:
-            rows += 1
-            for column, value in zip(columns, row):
-                text = value.strip()
-                if not text:
-                    continue
-                column['non_empty'] += 1
-                if column['first'] is None:
-                    column['first'] = text
-                if not column['numeric']:
-                    continue
-                try:
-                    number = float(text)
-                except ValueError:
-                    column['numeric'] = False
-                    continue
-                if number != number or number in (float('inf'), float('-inf')):
-                    column['numeric'] = False
-                    continue
-                column['min'] = number if column['min'] is None else min(column['min'], number)
-                column['max'] = number if column['max'] is None else max(column['max'], number)
+        width = len(columns)
+        from itertools import islice
+        while True:
+            # 每次取一批行；整批的列数都与表头相同时按列处理，否则这一批逐行处理（PERF-ROUND3-01/G5）。
+            chunk = list(islice(reader, 8192))
+            if not chunk:
+                break
+            rows += len(chunk)
+            if width and all(len(row) == width for row in chunk):
+                for column, texts in zip(columns, zip(*chunk)):
+                    if not _csv_column(column, texts):
+                        for value in texts:
+                            _csv_cell(column, value)
+            else:
+                for row in chunk:
+                    for column, value in zip(columns, row):
+                        _csv_cell(column, value)
     for column in columns:
         # 非数值或全空列不给范围，避免把部分解析结果当作该列取值范围。
         if not column['numeric'] or column['non_empty'] == 0:

@@ -8,6 +8,9 @@
 同一状态上身份与驱动相同的多个实例共用一次evaluate结果。
 这是新按需执行的内部接点，不生成CompiledExpression或伪造EOF/绑定证据，
 不改变公开表达式入口拒绝StaticExpression的契约。来源读取/同刻归组由调用方负责。
+规则条件里的时间比较（TIME-COND-01）：每个时间比较在某一时刻的真假由切点（execution.time_cuts）给出，
+以比较本身为键放进求值上下文，始终已知；切点与有效期到期一样作为“下一次可能变化的时刻”的候选，
+由逐个候选重算决定整体条件是否真的变化。条件里没有时间比较时，这些步骤一概不做。
 """
 
 from dataclasses import replace
@@ -29,16 +32,22 @@ from .static_metadata import static_metadata_bytes
 from .state import LatestSignalState
 from .where_state import before_context, group_updates, group_active
 
+# 连续检查的切点数上限：time_of_day每天两个切点，若时间比较被其他条件遮住（例如与已知为假的信号“且”），
+# 看完这么多切点仍不变就先在最后一个切点重查一次，不无限往后看。
+_CUT_SCAN = 16
+
 
 class DriverExpression:
     """借用最新状态，持有已核实的表达式树与依赖；不跨组缓存计算值。"""
 
-    def __init__(self, static, state, driver, *, backend='numpy', derived=(), observation_ends=None):
+    def __init__(self, static, state, driver, *, backend='numpy', derived=(), observation_ends=None, time_cuts: 'RuleTimeCuts | None' = None):
         """核对声明与实际状态映射，预付树和依赖引用费用。
 
         参数: static为StaticExpression；state为已校验来源的共享最新状态；
             driver为所选原信号别名；None用于实际间隔，每个完整必要更新组求值。
             backend选择数值核；derived为原派生声明。
+            time_cuts (RuleTimeCuts | None): 规则条件里时间比较的切点（TIME-COND-01）；条件里有时间比较时可以先省略，
+                在第一次求值之前用attach_time_cuts补上（信号表与内存来源要等读到第一条记录才能换算）。
         返回: 新owner。异常: 声明不一致、非数值/BOOL表达式、预算或取消错误；
             构造清理失败提供driver_expression_cleanup_owner重试句柄。
         """
@@ -60,12 +69,20 @@ class DriverExpression:
         self._last_value = None
         self._driver, self._backend = driver, backend
         self._observation_ends = observation_ends
+        # 条件里的时间比较（去重、按第一次出现的次序）与它们的切点；没有时间比较时为空元组与None，求值不走时间分支。
+        from ..core.time_conditions import time_comparisons
+        self._comparisons = tuple(dict.fromkeys(time_comparisons(static.root)))
+        self._time_cuts = None
         try:
             # 新校验树、派生展开、点求值索引仍预付；bindings借用state/原计划，
             # 不再为每个指标复制计入整份信号声明。32倍只覆盖本次真实构造的树和临时结构。
             _reserve_owned_ram(self, 65536 + 32 * static_metadata_bytes(
                 (static.root, static.text, static.normalized_ast, static.dependencies, derived)), '_fixed_cost')
-            checked = validate_expression(static.text, static.bindings, derived=derived, unit=static.root.unit)
+            # 含时间比较的只能是规则条件，按规则条件重新编译核对。
+            checked = validate_expression(static.text, static.bindings, derived=derived, unit=static.root.unit,
+                                          time_conditions=bool(self._comparisons))
+            if time_cuts is not None:
+                self.attach_time_cuts(time_cuts)
             if checked != static:
                 raise ValueError('The driver expression does not match the declaration')
             if static.bindings.session_id != state.session_id:
@@ -114,8 +131,94 @@ class DriverExpression:
         if self._closed or self._closing or self._failed or self._state.closed:
             raise ResultClosedError('The driver expression or the state it uses is closed or failed')
 
+    def attach_time_cuts(self, time_cuts: 'RuleTimeCuts') -> None:
+        """补上条件里时间比较的切点（TIME-COND-01），须在第一次求值之前。
+
+        参数: time_cuts (RuleTimeCuts): 至少含本表达式每个时间比较的切点（可以多含同一规则其他条件的比较）。
+        返回: None。异常: ValueError为本表达式没有时间比较、已经补过，或缺某个比较的切点。
+        """
+        if not self._comparisons or self._time_cuts is not None:
+            raise ValueError('the converted times are attached once, and only to a condition that compares time')
+        missing = [item.describe() for item in self._comparisons if item not in time_cuts.by_comparison]
+        if missing:
+            raise ValueError('the converted times are missing for: ' + '; '.join(missing))
+        from .time_cuts import RuleTimeCuts
+        # 只留本表达式用到的比较：候选切点不混进同一规则另一个条件的切点。
+        self._time_cuts = RuleTimeCuts({item: time_cuts.by_comparison[item] for item in self._comparisons})
+
+    def _add_times(self, context: dict, time_ns: int) -> dict:
+        """把每个时间比较在time_ns的真假放进求值上下文（键是比较本身），始终已知。
+
+        参数: context (dict): 信号名到ScalarValue的上下文，原地补充；time_ns (int): 分析时间纳秒。
+        返回: 同一context。异常: ValueError为条件里有时间比较却还没有补上切点。
+        """
+        if self._time_cuts is None:
+            raise ValueError('the times in this condition have not been converted to the analysis time yet')
+        for comparison, cuts in self._time_cuts.by_comparison.items():
+            context[comparison] = ScalarValue(cuts.value_at(time_ns), D.BOOL)
+        return context
+
+    def time_change_at(self, time_ns: int) -> bool:
+        """条件里是否有时间比较恰在time_ns变值（time_ns是它的切点）。
+
+        参数: time_ns (int): 分析时间纳秒。返回: bool；没有时间比较时为False。异常: 切点尚未补上时的ValueError。
+        用途: 切点是条件确实改变的明确证据，规则时间线把这一刻的条件点当作更新，边沿因此可以落在切点上（TIME-COND-01）。
+        """
+        if not self._comparisons:
+            return False
+        if self._time_cuts is None:
+            raise ValueError('the times in this condition have not been converted to the analysis time yet')
+        return any(cuts.value_at(time_ns) != cuts.value_at(time_ns - 1) for cuts in self._time_cuts.by_comparison.values())
+
+    def _before(self, names: tuple, time_ns: int, **options: object) -> dict:
+        """构造同刻排除最近组的上下文（where_state.before_context），有时间比较时补上时间的真假。
+
+        参数: names (tuple): 依赖信号名；time_ns (int): 分析时间纳秒；options (object): 交给before_context的视图选项
+            （ends、continuous、left_limit等关键字）。
+        返回: 上下文dict。异常: 同before_context与_add_times。
+        做法: 左侧保持（left_limit）看的是time_ns之前一刻，时间比较取time_ns − 1纳秒的值；其余视图取time_ns的值。
+        """
+        context = before_context(self._state, names, time_ns, **options)
+        if self._comparisons:
+            self._add_times(context, time_ns - 1 if options.get('left_limit') else time_ns)
+        return context
+
+    def _time_deadline(self, after_ns: int, output: 'ScalarValue', deadlines: list) -> 'int | None':
+        """含时间比较时，找出晚于after_ns、整体条件第一次可能改变的时刻。
+
+        参数: after_ns (int): 分析时间纳秒（候选须晚于它）；output (ScalarValue): 当前值；
+            deadlines (list): 有效期到期与来源末端的候选。
+        返回: 截止纳秒；看不到变化时为None。异常: 候选上的求值错误。
+        做法: 把有效期候选与切点按时间合在一起逐个重算，取第一个使有效性或取值改变的候选。时间比较可以让未知
+            变成已知（未知且假 = 假），所以当前值未知时也要看切点；切点按需一个个往后取，连看_CUT_SCAN个切点仍没变化时，
+            把最后一个看过的切点作为截止，到时再重查（多一个状态相同的条件点不改变检测结果）。
+        """
+        pending = sorted(set(value for value in deadlines if value > after_ns))
+        cut = self._time_cuts.next_cut(after_ns)
+        scanned = 0
+        while pending or cut is not None:
+            from_cut = cut is not None and (not pending or cut <= pending[0])
+            if from_cut:
+                candidate = cut
+                if pending and pending[0] == cut:
+                    pending.pop(0)
+                scanned += 1
+                cut = self._time_cuts.next_cut(candidate)
+            else:
+                candidate = pending.pop(0)
+            future_context, _ = self._context_at(candidate, continuous=True)
+            future = self._evaluate_values(future_context)
+            if future.valid != output.valid or future.valid and future.value != output.value:
+                return candidate
+            if from_cut and scanned >= _CUT_SCAN:
+                return candidate
+        return None
+
     def _context_at(self, time_ns, *, continuous=False):
-        """读取当前持有值在实际时刻的有效性。参数: time_ns整数ns。返回: context及未来到期点。异常: 模型/分配错误。"""
+        """读取当前持有值在实际时刻的有效性。参数: time_ns整数ns。返回: context及未来到期点。异常: 模型/分配错误。
+
+        条件里有时间比较时，上下文另含每个比较在time_ns的真假（TIME-COND-01）；未来到期点仍只有有效期与来源末端。
+        """
         context, deadlines = {}, []
         for name, definition in self._definitions:
             sample = self._state.get(name)
@@ -139,6 +242,8 @@ class DriverExpression:
                 if available and end is not None:
                     deadlines.append(end)
             context[name] = value
+        if self._comparisons:
+            self._add_times(context, time_ns)
         return context, deadlines
 
     def _evaluate_values(self, context, unobserved=None):
@@ -213,10 +318,10 @@ class DriverExpression:
                 invalid = {n: real and not self._state.get(n).value.valid for n, real in flags.items()}
                 if group_active(self._static.root, current, invalid, self._backend, point_program=self._point_program):
                     return True
-                prior = before_context(self._state, names, time_ns, ends=self._observation_ends)
+                prior = self._before(names, time_ns, ends=self._observation_ends)
                 old = self._evaluate_values(prior)
                 return old.valid or bool(point.quality & ~old.quality)
-            previous = before_context(self._state, names, time_ns, ends=self._observation_ends, left_limit=True)
+            previous = self._before(names, time_ns, ends=self._observation_ends, left_limit=True)
             return group_updates(self._static.root, current, previous, flags, self._backend,
                                  point_program=self._point_program)
         except BaseException as error:
@@ -235,6 +340,9 @@ class DriverExpression:
         """选取首次可见失效。参数: 当前纳秒、输出、TTL/来源候选末端。
         返回: 整数截止或 None。异常: 候选边界上的求值错误。
         """
+        if self._comparisons:
+            # 含时间比较（TIME-COND-01）：有效期候选与切点一起逐个重算；候选可以就在本时刻，所以从time − 1之后看起。
+            return self._time_deadline(time - 1, output, [value for value in deadlines if value >= time])
         if not self._has_where and not (output.dtype is D.BOOL and self._boolean_short_circuit):
             return min(deadlines, default=None)
         if output.valid:
@@ -266,7 +374,8 @@ class DriverExpression:
         if state._expression_memo_revision != revision:
             # 新组到来时丢弃上一组的全部条目，不跨组保留结果。
             state._expression_memo_revision, state._expression_memo = revision, {}
-        key = (self._static.identity, self._driver, self._backend, id(self._observation_ends))
+        # 同一条件写法、时间比较按不同来源换算时切点不同，切点对象也进键（没有时间比较时为None）。
+        key = (self._static.identity, self._driver, self._backend, id(self._observation_ends), id(self._time_cuts))
         entry = state._expression_memo.get(key)
         if entry is not None:
             result, self._invalidated_at, self._last_value = entry
@@ -323,12 +432,12 @@ class DriverExpression:
                 cutoffs = {ends[d.source] for _, d in self._definitions if d.source in ends and
                            previous_time is not None and previous_time <= ends[d.source] <= time}
                 for cutoff in sorted(cutoffs):
-                    point = before_context(self._state, self._static.dependencies, cutoff, ends=ends)
+                    point = self._before(self._static.dependencies, cutoff, ends=ends)
                     if not group_active(self._static.root, point,
                             {n: ends.get(d.source) == cutoff for n, d in self._definitions}, self._backend,
                             point_program=self._point_program):
                         continue
-                    prior = before_context(self._state, self._static.dependencies, cutoff, ends=ends, continuous=True)
+                    prior = self._before(self._static.dependencies, cutoff, ends=ends, continuous=True)
                     if not self._evaluate_values(prior).valid:
                         self._invalidated_at = cutoff
                         break
@@ -388,7 +497,10 @@ class DriverExpression:
             context,deadlines = self._context_at(time,continuous=continuous)
             output = self._evaluate_values(context, unobserved)
             deadline = None
-            if output.valid:
+            if self._comparisons:
+                # 含时间比较（TIME-COND-01）：切点也是候选，当前值未知时也要看（未知且假 = 假）。
+                deadline = self._time_deadline(time, output, deadlines)
+            elif output.valid:
                 for candidate in sorted(set(value for value in deadlines if value > time)):
                     if not self._boolean_short_circuit and not self._has_where:
                         deadline = candidate
@@ -440,7 +552,7 @@ class DriverExpression:
             return
         self._closing = True
         self._static = self._definitions = self._state = self._last_value = self._observation_ends = self._point_program = None
-        self._compiled = None
+        self._compiled = self._time_cuts = None
         _release_owned_ram(self, self._work_cost, '_work_cost')
         _release_owned_ram(self, self._fixed_cost, '_fixed_cost')
         self._closed = True

@@ -49,7 +49,7 @@ execute(args)
 |---|---|---|---|---|
 |`args`|argparse.Namespace|是|无|位置或关键字。命令行解析出的 fast 操作、配置路径、输出和总量选项。|
 
-源码：[`src/chronaxis/fast/cli.py:20`](../../../src/chronaxis/fast/cli.py#L20)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:20`](../../../src/chronaxis/fast/cli.py#L20)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_published"></a>
 ## `_published`
@@ -76,7 +76,7 @@ _published(manifest_path: str | Path) -> list[str]
 
 返回类型：list[str]。
 
-源码：[`src/chronaxis/fast/cli.py:69`](../../../src/chronaxis/fast/cli.py#L69)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:69`](../../../src/chronaxis/fast/cli.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_plain_row"></a>
 ## `_plain_row`
@@ -103,7 +103,7 @@ _plain_row(row: dict) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/fast/cli.py:86`](../../../src/chronaxis/fast/cli.py#L86)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:86`](../../../src/chronaxis/fast/cli.py#L86)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_job_summaries"></a>
 ## `_job_summaries`
@@ -132,7 +132,7 @@ _job_summaries(data: dict, rows: dict, limit: int=JOB_LIMIT) -> tuple[list[dict]
 
 返回类型：tuple[list[dict], bool]。
 
-源码：[`src/chronaxis/fast/cli.py:91`](../../../src/chronaxis/fast/cli.py#L91)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:91`](../../../src/chronaxis/fast/cli.py#L91)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_batch"></a>
 ## `_batch`
@@ -149,7 +149,7 @@ _batch(args)
 |---|---|---|---|---|
 |`args`|argparse.Namespace|是|无|位置或关键字。命令行解析出的 fast 操作、配置路径、输出和总量选项。|
 
-源码：[`src/chronaxis/fast/cli.py:108`](../../../src/chronaxis/fast/cli.py#L108)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:108`](../../../src/chronaxis/fast/cli.py#L108)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_print_batch"></a>
 ## `_print_batch`
@@ -177,4 +177,4 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/fast/cli.py:135`](../../../src/chronaxis/fast/cli.py#L135)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/fast/cli.py:135`](../../../src/chronaxis/fast/cli.py#L135)（行号对应 Chronaxis 0.6.0 源码）。

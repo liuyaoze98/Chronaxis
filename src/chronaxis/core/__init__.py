@@ -54,6 +54,7 @@ from .window_delta_reference import window_delta_reference
 # 迟滞/双向防抖共用有序状态协议，默认参考入口不加载NumPy。
 from .stability import StabilitySpec, StabilityDetector
 from .start_end import StartEndSpec, StartEndDetector
+from .transition import TransitionSpec, TransitionDetector
 
 # 明确当前模型范围，调用者通过chronaxis.core显式选用。
 __all__ = ["DatasetSpec", "Interval", "MemoryRow", "SessionSpec", "SignalSample", "SourceRef",
@@ -69,4 +70,5 @@ __all__ = ["DatasetSpec", "Interval", "MemoryRow", "SessionSpec", "SignalSample"
            "ExpressionParameter", "MessageDeclarations", "MessageSourceEvidence", "MessageBindings", "StaticExpression", "validate_expression",
            "SequenceRule", "SequenceTick", "SequenceResult", "SequenceDetector", "pair_sequence",
            "DeltaSpan", "WindowDeltaSpec", "WindowDeltaResult", "window_delta_reference",
-           "StabilitySpec", "StabilityDetector", "StartEndSpec", "StartEndDetector"]
+           "StabilitySpec", "StabilityDetector", "StartEndSpec", "StartEndDetector",
+           "TransitionSpec", "TransitionDetector"]

@@ -37,7 +37,7 @@
 
 ## 相关类型
 
-[ASCFileScanner](chronaxis.results.direct_asc.md#api-ASCFileScanner)、[ASCLayoutUnsupported](chronaxis.results.direct_asc.md#api-ASCLayoutUnsupported)、[ASCRecordScanner](chronaxis.results.direct_asc.md#api-ASCRecordScanner)、[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFContainerWriter](chronaxis.results.direct_blf.md#api-BLFContainerWriter)、[BLFFileScanner](chronaxis.results.direct_blf.md#api-BLFFileScanner)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[BudgetExceededError](chronaxis.results.errors.md#api-BudgetExceededError)、[CANCSVSpec](chronaxis.sources.raw_csv.md#api-CANCSVSpec)、[CANTextError](chronaxis.sources.raw_can.md#api-CANTextError)、[CSVFileScanner](chronaxis.results.direct_csv.md#api-CSVFileScanner)、[ChannelState](chronaxis.results.channel_map.md#api-ChannelState)、[DirectExportUnsupported](chronaxis.results.direct_frames.md#api-DirectExportUnsupported)、[DirectRebuild](chronaxis.results.direct_rebuild.md#api-DirectRebuild)、[DirectResampling](chronaxis.results.direct_rebuild.md#api-DirectResampling)、[ExportFiles](chronaxis.results.export_files.md#api-ExportFiles)、[FilterSeen](chronaxis.results.frame_filter.md#api-FilterSeen)、[FrameBatch](chronaxis.results.direct_frames.md#api-FrameBatch)、[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)、[FrameExportSpec](chronaxis.results.frame_exports.md#api-FrameExportSpec)、[Interval](chronaxis.core.models.md#api-Interval)、[MatchedFrames](chronaxis.results.direct_rebuild.md#api-MatchedFrames)、[RuleMatcher](chronaxis.results.direct_rebuild.md#api-RuleMatcher)、[SourceReadError](chronaxis.sources.protocol.md#api-SourceReadError)
+[ASCFileScanner](chronaxis.results.direct_asc.md#api-ASCFileScanner)、[ASCLayoutUnsupported](chronaxis.results.direct_asc.md#api-ASCLayoutUnsupported)、[ASCRecordScanner](chronaxis.results.direct_asc.md#api-ASCRecordScanner)、[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFContainerWriter](chronaxis.results.direct_blf.md#api-BLFContainerWriter)、[BLFFileScanner](chronaxis.results.direct_blf.md#api-BLFFileScanner)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[BudgetExceededError](chronaxis.results.errors.md#api-BudgetExceededError)、[CANCSVSpec](chronaxis.sources.raw_csv.md#api-CANCSVSpec)、[CANTextError](chronaxis.sources.raw_can.md#api-CANTextError)、[CSVFileScanner](chronaxis.results.direct_csv.md#api-CSVFileScanner)、[ChannelState](chronaxis.results.channel_map.md#api-ChannelState)、[DirectExportUnsupported](chronaxis.results.direct_frames.md#api-DirectExportUnsupported)、[DirectRebuild](chronaxis.results.direct_rebuild.md#api-DirectRebuild)、[DirectResampling](chronaxis.results.direct_rebuild.md#api-DirectResampling)、[ExportFiles](chronaxis.results.export_files.md#api-ExportFiles)、[FilterSeen](chronaxis.results.frame_filter.md#api-FilterSeen)、[FrameBatch](chronaxis.results.direct_frames.md#api-FrameBatch)、[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)、[FrameEditSet](chronaxis.results.frame_edit.md#api-FrameEditSet)、[FrameExportSpec](chronaxis.results.frame_exports.md#api-FrameExportSpec)、[Interval](chronaxis.core.models.md#api-Interval)、[MatchedFrames](chronaxis.results.direct_rebuild.md#api-MatchedFrames)、[PieceRule](chronaxis.results.frame_pieces.md#api-PieceRule)、[PieceStream](chronaxis.results.frame_pieces.md#api-PieceStream)、[RuleMatcher](chronaxis.results.direct_rebuild.md#api-RuleMatcher)、[SourceReadError](chronaxis.sources.protocol.md#api-SourceReadError)
 
 ## 对象导航
 
@@ -69,6 +69,9 @@
 |[`DirectFrameExport._seek_ranges`](#api-DirectFrameExport-_seek_ranges)|算出ASC文件要读的时间范围。|
 |[`DirectFrameExport._observed`](#api-DirectFrameExport-_observed)|把按范围读的ASC文件的首帧、末帧时间并进观测范围。|
 |[`DirectFrameExport.run`](#api-DirectFrameExport-run)|读全部文件并写出所有范围（原样导出读一趟，重采样读两趟）。|
+|[`DirectFrameExport.read_groups`](#api-DirectFrameExport-read_groups)|只读不写（CAN-TOOLS-02比对用）：读全部文件，按归并先后逐组交出帧，每批都带帧字段。|
+|[`DirectFrameExport._yield_groups`](#api-DirectFrameExport-_yield_groups)|read_groups的生成器部分。|
+|[`DirectFrameExport.file_clocks`](#api-DirectFrameExport-file_clocks)|各文件“记录时钟减分析时间”的固定差与有没有日期（read_groups之后可用，CAN-TOOLS-02比对用）。|
 |[`DirectFrameExport._start_processes`](#api-DirectFrameExport-_start_processes)|需要时起一个给ASC文本做整批切分的进程池。|
 |[`DirectFrameExport._open_sources`](#api-DirectFrameExport-_open_sources)|为一趟读取建立各文件的扫描器。|
 |[`DirectFrameExport._close_sources`](#api-DirectFrameExport-_close_sources)|结束当前这一趟的读取。|
@@ -78,9 +81,15 @@
 |[`DirectFrameExport._ordinals_of`](#api-DirectFrameExport-_ordinals_of)|把一个文件分批存下的文件内序号接成一列。|
 |[`DirectFrameExport._ordered`](#api-DirectFrameExport-_ordered)|按（时间、文件先后、文件内先后）归并各文件，逐组交出可以确定先后的帧。|
 |[`DirectFrameExport._sequential`](#api-DirectFrameExport-_sequential)|按文件先后逐个交出各批帧，核对后一个文件不早于前一个文件的结尾。|
+|[`DirectFrameExport._name_pieces`](#api-DirectFrameExport-_name_pieces)|切成几份时（CAN-TOOLS-02），导出收尾前把各份的暂存名改成正式名字并登记。|
 |[`DirectFrameExport._retired`](#api-DirectFrameExport-_retired)|一个源文件读完后，给各份导出里它对应的输出文件收尾，使同时开着的输出文件只与同时交叠的源文件数有关。|
 |[`DirectFrameExport._deliver`](#api-DirectFrameExport-_deliver)|把一组帧交给时间上够得着的各个范围，并给已经走过终点的范围收尾。|
 |[`DirectFrameExport._write`](#api-DirectFrameExport-_write)|把一组帧里属于某个范围的那一段写进它的文件；重采样时同时丢掉被点名的原帧、插入已经确定先后的生成帧。|
+|[`DirectFrameExport._build_rows`](#api-DirectFrameExport-_build_rows)|按段生成要写出的行或对象（切成几份时用；CSV要按文件编序号，这里不生成）。|
+|[`DirectFrameExport._edit_files`](#api-DirectFrameExport-_edit_files)|分开写出或切成几份时，每帧写进哪个输出文件（校正计数器要按输出文件接续，CAN-TOOLS-03/C3）。|
+|[`DirectFrameExport._piece_stream`](#api-DirectFrameExport-_piece_stream)|取得某一路的切分状态；第一次用到时建立。|
+|[`DirectFrameExport._write_pieces`](#api-DirectFrameExport-_write_pieces)|切成几份时（CAN-TOOLS-02），把一组里选中的各段帧按所属的份写进各自的文件。|
+|[`DirectFrameExport._piece_part`](#api-DirectFrameExport-_piece_part)|取得某一路第number份的输出文件；第一次用到时创建，并给这一路之前的份收尾。|
 |[`DirectFrameExport._write_split`](#api-DirectFrameExport-_write_split)|分开写出时，把一组里选中的各段帧写进各自源文件的输出文件（EXPORT-SPLIT-01）。|
 |[`DirectFrameExport._part`](#api-DirectFrameExport-_part)|取得一份导出里某个源文件的输出文件；第一次用到时创建文件并写文件头。|
 |[`DirectFrameExport._put`](#api-DirectFrameExport-_put)|把一段已生成的行或对象写进一个输出文件。|
@@ -120,7 +129,8 @@ from .direct_rebuild import DirectRebuild, DirectResampling, MatchedFrames, Rule
 from .errors import BudgetExceededError
 from .export_files import ExportFiles
 from .frame_exports import FrameExportSpec, _asc_head, split_output_names
-from .frame_names import fill_name, name_template
+from .frame_names import fill_name, name_template, partial_name, unique_names
+from .frame_pieces import PieceRule, PieceStream
 from .owned_directory import directory_identity, remove_owned_directory
 ```
 
@@ -146,7 +156,7 @@ DirectRange(lower_ns, upper_ns, destination, label, session, domain_start_ns, do
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('lower_ns', 'upper_ns', 'destination', 'label', 'session', 'domain_start_ns', 'domain_end_ns', 'domain_explicit', 'name')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_frame_export.py:76`](../../../src/chronaxis/results/direct_frame_export.py#L76)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:77`](../../../src/chronaxis/results/direct_frame_export.py#L77)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRange-__init__"></a>
 ### `DirectRange.__init__`
@@ -179,7 +189,7 @@ None。
 
 无；请用window()或whole_session()建立。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:88`](../../../src/chronaxis/results/direct_frame_export.py#L88)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:89`](../../../src/chronaxis/results/direct_frame_export.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRange-window"></a>
 ### `DirectRange.window`
@@ -209,7 +219,7 @@ DirectRange。
 
 TypeError为interval不是Interval。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:96`](../../../src/chronaxis/results/direct_frame_export.py#L96)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:97`](../../../src/chronaxis/results/direct_frame_export.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRange-whole_session"></a>
 ### `DirectRange.whole_session`
@@ -240,7 +250,7 @@ DirectRange。
 
 TypeError为参数类型不对。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:105`](../../../src/chronaxis/results/direct_frame_export.py#L105)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:106`](../../../src/chronaxis/results/direct_frame_export.py#L106)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectResult"></a>
 ## `DirectResult`
@@ -260,7 +270,7 @@ DirectResult(label, files, actual, frames, spans=())
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('label', 'files', 'actual', 'frames', 'spans')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_frame_export.py:115`](../../../src/chronaxis/results/direct_frame_export.py#L115)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:116`](../../../src/chronaxis/results/direct_frame_export.py#L116)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectResult-__init__"></a>
 ### `DirectResult.__init__`
@@ -289,7 +299,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:123`](../../../src/chronaxis/results/direct_frame_export.py#L123)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:124`](../../../src/chronaxis/results/direct_frame_export.py#L124)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Clock"></a>
 ## `_Clock`
@@ -308,7 +318,7 @@ _Clock(spec)
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('spec', 'mode', 'first_anchor', 'date_line_ns', '_offset', '_zone', '_origin')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_frame_export.py:128`](../../../src/chronaxis/results/direct_frame_export.py#L128)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:129`](../../../src/chronaxis/results/direct_frame_export.py#L129)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Clock-__init__"></a>
 ### `_Clock.__init__`
@@ -333,7 +343,7 @@ None。
 
 日期越界。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:136`](../../../src/chronaxis/results/direct_frame_export.py#L136)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:137`](../../../src/chronaxis/results/direct_frame_export.py#L137)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Clock-start"></a>
 ### `_Clock.start`
@@ -358,7 +368,7 @@ None。
 
 ValueError为带日期来源又填capture_date，或没有日期却要写BLF。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:142`](../../../src/chronaxis/results/direct_frame_export.py#L142)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:143`](../../../src/chronaxis/results/direct_frame_export.py#L143)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Clock-values"></a>
 ### `_Clock.values`
@@ -384,7 +394,7 @@ int64数组，不带时区的当地时间纳秒或经过纳秒。
 
 ValueError为非epoch模式下带日期与不带日期的文件混合；时间越界错误与原有导出相同。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:156`](../../../src/chronaxis/results/direct_frame_export.py#L156)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:157`](../../../src/chronaxis/results/direct_frame_export.py#L157)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Clock-date_line"></a>
 ### `_Clock.date_line`
@@ -410,7 +420,7 @@ None。
 
 时间越界。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:175`](../../../src/chronaxis/results/direct_frame_export.py#L175)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:176`](../../../src/chronaxis/results/direct_frame_export.py#L176)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Source"></a>
 ## `_Source`
@@ -436,7 +446,7 @@ _Source(index, spec, scanner, rows, ranges=None, frame_filter: 'FrameFilter | No
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('index', 'spec', 'scanner', 'rows', 'lower', 'generator', 'batch', 'keys', 'used', 'taken', 'ranges', 'frame_filter', 'seen', 'raw_first', 'raw_last', 'channel_state')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_frame_export.py:187`](../../../src/chronaxis/results/direct_frame_export.py#L187)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:188`](../../../src/chronaxis/results/direct_frame_export.py#L188)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Source-__init__"></a>
 ### `_Source.__init__`
@@ -468,7 +478,7 @@ None。
 
 无。raw_first、raw_last为筛选前读到的帧的最早、最晚分析时间（开了筛选时才记，没有帧时为None）：观测范围按全部帧算，与逐帧导出相同，筛选只决定写出哪些帧，不改变整会话导出的范围。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:203`](../../../src/chronaxis/results/direct_frame_export.py#L203)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:204`](../../../src/chronaxis/results/direct_frame_export.py#L204)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Source-load"></a>
 ### `_Source.load`
@@ -494,7 +504,7 @@ bool，False表示文件已读完。
 
 扫描器的异常；内存预算不够时改抛DirectExportUnsupported。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:218`](../../../src/chronaxis/results/direct_frame_export.py#L218)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:219`](../../../src/chronaxis/results/direct_frame_export.py#L219)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Source-close"></a>
 ### `_Source.close`
@@ -520,7 +530,7 @@ None。
 
 生成器收尾时的异常。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:250`](../../../src/chronaxis/results/direct_frame_export.py#L250)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:251`](../../../src/chronaxis/results/direct_frame_export.py#L251)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Target"></a>
 ## `_Target`
@@ -539,9 +549,9 @@ _Target(spec, position, item)
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('range', 'position', 'lower', 'upper', 'clock', 'owner', 'stream', 'writer', 'count', 'limited', 'first_output', 'last_output', 'start_ns', 'finished', 'identity', 'result', 'generated', 'made', 'seen', 'parts', 'file_name', 'names')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
+|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('range', 'position', 'lower', 'upper', 'clock', 'owner', 'stream', 'writer', 'count', 'limited', 'first_output', 'last_output', 'start_ns', 'finished', 'identity', 'result', 'generated', 'made', 'seen', 'parts', 'file_name', 'names', 'streams', 'protection')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_frame_export.py:258`](../../../src/chronaxis/results/direct_frame_export.py#L258)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:259`](../../../src/chronaxis/results/direct_frame_export.py#L259)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Target-__init__"></a>
 ### `_Target.__init__`
@@ -568,7 +578,7 @@ None。
 
 日期越界。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:270`](../../../src/chronaxis/results/direct_frame_export.py#L270)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:271`](../../../src/chronaxis/results/direct_frame_export.py#L271)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Part"></a>
 ## `_Part`
@@ -590,7 +600,7 @@ _Part(name: str) -> None
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('name', 'stream', 'writer', 'count', 'first_output', 'last_output', 'closed')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_frame_export.py:286`](../../../src/chronaxis/results/direct_frame_export.py#L286)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:292`](../../../src/chronaxis/results/direct_frame_export.py#L292)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_Part-__init__"></a>
 ### `_Part.__init__`
@@ -617,7 +627,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:297`](../../../src/chronaxis/results/direct_frame_export.py#L297)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:303`](../../../src/chronaxis/results/direct_frame_export.py#L303)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_target_order"></a>
 ## `_target_order`
@@ -642,7 +652,7 @@ _target_order(target)
 
 无。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:305`](../../../src/chronaxis/results/direct_frame_export.py#L305)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:311`](../../../src/chronaxis/results/direct_frame_export.py#L311)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport"></a>
 ## `DirectFrameExport`
@@ -653,11 +663,11 @@ _target_order(target)
 通常经export_frames_directly()使用。
 
 ```python
-DirectFrameExport(files, file_merge, spec, ranges, budget, *, source, device_label, check_cancel=None, workers=DIRECT_WORKERS, asc_block_bytes=ASC_BLOCK_BYTES, blf_chunk_bytes=BLF_CHUNK_BYTES, csv_block_bytes: int=CSV_BLOCK_BYTES, resampling: 'DirectResampling | None'=None, processes: int=1, asc_process_block_bytes: int=ASC_PROCESS_BLOCK_BYTES, integrity: bool=False, filter_seen: 'FilterSeen | None'=None, channels: 'Sequence[ChannelState | None] | None'=None)
+DirectFrameExport(files, file_merge, spec, ranges, budget, *, source, device_label, check_cancel=None, workers=DIRECT_WORKERS, asc_block_bytes=ASC_BLOCK_BYTES, blf_chunk_bytes=BLF_CHUNK_BYTES, csv_block_bytes: int=CSV_BLOCK_BYTES, resampling: 'DirectResampling | None'=None, processes: int=1, asc_process_block_bytes: int=ASC_PROCESS_BLOCK_BYTES, integrity: bool=False, filter_seen: 'FilterSeen | None'=None, channels: 'Sequence[ChannelState | None] | None'=None, pieces: 'PieceRule | None'=None, edits: 'FrameEditSet | None'=None)
 ```
 
 
-源码：[`src/chronaxis/results/direct_frame_export.py:311`](../../../src/chronaxis/results/direct_frame_export.py#L311)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:317`](../../../src/chronaxis/results/direct_frame_export.py#L317)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-__init__"></a>
 ### `DirectFrameExport.__init__`
@@ -665,7 +675,7 @@ DirectFrameExport(files, file_merge, spec, ranges, budget, *, source, device_lab
 核对参数；不打开任何文件。
 
 ```python
-DirectFrameExport.__init__(files, file_merge, spec, ranges, budget, *, source, device_label, check_cancel=None, workers=DIRECT_WORKERS, asc_block_bytes=ASC_BLOCK_BYTES, blf_chunk_bytes=BLF_CHUNK_BYTES, csv_block_bytes: int=CSV_BLOCK_BYTES, resampling: 'DirectResampling | None'=None, processes: int=1, asc_process_block_bytes: int=ASC_PROCESS_BLOCK_BYTES, integrity: bool=False, filter_seen: 'FilterSeen | None'=None, channels: 'Sequence[ChannelState | None] | None'=None)
+DirectFrameExport.__init__(files, file_merge, spec, ranges, budget, *, source, device_label, check_cancel=None, workers=DIRECT_WORKERS, asc_block_bytes=ASC_BLOCK_BYTES, blf_chunk_bytes=BLF_CHUNK_BYTES, csv_block_bytes: int=CSV_BLOCK_BYTES, resampling: 'DirectResampling | None'=None, processes: int=1, asc_process_block_bytes: int=ASC_PROCESS_BLOCK_BYTES, integrity: bool=False, filter_seen: 'FilterSeen | None'=None, channels: 'Sequence[ChannelState | None] | None'=None, pieces: 'PieceRule | None'=None, edits: 'FrameEditSet | None'=None)
 ```
 
 #### 参数
@@ -690,6 +700,8 @@ DirectFrameExport.__init__(files, file_merge, spec, ranges, budget, *, source, d
 |`integrity`|bool|否|False|仅关键字。integrity为True时（配置开了diagnostics.integrity）各份导出写完后回读帧文件算SHA-256，记入清单与导出索引|
 |`filter_seen`|[FilterSeen](chronaxis.results.frame_filter.md#api-FilterSeen) &#124; None|否|None|仅关键字。filter_seen为FilterSeen或None：spec写了筛选条件时，读到的帧的ID与通道（不论是否保留）记在这里，     调用方在筛选后一帧都没有时用它报错（CAN-TOOLS-01）|
 |`channels`|Sequence[[ChannelState](chronaxis.results.channel_map.md#api-ChannelState) &#124; None] &#124; None|否|None|仅关键字。None，或与files一一对应的ChannelState或None（CHANNEL-MERGE-01）：给了的文件读入时记下通道、按它的改号换通道；调用方在导出结束后从这些对象读出各文件的通道。|
+|`pieces`|[PieceRule](chronaxis.results.frame_pieces.md#api-PieceRule) &#124; None|否|None|仅关键字。channels为None，或与files一一对应的ChannelState或None（CHANNEL-MERGE-01）：给了的文件读入时记下通道、按它的改号换通道，     调用方在导出结束后从这些对象读出各文件的通道。     pieces为None，或切成几份的规则PieceRule（CAN-TOOLS-02）：每一路输出按时长或帧数切成几个文件，名字里的{piece}换成份的序号|
+|`edits`|[FrameEditSet](chronaxis.results.frame_edit.md#api-FrameEditSet) &#124; None|否|None|仅关键字。按源文件分开写出（spec.split）时每个源文件各自切，否则全部源文件合成一路再切。不能与重采样同用。     edits为None，或按信号改写报文的FrameEditSet（CAN-TOOLS-03/C1）：每一批要写出的帧先套用改写，再照原样写出——同格式时     原行、原对象只换了数据字节，跨格式与CSV由改后的帧字段生成；每条改写的计数累计在edits.stats里。不能与重采样同用。|
 
 #### 返回说明
 
@@ -699,7 +711,7 @@ None。
 
 TypeError、ValueError为参数不合要求。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:318`](../../../src/chronaxis/results/direct_frame_export.py#L318)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:324`](../../../src/chronaxis/results/direct_frame_export.py#L324)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-closed"></a>
 ### `DirectFrameExport.closed`
@@ -727,7 +739,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:399`](../../../src/chronaxis/results/direct_frame_export.py#L399)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:426`](../../../src/chronaxis/results/direct_frame_export.py#L426)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_seek_ranges"></a>
 ### `DirectFrameExport._seek_ranges`
@@ -753,7 +765,7 @@ DirectFrameExport._seek_ranges()
 
 无。各份导出的范围两端各放宽一点余量后，把相接或重叠的并成一段。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:403`](../../../src/chronaxis/results/direct_frame_export.py#L403)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:430`](../../../src/chronaxis/results/direct_frame_export.py#L430)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_observed"></a>
 ### `DirectFrameExport._observed`
@@ -781,7 +793,7 @@ DirectFrameExport._observed(first: 'int | None', last: 'int | None') -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:417`](../../../src/chronaxis/results/direct_frame_export.py#L417)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:444`](../../../src/chronaxis/results/direct_frame_export.py#L444)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-run"></a>
 ### `DirectFrameExport.run`
@@ -807,7 +819,87 @@ DirectResult列表，次序与构造时的ranges相同。
 
 DirectExportUnsupported为内容或预算不在直接导出范围内；ValueError为写出时间规则不满足（文字与原有导出相同），或重采样的两趟读取之间来源文件发生了变化；CANTextError为来源时间回退；I/O、磁盘配额与取消的异常原样传出。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:435`](../../../src/chronaxis/results/direct_frame_export.py#L435)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:462`](../../../src/chronaxis/results/direct_frame_export.py#L462)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-read_groups"></a>
+### `DirectFrameExport.read_groups`
+
+只读不写（CAN-TOOLS-02比对用）：读全部文件，按归并先后逐组交出帧，每批都带帧字段。
+
+```python
+DirectFrameExport.read_groups()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无（构造时ranges须为空、spec.format为'csv'，这样每个文件的扫描器都给出帧字段）。
+
+#### 返回说明
+
+生成器（调用时已打开各文件），每项为(片段列表, 组内先后或None, 之后的帧不早于的分析时间)；片段为(_Source, FrameBatch, 归并时间数组,片段第一帧在文件内的序号（从0起）)，与写出时的分组相同（file_merge、筛选、改通道与挪时间都照旧）。
+
+#### 异常说明
+
+TypeError为构造时给了导出范围；其余同run()。调用方用完（或出错）后须调用close()归还内存与线程。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:496`](../../../src/chronaxis/results/direct_frame_export.py#L496)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-_yield_groups"></a>
+### `DirectFrameExport._yield_groups`
+
+read_groups的生成器部分。
+
+```python
+DirectFrameExport._yield_groups()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+生成器（见read_groups）。
+
+#### 异常说明
+
+同run()。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:517`](../../../src/chronaxis/results/direct_frame_export.py#L517)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-file_clocks"></a>
+### `DirectFrameExport.file_clocks`
+
+各文件“记录时钟减分析时间”的固定差与有没有日期（read_groups之后可用，CAN-TOOLS-02比对用）。
+
+```python
+DirectFrameExport.file_clocks() -> list
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+与构造时的files一一对应的(差值纳秒, 有日期)列表；分析时间加差值就是文件里记录的时间（有日期时为不带时区的当地日期时间纳秒，没有日期时为经过的时间）。
+
+#### 异常说明
+
+无。比对按记录时间比：ASC按相对时间读时分析时间从0起，BLF按文件里的时间戳读，两者要换到同一种时间才能比。
+
+返回类型：list。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:526`](../../../src/chronaxis/results/direct_frame_export.py#L526)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_start_processes"></a>
 ### `DirectFrameExport._start_processes`
@@ -833,7 +925,7 @@ None，结果在_processes。
 
 无。条件: 允许的进程数大于1；有ASC文件且合计不小于PROCESS_MIN_BYTES；当前进程可以再起子进程。起不来（系统不允许、文件大小取不到）时不起，照常用线程。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:469`](../../../src/chronaxis/results/direct_frame_export.py#L469)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:535`](../../../src/chronaxis/results/direct_frame_export.py#L535)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_open_sources"></a>
 ### `DirectFrameExport._open_sources`
@@ -860,7 +952,7 @@ DirectExportUnsupported为文件不在直接导出范围内或内存预算不够
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:482`](../../../src/chronaxis/results/direct_frame_export.py#L482)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:548`](../../../src/chronaxis/results/direct_frame_export.py#L548)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_close_sources"></a>
 ### `DirectFrameExport._close_sources`
@@ -886,7 +978,7 @@ None。
 
 扫描器收尾时的异常。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:520`](../../../src/chronaxis/results/direct_frame_export.py#L520)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:587`](../../../src/chronaxis/results/direct_frame_export.py#L587)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_session_range"></a>
 ### `DirectFrameExport._session_range`
@@ -913,7 +1005,7 @@ DirectFrameExport._session_range(item: DirectRange) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:526`](../../../src/chronaxis/results/direct_frame_export.py#L526)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:593`](../../../src/chronaxis/results/direct_frame_export.py#L593)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_collect"></a>
 ### `DirectFrameExport._collect`
@@ -939,7 +1031,7 @@ None；结果记在各范围的generated、_dropped与_file_frames，并确定ob
 
 CANTextError为被点名报文帧长不符（带文件与行号）、ValueError为规则与帧型的歧义、范围内的帧不符合重建要求或重建计算报错——文字都与逐帧路径相同（FIX-EXPORT-03）；DirectExportUnsupported为解码报错、内存预算不够、有帧被没有确定DBC定义的规则点名；扫描器与取消的异常原样传出。归并的先后与第二趟相同：被点名的帧按“文件内第几帧”记下，第二趟据此把它们丢掉；按归并先后编的号给同一时刻的帧排先后，也决定读取时的核对先报哪一处（逐帧路径按同样的先后读到这些帧）。各份范围按调用方给出的先后计算，与逐帧路径逐份导出的先后相同。清单里的输入帧数是各份导出范围内的原帧数，在第二趟写出时数（_write），与读了多少范围以外的帧无关。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:539`](../../../src/chronaxis/results/direct_frame_export.py#L539)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:606`](../../../src/chronaxis/results/direct_frame_export.py#L606)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_keep"></a>
 ### `DirectFrameExport._keep`
@@ -968,7 +1060,7 @@ DirectExportUnsupported为内存预算不够。收集表要求按归并先后收
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:634`](../../../src/chronaxis/results/direct_frame_export.py#L634)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:701`](../../../src/chronaxis/results/direct_frame_export.py#L701)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_ordinals_of"></a>
 ### `DirectFrameExport._ordinals_of`
@@ -995,7 +1087,7 @@ DirectExportUnsupported为内存预算不够。接的时候各批与整列并存
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:666`](../../../src/chronaxis/results/direct_frame_export.py#L666)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:733`](../../../src/chronaxis/results/direct_frame_export.py#L733)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_ordered"></a>
 ### `DirectFrameExport._ordered`
@@ -1021,7 +1113,7 @@ DirectFrameExport._ordered()
 
 扫描器的异常。做法: 每个已开始读的文件拿着当前一批帧；尚未读到的帧不早于各文件当前批的最后一帧，也不早于还没开始读的文件的时间下界。取这些界限中最小的T：早于T的帧先后已定；恰等于T的帧，只有文件先后不晚于“界限等于T的最靠前的文件”的才已定。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:684`](../../../src/chronaxis/results/direct_frame_export.py#L684)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:751`](../../../src/chronaxis/results/direct_frame_export.py#L751)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_sequential"></a>
 ### `DirectFrameExport._sequential`
@@ -1047,7 +1139,34 @@ DirectFrameExport._sequential()
 
 CANTextError为交界处时间回退，说明文字与逐帧读取相同；扫描器的异常。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:734`](../../../src/chronaxis/results/direct_frame_export.py#L734)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:801`](../../../src/chronaxis/results/direct_frame_export.py#L801)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-_name_pieces"></a>
+### `DirectFrameExport._name_pieces`
+
+切成几份时（CAN-TOOLS-02），导出收尾前把各份的暂存名改成正式名字并登记。
+
+```python
+DirectFrameExport._name_pieces(target: _Target) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`target`|[_Target](chronaxis.results.direct_frame_export.md#api-_Target)|是|无|位置或关键字。target为范围的写出状态（各份都已收尾）。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+改名、登记与磁盘错误；名字超长或含不允许的字符。正式名字的{piece}为份的序号，同一路切出10份及以上时补零到同样位数（共12份写01至12），按文件名排序就是时间先后。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:834`](../../../src/chronaxis/results/direct_frame_export.py#L834)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_retired"></a>
 ### `DirectFrameExport._retired`
@@ -1074,7 +1193,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:767`](../../../src/chronaxis/results/direct_frame_export.py#L767)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:852`](../../../src/chronaxis/results/direct_frame_export.py#L852)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_deliver"></a>
 ### `DirectFrameExport._deliver`
@@ -1103,7 +1222,7 @@ None。
 
 写出与收尾的异常。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:780`](../../../src/chronaxis/results/direct_frame_export.py#L780)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:869`](../../../src/chronaxis/results/direct_frame_export.py#L869)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_write"></a>
 ### `DirectFrameExport._write`
@@ -1134,7 +1253,157 @@ ValueError为写出时间规则不满足；DirectExportUnsupported为有帧不�
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:811`](../../../src/chronaxis/results/direct_frame_export.py#L811)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:900`](../../../src/chronaxis/results/direct_frame_export.py#L900)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-_build_rows"></a>
+### `DirectFrameExport._build_rows`
+
+按段生成要写出的行或对象（切成几份时用；CSV要按文件编序号，这里不生成）。
+
+```python
+DirectFrameExport._build_rows(target: _Target, chosen: list, values: list, base: int) -> list
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`target`|[_Target](chronaxis.results.direct_frame_export.md#api-_Target)|是|无|位置或关键字。target为范围的写出状态|
+|`chosen`|list|是|无|位置或关键字。chosen为各段(所属文件, 一段帧, 是否只改时间)|
+|`values`|list|是|无|位置或关键字。values为各段的写出时刻|
+|`base`|int|是|无|位置或关键字。base为行时间或对象时间的起点（ASC为日期行，BLF为文件头开始时刻，CSV为0）。|
+
+#### 返回说明
+
+与chosen一一对应的(源文件先后, 字节数组或None, 每帧字节长度或None)列表；CSV时后两项为None。
+
+#### 异常说明
+
+生成行或对象的异常。生成方式与_write_split相同。
+
+返回类型：list。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:1078`](../../../src/chronaxis/results/direct_frame_export.py#L1078)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-_edit_files"></a>
+### `DirectFrameExport._edit_files`
+
+分开写出或切成几份时，每帧写进哪个输出文件（校正计数器要按输出文件接续，CAN-TOOLS-03/C3）。
+
+```python
+DirectFrameExport._edit_files(target: _Target, chosen: list, merged: 'np.ndarray | None', keys: list) -> tuple
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`target`|[_Target](chronaxis.results.direct_frame_export.md#api-_Target)|是|无|位置或关键字。范围的写出状态；chosen (list): 各段(所属文件, 一段帧, 是否只改时间)；|
+|`chosen`|list|是|无|位置或关键字。chosen (list): 各段(所属文件, 一段帧, 是否只改时间)|
+|`merged`|np.ndarray &#124; None|是|无|位置或关键字。各段首尾相接后的归并先后（None表示首尾相接就是先后）；keys (list): 各段的分析时间（按时长切时用）。|
+|`keys`|list|是|无|位置或关键字。keys (list): 各段的分析时间（按时长切时用）。|
+
+#### 返回说明
+
+(files, numbers)：files为首尾相接后每帧所属输出文件的编号（int64）；numbers在切成几份时为{这一路: 这一路的帧按写出先后的份序号}，交给_write_pieces沿用，不切时为None。
+
+#### 异常说明
+
+ValueError为按时长切时时间倒退（PieceStream.assign）。编号: 按源文件分开、不切时为源文件先后；切成几份时为“这一路×2^32＋份的序号”（这一路是源文件先后，合成一路时为0）。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:1110`](../../../src/chronaxis/results/direct_frame_export.py#L1110)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-_piece_stream"></a>
+### `DirectFrameExport._piece_stream`
+
+取得某一路的切分状态；第一次用到时建立。
+
+```python
+DirectFrameExport._piece_stream(target: _Target, lane: int) -> 'PieceStream'
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`target`|[_Target](chronaxis.results.direct_frame_export.md#api-_Target)|是|无|位置或关键字。范围的写出状态；lane (int): 这一路（源文件先后或0）。|
+|`lane`|int|是|无|位置或关键字。lane (int): 这一路（源文件先后或0）。|
+
+#### 返回说明
+
+PieceStream。
+
+#### 异常说明
+
+无。
+
+返回类型：[PieceStream](chronaxis.results.frame_pieces.md#api-PieceStream)。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:1138`](../../../src/chronaxis/results/direct_frame_export.py#L1138)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-_write_pieces"></a>
+### `DirectFrameExport._write_pieces`
+
+切成几份时（CAN-TOOLS-02），把一组里选中的各段帧按所属的份写进各自的文件。
+
+```python
+DirectFrameExport._write_pieces(target: _Target, chosen: list, values: list, merged: 'np.ndarray | None', base: int, keys: list, numbers: 'dict | None'=None) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`target`|[_Target](chronaxis.results.direct_frame_export.md#api-_Target)|是|无|位置或关键字。target为范围的写出状态|
+|`chosen`|list|是|无|位置或关键字。chosen为各段(所属文件, 一段帧, 是否只改时间)；values为各段的写出时刻（int64纳秒数组，与chosen一一对应）；keys为与chosen一一对应的各段分析时间（int64数组，按时长切时用）|
+|`values`|list|是|无|位置或关键字。values为各段的写出时刻（int64纳秒数组，与chosen一一对应）|
+|`merged`|np.ndarray &#124; None|是|无|位置或关键字。merged为“各段首尾相接”后的归并先后（None表示首尾相接就是先后）|
+|`base`|int|是|无|位置或关键字。base为行时间或对象时间的起点（ASC为日期行，BLF为文件头开始时刻，CSV为0）|
+|`keys`|list|是|无|位置或关键字。keys为与chosen一一对应的各段分析时间（int64数组，按时长切时用）|
+|`numbers`|dict &#124; None|否|None|位置或关键字。numbers (dict &#124; None)为校正计数器时_edit_files已算好的各路份序号（这里沿用，不再推进切分状态）|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+生成行或对象的异常；时间倒退；写文件与磁盘配额错误。做法: 各段生成的行或对象接成一串，按归并先后取出每一路（源文件或合成的一路）的帧；这一路的PieceStream给每帧算出份的序号，同一序号的帧照原先后写进同一个文件，新的一份开始时前一份收尾。行与对象的生成与不切时相同。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:1148`](../../../src/chronaxis/results/direct_frame_export.py#L1148)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-DirectFrameExport-_piece_part"></a>
+### `DirectFrameExport._piece_part`
+
+取得某一路第number份的输出文件；第一次用到时创建，并给这一路之前的份收尾。
+
+```python
+DirectFrameExport._piece_part(target: _Target, lane: int, number: int) -> _Part
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`target`|[_Target](chronaxis.results.direct_frame_export.md#api-_Target)|是|无|位置或关键字。target为范围的写出状态（暂存目录已建立）|
+|`lane`|int|是|无|位置或关键字。lane为这一路（源文件先后或0）|
+|`number`|int|是|无|位置或关键字。number为份的序号（从1起）。|
+
+#### 返回说明
+
+_Part。
+
+#### 异常说明
+
+RuntimeError为这一份已经收尾；建文件、写文件与磁盘配额错误。暂存时的文件名把{piece}填成9位序号，导出收尾时（_finish）再按这一路的份数改成补零到同样位数的正式名字。
+
+返回类型：[_Part](chronaxis.results.direct_frame_export.md#api-_Part)。
+
+源码：[`src/chronaxis/results/direct_frame_export.py:1199`](../../../src/chronaxis/results/direct_frame_export.py#L1199)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_write_split"></a>
 ### `DirectFrameExport._write_split`
@@ -1165,7 +1434,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:971`](../../../src/chronaxis/results/direct_frame_export.py#L971)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1219`](../../../src/chronaxis/results/direct_frame_export.py#L1219)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_part"></a>
 ### `DirectFrameExport._part`
@@ -1173,7 +1442,7 @@ None。
 取得一份导出里某个源文件的输出文件；第一次用到时创建文件并写文件头。
 
 ```python
-DirectFrameExport._part(target: _Target, index: int) -> _Part
+DirectFrameExport._part(target: _Target, index: 'int | tuple', name: 'str | None'=None) -> _Part
 ```
 
 #### 参数
@@ -1181,7 +1450,8 @@ DirectFrameExport._part(target: _Target, index: int) -> _Part
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`target`|[_Target](chronaxis.results.direct_frame_export.md#api-_Target)|是|无|位置或关键字。target为范围的写出状态（暂存目录已建立）|
-|`index`|int|是|无|位置或关键字。index为源文件先后。|
+|`index`|int &#124; tuple|是|无|位置或关键字。index为源文件先后，切成几份时为(这一路, 份的序号)|
+|`name`|str &#124; None|否|None|位置或关键字。name (str &#124; None)为新建时用的文件名，省略时用这个源文件的输出名（切成几份时由_piece_part给出暂存名）。|
 
 #### 返回说明
 
@@ -1193,7 +1463,7 @@ RuntimeError为这个文件的输出已经收尾（源文件读完后不应再�
 
 返回类型：[_Part](chronaxis.results.direct_frame_export.md#api-_Part)。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1040`](../../../src/chronaxis/results/direct_frame_export.py#L1040)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1268`](../../../src/chronaxis/results/direct_frame_export.py#L1268)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_put"></a>
 ### `DirectFrameExport._put`
@@ -1222,7 +1492,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1062`](../../../src/chronaxis/results/direct_frame_export.py#L1062)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1292`](../../../src/chronaxis/results/direct_frame_export.py#L1292)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_append_part"></a>
 ### `DirectFrameExport._append_part`
@@ -1250,7 +1520,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1070`](../../../src/chronaxis/results/direct_frame_export.py#L1070)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1300`](../../../src/chronaxis/results/direct_frame_export.py#L1300)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_close_part"></a>
 ### `DirectFrameExport._close_part`
@@ -1280,7 +1550,7 @@ BLF回填文件头：开始时刻为这份导出共同的开始时刻，结束�
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1077`](../../../src/chronaxis/results/direct_frame_export.py#L1077)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1307`](../../../src/chronaxis/results/direct_frame_export.py#L1307)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_build_csv"></a>
 ### `DirectFrameExport._build_csv`
@@ -1310,7 +1580,7 @@ build_csv_lines的异常。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1094`](../../../src/chronaxis/results/direct_frame_export.py#L1094)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1326`](../../../src/chronaxis/results/direct_frame_export.py#L1326)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_build_lines"></a>
 ### `DirectFrameExport._build_lines`
@@ -1336,7 +1606,7 @@ DirectFrameExport._build_lines(batch, stamp)
 
 build_asc_lines的异常。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1108`](../../../src/chronaxis/results/direct_frame_export.py#L1108)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1340`](../../../src/chronaxis/results/direct_frame_export.py#L1340)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_open"></a>
 ### `DirectFrameExport._open`
@@ -1361,7 +1631,7 @@ None。
 
 目录已存在、I/O或预算错误。分开写出时只建暂存目录：各源文件的输出文件在第一次写到它时才建立（_part），目录里最多放源文件数加一个清单。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1123`](../../../src/chronaxis/results/direct_frame_export.py#L1123)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1355`](../../../src/chronaxis/results/direct_frame_export.py#L1355)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_append"></a>
 ### `DirectFrameExport._append`
@@ -1387,7 +1657,7 @@ None。
 
 磁盘配额或写文件错误。先登记磁盘用量再写。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1133`](../../../src/chronaxis/results/direct_frame_export.py#L1133)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1366`](../../../src/chronaxis/results/direct_frame_export.py#L1366)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-_finish"></a>
 ### `DirectFrameExport._finish`
@@ -1412,7 +1682,7 @@ None，结果记在target.result。
 
 I/O、配额或清单错误。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1140`](../../../src/chronaxis/results/direct_frame_export.py#L1140)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1373`](../../../src/chronaxis/results/direct_frame_export.py#L1373)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-close"></a>
 ### `DirectFrameExport.close`
@@ -1438,7 +1708,7 @@ None。
 
 关闭时的原异常，可再次调用。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1217`](../../../src/chronaxis/results/direct_frame_export.py#L1217)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1459`](../../../src/chronaxis/results/direct_frame_export.py#L1459)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectFrameExport-abandon"></a>
 ### `DirectFrameExport.abandon`
@@ -1464,7 +1734,7 @@ None。
 
 关闭或删除时的原异常。只删本次新建并登记了身份的目录。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1260`](../../../src/chronaxis/results/direct_frame_export.py#L1260)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1502`](../../../src/chronaxis/results/direct_frame_export.py#L1502)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-export_frames_directly"></a>
 ## `export_frames_directly`
@@ -1488,7 +1758,7 @@ export_frames_directly(files, file_merge, spec, ranges, budget, *, source, devic
 |`device_label`|str|是|无|仅关键字。设备标签，记入清单。|
 |`check_cancel`|Callable[[], None] &#124; None|否|None|仅关键字。可选的无参取消回调；它抛出的异常原样传出，传出前本次写出的目录已删除。|
 |`resampling`|[DirectResampling](chronaxis.results.direct_rebuild.md#api-DirectResampling) &#124; None|否|None|仅关键字。resampling为报文重采样的声明（DirectResampling），None表示原样导出|
-|`tuning`|dict|否|{}|可变关键字。tuning为进程数上限processes、筛选时记下ID与通道的filter_seen、逐文件改通道号并记下通道的channels（CHANNEL-MERGE-01）         （见DirectFrameExport）以及线程数与块大小（测试用）。|
+|`tuning`|dict|否|{}|可变关键字。tuning为进程数上限processes、筛选时记下ID与通道的filter_seen、逐文件改通道号并记下通道的channels（CHANNEL-MERGE-01）、         按信号改写的edits（CAN-TOOLS-03/C1）         （见DirectFrameExport）以及线程数与块大小（测试用）。|
 
 ### 返回说明
 
@@ -1498,4 +1768,4 @@ export_frames_directly(files, file_merge, spec, ranges, budget, *, source, devic
 
 同DirectFrameExport.run()。任何异常传出前，本次写出的目录与文件都已删除；清理本身失败时附在原异常的说明里。
 
-源码：[`src/chronaxis/results/direct_frame_export.py:1270`](../../../src/chronaxis/results/direct_frame_export.py#L1270)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_frame_export.py:1512`](../../../src/chronaxis/results/direct_frame_export.py#L1512)（行号对应 Chronaxis 0.6.0 源码）。

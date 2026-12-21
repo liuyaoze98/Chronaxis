@@ -21,6 +21,7 @@ Chronaxis 希望把日志读取、条件筛选和指标计算整理成可复用�
 - 对选中的时间段计算积分、持续时间和统计值，或比较事件前后的数值变化。
 - 将连续记录的多个文件作为一段数据分析；对独立试验分别运行并汇总结果。
 - 输出可读结果表，并按需要导出事件附近的原始报文片段。
+- 不写分析配置，直接处理报文文件：转换格式、截取、筛选、合并、切小，两份文件逐帧比对，按 DBC 解码后导出为 CSV，或按信号改写报文。
 - 通过 YAML／JSON 配置运行，或使用 Python API 接入其他程序。
 
 | 输入 | 使用方式 |
@@ -31,13 +32,13 @@ Chronaxis 希望把日志读取、条件筛选和指标计算整理成可复用�
 
 ## 安装与运行环境
 
-本源码及配套资料对应 **0.5.0**。Python 支持 **3.12 至 3.15**（3.14、3.15 只在 Windows 上测试过）；Windows 可直接按下方步骤安装，Linux 的进程与文件系统条件见[安装说明](Docs/Current/installation.md)。0.x 阶段的接口和配置仍可能调整，版本命名见[版本规则](Docs/Release/versioning.md)，从旧版升级前请阅读[本版说明](Docs/Release/release-notes-0.5.0.md)。
+本源码及配套资料对应 **0.6.0**。Python 支持 **3.12 至 3.15**（3.14、3.15 只在 Windows 上测试过）；Windows 可直接按下方步骤安装，Linux 的进程与文件系统条件见[安装说明](Docs/Current/installation.md)。0.x 阶段的接口和配置仍可能调整，版本命名见[版本规则](Docs/Release/versioning.md)，从旧版升级前请阅读[本版说明](Docs/Release/release-notes-0.6.0.md)。
 
 创建独立环境，从 PyPI 安装本版：
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.5.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.6.0"
 .\.venv\Scripts\python.exe -m chronaxis --help
 ```
 
@@ -46,7 +47,7 @@ py -3.12 -m venv .venv
 若取得的是同版 wheel，将上面的安装命令替换为以下命令，并填写实际文件路径：
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.5.0-py3-none-any.whl"
+.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.6.0-py3-none-any.whl"
 ```
 
 安装时会自动安装 CAN 读取、DBC 解码等所需依赖。离线安装请提前准备依赖包，具体方法见[安装说明](Docs/Current/installation.md)。
@@ -115,8 +116,10 @@ if __name__ == "__main__":
 |---|---|
 | `config init --list` | 查看可生成的示例场景 |
 | `validate` / `explain` | 检查配置／解释分析依赖和执行安排 |
+| `inspect` | 查看报文文件或信号表里有什么：起止时间、各报文的帧数、多个文件怎样接续 |
 | `run` | 执行一次分析并输出结果 |
 | `batch run` | 运行多个独立分析任务 |
+| `can convert` / `can compare` / `can decode` | 不分析，直接处理报文文件：转换与改写／两份文件逐帧比对／解码后导出为 CSV |
 | `config resolve` / `config origins` | 查看展开后的配置／配置定义来源 |
 | `guide` | 显示可直接阅读的AI指南路径；`--language en`选择英文 |
 | `manual` | 显示随包Markdown用户手册首页路径；`--language en`选择英文 |
@@ -125,6 +128,7 @@ if __name__ == "__main__":
 - [配置说明](Docs/Current/configuration.md)与[完整字段参考](Docs/Current/reference/configuration-schema.md)。
 - [源码 AI 指南](Docs/AI/README.md)：直接阅读，按任务查询示例、API 和字段，无需先导出。
 - [独立批量任务](Docs/Current/batch.md)与[结果说明](Docs/Current/results.md)。
+- 报文工具：[报文文件转换](Docs/Current/frame-convert.md)、[两份报文文件逐帧比对](Docs/Current/frame-compare.md)、[报文解码导出CSV](Docs/Current/frame-decode.md)与[按信号改写报文](Docs/Current/frame-edit.md)。
 - [版本规则](Docs/Release/versioning.md)、[发布范围](Docs/Release/distribution.md)和[第三方说明](Docs/Release/third-party.md)。
 
 ## 问题反馈与参与开发

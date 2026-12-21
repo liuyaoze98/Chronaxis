@@ -120,6 +120,11 @@ def _source(plan):
     cfg = source.config
     if source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf'):
         raise _unsupported('$.sources[0]', 'fast only reads ASC/BLF')
+    if cfg.dbc_path is None:
+        # 没有DBC的来源只用位段信号（BIT-SIGNAL-01）；高性能积分器有自己的解码入口，这一版不取位段。
+        raise _unsupported('$.sources[0].dbc_by_channel',
+                           'chronaxis fast needs a DBC: it does not read signals that take bits straight from the frame (field.bits); '
+                           'run the same config with chronaxis run')
     if cfg.decode_policy != 'strict':
         raise _unsupported('$.sources[0].reader', 'fast needs strict frame lengths')
     inputs = []
@@ -186,6 +191,11 @@ def _metric(plan, item, database):
     selector = item.update_message
     extended = _flag(selector, fields.values(), 'is_extended')
     fd = _flag(selector, fields.values(), 'is_fd')
+    # 高性能积分器有自己的解码入口，这一版不取位段信号（BIT-SIGNAL-01）；同一份配置可以用chronaxis run运行。
+    from ..sources.bit_fields import is_bit_field
+    if any(is_bit_field(v.signal) for v in fields.values()):
+        raise ValueError('chronaxis fast does not read signals that take bits straight from the frame (field.bits); '
+                         'run the same config with chronaxis run, or define these signals in a DBC')
     messages = dbc_candidates(database, selector.frame_id, [v.signal for v in fields.values()], extended, fd)
     if len(messages) != 1:
         raise ValueError('More than one DBC candidate; add the extended or FD flag')

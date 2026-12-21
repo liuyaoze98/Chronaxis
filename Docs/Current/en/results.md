@@ -27,6 +27,7 @@ This reads: event interval (`Event no.`) 1 for rule `eligible` starts at 61 seco
 | `select` details | `selection_results.csv` | Selection results: each update's value, unit, validity, and true/unknown selection state. |
 | v4 result aggregations | `aggregation_results.csv` | One row per group, with value, unit, candidate and included counts, and exclusions. Published filenames carry the run timestamp. |
 | Explicitly requested contributions or input trace | `contributions.csv`, `input_trace.csv` | Contribution details and input trace: requested locations and reasons. Ordinary runs do not produce them. |
+| Explicitly requested event report | `event_report.txt` | A text file: per rule the count, start and end times, durations, the input file and the time inside that file. See [Event report](#event-report). |
 
 Shared dataset, entity, and session names are stored once in the publication manifest under `presentation.common_identity`. Identity columns are added to tables only when several values occur. Interval numbers are local to this output and cannot join separate runs. Signal CSV and ASC/BLF exports retain their own data formats rather than these result-table layouts.
 
@@ -35,6 +36,16 @@ Time columns use exact decimal seconds, such as `922.346858001`, preserving nano
 Read each metric's own status. `complete` means complete, `partial` means only the calculable portion is included, and `indeterminate` means no usable number can be given. A blank cell is not zero. The interval status `data interrupted` differs from `still active when the data ended`; the other interval statuses are `ended`, `timed out` and `instant` for point events. Note columns turn quality flags such as `missing`, `expired` or `decode failed` into text; a blank explanation does not establish real-world input correctness.
 
 When no event exists, the output keeps an empty table and a manifest `result_messages` entry, for example `the condition held, but not long enough`. It does not fabricate a zero-energy row. A rule may encounter unknown periods while still producing a complete calculation for a particular event. One missing metric does not change the status of the others.
+
+In two cases the event table gets more columns **after** the existing ones; the existing columns keep their positions:
+
+| Added columns | When | Meaning |
+|---|---|---|
+| `Jump (s)` | The configuration has a [transition rule](rules.md#rule-transition) whose result is a span or that detects a lost frame | The jump, in rows of transition rules; empty in other rows. |
+| `Last update (s)` | The configuration has a transition rule with `to_no_data` | The last update before the frame was lost; empty in other rows. |
+| `Duration (s)`, `Start file`, `Start time in file (s)` | The [event report](#event-report) is on | The duration (end minus start, empty for instants), the input file the start falls in, and its time inside that file. |
+
+With neither in use the event table is exactly as before. A script that reads the event table by column position must allow for the columns added at the end.
 
 <a id="v4-aggregations"></a>
 ## Read aggregation results
@@ -102,6 +113,147 @@ Files are written and closed in temporary storage, then published individually; 
 Use `manifest` in the CLI summary or `OutputManifest.manifest_path` from Python, then read the manifest's `outputs` list. Do not construct a fixed `run_manifest.json` path or pick an arbitrary/latest CSV from a shared directory. An open `AnalysisResult` can be published again to the same or another directory without rereading input. An explicit `work_dir` must still be new.
 
 Names such as `event_results.csv` and `session_results.csv` in this chapter describe file purposes; actual publications insert the suffix before the extension. Saved teaching results retain their original filenames, so their download links do not imply fixed filenames for new runs.
+
+<a id="event-report"></a>
+<a id="事件报告-次数持续时间与所在文件"></a>
+## Event report: counts, durations and input files
+
+After finding intervals by a condition you often want to see at a glance how many times each condition occurred, from when to when, for how long, in which input file, and where in that file. The event table has the start and end times, but no totals and no file. With the event report on, the result folder gets one more text file, `event_report_<time suffix>.txt`, that puts these together.
+
+It is written on request. Add one line to the configuration:
+
+```yaml
+outputs:
+  event_report: true   # Also write the event report; left out or false writes nothing extra.
+```
+
+Or leave the configuration alone and add `--event-report` to this one run:
+
+```text
+chronaxis run analysis.yaml --output result --event-report
+```
+
+Both do the same. When it is off the file is not written and nothing extra is read; the results are exactly as before.
+
+<a id="完整例子-两卷记录上的充电片段"></a>
+### Complete example: charging across two volumes
+
+The [complete configuration](../examples/event-report/analysis.yaml) and two volumes of synthetic data, [part-1.asc](../examples/event-report/part-1.asc) and [part-2.asc](../examples/event-report/part-2.asc), with [signals.dbc](../examples/event-report/signals.dbc), are in one folder (the same data as the [conditional energy example](conditional-energy.md)): `part-1.asc` is 0 to 89 s and `part-2.asc` is 90 to 123 s, read as one continuous recording. The state is 2 from 0 to 59 s, 0 at 60 s, and 2 again from 61 s until 122 s.
+
+```yaml
+config_version: 4                              # Configuration structure version.
+dataset:
+  name: charging_report                        # Name written to the results and the report.
+sources:
+  - paths: [part-1.asc, part-2.asc]            # Two volumes of one recording, in this order.
+    dbc_by_channel:
+      '1': signals.dbc                         # DBC for channel 1.
+signals:
+  - name: state
+    field:
+      frame_id: '0x100'
+      signal: State
+  - name: current
+    field:
+      frame_id: '0x100'
+      signal: Current
+rules:
+  - name: charging_long
+    rule_type: condition_duration
+    condition: state == 0x2 and current >= 10  # State 2 and at least 10 A.
+    minimum_duration: 60s
+    duration_comparison: ">"                   # Strictly more than 60 s.
+  - name: into_charging
+    rule_type: transition
+    from_condition: state == 0x0               # State before the jump.
+    to_condition: state == 0x2                 # State after the jump.
+outputs:
+  event_report: true                           # Also write the event report.
+```
+
+The [event_report.txt](../examples/event-report/results/event_report.txt) actually written:
+
+```text
+Chronaxis event report
+software  0.6.0
+dataset   charging_report
+times     seconds on the analysis time axis, not reset to zero
+in file   time counted inside that file: the time at the start of an ASC line, or the time shown when the file is opened alone
+duration  end minus start; it is not the duration calculation, which adds up only the time a condition was known to be true
+
+Input files (source_1)
+no.  file        first frame (s)  last frame (s)  date in file
+1    part-1.asc  0                89              none
+2    part-2.asc  90               123             none
+
+Rules
+rule           result        count  total (s)  shortest (s)  longest (s)
+charging_long  events found  1      61         61            61
+into_charging  events found  1
+
+Rule definitions
+charging_long  condition held; condition state == 0x2 and current >= 10; held for more than 60s; statistics start at the first true time
+into_charging  strict jump from one state straight to another; from state == 0x0; to state == 0x2; minimum hold before the jump=0ns (default), minimum hold after the jump=0ns (default); result: one instant at the jump
+
+Count by file (counted in the file where an occurrence starts, or where a transition jumps; in an overlap of two files, the earlier one)
+file        charging_long  into_charging
+part-1.asc  1              1
+part-2.asc  0              0
+
+Occurrences
+no.  rule           start (s)  end (s)  duration (s)  status   starts in   at (s)  ends in     at (s)
+1    charging_long  61         122      61            ended    part-1.asc  61      part-2.asc  122
+2    into_charging  61                                instant  part-1.asc  61
+
+Transitions (the jump of each transition rule; last update is the last frame before a signal was lost)
+no.  rule           jump (s)  in file     at (s)  last update (s)  in file  at (s)
+2    into_charging  61        part-1.asc  61
+```
+
+From top to bottom:
+
+| Block | Content | How to read it |
+|---|---|---|
+| Header | Software version, dataset name and three notes | `times`: seconds on the analysis time axis, not reset to zero. `in file`: the time inside a file, the one you see when you open it — the seconds at the start of an ASC line, or the time axis of a BLF opened alone. `duration`: end minus start. |
+| `Input files` | First and last frame of each input file, and whether the file has a date | Neither volume here has a date line, so `date in file` is `none`. |
+| `Rules` | One row per rule: result, count, and the total, shortest and longest duration | A rule without events still has a row, with count 0 and the reason under `result`. Instants have no duration, so the last three cells are empty. |
+| `Rule definitions` | The type and the condition text of each rule | To see which condition a name stands for. |
+| `Count by file` | Files in rows, rules in columns, counts in the cells | An event is counted in the file where it **starts**; a transition rule in the file where it jumps. |
+| `Occurrences` | One row per event | `no.` is the `Event no.` of the event table. `starts in` and `at (s)` are the file and in-file time of the start; `ends in` and `at (s)` those of the end. |
+| `Transitions` | One row per jump of a transition rule | Present only when the configuration has a [transition rule](rules.md#rule-transition). A rule that detects a lost frame also gives the time and place of the last update. |
+
+`charging_long` here runs from 61 s to 122 s: it starts in the first volume and ends in the second, an interval across files. The line times of the two volumes continue from one to the next, so the in-file times are 61 and 122: in `part-2.asc`, the line that starts with `122` is the frame where it ends.
+
+With the report on, the event table also gets three columns after the existing ones, so a spreadsheet can filter by file and sort by duration:
+
+```text
+Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,Duration (s),Start file,Start time in file (s)
+1,charging_long,61,121.000000001,122,ended,,61,part-1.asc,61
+2,into_charging,61,61,,instant,,,part-1.asc,61
+```
+
+<a id="几种特殊情况"></a>
+### Special cases
+
+| Case | What the report writes |
+|---|---|
+| An interval across files | The files of the start and the end are written separately; it is counted in the file where it starts. |
+| A moment in the overlap of two files | Both files are listed, joined with `+`, each with its own in-file time, for example `a.blf+b.blf` and `196.04+0.04`. The program does not record which frame of which file triggered it and does not guess; it is counted in the earlier file. |
+| A moment in a gap between two files, or after the last file ends | The earlier file is written, with `(after last frame)` after the in-file time. Common for an end caused by an expired signal, and for the moment a transition rule finds a lost frame. |
+| Files with a date | The detail rows get a `clock` column with the clock time of that moment (the date of the file plus the in-file time), for example `2026-07-03 04:18:42.232`. |
+| `file_merge: move_to_follow` | The file is chosen by the moved times; the in-file time stays the file's own time, the one seen when the original file is opened. |
+| Several sources in one analysis | File names carry the source name, as in `bus:part-1.asc`. |
+| A decoded signal CSV, raw CAN CSV or in-memory source | No file location: the file cell says `not available for this source type`, and the rest is written as usual. |
+| No events at all | The report is still written: every rule row has count 0 and its reason, and the detail has only its header. |
+
+<a id="使用限制"></a>
+### Limits
+
+- The duration in the report is "end minus start". It is not the `duration` calculation, which adds up only the time a condition was known to be true; with periods that cannot be judged in between, the two differ.
+- The event report works with the default readable result tables only. With `outputs.tables` set to `csv` or `jsonl`, checking the configuration fails (the numbers in the report are the `Event no.` of the readable event table).
+- This version lists the results of event rules only; windows and [sequences](sequences.md) keep their own result tables. Line numbers and frame indexes are not given.
+- In a [batch](batch.md) each job can turn the event report on and writes its own; there is no summary across jobs.
+- With the report on, the start and end of each ASC or BLF input file are read once more. For one analysis of ten real BLF files (about 120 MiB in total) the report added about 0.6 s (50.5 s without, 51.1 s with, one run each).
 
 <a id="缺失不是零"></a>
 ## Missing is not zero
@@ -258,11 +410,16 @@ Signal CSV and CAN frame exports are explicitly requested through `outputs`, wit
 
 <a id="metadata-output"></a>
 <a id="运行清单的摘要与详细字段"></a>
+<a id="run-manifest"></a>
 ## What the run manifest contains
 
 The run manifest records basic information about the run: `run_id`, `plan_hash`, `backend`, `config_version`, `started_at`, `device_label`, `software_version`, `source_time_interpretation`, `parsing_policy`, `process_count`, `worker_process_count`, `retain_work` and `detailed_diagnostics`, together with the result files actually written. `process_count` is the effective file-worker limit, including command-line or Python overrides; `worker_process_count` is the number of file workers that actually started and did the work, with 0 meaning everything ran in the main process. When a duration rule is used by event-scoped calculations, `selection_origins` records each rule's start of statistics (`onset` or `confirmed`). Input identities, session boundaries, limitations and similar fields appear only when they apply. Enabling `trace` or `integrity` under `diagnostics` adds the corresponding diagnostics; see [Execution](execution.md).
 
 Ordinary runs need no manifest settings. When reading a manifest, check that an optional key exists before using it. See [RunMetadata](public-api/RunMetadata.md) for the full field definitions.
+
+When the configuration has [transition rules](rules.md#rule-transition), the manifest also has `transition_times`, one entry per transition rule: `jump_after_start_ns` is how many nanoseconds the jump is after the start of the event (when a program reads events, `start_ns` plus this value is the jump); a rule that detects a lost frame also has `last_update_before_jump_ns`, how many nanoseconds the last update is before the jump, `null` when no frame was lost in this run.
+
+When a rule condition has [time](expressions.md#time-conditions), the manifest also has `time_condition_notes`: one English line per time comparison with the comparison as written and the analysis time it was converted to, for example `from_13: time >= 2026-07-03 15:59:13 -> 7 s on the analysis time axis`. A converted moment before or after the data is marked `(before the data starts)` or `(after the data ends)`; for `time_of_day` the analysis times at which the written time of day occurs within the data are given with how often, for example `-> 24 s on the analysis time axis (once within the data)`, `(3 times within the data)` for several, and only the first four with `(the first 4 times within the data)` for more; when it does not occur the line says `does not occur within the data`, a comparison that always holds says `true all day, so it limits nothing`, and one that never holds says `never true`. The seconds use the same time axis as the result tables. Without time comparisons this item is absent. The complete example is in [Time in rules](rules.md#rule-time-conditions).
 
 <a id="为什么运行成功却没有事件"></a>
 ## Why a successful run can have no events

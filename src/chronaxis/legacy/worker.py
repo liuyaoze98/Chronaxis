@@ -117,7 +117,19 @@ def _field_metadata(db, fields, *, cycle_fields=()):
     from .binding import dbc_candidates
     periods = {} if cycle_fields else None
     result = []
+    from ..sources.bit_fields import BitField, is_bit_field
     for field in fields:
+        if is_bit_field(field.signal):
+            # 位段字段（BIT-SIGNAL-01）不查DBC：没有DBC单位；帧型不靠DBC候选判断。
+            item = {'locator': field_to_dict(field), 'unit': None}
+            if field in cycle_fields:
+                # 周期取信号自己声明的period（随定义文字传来），与DBC信号从DBC报文取周期放在同一处。
+                period = BitField.parse(field.signal).period_ns
+                if period is None:
+                    raise ValueError('A signal that takes bits straight from the frame has no DBC period; write period for it')
+                item['cycle_ns'] = period
+            result.append(item)
+            continue
         # 多定义允许由实际原帧决定；初始化所需的单位不能随候选改变。
         candidates = dbc_candidates(db, field.frame_id, (field.signal,), field.is_extended, field.is_fd)
         units = {signal.unit for message in candidates for signal in message.signals if signal.name == field.signal}

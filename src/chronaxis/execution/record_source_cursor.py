@@ -23,6 +23,8 @@ from .frame_capture import FrameDBCContext
 # 新旧结果对照和出现疑问时回退使用；不是用户配置项。导入时读一次内部环境变量
 # CHRONAXIS_COLUMN_BLOCKS（值为0表示关闭），测试启动的子进程因此与主进程走同一条路径。
 COLUMN_BLOCKS = os.environ.get('CHRONAXIS_COLUMN_BLOCKS', '1') != '0'
+# 逐消息计算按列处理的开关（PERF-ROUND3-01）：设为0时逐条交付更新，用于对照与排查。
+MESSAGE_COLUMNS = os.environ.get('CHRONAXIS_MESSAGE_COLUMNS', '1') != '0'
 
 
 def _queued_group_cost(sample_count):
@@ -37,12 +39,15 @@ class RecordSourceCursor:
     """拥有来源、实际游标、同刻归组与已付费前瞻队列。"""
 
     def __init__(self, plan, source, definitions, values, clocks, budget, work_dir, *,
-                 group_names=None, message_consumer=None, message_keys=(), observe_bounds=False, retain_frames=False, requirements=None):
+                 group_names=None, message_consumer=None, message_keys=(), observe_bounds=False, retain_frames=False, requirements=None,
+                 message_columns: 'Callable | None' = None):
         """建立所需来源，原始报文只初始化一次DBC，不读首帧。
 
         参数: 原计划/来源、该来源定义、数值和驱动别名集合、预算、专用新路径。
             retain_frames仅原帧导出请求时移交同次原帧仓；
             observe_bounds为无信号常量计算收集实际范围；group_names只含时序计算依赖；message_consumer/keys为实际逐消息消费者及定位。
+            message_columns为逐消息计算的按列接收者callable(列块, 报文投影)；给出且本来源没有别的消费者时，
+            读取按列块交付，不逐条建更新对象（PERF-ROUND3-01）。
         返回: 游标owner。异常: 原构造错误，恢复入口record_source_cleanup_owner。
         """
         self._budget = budget
@@ -65,6 +70,8 @@ class RecordSourceCursor:
         self.source_kind=source.source_type
         self._capture_messages=False
         self.column_blocks=False  # 本来源是否实际按列块读取；供测试和诊断核对走了哪条路径。
+        self.message_columns=False  # 本来源的逐消息计算是否按列块处理；供测试核对走了哪条路径。
+        self._message_columns=message_columns
         # 会话级按列驱动接管后，列块不再交给归组生成时间组，而是整段交给这个接收者（PERF-COL-01阶段B）。
         self._column_sink=None
         # 信号表、内存来源交来的是已归一化的整批信号列；按列驱动接管后，整批交给这个接收者（阶段D）。
@@ -111,6 +118,11 @@ class RecordSourceCursor:
                         and not retain_frames and not plan.diagnostics.integrity):
                     options['column_consumer']=self._consume_columns
                     self.column_blocks=True
+                elif (COLUMN_BLOCKS and MESSAGE_COLUMNS and self._groups is None and message_columns is not None
+                        and message_consumer is not None and not retain_frames and not plan.diagnostics.integrity):
+                    # 只有逐消息计算这一类消费者：同一次解码的结果按列块整段交给逐消息累计器。
+                    options['column_consumer']=self._consume_message_columns
+                    self.message_columns=True
                 files = source.config.input_paths if source.source_type=='can_blf' else source.config.inputs
                 # 进程数是上限；单文件或上限1的接续在宿主内读取，解码政策单独传递。
                 parallel = min(plan.execution.process_count,len(files)) > 1 or getattr(source.config,'file_merge','concatenate') == 'time_order'
@@ -150,7 +162,8 @@ class RecordSourceCursor:
                             and requirements.time_scope != 'source' and not retain_frames):
                         options['selected_ids'] = requirements.decode_frame_ids
                     # 多进程读取只传输要用到的报文；原始报文CSV只能单进程读取，同样只把要用到的报文交给解码与计算
-                    # （FIX-CSV-01）。全部行的写法与时间先后仍由读取器核对，来源的时间范围仍按全部行统计。
+                    # （FIX-CSV-01）。来源的时间范围仍按整个文件的首末统计；input_check为full时全部行的写法与时间先后仍由读取器核对，
+                    # 为auto时用不到的行只读报文ID，其中的写法错误与时间回退不再报出（PERF-ROUND3-01/G4）。
                     # 含BLF文件的asc_or_blf来源单进程按先后读时同样只交出要用到的报文（VOLUME-JOIN-01）：BLF读取器对其余帧
                     # 只用读取库给出的秒数更新来源首末与先后，不再逐帧精确换算时间、建完整记录；与按时间排、多进程读取用同一读取设置。
                     from ..sources.blf import BLFSpec
@@ -207,6 +220,13 @@ class RecordSourceCursor:
                 self._groups.consume(update)
         finally:
             update = None
+
+    def _consume_message_columns(self, chunk: 'CANColumnChunk', projection: 'CANUpdateProjection'):
+        """按块读取时把一段列块交给逐消息计算。参数: chunk为列块；projection为本次读取的报文投影。返回: None。异常: 原计算错误。"""
+        try:
+            self._message_columns(chunk, projection)
+        finally:
+            chunk = None
 
     def _consume_columns(self, chunk, projection):
         """按块读取时把一段列块交给归组。参数: chunk为列块，projection为本次读取的报文投影。返回: None。异常: 原归组错误。"""

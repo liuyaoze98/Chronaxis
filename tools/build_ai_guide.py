@@ -217,6 +217,8 @@ def add_task_topics(files, sources):
             "continuous-files.md#file-merge": "continuous-files.md#file-merge",
             "frame-convert.md#convert-channels": "../workflow.md",
             "frame-convert.md#convert-file-merge": "../workflow.md",
+            # DOC-CONVERT-01（2026-12-17 school liuyaoze）：连续文件页指向转换一章的“写出时间与日期行”；AI资料中日期行与写出时间的规则在执行语义页的导出段落。
+            "frame-convert.md#convert-times": "../semantics.md",
             # FIX-TIME-01：逐文件start与ASC日期规则在字段规范中说明；英文另有同语言字段卡。
             "inputs.md#file-start": root + "schemas/analysis.schema.json#/properties/sources",
             "text-inputs.md#asc-time": root + "schemas/analysis.schema.json#/properties/sources",
@@ -229,6 +231,19 @@ def add_task_topics(files, sources):
             "signals.md#signal-conversion": root + "schemas/analysis.schema.json#/properties/signals",
             # FIX-INVALID-01：fast页指向DBC取值表无效码说明；AI资料中按信号字段规范阅读（英文另有同语言字段卡）。
             "signals.md#signal-dbc-invalid": root + "schemas/analysis.schema.json#/properties/signals",
+            # BIT-SIGNAL-01：专题页指向“没有DBC：直接按字节和位取值”一节的链接；AI资料中按信号字段规范阅读（英文另有同语言字段卡）。
+            "signals.md#signal-bits": root + "schemas/analysis.schema.json#/properties/signals",
+            # EVENT-REPORT-01：连续文件页指向“事件报告”一节；AI资料中事件报告的用法与限制在核实事项表（semantics）里。
+            "results.md#event-report": "../semantics.md",
+            # TIME-COND-01：表达式页“条件里的时间”与连续文件页的链接。完整例子与读法在核实事项表（semantics）的“要只看某段时间”一行；
+            # time_source、窗口、配对按字段规范阅读；--range的写法同样在semantics那一行；排错一节的报错对照就是本专题“不能写的写法”。
+            "rules.md#rule-time-conditions": "../semantics.md",
+            "rules.md#rule-time-source": root + "schemas/analysis.schema.json#/properties/rules",
+            "frame-convert.md#convert-range": "../semantics.md",
+            "troubleshooting.md#time-condition-errors": "#time-conditions",
+            "expressions.md#time-conditions": "expressions.md#time-conditions",
+            "windows.md": root + "schemas/analysis.schema.json#/properties/windows",
+            "sequences.md": root + "schemas/analysis.schema.json#/properties/sequences",
         }
         if en:
             # 人读解释采用同语言字段卡；原始Schema及其机器定位保持不变。
@@ -242,8 +257,13 @@ def add_task_topics(files, sources):
                 "inputs.md#can-field": "can-bindings.md",
                 "signals.md#signal-conversion": "can-bindings.md",
                 "signals.md#signal-dbc-invalid": "can-bindings.md",
+                "signals.md#signal-bits": "can-bindings.md",
                 "dataset.md": "../fields/analysis/dataset-all-1.json",
                 "intervals.md": "../fields/analysis/intervals-all-1.json",
+                # TIME-COND-01：英文专题不链原始Schema。time_source在核实事项表的“looking at part of the time only”一行里说明，窗口、配对用同语言字段卡。
+                "rules.md#rule-time-source": "../semantics.md",
+                "windows.md": "../fields/analysis/windows-all-1.json",
+                "sequences.md": "../fields/analysis/sequences-all-1.json",
             })
         pages = {name: reading_text(sources[f"Docs/Current/{language}{name}.md"].decode("utf8"))
                  for name in ("aggregations", "message-calculations", "expressions", "continuous-files")}
@@ -264,9 +284,9 @@ def add_task_topics(files, sources):
             "## backend: calculation implementation" if en else "## backend：计算实现",
             "## partial_policy: incomplete results" if en else "## partial_policy：部分结果处理",
         )
-        # 并行积分路径的条件在执行设置页末附录；随专题一并提供，并保留原锚点供链接跳转。
-        appendix = ("## Appendix: when the parallel integration path applies" if en
-                    else "## 附录：并行积分路径何时生效")
+        # 数据交接方式的说明在执行设置页末附录（PERF-ROUND3-01前是“并行积分路径何时生效”）；随专题一并提供，并保留原锚点供链接跳转。
+        appendix = ("## Appendix: how data is handed to the calculations" if en
+                    else "## 附录：数据怎样交给计算")
         pages["execution"] = ("# Calculation implementation and result policies\n\n" if en else "# 计算实现与结果策略\n\n") + '\n'.join(
             reading_section(execution, heading) for heading in execution_headings) + (
             '\n<a id="integral-path-conditions"></a>\n\n' + reading_section(execution, appendix))

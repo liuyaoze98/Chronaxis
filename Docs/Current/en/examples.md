@@ -47,6 +47,10 @@ These focused examples include complete inputs, configuration, and actual output
 | Task | Materials and guide | Result to check |
 |---|---|---|
 | Bind several signals in one message | [Configuration](../examples/grouped/analysis.yaml), [ASC](../examples/grouped/pack.asc), [DBC](../examples/grouped/pack.dbc); [Signals](signals.md) | [Maximum voltage 42 V](../examples/grouped/results/session_results.csv), [edge at 0.1 s](../examples/grouped/results/event_results.csv). |
+| No DBC: take bytes and bits | [Configuration](../examples/bits/analysis.yaml), [ASC](../examples/bits/diag.asc); [Signals](signals.md#signal-bits) | [temperature 50.0 to 53.0 °C](../examples/bits/results/session_results.csv), [negative reply at 3 s](../examples/bits/results/event_results.csv) |
+| One state straight to another; a frame lost and back | [Configuration](../examples/transition/analysis.yaml), [ASC](../examples/transition/mode.asc); [Rules](rules.md#rule-transition) | [direct jump at 2 s, lost at 12 s, back at 13 s](../examples/transition/results/event_results.csv) |
+| A rule that looks at part of the time only: after a moment, seconds after the start, a time of day | [Configuration](../examples/time-conditions.yaml), three ASC volumes ([vol1](../examples/data/can/convert/vol1.asc), [vol2](../examples/data/can/convert/vol2.asc), [vol3](../examples/data/can/convert/vol3.asc)); [Time in rules](rules.md#rule-time-conditions) | [the activity after 15:59:13 starts at 15:59:13, the one before 15:59:21 ends at 15:59:21](../examples/results/time-conditions-yaml/event_report.txt) |
+| Counts, durations and input files of each condition | [Configuration](../examples/event-report/analysis.yaml), [volume 1](../examples/event-report/part-1.asc), [volume 2](../examples/event-report/part-2.asc), [DBC](../examples/event-report/signals.dbc); [Event report](results.md#event-report) | [event report](../examples/event-report/results/event_report.txt), [event table](../examples/event-report/results/event_results.csv) |
 | Export two grids from DBC periods | [Configuration](../examples/dbc-grid/analysis.yaml), [ASC](../examples/dbc-grid/grid.asc), [DBC](../examples/dbc-grid/grid.dbc); [Signal exports](signal-exports.md), [CAN exports](can-exports.md) | [Four signal rows](../examples/dbc-grid/results/resampled.csv), [five CAN frames](../examples/dbc-grid/results/grid.asc). |
 
 <a id="按功能选择最小配置与扩展示例"></a>
@@ -72,6 +76,10 @@ Each file below is a complete analysis configuration, with inputs supplied under
 | Batch | [batch-minimal.yaml](../examples/batch-minimal.yaml) | [Two independent jobs](../examples/batch-extended.yaml); [Batch execution](batch.md). |
 | Signal export | [Original updates](../examples/export-signal-minimal.yaml) | [500 ms grid](../examples/export-signal-grid.yaml); [Signal exports](signal-exports.md). |
 | CAN export | [Original frames](../examples/export-can-minimal.yaml) | [Reconstructed grid](../examples/export-can-grid.yaml), [all windows](../examples/export-can-all-windows.yaml); [CAN exports](can-exports.md). |
+| Editing frames while a condition holds | [can-edit-rule.yaml](../examples/can-edit-rule.yaml) | Sets the voltage to 0 only in the activities of a rule and corrects the checksums; [Editing while a condition holds](frame-edit.md#edit-when). |
+| Frame file conversion | [convert.yaml](../examples/data/can/convert/convert.yaml) | Three ASC volumes and two BLF files; all command-line and configuration examples in [Converting CAN log files](frame-convert.md). |
+| Editing frames by signal | [edit.yaml](../examples/data/can/signals/edit.yaml) | Edits the whole file and corrects counters and checksums; [only one time range](../examples/data/can/signals/edit-range.yaml); [Editing frames by signal](frame-edit.md). |
+| Exporting decoded frames to CSV | [decode.yaml](../examples/data/can/signals/decode.yaml) | [Only a few messages and signals](../examples/data/can/signals/decode-select.yaml); [Exporting decoded CAN frames to CSV](frame-decode.md). |
 
 Use [prepare_can_examples.py](../examples/prepare_can_examples.py) to create BLF and mixed-format counterparts in a new directory. Commands and the output layout are in [Quick start](quickstart.md).
 

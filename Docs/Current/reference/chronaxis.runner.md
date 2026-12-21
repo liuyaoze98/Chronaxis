@@ -43,7 +43,7 @@ AnalysisRunner(backend=None, *, extensions=None)
 ```
 
 
-源码：[`src/chronaxis/runner.py:23`](../../../src/chronaxis/runner.py#L23)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/runner.py:23`](../../../src/chronaxis/runner.py#L23)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisRunner-__init__"></a>
 ### `AnalysisRunner.__init__`
@@ -73,7 +73,7 @@ TypeError：backend非文本且不是None，或extensions不是ExtensionRegistry
 
 - `TypeError`：`AnalysisRunner backend must be auto, reference, numpy or None` - `ValueError`：`AnalysisRunner only supports the auto, reference and numpy backends` - `TypeError`：`extensions must be an ExtensionRegistry made by the host`
 
-源码：[`src/chronaxis/runner.py:30`](../../../src/chronaxis/runner.py#L30)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/runner.py:30`](../../../src/chronaxis/runner.py#L30)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisRunner-backend"></a>
 ### `AnalysisRunner.backend`
@@ -101,7 +101,7 @@ AnalysisRunner.backend
 
 无。
 
-源码：[`src/chronaxis/runner.py:52`](../../../src/chronaxis/runner.py#L52)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/runner.py:52`](../../../src/chronaxis/runner.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisRunner-_effective_plan"></a>
 ### `AnalysisRunner._effective_plan`
@@ -131,7 +131,7 @@ TypeError为非计划/执行声明；不重新解析配置或复制原输入行�
 
 - `TypeError`：`AnalysisRunner needs a plan made by load_analysis_plan or AnalysisPlan.from_dict`
 
-源码：[`src/chronaxis/runner.py:59`](../../../src/chronaxis/runner.py#L59)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/runner.py:59`](../../../src/chronaxis/runner.py#L59)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisRunner-validate"></a>
 ### `AnalysisRunner.validate`
@@ -183,7 +183,7 @@ print(type(explanation).__name__)
 
 ```
 
-源码：[`src/chronaxis/runner.py:80`](../../../src/chronaxis/runner.py#L80)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/runner.py:80`](../../../src/chronaxis/runner.py#L80)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisRunner-explain"></a>
 ### `AnalysisRunner.explain`
@@ -215,7 +215,7 @@ ValueError：process_count显式覆盖不是正原生int（含bool），或Runne
 
 不读取CSV、DBC或日志，也不实际运行或测量耗时。
 
-源码：[`src/chronaxis/runner.py:91`](../../../src/chronaxis/runner.py#L91)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/runner.py:91`](../../../src/chronaxis/runner.py#L91)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisRunner-run"></a>
 ### `AnalysisRunner.run`
@@ -287,4 +287,4 @@ if __name__ == '__main__':
 
 ```
 
-源码：[`src/chronaxis/runner.py:103`](../../../src/chronaxis/runner.py#L103)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/runner.py:103`](../../../src/chronaxis/runner.py#L103)（行号对应 Chronaxis 0.6.0 源码）。

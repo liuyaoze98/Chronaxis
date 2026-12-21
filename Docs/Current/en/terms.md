@@ -31,6 +31,10 @@ Business metadata records meaning. For example, `sign_convention: positive_is_ch
 | Unit | Describes the physical meaning of a number. | `4000` with `unit="W"` means 4000 watts. |
 | Data type (`dtype`) | The kind of value a signal can contain. | `float64` holds decimals, `int64` integers, `bool` true/false, and `enum` declared state labels. |
 | Binding | Connects an input field to an expression name. | `name: power` binds to `signal: Power` under `frame_id: 0x100`; a unique source need not be referenced again. |
+| Raw code | The whole number stored in the frame bytes; times the DBC factor plus the offset it gives the physical value. | With factor 0.1, code 4012 is 401.2 V; [decoded export](frame-decode.md) with `values: raw` writes codes. |
+| Edit | Replacing the code of a signal with a given value when writing a frame file; all other bits stay the same. | Setting the voltage to 400 V, that is code 4000; see [Editing frames by signal](frame-edit.md). |
+| Rolling counter | A signal in a message that counts up by 1 each frame and goes back to 0 after its maximum; receivers use it to notice lost frames. | A 4-bit counter 0, 1, 2 ... 15, 0. |
+| Checksum | One byte calculated from the other bytes of the same frame; receivers use it to tell whether the frame is intact. | Bytes 0 to 6 added, low 8 bits, XOR 0xFF; after editing it must be [corrected](frame-edit.md#edit-fix). |
 
 `int64` ranges from −2⁶³ to 2⁶³−1; `uint64` ranges from 0 to 2⁶⁴−1. `float64` represents fractional values, but cannot store every decimal or large integer exactly. Boolean `True`/`False` values do not automatically act as 1/0 in arithmetic. See [expressions](expressions.md) for exact restrictions.
 
@@ -44,6 +48,7 @@ Business metadata records meaning. For example, `sign_convention: positive_is_ch
 | Observed range | The time range actually supplied by the input. | A final record at 8 seconds does not support calculation through 12 seconds. |
 | Signal validity (`valid_for`) | How long the previous observation may still be used. | A 10 A observation at 0 seconds with a 2-second validity cannot be used at or after 2 seconds without an update. |
 | Unknown (`UNKNOWN`) | Insufficient data to decide whether a condition is true or false. | Expired current cannot establish `current > 5`. |
+| Time cut | A moment written in a rule condition, converted to the analysis time and added to the execution time axis; the condition is checked again there even without a frame. | The time cut of `time >= "2026-07-03 15:59:13"` is 15:59:13; the activity starts there, not at the next frame; see [Time in conditions](expressions.md#time-conditions). |
 | Event | One detected activity or instantaneous change. | Operation from 0 to 1 seconds is an activity; an alarm changing from false to true is a point event. |
 | Segment | An analysis or export range generated from events by a window definition, with optional expansion (including zero), merging, and per-segment calculations. | Five seconds before an alarm and ten seconds after; adjacent ranges can merge, or a segment can match the original activity. See [windows and segments](windows.md). |
 | Calculation | A value or selection calculated for a range. | Operating duration, maximum current, energy, or matching rows. |

@@ -79,7 +79,7 @@ _row_order(row: tuple) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_sort.py:31`](../../../src/chronaxis/results/frame_sort.py#L31)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:31`](../../../src/chronaxis/results/frame_sort.py#L31)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort"></a>
 ## `FrameSort`
@@ -94,7 +94,7 @@ FrameSort(path, budget, *, check_cancel=None, buffer_rows=64, integrity=True, ro
 ```
 
 
-源码：[`src/chronaxis/results/frame_sort.py:36`](../../../src/chronaxis/results/frame_sort.py#L36)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:36`](../../../src/chronaxis/results/frame_sort.py#L36)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-__init__"></a>
 ### `FrameSort.__init__`
@@ -128,7 +128,7 @@ __init__返回None；使用类名构造时得到已经初始化的对象。后�
 
 - `ValueError`：`The frame sort buffer needs 1 to 64 rows`
 
-源码：[`src/chronaxis/results/frame_sort.py:43`](../../../src/chronaxis/results/frame_sort.py#L43)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:43`](../../../src/chronaxis/results/frame_sort.py#L43)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_check"></a>
 ### `FrameSort._check`
@@ -158,7 +158,7 @@ FrameSort._check()
 
 - `ResultClosedError`：`The frame sort is closed`
 
-源码：[`src/chronaxis/results/frame_sort.py:68`](../../../src/chronaxis/results/frame_sort.py#L68)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:68`](../../../src/chronaxis/results/frame_sort.py#L68)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_open"></a>
 ### `FrameSort._open`
@@ -184,7 +184,7 @@ FrameSort._open(path, mode)
 
 打开或登记失败。
 
-源码：[`src/chronaxis/results/frame_sort.py:76`](../../../src/chronaxis/results/frame_sort.py#L76)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:76`](../../../src/chronaxis/results/frame_sort.py#L76)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_close_file"></a>
 ### `FrameSort._close_file`
@@ -209,7 +209,7 @@ FrameSort._close_file(stream)
 
 关闭错保责任。
 
-源码：[`src/chronaxis/results/frame_sort.py:84`](../../../src/chronaxis/results/frame_sort.py#L84)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:84`](../../../src/chronaxis/results/frame_sort.py#L84)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_mac"></a>
 ### `FrameSort._mac`
@@ -236,7 +236,7 @@ FrameSort._mac(path, index, body)
 
 原类型错。
 
-源码：[`src/chronaxis/results/frame_sort.py:89`](../../../src/chronaxis/results/frame_sort.py#L89)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:89`](../../../src/chronaxis/results/frame_sort.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_write"></a>
 ### `FrameSort._write`
@@ -267,7 +267,7 @@ FrameSort._write(stream, index, packet)
 
 - `ResultFormatError`：`A frame sort line is longer than 64 KiB` - `OSError`：`Writing the frame sort made no progress`
 
-源码：[`src/chronaxis/results/frame_sort.py:97`](../../../src/chronaxis/results/frame_sort.py#L97)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:97`](../../../src/chronaxis/results/frame_sort.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_read"></a>
 ### `FrameSort._read`
@@ -296,7 +296,7 @@ FrameSort._read(path)
 
 - `ResultFormatError`：`A frame sort row is cut off or too long` - `ResultFormatError`：`Frame sort row content or order was changed` - `ResultFormatError`：`Invalid frame sort row structure` - `ResultFormatError`：`The frame sort end record does not match`
 
-源码：[`src/chronaxis/results/frame_sort.py:113`](../../../src/chronaxis/results/frame_sort.py#L113)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:113`](../../../src/chronaxis/results/frame_sort.py#L113)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-append"></a>
 ### `FrameSort.append`
@@ -326,7 +326,7 @@ FrameSort.append(key, packet)
 
 - `ValueError`：`The frame sort needs the building state and finite scalar keys` - `ResultFormatError`：`A frame record is too large for a sort row`
 
-源码：[`src/chronaxis/results/frame_sort.py:148`](../../../src/chronaxis/results/frame_sort.py#L148)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:148`](../../../src/chronaxis/results/frame_sort.py#L148)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_finish_run"></a>
 ### `FrameSort._finish_run`
@@ -352,7 +352,7 @@ None。
 
 写入/配额/关闭错。
 
-源码：[`src/chronaxis/results/frame_sort.py:163`](../../../src/chronaxis/results/frame_sort.py#L163)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:163`](../../../src/chronaxis/results/frame_sort.py#L163)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_flush"></a>
 ### `FrameSort._flush`
@@ -378,7 +378,7 @@ FrameSort._flush()
 
 排序/I/O/配额错。
 
-源码：[`src/chronaxis/results/frame_sort.py:171`](../../../src/chronaxis/results/frame_sort.py#L171)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:171`](../../../src/chronaxis/results/frame_sort.py#L171)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_merge"></a>
 ### `FrameSort._merge`
@@ -405,7 +405,7 @@ FrameSort._merge(left, right, target)
 
 输入校验/写入/关闭错。
 
-源码：[`src/chronaxis/results/frame_sort.py:188`](../../../src/chronaxis/results/frame_sort.py#L188)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:188`](../../../src/chronaxis/results/frame_sort.py#L188)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-seal"></a>
 ### `FrameSort.seal`
@@ -435,7 +435,7 @@ FrameSort.seal()
 
 - `ResultClosedError`：`The frame sort cannot be sealed twice`
 
-源码：[`src/chronaxis/results/frame_sort.py:221`](../../../src/chronaxis/results/frame_sort.py#L221)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:221`](../../../src/chronaxis/results/frame_sort.py#L221)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-replay"></a>
 ### `FrameSort.replay`
@@ -461,7 +461,7 @@ FrameSort.replay()
 
 未封口或已关闭时ResultClosedError；读取中的校验、预算、I/O错在迭代时抛出。只有一个文件时直接顺序读；有多个文件时各开一个读取游标按序合并，期间按文件数预约内存，生成器结束或被关闭时归还。
 
-源码：[`src/chronaxis/results/frame_sort.py:239`](../../../src/chronaxis/results/frame_sort.py#L239)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:239`](../../../src/chronaxis/results/frame_sort.py#L239)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-_replay"></a>
 ### `FrameSort._replay`
@@ -487,7 +487,7 @@ FrameSort._replay()
 
 同replay()。
 
-源码：[`src/chronaxis/results/frame_sort.py:251`](../../../src/chronaxis/results/frame_sort.py#L251)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:251`](../../../src/chronaxis/results/frame_sort.py#L251)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-rows"></a>
 ### `FrameSort.rows`
@@ -517,7 +517,7 @@ FrameSort.rows()
 
 - `ResultClosedError`：`The frame sort is not sealed, or its cursor was already handed out`
 
-源码：[`src/chronaxis/results/frame_sort.py:285`](../../../src/chronaxis/results/frame_sort.py#L285)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:285`](../../../src/chronaxis/results/frame_sort.py#L285)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSort-close"></a>
 ### `FrameSort.close`
@@ -543,4 +543,4 @@ FrameSort.close()
 
 原关闭/释放错可重试。
 
-源码：[`src/chronaxis/results/frame_sort.py:294`](../../../src/chronaxis/results/frame_sort.py#L294)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_sort.py:294`](../../../src/chronaxis/results/frame_sort.py#L294)（行号对应 Chronaxis 0.6.0 源码）。

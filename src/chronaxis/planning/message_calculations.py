@@ -124,9 +124,12 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
             source = next((item for item in sources if item.name == source_name), None)
             if source is None:
                 raise PlanValidationError(path + '.source', 'the per-message calculation source does not exist')
-            # 逐消息计算要按DBC解码：来源没有DBC时报错（FRAME-CONVERT-01）。
-            from .inputs import require_dbc
-            require_dbc(sources, source_name, 'frame calculation ' + str(raw['name']))
+            # 逐消息计算要解码报文：来源没有DBC时报错（FRAME-CONVERT-01）。
+            # 例外：来源只用位段信号时没有DBC但有解码通道（BIT-SIGNAL-01），位段信号直接从报文取位，可以照常计算。
+            # 信号表、内存来源的声明没有通道，同样先走require_dbc，再由下面的来源类型检查报错。
+            if getattr(source.config, 'channel', None) is None:
+                from .inputs import require_dbc
+                require_dbc(sources, source_name, 'frame calculation ' + str(raw['name']))
             text_source = ((source.source_type in ('can_asc', 'asc_or_blf', 'raw_can_csv')) and (isinstance(source.config, CANTextSpec)))
             if not text_source and (source.source_type != 'can_blf' or not isinstance(source.config, LegacyCANSpec)):
                 raise PlanValidationError(path + '.source', 'per-message calculations need a can_blf, can_asc or raw_can_csv source', 'capability_unavailable')

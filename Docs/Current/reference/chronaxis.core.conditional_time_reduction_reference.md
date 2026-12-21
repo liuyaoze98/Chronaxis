@@ -53,7 +53,7 @@ ReferenceConditionalTimeReduction(spec, input_unit, dtype, *, selected_duration_
 ```
 
 
-源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:29`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L29)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:29`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L29)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalTimeReduction-__init__"></a>
 ### `ReferenceConditionalTimeReduction.__init__`
@@ -84,7 +84,7 @@ ReferenceConditionalTimeReduction.__init__(spec, input_unit, dtype, *, selected_
 
 配置或分配错误传播。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:32`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L32)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:32`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L32)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalTimeReduction-selected_weight_seconds"></a>
 ### `ReferenceConditionalTimeReduction.selected_weight_seconds`
@@ -112,7 +112,7 @@ float或不适用None。
 
 权重求和故障。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:55`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:55`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalTimeReduction-selected_duration_ns"></a>
 ### `ReferenceConditionalTimeReduction.selected_duration_ns`
@@ -140,7 +140,7 @@ ReferenceConditionalTimeReduction.selected_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:65`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L65)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:65`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L65)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalTimeReduction-value_valid_duration_ns"></a>
 ### `ReferenceConditionalTimeReduction.value_valid_duration_ns`
@@ -168,7 +168,7 @@ ReferenceConditionalTimeReduction.value_valid_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:70`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L70)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:70`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L70)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalTimeReduction-push"></a>
 ### `ReferenceConditionalTimeReduction.push`
@@ -201,7 +201,7 @@ ConditionalTimeCalculationFacts；mean权重故障只记数值质量，不改覆
 
 - `ValueError`：`Conditional time reduction cannot add up across binding identities`
 
-源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:74`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L74)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:74`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L74)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalTimeReduction-push_totals"></a>
 ### `ReferenceConditionalTimeReduction.push_totals`
@@ -229,7 +229,7 @@ None。
 
 ValueError为周期模式、均值次遍、矩统计（它们需要逐项数值，不能只给合计）或参数不合法。不接收逐项数值：时长与区间数是整数相加，极值是“先到先得”的比较，与分块方式无关。
 
-源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:186`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L186)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:186`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L186)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalTimeReduction-finish"></a>
 ### `ReferenceConditionalTimeReduction.finish`
@@ -259,4 +259,4 @@ mean首遍RuntimeError、次遍分母不符ValueError；配置/分配错误传�
 
 - `RuntimeError`：`The first pass of a conditional time mean only collects facts and cannot give a value` - `ValueError`：`The selected duration in the second pass of a conditional mean differs from the whole-window denominator`
 
-源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:210`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L210)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction_reference.py:210`](../../../src/chronaxis/core/conditional_time_reduction_reference.py#L210)（行号对应 Chronaxis 0.6.0 源码）。

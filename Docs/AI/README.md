@@ -101,7 +101,7 @@ execution:                     # 本次分析的执行方式
   process_count: 4             # 文件工作进程上限4；是否启动及数量由输入和归并方式决定
 ```
 
-普通分析的工作进程读取和解码；满足[执行语义](semantics.md)中的连续积分条件时，按先后读（`strict_validation`、`move_to_follow`，或不写时按先后读）时还会求表达式和计算文件内面积，按时间排（`merge_by_time`）时还会把同一时刻的报文整理成组，由主进程处理跨文件状态并按原序累计。其他分析继续由主进程延续事件及计算。高性能积分器的工作进程还计算同帧贡献。单个ASC按默认接续方式在当前进程读取，普通`explain`的`read_process_limit`为0；上限为1时，纯BLF按时间排在当前进程内存归并，含ASC的按时间排仍使用一个文件子进程。计划上限不等于已测PID数量。它不是所有机器上的最优值，增加进程会增加资源使用，应结合实际输入调整。
+普通分析的工作进程读取和解码，全部计算由主进程完成并跨文件延续事件及计算；只含会话积分的计划也是这样分工（见[执行语义](semantics.md)）。高性能积分器的工作进程还计算同帧贡献。单个ASC按默认接续方式在当前进程读取，普通`explain`的`read_process_limit`为0；上限为1时，纯BLF按时间排在当前进程内存归并，含ASC的按时间排仍使用一个文件子进程。计划上限不等于已测PID数量。它不是所有机器上的最优值，增加进程会增加资源使用，应结合实际输入调整。
 
 独立试验使用批量配置根级 `process_count: 4`，子计划保留 `execution.process_count: 1`，避免再建立文件进程池。CSV、内存、多来源或`decode_scope: all`的单个计划目前将进程上限设为1，在当前进程读取；独立试验可在外层批量并行，不能为了并行拆开连续会话。Python运行须放在 `if __name__ == "__main__":` 内，附带的 `run_analysis.py` 已这样处理。
 
@@ -147,15 +147,15 @@ python run_analysis.py ../Current/examples/conditional-energy.yaml result-energy
 
 ## 安装Chronaxis及默认运行依赖
 
-普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.5.0：
+普通安装会自动安装完整运行依赖，支持 BLF、ASC、原始报文 CSV、DBC 解码、已解码信号 CSV 和内存任务。下面在 Windows PowerShell 中创建环境，并从 PyPI 安装与本指南对应的 0.6.0：
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.5.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.6.0"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-已有同版 wheel 时，把安装命令中的 `"chronaxis==0.5.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
+已有同版 wheel 时，把安装命令中的 `"chronaxis==0.6.0"` 换成 wheel 文件的实际路径；使用同版源码时，在包含 `pyproject.toml` 的源码根目录执行 `.\.venv\Scripts\python.exe -m pip install .`。
 
 在后续命令中用同一个 `.venv\Scripts\python.exe`；无需激活环境。Python支持3.12至3.15（3.14、3.15只在Windows上测试）；0.4.0及更早的版本只接受3.12和3.13，在3.14、3.15上安装它们时pip报 `No matching distribution found`。默认CAN依赖为 `python-can==4.6.1`、`cantools>=39.4.3,<46`、`natsort==8.4.0`，以所安装wheel的元数据为准。NumPy在Python3.12要求 `>=1.26.3,<2.6`，在Python3.13要求 `>=2.1,<2.6`，在Python3.14要求 `>=2.3.2,<2.6`，在Python3.15要求 `>=2.5.2,<2.6`；jsonschema要求 `>=4.25.1,<4.27`。源码 `requirements/` 保存四个Windows精确环境快照；允许范围不代表所有中间版本及交叉组合都经过测试。按用户指定的发布版本或wheel安装，离线安装须事先备齐依赖；不要为解决安装错误更改信号、阈值或DBC。
 

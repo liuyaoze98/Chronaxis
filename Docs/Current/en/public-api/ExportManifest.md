@@ -30,4 +30,4 @@ for path in exported.output_files:
 
 ## Source locations
 
-- [`src/chronaxis/results/manifest.py:392`](../../../../src/chronaxis/results/manifest.py#L392) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/results/manifest.py:451`](../../../../src/chronaxis/results/manifest.py#L451) — line number in the Chronaxis 0.6.0 source.

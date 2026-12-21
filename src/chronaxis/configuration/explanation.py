@@ -5,6 +5,8 @@
 """
 from collections.abc import Mapping
 
+from ..planning.time_conditions import conversion_moment
+
 
 OPERATIONS={
     'integral':'integral (hold the previous value)',
@@ -13,11 +15,22 @@ OPERATIONS={
     'sample_minimum':'minimum of valid samples','sample_maximum':'maximum of valid samples',
     'min_time':'minimum over valid time','max_time':'maximum over valid time',
     'duration':'total time the condition held','select':'select records that meet the condition',
+    'sample_count':'number of valid samples',
+    'point_event_count':'number of point events','activity_count':'number of activities',
+    'segment_count':'number of final segments',
+    'sample_variance':'variance of valid samples','sample_stddev':'standard deviation of valid samples',
+    'sample_rms':'root mean square of valid samples',
+    'time_variance':'variance over valid time (weighted by valid duration)',
+    'time_stddev':'standard deviation over valid time (weighted by valid duration)',
+    'time_rms':'root mean square over valid time (weighted by valid duration)',
+    'sample_quantile':'quantile of valid samples (linear interpolation)',
+    'sample_median':'median of valid samples',
 }
 RULES={'condition_duration':'condition held','rising_edge':'rising edge (false to true)',
        'falling_edge':'falling edge (true to false)','start_only':'fixed window after a trigger',
        'window_delta':'change within a look-back window','debounce':'debounced condition','hysteresis':'different conditions to enter and exit',
-       'start_end':'a start condition starts it, an end condition stops it'}
+       'start_end':'a start condition starts it, an end condition stops it',
+       'transition':'strict jump from one state straight to another'}
 SOURCES={'memory':'in-memory data in the config','signal_csv':'decoded signal CSV',
          'can_blf':'CAN binary BLF','can_asc':'CAN text ASC','asc_or_blf':'CAN ASC/BLF volumes','raw_can_csv':'raw CAN frame CSV'}
 
@@ -85,6 +98,22 @@ def _rule_lines(plan):
     rule_indices={item['name']:index for index,item in enumerate(plan.raw_config.get('rules',()))}
     for rule in plan.rules:
         index=rule_indices.get(rule.rule_id)
+        if rule.transition is not None:
+            # 跳转规则写出两侧状态、两个保持时长及其来源，以及结果是一个时刻还是一段。
+            spec=rule.transition
+            line=(f'  {rule.rule_id}: {RULES[rule.rule_type]}; from '
+                +(f'no data on {spec.from_no_data}' if spec.from_no_data is not None else rule.condition.text)+'; to '
+                +(f'no data on {spec.to_no_data}' if spec.to_no_data is not None else rule.exit_condition.text)+'; '
+                +_setting(plan,'minimum hold before the jump',time_text(spec.from_minimum_ns),'rules',index,'from_minimum_duration')+', '
+                +_setting(plan,'minimum hold after the jump',time_text(spec.to_minimum_ns),'rules',index,'to_minimum_duration')
+                +('; result: one span from the first hold to the end of the second' if spec.segment else '; result: one instant at the jump'))
+            if rule.time_comparisons:
+                # 两侧条件里的时间比较（TIME-COND-01），写法与其他规则相同。
+                line+=(f'; time conditions (recorded times of source {rule.time_source}, converted '
+                       f'{conversion_moment(plan.sources, rule.time_source)}): '
+                       +'; '.join(item.describe() for item in rule.time_comparisons))
+            lines.append(line)
+            continue
         line=f'  {rule.rule_id}: {RULES[rule.rule_type]}; condition {rule.condition.text}'
         if rule.minimum_duration_ns is not None:
             line+=('; held for more than ' if rule.duration_comparison == '>' else '; held for at least ')+time_text(rule.minimum_duration_ns)
@@ -100,6 +129,11 @@ def _rule_lines(plan):
             line+=f'; look back {time_text(spec.window_ns)}, threshold {spec.threshold}, direction {spec.direction}, monotonic {spec.monotonic}'
         if rule.start_end is not None:
             line+='; wait limit '+('none' if rule.start_end.timeout_ns is None else time_text(rule.start_end.timeout_ns))
+        # 时间比较（TIME-COND-01）：explain不读日志，具体的分析时间打开文件时（信号表与内存来源是运行开始时）才换算。
+        if rule.time_comparisons:
+            line+=(f'; time conditions (recorded times of source {rule.time_source}, converted '
+                   f'{conversion_moment(plan.sources, rule.time_source)}): '
+                   +'; '.join(item.describe() for item in rule.time_comparisons))
         # 开始/结束规则的首次策略存于专用规格；活动和稳定性规则没有该配置项。
         if rule.rule_type not in ('condition_duration','debounce','hysteresis'):
             emit=rule.start_end.emit_initial if rule.start_end is not None else rule.emit_initial
@@ -144,7 +178,10 @@ def explanation_text(plan,report,*,backend_override=None):
             paths=', '.join(str(item.path) for item in config.inputs)
         lines.append(f'  {source.name}: {SOURCES[source.source_type]}; {paths}; time unit {source.time_unit}, offset {time_text(config.offset_ns)}')
         if source.source_type in ('can_blf','can_asc','asc_or_blf','raw_can_csv'):
-            if config.dbc_path is None:
+            if config.dbc_path is None and config.channel is not None:
+                # 没有DBC但有解码通道：来源只用位段信号，直接按字节和位取值（BIT-SIGNAL-01）。
+                lines.append(f'    channel {config.channel + 1}, no DBC (the signals take bits straight from the frames)')
+            elif config.dbc_path is None:
                 # 没有DBC的来源只能导出、转换原帧（FRAME-CONVERT-01）。
                 lines.append('    no DBC (raw frames are only exported or converted; signals are not decoded)')
             else:
@@ -178,8 +215,12 @@ def explanation_text(plan,report,*,backend_override=None):
             # 人读说明沿用配置通道；内部规范键和机器报告仍保持0基模型合同。
             from ..sources.can_spec import can_field_from_key
             field=can_field_from_key(signal.field)
+            # 位段信号（BIT-SIGNAL-01）写出占用的字节与位、字节序、符号和换算，供用户对照报文核对写法。
+            from ..sources.bit_fields import BitField, is_bit_field
+            what=('bits: '+BitField.parse(field.signal).layout_text() if is_bit_field(field.signal)
+                  else f'signal {field.signal}')
             location=(f'{signal.source} channel {field.channel+1}, frame 0x{field.frame_id:X}'
-                      f' ({field.frame_id}), signal {field.signal}')
+                      f' ({field.frame_id}), {what}')
         lines.append(f'  {signal.name} ← {location}; unit {signal.unit}; '
             f'expire time valid_for={validity}; '
             +_setting(plan,'sample policy','hold the latest valid value until it expires (backward_hold)',
@@ -195,7 +236,16 @@ def explanation_text(plan,report,*,backend_override=None):
     for index,calculation in enumerate(plan.calculations):
         signal='no single signal' if calculation.signal is None else calculation.signal.text
         condition='' if calculation.condition is None else '; filter '+calculation.condition.text
-        lines.append(f'  {calculation.calculation_id}: {OPERATIONS[calculation.operation]}; '
+        # 表里没有的运算（例如扩展登记的归约）直接写运算名，不让说明因为缺一条译文而中断。
+        operation=OPERATIONS.get(calculation.operation,calculation.operation)
+        # 对象计数写出数的是哪条规则或哪个窗口；分位数和方差类写出实际采用的q与ddof。
+        if calculation.count_target is not None:
+            operation+=(' of window ' if calculation.operation=='segment_count' else ' of rule ')+calculation.count_target
+        if calculation.q is not None:
+            operation+=f', q={calculation.q}'
+        if calculation.ddof is not None:
+            operation+=', '+_setting(plan,'ddof',calculation.ddof,'calculations',index,'ddof')
+        lines.append(f'  {calculation.calculation_id}: {operation}; '
             f'{_scope(calculation.scope)}; signal {signal}; result unit {calculation.unit}{condition}; '
             +_setting(plan,'minimum valid coverage',calculation.minimum_coverage,'calculations',index,'minimum_coverage')
             +f', partial result policy {calculation.partial_policy}')
@@ -217,6 +267,9 @@ def explanation_text(plan,report,*,backend_override=None):
     lines.append('  '+_setting(plan,'result table format',plan.outputs.tables,'outputs','tables')+'; manifest format JSON')
     contributions={'none':'off','full':'every frame saved'}[plan.outputs.contributions]
     lines.append('  '+_setting(plan,'per-message contributions',contributions,'outputs','contributions'))
+    if plan.outputs.event_report:
+        lines.append('  event report: on; a text file with counts, times, durations and the input file of each event is written, '
+                     'and the event table gets three more columns')
     for name,label,output in (('signal_csv','signal CSV export',plan.outputs.signal_csv),
                               ('can_frames','CAN frame export',plan.outputs.can_frames)):
         if output is None:

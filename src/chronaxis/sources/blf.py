@@ -1,4 +1,12 @@
-"""为普通分析与高性能积分器共用既有python-can BLFReader；不重新实现BLF格式解析。
+"""为普通分析与高性能积分器读取BLF文件。
+
+读法有两种，读出的帧、帧序号与各帧时间相同（由test_blf_blocks逐项核对：各类对象、不规整与损坏的内容、任意位置截断）：
+- 逐帧读取：沿用python-can的BLFReader，每帧建一个消息对象。要全部帧的读法（导出原帧、高性能积分器、旧式来源、
+  input_check为full的检查）用它。
+- 整块扫描（PERF-ROUND3-01，见blf_blocks）：只挑目标帧的读法由本模块解压容器、遍历对象头，按通道和报文ID挑帧，
+  只给挑中的帧建消息对象；其余帧只计帧数、首末时间与时间先后。文件头仍由python-can读取。预算余量不足
+  （少于BLOCK_HEADROOM）或环境变量CHRONAXIS_BLF_BLOCKS=0时保持逐帧读取。`inspect`统计全部帧时也按块取列统计。
+python-can以后若改变BLF解析的行为，整块扫描不会自动跟着变，由专项测试在所支持的python-can版本上发现差异。
 
 只保留当前报文，DBC由混合来源共用一次。账本计入本层对象；第三方解压器内部
 分配与原BLF路径一样不代表硬RSS上限。不扫描文件、不补日期、不改原帧字段。
@@ -6,6 +14,7 @@ BLF没有公开规范：文件头起点是不带时区的日期时间（Windows 
 相对它的偏移。python-can按UTC数值换算文件头，得到的秒数即“记录时钟”；声明时区后，absolute
 分析时间为记录时钟减时区。文件头无效时读取库返回0，视为没有日期。
 """
+import os
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -15,6 +24,14 @@ from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_ow
 from ..timebase.conversion import convert_time, checked_add_ns, require_int64_ns, INT64_MAX
 from .file_boundaries import boundary_message
 from .raw_can import RawCANRecord, CANTextError
+
+
+# 整块扫描（PERF-ROUND3-01）：每块解压内容的目标字节数；一次持有的内容、拼接时的副本及各列按它的4倍估算。
+# 512KiB一块时处理器缓存放得下，实测比更大的块快。
+_BLOCK_BYTES = 512 << 10
+_BLOCK_COST = 4 * _BLOCK_BYTES
+# 预算余量至少这么多才用整块扫描：余量小的计划保持逐帧读，不因换读法而超预算。并行读取给每个工作进程的预算按它加。
+BLOCK_HEADROOM = 4 * _BLOCK_COST
 
 
 @dataclass(frozen=True)
@@ -84,6 +101,14 @@ class BLFRead:
             from ..execution.can_batch_reader import _float_seconds_ns
             self._convert_float=_float_seconds_ns
         self._file = self._reader = self._iterator = None
+        # 整块扫描的状态：_blocks为块迭代器（None表示逐帧读）；_block为当前块，_block_base是它第一帧在本文件内的序号，
+        # _block_at是块内下一个尚未计入的帧，_chosen与_chosen_at是块内挑中帧的下标及取到第几个。
+        self._blocks = self._block = self._emit_array = self._np = self._block_message_type = self._block_iterator = None
+        self._blocks_unchecked = False
+        self._block_base = self._block_at = self._chosen_at = 0
+        self._chosen = ()
+        self._block_ordered = False  # 当前块各帧的原始秒是否全程不降且都在安全范围内。
+        self._block_refused = False  # 当前块已判定不能整批交出（selected_block），留给逐帧处理。
         # 日期参照与平移在打开文件头后确定；构造失败时保持没有日期的初值。
         self.anchor_ns, self.anchor_has_fraction = None, False
         self.time_shift_ns, self._export_delta = spec.offset_ns, spec.file_offset_ns
@@ -102,6 +127,7 @@ class BLFRead:
             self._reader = can.BLFReader(self._file)
             self._iterator = iter(self._reader)
             self._configure_clock()
+            self._start_blocks()
             # 原始秒的绝对值留出1秒余量后仍小于该界，换算并加偏移就不会超出int64。
             limit=(INT64_MAX-abs(self.time_shift_ns))/1e9-1.0
             if limit>0:
@@ -109,6 +135,325 @@ class BLFRead:
         except BaseException as error:
             _cleanup_owner(self,error,'blf_read_cleanup_owner','mixed-source BLF setup')
             raise
+
+    def _start_blocks(self) -> None:
+        """只挑目标帧的读法在条件满足时改用整块扫描（PERF-ROUND3-01）。参数: 无。返回: None。异常: 无。
+
+        条件: 读取器是python-can自己的BLFReader（测试替身保持逐帧读）；通道与报文ID都是整数；
+        预算余量不少于BLOCK_HEADROOM（余量小的计划保持逐帧读，不因换读法而超预算）。
+        环境变量CHRONAXIS_BLF_BLOCKS=0关闭整块扫描，用于对照测量。
+        """
+        if not self._projection_only or self._frame_only or os.environ.get('CHRONAXIS_BLF_BLOCKS') == '0':
+            return
+        reader = self._reader
+        if type(reader).__module__ != 'can.io.blf' or type(reader).__name__ != 'BLFReader' or getattr(reader, 'file', None) is not self._file:
+            return
+        if self._channel is not None and type(self._channel) is not int or not self._emit_frame_ids \
+                or any(type(item) is not int for item in self._emit_frame_ids):
+            return
+        budget = self._budget
+        if type(getattr(budget, 'memory_budget_bytes', None)) is not int or budget.ram_bytes + BLOCK_HEADROOM > budget.memory_budget_bytes:
+            return
+        from importlib import import_module
+        from . import blf_blocks
+        _reserve_owned_ram(self, _BLOCK_COST, '_fixed_cost')
+        self._np = blf_blocks.np
+        self._emit_array = self._np.array(sorted(self._emit_frame_ids), dtype=self._np.int64)
+        # 记下打开时的库迭代器与消息类型：第一次取帧时若发现被换过（替身读取），就不用整块扫描。
+        self._block_message_type, self._block_iterator, self._blocks_unchecked = self._native_message_type, self._iterator, True
+        self._blocks = iter(blf_blocks.BLFBlockScanner(self._file, reader.start_timestamp, self._native_message_type,
+                                                       import_module('can.io.blf').BLFParseError, block_bytes=_BLOCK_BYTES))
+
+    def _next_selected(self):
+        """整块扫描：取下一个挑中的帧，并把它之前跳过的帧按逐帧读取的规则计入首末时间与顺序检查。
+
+        参数: 无。
+        返回: (消息, 本文件内的帧序号)。
+        异常: StopIteration为文件读完；其余与逐帧读取同一文件时相同。
+        """
+        np = self._np
+        while True:
+            block = self._block
+            if block is not None and self._chosen_at < len(self._chosen):
+                index = self._chosen[self._chosen_at]
+                self._chosen_at += 1
+                if index > self._block_at:
+                    self._skip(block, self._block_at, index)
+                self._block_at = index + 1
+                return block.message(index), self._block_base + index
+            if block is not None:
+                # 这一块里挑中的帧已取完：把块尾剩下的帧计入，再读下一块。
+                if block.count > self._block_at:
+                    self._skip(block, self._block_at, block.count)
+                self._block_base += block.count
+                self.count = self._block_base
+                self._block = None
+            block = next(self._blocks)
+            ids = self._emit_array
+            chosen = block.arbitration_id == ids[0] if ids.size == 1 else np.isin(block.arbitration_id, ids)
+            if self._channel is not None:
+                chosen &= block.channel == self._channel
+            self._block, self._block_at, self._chosen_at = block, 0, 0
+            self._block_refused = False
+            self._chosen = np.flatnonzero(chosen).tolist()
+            seconds = block.seconds
+            # 不降用“后一帧不小于前一帧”判断，时间不是有限数时不成立；首尾在安全范围内则全部在范围内。
+            self._block_ordered = bool(self._time_scope == 'source' and self._safe_lo < seconds[0] and seconds[-1] < self._safe_hi
+                                       and (block.count < 2 or np.all(seconds[1:] >= seconds[:-1])))
+
+    def _skip(self, block: 'BLFBlock', lo: int, hi: int) -> None:
+        """把一块里第lo到hi-1帧（都没被挑中）计入首末时间与顺序检查，结果与逐帧处理相同。
+
+        参数:
+            block: 当前块（BLFBlock）。
+            lo: 这一段第一帧在块内的下标。
+            hi: 这一段最后一帧之后的下标，大于lo。
+        返回: None。
+        异常: CANTextError为时间回退；换算越界等错误与逐帧读取相同。
+        """
+        if self._time_scope != 'source':
+            # 只看目标帧时间或完全不看时间的读法，跳过的帧不留任何事实。
+            return
+        if self._block_ordered and (lo or not self._time_check_all or self._order_f is not None and block.seconds[0] >= self._order_f):
+            # 整块原始秒不降：这一段最早是第一帧、最晚是最后一帧，每帧都不早于前一帧，逐帧处理也只会走“不降”的分支。
+            # lo大于0时前一帧就在本块里（刚计入或刚交出），比较点正是它；lo为0时要先确认不早于上一块的最后一帧。
+            low, high = float(block.seconds[lo]), float(block.seconds[hi - 1])
+            if self._lo_f is None or low < self._lo_f:
+                self._lo_f = low
+            if self._hi_f is None or high > self._hi_f:
+                self._hi_f = high
+            if self._time_check_all:
+                self._order_f, self._order_dirty = high, True
+            return
+        np = self._np
+        seconds = block.seconds[lo:hi]
+        first = self._block_base + lo
+        if self._time_check_all and self._order_f is None:
+            # 本文件还没有顺序比较点：第一帧按逐帧规则处理（与上一文件结尾比较并记下本文件起点）。
+            self._skipped_frame(float(seconds[0]), first)
+            seconds, first = seconds[1:], first + 1
+            if not seconds.size:
+                return
+        low, high = float(seconds.min()), float(seconds.max())
+        if not (self._safe_lo < low and high < self._safe_hi):
+            # 有的帧换算后可能越界，或时间不是有限数：逐帧按原规则处理，报错也相同。
+            for offset, value in enumerate(seconds.tolist()):
+                self._skipped_frame(value, first + offset)
+            return
+        if self._time_check_all:
+            previous = np.empty_like(seconds)
+            previous[0] = self._order_f
+            previous[1:] = seconds[:-1]
+            backward = np.flatnonzero(seconds < previous)
+            if backward.size:
+                # 原始秒有回退：回退的那几帧按逐帧规则用精确纳秒比较，其余各段成批计入。
+                start = 0
+                for index in backward.tolist():
+                    if index > start:
+                        self._span(seconds[start:index])
+                    self._skipped_frame(float(seconds[index]), first + index)
+                    start = index + 1
+                if start < seconds.size:
+                    self._span(seconds[start:])
+                return
+            # 原始秒全程不降：换算后也不降，比较点直接移到最后一帧。
+            self._order_f, self._order_dirty = float(seconds[-1]), True
+        if self._lo_f is None or low < self._lo_f:
+            self._lo_f = low
+        if self._hi_f is None or high > self._hi_f:
+            self._hi_f = high
+
+    def _span(self, seconds: 'np.ndarray') -> None:
+        """把一段原始秒不降、都在安全范围内的帧成批计入。参数: seconds为非空float64数组。返回: None。异常: 无。"""
+        low, high = float(seconds.min()), float(seconds.max())
+        if self._lo_f is None or low < self._lo_f:
+            self._lo_f = low
+        if self._hi_f is None or high > self._hi_f:
+            self._hi_f = high
+        if self._time_check_all:
+            self._order_f, self._order_dirty = float(seconds[-1]), True
+
+    def _skipped_frame(self, seconds: float, sequence: int) -> None:
+        """按逐帧读取的规则计入一个没被挑中的帧；各分支与__next__里非目标帧的处理逐句对应。
+
+        参数:
+            seconds: 这一帧的原始秒。
+            sequence: 这一帧在本文件内的序号，报错时使用。
+        返回: None。
+        异常: CANTextError为时间回退；换算越界与非有限时间按原样报出。
+        """
+        # 帧数与逐帧读法一样在处理这一帧之前计入，报错时两种读法停在同一个帧数上。
+        self.count = sequence + 1
+        if self._safe_lo < seconds < self._safe_hi:
+            if self._lo_f is None or seconds < self._lo_f:
+                self._lo_f = seconds
+            if self._hi_f is None or seconds > self._hi_f:
+                self._hi_f = seconds
+            if self._time_check_all:
+                if self._order_f is not None and seconds >= self._order_f:
+                    self._order_f, self._order_dirty = seconds, True
+                else:
+                    mapped = self._mapped(seconds)
+                    previous = self.last_order_ns
+                    if previous is not None and mapped < previous:
+                        raise self._boundary_error(sequence, mapped)
+                    if self.first_order_ns is None:
+                        self.first_order_ns = mapped
+                    self._order_f, self._last_order_exact, self._order_dirty = seconds, mapped, False
+            return
+        raw_ns, _ = self._convert_float(seconds)
+        mapped = checked_add_ns(raw_ns, self.time_shift_ns)
+        if self._lo_f is None or seconds < self._lo_f:
+            self._lo_f = seconds
+        if self._hi_f is None or seconds > self._hi_f:
+            self._hi_f = seconds
+        if self._time_check_all:
+            previous = self.last_order_ns
+            if previous is not None and mapped < previous:
+                raise self._boundary_error(sequence, mapped)
+            if self.first_order_ns is None:
+                self.first_order_ns = mapped
+            self._order_f, self._last_order_exact, self._order_dirty = seconds, mapped, False
+
+    def selected_block(self):
+        """整块扫描时把下一块里挑中的帧一次给出（PERF-ROUND3-01/G6）；随后用take_block整批计入，或照常逐帧迭代。
+
+        参数: 无。
+        返回: (块, 挑中帧的下标数组)；现在不能整批处理时为None，调用方照常逐帧next。
+        异常: 读下一块时与逐帧读取相同的错误。
+        不能整批处理的情形: 不是整块扫描的读法；当前块已经逐帧取过一部分；块里的帧不全是头版本1的经典CAN帧；
+            本文件还没有顺序比较点（每个文件的第一块）；这一块的时间不是全程不降、或早于上一块的结尾、或可能换算越界；
+            读法不看时间、或要保留记录时间。这些情形逐帧处理会有额外的判断或报错，保持原样。
+            单个BLF文件的串行读法（binary_time）在整块扫描时与其他读法用同一套时间换算，同样可以整批处理。
+        文件读完时也返回None：调用方接着next会得到文件结束。
+        """
+        if (self._blocks is None or self._blocks_unchecked or self._frame_only or self._retain_source_time
+                or self._selected_ids is not None or self._time_scope == 'none' or self._closed):
+            return None
+        np = self._np
+        block = self._block
+        if block is not None:
+            if self._chosen_at or self._block_at:
+                if self._chosen_at < len(self._chosen):
+                    return None
+                # 这一块里挑中的帧已逐帧取完：把块尾剩下的帧计入，再读下一块（与_next_selected相同）。
+                if block.count > self._block_at:
+                    self._skip(block, self._block_at, block.count)
+                self._block_base += block.count
+                self.count = self._block_base
+                self._block = block = None
+            elif self._block_refused:
+                return None
+        if block is None:
+            try:
+                block = next(self._blocks)
+            except StopIteration:
+                return None
+            ids = self._emit_array
+            chosen = block.arbitration_id == ids[0] if ids.size == 1 else np.isin(block.arbitration_id, ids)
+            if self._channel is not None:
+                chosen &= block.channel == self._channel
+            self._block, self._block_at, self._chosen_at = block, 0, 0
+            self._chosen = np.flatnonzero(chosen).tolist()
+            seconds = block.seconds
+            self._block_ordered = bool(self._time_scope == 'source' and self._safe_lo < seconds[0] and seconds[-1] < self._safe_hi
+                                       and (block.count < 2 or np.all(seconds[1:] >= seconds[:-1])))
+            self._block_refused = False
+        chosen = np.array(self._chosen, dtype=np.intp)
+        seconds = block.seconds
+        picked = seconds[chosen]
+        usable = block.classic is not None and self._order_f is not None
+        if usable and self._time_scope == 'source':
+            # 全部帧都参与首末统计：整块不降、不越界，且不早于比较点（核全部帧的顺序时比较点是上一块的最后一帧，
+            # 只核目标帧时是上一个目标帧）。
+            first = seconds[0] if self._time_check_all else (picked[0] if picked.size else None)
+            usable = self._block_ordered and (first is None or first >= self._order_f)
+        elif usable:
+            # 只看目标帧的时间：这些帧自己不降、不越界、不早于上一个目标帧。
+            usable = not picked.size or bool(self._safe_lo < picked[0] and picked[-1] < self._safe_hi and picked[0] >= self._order_f
+                                             and (picked.size < 2 or np.all(picked[1:] >= picked[:-1])))
+        if not usable:
+            self._block_refused = True
+            return None
+        return block, chosen
+
+    @property
+    def block_done(self) -> bool:
+        """整块扫描时当前块里挑中的帧是否已取完（或还没有装入块）。参数: 无。返回: bool；不是整块扫描时为False。异常: 无。"""
+        return self._blocks is not None and (self._block is None or self._chosen_at >= len(self._chosen))
+
+    def leave_block(self) -> None:
+        """调用方看过selected_block给出的块后决定不整批处理：这一块留给逐帧迭代。参数: 无。返回: None。异常: 无。"""
+        self._block_refused = True
+
+    def take_block(self, block: 'BLFBlock', chosen: 'np.ndarray') -> tuple:
+        """把selected_block给出的那一块整批计入：效果与把这一块逐帧取完相同（首末时间、顺序比较点、帧数）。
+
+        参数: block为紧接着的上一次selected_block返回的块；chosen为那一次返回的挑中帧下标。
+        返回: (挑中帧在本文件内的序号, 挑中帧的分析时刻)，两个int64数组。
+        异常: ValueError为没有先调用selected_block，或中间已逐帧取过。
+        分析时刻的算式与逐帧读取相同：读取库的秒按精确二进制值、最近偶数舍入成纳秒，再加分析平移；
+        selected_block已确认这些秒在安全范围内，换算与相加不会越界。
+        """
+        if block is not self._block or self._chosen_at or self._block_at or self._block_refused:
+            raise ValueError('take_block needs the block that selected_block has just returned')
+        from .blf_blocks import seconds_to_ns
+        np = self._np
+        seconds = block.seconds
+        picked = seconds[chosen]
+        mapped = seconds_to_ns(picked) + self.time_shift_ns
+        if self._time_scope == 'source':
+            low, high = float(seconds[0]), float(seconds[-1])
+        elif picked.size:
+            low, high = float(picked[0]), float(picked[-1])
+        else:
+            low = high = None
+        if low is not None:
+            if self._lo_f is None or low < self._lo_f:
+                self._lo_f = low
+            if self._hi_f is None or high > self._hi_f:
+                self._hi_f = high
+        if picked.size:
+            # 最后一个目标帧按逐帧规则成为比较点（精确纳秒已知）。
+            self._order_f, self._last_order_exact, self._order_dirty = float(picked[-1]), int(mapped[-1]), False
+        if self._time_scope == 'source' and self._time_check_all and (not picked.size or int(chosen[-1]) != block.count - 1):
+            # 块尾还有没挑中的帧：比较点移到最后一帧，精确纳秒到用时再换算。
+            self._order_f, self._order_dirty = float(seconds[-1]), True
+        sequences = self._block_base + chosen.astype(np.int64)
+        self._block_base += block.count
+        self.count = self._block_base
+        self._block = None
+        return sequences, mapped
+
+    def frame_blocks(self, block_bytes: int = _BLOCK_BYTES):
+        """按块给出本文件的全部帧（PERF-ROUND3-01，供`inspect`按列统计），不为每一帧建消息对象。
+
+        参数: block_bytes为每块解压后内容的目标字节数。
+        返回: BLFBlock的迭代器；不能按块读时为None（读取器不是python-can自己的BLFReader、已经开始逐帧读取、
+            开关CHRONAXIS_BLF_BLOCKS=0或预算余量不足），调用方改用逐帧迭代。
+        异常: 预算错误。
+        各块的帧合起来就是逐帧读取会交出的全部帧，先后相同；调用本方法后不要再逐帧迭代本对象。
+        分析时间与记录时间由调用方用time_shift_ns、export_delta、anchor_ns按同样的算式得到。
+        """
+        reader = self._reader
+        if (self.count or self._blocks is not None or os.environ.get('CHRONAXIS_BLF_BLOCKS') == '0'
+                or type(reader).__module__ != 'can.io.blf' or type(reader).__name__ != 'BLFReader'
+                or getattr(reader, 'file', None) is not self._file):
+            return None
+        budget = self._budget
+        if type(getattr(budget, 'memory_budget_bytes', None)) is not int or budget.ram_bytes + BLOCK_HEADROOM > budget.memory_budget_bytes:
+            return None
+        from importlib import import_module
+        from . import blf_blocks
+        # 一次持有的内容、拼接时的副本及各列按块大小的4倍估算，与只挑目标帧时相同。
+        _reserve_owned_ram(self, 4 * block_bytes, '_fixed_cost')
+        return iter(blf_blocks.BLFBlockScanner(self._file, reader.start_timestamp, self._native_message_type,
+                                               import_module('can.io.blf').BLFParseError, block_bytes=block_bytes))
+
+    @property
+    def export_delta(self) -> int:
+        """记录时间相对读取库秒数换算值的固定差（纳秒）。参数: 无。返回: int。异常: 无。"""
+        return self._export_delta
 
     def _configure_clock(self) -> None:
         """按文件头确定记录时钟、日期参照及分析平移。参数: 无。返回: None。
@@ -208,9 +553,21 @@ class BLFRead:
         try:
             while True:
                 if self._check_cancel is not None: self._check_cancel()
-                message = next(self._iterator)
-                sequence = self.count
-                self.count += 1
+                if self._blocks_unchecked:
+                    # 第一次取帧：打开之后库迭代器或“原生消息类型”被换掉时（替身读取的测试会这样做），帧不再来自文件本身，
+                    # 或每一帧都要走完整字段检查。这时还没读过任何一块，退回逐帧读法，并退还整块扫描的预算。
+                    self._blocks_unchecked = False
+                    if self._iterator is not self._block_iterator or self._native_message_type is not self._block_message_type:
+                        self._blocks = None
+                        _release_owned_ram(self, _BLOCK_COST, '_fixed_cost')
+                if self._blocks is not None:
+                    # 整块扫描：拿到的已是挑中的帧，它之前跳过的帧已按同样的规则计入。
+                    message, sequence = self._next_selected()
+                    self.count = sequence + 1
+                else:
+                    message = next(self._iterator)
+                    sequence = self.count
+                    self.count += 1
                 if self._frame_only:
                     return message
                 serial_id=message.arbitration_id if self._binary_time else None
@@ -222,7 +579,7 @@ class BLFRead:
                     _item_base_size(fallback_frame,sequence)
                     self.full_check_count += 1
                 if self._projection_only:
-                    selected=(self._channel is None or message.channel==self._channel) and (serial_id if self._binary_time else message.arbitration_id) in self._emit_frame_ids
+                    selected=self._blocks is not None or (self._channel is None or message.channel==self._channel) and (serial_id if self._binary_time else message.arbitration_id) in self._emit_frame_ids
                     # 纯消息公式不读取时间；保留原消息供同次DBC解码，不制造零秒或原帧导出能力。
                     if self._time_scope=='none':
                         if not selected:
@@ -255,14 +612,20 @@ class BLFRead:
                     raw_ns,quantized=self._convert_float(seconds)
                     mapped=checked_add_ns(raw_ns,self.time_shift_ns)
                     # 走到这里时seconds已是有限float且换算成功，可以并入浮点首末。
+                    # 首末时间换成纳秒时要的正是这里刚算出的mapped（同一个秒数、同样的换算加平移），直接记进缓存，读取时不再换算一遍。
                     if self._lo_f is None or seconds<self._lo_f:
                         self._lo_f=seconds
+                        self._lo_cache=(seconds,mapped)
                     if self._hi_f is None or seconds>self._hi_f:
                         self._hi_f=seconds
+                        self._hi_cache=(seconds,mapped)
                     if self._time_check_all or selected:
-                        previous=self.last_order_ns
-                        if previous is not None and mapped<previous:
-                            raise self._boundary_error(sequence,mapped)
+                        # 比较点还是原始秒（上一帧是跳过的帧）且不晚于本帧时，换算后也不会晚于本帧，不必把它换成纳秒再比；
+                        # 其余情况（含本文件第一帧、原始秒回退）照旧用精确纳秒比较。
+                        if not (self._order_dirty and self._order_f<=seconds):
+                            previous=self.last_order_ns
+                            if previous is not None and mapped<previous:
+                                raise self._boundary_error(sequence,mapped)
                         if self.first_order_ns is None:
                             self.first_order_ns=mapped
                         self._order_f,self._last_order_exact,self._order_dirty=seconds,mapped,False

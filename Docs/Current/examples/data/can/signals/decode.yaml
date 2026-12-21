@@ -1,0 +1,7 @@
+sources:                         # 要解码的一组报文文件；只写一个来源
+  - paths: vehicle.asc           # 输入文件、目录或通配符；相对路径从本配置文件所在目录计算
+    dbc_by_channel:              # 各通道的DBC；键是通道编号的字符串
+      '1': vehicle.dbc           # 通道1的报文按这份DBC解码
+outputs:                         # 写出设置
+  decoded_csv:                   # 把报文解出来写成CSV；由chronaxis can decode运行
+    name: vehicle                # 输出文件名，不含扩展名；说明表是vehicle_signals.csv

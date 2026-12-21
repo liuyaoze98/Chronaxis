@@ -157,6 +157,18 @@
           "title": "报文文件转换"
         },
         {
+          "path": "frame-compare.md",
+          "title": "两份报文文件逐帧比对"
+        },
+        {
+          "path": "frame-decode.md",
+          "title": "报文解码导出CSV"
+        },
+        {
+          "path": "frame-edit.md",
+          "title": "按信号改写报文"
+        },
+        {
           "path": "cli.md",
           "title": "命令行参考"
         },

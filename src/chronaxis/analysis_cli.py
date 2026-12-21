@@ -152,6 +152,14 @@ def run_analysis(arguments) -> int:
     副作用: AnalysisRunner建立专用暂存并读来源，write在输出根新增本次文件；不删除已有产物。
     """
     plan = load_analysis_plan(arguments.plan)
+    if getattr(arguments, 'event_report', False) and not plan.outputs.event_report:
+        # 命令行开关只对本次运行生效；与配置里写outputs.event_report: true走同一条路，限制也相同。
+        from dataclasses import replace
+        from .planning.checks import PlanValidationError
+        if plan.outputs.tables != 'readable_csv':
+            raise PlanValidationError('$.outputs.tables', '--event-report is written together with the readable result tables only',
+                hint='leave outputs.tables out (readable_csv), or run without --event-report')
+        plan = replace(plan, outputs=replace(plan.outputs, event_report=True))
     output = _new_output(arguments)
     runner = AnalysisRunner(backend=arguments.backend)
     manifest = None
@@ -175,6 +183,19 @@ def run_analysis(arguments) -> int:
             text_notes = state_text_messages(plan)
             if text_notes:
                 summary['state_text_messages'] = text_notes
+            # 规则条件里的时间比较与执行方式（TIME-COND-01）：与validate相同的说明，含不走按列路径的原因。
+            from .planning.reports import time_condition_messages
+            time_notes = time_condition_messages(plan)
+            if time_notes:
+                # 运行后各时间比较已换算成分析时间：写实际切点（运行清单的time_condition_notes），末行“在切点上补查”的说明照旧。
+                runtime = list(result.metadata.time_condition_notes)
+                summary['time_condition_messages'] = runtime + time_notes[-1:] if runtime else time_notes
+            # 原帧导出里各条改写的计数（CAN-TOOLS-03/C2），口径与转换命令相同。
+            if result.metadata.frame_edits:
+                summary['frame_edits'] = [dict(item) for item in result.metadata.frame_edits]
+            # 打开校正时各报文的计数器、校验码计数与原文件核对（C3）。
+            if result.metadata.frame_protection:
+                summary['frame_protection'] = [dict(item) for item in result.metadata.frame_protection]
             # ASC分卷对齐、move_to_follow平移的说明与警告（FIX-RIGID-01/B、VOLUME-JOIN-01）。
             if result.metadata.file_merge_notes:
                 summary['file_merge_notes'] = list(result.metadata.file_merge_notes)

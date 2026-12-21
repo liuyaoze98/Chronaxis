@@ -135,6 +135,35 @@ class ReferenceSampleReduction:
             selected_unknown, false_duration, samples, merge_ranges(value_unknown), merge_ranges(condition_unknown),
             quality, self._input_unit, self._dtype, series.binding_identity, series.source_refs)
 
+    def push_totals(self, value_duration_ns: int, selected_duration_ns: int, samples: int, candidate: 'float | None' = None):
+        """累计调用方按push的同一套规则整批算出的合计（PERF-ROUND3-01，按列入口使用）。
+
+        参数:
+            value_duration_ns (int): 本批的值有效时长，非负纳秒。
+            selected_duration_ns (int): 本批值有效且条件为真的时长，非负纳秒，不超过value_duration_ns。
+            samples (int): 本批计入的真实样本数（半开窗口内、真实更新、值有效、条件为真）。
+            candidate (float | None): 本批的极值候选，仅sample_minimum/sample_maximum可给，
+                须是本批样本中按原顺序最先达到极值的那一个；本批没有样本时为None。
+        返回: None。
+        异常: ValueError为本运算要逐个样本的数值（均值、方差类、分位数），或参数不合法。
+        只接计数与极值：样本数是整数相加，极值是“先到先得”的比较，都与怎样分批无关；
+        均值要按原顺序逐项求和，不能只给合计。
+        """
+        operation = self._spec.operation
+        if operation not in ('sample_count', 'sample_minimum', 'sample_maximum'):
+            raise ValueError('The total entry is only for sample counts and sample extremes')
+        if (any(type(item) is not int for item in (value_duration_ns, selected_duration_ns, samples))
+                or not 0 <= selected_duration_ns <= value_duration_ns or samples < 0
+                or candidate is not None and (operation == 'sample_count' or not samples)):
+            raise ValueError('Invalid sample statistics total')
+        if candidate is not None:
+            # 与push相同：已有候选在前，相等时保留先到的那个。
+            self._candidate = candidate if self._candidate is None else (
+                min if operation == 'sample_minimum' else max)(self._candidate, candidate)
+        self._value_duration += value_duration_ns
+        self._selected_duration += selected_duration_ns
+        self._samples += samples
+
     def finish(self):
         """完成原单位总和、除真实样本数，再仅一次转换输出单位。
 

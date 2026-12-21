@@ -56,7 +56,8 @@ class PointProgram:
         self.root = root
         self._constants, self._tables, self._names, self._nodes = {}, {}, {}, {}
         pending = [root]
-        known = {'const', 'name', 'where', 'enum_code', 'and', 'or', 'not',
+        # time_compare是规则条件里的时间比较（TIME-COND-01），取值由调用方按查询时刻放进context。
+        known = {'const', 'name', 'time_compare', 'where', 'enum_code', 'and', 'or', 'not',
                  'abs', 'neg', 'to_float', 'unit_convert', 'lookup', 'host_function',
                  'isclose', 'add', 'sub', 'mul', 'div', *_COMPARE,
                  *MATH_KERNELS, *INTEGER_KERNELS}
@@ -116,6 +117,9 @@ class PointProgram:
         elif op == 'name':
             value = context[node.name]
             result = Evaluation(value, value.quality)
+        elif op == 'time_compare':
+            # 时间比较（TIME-COND-01）：以比较本身为键取调用方算好的真假，始终已知；与参考核取同一个值。
+            result = Evaluation(context[node.value], Q.NONE)
         elif op == 'where':
             condition = self._evaluate(node.args[0], context, cache)
             if not condition.value.valid:

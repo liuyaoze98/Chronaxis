@@ -60,7 +60,7 @@ SequenceDetector(rule: SequenceRule, start_ns: int, end_ns: int, *, max_pending:
 ```
 
 
-源码：[`src/chronaxis/core/sequence_reference.py:25`](../../../src/chronaxis/core/sequence_reference.py#L25)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:25`](../../../src/chronaxis/core/sequence_reference.py#L25)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-__init__"></a>
 ### `SequenceDetector.__init__`
@@ -92,7 +92,7 @@ TypeError/ValueError/OverflowError为规则、范围或容量错误。
 
 - `TypeError`：`needs a SequenceRule and a positive int max_pending`
 
-源码：[`src/chronaxis/core/sequence_reference.py:33`](../../../src/chronaxis/core/sequence_reference.py#L33)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:33`](../../../src/chronaxis/core/sequence_reference.py#L33)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-pending_count"></a>
 ### `SequenceDetector.pending_count`
@@ -120,7 +120,7 @@ SequenceDetector.pending_count
 
 无主动异常。
 
-源码：[`src/chronaxis/core/sequence_reference.py:55`](../../../src/chronaxis/core/sequence_reference.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:55`](../../../src/chronaxis/core/sequence_reference.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-next_deadline_ns"></a>
 ### `SequenceDetector.next_deadline_ns`
@@ -148,7 +148,7 @@ int纳秒；没有等待中的请求，或按记录周期计时（截止不是�
 
 无主动异常。请求按时间入队、等待上限相同，所以队首就是最早的截止。
 
-源码：[`src/chronaxis/core/sequence_reference.py:66`](../../../src/chronaxis/core/sequence_reference.py#L66)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:66`](../../../src/chronaxis/core/sequence_reference.py#L66)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-_note"></a>
 ### `SequenceDetector._note`
@@ -173,7 +173,7 @@ None，更新固定长度计数器。
 
 无主动异常；只由内部协议调用。
 
-源码：[`src/chronaxis/core/sequence_reference.py:75`](../../../src/chronaxis/core/sequence_reference.py#L75)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:75`](../../../src/chronaxis/core/sequence_reference.py#L75)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-_advance"></a>
 ### `SequenceDetector._advance`
@@ -198,7 +198,7 @@ None；正长度未知区间计入质量，零长度不增加区间证据。
 
 无主动异常，外层已验证时间顺序。
 
-源码：[`src/chronaxis/core/sequence_reference.py:87`](../../../src/chronaxis/core/sequence_reference.py#L87)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:87`](../../../src/chronaxis/core/sequence_reference.py#L87)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-_result"></a>
 ### `SequenceDetector._result`
@@ -226,7 +226,7 @@ SequenceResult，匹配或有质量依据的未匹配结果。
 
 模型校验或内存异常传播，不输出伪成功。
 
-源码：[`src/chronaxis/core/sequence_reference.py:99`](../../../src/chronaxis/core/sequence_reference.py#L99)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:99`](../../../src/chronaxis/core/sequence_reference.py#L99)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-_consume"></a>
 ### `SequenceDetector._consume`
@@ -257,7 +257,7 @@ MemoryError为候选上限；结果构造失败传播。
 
 - `MemoryError`：`More sequence requests waiting for a response than max_pending`
 
-源码：[`src/chronaxis/core/sequence_reference.py:129`](../../../src/chronaxis/core/sequence_reference.py#L129)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:129`](../../../src/chronaxis/core/sequence_reference.py#L129)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-push"></a>
 ### `SequenceDetector.push`
@@ -293,7 +293,7 @@ TypeError/ValueError/OverflowError为协议错误；MemoryError为容量不足�
 
 返回类型：tuple[[SequenceResult](chronaxis.core.sequence.md#api-SequenceResult), ...]。
 
-源码：[`src/chronaxis/core/sequence_reference.py:174`](../../../src/chronaxis/core/sequence_reference.py#L174)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:174`](../../../src/chronaxis/core/sequence_reference.py#L174)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SequenceDetector-finish"></a>
 ### `SequenceDetector.finish`
@@ -323,7 +323,7 @@ ValueError为缺EOF、失败或重复finish。
 
 - `ValueError`：`finish needs a complete terminal and an open instance`
 
-源码：[`src/chronaxis/core/sequence_reference.py:210`](../../../src/chronaxis/core/sequence_reference.py#L210)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:210`](../../../src/chronaxis/core/sequence_reference.py#L210)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-pair_sequence"></a>
 ## `pair_sequence`
@@ -361,7 +361,7 @@ TypeError/ValueError为类型/归属/缺失事件时刻；容量与时间溢出�
 
 不补采样、解析文件或推断同步；大数据上层直接分批使用SequenceDetector。
 
-源码：[`src/chronaxis/core/sequence_reference.py:223`](../../../src/chronaxis/core/sequence_reference.py#L223)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/sequence_reference.py:223`](../../../src/chronaxis/core/sequence_reference.py#L223)（行号对应 Chronaxis 0.6.0 源码）。
 
 ## 内部匿名回调
 

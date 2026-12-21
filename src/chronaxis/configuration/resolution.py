@@ -51,7 +51,7 @@ def _analysis_defaults(raw,plan):
     raw.setdefault('execution',{}).update(asdict(plan.execution))
     raw.setdefault('diagnostics',{}).update(asdict(plan.diagnostics))
     outputs=raw.setdefault('outputs',{})
-    for key in ('tables','manifest','contributions'):outputs.setdefault(key,getattr(plan.outputs,key))
+    for key in ('tables','manifest','contributions','event_report'):outputs.setdefault(key,getattr(plan.outputs,key))
     for key in ('signal_csv','can_frames'):
         option=getattr(plan.outputs,key)
         if option is None:outputs.setdefault(key,None);continue
@@ -84,6 +84,9 @@ def _analysis_defaults(raw,plan):
     by_rule={item.rule_id:item for item in plan.rules}
     for rule in raw.get('rules',[]):
         typed=by_rule[rule['name']];kind=typed.rule_type
+        # 有时间比较的规则写出实际采用的换算来源（TIME-COND-01）；没有时间比较的规则不能写time_source，不补。
+        if typed.time_source is not None:
+            rule.setdefault('time_source',typed.time_source)
         if kind=='condition_duration':
             # 不设门槛时省略的三项在展开结果中写出实际采用的值（FIX-RIGID-03）。
             rule.setdefault('minimum_duration',_duration(typed.minimum_duration_ns))
@@ -92,6 +95,9 @@ def _analysis_defaults(raw,plan):
         elif kind in ('debounce','hysteresis'):
             rule.setdefault('enter_delay',_duration(typed.stability.enter_ns))
             rule.setdefault('exit_delay',_duration(typed.stability.exit_ns))
+        elif kind=='transition':
+            rule.setdefault('from_minimum_duration',_duration(typed.transition.from_minimum_ns))
+            rule.setdefault('to_minimum_duration',_duration(typed.transition.to_minimum_ns))
         elif kind=='start_end':
             rule.setdefault('emit_initial',typed.start_end.emit_initial)
             rule.setdefault('timeout',None if typed.start_end.timeout_ns is None else _duration(typed.start_end.timeout_ns))

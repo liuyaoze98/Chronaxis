@@ -74,6 +74,12 @@ class RunMetadata:
     worker_process_count: int = 0  # 实际启动并完成读取或计算的文件工作进程数；0表示全部在主进程内完成。
     selection_origins: tuple[tuple[str, str], ...] = ()  # 被事件计算引用的持续条件规则及实际统计起点onset/confirmed。
     file_merge_notes: tuple[str, ...] = ()  # ASC分卷对齐、move_to_follow平移的说明与警告（VOLUME-JOIN-01），有内容时始终输出。
+    # 每条跳转规则（transition）一项：(规则名, 跳转时刻晚于事件开始的纳秒数, 结果是否为一段, 是否检测掉线, 最后一次更新早于跳转时刻的纳秒数或None)；没有跳转规则时为空元组。写入清单时成为规则名到这些时间差的对象。
+    transition_times: tuple[tuple[str, int, bool, bool, int | None], ...] = ()
+    time_condition_notes: tuple[str, ...] = ()  # 规则条件里每个时间比较实际换算到的分析时间（TIME-COND-01），英文，每个比较一行；没有时间比较时为空元组，有内容时始终输出。
+    frame_edits: tuple[dict, ...] = ()  # 原帧导出里每条改写一项（CAN-TOOLS-03）：edit（第几条）、where、text、when、frames（hit、changed、unchanged、other_branch、not_only_if、too_short、overridden、first_ns、last_ns）及可选note；没有改写时为空元组，有内容时始终输出。
+    frame_protection: tuple[dict, ...] = ()  # 打开计数器与校验码校正时每个报文一项（CAN-TOOLS-03/C3）：protection（第几项）、where、text、message、algorithm、frames（frames、renumbered、recalculated、short、checked、mismatched、counted、gaps）与warning（原文件里不符的帧超过一半时的提醒，否则为None）；没打开校正时为空元组，有内容时始终输出。
+    event_report: object = None  # 请求了事件报告时写报告所需的事实（输入文件的时间范围与规则说明）；没有请求时为None。只供写报告用，不写进清单JSON。
 
     def __post_init__(self) -> None:
         """验证清单文本与明确会话范围，不访问外部输入。
@@ -101,6 +107,17 @@ class RunMetadata:
                        or item[1] not in ('onset', 'confirmed') for item in self.selection_origins)
                 or len({item[0] for item in self.selection_origins}) != len(self.selection_origins)):
             raise ValueError('Statistics start entries must be unique (rule, onset/confirmed) tuples')
+        from .event_report import EventReportFacts
+        if self.event_report is not None and type(self.event_report) is not EventReportFacts:
+            raise TypeError('The event report facts must be an EventReportFacts')
+        # 跳转规则的时间差：规则名唯一；两个纳秒数为非负整数，最后一项只在检测掉线的规则上可以有值。
+        if (type(self.transition_times) is not tuple
+                or any(type(item) is not tuple or len(item) != 5 or type(item[0]) is not str or not item[0]
+                       or type(item[1]) is not int or item[1] < 0 or type(item[2]) is not bool or type(item[3]) is not bool
+                       or item[4] is not None and (type(item[4]) is not int or item[4] <= 0 or not item[3])
+                       for item in self.transition_times)
+                or len({item[0] for item in self.transition_times}) != len(self.transition_times)):
+            raise ValueError('Transition time entries must be unique (rule, jump offset, span flag, lost flag, last update gap) tuples')
         if self.backend not in ('reference', 'numpy') or type(self.config_version) is not int or self.config_version != 4:
             raise ValueError('The result manifest needs the real reference/numpy backend and config version 4')
         if (self.input_identity is not None):
@@ -116,6 +133,12 @@ class RunMetadata:
             raise ValueError('Input diagnostics cannot be attached when they were not requested')
         if type(self.file_merge_notes) is not tuple or any(type(item) is not str or not item for item in self.file_merge_notes):
             raise TypeError('File order notes must be a tuple of non-empty strings')
+        if type(self.time_condition_notes) is not tuple or any(type(item) is not str or not item for item in self.time_condition_notes):
+            raise TypeError('Time condition notes must be a tuple of non-empty strings')
+        if type(self.frame_edits) is not tuple or any(type(item) is not dict for item in self.frame_edits):
+            raise TypeError('Frame edit counts must be a tuple of dicts')
+        if type(self.frame_protection) is not tuple or any(type(item) is not dict for item in self.frame_protection):
+            raise TypeError('Counter and checksum counts must be a tuple of dicts')
         if (type(self.frame_format_notices) is not tuple or any(type(pair) is not tuple or len(pair) != 2
                 or type(pair[1]) is not CANFrameFormatNotice for pair in self.frame_format_notices)):
             raise TypeError('Frame format notes must be tuples of a source and a CANFrameFormatNotice')
@@ -229,8 +252,18 @@ class RunMetadata:
         # 空默认新字段不增加旧金额；非空定义/角色/CAN事实在asdict复制前递归覆盖。
         # 两个进程数是固定大小的小整数，由固定余量覆盖，不增加已有清单的预约。
         return 8192 + 16 * sum(_metadata_size(getattr(self, field.name)) + 256 for field in fields(self)
-            if field.name not in ('process_count', 'worker_process_count') and (field.name not in ('signal_bindings', 'preset_bindings', 'can_sources', 'session_ids','text_can_sources','threshold_durations','detailed_diagnostics','retain_work','input_diagnostics','trace_requested','integrity_diagnostics','frame_format_notices','analysis_outcome','aggregation_definitions','selection_origins','file_merge_notes')
+            if field.name not in ('process_count', 'worker_process_count') and (field.name not in ('signal_bindings', 'preset_bindings', 'can_sources', 'session_ids','text_can_sources','threshold_durations','detailed_diagnostics','retain_work','input_diagnostics','trace_requested','integrity_diagnostics','frame_format_notices','analysis_outcome','aggregation_definitions','selection_origins','file_merge_notes','transition_times','time_condition_notes','frame_edits','frame_protection','event_report')
             or getattr(self, field.name)))
+
+    def _transition_times(self) -> dict:
+        """把跳转规则的时间差写成按规则名索引的JSON对象。
+
+        参数: 无。返回: {规则名: {jump_after_start_ns: 跳转时刻晚于事件开始的纳秒数}}；检测掉线的规则另有
+            last_update_before_jump_ns（最后一次更新早于跳转时刻的纳秒数，本次没有发生掉线时为null）。
+        异常: 无，字段已在构造时校验。
+        """
+        return {rule: dict({'jump_after_start_ns': jump}, **({'last_update_before_jump_ns': gap} if lost else {}))
+                for rule, jump, _, lost, gap in self.transition_times}
 
     def to_dict(self) -> dict:
         """返回独立JSON兼容元数据，调用侧必须先预留estimated_bytes。
@@ -267,6 +300,14 @@ class RunMetadata:
                 result['selection_origins']=dict(self.selection_origins)
             if self.file_merge_notes:
                 result['file_merge_notes']=list(self.file_merge_notes)
+            if self.transition_times:
+                result['transition_times']=self._transition_times()
+            if self.time_condition_notes:
+                result['time_condition_notes']=list(self.time_condition_notes)
+            if self.frame_edits:
+                result['frame_edits']=[dict(item) for item in self.frame_edits]
+            if self.frame_protection:
+                result['frame_protection']=[dict(item) for item in self.frame_protection]
             return result
         result = asdict(self)
         if self.selection_origins:
@@ -279,6 +320,24 @@ class RunMetadata:
             result['file_merge_notes'] = list(self.file_merge_notes)
         else:
             result.pop('file_merge_notes')
+        if self.transition_times:
+            result['transition_times'] = self._transition_times()
+        else:
+            result.pop('transition_times')
+        if self.time_condition_notes:
+            result['time_condition_notes'] = list(self.time_condition_notes)
+        else:
+            result.pop('time_condition_notes')
+        if self.frame_edits:
+            result['frame_edits'] = [dict(item) for item in self.frame_edits]
+        else:
+            result.pop('frame_edits')
+        if self.frame_protection:
+            result['frame_protection'] = [dict(item) for item in self.frame_protection]
+        else:
+            result.pop('frame_protection')
+        # 事件报告的事实只供写报告用；报告文件本身已列在输出文件里。
+        result.pop('event_report')
         if self.analysis_outcome is None:
             result.pop('analysis_outcome')
         else:

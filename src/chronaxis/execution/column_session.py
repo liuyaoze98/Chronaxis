@@ -42,6 +42,8 @@
   window_delta以及带这类序列的计划每一组都照常交。报警时长按固定间隔或DBC周期累计的规则，
   重放时在每组的组前推进之后登记驱动报文的到达（同原循环的clock_group，D10）。
 - 状态中的信号不要求原码（只提供更新时间的纯时钟信号不限）；表达式不含where、宿主函数和原码函数。
+- 规则条件里可以有时间比较（TIME-COND-01）：每行的真假由切点整列算出；切点与依赖到期一样作截止候选，
+  两组之间在切点上照样补条件点，时间比较恰在某一时刻变值的点算作更新，结果与逐组循环相同。
 
 表达式分两部分求值，每一行的结果都与逐点求值相同：
 - 整列子集（FLOAT64与BOOL信号名、可精确表示的数值常量、浮点四则、取负、绝对值、单位换算、浮点比较、
@@ -219,7 +221,7 @@ def _compile_array_program(node, leaf):
         float64数组，在BOOL节点为bool数组，无效处的内容不使用。根节点输出其他类型时返回的是_Leaf，
         values为装着ScalarValue的object数组。
     异常: leaf的准备错误。
-    整列子集：FLOAT64与BOOL信号名、可精确表示的数值常量、浮点四则、取负、绝对值、to_float、单位换算、
+    整列子集：FLOAT64与BOOL信号名、规则条件里的时间比较、可精确表示的数值常量、浮点四则、取负、绝对值、to_float、单位换算、
     两侧都是FLOAT64的比较、与或非；除BOOL信号名外与参考后端的逐点闭包编译器（same_frame_integrals）逐项
     相同。信号名的结果就是它当前的取值，所以BOOL信号名直接取上下文里的列。这些节点的
     取值规则只依赖各子项的(是否有效, 原因, 取值)，所以子项无论由整列程序还是由leaf算出，组合结果都与
@@ -236,6 +238,10 @@ def _compile_array_program(node, leaf):
         number, _ = _exact_float(node.value)
         return lambda context, count: (np.ones(count, dtype=bool), np.zeros(count, dtype=np.uint16),
                                        np.full(count, number, dtype=np.float64))
+    if op == 'time_compare':
+        # 规则条件里的时间比较（TIME-COND-01）：各行的真假由调用方按查询时刻整列算好，以比较本身为键放进上下文，始终已知。
+        key = node.value
+        return lambda context, count: context[key]
     if op == 'name':
         # 浮点与布尔信号的取值列就是结果；整数与枚举信号没有对应的数值列，交给原样求值（各行带ScalarValue）。
         if node.dtype not in (D.FLOAT64, D.BOOL):
@@ -408,12 +414,21 @@ class _ReplayExpression:
     _has_where = False
 
     def __init__(self, owner, item):
-        """参数: owner为ColumnSession；item为该表达式的条目（run、names、logical、dtype）。返回: None。异常: 无。"""
+        """参数: owner为ColumnSession；item为该表达式的条目（run、names、logical、dtype、expression）。返回: None。异常: 无。"""
         self._owner, self._item = owner, item
         self._times = self._points = self._rights = self._deadlines = self._updated = ()
         # 规则时间线向本对象取值的累计次数。重放据此判断：某一组取样之后，规则有没有另外补过条件点
         # （依赖到期、检测器的等待截止等时刻的点都要来取一次值）。
         self.asked = 0
+
+    @property
+    def _comparisons(self) -> tuple:
+        """条件里的时间比较（TIME-COND-01），与原条件相同；规则时间线据此决定要不要询问time_change_at。
+
+        参数: 无。返回: TimeComparison的tuple，没有时间比较时为空。异常: 条目里没有原条件时的原错误。
+        说明: 用到时才从原条件取，构造代理时不要求条目里已有原条件（只查取值的替身条目也能用）。
+        """
+        return self._item['expression']._comparisons
 
     def load(self, times, points, rights, deadlines, updated):
         """换上新一批的数组。
@@ -440,6 +455,13 @@ class _ReplayExpression:
         """同DriverExpression.actual_update_at。参数: time_ns为完整组的时间。返回: bool。异常: 无。"""
         row = self._owner._replay_row
         return bool(row >= 0 and self._times and self._times[row] == time_ns and self._updated[row])
+
+    def time_change_at(self, time_ns: int) -> bool:
+        """同DriverExpression.time_change_at：条件里是否有时间比较恰在此刻变值（TIME-COND-01），直接问原条件。
+
+        参数: time_ns (int): 分析时间纳秒。返回: bool。异常: 原条件还没有切点时的ValueError。
+        """
+        return self._item['expression'].time_change_at(time_ns)
 
 
 class _Horizons:
@@ -781,10 +803,16 @@ def column_session_reason(session):
     # 窗口在读取结束后由全部事件生成片段，片段范围的计算查事件历史；汇总随每一行结果的写出而累计。
     # 事件时长或窗口按固定间隔、DBC周期推进时用的驱动时刻索引由本模块整列写入（见_run与_PacedIndexes）；
     # 报警时长按固定间隔或DBC周期累计的规则，在逐点重放里照原循环的位置登记驱动报文的到达。
+    # 导出里只有“另写整个会话的信号CSV”这一种、来源按列块读取、选中的信号都在状态里时，样本由按列驱动按原先后交给导出对象
+    # （PERF-ROUND3-01/G4）；导出原始报文、按片段写信号CSV、信号表与内存来源的导出仍逐组处理。
+    exports = session._exports
+    export_by_columns = (exports is not None and exports._option is None and exports._signal is not None
+                         and exports._signal._history is None and cursor.column_blocks
+                         and all(name in session._state.definitions for name in exports._signal._names))
     for label, present in (('message_calculations', session._messages),
                            ('transforms', session._transform_stages),
                            ('direct', session._direct_binding is not None),
-                           ('exports', session._exports is not None),
+                           ('exports', exports is not None and not export_by_columns),
                            ('diagnostics', session._diagnostics is not None)):
         if present:
             return label
@@ -810,11 +838,16 @@ def column_session_reason(session):
         for expression in pair:
             if expression is not None and (expression._has_where or not _column_compilable(expression._static.root)):
                 return 'expression'
+    # 条件里有时间比较的规则（TIME-COND-01）由按列驱动直接支持：切点作截止候选，两组之间照样补条件点。
+    # 只有一种情况不能：时间比较按信号表、内存来源换算，而那个来源不是本次按列读取的来源，规则开始时拿不到它的第一条记录。
+    if any(owner.waits_for_first_record and owner._request.time_source != cursor.source_name for owner in session._rules):
+        return 'time_conditions'
     # 规则可以有多条。条件都要能整列求值、依赖都来自这一个来源；规则的形态不限：满足column_capable的
     # 整批推进（多条规则的写出次序由ColumnSession._advance_ordered重放），其余由_advance_replay逐点重放。
     for owner in session._rules:
+        # 没有信号依赖的条件只在它含时间比较（TIME-COND-01）时可以：这时它的取值只要时间列，按列路径照样整列算出。
         if (not owner._expressions or owner.sources != frozenset((session._cursors[0].source_name,))
-                or any(expression._has_where or not expression._definitions
+                or any(expression._has_where or not (expression._definitions or expression._comparisons)
                        or not _column_compilable(expression._static.root) for expression in owner._expressions)):
             return 'rules'
         live = True
@@ -828,6 +861,27 @@ def column_session_reason(session):
                 if expression is not None and (expression._has_where or not _column_compilable(expression._static.root)):
                     return 'scope_calculations'
     return None if live else 'no_calculation'
+
+
+def integrals_by_columns(plan: 'AnalysisPlan') -> bool:
+    """只含积分、原本由积分专用通道处理的计划，是否改由按列路径处理（PERF-ROUND3-01）。
+
+    参数: plan为已选定后端的计划（AnalysisPlan）。
+    返回: bool。True时运行不走文件面积并行、组点并行和同帧直接积分这三条专用通道，
+        计划检查与explain也按普通路径说明读取进程和暂存。
+    异常: 无；只看计划本身，不读输入。
+    依据: 十个真实BLF上按列路径比专用通道快两到三倍（按时间排与按先后读都是），十个ASC上快约一成，结果相同。
+    条件: 专用通道本来适用（direct_integral_inputs，它已排除规则、窗口、导出、诊断与逐消息计算）；
+        按列读取与按列驱动的开关都开着；只有一个来源；各积分表达式都能整列求值。
+        环境变量CHRONAXIS_DIRECT_INTEGRALS=1时返回False，保留专用通道，供对照测量和专用通道自己的测试使用。
+    """
+    if os.environ.get('CHRONAXIS_DIRECT_INTEGRALS') == '1' or not COLUMN_SESSION or len(plan.sources) != 1:
+        return False
+    from .record_source_cursor import COLUMN_BLOCKS
+    from .same_frame_integrals import direct_integral_inputs
+    if not COLUMN_BLOCKS or direct_integral_inputs(plan) is None:
+        return False
+    return all(_column_compilable(item.signal.root) for item in plan.calculations)
 
 
 def column_session_applies(session):
@@ -875,6 +929,14 @@ class ColumnSession:
         self._latest = {}
         self._pending = []
         self._held = None
+        # 另写信号CSV（PERF-ROUND3-01/G4）：导出对象、选中的信号名，以及已收到、还没交给导出对象的各段更新。
+        self._signal_export = None
+        self._export_names = frozenset()
+        self._export_rows = []
+        if session._exports is not None and session._exports._signal is not None:
+            self._signal_export = session._exports._signal
+            self._export_names = frozenset(self._signal_export._names)
+            self._groups.want_ranks = True
         self._previous_time = None
         self._group_count = 0
         # 相同表达式、相同驱动的多个计算项共用一份求值结果，与原循环的同组复用相同。
@@ -905,11 +967,13 @@ class ColumnSession:
             for expression in owner._expressions:
                 root = expression._static.root
                 run = self._compile(root)
+                # expression是原条件：条件里有时间比较时（TIME-COND-01），切点挂在它上面（信号表、内存来源到规则开始时才挂上）。
                 items.append(dict(run=run, names=tuple(name for name, _ in expression._definitions),
                                   logical=expression._boolean_short_circuit, dtype=root.dtype,
-                                  boxed=isinstance(run, _Leaf) and run.boxed, tail=None))
+                                  boxed=isinstance(run, _Leaf) and run.boxed, tail=None, expression=expression))
             self._rules.append(dict(owner=owner, run=items[0]['run'], names=items[0]['names'],
-                                    logical=items[0]['logical'], started=False, tail=None, items=items,
+                                    logical=items[0]['logical'], expression=items[0]['expression'],
+                                    started=False, tail=None, items=items,
                                     proxies=[_ReplayExpression(self, item) for item in items]))
         # 序列要逐个条件点接收两条规则的点与事件；任何一条规则不能整批推进时，各规则之间的先后也只能逐组排。
         # 有序列时每条规则都带逐点消费者，因而都不满足column_capable，下面“有序列”这个条件已被后一个蕴含；
@@ -1007,6 +1071,13 @@ class ColumnSession:
                     if definition.name in self._normalizers])
                 _reserve_owned_ram(self, self._piece_cost(piece), '_work_cost')
                 self._pending.append(piece)
+                if self._signal_export is not None:
+                    # 要导出的信号：留下这一段的更新和各次更新在所属报文里的次序，等本轮读取返回后按原先后交给导出对象
+                    # （那时来源的起点时间已经登记，导出范围的起点与逐组处理时相同）。数组与上面那一段共用，不另记费用。
+                    ranks = self._groups.update_ranks
+                    chosen = [(item, ranks[item[0].name]) for item in piece[2] if item[0].name in self._export_names]
+                    if chosen:
+                        self._export_rows.append((times, sequences, chosen))
         except BaseException:
             self._failed = True
             raise
@@ -1051,6 +1122,45 @@ class ColumnSession:
             raise
         finally:
             batch = column = None
+
+    def _deliver_exports(self):
+        """把已收到的各段更新里要导出的样本，按原循环交给导出对象的先后做成样本并交出（PERF-ROUND3-01/G4）。
+
+        参数: 无。返回: None。异常: 导出对象与预算的原错误。
+        原循环里一个时刻组的样本按报文到达的先后排列，一条报文生成的几个样本按它的安排次序排列；同一时刻的重复报文
+        各自都有样本（同刻政策只管计算用哪个值，不影响导出）。这里按“行位置、行内次序”排出同样的先后。
+        样本的取值、有效性与原因取自归一化后的各列，与原循环逐条归一化的结果相同。
+        """
+        rows, self._export_rows = self._export_rows, []
+        clocks = self._groups._clock_values
+        for times, sequences, chosen in rows:
+            prepared, positions, ranks, owners, ordinals = [], [], [], [], []
+            for owner, ((definition, ref, mode, where, columns), rank) in enumerate(chosen):
+                valid, quality, values = columns
+                prepared.append((definition, ref, mode, times[where].tolist(), sequences[where].tolist(), valid.tolist(),
+                                 quality.tolist(), values.tolist(), self._labels[definition.name]))
+                positions.append(where)
+                ranks.append(rank)
+                owners.append(np.full(len(where), owner, dtype=np.intp))
+                ordinals.append(np.arange(len(where), dtype=np.intp))
+            owners, ordinals = np.concatenate(owners), np.concatenate(ordinals)
+            # 先按行位置、再按行内次序排；一行里一个信号至多一个样本，所以先后唯一。
+            order = np.lexsort((np.concatenate(ranks), np.concatenate(positions)))
+            samples = []
+            for owner, ordinal in zip(owners[order].tolist(), ordinals[order].tolist()):
+                definition, ref, mode, moments, numbers, valid, quality, values, labels = prepared[owner]
+                enum = definition.dtype is D.ENUM
+                if mode == 'clock':
+                    scalar, code = clocks[definition.name], 0
+                elif valid[ordinal]:
+                    code = values[ordinal]
+                    scalar = _scalar_from_validated_fields(labels[code] if enum else code, definition.dtype, True, Q.NONE, labels)
+                else:
+                    code = values[ordinal]
+                    scalar = _scalar_from_validated_fields(None, definition.dtype, False, _QUALITY_BY_MASK[quality[ordinal]], labels)
+                samples.append(_record_from_validated_fields(definition.name, moments[ordinal], numbers[ordinal], scalar,
+                                                             definition.unit, ref, code if enum else None))
+            self._signal_export.observe_samples(samples)
 
     def _series_release(self, watermark, keep_last):
         """把等待中的样本里可以放行的部分整理成一段更新，放进暂存。
@@ -1119,6 +1229,8 @@ class ColumnSession:
         """
         self._require_open()
         try:
+            if self._export_rows:
+                self._deliver_exports()
             if final and self._series_wait:
                 # 信号表、内存来源：读取结束，留着的样本（含最大时间的那一组）全部放行。
                 self._series_release(None, False)
@@ -1499,10 +1611,16 @@ class ColumnSession:
         点值与右侧值只在来源恰好在该时刻结束时不同：右侧视该来源的信号为已结束，点值仍用保持值。
         截止只在右侧取值有效时存在：非与或表达式取各可用依赖的最早到期（来源末端已知时也是候选）；
         含与或的表达式取输出第一次变成未知或变值的候选时刻。
+        条件里有时间比较时（TIME-COND-01），截止另把切点算作候选（见_time_deadline，当前值未知时也有）；
+        某个时间比较恰在该时刻变值的点也算作更新（同RecordRuleTimeline._snapshot），“实际中断”仍只看真实更新。
         """
         count = len(moments)
         (point_valid, point_quality, point_values), (valid, quality, values), closing, has, deadline = self._query(
             entry, sliced, moments, end)
+        real = actual
+        cuts = self._cuts_of(entry)
+        if cuts is not None:
+            actual = actual | cuts.changes_at(moments.astype(np.int64))
         # 状态码：0为TRUE、1为FALSE、2为UNKNOWN；原因位只在UNKNOWN时非零。
         states = np.where(valid, np.where(values, 0, 1), 2).astype(np.int8)
         points = np.where(point_valid, np.where(point_values, 0, 1), 2).astype(np.int8)
@@ -1511,26 +1629,45 @@ class ColumnSession:
         return dict(times=moments.astype(np.int64), states=states, quality=reasons, points=points,
                     point_quality=point_reasons, diagnostic=reasons | point_reasons, actual=actual,
                     observation_end=closing, terminal=np.zeros(count, dtype=bool),
-                    actual_unknown=actual & ~point_valid, has=has, deadline=deadline)
+                    actual_unknown=real & ~point_valid, has=has, deadline=deadline)
+
+    @staticmethod
+    def _cuts_of(item: dict) -> 'RuleTimeCuts | None':
+        """取一个规则条件条目的时间切点（TIME-COND-01）。
+
+        参数: item (dict): 规则条目或其中一个条件表达式条目（带expression，即原DriverExpression）。
+        返回: RuleTimeCuts；条件里没有时间比较时为None。
+        异常: ValueError为条件里有时间比较却还没有切点（信号表、内存来源的规则尚未开始）。
+        """
+        expression = item.get('expression')
+        if expression is None or not expression._comparisons:
+            return None
+        if expression._time_cuts is None:
+            raise ValueError('the times in this condition have not been converted to the analysis time yet')
+        return expression._time_cuts
 
     def _query(self, item, sliced, moments, end):
         """在给定时刻对一个表达式求“当前点”和“右侧保持”两种取值及右侧截止，规则同
         DriverExpression.evaluate_point_right。
 
-        参数: item为表达式条目（run、names、logical）；sliced为各行对应的最近更新；moments为各行的查询时刻；
-            end为来源末端或None。
+        参数: item为表达式条目（run、names、logical，规则条件另有expression）；sliced为各行对应的最近更新；
+            moments为各行的查询时刻；end为来源末端或None。
         返回: (点值三元组, 右侧值三元组, 各行是否恰在来源末端, 各行有没有右侧截止, 右侧截止)；
             三元组为(有效, 无效原因, 取值)数组。异常: 无。
         """
         names, count = item['names'], len(moments)
-        context, candidates = self._context(names, sliced, moments, end, np.ones(count, dtype=bool))
+        cuts = self._cuts_of(item)
+        context, candidates = self._context(names, sliced, moments, end, np.ones(count, dtype=bool), cuts)
         valid, quality, values = item['run'](context, count)
         point = (valid, quality, values)
         closing = np.zeros(count, dtype=bool) if end is None else moments == end
         if closing.any():
-            context, _ = self._context(names, sliced, moments, end, np.zeros(count, dtype=bool))
+            context, _ = self._context(names, sliced, moments, end, np.zeros(count, dtype=bool), cuts)
             point = item['run'](context, count)
-        if item['logical']:
+        if cuts is not None:
+            # 含时间比较（TIME-COND-01）：有效期候选与切点一起逐个重算，同DriverExpression._time_deadline。
+            has, deadline = self._time_deadline(item, names, sliced, candidates, moments, end, valid, values, cuts)
+        elif item['logical']:
             has, deadline = self._logical_deadline(item, names, sliced, candidates, moments, end, valid, values,
                                                    np.arange(count))
         else:
@@ -1626,7 +1763,10 @@ class ColumnSession:
                                [moment if ok else None for moment, ok in zip(deadline.tolist(), has.tolist())],
                                actual.tolist())
                     if entry['quiet']:
-                        parts.append((self._truth_codes(point), self._truth_codes(right), actual, closing, has,
+                        cuts = self._cuts_of(item)
+                        # 略过判定里的“更新”与规则时间线所见相同：时间比较在该组变值也算（TIME-COND-01）。
+                        seen = actual if cuts is None else actual | cuts.changes_at(group_times)
+                        parts.append((self._truth_codes(point), self._truth_codes(right), seen, closing, has,
                                       deadline))
                 else:
                     proxy.load((), (), (), (), ())
@@ -1939,6 +2079,10 @@ class ColumnSession:
         rule, carried, pending, previous = owner.column_carry()
         if rule.rule_type == 'condition_duration':
             columns = self._confirmations(columns, rule.qualifying_duration_ns, carried, pending)
+            cuts = self._cuts_of(entry)
+            if cuts is not None:
+                # 补上的确认点同样：时间比较恰在该时刻变值时算作更新（TIME-COND-01），与逐组处理在该时刻取样相同。
+                columns['actual'] = columns['actual'] | cuts.changes_at(columns['times'])
         states, points = columns['states'], columns['points']
         before = np.concatenate(([previous], states[:-1]))
         # 事件只出现在状态变化处或终点；据此给出本批事件数的上界。
@@ -2047,12 +2191,14 @@ class ColumnSession:
             expires[reach] = [moment + valid_for for moment in sample_times[reach].tolist()]
         return reach, expires
 
-    def _context(self, names, latest, moments, end, right):
+    def _context(self, names, latest, moments, end, right, cuts: 'RuleTimeCuts | None' = None):
         """求各依赖在给定时刻的取值上下文，规则与DriverExpression._context_at相同。
 
         参数: names为依赖名；latest为_run建立的最近更新表；moments为各行的查询时刻（int64数组）；
             end为来源末端或None；right为bool数组，True处按“右侧保持”判断来源末端（时刻等于末端即失效），
             False处按“当前点”判断（晚于末端才失效）。
+            cuts (RuleTimeCuts | None): 条件里时间比较的切点（TIME-COND-01）；给出时，上下文另含每个比较在各行时刻的真假
+                （键是比较本身，始终已知），与逐组路径相同；省略为None。
         返回: (上下文dict, 截止候选list)。候选每项为(有到期候选的bool数组, 到期时刻数组, 当前可用的bool数组)；
             到期时刻在没有候选处为int64最大值。
         异常: 无。
@@ -2074,6 +2220,12 @@ class ColumnSession:
             # 截止候选只来自当前可用的依赖。
             fits = valid & reach
             candidates.append((fits, np.where(fits, expires, _INT64_MAX), valid))
+        if cuts is not None:
+            count = len(moments)
+            times = moments.astype(np.int64)
+            for comparison in cuts.by_comparison:
+                context[comparison] = (np.ones(count, dtype=bool), np.zeros(count, dtype=np.uint16),
+                                       cuts.values_at(comparison, times))
         return context, candidates
 
     def _evaluate(self, program, latest, group_times, previous_times, has_previous, end):
@@ -2219,6 +2371,72 @@ class ColumnSession:
             open_rows &= ~changed
         return has_deadline, deadline
 
+    def _time_deadline(self, item: dict, names: tuple, sliced: dict, candidates: list, moments: 'np.ndarray',
+                       end: 'int | None', valid: 'np.ndarray', values: 'np.ndarray', cuts: 'RuleTimeCuts') -> tuple:
+        """含时间比较的条件的右侧截止（TIME-COND-01），逐行等于DriverExpression._time_deadline。
+
+        参数: item (dict): 规则条件条目（run）；names (tuple): 依赖名；sliced (dict): 各行对应的最近更新；
+            candidates (list): _context给出的各依赖截止候选；moments (np.ndarray): 各行的查询时刻；
+            end (int | None): 来源末端或None；valid (np.ndarray): 各行当前输出是否已知；values (np.ndarray): 各行当前输出；
+            cuts (RuleTimeCuts): 条件里时间比较的切点。
+        返回: (是否有截止的bool数组, 截止数组)，与moments等长。异常: 无。
+        做法: 每行的候选是晚于该时刻的各依赖到期、来源末端（依赖可用时），以及之后的前_CUT_SCAN个切点；按时间排好后
+            一级一级整列重算（每级只算尚未找到截止的行），有效性或取值改变的第一个候选就是截止。与逐组路径相同：
+            当前值未知时也看候选（未知且假 = 假）；连看_CUT_SCAN个切点仍没变化时，第_CUT_SCAN个切点就是截止。
+            切点只取这一批涉及的几天（RuleTimeCuts.cut_times），不展开整个会话。
+        """
+        from .driver_expression import _CUT_SCAN
+        count = len(moments)
+        has = np.zeros(count, dtype=bool)
+        deadline = np.full(count, _INT64_MAX, dtype=np.int64)
+        if not count:
+            return has, deadline
+        times = moments.astype(np.int64)
+        columns, present, final = [], [], []
+        for fits, expires, usable in candidates:
+            columns.append(expires)
+            present.append(fits & (expires > times))
+            final.append(np.zeros(count, dtype=bool))
+            if end is not None:
+                columns.append(np.full(count, end, dtype=np.int64))
+                present.append(usable & (end > times))
+                final.append(np.zeros(count, dtype=bool))
+        grid = cuts.cut_times(int(times.min()), int(times.max()), _CUT_SCAN)
+        start = np.searchsorted(grid, times, side='right')
+        # 切点不足_CUT_SCAN个时只建实际有的几级：逐组路径这时看完全部切点就停，没有“第_CUT_SCAN个”。
+        for rank in range(min(_CUT_SCAN, len(grid))):
+            index = start + rank
+            inside = index < len(grid)
+            columns.append(np.where(inside, grid[np.minimum(index, len(grid) - 1)], _INT64_MAX))
+            present.append(inside)
+            # 第_CUT_SCAN个切点：看到它仍没变化也就此作为截止，到时再重查。
+            final.append(inside if rank == _CUT_SCAN - 1 else np.zeros(count, dtype=bool))
+        if not columns:
+            return has, deadline
+        marks = np.vstack(present)
+        stacked = np.where(marks, np.vstack(columns), _INT64_MAX)
+        order = np.argsort(stacked, axis=0, kind='stable')
+        stacked = np.take_along_axis(stacked, order, axis=0)
+        marks = np.take_along_axis(marks, order, axis=0)
+        last = np.take_along_axis(np.vstack(final), order, axis=0)
+        open_rows = np.ones(count, dtype=bool)
+        for level in range(len(stacked)):
+            rows = np.flatnonzero(open_rows & marks[level])
+            if not len(rows):
+                if not open_rows.any():
+                    break
+                continue
+            moment = stacked[level][rows]
+            context, _ = self._context(names, self._rows_of(sliced, rows), moment, end, np.ones(len(rows), dtype=bool), cuts)
+            future_valid, _, future_values = item['run'](context, len(rows))
+            changed = (future_valid != valid[rows]) | (future_valid & (future_values != values[rows]))
+            hit = changed | last[level][rows]
+            chosen = rows[hit]
+            has[chosen] = True
+            deadline[chosen] = moment[hit]
+            open_rows[chosen] = False
+        return has, deadline
+
     def _deliver(self, calculation, value, condition, flags):
         """把一个计算项本批的驱动点按原顺序交给累计器。
 
@@ -2253,10 +2471,16 @@ class ColumnSession:
             # 截止；本批最后一个点留在积分器里，它之后的失效通知仍用显式通知。
             scalar, deadline = self._row(value, -1)
             selected, selected_deadline = (None, None) if condition is None else self._row(condition, -1)
+            last = (int(value['moments'][-1]), scalar, deadline, selected, selected_deadline)
+            extra = {}
+            if flags is not None:
+                # 样本类统计：各驱动点是否有依赖的真实更新，最后一个点的标志随它留在累计器里。
+                picked = flags[rows]
+                last += (bool(picked[-1]),)
+                extra['updates'] = picked
             calculation.consume_columns(
-                value['moments'], self._merged_columns(value, value_found, value_low),
-                (int(value['moments'][-1]), scalar, deadline, selected, selected_deadline),
-                condition=None if condition is None else self._merged_columns(condition, condition_found, condition_low))
+                value['moments'], self._merged_columns(value, value_found, value_low), last,
+                condition=None if condition is None else self._merged_columns(condition, condition_found, condition_low), **extra)
             self._expire(calculation, value_cut[count], False)
             if condition is not None:
                 self._expire(calculation, condition_cut[count], True)

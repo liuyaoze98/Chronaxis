@@ -1,0 +1,55 @@
+{
+  "frames": {
+    "read": 22,
+    "decoded": 18,
+    "no_dbc_channel": 1,
+    "not_chosen": 0,
+    "error": 0,
+    "remote": 0,
+    "not_in_dbc": [
+      {
+        "channel": 1,
+        "frame_id": 1792,
+        "frames": 1
+      },
+      {
+        "channel": 1,
+        "frame_id": 2024,
+        "frames": 2
+      }
+    ],
+    "shorter_than_dbc": [
+      {
+        "message": "BMS_Status",
+        "frames": 1
+      }
+    ],
+    "longer_than_dbc": [],
+    "unknown_page": [
+      {
+        "message": "MuxMsg",
+        "frames": 1
+      }
+    ]
+  },
+  "tables": [
+    {
+      "file": "vehicle.csv",
+      "rows": 7,
+      "columns": 28
+    }
+  ],
+  "device_label": "school",
+  "files": [
+    {
+      "path": "vehicle.csv",
+      "bytes": 1472,
+      "sha256": "b7741a844e206a689215958373ee46ec5bd12a2b672c407a00e501979539db08"
+    },
+    {
+      "path": "vehicle_signals.csv",
+      "bytes": 1550,
+      "sha256": "5f1d38d63181e2748c52759f93ce32a5018f22e6dbfc8e01cd2a6c9d30bb9e89"
+    }
+  ]
+}

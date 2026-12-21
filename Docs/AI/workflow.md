@@ -9,7 +9,10 @@
 |先解释再运行|validate_analysis_plan / explain_analysis_plan；AnalysisRunner.run|解释看到依赖、时间需求和预算，并非已经读取了那么多数据。run 在真实输入上计算，返回 AnalysisResult。|
 |读取或交付|在 AnalysisResult 上流式迭代，并在结束或提前退出时关游标；write 发布到可复用结果目录，每次使用统一时间文件名，最后关闭结果|关联键和质量以各结果行类型为准，空值不等于零。发布失败不能报告已交付。|
 |独立批量|load_batch_plan、run_batch 或 python -m chronaxis batch run|每个子任务独立；正常返回仍要读各项状态。不是把一个有状态会话切成多任务。|
-|转换报文文件|python -m chronaxis can convert（或 convert_can_files）；不写分析配置、不需要DBC|按源文件分开写出（默认）、合成一个文件、截取时间段，或用--id、--exclude-id、--channel只要部分报文；几个文件在时间上怎么接用--file-merge（默认merge_by_time，分卷交界要首尾接上时move_to_follow）；分通道录制的文件（例如两台记录仪各录一路、都记成通道1）用--merge加--channel-map B.blf=2合成一个文件，有几个通道的文件逐个写B.blf:1=3，两台记录仪的时钟差已知时用--time-shift B.blf=-0.35s，先用inspect看两份文件的通道；输出文件名由用户给（--name必填），不覆盖已有文件。转换记录是给人看的文本；要读结果时加--json，读其中的details。要分析时仍用分析配置。|
+|转换报文文件|python -m chronaxis can convert（或 convert_can_files）；不写分析配置、不需要DBC|按源文件分开写出（默认）、合成一个文件、截取时间段，或用--id、--exclude-id、--channel只要部分报文；几个文件在时间上怎么接用--file-merge（默认merge_by_time，分卷交界要首尾接上时move_to_follow）；分通道录制的文件（例如两台记录仪各录一路、都记成通道1）用--merge加--channel-map B.blf=2合成一个文件，有几个通道的文件逐个写B.blf:1=3，两台记录仪的时钟差已知时用--time-shift B.blf=-0.35s，先用inspect看两份文件的通道；输出文件名由用户给（--name必填），不覆盖已有文件。转换记录是给人看的文本；要读结果时加--json，读其中的details。要分析时仍用分析配置。按时长或帧数把输出切成几个小文件时加--piece-duration 600s或--piece-frames 1000000，--name里写{piece}；各份共用一个日期行，时间接着往下走。|
+|把报文解出来写成CSV|python -m chronaxis can decode 配置 --output 目录（或 decode_can_files）；配置是转换配置的写法，outputs里写decoded_csv，命令行只收配置文件、--output、--process-count、--json|不分析、不改报文：用户只要看信号值、核对DBC、交给别的工具时用它；要按条件找时间段、积分、统计或等间隔的表时仍用分析配置（outputs.signal_csv）。最小配置只写sources（paths与dbc_by_channel）和outputs.decoded_csv.name，导出DBC里有、文件里出现过的全部报文的全部信号；messages选报文、signals挑信号（DBC里没有的量写位段，name必填），values写physical（默认）、choices或raw，datetime: true另加日期时间列。每个信号一对seconds、数值列，行互不对齐，空格子不是0。DBC里没有的报文、没配DBC的通道、短帧、多路页不在DBC里的帧在摘要里计数，按摘要说明给用户。超过Excel上限时自动分成几个文件。要读结果时加--json，读details。|
+|按信号改写报文|整个文件或某几段时间：转换配置的outputs.can_frames.edits，用python -m chronaxis can convert（或convert_can_files的edits）；满足条件时：分析配置的outputs.can_frames.edits加when: {rule}或{window}，用chronaxis run|先问清：改哪个报文的哪个信号（报文ID、DBC信号名或字节位置）、写成什么值（物理值要恰好落在一个原始码上，越界要用raw）、只改哪段时间或什么条件下改（条件的边界含不含；边沿类规则只改同一时刻的帧，前后几秒用窗口）、是否要校正计数器与校验码。DBC里没有校验算法：要校正时请用户给出计数器、校验码的信号名与算法（sum_xor_ff、sum、xor或crc8及其参数、参与计算的字节），不按信号名猜；写fix_counter_checksum: true与protection。运行后看摘要里原文件核对一行：多于一半不符说明算法或字节写错了，先告诉用户，不要改配置去迎合。不打开校正时提醒用户改过的帧校验码不对。几个分卷按时间排时打开校正会重排交界处的计数器，改写分卷时建议来源写file_merge: move_to_follow。核对改后文件用can compare（只应报被改的帧内容不同）与can decode。|
+|比对两份报文文件|python -m chronaxis can compare A B（或 compare_can_files）；不写分析配置、不需要DBC|两边各写一个文件、目录或通配符，一边多个文件时按--file-merge接成一路；默认全部内容都比、时间容差1us、时间窗1s，差异分只有A有、只有B有、内容不同、时间不同；两台记录仪比时常加--ignore direction（通道号不同再加--ignore channel），时钟差按结论下的hint写--time-shift；时间被有意改过时用--ignore time只比内容。不写--output只在屏幕上给结论；要报告写--output，要全部差异写--differences-csv；退出码0相同、3有差异；要读结果时加--json，读identical与counts。|
 
 Python版本兼容不等于操作系统支持。实际启动受管工作进程时，Linux进程清理需要Python的pidfd接口和Linux6.9引入的进程组信号能力；发布需要libc的renameat2、文件系统支持RENAME_NOREPLACE，且移动在同一文件系统内。本轮核验环境为x86_64 Docker、WSL2内核6.18.54.1、glibc2.41、Python3.12.15及overlayfs；其他文件系统、架构、原生Linux宿主及macOS不在这一环境的覆盖范围。静态校验及不启动受管工作进程的内联计算不要求pidfd能力，独立批量任务的上限为1也可能启动工作进程。保留程序给出的能力限制；合成例值不能证明真实业务输入、性能或其他平台的结果。
 
@@ -24,8 +27,9 @@ Python版本兼容不等于操作系统支持。实际启动受管工作进程�
 |信号与表达式|分别绑定 `BMS_ChrgSta`、`BMS_BatPackActCur`、`BMS_BatPackActVol`；计算电流乘电压，不换成其他测点的信号。|
 |每个比较符与逻辑关系|条件为 `state == 0x2 and current >= 10`，别名分别指向上述状态和电流；保留等号、包含边界的 `>=` 和“且”。|
 |连续超过60秒|使用 `condition_duration`、`minimum_duration: 60s`、`duration_comparison: ">"`。恰好60秒不合格；不能把阈值改为60.1秒，也不能只筛选每一帧而省略连续时长。|
-|积分起点与结束|不设时长门槛时三项都省略（按`0s`、`>=`、`onset`）。设了门槛且规则被计算引用时必须写`selection_origin`，省略会在校验时报错。“合格区间内”写 `selection_origin: onset`，从条件开始成立处累计到区间结束；不擅自丢掉前60秒。只有用户明确要求从持续确认之后算，才写 `confirmed`；没有说明且会影响结果时先问用户。|
+|积分起点与结束|不设时长门槛时三项都省略（按`0s`、`>=`、`onset`）。设了门槛且规则被计算或改写报文的`when`引用时必须写`selection_origin`，省略会在校验时报错。“合格区间内”写 `selection_origin: onset`，从条件开始成立处累计到区间结束；不擅自丢掉前60秒。只有用户明确要求从持续确认之后算，才写 `confirmed`；没有说明且会影响结果时先问用户。|
 |单位|按DBC或已有定义核对电流为A、电压为V，计算项输出 `kWh`；不要把J或Wh的数值直接标成kWh。|
+|时间限定|“15:59:20以后”写`time >= "2026-07-03 15:59:20"`，“记录开始10分钟以后”写`elapsed >= 600`，“每天22点到6点”写`time_of_day >= "22:00" or time_of_day < "06:00"`，与信号条件用`and`连起来；保留用户说的含不含边界（“以后”是`>=`，“以前”是`<`）。只限定一条规则时写在这条规则的条件里，不改`dataset.domain`，也不用截取或修改文件时间代替。|
 |状态编码与业务含义|用户按“充电”“故障”等业务状态筛选时，状态值须来自DBC取值表、编码表或用户说明；缺少时先问用户，不能根据数据规律（如电流正负、出现顺序）推断。条件里写码或取值表文字都可以；写文字须与取值表完全相同（大小写、空格、全角/半角、标点），从DBC查询结果原样复制。|
 |文件关系和计时依据|连续分卷放在同一来源，状态跨文件延续；独立任务才使用批量入口。沿用已确定的实际间隔或固定/DBC周期，不用修改文件时间代替正确配置。|
 

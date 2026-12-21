@@ -71,7 +71,7 @@ _id_text(value: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_filter.py:28`](../../../src/chronaxis/results/frame_filter.py#L28)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:28`](../../../src/chronaxis/results/frame_filter.py#L28)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_single_id"></a>
 ## `_single_id`
@@ -99,7 +99,7 @@ ValueError为写法看不懂或超出0到0x1FFFFFFF（报错文字以where开头
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/frame_filter.py:33`](../../../src/chronaxis/results/frame_filter.py#L33)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:33`](../../../src/chronaxis/results/frame_filter.py#L33)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-parse_id_ranges"></a>
 ## `parse_id_ranges`
@@ -127,7 +127,7 @@ ValueError为某项不是整数或文字、写法看不懂、超出范围，或�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_filter.py:54`](../../../src/chronaxis/results/frame_filter.py#L54)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:54`](../../../src/chronaxis/results/frame_filter.py#L54)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-parse_channels"></a>
 ## `parse_channels`
@@ -155,7 +155,7 @@ ValueError为不是正整数（报错文字以位置开头）。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_filter.py:89`](../../../src/chronaxis/results/frame_filter.py#L89)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:89`](../../../src/chronaxis/results/frame_filter.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_within"></a>
 ## `_within`
@@ -183,7 +183,7 @@ _within(identifier: np.ndarray, ranges: tuple) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_filter.py:106`](../../../src/chronaxis/results/frame_filter.py#L106)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:106`](../../../src/chronaxis/results/frame_filter.py#L106)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FilterSeen"></a>
 ## `FilterSeen`
@@ -198,7 +198,7 @@ FilterSeen() -> None
 ```
 
 
-源码：[`src/chronaxis/results/frame_filter.py:121`](../../../src/chronaxis/results/frame_filter.py#L121)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:121`](../../../src/chronaxis/results/frame_filter.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FilterSeen-__init__"></a>
 ### `FilterSeen.__init__`
@@ -226,7 +226,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_filter.py:128`](../../../src/chronaxis/results/frame_filter.py#L128)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:128`](../../../src/chronaxis/results/frame_filter.py#L128)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FilterSeen-note"></a>
 ### `FilterSeen.note`
@@ -256,7 +256,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_filter.py:134`](../../../src/chronaxis/results/frame_filter.py#L134)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:134`](../../../src/chronaxis/results/frame_filter.py#L134)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FilterSeen-describe"></a>
 ### `FilterSeen.describe`
@@ -284,7 +284,7 @@ FilterSeen.describe() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_filter.py:150`](../../../src/chronaxis/results/frame_filter.py#L150)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:150`](../../../src/chronaxis/results/frame_filter.py#L150)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameFilter"></a>
 ## `FrameFilter`
@@ -306,7 +306,7 @@ class FrameFilter
 |`exclude_ids`|tuple|否|()|去掉的ID范围，写法同ids；空表示不去掉。|
 |`channels`|tuple|否|()|只保留的通道（从1起）；空表示不按通道选。|
 
-源码：[`src/chronaxis/results/frame_filter.py:162`](../../../src/chronaxis/results/frame_filter.py#L162)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:162`](../../../src/chronaxis/results/frame_filter.py#L162)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameFilter-__post_init__"></a>
 ### `FrameFilter.__post_init__`
@@ -334,7 +334,7 @@ TypeError、ValueError为形状不对、超出范围或三项都空。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_filter.py:173`](../../../src/chronaxis/results/frame_filter.py#L173)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:173`](../../../src/chronaxis/results/frame_filter.py#L173)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameFilter-to_record"></a>
 ### `FrameFilter.to_record`
@@ -362,7 +362,7 @@ dict，只含写了的项；ID写成十六进制文字，范围写成“下限-�
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/frame_filter.py:185`](../../../src/chronaxis/results/frame_filter.py#L185)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:185`](../../../src/chronaxis/results/frame_filter.py#L185)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameFilter-mask"></a>
 ### `FrameFilter.mask`
@@ -391,7 +391,7 @@ FrameFilter.mask(kind: np.ndarray, columns: 'FrameColumns', seen: 'FilterSeen | 
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_filter.py:197`](../../../src/chronaxis/results/frame_filter.py#L197)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:197`](../../../src/chronaxis/results/frame_filter.py#L197)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameFilter-accepts"></a>
 ### `FrameFilter.accepts`
@@ -418,7 +418,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/results/frame_filter.py:231`](../../../src/chronaxis/results/frame_filter.py#L231)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:231`](../../../src/chronaxis/results/frame_filter.py#L231)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-parse_frame_filter"></a>
 ## `parse_frame_filter`
@@ -446,4 +446,4 @@ PlanValidationError为不是对象、有不认识的键、某项不是列表、�
 
 返回类型：[FrameFilter](chronaxis.results.frame_filter.md#api-FrameFilter) &#124; None。
 
-源码：[`src/chronaxis/results/frame_filter.py:247`](../../../src/chronaxis/results/frame_filter.py#L247)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:247`](../../../src/chronaxis/results/frame_filter.py#L247)（行号对应 Chronaxis 0.6.0 源码）。

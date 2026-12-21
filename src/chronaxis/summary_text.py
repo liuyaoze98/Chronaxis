@@ -53,14 +53,15 @@ def run_text(summary: dict, messages: list) -> str:
     """chronaxis run结束时的文本。
 
     参数: summary (dict): 原来打印的JSON摘要（status、output、manifest、row_counts、files、可选exports、file_merge_notes、
-            dbc_invalid_messages、state_text_messages、preview_error等）；messages (list): 各规则与计算状态的说明
+            dbc_invalid_messages、state_text_messages、time_condition_messages、可选frame_edits、preview_error等）；messages (list): 各规则与计算状态的说明
             （readable_format.outcome_messages），没有时为空列表。
     返回: 多行文本。异常: 无。
     """
     tables = ', '.join(f'{name} {_rows(count)}' for name, count in summary.get('row_counts', {}).items())
     files = [item for item in summary.get('files', ()) if item != summary.get('manifest')]
+    # time_condition_messages：规则条件里的时间比较与执行方式（TIME-COND-01）。
     notes = (list(summary.get('file_merge_notes', ())) + list(summary.get('dbc_invalid_messages', ()))
-             + list(summary.get('state_text_messages', ())))
+             + list(summary.get('state_text_messages', ())) + list(summary.get('time_condition_messages', ())))
     if 'preview_error' in summary:
         notes.append('preview not available: ' + summary['preview_error'])
     exports = []
@@ -72,9 +73,22 @@ def run_text(summary: dict, messages: list) -> str:
         exports.extend('  ' + path for path in item['files'])
     if (summary.get('exports') or {}).get('more'):
         exports.append('... more exports in the export index file')
+    # 原帧导出里的改写（CAN-TOOLS-03/C2）：每条一行说明、一行计数，提醒另起一行。
+    # 打开校正时（C3）：改写下注明未校正的报文，另列各报文的校验码、计数器计数与原文件核对，不符的帧超过一半时另起醒目的WARNING。
+    edits, checks, warnings = [], [], []
+    if summary.get('frame_edits'):
+        from .can_convert import EDIT_NOTE, edit_words
+        from .results.frame_protection import FIX_NOTE, not_corrected_text, summary_lines
+        for item in summary['frame_edits']:
+            edits += [item['text'], '  ' + edit_words(item['frames'])] + (['  ' + item['note']] if item.get('note') else [])
+            if not_corrected_text(item):
+                edits.append('  ' + not_corrected_text(item))
+        checks, warnings = summary_lines(summary.get('frame_protection', ()))
+        edits.append(FIX_NOTE if summary.get('frame_protection') else EDIT_NOTE)
     lines = label_lines([('status', summary.get('status')), ('output folder', summary.get('output')),
                          ('manifest', summary.get('manifest')), ('tables', tables or 'no result tables'),
-                         ('result files', files), ('exports', exports), ('outcome', list(messages)), ('note', notes),
+                         ('result files', files), ('exports', exports), ('edits', edits), ('protection', checks), ('WARNING', warnings),
+                         ('outcome', list(messages)), ('note', notes),
                          ('preview', _PREVIEW if summary.get('preview') else None)], width=_WIDTH)
     return '\n'.join(lines)
 

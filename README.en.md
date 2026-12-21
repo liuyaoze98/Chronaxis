@@ -21,6 +21,7 @@ The project originated from automotive and battery test analysis. Its intended a
 - Calculate integrals, durations, and statistics over selected intervals, or compare values before and after events.
 - Analyze consecutive log files as one recording; run independent tests separately and summarize their results.
 - Export readable result tables and, when requested, raw message segments around events.
+- Work on frame files directly, without an analysis configuration: convert formats, cut out time ranges, filter, merge and cut into pieces, compare two files frame by frame, decode with a DBC and export to CSV, or edit frames by signal.
 - Run YAML/JSON configurations or integrate through the Python API.
 
 | Input | How it is used |
@@ -31,13 +32,13 @@ The project originated from automotive and battery test analysis. Its intended a
 
 ## Installation and environment
 
-This source tree and its documentation correspond to **0.5.0**. Use **Python 3.12 to 3.15** (3.14 and 3.15 tested on Windows only). The commands below use Windows; Linux process and filesystem requirements are described in the [installation guide](Docs/Current/en/installation.md). Interfaces and configuration may still change during 0.x; see the [version policy](Docs/Release/versioning.md) and read the [release notes](Docs/Release/release-notes-0.5.0.en.md) before upgrading.
+This source tree and its documentation correspond to **0.6.0**. Use **Python 3.12 to 3.15** (3.14 and 3.15 tested on Windows only). The commands below use Windows; Linux process and filesystem requirements are described in the [installation guide](Docs/Current/en/installation.md). Interfaces and configuration may still change during 0.x; see the [version policy](Docs/Release/versioning.md) and read the [release notes](Docs/Release/release-notes-0.6.0.en.md) before upgrading.
 
 Create an isolated environment and install this version from PyPI:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.5.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.6.0"
 .\.venv\Scripts\python.exe -m chronaxis --help
 ```
 
@@ -46,7 +47,7 @@ To install from the matching source tree, use `python -m pip install .` in the d
 If you have a wheel for this version, use its actual file path in this installation command instead:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.5.0-py3-none-any.whl"
+.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.6.0-py3-none-any.whl"
 ```
 
 Installation automatically includes the dependencies needed for CAN reading, DBC decoding, and other features. For offline installation, prepare the dependency packages in advance; see the [installation guide](Docs/Current/en/installation.md).
@@ -115,8 +116,10 @@ Append these commands to `python -m chronaxis`; add `--help` for their arguments
 |---|---|
 | `config init --list` | List available example scenarios |
 | `validate` / `explain` | Validate configuration / explain dependencies and execution settings |
+| `inspect` | Show what a frame file or signal table holds: start and end times, frame counts per message, and how several files join |
 | `run` | Run one analysis and write results |
 | `batch run` | Run independent analysis tasks |
+| `can convert` / `can compare` / `can decode` | Work on frame files without analysis: convert and edit / compare two files frame by frame / decode and export to CSV |
 | `config resolve` / `config origins` | Inspect expanded configuration / where definitions originate |
 | `guide` | Show the directly readable AI guide path; use `--language en` for English |
 | `manual` | Show the bundled Markdown user manual home page path; use `--language en` for English |
@@ -125,6 +128,7 @@ Append these commands to `python -m chronaxis`; add `--help` for their arguments
 - [Configuration guide](Docs/Current/en/configuration.md) and [complete field reference](Docs/Current/en/reference/configuration-schema.md).
 - [Source AI guide](Docs/AI/en/README.md): read directly and find task examples, APIs, and fields without exporting first.
 - [Independent batch tasks](Docs/Current/en/batch.md) and [results](Docs/Current/en/results.md).
+- Frame tools: [converting CAN log files](Docs/Current/en/frame-convert.md), [comparing two CAN log files frame by frame](Docs/Current/en/frame-compare.md), [exporting decoded frames to CSV](Docs/Current/en/frame-decode.md) and [editing frames by signal](Docs/Current/en/frame-edit.md).
 - [Version policy](Docs/Release/versioning.md), [distribution scope](Docs/Release/distribution.md), and [third-party notices](Docs/Release/third-party.md).
 
 ## Feedback and contributing

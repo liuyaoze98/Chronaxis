@@ -7,6 +7,8 @@ import re
 from .models import ConfigurationError, ConfigurationLocation
 
 MAX_DEPTH=64
+# JSON字符串里反斜杠转义不合法时的修改提示（WIN-PATH-01）。
+BACKSLASH_HINT='in JSON, write each \\ in a path as \\\\, or use /'
 _SPACE=re.compile(r'[ \t\r\n]*')
 
 
@@ -108,7 +110,10 @@ def parse_json(text, source):
         _finite_values(data,source,scanner.positions)
         return data,scanner.positions
     except json.JSONDecodeError as error:
+        # WIN-PATH-01：JSON字符串里只有\\、\\n等少数转义，照抄Windows路径（如"C:\Users"）会报Invalid \escape；
+        # 只对这种原因换成路径写法的提示，其余JSON语法错误照旧用通用提示。
+        hint=BACKSLASH_HINT if error.msg.startswith('Invalid \\escape') else None
         raise ConfigurationError(source,(),ConfigurationLocation(error.lineno,error.colno),
-            'invalid_json',error.msg) from error
+            'invalid_json',error.msg,hint=hint) from error
     except RecursionError as error:
         raise ConfigurationError(source,(),None,'nesting_limit','The config cannot be nested more than 64 levels deep') from error

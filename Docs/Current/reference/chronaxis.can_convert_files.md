@@ -76,7 +76,7 @@ class FileOptions
 |`maps`|tuple|是|无|各文件的通道改号；不改号为None。|
 |`shifts`|tuple|是|无|各文件的时间挪动（纳秒）；不挪动为None。|
 
-源码：[`src/chronaxis/can_convert_files.py:34`](../../../src/chronaxis/can_convert_files.py#L34)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:34`](../../../src/chronaxis/can_convert_files.py#L34)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FileOptions-empty"></a>
 ### `FileOptions.empty`
@@ -105,7 +105,7 @@ FileOptions。
 
 返回类型：[FileOptions](chronaxis.can_convert_files.md#api-FileOptions)。
 
-源码：[`src/chronaxis/can_convert_files.py:44`](../../../src/chronaxis/can_convert_files.py#L44)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:44`](../../../src/chronaxis/can_convert_files.py#L44)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FileOptions-record"></a>
 ### `FileOptions.record`
@@ -132,7 +132,7 @@ dict，可含channel_map（[{file, map}]，map与配置写法相同）与time_sh
 
 返回类型：dict。
 
-源码：[`src/chronaxis/can_convert_files.py:48`](../../../src/chronaxis/can_convert_files.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:48`](../../../src/chronaxis/can_convert_files.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_matches"></a>
 ## `_matches`
@@ -161,7 +161,7 @@ PlanValidationError为对不上任何文件，或不带通配符的文件名对�
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_convert_files.py:65`](../../../src/chronaxis/can_convert_files.py#L65)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:65`](../../../src/chronaxis/can_convert_files.py#L65)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_maps"></a>
 ## `_maps`
@@ -189,7 +189,7 @@ PlanValidationError为写法不对、对不上文件、同一文件既写整份�
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_convert_files.py:90`](../../../src/chronaxis/can_convert_files.py#L90)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:90`](../../../src/chronaxis/can_convert_files.py#L90)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_shifts"></a>
 ## `_shifts`
@@ -217,7 +217,7 @@ PlanValidationError为写法不对、对不上文件、同一文件写了两次�
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_convert_files.py:148`](../../../src/chronaxis/can_convert_files.py#L148)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:148`](../../../src/chronaxis/can_convert_files.py#L148)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-file_options"></a>
 ## `file_options`
@@ -246,7 +246,7 @@ PlanValidationError（英文）。
 
 返回类型：[FileOptions](chronaxis.can_convert_files.md#api-FileOptions)。
 
-源码：[`src/chronaxis/can_convert_files.py:181`](../../../src/chronaxis/can_convert_files.py#L181)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:181`](../../../src/chronaxis/can_convert_files.py#L181)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-item_options"></a>
 ## `item_options`
@@ -275,7 +275,7 @@ PlanValidationError为写法不对（位置为文件项里的字段，英文）�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/can_convert_files.py:193`](../../../src/chronaxis/can_convert_files.py#L193)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:193`](../../../src/chronaxis/can_convert_files.py#L193)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-per_file_source"></a>
 ## `per_file_source`
@@ -303,7 +303,7 @@ per_file_source(source: dict, count: int) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/can_convert_files.py:239`](../../../src/chronaxis/can_convert_files.py#L239)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:239`](../../../src/chronaxis/can_convert_files.py#L239)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-apply_time_shifts"></a>
 ## `apply_time_shifts`
@@ -335,7 +335,7 @@ PlanValidationError为来源不是逐文件声明的ASC/BLF（旧profile的BLF�
 
 返回类型：AnalysisPlan。
 
-源码：[`src/chronaxis/can_convert_files.py:258`](../../../src/chronaxis/can_convert_files.py#L258)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:258`](../../../src/chronaxis/can_convert_files.py#L258)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-channel_states"></a>
 ## `channel_states`
@@ -364,7 +364,7 @@ channel_states(files: tuple, maps: tuple, pairs: list) -> 'tuple | None'
 
 返回类型：tuple &#124; None。
 
-源码：[`src/chronaxis/can_convert_files.py:288`](../../../src/chronaxis/can_convert_files.py#L288)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:288`](../../../src/chronaxis/can_convert_files.py#L288)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_channel_list"></a>
 ## `_channel_list`
@@ -391,7 +391,7 @@ _channel_list(channels: set) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_convert_files.py:304`](../../../src/chronaxis/can_convert_files.py#L304)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:304`](../../../src/chronaxis/can_convert_files.py#L304)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-channel_notes"></a>
 ## `channel_notes`
@@ -420,4 +420,4 @@ channel_notes(files: tuple, states: 'tuple | None', pairs: list) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/can_convert_files.py:310`](../../../src/chronaxis/can_convert_files.py#L310)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert_files.py:310`](../../../src/chronaxis/can_convert_files.py#L310)（行号对应 Chronaxis 0.6.0 源码）。

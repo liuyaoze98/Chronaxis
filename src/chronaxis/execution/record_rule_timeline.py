@@ -10,6 +10,8 @@
 把列交给检测器并交付事件；条件点的内容与次序由调用方保证与逐组处理相同。
 按列驱动逐点重放（阶段D）时，调用方照原次序调用before_group、after_group；条件点与上一个完全相同的
 时间组它可以不调用（见quiet_capable、quiet_deadline），本对象不知道也不需要知道哪些组被略过。
+条件里有时间比较（TIME-COND-01）时，本对象换算切点交给各条件；切点经条件返回的截止进入_next_expiry，
+在切点上即使没有报文也补一个条件点，活动的起止因此落在切点上。按列驱动（column_session）在两组之间同样补这些点。
 """
 
 from dataclasses import replace
@@ -34,14 +36,18 @@ _TICK_BYTES = 4096
 class RecordRuleTimeline:
     """拥有规则表达式、检测器和一个待定条件组；原始组由父会话原子提交。"""
 
-    def __init__(self,plan,request,state,budget,step_ns,driver,observation_ends,consumer,step_consumer=None,*,batch_ticks=False):
+    def __init__(self,plan,request,state,budget,step_ns,driver,observation_ends,consumer,step_consumer=None,*,batch_ticks=False,
+                 time_clock: 'SourceClock | None' = None):
         """建立有限声明，不读来源，也不把请求域当作已观测范围。
 
         参数: plan/request同计划规则、state共享最新值、budget共享预算、step_ns
             为None或周期，driver为所选别名，observation_ends借用EOF终点，consumer接事件。
             batch_ticks为True表示调用方的事件消费者允许事件稍后交付（只写结果和事件指标），
             此时单条件、按实际更新推进且没有防抖、报警、window_delta、序列的规则成批推送条件点。
-        返回: 新owner。异常: 原构造错误附record_rule_cleanup_owner。
+            time_clock (SourceClock | None): 规则条件里有时间比较（TIME-COND-01）、time_source是CAN文件来源时，
+                调用方在读取前取得的记录时间；这时在构造里就换算切点。信号表与内存来源为None，切点在begin里按该来源的
+                第一条记录换算。规则没有时间比较时为None。
+        返回: 新owner。异常: 原构造错误附record_rule_cleanup_owner；切点换算错误（PlanValidationError，例如来源没有日期）同样附上。
         """
         if type(batch_ticks) is not bool:
             raise TypeError('batch_ticks must be bool')
@@ -80,6 +86,8 @@ class RecordRuleTimeline:
         self._end=plan.dataset.domain.end_ns
         self._full_domain=not plan.dataset.domain_explicit
         self._closed=self._closing=self._failed=self._finished=False
+        # 条件里时间比较的切点（TIME-COND-01）；没有时间比较、或要等第一条记录才能换算时为None。
+        self._time_cuts=None
         try:
             _reserve_owned_ram(self,131584+32*_metadata_bytes(request)
                                +(_TICK_BATCH*_TICK_BYTES if self._batching else 0),'_fixed_cost')
@@ -93,6 +101,9 @@ class RecordRuleTimeline:
                 self._expressions.append(owner)
                 if not owner._has_where:
                     self._required_aliases.update(expression.dependencies)
+            if time_clock is not None and request.time_comparisons:
+                # CAN文件来源的记录时间读取前就已取得：现在换算，写错的时间常量在读取前报出。
+                self._attach_time_cuts(time_clock)
             if request.rule_type=='window_delta':
                 try:
                     self._delta=RecordDeltaCondition(budget,request.window_delta,
@@ -274,14 +285,53 @@ class RecordRuleTimeline:
         if self._closed or self._closing or self._failed:
             raise ResultClosedError('The live rule is closed or failed')
 
-    def begin(self,observed_start):
+    def _attach_time_cuts(self, clock: 'SourceClock') -> None:
+        """换算条件里时间比较的切点（TIME-COND-01），交给含时间比较的每个条件。
+
+        参数: clock (SourceClock): 规则time_source的记录时间。返回: None。
+        异常: PlanValidationError为时间常量与来源不符（例如来源没有日期、文件没有报文）；条件已有切点时的ValueError。
+        """
+        from .time_cuts import rule_time_cuts
+        request=self._request
+        self._time_cuts=rule_time_cuts(request.time_comparisons,clock,f'rule {request.rule_id}')
+        for expression in self._expressions:
+            if expression._comparisons:
+                expression.attach_time_cuts(self._time_cuts)
+
+    @property
+    def waits_for_first_record(self) -> bool:
+        """规则的时间比较是否还要等time_source的第一条记录才能换算（信号表与内存来源：比较了elapsed，或时间是相对的）。
+
+        参数: 无。返回: bool。异常: 无。
+        """
+        return self._time_cuts is None and bool(self._request.time_comparisons)
+
+    def begin(self,observed_start,source_starts: 'dict | None' = None):
         """用实际观察起点建立检测器，空来源由父跳过。
 
-        参数: observed_start实际首端。返回: None。异常: 构造/范围错误附可清理owner。
+        参数: observed_start实际首端。
+            source_starts (dict | None): 各来源实际首端（来源名到纳秒）；只在waits_for_first_record为True时需要，
+                用time_source的首端作信号表、内存来源elapsed的零点（TIME-COND-01）。
+        返回: None。异常: 构造/范围错误附可清理owner；需要首端却没有时的PlanValidationError。
         """
         self._open()
         if self._start is not None:
             raise ValueError('The live rule cannot start twice')
+        if self.waits_for_first_record:
+            try:
+                first=(source_starts or {}).get(self._request.time_source)
+                if first is None:
+                    from ..planning.checks import PlanValidationError
+                    raise PlanValidationError(f'rule {self._request.rule_id}', f'source {self._request.time_source} has no records, '
+                                              'so the time conditions of this rule have no start to count elapsed from')
+                # 信号表与内存来源：第一条记录作elapsed的零点；绝对时间的还带上time.offset与time.timezone（B4）。
+                from .time_cuts import records_source_clock
+                source=next(item for item in self._plan.sources if item.name==self._request.time_source)
+                self._attach_time_cuts(records_source_clock(source,first))
+            except BaseException as error:
+                self._failed=True
+                error.record_rule_cleanup_owner=self
+                raise
         start=max(observed_start,self._plan.dataset.domain.start_ns)
         if start>self._end:
             self._finished=True
@@ -294,7 +344,7 @@ class RecordRuleTimeline:
             self._detector=BudgetedTemporalDetector(self._budget,rule,start,self._end,
                 backend=self._plan.execution.backend,
                 stability=replace(request.stability,track_duration=False) if self._alarm is not None else request.stability,
-                start_end=request.start_end,
+                start_end=request.start_end,transition=request.transition,
                 record_clock=self._step is not None)
             self._start=start
         except BaseException as error:
@@ -327,8 +377,11 @@ class RecordRuleTimeline:
             observed_end=any(self._ends.get(source)==time_ns for source in self.sources)
             if observed_end and expression._has_where:
                 observed_end=expression.active_end_at(time_ns)
-            updated=self._delta is not None or (actual and expression.actual_update_at(time_ns))
-            actual_unknown=updated and not point.valid
+            real=self._delta is not None or (actual and expression.actual_update_at(time_ns))
+            # 时间比较在这一刻变值（TIME-COND-01）也算条件的更新：切点是条件确实改变的明确证据，边沿可以落在切点上。
+            # “实际中断”仍只按真实报文更新判定，切点上因信号过期而得的未知不算报文造成的中断。
+            updated=real or (bool(expression._comparisons) and expression.time_change_at(time_ns))
+            actual_unknown=real and not point.valid
             if actual_unknown and expression._has_where and self._delta is None:
                 actual_unknown=expression.actual_unknown_at(time_ns,point)
             ticks.append(ConditionTick(time_ns,T.UNKNOWN if terminal else right_state,
@@ -567,12 +620,16 @@ class RecordRuleTimeline:
         # 无观测只报告实际求值需要且一直没有观测的别名。静态绑定仍校验两个分支。
         missing=tuple(name for name in self._request.dependencies if self._state.get(name) is None
                       and (self._start is None or name in self._required_aliases))
+        spec=self._request.transition
+        no_data=spec is not None and (spec.from_no_data is not None or spec.to_no_data is not None)
         # 已产生的事件与未观测/未知事实并存；无事件时才用数据充分性解释原因。
         if self._event_count:
             status='events_found'
         elif self._start is None or missing:
             status='no_observation'
-        elif self._seen_unknown:
+        elif getattr(self._detector._detector,'unconfirmed',False) or self._seen_unknown and not no_data:
+            # 跳转规则在记录结束时还有一次跳转没等到保持够，同样属于数据不足以判断。
+            # 有无报文一侧的跳转规则把“过期”当作已知状态，条件出现未知不说明数据不足。
             status='insufficient_data'
         elif self._request.rule_type=='condition_duration' and self._seen_true:
             status='duration_not_met'
@@ -581,6 +638,69 @@ class RecordRuleTimeline:
         else:
             status='no_event'
         return RuleOutcome(self._request.rule_id,status,self._event_count,self._seen_unknown,missing)
+
+    @property
+    def transition_times(self):
+        """给出结果表为跳转规则补写时刻所需的两个时间差。
+
+        参数: 无。返回: 不是跳转规则时为None；否则为(规则名, 跳转时刻晚于事件开始的纳秒数, 结果是否为一段,
+            是否检测掉线, 最后一次更新早于跳转时刻的纳秒数或None)。最后一项由检测器在第一次掉线时量出，
+            就是该信号的有效期；没有发生过掉线时为None。
+        异常: 规则已关闭时的原错误。只读规则参数与检测器已有状态，不读取输入。
+        """
+        self._open()
+        spec=self._request.transition
+        if spec is None:
+            return None
+        gap=None if self._start is None else getattr(self._detector._detector,'no_data_gap_ns',None)
+        return self._request.rule_id,spec.from_minimum_ns,spec.segment,spec.to_no_data is not None,gap
+
+    def time_condition_notes(self) -> tuple:
+        """写出条件里每个时间比较实际换算到的分析时间（TIME-COND-01），供run的摘要与运行清单使用。
+
+        参数: 无。返回: 英文说明的tuple，每个比较一行；规则没有时间比较时为空tuple。
+        异常: 规则已关闭时的原错误。
+        写法: time与elapsed写出切点，例如“base: time >= 2026-07-03 15:59:13 -> 7 s on the analysis time axis”，切点在数据之前或之后时注明；
+            time_of_day写出写下的时刻在数据范围内每天出现的分析时间（午夜的复位不算）：恰好一次写“(once within the data)”，
+            两到四次写“(N times within the data)”，多于四次只写前四个并注明“(the first 4 times within the data)”；
+            一次也没有写“does not occur within the data”；规则没有数据、比较恒真或恒假时另有说明。
+            程序输出用平实英文，不用手册术语cut。秒数与结果表相同，是分析时间轴上的秒。
+        """
+        self._open()
+        if self._time_cuts is None:
+            return ()
+        from ..can_convert_ranges import format_record
+        from .time_cuts import DailyCuts
+        lines = []
+        for comparison, cuts in self._time_cuts.by_comparison.items():
+            head = f'{self._request.rule_id}: {comparison.kind} {comparison.symbol} {comparison.text}' + (' s' if comparison.kind == 'elapsed' else '')
+            if type(cuts) is DailyCuts:
+                # 恒真（例如>= "00:00"）或恒假（例如< "00:00"）的比较没有切点，与数据无关，先说明。
+                if cuts.constant is not None:
+                    lines.append(head + (' -> true all day, so it limits nothing' if cuts.constant else ' -> never true'))
+                    continue
+                if self._start is None:
+                    lines.append(head + ' -> no data, so it was not converted')
+                    continue
+                # 写下的时刻：>=、>每天由假变真的那一刻，<、<=每天由真变假的那一刻；午夜的复位不是写下的时刻，不列。
+                # 多取一个（最多5个），用来判断是否多于四次。
+                written = comparison.operator in ('ge', 'gt')
+                found = [moment for moment, value in cuts.cuts(self._start, self._end + 1) if value is written][:5]
+                if not found:
+                    lines.append(head + ' -> does not occur within the data')
+                    continue
+                shown = ', '.join(format_record(moment, 'seconds') + ' s' for moment in found[:4])
+                count = ('once within the data' if len(found) == 1 else f'{len(found)} times within the data' if len(found) <= 4
+                         else 'the first 4 times within the data')
+                lines.append(head + f' -> {shown} on the analysis time axis ({count})')
+                continue
+            where = ''
+            if self._start is not None and cuts.cut_ns < self._start:
+                where = ' (before the data starts)'
+            elif self._start is not None and cuts.cut_ns > self._end:
+                where = ' (after the data ends)'
+            lines.append(head + f' -> {format_record(cuts.cut_ns, "seconds")} s on the analysis time axis{where}')
+        return tuple(lines)
 
     def count_evidence(self, domain):
         """判定规则实际观测是否覆盖整个目标会话，保留发现是否完整的证据。

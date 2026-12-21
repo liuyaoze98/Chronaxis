@@ -129,7 +129,7 @@ Register trusted callbacks in Python and pass the same immutable registry when l
 
 ## Source locations
 
-- [`src/chronaxis/planning/plan.py:65`](../../../../src/chronaxis/planning/plan.py#L65) — line number in the Chronaxis 0.5.0 source.
-- [`src/chronaxis/planning/plan.py:111`](../../../../src/chronaxis/planning/plan.py#L111) — line number in the Chronaxis 0.5.0 source.
-- [`src/chronaxis/planning/plan.py:116`](../../../../src/chronaxis/planning/plan.py#L116) — line number in the Chronaxis 0.5.0 source.
-- [`src/chronaxis/planning/plan.py:123`](../../../../src/chronaxis/planning/plan.py#L123) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/planning/plan.py:87`](../../../../src/chronaxis/planning/plan.py#L87) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/planning/plan.py:133`](../../../../src/chronaxis/planning/plan.py#L133) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/planning/plan.py:138`](../../../../src/chronaxis/planning/plan.py#L138) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/planning/plan.py:146`](../../../../src/chronaxis/planning/plan.py#L146) — line number in the Chronaxis 0.6.0 source.

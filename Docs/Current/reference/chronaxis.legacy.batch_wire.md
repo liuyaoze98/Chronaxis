@@ -57,7 +57,7 @@ class LegacyDecodedBatch
 |`protocol_version`|int|否|1|区分source全时间的新包与旧包，证明含义不可混用。|
 |`input_index`|int|否|0|当前批所在原序文件；单文件为0，不逐条复制路径。|
 
-源码：[`src/chronaxis/legacy/batch_wire.py:31`](../../../src/chronaxis/legacy/batch_wire.py#L31)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/batch_wire.py:31`](../../../src/chronaxis/legacy/batch_wire.py#L31)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyDecodedBatch-frame_count"></a>
 ### `LegacyDecodedBatch.frame_count`
@@ -85,7 +85,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/legacy/batch_wire.py:50`](../../../src/chronaxis/legacy/batch_wire.py#L50)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/batch_wire.py:50`](../../../src/chronaxis/legacy/batch_wire.py#L50)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-encode_batch"></a>
 ## `encode_batch`
@@ -126,7 +126,7 @@ bytes数据包。
 
 这是内部编码器，记录语义由原模型/编码器及接收端再次严格检查。
 
-源码：[`src/chronaxis/legacy/batch_wire.py:55`](../../../src/chronaxis/legacy/batch_wire.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/batch_wire.py:55`](../../../src/chronaxis/legacy/batch_wire.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-decode_batch"></a>
 ## `decode_batch`
@@ -165,7 +165,7 @@ decode_batch(payload, *, expected_start, row_limit, byte_limit, frame_ids, time_
 
 父先付费；本函数不依靠头内数量分配无限数组，也不忽略尾随字节。
 
-源码：[`src/chronaxis/legacy/batch_wire.py:97`](../../../src/chronaxis/legacy/batch_wire.py#L97)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/batch_wire.py:97`](../../../src/chronaxis/legacy/batch_wire.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-record_payload_offset"></a>
 ## `record_payload_offset`
@@ -194,7 +194,7 @@ ValueError为未知scope。
 
 - `ValueError`：`Unknown batch time scope`
 
-源码：[`src/chronaxis/legacy/batch_wire.py:162`](../../../src/chronaxis/legacy/batch_wire.py#L162)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/batch_wire.py:162`](../../../src/chronaxis/legacy/batch_wire.py#L162)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_encode_required_batch"></a>
 ## `_encode_required_batch`
@@ -230,7 +230,7 @@ bytes。
 
 - `ValueError`：`The batch time scope must be source, selected or none` - `ValueError`：`Invalid start, frame count or end of file of an on-demand batch` - `ValueError`：`Invalid capacity or time count of an on-demand batch` - `ValueError`：`The needed frame timestamp must be finite float seconds` - `ValueError`：`Each record in a batch must be bytes within the limit` - `ValueError`：`The batch encoding is larger than the allowed bytes`
 
-源码：[`src/chronaxis/legacy/batch_wire.py:171`](../../../src/chronaxis/legacy/batch_wire.py#L171)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/batch_wire.py:171`](../../../src/chronaxis/legacy/batch_wire.py#L171)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_decode_required_batch"></a>
 ## `_decode_required_batch`
@@ -264,4 +264,4 @@ _decode_required_batch(payload, *, expected_start, row_limit, byte_limit, frame_
 
 - `ValueError`：`Invalid time scope or byte length of an on-demand batch` - `ValueError`：`The on-demand batch header does not match this permit` - `ValueError`：`The batch has trailing bytes or is missing records` - `ValueError`：`The batch time array is cut off` - `ValueError`：`The frame timestamp must be finite float seconds` - `ValueError`：`A batch record length is cut off` - `ValueError`：`A batch record is too long or cut off` - `ValueError`：`Batch record numbers are out of order, repeated or out of range` - `ValueError`：`The batch returned a frame ID that was not declared` - `ValueError`：`A batch without collected times cannot carry extra times` - `ValueError`：`A selected-time batch is missing target times` - `ValueError`：`The batch time does not match the record time`
 
-源码：[`src/chronaxis/legacy/batch_wire.py:208`](../../../src/chronaxis/legacy/batch_wire.py#L208)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/batch_wire.py:208`](../../../src/chronaxis/legacy/batch_wire.py#L208)（行号对应 Chronaxis 0.6.0 源码）。

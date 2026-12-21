@@ -17,6 +17,7 @@ from .checks import PlanValidationError
 from ..legacy.binding import dbc_candidates
 from ..can_dependencies import CANDependencyError, import_can_dependency
 from ..dbc_loading import load_dbc_with_labels
+from ..sources.bit_fields import BitField, is_bit_field
 
 
 _PREPARED_DBC = ContextVar('chronaxis_prepared_dbc', default=None)
@@ -572,6 +573,10 @@ class DBCDefaults:
         返回: cantools信号列表，顺序同候选报文；readable为True时为(信号列表, 对应的{原始码: 可读文字}列表)。
         异常: PlanValidationError为该DBC此前已加载失败；加载、解析或依赖错误原样传播，由调用方转成配置诊断。
         """
+        # 位段信号（BIT-SIGNAL-01）不查DBC：由定位文字还原参数，造一个同类型的信号定义；没有取值表。
+        if is_bit_field(field.signal):
+            signals = [BitField.parse(field.signal).signal()]
+            return (signals, [{}]) if readable else signals
         key = str(config.dbc_path)
         if key in self.failures:
             raise PlanValidationError(path, 'loading the DBC already failed; first fix ' + self.failures[key], 'blocked_dependency')

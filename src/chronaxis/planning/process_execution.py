@@ -78,7 +78,9 @@ def _point_workers(plan: 'AnalysisPlan') -> bool:
         chosen = execution_plan(plan)
     except ValueError:
         return False
-    return parallel_point_inputs(chosen) is not None
+    # PERF-ROUND3-01：按列路径处理更快的计划不走组点并行，这里的声明与实际运行保持一致。
+    from ..execution.column_session import integrals_by_columns
+    return parallel_point_inputs(chosen) is not None and not integrals_by_columns(chosen)
 
 
 def source_execution_facts(plan):

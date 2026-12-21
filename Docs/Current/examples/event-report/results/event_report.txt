@@ -1,0 +1,34 @@
+﻿Chronaxis event report
+software  0.6.0
+dataset   charging_report
+times     seconds on the analysis time axis, not reset to zero
+in file   time counted inside that file: the time at the start of an ASC line, or the time shown when the file is opened alone
+duration  end minus start; it is not the duration calculation, which adds up only the time a condition was known to be true
+
+Input files (source_1)
+no.  file        first frame (s)  last frame (s)  date in file
+1    part-1.asc  0                89              none
+2    part-2.asc  90               123             none
+
+Rules
+rule           result        count  total (s)  shortest (s)  longest (s)
+charging_long  events found  1      61         61            61
+into_charging  events found  1
+
+Rule definitions
+charging_long  condition held; condition state == 0x2 and current >= 10; held for more than 60s; statistics start at the first true time
+into_charging  strict jump from one state straight to another; from state == 0x0; to state == 0x2; minimum hold before the jump=0ns (default), minimum hold after the jump=0ns (default); result: one instant at the jump
+
+Count by file (counted in the file where an occurrence starts, or where a transition jumps; in an overlap of two files, the earlier one)
+file        charging_long  into_charging
+part-1.asc  1              1
+part-2.asc  0              0
+
+Occurrences
+no.  rule           start (s)  end (s)  duration (s)  status   starts in   at (s)  ends in     at (s)
+1    charging_long  61         122      61            ended    part-1.asc  61      part-2.asc  122
+2    into_charging  61                                instant  part-1.asc  61
+
+Transitions (the jump of each transition rule; last update is the last frame before a signal was lost)
+no.  rule           jump (s)  in file     at (s)  last update (s)  in file  at (s)
+2    into_charging  61        part-1.asc  61

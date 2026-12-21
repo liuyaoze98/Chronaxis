@@ -57,7 +57,14 @@ class ConfigurationSchemaTests(unittest.TestCase):
         # PRESET-ONE-01：预设没有版本，每种只保留一个分支（去掉version与版本1分支）；充电预设mode_value可写单值或列表，共764项。
         # EXPORT-SPLIT-01：outputs.can_frames新增split（1处），765项。FRAME-CONVERT-01：新增name（1处），766项。
         # CAN-TOOLS-01：outputs.can_frames新增filter及其ids、exclude_ids、channels（4处），770项。
-        self.assertEqual(count,770)
+        # BIT-SIGNAL-01：信号定位对象（通用的与CAN来源专用的两份）和信号组子项各新增bits及其9个键（每处10项，共30项），800项。
+        # TRANSITION-01：规则新增transition分支——名称、类型、两个条件、两个无报文信号、两个保持时长、interval共9项，
+        # 加上interval三种写法里的6项（与其他规则分支相同），共15项，815项。
+        # EVENT-REPORT-01：outputs新增event_report（1处），816项。
+        # TIME-COND-01：有条件字段的8种规则（window_delta以外）各新增time_source（8处），824项。
+        # CAN-TOOLS-03/C2：outputs.can_frames新增edits、fix_counter_checksum、protection；edits一项里field（含bits及其9个键，共17项）、
+        # signal、value、raw、when及其rule、window共24项，protection一项里10个键，共37项，861项。
+        self.assertEqual(count,861)
 
     def test_current_analysis_examples_and_all_three_local_references_validate(self):
         """有效分析、批量和共享定义都能离线标准校验；被引用的当前结构确实生效。参数: 无。返回: None。异常: 断言/引用错误。"""

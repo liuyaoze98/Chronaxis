@@ -1,0 +1,23 @@
+sources:                         # 要解码的一组报文文件；只写一个来源
+  - paths: vehicle.asc           # 输入文件、目录或通配符；相对路径从本配置文件所在目录计算
+    dbc_by_channel:              # 各通道的DBC；键是通道编号的字符串
+      '1': vehicle.dbc           # 通道1的报文按这份DBC解码
+outputs:                         # 写出设置
+  decoded_csv:                   # 把报文解出来写成CSV；由chronaxis can decode运行
+    name: vcu_mode               # 输出文件名，不含扩展名；说明表是vcu_mode_signals.csv
+    messages: ['0x2AE']          # 导出VCU1（0x2AE）的全部信号
+    signals:                     # 另外只导出这两个信号
+      - frame_id: '0x1E5'        # BMS_Status报文
+        signal: Mode             # 里面的Mode信号
+      - name: coolant_temp       # 位段信号的名字，用作表头
+        frame_id: '0x7E8'        # DBC里没有的报文，按位段取值
+        channel: 1               # 位段信号所在的通道
+        unit: degC               # 单位，写进说明表
+        bits:                    # 第4、5字节，高字节在前，物理值＝原始值×0.1－40
+          byte: 4                # 从第4个字节开始；第一个字节是0
+          byte_count: 2          # 占2个字节
+          byte_order: big_endian # 高字节在前（Motorola）
+          factor: 0.1            # 物理值＝原始值×factor＋offset
+          offset: -40            # 物理值＝原始值×factor＋offset
+    values: choices              # 有取值表的信号写文字，其余写物理值
+    datetime: true               # 每个信号另加一列日期时间

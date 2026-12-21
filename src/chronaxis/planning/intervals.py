@@ -132,8 +132,10 @@ def _consumers(plan):
     """
     rules = {rule.rule_id: rule for rule in plan.rules}
     # 纯上升/下降沿不使用帧间时长，不能因任务默认fixed而强迫它选择驱动。
+    # 两个保持时长都为0的跳转规则同样只看相邻状态，不用帧间时长。
     entries = [(rule.rule_id, rule.dependencies) for rule in plan.rules
-               if rule.rule_type not in ('rising_edge', 'falling_edge')]
+               if rule.rule_type not in ('rising_edge', 'falling_edge')
+               and not (rule.rule_type == 'transition' and not rule.transition.segment)]
     entries.extend((item.sequence_id, sequence_dependencies(item, plan.rules, plan.bindings))
                    for item in plan.sequences)
     entries.extend((item.window_id, rules[item.event].dependencies) for item in plan.windows)
@@ -195,7 +197,23 @@ def _resolve(plan, choice, aliases, path):
              tuple(dict.fromkeys((*aliases, driver))))
     if choice.mode == 'dbc' and source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv'):
         raise PlanValidationError(path + '.mode', 'the DBC period only applies to raw frames, not to decoded data')
+    if choice.mode == 'dbc':
+        _require_bit_period(declared[driver], path + '.mode')
     return replace(choice, driver=driver)
+
+
+def _require_bit_period(definition: 'SignalDefinition', path: str) -> None:
+    """“按报文周期”的驱动信号是位段信号时，核对它声明了period（BIT-SIGNAL-01）。
+
+    参数: definition为驱动信号的定义；path为报错位置。
+    返回: None。DBC信号不在这里检查，它的周期在运行开始时从DBC读。
+    异常: PlanValidationError为位段信号没有声明period——它没有DBC报文定义，周期无处可查。
+    """
+    from ..sources.bit_fields import BitField, is_bit_field
+    signal = can_field_from_key(definition.field).signal
+    if is_bit_field(signal) and BitField.parse(signal).period_ns is None:
+        raise PlanValidationError(path, f'signal {definition.name} takes bits straight from the frame and has no DBC period',
+            hint=f'write period for signal {definition.name} (for example period: 100ms), or use mode: fixed with a value')
 
 
 def resolve_intervals(plan, default, overrides) -> IntervalPlan:
@@ -219,6 +237,13 @@ def resolve_intervals(plan, default, overrides) -> IntervalPlan:
                                     '$.intervals.overrides.' + name)) for name, aliases in consumers)
     # 每个宿主实现声明自己的周期能力，固定及DBC与内置变换使用同一驱动和折算权重。
     modes = dict(resolved)
+    # 跳转规则的保持时长这一版只按实际记录时间计；选了固定或DBC周期时明确拒绝，不悄悄改用实际时间。
+    for rule in plan.rules:
+        if rule.rule_type == 'transition' and rule.transition.segment and modes[rule.rule_id].mode != 'actual':
+            raise PlanValidationError('$.intervals.overrides.' + rule.rule_id,
+                f'transition rule {rule.rule_id} counts from_minimum_duration and to_minimum_duration in recorded time only; '
+                f'the {modes[rule.rule_id].mode} interval is not supported for it yet',
+                hint=f'write interval: {{mode: actual}} on rule {rule.rule_id}, or remove both durations from the rule')
     for transform in plan.transforms:
         if transform.host_spec is not None and modes[transform.name].mode not in transform.host_spec.interval_modes:
             raise PlanValidationError('$.intervals.overrides.'+transform.name,

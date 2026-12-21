@@ -83,7 +83,7 @@ _strided(data, offset, stride, count, dtype)
 
 无；调用方保证最后一个字段不越界。
 
-源码：[`src/chronaxis/results/direct_blf.py:55`](../../../src/chronaxis/results/direct_blf.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:55`](../../../src/chronaxis/results/direct_blf.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFFileScanner"></a>
 ## `BLFFileScanner`
@@ -99,7 +99,7 @@ BLFFileScanner(spec, budget, *, want_columns=False, chunk_bytes=BLF_CHUNK_BYTES,
 ```
 
 
-源码：[`src/chronaxis/results/direct_blf.py:64`](../../../src/chronaxis/results/direct_blf.py#L64)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:64`](../../../src/chronaxis/results/direct_blf.py#L64)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFFileScanner-__init__"></a>
 ### `BLFFileScanner.__init__`
@@ -129,7 +129,7 @@ None。
 
 DirectExportUnsupported为原读取器不能打开或确定时间（含absolute读取缺日期）；TypeError为spec类型不对。
 
-源码：[`src/chronaxis/results/direct_blf.py:72`](../../../src/chronaxis/results/direct_blf.py#L72)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:72`](../../../src/chronaxis/results/direct_blf.py#L72)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFFileScanner-analysis_ns"></a>
 ### `BLFFileScanner.analysis_ns`
@@ -154,7 +154,7 @@ int64数组。
 
 DirectExportUnsupported为时间超出换算范围。读取库的算法是“对象时间换成浮点秒，加上文件头开始时刻的浮点秒”，原读取器再把这个浮点秒精确换回纳秒并加平移。
 
-源码：[`src/chronaxis/results/direct_blf.py:106`](../../../src/chronaxis/results/direct_blf.py#L106)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:106`](../../../src/chronaxis/results/direct_blf.py#L106)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFFileScanner-rebuild_delta"></a>
 ### `BLFFileScanner.rebuild_delta`
@@ -181,7 +181,7 @@ int纳秒。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_blf.py:114`](../../../src/chronaxis/results/direct_blf.py#L114)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:114`](../../../src/chronaxis/results/direct_blf.py#L114)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFFileScanner-frame_line"></a>
 ### `BLFFileScanner.frame_line`
@@ -210,7 +210,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_blf.py:124`](../../../src/chronaxis/results/direct_blf.py#L124)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:124`](../../../src/chronaxis/results/direct_blf.py#L124)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFFileScanner-batches"></a>
 ### `BLFFileScanner.batches`
@@ -236,7 +236,7 @@ BLFFileScanner.batches()
 
 DirectExportUnsupported为文件结构不在直接导出范围内；CANTextError为文件内时间回退；OSError为读文件失败；取消回调的异常原样传出。
 
-源码：[`src/chronaxis/results/direct_blf.py:129`](../../../src/chronaxis/results/direct_blf.py#L129)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:129`](../../../src/chronaxis/results/direct_blf.py#L129)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFFileScanner-_inflate"></a>
 ### `BLFFileScanner._inflate`
@@ -261,7 +261,7 @@ bytes列表。
 
 DirectExportUnsupported为压缩数据损坏。
 
-源码：[`src/chronaxis/results/direct_blf.py:173`](../../../src/chronaxis/results/direct_blf.py#L173)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:173`](../../../src/chronaxis/results/direct_blf.py#L173)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFFileScanner-_walk"></a>
 ### `BLFFileScanner._walk`
@@ -289,7 +289,7 @@ BLFFileScanner._walk(tail, blobs, state, final)
 
 同batches()。
 
-源码：[`src/chronaxis/results/direct_blf.py:183`](../../../src/chronaxis/results/direct_blf.py#L183)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:183`](../../../src/chronaxis/results/direct_blf.py#L183)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_library_frames"></a>
 ## `_library_frames`
@@ -314,7 +314,7 @@ LegacyRawFrame列表，与objects逐个对应。
 
 DirectExportUnsupported为读取库不认这些对象，或解释出来的帧数不符。做法: 把这些对象放进一个不压缩的容器、配上文件头，在内存里交给python-can的BLFReader读；只用它的公开接口。
 
-源码：[`src/chronaxis/results/direct_blf.py:275`](../../../src/chronaxis/results/direct_blf.py#L275)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:275`](../../../src/chronaxis/results/direct_blf.py#L275)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-rewrite_blf_objects"></a>
 ## `rewrite_blf_objects`
@@ -343,7 +343,7 @@ rewrite_blf_objects(buffer, start, length, stamp_ns, channel=None)
 
 无。每个对象开头起第16字节的时间单位标志改为2（纳秒），第24字节起的8字节时间改为新值；对象类型与其余字节原样保留。给了channel时，对象内容开头的通道字段（紧接在对象头之后，头长见基本头第4、5字节）改为新值：64字节CAN FD对象（类型101）占1个字节，其余四种报文对象（类型1、86、73、100）占2个字节（小端）。调用方已保证新通道号不超过255（ChannelMap的上限）。
 
-源码：[`src/chronaxis/results/direct_blf.py:300`](../../../src/chronaxis/results/direct_blf.py#L300)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:300`](../../../src/chronaxis/results/direct_blf.py#L300)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_special_object"></a>
 ## `_special_object`
@@ -369,7 +369,7 @@ bytes（长度是4的倍数）。
 
 ValueError为通道不能写成BLF，文字与原有导出相同；DirectExportUnsupported为既不是错误帧也不是CAN FD帧，或收发方向未知（由原有路径报错）。错误帧写成类型73（只保留通道、DLC、ID与前8个数据字节），CAN FD帧写成类型100。
 
-源码：[`src/chronaxis/results/direct_blf.py:332`](../../../src/chronaxis/results/direct_blf.py#L332)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:332`](../../../src/chronaxis/results/direct_blf.py#L332)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-build_blf_objects"></a>
 ## `build_blf_objects`
@@ -396,7 +396,7 @@ build_blf_objects(columns, kind, stamp_ns)
 
 ValueError为远程帧没有DLC或通道超出范围，文字与原有导出相同；DirectExportUnsupported为特殊帧没有原帧可用。经典数据帧与远程帧写成类型1的对象（48字节）；错误帧、CAN FD帧很少，逐帧生成后插回原位置。
 
-源码：[`src/chronaxis/results/direct_blf.py:358`](../../../src/chronaxis/results/direct_blf.py#L358)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:358`](../../../src/chronaxis/results/direct_blf.py#L358)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_system_time"></a>
 ## `_system_time`
@@ -422,7 +422,7 @@ _system_time(value_ns, round_up)
 
 无。
 
-源码：[`src/chronaxis/results/direct_blf.py:407`](../../../src/chronaxis/results/direct_blf.py#L407)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:407`](../../../src/chronaxis/results/direct_blf.py#L407)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFContainerWriter"></a>
 ## `BLFContainerWriter`
@@ -437,7 +437,7 @@ BLFContainerWriter(stream, budget, *, pool=None)
 ```
 
 
-源码：[`src/chronaxis/results/direct_blf.py:425`](../../../src/chronaxis/results/direct_blf.py#L425)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:425`](../../../src/chronaxis/results/direct_blf.py#L425)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFContainerWriter-__init__"></a>
 ### `BLFContainerWriter.__init__`
@@ -464,7 +464,7 @@ None。
 
 写文件或磁盘额度错误。
 
-源码：[`src/chronaxis/results/direct_blf.py:432`](../../../src/chronaxis/results/direct_blf.py#L432)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:432`](../../../src/chronaxis/results/direct_blf.py#L432)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFContainerWriter-write"></a>
 ### `BLFContainerWriter.write`
@@ -490,7 +490,7 @@ None。
 
 写文件或磁盘额度错误。攒够一批容器才压缩写盘。
 
-源码：[`src/chronaxis/results/direct_blf.py:441`](../../../src/chronaxis/results/direct_blf.py#L441)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:441`](../../../src/chronaxis/results/direct_blf.py#L441)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFContainerWriter-_flush"></a>
 ### `BLFContainerWriter._flush`
@@ -515,7 +515,7 @@ None。
 
 写文件或磁盘额度错误。
 
-源码：[`src/chronaxis/results/direct_blf.py:449`](../../../src/chronaxis/results/direct_blf.py#L449)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:449`](../../../src/chronaxis/results/direct_blf.py#L449)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BLFContainerWriter-finish"></a>
 ### `BLFContainerWriter.finish`
@@ -541,4 +541,4 @@ None。
 
 写文件或磁盘额度错误。本方法不关闭输出流。
 
-源码：[`src/chronaxis/results/direct_blf.py:464`](../../../src/chronaxis/results/direct_blf.py#L464)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:464`](../../../src/chronaxis/results/direct_blf.py#L464)（行号对应 Chronaxis 0.6.0 源码）。

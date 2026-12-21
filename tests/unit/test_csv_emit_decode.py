@@ -3,6 +3,7 @@
 做法：同一组合成CSV经分析读取器CANTextDecodeRead读两遍——一遍不限定ID（每一帧都交付），一遍给emit_frame_ids
 （只交付要用到的报文）——比较目标报文的解码结果、来源最早最晚时间、总帧数；再让第二个文件的开头早于第一个文件的结尾，
 比较两种读法报出的错误文字与行号。合成DBC的电压为raw*2+1，预期数值手算。
+另核对用不到的坏行：input_check为full时照样报错；auto时不再核对（PERF-ROUND3-01/G4），目标报文照常交付。
 """
 
 from pathlib import Path
@@ -52,10 +53,11 @@ class CSVEmitDecodeTests(unittest.TestCase):
             ('is_rx', True), ('is_extended', False), ('is_fd', False), ('frame_kind', 'data'))})
         return CANCSVSpec(path, CANCSVLayout(fields), CSVTimeSpec(), id_base=16)
 
-    def read(self, inputs, **options):
-        """读完一个来源。参数: inputs为CANCSVSpec的序列；options原样交给CANTextDecodeRead。
+    def read(self, inputs, input_check='auto', **options):
+        """读完一个来源。参数: inputs为CANCSVSpec的序列；input_check为来源的input_check；options原样交给CANTextDecodeRead。
         返回: (交付的(时间, 序号, 报文ID, 通道, 解码值)列表, 错误文字或None, (最早, 最晚, 帧数, 交付数))。异常: 无。"""
-        spec = CANTextSpec('bus', tuple(inputs), self.dbc, 0, TimebaseSpec('clock', TimeType.RELATIVE, 'synthetic'))
+        spec = CANTextSpec('bus', tuple(inputs), self.dbc, 0, TimebaseSpec('clock', TimeType.RELATIVE, 'synthetic'),
+                           input_check=input_check)
         reader = CANTextDecodeRead(spec, ResourceBudget(), (self.signal,), integrity=False, trace=False, **options)
         delivered, error = [], None
         try:
@@ -94,14 +96,19 @@ class CSVEmitDecodeTests(unittest.TestCase):
         self.assertEqual([item[0] for item in targets], [1_000_000_000])
         self.assertEqual(len(everything), 2)
 
-    def test_bad_unrelated_row_still_fails(self):
-        """只交付目标报文时，无关报文的坏行仍然报错。参数: 无。返回: None。异常: 断言失败。"""
-        source = self.csv('1,0,100,05 00,2\n2,0,101,zz,1\n3,0,100,06 00,2\n')
+    def test_bad_unrelated_row(self):
+        """无关报文的坏行：input_check为full时照样报错，文字与交付全部帧时相同；auto（默认）时不再核对用不到的行，
+        目标报文照常交付（PERF-ROUND3-01/G4）。参数: 无。返回: None。异常: 断言失败。"""
+        source = self.csv('1,0,100,05 00,2\n1.5,0,101,01,1\n2,0,101,zz,1\n3,0,100,06 00,2\n3.5,0,101,01,1\n')
         _, expected, _ = self.read([source])
-        targets, actual, _ = self.read([source], emit_frame_ids=(256,))
+        targets, actual, _ = self.read([source], emit_frame_ids=(256,), input_check='full')
         self.assertEqual(actual, expected)
-        self.assertIn(':3:', actual)
+        self.assertIn(':4:', actual)
         self.assertEqual(len(targets), 1)
+        targets, actual, facts = self.read([source], emit_frame_ids=(256,))
+        self.assertIsNone(actual)
+        self.assertEqual([(item[0], item[1]) for item in targets], [(1_000_000_000, 0), (3_000_000_000, 3)])
+        self.assertEqual(facts, (1_000_000_000, 3_500_000_000, 5, 2))
 
 
 if __name__ == '__main__':

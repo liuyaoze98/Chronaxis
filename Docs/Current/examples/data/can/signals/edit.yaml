@@ -1,0 +1,22 @@
+sources:                         # 要转换的一组报文文件；只写一个来源
+  - paths: vehicle.asc           # 输入文件、目录或通配符；相对路径从本配置文件所在目录计算
+    dbc_by_channel:              # 各通道的DBC；改写按它找信号的位置
+      '1': vehicle.dbc           # 通道1的报文按这份DBC找信号
+outputs:                         # 写出设置
+  can_frames:                    # 报文文件的写法
+    name: vehicle_400V           # 输出报文文件名，不含扩展名
+    edits:                       # 按信号改写报文的原始值
+      - field:                   # 要改的信号
+          frame_id: '0x1E5'      # BMS_Status报文
+          signal: PackVoltage    # 里面的电压信号
+        value: 400               # 写成400 V；不写ranges，改整个文件
+    fix_counter_checksum: true   # 改写后校正计数器与校验码
+    protection:                  # 带计数器、校验码的报文及算法
+      - frame_id: '0x1E5'        # BMS_Status报文
+        counter: BMS_Counter     # 计数器信号
+        checksum: BMS_Checksum   # 校验码信号
+        algorithm: sum_xor_ff    # 第0至6字节相加取低8位，再与0xFF异或
+      - frame_id: '0x2AE'        # VCU1报文
+        counter: VCU_Counter     # 计数器信号
+        checksum: VCU_Checksum   # 校验码信号
+        algorithm: sum_xor_ff    # 算法同上

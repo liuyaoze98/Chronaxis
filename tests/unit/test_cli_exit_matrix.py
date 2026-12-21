@@ -227,7 +227,8 @@ class CLIExitMatrixTests(unittest.TestCase):
                 self.assertEqual(reports, [])
                 self.assertFalse(output.exists())
                 errors = json.loads(diagnostic)['errors']
-                self.assertTrue(any(error['path'] == '$.sources[0].paths[0]' and
+                # paths只写了一个文字（不是列表）时，报错位置就是paths本身（WIN-PATH-01起不再加[0]）。
+                self.assertTrue(any(error['path'] == '$.sources[0].paths' and
                                     'no input file matches the folder or wildcard' in error['message'] for error in errors))
                 self.assertTrue(all(error['code'] != 'unsupported_fast' for error in errors))
 

@@ -27,6 +27,10 @@ CSVClock.parse、_csv_frame）读出的值相同。只要有一处拿不准—�
 - 只认经典数据帧：帧类型为data，不是CAN FD，BRS/ESI为False，标准帧ID不超过0x7ff，DLC与数据字节数相符（DLC 9至15对应8字节）。
 - 非ASCII字节只能出现在上面逐字节比对过的文字字段里；别处出现的（可能是编码错误）交原解析。
 
+只解析用得到的行（PERF-ROUND3-01/G4）：scan_csv_block给了selected（调用方只用得到的报文ID）时，先对全部行只读ID，
+ID读得出又不在selected里的行不再解析其余字段，也不再核对写法；其余的行照上面的规则完整解析。真实文件里用得到的报文
+通常只占百分之几，这样一块的解析时间约减到三分之一。
+
 本模块不读文件、不保存状态，scan_csv_block可以在线程里对不同的块同时调用。时间先后、跨午夜、行号与计数由调用方处理。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
@@ -43,13 +47,16 @@ CSVClock.parse、_csv_frame）读出的值相同。只要有一处拿不准—�
 |[`CSVBatchPlan.build`](#api-CSVBatchPlan-build)|由来源声明与已绑定的列位置建立整批解析的做法。|
 |[`CSVBlock`](#api-CSVBlock)|一块CSV文本整批处理后的结果。各数组与行一一对应（count行）。|
 |[`scan_csv_block`](#api-scan_csv_block)|整批处理一块CSV文本。|
-|[`scan_csv_block.cell`](#api-scan_csv_block-cell)|取每行第position列的单元格。|
-|[`scan_csv_block.at`](#api-scan_csv_block-at)|取每个单元格第offset个字节。|
-|[`scan_csv_block.decimal`](#api-scan_csv_block-decimal)|读一批十进制数。|
-|[`scan_csv_block.hexadecimal`](#api-scan_csv_block-hexadecimal)|读一批十六进制数。|
-|[`scan_csv_block.number`](#api-scan_csv_block-number)|按声明的进制读一批非负整数（规则同原读取器的_uint）。|
-|[`scan_csv_block.word`](#api-scan_csv_block-word)|把一批文字单元格与对照表逐字节比对。|
-|[`scan_csv_block.flag`](#api-scan_csv_block-flag)|读一个布尔字段。|
+|[`scan_csv_block.quality`](#api-scan_csv_block-quality)|按行统计控制字符（行尾的回车、换行、作分隔符的制表符除外）与非ASCII字节。|
+|[`scan_csv_block.fields`](#api-scan_csv_block-fields)|解析一批行的各个字段。|
+|[`scan_csv_block.fields.cell`](#api-scan_csv_block-fields-cell)|取每行第position列的单元格。|
+|[`scan_csv_block.fields.at`](#api-scan_csv_block-fields-at)|取每个单元格第offset个字节。|
+|[`scan_csv_block.fields.decimal`](#api-scan_csv_block-fields-decimal)|读一批十进制数。|
+|[`scan_csv_block.fields.hexadecimal`](#api-scan_csv_block-fields-hexadecimal)|读一批十六进制数。|
+|[`scan_csv_block.fields.number`](#api-scan_csv_block-fields-number)|按声明的进制读一批非负整数（规则同原读取器的_uint）。|
+|[`scan_csv_block.fields.word`](#api-scan_csv_block-fields-word)|把一批文字单元格与对照表逐字节比对。|
+|[`scan_csv_block.fields.flag`](#api-scan_csv_block-fields-flag)|读一个布尔字段。|
+|[`scan_csv_block.spread`](#api-scan_csv_block-spread)|把只在rows上算出的一列放回全部行的位置，其余行填fill。|
 
 <details><summary>导入与重导出来源（展开）</summary>
 
@@ -84,7 +91,7 @@ _variants(word: str) -> set
 
 返回类型：set。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:53`](../../../src/chronaxis/sources/raw_csv_batch.py#L53)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:57`](../../../src/chronaxis/sources/raw_csv_batch.py#L57)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_table"></a>
 ## `_table`
@@ -113,7 +120,7 @@ _table(name: str, mapping: 'ColumnMapping', codec: str) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:63`](../../../src/chronaxis/sources/raw_csv_batch.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:67`](../../../src/chronaxis/sources/raw_csv_batch.py#L67)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_fixed_value"></a>
 ## `_fixed_value`
@@ -139,7 +146,7 @@ _fixed_value(name: str, mapping: 'ColumnMapping')
 
 无。布局构造时已经核对过固定值能映射成合法的值，这里按同样的规则再取一次。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:85`](../../../src/chronaxis/sources/raw_csv_batch.py#L85)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:89`](../../../src/chronaxis/sources/raw_csv_batch.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVBatchUnavailable"></a>
 ## `CSVBatchUnavailable`
@@ -153,7 +160,7 @@ class CSVBatchUnavailable(Exception)
 继承关系：Exception。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:93`](../../../src/chronaxis/sources/raw_csv_batch.py#L93)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:97`](../../../src/chronaxis/sources/raw_csv_batch.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVBatchPlan"></a>
 ## `CSVBatchPlan`
@@ -177,7 +184,7 @@ class CSVBatchPlan
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('delimiter', 'width', 'time', 'time_format', 'unit_digits', 'identifier', 'id_base', 'data', 'contiguous', 'channel', 'channel_origin', 'flags', 'kind', 'code', 'length', 'length_base', 'needs_flags')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:97`](../../../src/chronaxis/sources/raw_csv_batch.py#L97)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:101`](../../../src/chronaxis/sources/raw_csv_batch.py#L101)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVBatchPlan-build"></a>
 ### `CSVBatchPlan.build`
@@ -208,7 +215,7 @@ CSVBatchPlan；这个来源不适合整批解析时返回None（调用方整文�
 
 返回类型：[CSVBatchPlan](chronaxis.sources.raw_csv_batch.md#api-CSVBatchPlan) &#124; None。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:112`](../../../src/chronaxis/sources/raw_csv_batch.py#L112)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:116`](../../../src/chronaxis/sources/raw_csv_batch.py#L116)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVBlock"></a>
 ## `CSVBlock`
@@ -224,6 +231,7 @@ size为数据字节数；data形状为(count, 8)，没有用到的字节为0。
 time_begin、time_length为时间单元格（未去空格）在raw里的位置，取时间原文用。
 skip_ok为这一行是否可以只凭ID就跳过（按ID跳行的入口用）：整批读通，或者整行是干净的ASCII且ID读得出。
 id_ok为ID是否读得出（skip_ok为True而fast为False的行，identifier也有意义）。
+rows为None，或“只解析用得到的行”时实际完整解析了的块内行号（升序）；其余的行除identifier、id_ok、skip_ok外没有意义。
 
 ```python
 class CSVBlock
@@ -233,9 +241,9 @@ class CSVBlock
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('raw', 'count', 'start', 'newline', 'has_quote', 'fast', 'skip_ok', 'id_ok', 'stamp', 'identifier', 'channel', 'extended', 'rx', 'dlc', 'size', 'data', 'time_begin', 'time_length')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
+|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('raw', 'count', 'start', 'newline', 'has_quote', 'fast', 'skip_ok', 'id_ok', 'stamp', 'identifier', 'channel', 'extended', 'rx', 'dlc', 'size', 'data', 'time_begin', 'time_length', 'rows')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:186`](../../../src/chronaxis/sources/raw_csv_batch.py#L186)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:190`](../../../src/chronaxis/sources/raw_csv_batch.py#L190)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-scan_csv_block"></a>
 ## `scan_csv_block`
@@ -243,7 +251,7 @@ class CSVBlock
 整批处理一块CSV文本。
 
 ```python
-scan_csv_block(plan: CSVBatchPlan, raw: bytes) -> CSVBlock
+scan_csv_block(plan: CSVBatchPlan, raw: bytes, selected: 'np.ndarray | None'=None, edges: bool=False) -> CSVBlock
 ```
 
 ### 参数
@@ -251,7 +259,9 @@ scan_csv_block(plan: CSVBatchPlan, raw: bytes) -> CSVBlock
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`plan`|[CSVBatchPlan](chronaxis.sources.raw_csv_batch.md#api-CSVBatchPlan)|是|无|位置或关键字。plan为CSVBatchPlan|
-|`raw`|bytes|是|无|位置或关键字。raw为bytes，须以换行符结尾（调用方按行切块），其中不含表头与要跳过的行。|
+|`raw`|bytes|是|无|位置或关键字。raw为bytes，须以换行符结尾（调用方按行切块），其中不含表头与要跳过的行|
+|`selected`|np.ndarray &#124; None|否|None|位置或关键字。selected为None，或调用方只用得到的报文ID（升序int64数组，PERF-ROUND3-01/G4）；edges为True时这一块的第一行与最后一行也完整解析（调用方靠它们统计来源的首末时间），只在给了selected时有意义。|
+|`edges`|bool|否|False|位置或关键字。edges为True时这一块的第一行与最后一行也完整解析（调用方靠它们统计来源的首末时间），只在给了selected时有意义。|
 
 ### 返回说明
 
@@ -259,19 +269,78 @@ CSVBlock。
 
 ### 异常说明
 
-无；任何不完全符合规范写法的行只是fast为False，由调用方交原逐行解析。
+无；任何不完全符合规范写法的行只是fast为False，由调用方交原逐行解析。给了selected时分两步：先对全部行只读报文ID；ID读得出、又不在selected里的行就此跳过，不再解析也不再核对它的时间、通道、数据、长度和其余单元格（其中的写法错误不再发现）；其余的行——ID在selected里的、ID读不出的、以及edges要的首末行——照常解析并核对全部字段，行号记在rows里。被跳过的行在返回的各数组里除identifier、id_ok、skip_ok外没有意义。分隔符可能是多字节字符的后一个字节时（如竖线）不这样做，全部行完整解析，rows为None。
 
 返回类型：[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock)。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:204`](../../../src/chronaxis/sources/raw_csv_batch.py#L204)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:209`](../../../src/chronaxis/sources/raw_csv_batch.py#L209)（行号对应 Chronaxis 0.6.0 源码）。
 
-<a id="api-scan_csv_block-cell"></a>
-### `scan_csv_block.cell`
+<a id="api-scan_csv_block-quality"></a>
+### `scan_csv_block.quality`
+
+按行统计控制字符（行尾的回车、换行、作分隔符的制表符除外）与非ASCII字节。
+
+```python
+scan_csv_block.quality(rows: 'np.ndarray | None') -> tuple
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`rows`|np.ndarray &#124; None|是|无|位置或关键字。rows为None（全部行），或块内行号数组（只看这些行，其余行的字节不读）。|
+
+#### 返回说明
+
+(这一行是否干净的bool数组, 各行非ASCII字节数的int32数组)，与rows等长；rows为None时与全部行等长。
+
+#### 异常说明
+
+无。干净指没有控制字符、长度不到一条记录的上限、单元格不超过4096个。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/sources/raw_csv_batch.py:247`](../../../src/chronaxis/sources/raw_csv_batch.py#L247)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-scan_csv_block-fields"></a>
+### `scan_csv_block.fields`
+
+解析一批行的各个字段。
+
+```python
+scan_csv_block.fields(start: np.ndarray, stop: np.ndarray, first: np.ndarray, cells: np.ndarray, clean: 'np.ndarray | None', only_id: bool) -> dict
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`start`|np.ndarray|是|无|位置或关键字。start为这批行各自的行首位置（可以是全部行，也可以是其中一部分）|
+|`stop`|np.ndarray|是|无|位置或关键字。stop为各行的行尾位置|
+|`first`|np.ndarray|是|无|位置或关键字。first为各行第一个分隔符的序号|
+|`cells`|np.ndarray|是|无|位置或关键字。cells为各行的单元格数|
+|`clean`|np.ndarray &#124; None|是|无|位置或关键字。clean为这批行是否干净（只读报文ID时不用，可为None）|
+|`only_id`|bool|是|无|位置或关键字。only_id为True时只读报文ID。这几个数组等长。|
+
+#### 返回说明
+
+dict——id_ok、identifier；only_id为False时另有fast、matched_high、stamp、time_begin、time_length、channel、extended、rx、dlc、size、data。
+
+#### 异常说明
+
+无。
+
+返回类型：dict。
+
+源码：[`src/chronaxis/sources/raw_csv_batch.py:280`](../../../src/chronaxis/sources/raw_csv_batch.py#L280)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-scan_csv_block-fields-cell"></a>
+### `scan_csv_block.fields.cell`
 
 取每行第position列的单元格。
 
 ```python
-scan_csv_block.cell(position: int, strip: bool) -> tuple
+scan_csv_block.fields.cell(position: int, strip: bool) -> tuple
 ```
 
 #### 参数
@@ -291,15 +360,15 @@ scan_csv_block.cell(position: int, strip: bool) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:249`](../../../src/chronaxis/sources/raw_csv_batch.py#L249)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:295`](../../../src/chronaxis/sources/raw_csv_batch.py#L295)（行号对应 Chronaxis 0.6.0 源码）。
 
-<a id="api-scan_csv_block-at"></a>
-### `scan_csv_block.at`
+<a id="api-scan_csv_block-fields-at"></a>
+### `scan_csv_block.fields.at`
 
 取每个单元格第offset个字节。
 
 ```python
-scan_csv_block.at(begin: np.ndarray, offset: 'int | np.ndarray') -> np.ndarray
+scan_csv_block.fields.at(begin: np.ndarray, offset: 'int | np.ndarray') -> np.ndarray
 ```
 
 #### 参数
@@ -319,15 +388,15 @@ int64数组。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:272`](../../../src/chronaxis/sources/raw_csv_batch.py#L272)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:318`](../../../src/chronaxis/sources/raw_csv_batch.py#L318)（行号对应 Chronaxis 0.6.0 源码）。
 
-<a id="api-scan_csv_block-decimal"></a>
-### `scan_csv_block.decimal`
+<a id="api-scan_csv_block-fields-decimal"></a>
+### `scan_csv_block.fields.decimal`
 
 读一批十进制数。
 
 ```python
-scan_csv_block.decimal(begin: np.ndarray, length: np.ndarray, digits: int) -> tuple
+scan_csv_block.fields.decimal(begin: np.ndarray, length: np.ndarray, digits: int) -> tuple
 ```
 
 #### 参数
@@ -348,15 +417,15 @@ scan_csv_block.decimal(begin: np.ndarray, length: np.ndarray, digits: int) -> tu
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:276`](../../../src/chronaxis/sources/raw_csv_batch.py#L276)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:322`](../../../src/chronaxis/sources/raw_csv_batch.py#L322)（行号对应 Chronaxis 0.6.0 源码）。
 
-<a id="api-scan_csv_block-hexadecimal"></a>
-### `scan_csv_block.hexadecimal`
+<a id="api-scan_csv_block-fields-hexadecimal"></a>
+### `scan_csv_block.fields.hexadecimal`
 
 读一批十六进制数。
 
 ```python
-scan_csv_block.hexadecimal(begin: np.ndarray, length: np.ndarray, digits: int, prefix: str) -> tuple
+scan_csv_block.fields.hexadecimal(begin: np.ndarray, length: np.ndarray, digits: int, prefix: str) -> tuple
 ```
 
 #### 参数
@@ -378,15 +447,15 @@ scan_csv_block.hexadecimal(begin: np.ndarray, length: np.ndarray, digits: int, p
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:287`](../../../src/chronaxis/sources/raw_csv_batch.py#L287)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:333`](../../../src/chronaxis/sources/raw_csv_batch.py#L333)（行号对应 Chronaxis 0.6.0 源码）。
 
-<a id="api-scan_csv_block-number"></a>
-### `scan_csv_block.number`
+<a id="api-scan_csv_block-fields-number"></a>
+### `scan_csv_block.fields.number`
 
 按声明的进制读一批非负整数（规则同原读取器的_uint）。
 
 ```python
-scan_csv_block.number(begin: np.ndarray, length: np.ndarray, base: 'int | str', digits: int) -> tuple
+scan_csv_block.fields.number(begin: np.ndarray, length: np.ndarray, base: 'int | str', digits: int) -> tuple
 ```
 
 #### 参数
@@ -408,15 +477,15 @@ scan_csv_block.number(begin: np.ndarray, length: np.ndarray, base: 'int | str', 
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:306`](../../../src/chronaxis/sources/raw_csv_batch.py#L306)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:352`](../../../src/chronaxis/sources/raw_csv_batch.py#L352)（行号对应 Chronaxis 0.6.0 源码）。
 
-<a id="api-scan_csv_block-word"></a>
-### `scan_csv_block.word`
+<a id="api-scan_csv_block-fields-word"></a>
+### `scan_csv_block.fields.word`
 
 把一批文字单元格与对照表逐字节比对。
 
 ```python
-scan_csv_block.word(begin: np.ndarray, length: np.ndarray, table: list) -> tuple
+scan_csv_block.fields.word(begin: np.ndarray, length: np.ndarray, table: list) -> tuple
 ```
 
 #### 参数
@@ -437,15 +506,15 @@ scan_csv_block.word(begin: np.ndarray, length: np.ndarray, table: list) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:318`](../../../src/chronaxis/sources/raw_csv_batch.py#L318)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:364`](../../../src/chronaxis/sources/raw_csv_batch.py#L364)（行号对应 Chronaxis 0.6.0 源码）。
 
-<a id="api-scan_csv_block-flag"></a>
-### `scan_csv_block.flag`
+<a id="api-scan_csv_block-fields-flag"></a>
+### `scan_csv_block.fields.flag`
 
 读一个布尔字段。
 
 ```python
-scan_csv_block.flag(name: str) -> np.ndarray
+scan_csv_block.fields.flag(name: str) -> np.ndarray
 ```
 
 #### 参数
@@ -464,4 +533,32 @@ int8数组，1为True、0为False、-1为布局没有这个字段；读不出的
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:333`](../../../src/chronaxis/sources/raw_csv_batch.py#L333)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:379`](../../../src/chronaxis/sources/raw_csv_batch.py#L379)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-scan_csv_block-spread"></a>
+### `scan_csv_block.spread`
+
+把只在rows上算出的一列放回全部行的位置，其余行填fill。
+
+```python
+scan_csv_block.spread(values: np.ndarray, fill: int=0) -> np.ndarray
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`values`|np.ndarray|是|无|位置或关键字。values为rows上的数组|
+|`fill`|int|否|0|位置或关键字。fill为填充值。|
+
+#### 返回说明
+
+全长数组。
+
+#### 异常说明
+
+无。
+
+返回类型：np.ndarray。
+
+源码：[`src/chronaxis/sources/raw_csv_batch.py:531`](../../../src/chronaxis/sources/raw_csv_batch.py#L531)（行号对应 Chronaxis 0.6.0 源码）。

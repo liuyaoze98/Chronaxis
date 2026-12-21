@@ -157,6 +157,18 @@
           "title": "Converting CAN log files"
         },
         {
+          "path": "frame-compare.md",
+          "title": "Comparing two CAN log files frame by frame"
+        },
+        {
+          "path": "frame-decode.md",
+          "title": "Export decoded frames to CSV"
+        },
+        {
+          "path": "frame-edit.md",
+          "title": "Editing frames by signal"
+        },
+        {
           "path": "cli.md",
           "title": "Command-line reference"
         },

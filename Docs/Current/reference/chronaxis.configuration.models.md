@@ -49,7 +49,7 @@ JSON路径。
 
 非内部路径。
 
-源码：[`src/chronaxis/configuration/models.py:7`](../../../src/chronaxis/configuration/models.py#L7)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/configuration/models.py:7`](../../../src/chronaxis/configuration/models.py#L7)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConfigurationLocation"></a>
 ## `ConfigurationLocation`
@@ -67,7 +67,7 @@ class ConfigurationLocation
 |`line`|int|是|无|原配置中从1开始的行号；报错时用于直接找到出错声明。|
 |`column`|int|是|无|原行中从1开始的Unicode字符列号；不是UTF-8字节列号。|
 
-源码：[`src/chronaxis/configuration/models.py:21`](../../../src/chronaxis/configuration/models.py#L21)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/configuration/models.py:21`](../../../src/chronaxis/configuration/models.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConfigurationOrigin"></a>
 ## `ConfigurationOrigin`
@@ -86,7 +86,7 @@ class ConfigurationOrigin
 |`field_path`|tuple|是|无|声明文件内部路径，索引尚未被合并重排。|
 |`location`|[ConfigurationLocation](chronaxis.configuration.models.md#api-ConfigurationLocation) &#124; None|是|无|原文一基行列；无法取得时为None。|
 
-源码：[`src/chronaxis/configuration/models.py:28`](../../../src/chronaxis/configuration/models.py#L28)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/configuration/models.py:28`](../../../src/chronaxis/configuration/models.py#L28)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConfigurationDocument"></a>
 ## `ConfigurationDocument`
@@ -107,7 +107,7 @@ class ConfigurationDocument
 |`locations`|Mapping[tuple, [ConfigurationLocation](chronaxis.configuration.models.md#api-ConfigurationLocation)]|是|无|以字段路径元组为键的只读位置表；只在配置加载期间保留，不随结果逐样本保存。|
 |`origins`|Mapping|否|{}|仅文件导入展开时填充，计划构造后释放。|
 
-源码：[`src/chronaxis/configuration/models.py:36`](../../../src/chronaxis/configuration/models.py#L36)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/configuration/models.py:36`](../../../src/chronaxis/configuration/models.py#L36)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConfigurationDocument-origin_for"></a>
 ### `ConfigurationDocument.origin_for`
@@ -132,7 +132,7 @@ ConfigurationDocument.origin_for(field_path)
 
 无。
 
-源码：[`src/chronaxis/configuration/models.py:44`](../../../src/chronaxis/configuration/models.py#L44)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/configuration/models.py:44`](../../../src/chronaxis/configuration/models.py#L44)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConfigurationDocument-location_for"></a>
 ### `ConfigurationDocument.location_for`
@@ -157,21 +157,24 @@ ConfigurationDocument.location_for(field_path)
 
 无。
 
-源码：[`src/chronaxis/configuration/models.py:55`](../../../src/chronaxis/configuration/models.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/configuration/models.py:55`](../../../src/chronaxis/configuration/models.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConfigurationError"></a>
 ## `ConfigurationError`
 
 保存语法错误码、文件和字段位置；消息不打印整份配置或执行任意内容。
 
+hint为针对这一处具体原因的修改提示（WIN-PATH-01：双引号里的反斜杠转义），没有时为None，
+由planning.checks.configuration_error按错误代码给通用提示。
+
 ```python
-ConfigurationError(source, field_path, location, code, message)
+ConfigurationError(source, field_path, location, code, message, hint: 'str | None'=None)
 ```
 
 继承关系：ValueError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/configuration/models.py:63`](../../../src/chronaxis/configuration/models.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/configuration/models.py:63`](../../../src/chronaxis/configuration/models.py#L63)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConfigurationError-__init__"></a>
 ### `ConfigurationError.__init__`
@@ -179,7 +182,7 @@ ConfigurationError(source, field_path, location, code, message)
 建立错误事实。
 
 ```python
-ConfigurationError.__init__(source, field_path, location, code, message)
+ConfigurationError.__init__(source, field_path, location, code, message, hint: 'str | None'=None)
 ```
 
 #### 参数
@@ -191,6 +194,7 @@ ConfigurationError.__init__(source, field_path, location, code, message)
 |`location`|[ConfigurationLocation](chronaxis.configuration.models.md#api-ConfigurationLocation) 或 None|是|无|位置或关键字。解析器可证明的原行列；None表示没有可靠位置，不能填入猜测行号。|
 |`code`|str|是|无|位置或关键字。稳定的错误分类代码，例如duplicate_key；供程序判断问题类型，不依赖消息文字。|
 |`message`|str|是|无|位置或关键字。说明为什么拒绝当前字段的文字；保留原条件，不把未知项自动改成猜测值。|
+|`hint`|str &#124; None|否|None|位置或关键字。hint (str &#124; None)为针对具体原因的修改提示，省略时为None。|
 
 #### 返回说明
 
@@ -200,4 +204,4 @@ None。
 
 无。
 
-源码：[`src/chronaxis/configuration/models.py:66`](../../../src/chronaxis/configuration/models.py#L66)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/configuration/models.py:70`](../../../src/chronaxis/configuration/models.py#L70)（行号对应 Chronaxis 0.6.0 源码）。

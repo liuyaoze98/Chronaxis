@@ -7,7 +7,8 @@ AnalysisPlan、load_analysis_plan、validate_analysis_plan和explain_analysis_pl
 预设入口校验角色并生成公共声明；结果入口提供有限暂存、流式读取和Windows原子发布。
 AnalysisRunner接收内存信号、独立信号CSV、BLF及显式格式的ASC/原始报文CSV；访问该名称才加载运行包装。
 BatchRunner或run_batch在外层调度独立计划，各任务使用独立状态和结果目录。
-convert_can_files把ASC、BLF或原始报文CSV转换成ASC、BLF或报文CSV，可截取时间段，不分析、不需要DBC。
+convert_can_files把ASC、BLF或原始报文CSV转换成ASC、BLF或报文CSV，可截取时间段、按信号改写报文，不分析；只有改写时才要DBC。
+decode_can_files按DBC或位段把报文解码，全部报文的信号写进一个CSV（每个信号一对“时间、数值”列）。
 BLF沿用sclicer-functions-v1旧读取链；新文本CAN使用can-text-v1独立入口。
 信号表及原帧导出可分别选择原始采样或连续量重采样，配置和边界见当前用户手册的输入与导出章节。
 具体配置和输入限制见当前用户手册。
@@ -28,7 +29,7 @@ __all__ = [
     "AnalysisResult", "OutputManifest", "ExportManifest", "RunMetadata", "AnalysisError", "ResultClosedError",
     "AnalysisRunner",
     "BatchJob", "BatchJobResult", "BatchReport", "BatchRunner", "BatchPlan", "load_batch_plan", "run_batch",
-    "convert_can_files", "ConvertResult",
+    "convert_can_files", "ConvertResult", "decode_can_files", "DecodeResult",
 ]
 
 
@@ -54,6 +55,10 @@ def __getattr__(name: str):
         # 报文文件转换（FRAME-CONVERT-01）：取得函数本身不读任何文件。
         from .can_convert import ConvertResult, convert_can_files
         return {'convert_can_files': convert_can_files, 'ConvertResult': ConvertResult}[name]
+    if name in ('decode_can_files', 'DecodeResult'):
+        # 解码后的值导出为CSV（CAN-TOOLS-03）：取得函数本身不读任何文件。
+        from .can_decode import DecodeResult, decode_can_files
+        return {'decode_can_files': decode_can_files, 'DecodeResult': DecodeResult}[name]
     if name == 'AnalysisRunner':
         # 取得类本身不创建session或输入；validate/explain仍只消费冻结计划声明。
         from .runner import AnalysisRunner

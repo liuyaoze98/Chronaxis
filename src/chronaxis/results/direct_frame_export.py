@@ -60,7 +60,8 @@ from .direct_rebuild import DirectRebuild, DirectResampling, MatchedFrames, Rule
 from .errors import BudgetExceededError
 from .export_files import ExportFiles
 from .frame_exports import FrameExportSpec, _asc_head, split_output_names
-from .frame_names import fill_name, name_template
+from .frame_names import fill_name, name_template, partial_name, unique_names
+from .frame_pieces import PieceRule, PieceStream
 from .owned_directory import directory_identity, remove_owned_directory
 
 DIRECT_WORKERS = max(1, min(4, os.cpu_count() or 1))  # 整批找帧、解压与压缩用的线程数。
@@ -265,7 +266,7 @@ class _Target:
 
     __slots__ = ('range', 'position', 'lower', 'upper', 'clock', 'owner', 'stream', 'writer', 'count', 'limited',
                  'first_output', 'last_output', 'start_ns', 'finished', 'identity', 'result', 'generated', 'made', 'seen',
-                 'parts', 'file_name', 'names')
+                 'parts', 'file_name', 'names', 'streams', 'protection')
 
     def __init__(self, spec, position, item):
         """建立尚未写出任何内容的状态。参数: spec为FrameExportSpec；position为在调用方列表里的位置；item为DirectRange。
@@ -278,9 +279,14 @@ class _Target:
         self.count = self.limited = self.made = self.seen = 0
         self.finished = False
         # 分开写出时：源文件先后 → 这份导出里它对应的输出文件（_Part）；合成一个文件时不用。
+        # 切成几份时（CAN-TOOLS-02）键为(这一路, 份的序号)，这一路是源文件先后（按源文件分开时）或0（合成一路时）。
         self.parts = {}
+        # 切成几份时每一路的切分状态（PieceStream），键为这一路；不切时为空。
+        self.streams = {}
         # 文件名（FRAME-CONVERT-01）：合成一个文件时为file_name；分开写出时names与各源文件一一对应。由DirectFrameExport填。
         self.file_name, self.names = None, ()
+        # 校正计数器时这份导出的接续状态（CAN-TOOLS-03/C3，results.frame_protection.ProtectionSet.apply）；不校正时一直为空。
+        self.protection = {}
 
 
 class _Part:
@@ -319,7 +325,8 @@ class DirectFrameExport:
                  workers=DIRECT_WORKERS, asc_block_bytes=ASC_BLOCK_BYTES, blf_chunk_bytes=BLF_CHUNK_BYTES,
                  csv_block_bytes: int = CSV_BLOCK_BYTES, resampling: 'DirectResampling | None' = None, processes: int = 1,
                  asc_process_block_bytes: int = ASC_PROCESS_BLOCK_BYTES, integrity: bool = False,
-                 filter_seen: 'FilterSeen | None' = None, channels: 'Sequence[ChannelState | None] | None' = None):
+                 filter_seen: 'FilterSeen | None' = None, channels: 'Sequence[ChannelState | None] | None' = None,
+                 pieces: 'PieceRule | None' = None, edits: 'FrameEditSet | None' = None):
         """核对参数；不打开任何文件。
 
         参数: files为ASCSpec、BLFSpec或CANCSVSpec的序列（配置里的先后）；file_merge为'time_order'或'concatenate'；spec为FrameExportSpec；
@@ -334,8 +341,21 @@ class DirectFrameExport:
             调用方在筛选后一帧都没有时用它报错（CAN-TOOLS-01）；
             channels为None，或与files一一对应的ChannelState或None（CHANNEL-MERGE-01）：给了的文件读入时记下通道、按它的改号换通道，
             调用方在导出结束后从这些对象读出各文件的通道。
+            pieces为None，或切成几份的规则PieceRule（CAN-TOOLS-02）：每一路输出按时长或帧数切成几个文件，名字里的{piece}换成份的序号；
+            按源文件分开写出（spec.split）时每个源文件各自切，否则全部源文件合成一路再切。不能与重采样同用。
+            edits为None，或按信号改写报文的FrameEditSet（CAN-TOOLS-03/C1）：每一批要写出的帧先套用改写，再照原样写出——同格式时
+            原行、原对象只换了数据字节，跨格式与CSV由改后的帧字段生成；每条改写的计数累计在edits.stats里。不能与重采样同用。
         返回: None。异常: TypeError、ValueError为参数不合要求。
         """
+        # 切成几份只给转换命令用，不与重采样同用：重采样的生成帧可能在源文件读完后才到期，份的收尾时机会乱。
+        if pieces is not None and (type(pieces) is not PieceRule or resampling is not None):
+            raise TypeError('Pieces need a PieceRule and cannot be combined with resampling')
+        self._pieces = pieces
+        # 按信号改写（CAN-TOOLS-03/C1）不与重采样同用：重建的帧再改写，语义不清（决定第16项）。
+        from .frame_edit import FrameEditSet
+        if edits is not None and (type(edits) is not FrameEditSet or resampling is not None):
+            raise TypeError('Edits need a FrameEditSet and cannot be combined with resampling')
+        self._edits = edits
         if type(integrity) is not bool:
             raise TypeError('integrity must be bool')
         from .frame_filter import FilterSeen
@@ -380,14 +400,21 @@ class DirectFrameExport:
         self._dropped, self._ordinals, self._file_frames = {}, {}, {}
         # 分开写出（EXPORT-SPLIT-01）。_retire_files为True时，一个源文件读完就给它的输出文件收尾；只在写出那一趟、且不重采样时打开
         # （重采样的生成帧可能在源文件读完之后才到期，那时各输出文件保留到这份导出收尾）。
-        self._split = spec.split
+        # 切成几份（CAN-TOOLS-02）也走分开写出的路：每份一个输出文件；不按源文件分开时，全部源文件同属一路（键0）。
+        self._split = spec.split or pieces is not None
         # 各份导出的文件名（FRAME-CONVERT-01）：范围自带的名字优先，否则用spec.name；在打开任何文件前算好并核对。
         for target in self._targets:
             template = target.range.name if target.range.name is not None else spec.name
             if template is None:
                 raise ValueError('Frame export needs a file name (name)')
-            template = name_template(template, spec.format, allowed=('source',) if spec.split else ())
-            if spec.split:
+            piece = ('piece',) if pieces is not None else ()
+            template = name_template(template, spec.format, allowed=(('source',) if spec.split else ()) + piece, required=piece)
+            if pieces is not None:
+                # {piece}要到写出时才知道：这里先按每一路填好{source}，留下{piece}；各路的名字不能相同。
+                paths = [item.path for item in self._files] if spec.split else [None]
+                target.names = tuple(partial_name(template, source=None if path is None else path.stem) for path in paths)
+                unique_names([name.casefold() for name in target.names], [str(path) for path in paths])
+            elif spec.split:
                 target.names = split_output_names([item.path for item in self._files], spec.format, template)
             else:
                 target.file_name = fill_name(template, spec.format)
@@ -466,6 +493,45 @@ class DirectFrameExport:
                 self._finish(target)
         return [target.result for target in sorted(self._targets, key=attrgetter('position'))]
 
+    def read_groups(self):
+        """只读不写（CAN-TOOLS-02比对用）：读全部文件，按归并先后逐组交出帧，每批都带帧字段。
+
+        参数: 无（构造时ranges须为空、spec.format为'csv'，这样每个文件的扫描器都给出帧字段）。
+        返回: 生成器（调用时已打开各文件），每项为(片段列表, 组内先后或None, 之后的帧不早于的分析时间)；片段为(_Source, FrameBatch, 归并时间数组,
+            片段第一帧在文件内的序号（从0起）)，与写出时的分组相同（file_merge、筛选、改通道与挪时间都照旧）。
+        异常: TypeError为构造时给了导出范围；其余同run()。调用方用完（或出错）后须调用close()归还内存与线程。
+        """
+        if self._targets:
+            raise TypeError('Reading frames for comparison takes no export ranges')
+        try:
+            _reserve_owned_ram(self, _WORK_COST, '_work_cost')
+        except BudgetExceededError as error:
+            raise DirectExportUnsupported('The memory budget is not enough to read the frames') from error
+        if self._workers > 1:
+            self._pool = ThreadPoolExecutor(max_workers=self._workers, thread_name_prefix='frame-compare')
+        self._start_processes()
+        # 先打开各文件的扫描器（读文件头与第一帧），调用方在取第一组之前就能用file_clocks()。
+        self._open_sources(False)
+        return self._yield_groups()
+
+    def _yield_groups(self):
+        """read_groups的生成器部分。参数: 无。返回: 生成器（见read_groups）。异常: 同run()。"""
+        groups = self._ordered() if self._merge == 'time_order' else self._sequential()
+        for group in groups:
+            # 每组之间给调用方的取消回调一个机会，中途停下时由调用方close()。
+            if self._cancel is not None:
+                self._cancel()
+            yield group
+
+    def file_clocks(self) -> list:
+        """各文件“记录时钟减分析时间”的固定差与有没有日期（read_groups之后可用，CAN-TOOLS-02比对用）。
+
+        参数: 无。返回: 与构造时的files一一对应的(差值纳秒, 有日期)列表；分析时间加差值就是文件里记录的时间
+            （有日期时为不带时区的当地日期时间纳秒，没有日期时为经过的时间）。异常: 无。
+        比对按记录时间比：ASC按相对时间读时分析时间从0起，BLF按文件里的时间戳读，两者要换到同一种时间才能比。
+        """
+        return [(source.scanner.out_base - source.scanner.key_base, source.scanner.anchor_ns is not None) for source in self._sources]
+
     def _start_processes(self):
         """需要时起一个给ASC文本做整批切分的进程池。参数: 无。返回: None，结果在_processes。异常: 无。
         条件: 允许的进程数大于1；有ASC文件且合计不小于PROCESS_MIN_BYTES；当前进程可以再起子进程。
@@ -492,7 +558,8 @@ class DirectFrameExport:
             # 开了筛选时同格式也要帧字段（取ID与通道算掩码）；照抄原行、原对象的写法不变。
             # 要改通道号或记下通道的文件同样要帧字段（CHANNEL-MERGE-01）。
             state = self._channels[index]
-            columns = not rows or self._spec.frame_filter is not None or state is not None
+            # 按信号改写时同格式也要帧字段：按ID、通道与数据判断哪些帧要改、改成什么。
+            columns = not rows or self._spec.frame_filter is not None or state is not None or self._edits is not None
             try:
                 if type(item) is CANCSVSpec:
                     scanner = CSVFileScanner(item, self._budget, block_bytes=self._csv_block,
@@ -764,6 +831,24 @@ class DirectFrameExport:
             source.close()
             self._retired(source)
 
+    def _name_pieces(self, target: _Target) -> None:
+        """切成几份时（CAN-TOOLS-02），导出收尾前把各份的暂存名改成正式名字并登记。
+
+        参数: target为范围的写出状态（各份都已收尾）。返回: None。异常: 改名、登记与磁盘错误；名字超长或含不允许的字符。
+        正式名字的{piece}为份的序号，同一路切出10份及以上时补零到同样位数（共12份写01至12），按文件名排序就是时间先后。
+        """
+        counts = {}
+        for lane, _ in target.parts:
+            counts[lane] = counts.get(lane, 0) + 1
+        for key in sorted(target.parts):
+            part = target.parts[key]
+            lane, number = key
+            final = fill_name(target.names[lane if self._spec.split else 0], self._spec.format,
+                              piece=str(number).zfill(len(str(counts[lane]))))
+            (target.owner.temporary / part.name).rename(target.owner.temporary / final)
+            part.name = final
+            target.owner.register_external(final)
+
     def _retired(self, source: _Source) -> None:
         """一个源文件读完后，给各份导出里它对应的输出文件收尾，使同时开着的输出文件只与同时交叠的源文件数有关。
 
@@ -772,10 +857,14 @@ class DirectFrameExport:
         """
         if not self._retire_files:
             return
+        # 切成几份但合成一路时，读完一个源文件不代表这一路的当前份写完了（后面的源文件还会接着写），不收尾。
+        if self._pieces is not None and not self._spec.split:
+            return
         for target in self._targets:
-            part = target.parts.get(source.index)
-            if part is not None and not part.closed and not target.finished:
-                self._close_part(target, part)
+            for key, part in list(target.parts.items()):
+                owner = key[0] if self._pieces is not None else key
+                if owner == source.index and not part.closed and not target.finished:
+                    self._close_part(target, part)
 
     def _deliver(self, pieces, order, low, high, horizon):
         """把一组帧交给时间上够得着的各个范围，并给已经走过终点的范围收尾。
@@ -889,6 +978,20 @@ class DirectFrameExport:
         if fresh:
             clock.start(chosen[leading][0].scanner.anchor_ns)
         values = [clock.values(batch.stamp_ns + source.scanner.out_base, source.scanner.anchor_ns) for source, batch, _ in chosen]
+        numbers = None
+        if self._edits is not None:
+            # 按信号改写（CAN-TOOLS-03/C1）：写出之前对这一组帧套用改写；同格式时在原行、原对象的副本里换数据字节，
+            # 之后改时间、改通道、写出的各条路径都不变。按分析时间判断落没落在改写的时间范围里，按写出时刻记首末改写的时间。
+            # 校正计数器与校验码（C3）要按写出先后、按输出文件接续：给出组内先后与每帧所属的输出文件；切成几份时份的序号在这里先算好，
+            # 写出时沿用（_write_pieces不再重算）。
+            files = None
+            if self._edits.protecting and self._split:
+                files, numbers = self._edit_files(target, chosen, merged, kept_keys)
+            edited = self._edits.apply_group([batch for _, batch, _ in chosen],
+                                             [source.scanner.analysis_ns(batch.stamp_ns) for source, batch, _ in chosen], values,
+                                             [self._spec.format if same_format else None for _, _, same_format in chosen],
+                                             merged, files, target.protection if self._edits.protecting else None)
+            chosen = [(source, batch, same_format) for (source, _, same_format), batch in zip(chosen, edited)]
         joined = values[0] if len(values) == 1 else np.concatenate(values)
         ordered = joined if merged is None else joined[merged]
         opening = int(ordered[0])
@@ -915,7 +1018,11 @@ class DirectFrameExport:
             if fresh:
                 self._open(target)
                 target.start_ns = None if asc or csv else base
-            self._write_split(target, chosen, values, merged, base)
+            if self._pieces is not None:
+                # 切成几份：按每帧所属的份写进各自的文件（分析时间用来按时长切）；校正时份的序号已经算好。
+                self._write_pieces(target, chosen, values, merged, base, kept_keys, numbers)
+            else:
+                self._write_split(target, chosen, values, merged, base)
             target.count += int(ordered.size)
             target.first_output = int(ordered[0]) if target.first_output is None else target.first_output
             target.last_output = int(ordered[-1])
@@ -968,18 +1075,16 @@ class DirectFrameExport:
         target.first_output = int(ordered[0]) if target.first_output is None else target.first_output
         target.last_output = int(ordered[-1])
 
-    def _write_split(self, target: _Target, chosen: list, values: list, merged: 'np.ndarray | None', base: int) -> None:
-        """分开写出时，把一组里选中的各段帧写进各自源文件的输出文件（EXPORT-SPLIT-01）。
+    def _build_rows(self, target: _Target, chosen: list, values: list, base: int) -> list:
+        """按段生成要写出的行或对象（切成几份时用；CSV要按文件编序号，这里不生成）。
 
-        参数: target为范围的写出状态；chosen为各段(所属文件, 一段帧, 是否只改时间)，与_write里的相同；
-            values为各段的写出时刻（int64纳秒数组，与chosen一一对应）；merged为“各段首尾相接”后的归并先后（None表示首尾相接就是先后）；
+        参数: target为范围的写出状态；chosen为各段(所属文件, 一段帧, 是否只改时间)；values为各段的写出时刻；
             base为行时间或对象时间的起点（ASC为日期行，BLF为文件头开始时刻，CSV为0）。
-        返回: None。异常: 生成行或对象的异常；写文件与磁盘配额错误。
-        每个文件里的帧保持归并先后；行与对象的生成方式与合成一个文件时相同。CSV的行序号在每个文件里各自从头编。
+        返回: 与chosen一一对应的(源文件先后, 字节数组或None, 每帧字节长度或None)列表；CSV时后两项为None。
+        异常: 生成行或对象的异常。生成方式与_write_split相同。
         """
         spec = self._spec
         asc, csv = spec.format == 'asc', spec.format == 'csv'
-        # 先按段生成行或对象（CSV要按文件编序号，留到分好文件再生成）。
         built = []
         for (source, batch, same_format), value in zip(chosen, values):
             if csv:
@@ -1000,6 +1105,129 @@ class DirectFrameExport:
                 rows, length, limited = build_blf_objects(batch.columns, batch.kind, stamp)
                 target.limited += limited
             built.append((source.index, rows, length))
+        return built
+
+    def _edit_files(self, target: _Target, chosen: list, merged: 'np.ndarray | None', keys: list) -> tuple:
+        """分开写出或切成几份时，每帧写进哪个输出文件（校正计数器要按输出文件接续，CAN-TOOLS-03/C3）。
+
+        参数: target (_Target): 范围的写出状态；chosen (list): 各段(所属文件, 一段帧, 是否只改时间)；
+            merged (np.ndarray | None): 各段首尾相接后的归并先后（None表示首尾相接就是先后）；keys (list): 各段的分析时间（按时长切时用）。
+        返回: (files, numbers)：files为首尾相接后每帧所属输出文件的编号（int64）；numbers在切成几份时为{这一路: 这一路的帧按写出先后的份序号}，
+            交给_write_pieces沿用，不切时为None。
+        异常: ValueError为按时长切时时间倒退（PieceStream.assign）。
+        编号: 按源文件分开、不切时为源文件先后；切成几份时为“这一路×2^32＋份的序号”（这一路是源文件先后，合成一路时为0）。
+        """
+        sizes = [len(batch) for _, batch, _ in chosen]
+        owners = np.repeat(np.array([source.index if self._spec.split else 0 for source, _, _ in chosen], dtype=np.int64), sizes)
+        if self._pieces is None:
+            return owners, None
+        total = int(sum(sizes))
+        stamps = keys[0] if len(keys) == 1 else np.concatenate(keys)
+        order = np.arange(total, dtype=np.int64) if merged is None else merged
+        sequence = owners[order]
+        files = np.empty(total, dtype=np.int64)
+        numbers = {}
+        lanes, first = np.unique(sequence, return_index=True)
+        # 与_write_pieces相同：各路按第一次出现的先后，这一路的帧按写出先后交给它的PieceStream编份的序号（只编一次）。
+        for lane in lanes[np.argsort(first)].tolist():
+            pick = order[sequence == lane]
+            numbers[lane] = self._piece_stream(target, lane).assign(stamps[pick])
+            files[pick] = lane * (1 << 32) + numbers[lane]
+        return files, numbers
+
+    def _piece_stream(self, target: _Target, lane: int) -> 'PieceStream':
+        """取得某一路的切分状态；第一次用到时建立。参数: target (_Target): 范围的写出状态；lane (int): 这一路（源文件先后或0）。
+        返回: PieceStream。异常: 无。"""
+        stream = target.streams.get(lane)
+        if stream is None:
+            # 按时长切的起点：截取段有起点时用它，否则取这一路的第一帧（INT64最小值表示截取段一端不限）。
+            origin = target.lower if target.lower is not None and target.lower > -(2**63) else None
+            stream = target.streams[lane] = PieceStream(self._pieces, origin)
+        return stream
+
+    def _write_pieces(self, target: _Target, chosen: list, values: list, merged: 'np.ndarray | None', base: int,
+                      keys: list, numbers: 'dict | None' = None) -> None:
+        """切成几份时（CAN-TOOLS-02），把一组里选中的各段帧按所属的份写进各自的文件。
+
+        参数: target为范围的写出状态；chosen为各段(所属文件, 一段帧, 是否只改时间)；values为各段的写出时刻（int64纳秒数组，与chosen一一对应）；
+            merged为“各段首尾相接”后的归并先后（None表示首尾相接就是先后）；base为行时间或对象时间的起点（ASC为日期行，BLF为文件头开始时刻，CSV为0）；
+            keys为与chosen一一对应的各段分析时间（int64数组，按时长切时用）；
+            numbers (dict | None)为校正计数器时_edit_files已算好的各路份序号（这里沿用，不再推进切分状态）；None时在这里算。
+        返回: None。异常: 生成行或对象的异常；时间倒退；写文件与磁盘配额错误。
+        做法: 各段生成的行或对象接成一串，按归并先后取出每一路（源文件或合成的一路）的帧；这一路的PieceStream给每帧算出
+            份的序号，同一序号的帧照原先后写进同一个文件，新的一份开始时前一份收尾。行与对象的生成与不切时相同。
+        """
+        csv = self._spec.format == 'csv'
+        built = self._build_rows(target, chosen, values, base)
+        sizes = [len(batch) for _, batch, _ in chosen]
+        total = sum(sizes)
+        # 每帧属于哪一路：按源文件分开时是源文件先后，合成一路时都是0。
+        owners = np.repeat(np.array([item[0] if self._spec.split else 0 for item in built], dtype=np.int64), sizes)
+        joined = values[0] if len(values) == 1 else np.concatenate(values)
+        stamps = keys[0] if len(keys) == 1 else np.concatenate(keys)
+        order = np.arange(total, dtype=np.int64) if merged is None else merged
+        if csv:
+            columns = FrameColumns.concatenate([batch.columns for _, batch, _ in chosen])
+            kinds = np.concatenate([batch.kind for _, batch, _ in chosen])
+        else:
+            data = built[0][1] if len(built) == 1 else np.concatenate([item[1] for item in built])
+            length = built[0][2] if len(built) == 1 else np.concatenate([item[2] for item in built])
+            starts = np.cumsum(length) - length
+        sequence = owners[order]
+        # 各路按它在这一组里第一次出现的先后处理；路与路之间的先后不影响结果，只让写出次序确定。
+        lanes, first = np.unique(sequence, return_index=True)
+        for lane in lanes[np.argsort(first)].tolist():
+            pick = order[sequence == lane]
+            assigned = numbers[lane] if numbers is not None else self._piece_stream(target, lane).assign(stamps[pick])
+            # 同一序号的帧在pick里连成一段（序号不减），逐段写进各自的文件。
+            cuts = np.flatnonzero(assigned[1:] != assigned[:-1]) + 1
+            for chunk, chunk_numbers in zip(np.split(pick, cuts), np.split(assigned, cuts)):
+                part = self._piece_part(target, lane, int(chunk_numbers[0]))
+                count = int(chunk.size)
+                if csv:
+                    rows = self._build_csv(columns.take(chunk), kinds[chunk], joined[chunk], part.count)
+                elif merged is None and int(chunk[-1]) - int(chunk[0]) + 1 == count:
+                    # 帧在原串里连着：直接取这段字节，不必逐行搬动。
+                    rows = data[int(starts[chunk[0]]):int(starts[chunk[-1]] + length[chunk[-1]])]
+                else:
+                    rows = gather_rows(data, starts[chunk], length[chunk])
+                self._put(part, rows, count)
+                part.count += count
+                part.first_output = int(joined[chunk[0]]) if part.first_output is None else part.first_output
+                part.last_output = int(joined[chunk[-1]])
+
+    def _piece_part(self, target: _Target, lane: int, number: int) -> _Part:
+        """取得某一路第number份的输出文件；第一次用到时创建，并给这一路之前的份收尾。
+
+        参数: target为范围的写出状态（暂存目录已建立）；lane为这一路（源文件先后或0）；number为份的序号（从1起）。
+        返回: _Part。异常: RuntimeError为这一份已经收尾；建文件、写文件与磁盘配额错误。
+        暂存时的文件名把{piece}填成9位序号，导出收尾时（_finish）再按这一路的份数改成补零到同样位数的正式名字。
+        """
+        key = (lane, number)
+        part = target.parts.get(key)
+        if part is not None:
+            if part.closed:
+                raise RuntimeError('This piece is already finished and cannot be written to')
+            return part
+        # 序号只增不减：新的一份开始，这一路还开着的前几份不会再有帧，先收尾。
+        for other, earlier in list(target.parts.items()):
+            if other[0] == lane and not earlier.closed:
+                self._close_part(target, earlier)
+        template = target.names[lane if self._spec.split else 0]
+        return self._part(target, key, fill_name(template, self._spec.format, piece=f'{number:09d}'))
+
+    def _write_split(self, target: _Target, chosen: list, values: list, merged: 'np.ndarray | None', base: int) -> None:
+        """分开写出时，把一组里选中的各段帧写进各自源文件的输出文件（EXPORT-SPLIT-01）。
+
+        参数: target为范围的写出状态；chosen为各段(所属文件, 一段帧, 是否只改时间)，与_write里的相同；
+            values为各段的写出时刻（int64纳秒数组，与chosen一一对应）；merged为“各段首尾相接”后的归并先后（None表示首尾相接就是先后）；
+            base为行时间或对象时间的起点（ASC为日期行，BLF为文件头开始时刻，CSV为0）。
+        返回: None。异常: 生成行或对象的异常；写文件与磁盘配额错误。
+        每个文件里的帧保持归并先后；行与对象的生成方式与合成一个文件时相同。CSV的行序号在每个文件里各自从头编。
+        """
+        csv = self._spec.format == 'csv'
+        # 先按段生成行或对象（CSV要按文件编序号，留到分好文件再生成）；生成方式与切成几份时共用_build_rows。
+        built = self._build_rows(target, chosen, values, base)
         if merged is None:
             # 首尾相接就是先后：同一个文件的各段在chosen里也按先后出现，逐段写进它的文件即可，不必搬动字节。
             for (index, rows, _), (_, batch, _), value in zip(built, chosen, values):
@@ -1037,10 +1265,12 @@ class DirectFrameExport:
             part.first_output = int(joined[pick[0]]) if part.first_output is None else part.first_output
             part.last_output = int(joined[pick[-1]])
 
-    def _part(self, target: _Target, index: int) -> _Part:
+    def _part(self, target: _Target, index: 'int | tuple', name: 'str | None' = None) -> _Part:
         """取得一份导出里某个源文件的输出文件；第一次用到时创建文件并写文件头。
 
-        参数: target为范围的写出状态（暂存目录已建立）；index为源文件先后。返回: _Part。
+        参数: target为范围的写出状态（暂存目录已建立）；index为源文件先后，切成几份时为(这一路, 份的序号)；
+            name (str | None)为新建时用的文件名，省略时用这个源文件的输出名（切成几份时由_piece_part给出暂存名）。
+        返回: _Part。
         异常: RuntimeError为这个文件的输出已经收尾（源文件读完后不应再有它的帧）；建文件、写文件与磁盘配额错误。
         ASC的文件头用这份导出共同的日期行；BLF的对象时间从这份导出共同的文件头开始时刻算起，在收尾时回填。
         """
@@ -1049,7 +1279,7 @@ class DirectFrameExport:
             if part.closed:
                 raise RuntimeError('The output for this source file is already finished and cannot be written to')
             return part
-        part = target.parts[index] = _Part(target.names[index])
+        part = target.parts[index] = _Part(target.names[index] if name is None else name)
         part.stream = (target.owner.temporary / part.name).open('xb')
         if self._spec.format == 'asc':
             self._append_part(part, _asc_head(target.clock.date_line_ns))
@@ -1089,7 +1319,9 @@ class DirectFrameExport:
         _close_file_handle(part.stream)
         part.stream = None
         part.closed = True
-        target.owner.register_external(part.name)
+        # 切成几份时暂存名还要在导出收尾时改成正式名字，到那时再登记（CAN-TOOLS-02）。
+        if self._pieces is None:
+            target.owner.register_external(part.name)
 
     def _build_csv(self, columns: FrameColumns, kinds: np.ndarray, values: np.ndarray, first: int) -> np.ndarray:
         """把一批帧由字段写成CSV行；帧多且有线程池时切成几段同时做，结果按原先后接起来。
@@ -1124,8 +1356,9 @@ class DirectFrameExport:
         """为一份导出建立暂存目录并打开数据文件。参数: target为范围的写出状态。返回: None。异常: 目录已存在、I/O或预算错误。
         分开写出时只建暂存目录：各源文件的输出文件在第一次写到它时才建立（_part），目录里最多放源文件数加一个清单。"""
         if self._split:
+            # 切成几份时份数事先不知道，不限文件数（CAN-TOOLS-02）；只按源文件分开时最多源文件数加一个清单。
             target.owner = ExportFiles(target.range.destination, self._budget, integrity=self._integrity, timestamped=False,
-                                       max_files=len(self._files) + 1)
+                                       max_files=10**6 if self._pieces is not None else len(self._files) + 1)
             return
         target.owner = ExportFiles(target.range.destination, self._budget, integrity=self._integrity, timestamped=False)
         target.stream = (target.owner.temporary / target.file_name).open('xb')
@@ -1155,6 +1388,8 @@ class DirectFrameExport:
                 part = target.parts[index]
                 if not part.closed:
                     self._close_part(target, part)
+            if self._pieces is not None:
+                self._name_pieces(target)
         else:
             if spec.format == 'asc':
                 # ASC按规范以End TriggerBlock结束触发块；没有任何帧时只写不带日期的文件头。
@@ -1200,8 +1435,15 @@ class DirectFrameExport:
         if self._split:
             # 每个输出文件对应的源文件（只记文件名，完整路径在运行清单里）与帧数，按源文件先后。
             # 用元组：清单元数据的内存估算只认元组这种序列（写成JSON后仍是数组）。
-            metadata['source_files'] = tuple({'name': target.parts[index].name, 'input': self._files[index].path.name,
-                                              'frames': target.parts[index].count} for index in sorted(target.parts))
+            if self._pieces is None:
+                metadata['source_files'] = tuple({'name': target.parts[index].name, 'input': self._files[index].path.name,
+                                                  'frames': target.parts[index].count} for index in sorted(target.parts))
+            else:
+                # 切成几份：每个文件记份的序号；按源文件分开时另记源文件名，合成一路时input为None（来自全部源文件）。
+                metadata['source_files'] = tuple({'name': target.parts[key].name, 'piece': key[1], 'frames': target.parts[key].count,
+                                                  'input': self._files[key[0]].path.name if self._spec.split else None}
+                                                 for key in sorted(target.parts))
+                metadata['pieces'] = self._pieces.to_record()
         destination = target.owner.finish(metadata)
         target.identity = directory_identity(destination)
         # 各帧文件的首末写出时刻（只含写了帧的文件），供转换记录写成日期时间；清单不记，避免同一时间多一份写法。
@@ -1274,7 +1516,8 @@ def export_frames_directly(files, file_merge, spec, ranges, budget, *, source, d
     参数: files为ASCSpec、BLFSpec或CANCSVSpec的序列（配置里的先后）；file_merge为'time_order'或'concatenate'；spec为FrameExportSpec；
         ranges为DirectRange的序列；budget为共享资源账本；source为来源名；device_label为设备标签；check_cancel为可选取消回调；
         resampling为报文重采样的声明（DirectResampling），None表示原样导出；
-        tuning为进程数上限processes、筛选时记下ID与通道的filter_seen、逐文件改通道号并记下通道的channels（CHANNEL-MERGE-01）
+        tuning为进程数上限processes、筛选时记下ID与通道的filter_seen、逐文件改通道号并记下通道的channels（CHANNEL-MERGE-01）、
+            按信号改写的edits（CAN-TOOLS-03/C1）
             （见DirectFrameExport）以及线程数与块大小（测试用）。
     返回: (DirectResult列表，次序与ranges相同；(全部帧的最早分析时间, 最晚分析时间)，没有帧时为(None, None))。
     异常: 同DirectFrameExport.run()。任何异常传出前，本次写出的目录与文件都已删除；清理本身失败时附在原异常的说明里。

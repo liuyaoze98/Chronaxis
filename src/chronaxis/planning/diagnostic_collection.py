@@ -144,6 +144,11 @@ class DiagnosticCollection:
                         if key == 'cache_policy' and path and path[0] == 'message_calculations':
                             self.add(PlanValidationError(field_path_text((*path, key)),
                                 'the old cache policy is not wired yet; only current_message-v1 is supported', 'capability_unavailable'))
+                        elif key == 'ranges' and path[:3] == ('outputs', 'can_frames', 'edits'):
+                            # 分析配置里的改写用when限定时间（CAN-TOOLS-03/C2）：ranges只在转换配置里有，说明该怎样写。
+                            self.add(PlanValidationError(field_path_text((*path, key)), 'an analysis config limits edits with when, not ranges',
+                                'unknown_field', hint='write a rule with a time condition, for example condition: time >= "2026-07-03 15:59:10", '
+                                'and when: {rule: its name}; or limit the analysis with dataset.domain'))
                         else:
                             known_in_other_mode = path and path[-1] == 'time' and key in ('clock', 'timezone')
                             self.add(PlanValidationError(field_path_text((*path, key)),

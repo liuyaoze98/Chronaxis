@@ -114,8 +114,9 @@ def configuration_error(error):
            'unsupported_format':'use a .yaml, .yml or .json file',
            'invalid_json':'check quotes, commas and brackets; JSON strings and keys need double quotes',
            'invalid_yaml':'check indentation and colons; indent with spaces'}
+    # 错误带着针对具体原因的提示时（WIN-PATH-01：双引号里的反斜杠）用它，否则按错误代码给通用提示。
     return PlanValidationError(field_path_text(error.field_path),error.message,error.code,
-        source=error.source,location=error.location,hint=hints.get(error.code))
+        source=error.source,location=error.location,hint=getattr(error,'hint',None) or hints.get(error.code))
 
 
 def object_at(value, path: str, required=(), optional=()) -> dict:
@@ -487,6 +488,62 @@ def canonical(value) -> str:
     return json.dumps(json_value(value), sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
 
 
+# 路径里可能出现的控制字符（WIN-PATH-01）：字符 → (报错里显示的名字, 双引号YAML或JSON里写成它的转义)。
+# 照抄Windows路径到双引号里时，\n、\t、\a、\b、\e、\f、\r、\v会被悄悄读成这些字符（YAML另有\N、\L、\P）；
+# 不在表里的其他控制字符只给代码点，转义写None。Windows文件名本来就不能含这些字符。
+_PATH_CONTROLS = {'\n': ('line break', '\\n'), '\t': ('tab', '\\t'), '\r': ('carriage return', '\\r'),
+                  '\x07': ('bell character', '\\a'), '\x08': ('backspace', '\\b'), '\x0b': ('vertical tab', '\\v'),
+                  '\x0c': ('form feed', '\\f'), '\x1b': ('escape character', '\\e'), '\x85': ('next-line character', '\\N'),
+                  '\u2028': ('line separator', '\\L'), '\u2029': ('paragraph separator', '\\P')}
+
+
+def _path_control(character: str) -> 'tuple[str, str | None] | None':
+    """判断一个字符是不是路径里不该有的控制字符。
+
+    参数: character (str): 路径里的一个字符。
+    返回: (名字, 对应的双引号转义或None)；不是控制字符时为None。NUL另由absolute_path单独报错，这里不算。
+    异常: 无。
+    """
+    # 先查有固定名字与转义写法的字符，报错能说清是哪个反斜杠写法变成了它。
+    if character in _PATH_CONTROLS:
+        return _PATH_CONTROLS[character]
+    # 其余C0、C1控制字符（含DEL）只给代码点；NUL不在这里处理，保持原有的报错文字。
+    code = ord(character)
+    if character != '\x00' and (code < 0x20 or 0x7f <= code <= 0x9f):
+        return (f'control character U+{code:04X}', None)
+    return None
+
+
+def check_path_text(value: str, path: str) -> None:
+    """检查配置里的路径文字有没有控制字符（WIN-PATH-01）；有就报错，说明被读成了什么、怎样改。
+
+    参数:
+        value (str): 已确认是文字的路径。
+        path (str): 这个字段在配置里的位置，例如$.sources[0].paths[0]。
+    返回: None。
+    异常: PlanValidationError: 路径含换行、制表符等控制字符，代码为invalid_path。
+    只看文字，不访问文件；validate与run都在建立计划时经过这里。
+    """
+    # 逐字符找控制字符；正常路径（含中文、空格、#）一个也找不到，直接返回。
+    found = [(character, _path_control(character)) for character in value]
+    found = [(character, item) for character, item in found if item is not None]
+    if not found:
+        return
+    # 报错里把控制字符换成[名字]，让用户看到路径被读成了什么样。
+    shown = ''.join(f'[{_path_control(character)[0]}]' if _path_control(character) else character for character in value)
+    names = list(dict.fromkeys(item[0] for _, item in found))
+    escapes = [(item[1], item[0]) for item in dict.fromkeys(item for _, item in found) if item[1] is not None]
+    message = f'the path contains control characters ({", ".join(names)}): "{shown}"'
+    # 能对上双引号转义时说清是哪几个写法变成了什么；对不上时只说反斜杠转义可能变成控制字符。
+    if escapes:
+        read_as = ', '.join(f'{escape} as a {name}' for escape, name in escapes)
+        hint = (f'in a double-quoted YAML or JSON string a backslash starts an escape ({read_as}); '
+                'write the path without quotes or in single quotes, or write each \\ as \\\\ or /')
+    else:
+        hint = 'remove the control characters; in double quotes a backslash escape can turn into one, so write the path without quotes or in single quotes'
+    raise PlanValidationError(path, message, 'invalid_path', hint=hint)
+
+
 def absolute_path(value, base: Path, path: str) -> Path:
     """相对于明确基准解释路径，不打开目标或核实存在性。
 
@@ -506,6 +563,8 @@ def absolute_path(value, base: Path, path: str) -> Path:
     if '\x00' in value:
         # 保持配置错误与读文件失败分别诊断。
         raise PlanValidationError(path, 'the path contains NUL')
+    # 双引号里照抄Windows路径时，\n、\t等会被悄悄读成控制字符：在建立计划时就报错（WIN-PATH-01）。
+    check_path_text(value, path)
     # absolute只调用词法路径操作，不解析符号链接或读取输入。
     return (base / value).absolute()
 

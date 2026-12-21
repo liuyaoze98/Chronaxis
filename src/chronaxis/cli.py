@@ -7,8 +7,44 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
+
+# 命令行参数里出现引号时的修改提示（WIN-PATH-01）：Windows把引号里结尾的\"当作一个普通的引号字符，
+# 路径就多了一个引号，后面的参数也会被并进同一个参数。
+QUOTE_HINT = ('on Windows a quoted path that ends with \\ keeps the closing quote and takes in the arguments after it; '
+              'write "C:\\my out" instead of "C:\\my out\\"')
+
+
+def quoted_argument(arguments: 'list[str]', *, windows: bool = os.name == 'nt') -> 'str | None':
+    """找出命令行参数里带引号字符的一项（WIN-PATH-01），给出报错文字。
+
+    参数:
+        arguments (list[str]): 命令名之后的全部参数（与sys.argv[1:]相同）。
+        windows (bool): 是否按Windows处理；省略时看当前系统。不是Windows时不检查（那里的文件名可以含引号，
+            也没有“结尾的反斜杠吞掉引号”的问题）。
+    返回: 报错文字（一行，含修改提示）；没有问题时为None。
+    异常: 无。
+    Windows的路径、报文名、时间段、ID等参数本来都不能含引号；参数里有引号只会是引号里以\结尾造成的，
+    所以不分参数种类，只要有就报错。参数是“--选项=值”或跟在“--选项”后面时报出选项名，否则报出它是第几个参数。
+    """
+    # 只在Windows上检查：问题来自Windows拆分命令行的规则。
+    if not windows:
+        return None
+    for index, item in enumerate(arguments):
+        # 没有引号字符的参数照常交给argparse。
+        if '"' not in item:
+            continue
+        # 写成“--选项=值”时选项名就在本项里；跟在“--选项”后面时用前一项；都不是时说它是第几个参数。
+        if item.startswith('--') and '=' in item:
+            where = item.split('=', 1)[0]
+        elif index and arguments[index - 1].startswith('--') and not item.startswith('-'):
+            where = arguments[index - 1]
+        else:
+            where = f'argument {index + 1}'
+        return f'Argument error: {where} has a quotation mark: {item}. Fix: {QUOTE_HINT}'
+    return None
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -42,7 +78,7 @@ def _parser() -> argparse.ArgumentParser:
     inspect.add_argument('--encoding', default='utf-8-sig', help='CSV encoding, default utf-8-sig')
     inspect.add_argument('--delimiter', default=',', help='CSV delimiter, default comma')
     inspect.add_argument('--format', choices=('text', 'json'), default='text', help='text by default, json for programs')
-    # FRAME-CONVERT-01：报文文件工具（转换格式、截取时间段），不分析、不需要DBC；参数定义在can_cli。
+    # FRAME-CONVERT-01：报文文件工具（转换格式、截取时间段、比对，不分析、不需要DBC；CAN-TOOLS-03的解码导出要DBC或位段）；参数定义在can_cli。
     from .can_cli import add_can_commands
     add_can_commands(commands)
     guide = commands.add_parser('guide', help='Show the path of the AI guide')
@@ -88,6 +124,9 @@ def _parser() -> argparse.ArgumentParser:
     execute.add_argument('--backend', choices=('reference', 'numpy', 'auto'), default=None,
                          help='Backend for this run (overrides the plan); the plan setting is used when left out')
     execute.add_argument('--process-count', type=int, default=None, help='Read and decode process limit for this run (overrides the config); a positive integer; the config value is used when left out')
+    # EVENT-REPORT-01：只对本次运行打开事件报告，不改配置文件；配置里写outputs.event_report: true效果相同。
+    execute.add_argument('--event-report', action='store_true',
+                         help='Also write an event report text file for this run: counts, times, durations and the input file of each event')
     # CAN-TOOLS-01/D3：结束时默认打印文本摘要；json为原来的一行JSON（含各结果表前20行预览），给程序读。
     execute.add_argument('--format', choices=('text', 'json'), default='text',
                          help='Summary at the end: text by default (result files, row counts, exports and notes); json for programs, which also has the first 20 rows of each result table')
@@ -110,7 +149,14 @@ def main(argv=None) -> int:
     异常: argparse帮助/参数错误按标准抛SystemExit；MemoryError及内部编程错误不伪装配置错误。
     副作用: 静态命令只读计划；run分析后发布本次时间文件到可复用目录。
     """
-    arguments = _parser().parse_args(argv)
+    # Windows上引号里以\结尾的路径会多出一个引号、吞掉后面的参数（WIN-PATH-01）：在argparse之前先查，
+    # 否则被吞掉的必填参数会报成“缺少参数”，看不出真正原因。
+    given = sys.argv[1:] if argv is None else list(argv)
+    problem = quoted_argument(given)
+    if problem is not None:
+        print(problem, file=sys.stderr)
+        return 2
+    arguments = _parser().parse_args(given)
     operation = {'guide': 'Guide', 'manual': 'Guide'}.get(arguments.command, 'Plan')
     try:
         if arguments.command == 'guide':
@@ -151,6 +197,12 @@ def main(argv=None) -> int:
         # 发布器已尝试最小收尾并保恢复owner；CLI退出后系统还会关闭进程持有的FD。
         if arguments.command == 'run':
             message = 'Analysis cancelled; output may already be published, check the folder ' + str(Path(arguments.output).absolute())
+        elif arguments.command == 'can' and arguments.can_command == 'compare':
+            # 比对可能不写文件（没给--output）：只说本次写的文件已删除（CAN-TOOLS-02）。
+            message = 'Comparison cancelled; this run\'s files were deleted'
+        elif arguments.command == 'can' and arguments.can_command == 'decode':
+            # 解码导出（CAN-TOOLS-03）：暂存与已写的文件都已删除。
+            message = 'Decode cancelled; this run\'s temporary files and written files were deleted, and files already in the result folder are unchanged: ' + str(Path(arguments.output).absolute())
         elif arguments.command == 'can':
             message = 'Conversion cancelled; this run\'s temporary files and moved files were deleted, and files already in the result folder are unchanged: ' + str(Path(arguments.output).absolute())
         elif arguments.command == 'batch':

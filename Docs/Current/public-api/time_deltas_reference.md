@@ -43,4 +43,4 @@ TimeOverflowError: 输入或跨度超界，即使两端各自合法。
 
 返回类型：tuple[int, ...]。
 
-源码：[`src/chronaxis/timebase/conversion.py:344`](../../../src/chronaxis/timebase/conversion.py#L344)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:344`](../../../src/chronaxis/timebase/conversion.py#L344)（行号对应 Chronaxis 0.6.0 源码）。

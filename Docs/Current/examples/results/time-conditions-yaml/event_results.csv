@@ -1,0 +1,7 @@
+﻿Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,Duration (s),Start file,Start time in file (s)
+1,before_21,4,4,15,ended,,11,vol1.asc,4
+2,counting,4,4,28,still active when the data ended,missing,24,vol1.asc,4
+3,elapsed_15_to_vol3,15,15,24,ended,,9,vol2.asc,5
+4,from_13,7,7,28,still active when the data ended,missing,21,vol1.asc,7
+5,outside_10_to_30,0,0,4,ended,,4,vol1.asc,0
+6,outside_10_to_30,24,24,28,still active when the data ended,missing,4,vol3.asc,4

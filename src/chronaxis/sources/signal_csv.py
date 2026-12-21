@@ -16,6 +16,12 @@ batch_rows限制全部列的样本总数；同时间组允许跨文件或跨批�
 
 # 只使用标准CSV解析，不自动嗅探原始报文格式。
 import csv
+import os
+import re
+from operator import itemgetter
+from sys import getsizeof
+
+import numpy as np
 # 显式类型联合与迭代接口说明资源生命周期。
 from collections.abc import Iterator
 # Decimal避免整型文本先经过float而失真。
@@ -27,22 +33,244 @@ from typing import TextIO
 # 明确的转换定义属于解码之后的分析层。
 from ..core.binding import SignalDefinition
 # Bool/Enum有不同文本政策，不能Python truthiness。
-from ..core.types import SignalDType
+from ..core.types import QualityFlag, SignalDType
 from ..core.models import SourceRef
 # 当前会话和来源名是安全标识。
 from ..core.validation import require_identifier
 # 时间字符串统一精确转换并保留量化，offset另显式施加。
-from ..timebase.conversion import checked_add_ns, convert_time, parse_datetime_ns
+from ..timebase.conversion import UNIT_EXPONENTS, checked_add_ns, convert_time, parse_datetime_ns
 # 来源声明与样本CSV位置是实际公开类型。
 from .csv_spec import CSVSourceRef, SignalCSVSpec
 # 与memory使用相同字段/转换描述，不复制不同政策。
 from .descriptions import describe_fields, source_timebase_identity
 # 来源批次/请求与能力严格有类型。
-from .models import ReadRequest, SignalBatch, SourceCapabilities, SourceDescription
+from .models import ReadRequest, SignalBatch, SignalSeries, SourceCapabilities, SourceDescription
 # 每个有限批次实际调用独立数值后端。
-from .packing import pack_decoded
+from .packing import _pack_numeric_columns, pack_decoded
 # 跨批协议和根因/关闭错误由公共层定义。
 from .protocol import BatchValidator, SourceClosedError, SourceReadError
+
+
+# 按行块读取（PERF-ROUND3-01）。开关设为0时保持逐单元格读取，用于对照与排查。
+CSV_BLOCKS = os.environ.get('CHRONAXIS_CSV_BLOCKS', '1') != '0'
+# 一整列的单元格用换行连起来后一次核对：每个单元格都是不带空白的普通十进制数（可带正负号、小数点、指数）。
+# 这样的文本由float()与由Decimal再转float得到同一个值（都是最近的float64），所以可以整列直接转换。
+# 写法没有歧义（整数部分之后要么是小数点、要么是指数、要么换行），遇到不合的单元格立即失败，不会反复回溯。
+_PLAIN_COLUMN = re.compile(r'(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\n)*', re.ASCII)
+# 整数在这个范围内才能无损放进float64；超出的单元格交回逐单元格解析（它保留精确整数并报精度问题）。
+_EXACT_LIMIT = float(1 << 53)
+_MISSING_BITS = int(QualityFlag.MISSING)
+
+
+class _BlockValueError(Exception):
+    """按行块读取时某个单元格解析失败：带上出错的行在本块里的位置，供调用方换成那一行的物理行号。"""
+
+    def __init__(self, row: int, cause: Exception) -> None:
+        """记下位置与原错误。参数: row为块内行下标；cause为逐单元格解析报出的原错误。返回: None。异常: 无。"""
+        super().__init__(str(cause))
+        self.row, self.cause = row, cause
+
+
+class _RowBlock:
+    """按行块读取的缓冲：整行暂存所选列的原文本，交批时整列转换成信号列（PERF-ROUND3-01）。
+
+    状态: rows为各行所选取值列的文本元组；times为各行的分析纳秒；lines为各行的物理行号（报错定位用）；
+        first_sequence为缓冲里第一行的原序号（各行序号连续）；bytes为这些行按逐单元格读取的口径估算的字节数。
+    不变量: 三个list等长；缓冲跨文件保留，每个文件读完时核对过其中的取值没有错误。
+    逐单元格读取的做法（每个单元格单独解析、单独归一化、单独记内存账）保持不变，本类只在适用条件满足时替代它；
+    交出的SignalBatch各列与逐单元格读取逐个样本相同，只是一批在行的边界上结束。
+    """
+
+    def __init__(self, owner: 'SignalCSVSourceAdapter', selected: tuple, request: ReadRequest) -> None:
+        """记下所选列与换算常数。
+
+        参数:
+            owner: 来源适配器（提供缺失标记、后端、逐单元格解析和整列归一化器）。
+            selected: 本次请求的信号声明，按请求顺序。
+            request: 读取请求；batch_rows是一批的样本数上限。
+        返回: None。
+        异常: 无。
+        """
+        self.owner, self.selected = owner, selected
+        self.width = len(selected)
+        # 一批最多这么多行：样本总数不超过batch_rows。
+        self.limit = request.batch_rows // self.width
+        self.values = tuple(item for item in selected if item.name not in owner._clock_only)
+        self.normalizers = {item.name: owner._block_normalizer(item) for item in self.values}
+        self.missing = frozenset(owner.spec.missing_values)
+        exponent = UNIT_EXPONENTS[owner.spec.unit]
+        self.exponent, self.scale = exponent, 10 ** exponent
+        self.powers = tuple(10 ** (exponent - digits) for digits in range(exponent + 1))
+        self.unit, self.offset = owner.spec.unit, owner.spec.offset_ns
+        # 逐单元格读取每个样本记384字节加两段原文本的大小；纯时钟列的文本按空串计。
+        self.fixed_cost = 384 * self.width + (self.width - len(self.values)) * getsizeof('')
+        self.rows, self.times, self.lines = [], [], []
+        self.first_sequence = self.bytes = 0
+        self.time_index, self.pick = 0, None
+
+    def bind(self, indexes: dict) -> None:
+        """换文件后按新表头取列位置。参数: indexes为列名到位置。返回: None。异常: 无（列已由表头核对过）。"""
+        self.time_index = indexes[self.owner.spec.time_column]
+        positions = [indexes[item.field] for item in self.values]
+        if len(positions) == 1:
+            position = positions[0]
+            self.pick = lambda cells: (cells[position],)
+        else:
+            self.pick = itemgetter(*positions) if positions else (lambda cells: ())
+
+    def time_ns(self, text: str) -> int:
+        """把一行的时间文本换算成分析纳秒，结果与convert_time加偏移相同。
+
+        参数: text为时间单元格原文。
+        返回: int纳秒。
+        异常: convert_time与checked_add_ns的原错误（文本不合法、超出范围）。
+        常见写法（不带符号与空白的十进制数，小数位不超过单位能精确表示的位数）直接用整数算，没有舍入；
+        其余写法交convert_time。
+        """
+        head, _, tail = text.partition('.')
+        if (head.isascii() and head.isdigit() and len(head) + self.exponent <= 18
+                and (not tail or len(tail) <= self.exponent and tail.isascii() and tail.isdigit())):
+            value = int(head) * self.scale
+            if tail:
+                value += int(tail) * self.powers[len(tail)]
+        else:
+            value = convert_time(text, self.unit).time_ns
+        return checked_add_ns(value, self.offset) if self.offset else value
+
+    def cost(self, time_text: str, picked: tuple) -> int:
+        """一行按逐单元格读取的口径要记多少字节。参数: time_text为时间原文；picked为所选取值列的文本。返回: int。异常: 无。"""
+        return self.fixed_cost + self.width * getsizeof(time_text) + sum(map(getsizeof, picked))
+
+    def append(self, time: int, picked: tuple, line: int, cost: int) -> None:
+        """收下一行。参数: time为分析纳秒；picked为取值文本；line为物理行号；cost为本行字节数。返回: None。异常: 无。"""
+        self.times.append(time)
+        self.rows.append(picked)
+        self.lines.append(line)
+        self.bytes += cost
+
+    def clear(self, sequence: int) -> None:
+        """交批后清空。参数: sequence为下一行的原序号。返回: None。异常: 无。"""
+        self.rows, self.times, self.lines = [], [], []
+        self.first_sequence, self.bytes = sequence, 0
+
+    def first_error(self) -> '_BlockValueError | None':
+        """缓冲里的取值若有解析错误，返回按“先行后列”最早的那个；没有时返回None。参数: 无。异常: 无。"""
+        try:
+            self.columns()
+        except _BlockValueError as error:
+            return error
+        return None
+
+    def columns(self) -> dict:
+        """把缓冲里各取值列整列转换并归一化。
+
+        参数: 无。
+        返回: dict，信号名到(values, valid, quality)三个长度为行数的数组。
+        异常: _BlockValueError为某个单元格解析失败——带按“先行后列”最早出错的那一行，原错误与逐单元格读取相同。
+        """
+        results, failure = {}, None
+        texts = list(zip(*self.rows)) if self.rows else [()] * len(self.values)
+        for position, definition in enumerate(self.values):
+            try:
+                results[definition.name] = self._column(definition, texts[position])
+            except _BlockValueError as error:
+                # 各列分别找到自己最早出错的行；行号相同的以列在前的为准（逐单元格读取按行、行内按列）。
+                if failure is None or error.row < failure.row:
+                    failure = error
+        if failure is not None:
+            raise failure
+        return results
+
+    def _column(self, definition: SignalDefinition, texts: tuple) -> tuple:
+        """转换一列。
+
+        参数: definition为这一列的信号声明（FLOAT64，没有choices与明示无效值）；texts为各行的原文本。
+        返回: (values, valid, quality)。
+        异常: _BlockValueError为某个单元格解析失败。
+        做法: 缺失标记先挑出来；其余单元格若全是普通十进制数，整列用float转换（与Decimal再转float同值），
+            再整列归一化。结果为0、非有限或绝对值不小于2的53次方的单元格逐个交回原解析核对
+            （区分真正的0与下溢、保留大整数的精度判定）；有单元格不是普通十进制数时整列交回原解析。
+        """
+        count = len(texts)
+        absent = None
+        plain = texts
+        if not self.missing.isdisjoint(texts):
+            absent = np.fromiter((text in self.missing for text in texts), dtype=bool, count=count)
+            # 缺失的单元格不参与转换，用一个普通数占位，归一化后再标成缺失。
+            plain = tuple('1' if flag else text for flag, text in zip(absent.tolist(), texts))
+        joined = '\n'.join(plain) + '\n'
+        if joined.count('\n') != count or _PLAIN_COLUMN.fullmatch(joined) is None:
+            return self._slow(definition, texts)
+        try:
+            numbers = np.fromiter(map(float, plain), dtype=np.float64, count=count)
+        except ValueError:
+            return self._slow(definition, texts)
+        with np.errstate(invalid='ignore'):
+            special = ~(np.abs(numbers) < _EXACT_LIMIT) | (numbers == 0.0)
+        if special.any():
+            known = {}
+            for index in np.flatnonzero(special).tolist():
+                text = plain[index]
+                value = known.get(text)
+                if value is None:
+                    try:
+                        value = self.owner._parse_value(text, definition)
+                    except ValueError as error:
+                        raise _BlockValueError(index, error) from error
+                    if type(value) is int and abs(value) < (1 << 53):
+                        value = float(value)
+                    elif type(value) is not float or value != value or value in (float('inf'), float('-inf')):
+                        # 大整数等要保留原值类型的情况：整列交回原解析。
+                        return self._slow(definition, texts)
+                    known[text] = value
+                numbers[index] = value
+        valid, quality, values = self.normalizers[definition.name].columns(numbers)
+        if absent is not None:
+            valid, quality, values = valid & ~absent, np.where(absent, _MISSING_BITS, quality).astype(np.uint16), np.where(absent, 0.0, values)
+        return values, valid, quality
+
+    def _slow(self, definition: SignalDefinition, texts: tuple) -> tuple:
+        """整列逐单元格解析并用原打包函数归一化。
+
+        参数:
+            definition: 这一列的信号定义。
+            texts: 这一列各行的单元格文字，与缓冲里的行一一对应。
+        返回: (values, valid, quality)。
+        异常: _BlockValueError。
+        """
+        originals = []
+        for index, text in enumerate(texts):
+            try:
+                originals.append(self.owner._parse_value(text, definition))
+            except ValueError as error:
+                raise _BlockValueError(index, error) from error
+        values, valid, quality, _ = _pack_numeric_columns(definition, tuple(originals), self.owner.backend)
+        return values, valid, quality
+
+    def batch(self, watermark: 'int | None', eof: bool, observed_end: 'int | None') -> SignalBatch:
+        """把缓冲做成一批。
+
+        参数: watermark为已完整的时间组进度；eof为整个来源是否读完；observed_end为实际观测终点或None。
+        返回: SignalBatch，各列的时间、序号、取值、有效性、质量与逐单元格读取相同。
+        异常: _BlockValueError为取值解析失败；SignalSeries与SignalBatch的校验错误。
+        """
+        owner, count = self.owner, len(self.rows)
+        converted = self.columns()
+        times = np.array(self.times, dtype=np.int64)
+        sequences = np.arange(self.first_sequence, self.first_sequence + count, dtype=np.int64)
+        columns = {}
+        for definition in self.selected:
+            reference = owner._compact_refs[definition.name]
+            if definition.name in owner._clock_only:
+                # 纯时钟列只传更新时间：沿用原打包函数的占位写法。
+                columns[definition.name] = pack_decoded(
+                    definition, tuple((time, sequence, None) for time, sequence in zip(self.times, sequences.tolist())),
+                    reference, owner.backend, retain_original=False, clock_only=True)
+                continue
+            values, valid, quality = converted[definition.name]
+            columns[definition.name] = SignalSeries(definition.name, definition.dtype, definition.unit, times, values, valid, quality,
+                                                    sequences, (reference,) * count, (), None, None)
+        return SignalBatch(owner.spec.name, owner.session_id, columns, watermark, eof, observed_end)
 
 
 def choice_text(value: int | bool | str) -> str:
@@ -123,6 +351,10 @@ class SignalCSVSourceAdapter:
         self.spec, self.session_id, self.signals, self.backend, self.choices = spec, session_id, signals, backend, choices
         # 当前生命周期与活跃资源只属于本实例。
         self.closed, self.active, self.handles = False, set(), set()
+        # 按行块读取要用的整列归一化器工厂：callable(definition) -> 对象，其columns(numbers)返回(valid, quality, values)。
+        # 本层不提供（保持逐单元格读取）；执行层的预算适配器按所选后端装上与逐值归一化结果相同的实现。
+        if not hasattr(self, '_block_normalizer'):
+            self._block_normalizer = None
 
     def _ensure_open(self) -> None:
         """拒绝关闭后操作，重复close本身仍安全。
@@ -366,6 +598,8 @@ class SignalCSVSourceAdapter:
         first = None
         # 路径/行号即使open失败也有可读位置。
         path, line, reader, resources = self.spec.paths[0], 0, None, None
+        # 按行块读取（PERF-ROUND3-01）的行缓冲与一批里不随行数变化的容量参数；不适用时为None，保持逐单元格读取。
+        block = room = None
         # 读取/转换错误统一带当前真实来源位置。
         try:
             # 检查器在文件打开前申请固定读取/协议开销；每个请求独立关闭。
@@ -375,6 +609,9 @@ class SignalCSVSourceAdapter:
                 resources = resource_sink._read_resources()
             else:
                 resources = self._read_resources(request)
+            block = self._block_setup(request, selected, resources)
+            if block is not None:
+                room = resources.block_room(validator, block.width)
             # 配置paths原序，不能排序、预读或重排文件。
             for path in self.spec.paths:
                 # 新文件即使open失败，也不沿用前一个文件的错误行号。
@@ -413,6 +650,8 @@ class SignalCSVSourceAdapter:
                         raise ValueError('The CSV header is missing, has duplicate names, or a declared field is not in it' + hint)
                     # 静态列索引只作用已解码表，不是DBC绑定缓存。
                     indexes = {name: position for position, name in enumerate(header)}
+                    if block is not None:
+                        block.bind(indexes)
                     # 每文件实际逐行读取，没有第二次输入扫描。
                     for cells in records:
                         # 保存记录结束的物理行号，使引号内多行记录仍可追溯。
@@ -429,6 +668,38 @@ class SignalCSVSourceAdapter:
                             raise ValueError('A nameless column at the end of the CSV has data; give it a name')
                         # 关闭可中止当前源，不继续读取后续数据。
                         self._ensure_open()
+                        if block is not None:
+                            # 按行块读取：这一行只做时间换算、顺序检查和整行暂存；取值到交批时整列转换。
+                            # 各步的先后与逐单元格读取相同：时间、顺序、观测起点、进度，然后才是这一行的取值。
+                            time_text = cells[block.time_index]
+                            time = block.time_ns(time_text)
+                            if previous is not None and time < previous:
+                                raise ValueError('Time goes backwards in the source (also between files)')
+                            if first is None and (observation_sink is not None or
+                                    resource_sink is not None and resource_sink.observe_bounds):
+                                first = time
+                                if resource_sink is not None:
+                                    resource_sink.observed_start=time
+                            if previous is not None and time > previous:
+                                watermark = previous
+                            picked = block.pick(cells)
+                            cost = block.cost(time_text, picked)
+                            held = len(block.rows)
+                            if held and (held == block.limit or resources.block_full(held * block.width, block.width, block.bytes, cost, room)):
+                                # 批满或余量不够再收一行：先交出已有的行。当前行的时间更晚时，上一行所在的时间组已完整。
+                                resources.block_settle(block.bytes)
+                                resources.before_pack_block(held * block.width, block.width, validator)
+                                batch = block.batch(watermark, False, None)
+                                validator.accept(batch)
+                                resources.after_pack(validator)
+                                yield batch
+                                block.clear(sequence)
+                                resources.clear_pending()
+                                room = resources.block_room(validator, block.width)
+                            resources.block_reserve(block.bytes + cost)
+                            block.append(time, picked, line, cost)
+                            previous, sequence = time, sequence + 1
+                            continue
                         # 时间先精确转换，Date必须明确offset或source_timezone。
                         time_text = cells[indexes[self.spec.time_column]]
                         # 只有明确absolute ISO单位使用日期解析。
@@ -486,6 +757,11 @@ class SignalCSVSourceAdapter:
                             count += 1
                         # 即使空投影，该原行也推进源实际时间/原序号。
                         previous, sequence = time, sequence + 1
+                    if block is not None and block.rows:
+                        # 这个文件里还缓冲着的取值若有解析错误，趁文件名与行号还是这个文件的时候报出。
+                        failure = block.first_error()
+                        if failure is not None:
+                            raise failure
                 finally:
                     # 根因可能为读取错误或正常generator.close，分别处理关闭失败。
                     try:
@@ -510,10 +786,16 @@ class SignalCSVSourceAdapter:
             # 所有paths才whole-source EOF；实际末点不补周期。
             watermark = previous if previous is not None else watermark
             # header-only或空投影末点仍是源实际事实，空来源可以None。
-            if resources is not None:
-                # EOF也可能有剩余样本，不能绕过数组/协议检查。
-                resources.before_pack(pending, validator)
-            batch = self._make_batch(pending, watermark, True, previous)
+            if block is not None and block.rows:
+                # 按行块读取的最后一批；缓冲为空时与逐单元格读取一样交一个不带列的结束批。
+                resources.block_settle(block.bytes)
+                resources.before_pack_block(len(block.rows) * block.width, block.width, validator)
+                batch = block.batch(watermark, True, previous)
+            else:
+                if resources is not None:
+                    # EOF也可能有剩余样本，不能绕过数组/协议检查。
+                    resources.before_pack(pending, validator)
+                batch = self._make_batch(pending, watermark, True, previous)
             # EOF承诺通过同一个跨batch validator。
             validator.accept(batch)
             if resources is not None:
@@ -526,8 +808,15 @@ class SignalCSVSourceAdapter:
             # 最后批次可含剩余样本或为空。
             yield batch
         except Exception as error:
-            # csv.reader在取下一record时也会抛错，line应反映已消费物理行。
-            line = reader.line_num if reader is not None else line
+            # 按行块读取时取值到交批才解析：缓冲的行里若有更早的单元格错误，逐单元格读取会先遇到它，这里也先报它，
+            # 行号用那一行的物理行号。
+            failure = error if isinstance(error, _BlockValueError) else (
+                block.first_error() if block is not None and block.rows else None)
+            if failure is not None:
+                line, error = block.lines[failure.row], failure.cause
+            else:
+                # csv.reader在取下一record时也会抛错，line应反映已消费物理行。
+                line = reader.line_num if reader is not None else line
             # 保留最初cause/关闭附注，位置绝不使用当前机器时间代替。
             raise SourceReadError(f'{self.spec.name}:{path}:{line}: signal_csv reading failed: {error}') from error
         finally:
@@ -541,6 +830,31 @@ class SignalCSVSourceAdapter:
                     resource_sink._close_resources(sys.exception())
                 else:
                     observation_sink._close_resources(sys.exception())
+
+    def _block_setup(self, request: ReadRequest, selected: tuple, resources: object) -> '_RowBlock | None':
+        """判断本次请求能否按行块读取（PERF-ROUND3-01），能则建立行缓冲。
+
+        参数:
+            request: 读取请求。
+            selected: 本次请求的信号声明。
+            resources: 本次请求的预算检查器；None表示没有预算（直接使用本层入口）。
+        返回: _RowBlock，或None表示保持逐单元格读取。
+        异常: 整列归一化器的构造错误。
+        适用条件: 开关开着；有预算检查器且它支持按块记账；装了整列归一化器；不保留逐样本原文；
+            时间是数值（不是ISO8601日期）；一批至少能放8行；每个要取值的列都是FLOAT64、没有choices、
+            没有明示无效值（它按原值是整数还是小数分别比较，整列转换后分不出来）、不要求原码。
+        """
+        if (not CSV_BLOCKS or resources is None or self._block_normalizer is None or self._retain_original
+                or not hasattr(resources, 'block_room') or self.spec.unit not in UNIT_EXPONENTS
+                or not selected or request.batch_rows < 8 * len(selected)):
+            return None
+        for definition in selected:
+            if definition.name in self._clock_only:
+                continue
+            if (definition.dtype is not SignalDType.FLOAT64 or definition.choices or definition.invalid_values
+                    or definition.capture_code):
+                return None
+        return _RowBlock(self, selected, request)
 
     def _make_batch(self, pending, watermark: int | None, eof: bool, observed_end: int | None) -> SignalBatch:
         """归一化当前缓冲中的原值，保留逐样本CSV位置。

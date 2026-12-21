@@ -117,8 +117,10 @@ class DirectExportEntryTests(unittest.TestCase):
     def test_static_declaration_follows_the_analysis_plan(self):
         """explain的来源执行声明按分析实际使用的计划给出：原帧导出走直接导出时，与没有请求导出时相同。
         参数: 无。返回: None。异常: 断言失败或缺可选CAN依赖时跳过。
-        纯BLF、按时间归并、读取进程上限为1、只算会话积分的计划由一个文件工作进程读取并写归并暂存。带上能走直接导出的原帧导出后，
-        分析部分仍走这条路径，声明应相同；原帧导出走原有路径时要保留原帧，在当前进程归并，声明为不建读取进程、不写归并暂存。
+        纯BLF、按时间归并、读取进程上限为1、只算会话积分的计划，保留积分专用通道时（CHRONAXIS_DIRECT_INTEGRALS=1）由一个文件工作进程
+        读取并写归并暂存。带上能走直接导出的原帧导出后，分析部分仍走这条路径，声明应相同；原帧导出走原有路径时要保留原帧，
+        在当前进程归并，声明为不建读取进程、不写归并暂存。
+        默认情况下这类计划改由按列路径处理（PERF-ROUND3-01），在当前进程归并，带不带直接导出的声明都是不建读取进程、不写归并暂存。
         开了完整性核对时原帧导出同样走直接导出（FIX-EXPORT-03/A2），声明与同一份配置不带导出时相同。"""
         try:
             import can
@@ -135,8 +137,13 @@ class DirectExportEntryTests(unittest.TestCase):
 
         with_export = self.plan(binaries, **common)
         without = replace(with_export, outputs=replace(with_export.outputs, can_frames=None))
-        self.assertEqual(declared(without), (1, True))
-        self.assertEqual(declared(with_export), (1, True))
+        # 默认：按列路径处理，带不带直接导出声明相同。
+        self.assertEqual(declared(without), (0, False))
+        self.assertEqual(declared(with_export), (0, False))
+        # 保留积分专用通道：由文件工作进程读取并写归并暂存，带不带直接导出声明仍相同。
+        with mock.patch.dict('os.environ', {'CHRONAXIS_DIRECT_INTEGRALS': '1'}):
+            self.assertEqual(declared(without), (1, True))
+            self.assertEqual(declared(with_export), (1, True))
         # 分出去的分析计划不带原帧导出，导出声明仍是原计划里的那一项。
         direct, analysis, reduced, before = split_frame_export(with_export)
         self.assertIsNone(analysis.outputs.can_frames)
@@ -144,7 +151,8 @@ class DirectExportEntryTests(unittest.TestCase):
         self.assertEqual((reduced.for_source(direct.option.source).active, before.active), (True, True))
         self.assertIsNone(split_frame_export(without))
         # 原帧导出走原有路径：总开关关闭。
-        with mock.patch.object(record_exports, 'DIRECT_EXPORT_ENABLED', False):
+        with mock.patch.object(record_exports, 'DIRECT_EXPORT_ENABLED', False), \
+                mock.patch.dict('os.environ', {'CHRONAXIS_DIRECT_INTEGRALS': '1'}):
             self.assertIsNone(split_frame_export(with_export))
             self.assertEqual(declared(with_export), (0, False))
         # 开了完整性核对：原帧导出照样分出去走直接导出，分析部分的声明与不带导出时相同。

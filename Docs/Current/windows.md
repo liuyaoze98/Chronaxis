@@ -77,6 +77,7 @@ calculations:              # 本例的统计结果
 |使用的规则|anchor填什么|
 |---|---|
 |condition_duration、debounce、hysteresis、start_end|`"activity"`，围绕整段活动。|
+|transition|两个保持时长都不写时是`"point"`；写了任意一个时是`"activity"`，围绕“跳转前后要求保持”的那一段。|
 |rising_edge、falling_edge、window_delta|`"point"`，围绕一次触发时刻。|
 |start_only|`"point"`；另外，post必须等于该规则的window_duration。|
 

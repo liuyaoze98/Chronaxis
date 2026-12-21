@@ -53,8 +53,10 @@ def expand_source_files(raw, base, where, *, with_starts=False):
         raise PlanValidationError(where + '.' + key, 'needs at least one input file or folder')
     allowed = SOURCE_SUFFIXES.get(raw.get('source_type'), {'.asc', '.blf'})
     result, shifts, has_shifts, starts, has_starts = [], [], False, [], False
+    # 只写了一个路径（不是列表）时，报错位置就是这个字段本身，不加[0]，报错里的当前值才能对上（WIN-PATH-01）。
+    single = type(value) in (str, dict)
     for index, entry in enumerate(entries):
-        location = f'{where}.{key}[{index}]'
+        location = f'{where}.{key}' if single else f'{where}.{key}[{index}]'
         # 文件自己的偏移跟在同一条声明内，展开目录时该偏移作用于其中各文件。
         shift, start = '0s', None
         if type(entry) is dict:

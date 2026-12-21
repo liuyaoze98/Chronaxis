@@ -266,23 +266,29 @@ class RecordTimeCalculation(RecordPointBuffer):
         """本统计能否使用按列入口consume_columns。
 
         参数: 无。返回: bool。实际间隔、参考后端下的时长、时间极值与时间加权均值为True（时长的输入是BOOL，
-            其余须是FLOAT64）；样本类统计、固定或DBC间隔、整数输入、其他运算仍走逐点入口。
+            其余须是FLOAT64）；参考后端下FLOAT64输入的样本计数与样本极值也为True（PERF-ROUND3-01）。
+            样本均值、方差类、分位数、宿主归约、固定或DBC间隔、整数输入、其他运算仍走逐点入口。
         异常: 无。
         """
+        if self._samples:
+            return (self._backend == 'reference' and self._dtype is D.FLOAT64 and type(self._reduction) is ReferenceSampleReduction
+                    and self._spec.operation in ('sample_count', 'sample_minimum', 'sample_maximum'))
         return (not self._samples and self._step_ns is None and self._backend == 'reference'
                 and self._spec.operation in ('duration', 'min_time', 'max_time', 'time_weighted_mean')
                 and (self._dtype is D.FLOAT64 or self._spec.operation == 'duration'))
 
-    def _accept_columns(self, moments, value, condition):
+    def _accept_columns(self, moments, value, condition, updates: 'np.ndarray | None' = None):
         """整批累计相邻点之间各区间的时长事实，规则与两个时间归约参考核相同。
 
         参数: moments为int64时间数组（至少两点）；value、condition为consume_columns所述的五个数组
-            （已接上左端点），condition可为None。
+            （已接上左端点），condition可为None。updates只有样本类统计使用（见_accept_sample_columns）。
         返回: None。异常: 均值暂存的预算与IO错误、归约的原错误。
         形状：输入长度N，区间N-1个；时间、时长为整数纳秒。
         做法：每个区间先按窗口裁剪，再按截止裁剪，无效的值或条件有效时长为零；有效且被选中的正长度部分
         计入时长，并作为极值候选或均值的一项（值与纳秒权重，原样写入均值暂存）。
         """
+        if self._samples:
+            return self._accept_sample_columns(moments, value, condition, updates)
         window = self._spec.window
         start, end = max(int(moments[0]), window.start_ns), min(int(moments[-1]), window.end_ns)
         span = end - start if start <= end else 0
@@ -338,6 +344,88 @@ class RecordTimeCalculation(RecordPointBuffer):
             self._coverage_value_ns += value_ns
         if operation == 'time_weighted_mean':
             self._append_mean(numbers[counted].tolist(), length[counted].tolist())
+        self._covered_ns += span
+        self._known_ns += known_ns
+        self._selected_ns += selected_ns
+        self._selected_unknown_ns += unknown_ns
+        self._false_ns += false_ns
+        self._quality |= _QUALITY_BY_MASK[bits]
+
+    def _accept_sample_columns(self, moments: 'np.ndarray', value: tuple, condition: 'tuple | None', updates: 'np.ndarray | None'):
+        """整批累计样本计数或样本极值：各区间的覆盖时长与被计入的真实样本，规则与逐点入口相同（PERF-ROUND3-01）。
+
+        参数:
+            moments: int64时间数组（至少两点，严格递增）；最后一点是共享右端，不在本批计样本。
+            value: consume_columns所述的五个数组（已接上左端点）；取值为float64。
+            condition: None，或条件的同形五个数组。
+            updates: None，或与moments等长的bool数组——各点是否有依赖的真实更新；None按全部不是处理。
+        返回: None。异常: 归约的原错误。
+        形状：输入长度N，区间N-1个；时间、时长为整数纳秒。
+        逐点入口的做法（sample_series加参考核push）是：每一行在自己的截止处插入一个“过期”点，
+        过期点之后的值（或条件）无效并带STALE；逐个正长度的小区间累计值有效、条件已知、条件为假、
+        已选、已选但值未知五种时长；样本只看每一行自己的时刻——在半开窗口内、有真实更新、
+        那一刻值有效且条件为真。这里把同样的规则整列算出：
+        值有效的部分是每个区间从左端到“截止与右端中较早者”的一段，条件同理，两者的重叠是已选；
+        行时刻的有效性是“有效且截止晚于这个时刻”；原因位取正长度区间上值与条件的原因，
+        区间里有过期部分时加STALE（不论原值是否有效，与过期点的构造相同）。
+        """
+        window = self._spec.window
+        start, end = max(int(moments[0]), window.start_ns), min(int(moments[-1]), window.end_ns)
+        if start > end:
+            # 与窗口没有交集：没有时长，也没有样本。
+            start = end = 0
+        span = end - start
+        times = moments[:-1]
+        left, right = np.maximum(start, times), np.minimum(end, moments[1:])
+        positive = left < right
+
+        def prepare(columns: tuple):
+            """取各区间左端点的事实。
+
+            参数: columns为五个数组。
+            返回: (原因位, 取值, 有效部分的终点, 区间里是否有过期部分, 行时刻是否有效)。异常: 无。
+            """
+            valid, quality, values, has_deadline, deadlines = (item[:-1] for item in columns)
+            stop = np.where(has_deadline, np.maximum(left, np.minimum(right, deadlines)), right)
+            return (quality, values, np.where(valid, stop, left), has_deadline & (deadlines < right),
+                    valid & ~(has_deadline & (deadlines <= times)))
+        value_quality, numbers, value_end, value_stale, value_now = prepare(value)
+        bits = int(np.bitwise_or.reduce(value_quality[positive])) if positive.any() else 0
+        stale = positive & value_stale
+        value_ns = int((value_end - left)[positive].sum())
+        picked = (times >= start) & (times < end) & value_now
+        if updates is None:
+            picked[:] = False
+        else:
+            picked &= updates[:-1]
+        if condition is None:
+            known_ns, false_ns, selected_ns, unknown_ns = span, 0, value_ns, span - value_ns
+        else:
+            condition_quality, truth, condition_end, condition_stale, condition_now = prepare(condition)
+            # 接上的左端点无效时取值以0占位，这里统一成bool。
+            truth = truth.astype(bool)
+            if positive.any():
+                bits |= int(np.bitwise_or.reduce(condition_quality[positive]))
+            stale |= positive & condition_stale
+            known_ns = int((condition_end - left)[positive].sum())
+            false_ns = int((condition_end - left)[positive & ~truth].sum())
+            chosen_end = np.minimum(value_end, condition_end)
+            chosen = positive & truth
+            selected_ns = int((chosen_end - left)[chosen].sum())
+            unknown_ns = int((condition_end - chosen_end)[chosen].sum())
+            picked &= condition_now & truth
+        if stale.any():
+            bits |= int(Q.STALE)
+        count = int(picked.sum())
+        candidate = None
+        if count and self._spec.operation != 'sample_count':
+            selected = numbers[picked]
+            extreme = selected.min() if self._spec.operation == 'sample_minimum' else selected.max()
+            # 相等的候选保留最先出现的那个（正零与负零相等），与逐点比较的结果相同。
+            candidate = float(selected[np.argmax(selected == extreme)])
+        self._reduction.push_totals(value_ns, selected_ns, count, candidate)
+        if self._coverage_value_ns is not None:
+            self._coverage_value_ns += value_ns
         self._covered_ns += span
         self._known_ns += known_ns
         self._selected_ns += selected_ns

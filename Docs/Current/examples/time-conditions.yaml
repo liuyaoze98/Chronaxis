@@ -1,0 +1,37 @@
+# 合成教学配置；请连同配套输入使用，数值仅用于复现本例。
+config_version: 4                                                                           # 声明分析配置结构版本；当前必须填写整数4
+dataset:                                                                                    # 设置本次分析名称及可选的对象、会话和时间范围
+  name: time_conditions                                                                     # 命名本次分析数据集；名称写入结果身份字段
+sources:                                                                                    # 列出输入来源；每项规定数据位置、格式和时间解释方式
+  - paths:                                                                                  # 同一次记录的三个分卷，按记录时间接成一路
+      - data/can/convert/vol1.asc                                                           # 日期行2026-07-03 15:59:06
+      - data/can/convert/vol2.asc                                                           # 日期行15:59:16
+      - data/can/convert/vol3.asc                                                           # 日期行15:59:26
+signals:                                                                                    # 把输入字段定义为有名称、类型、单位和有效期的分析信号
+  - name: counter                                                                           # 计数：报文0x100的第0字节，每2秒一帧
+    valid_for: 3s                                                                           # 一帧的值最多沿用3秒；帧间隔2秒，两帧之间不会过期
+    field:                                                                                  # 指定来源中的原始字段；CAN填写通道、报文ID和取值位置
+      channel: 1                                                                            # 选择信号所在的CAN通道；从日志通道记录取得
+      frame_id: '0x100'                                                                     # 选择包含信号的报文ID
+      bits:                                                                                 # 不查DBC，直接按字节和位从报文取值；与signal二选一
+        byte: 0                                                                             # 按字节写位置：从第几个字节开始；第一个字节是0
+rules:                                                                                      # 列出识别活动或瞬间变化的规则；每项产生有独立ID的事件
+  - name: counting                                                                          # 对照：只看计数，不写时间
+    rule_type: condition_duration                                                           # 条件成立期间为一次活动
+    condition: counter >= 18                                                                # 计数不小于18；15:59:10那一帧起成立
+  - name: from_13                                                                           # 15:59:13以后
+    rule_type: condition_duration                                                           # 条件成立期间为一次活动
+    condition: counter >= 18 and time >= "2026-07-03 15:59:13"                              # 再加上：记录的时间不早于15:59:13
+  - name: before_21                                                                         # 15:59:21以前
+    rule_type: condition_duration                                                           # 条件成立期间为一次活动
+    condition: counter >= 18 and time < "2026-07-03 15:59:21"                               # 再加上：记录的时间早于15:59:21
+  - name: elapsed_15_to_vol3                                                                # 记录开始15秒以后、第三卷第4秒以前
+    rule_type: condition_duration                                                           # 条件成立期间为一次活动
+    condition: counter >= 18 and elapsed >= 15 and time < "vol3.asc@4"                      # elapsed从首卷日期行算起；vol3.asc@4是第三卷报文自带的第4秒
+  - name: outside_10_to_30                                                                  # 每天15:59:30以后或15:59:10以前
+    rule_type: condition_duration                                                           # 条件成立期间为一次活动
+    condition: counter >= 16 and (time_of_day >= "15:59:30" or time_of_day < "15:59:10")    # 跨零点的时段写成两段的“或”；每天都重复
+execution:                                                                                  # 设置计算实现、资源上限和数据不全时的处理方式
+  process_count: 4                                                                          # 最多4个文件工作进程；实际并行数不超过输入文件数
+outputs:                                                                                    # 选择额外导出的数据及格式；默认结果表由运行入口提供
+  event_report: true                                                                        # 另写一份事件报告：每个活动在哪个文件、钟表时间几点

@@ -45,7 +45,8 @@ def record_execution_errors(plan):
         names.update(request.dependencies)
         value_names.update(request.dependencies)
         choice=choices.get(request.rule_id)
-        if choice is None and request.rule_type not in ('rising_edge','falling_edge'):
+        if (choice is None and request.rule_type not in ('rising_edge','falling_edge')
+                and not (request.rule_type == 'transition' and not request.transition.segment)):
             errors.append('a rule in this config has no resolved interval')
         elif choice is not None and choice.driver is not None:
             names.add(choice.driver)

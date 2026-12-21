@@ -237,6 +237,10 @@ class RecordSessionCalculations:
                 # 同时有信号导出时两者共用一个导出索引，由_prepare_input_state建立。
                 self._direct_exports = self._new(RecordExports, 'record_exports_cleanup_owner',
                     self._plan, self._budget, self._path / 'exports', (), direct=self._direct_frames)
+            from .column_session import integrals_by_columns
+            if self._direct_requested and integrals_by_columns(self._plan):
+                # PERF-ROUND3-01：这份只含积分的计划按列路径处理更快，不走三条积分专用通道；结果相同。
+                self._direct_requested = False
             if self._execute_parallel_integrals(session_values):
                 self._finish_direct_exports()
                 return
@@ -420,7 +424,10 @@ class RecordSessionCalculations:
                     cursor = self._new(RecordSourceCursor, 'record_source_cleanup_owner',
                         plan, source, source_definitions, values, clocks, self._budget,
                         self._path / ('input-' + source.name), group_names=() if direct else group_names,
-                        message_consumer=self._consume_direct_update if direct else self._consume_message if keys or self._diagnostics is not None else None, message_keys=keys,observe_bounds=observe_bounds or source.name in export_sources,retain_frames=retain_frames,requirements=source_requirement)
+                        message_consumer=self._consume_direct_update if direct else self._consume_message if keys or self._diagnostics is not None else None, message_keys=keys,observe_bounds=observe_bounds or source.name in export_sources,retain_frames=retain_frames,requirements=source_requirement,
+                        # 逐消息计算按列处理的前提：不是同帧直接积分、没有开诊断、不要逐条贡献明细。
+                        message_columns=(self._consume_message_columns if keys and not direct and self._diagnostics is None
+                                         and plan.outputs.contributions != 'full' else None))
                     self._cursors.append(cursor)
                     source_cursors[source.name] = cursor
             # 复用本次来源初始化得到的DBC周期，首帧前补齐默认有效期。
@@ -587,6 +594,24 @@ class RecordSessionCalculations:
             # 历史只增不删。窗口、序列、事件时长、汇总、导出和诊断仍逐点交付。
             batch_ticks=(self._event_durations is None and self._sequences is None and self._windows is None
                          and not plan.aggregations and self._exports is None and self._diagnostics is None)
+            # 条件里有时间比较的规则（TIME-COND-01）：time_source是CAN文件来源时，在读取前只读各文件第一条报文，
+            # 得到记录时间与分析时间之差（与can convert --range相同）。信号表与内存来源（B4）：绝对时间且规则没有比较elapsed时，
+            # 换算只用来源的时间设置，这里就定下；比较了elapsed或是相对时间的，要等读到第一条记录，记为None。
+            # 文件接法与逐文件偏移已在运行开始时定下。没有时间比较的计划不进这一步。
+            time_clocks,rule_clocks={},{}
+            for request in plan.rules:
+                if request.time_source is None:
+                    continue
+                from .time_cuts import read_source_clock, records_source_clock, source_file_specs
+                from ..core.models import TimeType
+                source=next(item for item in plan.sources if item.name==request.time_source)
+                if source_file_specs(source):
+                    if request.time_source not in time_clocks:
+                        time_clocks[request.time_source]=read_source_clock(source)
+                    rule_clocks[request.rule_id]=time_clocks[request.time_source]
+                elif (source.config.timebase.time_type is TimeType.ABSOLUTE
+                      and all(item.kind!='elapsed' for item in request.time_comparisons)):
+                    rule_clocks[request.rule_id]=records_source_clock(source)
             for request in plan.rules:
                 if any(p.preset_type=='threshold_excursion' and request.rule_id==p.id+'_activity' for p in plan.presets):
                     request=replace(request,stability=replace(request.stability,track_duration=True))
@@ -599,7 +624,8 @@ class RecordSessionCalculations:
                               if item['locator']==locator)
                 self._rules.append(self._new(RecordRuleTimeline,'record_rule_cleanup_owner',
                     plan,request,state,self._budget,step,choice.driver,self._source_ends,self._emit_event,
-                    step_consumer=None if self._sequences is None else self._sequences.observe,batch_ticks=batch_ticks))
+                    step_consumer=None if self._sequences is None else self._sequences.observe,batch_ticks=batch_ticks,
+                    time_clock=rule_clocks.get(request.rule_id)))
         finally:
             # 仅放开本栈帧的临时引用；返回值已交付，子资源仍由会话所有者关闭。
             session_values = choices = definitions = source_cursors = state = plan = hosted_reductions = derived = request = choice = metadata = expression = condition = static = None
@@ -740,6 +766,10 @@ class RecordSessionCalculations:
                 self._event_durations.observe_event(event)
             if self._scope_calculations is not None:
                 self._scope_calculations.observe_event(event)
+            # 原帧导出的改写按规则的活动限定时间（CAN-TOOLS-03/C2）：把活动交给导出对象记下。
+            for exports in (self._exports, self._direct_exports):
+                if exports is not None:
+                    exports.event(event)
         finally:
             event=None
 
@@ -793,6 +823,34 @@ class RecordSessionCalculations:
         """取得同次规则和指标概况。参数: 无。返回: AnalysisOutcome。异常: 规则未完成。"""
         from ..results.analysis_outcome import AnalysisOutcome
         return AnalysisOutcome(tuple(owner.outcome() for owner in self._rules),**self._outcome_counts)
+
+    def transition_times(self):
+        """收集各跳转规则补写时刻所需的时间差。参数: 无。返回: tuple，每项见RecordRuleTimeline.transition_times。异常: 规则已关闭。"""
+        return tuple(item for owner in self._rules if (item := owner.transition_times) is not None)
+
+    def frame_edit_records(self) -> tuple:
+        """原帧导出里各条改写的计数（CAN-TOOLS-03/C2，运行清单与摘要用）。
+
+        参数: 无。返回: execution.record_exports.RecordExports.edit_records的结果；没有改写时为空tuple。异常: 无。
+        """
+        for exports in (self._direct_exports, self._exports):
+            if exports is not None and exports.edit_records():
+                return exports.edit_records()
+        return ()
+
+    def frame_protection_records(self) -> tuple:
+        """打开校正时各报文的计数器、校验码计数（CAN-TOOLS-03/C3，运行清单与摘要用）。
+
+        参数: 无。返回: execution.record_exports.RecordExports.protection_records的结果；没打开校正时为空tuple。异常: 无。
+        """
+        for exports in (self._direct_exports, self._exports):
+            if exports is not None and exports.protection_records():
+                return exports.protection_records()
+        return ()
+
+    def time_condition_notes(self) -> tuple:
+        """收集各规则时间比较实际换算到的分析时间（TIME-COND-01）。参数: 无。返回: 英文说明的tuple。异常: 规则已关闭。"""
+        return tuple(line for owner in self._rules for line in owner.time_condition_notes())
 
     def threshold_summaries(self):
         """生成明确预设请求的有限汇总，不复制状态轨迹。参数: 无。返回: tuple。异常: 未完成统计错误。"""
@@ -859,6 +917,20 @@ class RecordSessionCalculations:
                 self._flush_messages()
         finally:
             update = None
+
+    def _consume_message_columns(self, chunk: 'CANColumnChunk', projection: 'CANUpdateProjection'):
+        """把读取器交来的一段列块交给本来源的各逐消息累计器，不逐条建更新对象（PERF-ROUND3-01）。
+
+        参数: chunk为CANColumnChunk；projection为本次读取的报文投影。
+        返回: None。异常: 预算、计算或取消原错。
+        只在没有诊断、不要逐条贡献明细、本来源没有别的消费者时由游标调用；其余情况仍走_consume_message。
+        """
+        try:
+            for request, owner in self._messages:
+                if request.source == projection.source:
+                    owner.consume_columns(chunk, projection)
+        finally:
+            chunk = None
 
     def _flush_messages(self):
         """共享当前目标批完成各汇总计算，不创建历史或逐次输出。
@@ -954,9 +1026,12 @@ class RecordSessionCalculations:
                 self._sequences.bounds(self._cursors,self._source_ends)
             if not self._rules_begun:
                 # 与逐组循环相同：第一次前瞻之后，来源已有观测起点的规则才开始；空来源的规则不开始。
+                # 时间比较按本来源（信号表、内存来源）换算的规则用它的首端作elapsed的零点（TIME-COND-01）。
+                source_starts = ({cursor.source_name: cursor.observed_start}
+                                 if any(owner.waits_for_first_record for owner in self._rules) else None)
                 for owner in self._rules:
                     if cursor.source_name in owner.sources and cursor.observed_start is not None:
-                        owner.begin(cursor.observed_start)
+                        owner.begin(cursor.observed_start, source_starts=source_starts)
                 self._rules_begun = True
             self._columns.process(not more)
             if not more:
@@ -980,11 +1055,14 @@ class RecordSessionCalculations:
                 if self._sequences is not None:
                     self._sequences.bounds(self._cursors,self._source_ends)
                 if not self._rules_begun:
+                    # 时间比较按信号表、内存来源换算的规则（TIME-COND-01）要用该来源的首端作elapsed的零点；其他计划不建这张表。
+                    source_starts=({cursor.source_name: cursor.observed_start for cursor in self._cursors}
+                                   if any(owner.waits_for_first_record for owner in self._rules) else None)
                     for owner in self._rules:
                         starts=[cursor.observed_start for cursor in self._cursors
                                 if cursor.source_name in owner.sources and cursor.observed_start is not None]
                         if starts:
-                            owner.begin(min(starts))
+                            owner.begin(min(starts),source_starts=source_starts)
                     self._rules_begun=True
                 live = tuple(head for head in heads if head is not None)
                 if not live:

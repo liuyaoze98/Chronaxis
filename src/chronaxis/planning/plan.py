@@ -61,6 +61,28 @@ from .sequences import SequencePlan, parse_sequences
 from .intervals import IntervalPlan, DiagnosticPlan
 
 
+def _shared_dbc(function: 'Callable') -> 'Callable':
+    """让一次计划编译里同一份DBC只加载一次（AGENTS 8.4.2：每份DBC每次编译最多加载一次）。
+
+    参数: function (Callable): AnalysisPlan.from_dict的实现。返回: 包装后的函数。异常: 无（被包装函数的异常原样传出）。
+    做法: 编译期间打开planning.dbc_defaults.scoped_dbc_cache，信号元数据补全与按信号改写（CAN-TOOLS-03/C2）共用同一次加载；
+        编译结束即释放，不跨计划保留；已在fast准备的缓存范围里时沿用外层缓存。
+    """
+    from functools import wraps
+
+    @wraps(function)
+    def wrapped(cls: type, *args: object, **kwargs: object) -> 'AnalysisPlan':
+        """在共用DBC缓存的范围里编译。
+
+        参数: cls (type): AnalysisPlan类；args (object): from_dict的位置参数；kwargs (object): from_dict的关键字参数。
+        返回: AnalysisPlan。异常: 原样传出。
+        """
+        from .dbc_defaults import scoped_dbc_cache
+        with scoped_dbc_cache():
+            return function(cls, *args, **kwargs)
+    return wrapped
+
+
 @dataclass(frozen=True)
 class AnalysisPlan:
     """保存一个会话的分析配置，以及静态检查得到的对象。
@@ -120,6 +142,7 @@ class AnalysisPlan:
     @classmethod
     @public_errors
     @diagnose_plan
+    @_shared_dbc
     def from_dict(cls, config: dict, *, base_dir: Path | str | None = None, extensions=None) -> 'AnalysisPlan':
         """复制配置字典，按唯一支持的版本4检查静态要求；执行能力由所选后端决定。
 
@@ -182,7 +205,9 @@ class AnalysisPlan:
         sources = ()
         with collection.stage('$.sources', requires=True, check=False) as ready:
             if ready:
-                sources = parse_sources(root['sources'], base)
+                # 位段信号（BIT-SIGNAL-01）决定来源的读取入口与没有DBC时的通道，所以先扫一遍signals；写错的条目留给后面报。
+                from .bit_signals import bit_signal_users
+                sources = parse_sources(root['sources'], base, bit_signal_users(root.get('signals'), root['sources']))
         # 以首个来源声明的时钟作为分析基准，多源关系在依赖检查时核对。
         timebase = sources[0].config.timebase if sources else None
         # dataset只接受规定的单对象、单会话和时间范围字段。
@@ -237,6 +262,9 @@ class AnalysisPlan:
                 continue
             try:
                 text_at(name, path, identifier=True)
+                # time、elapsed、time_of_day是规则条件里的时间名（TIME-COND-01），派生量不能用。
+                from .time_conditions import require_not_time_name
+                require_not_time_name(name, path, 'derived item')
                 # 只接受规定的表达式、单位和可选语义字段，拒绝未知字段。
                 item = object_at(item, path, ('expr',), ('unit', 'semantic_id', 'semantic_contract_version', 'sign_convention', 'measurement_location', 'metadata'))
                 # 建立派生声明，由核心检查表达式文本和单位是否有效。
@@ -306,7 +334,7 @@ class AnalysisPlan:
         rules = ()
         with collection.stage('$.rules', requires=bindings is not None, check=False) as ready:
             if ready:
-                rules = parse_rules(root.get('rules', []), bindings, definitions, ids)
+                rules = parse_rules(root.get('rules', []), bindings, definitions, ids, sources=sources)
         # 检查活动合并或固定窗口的边界与引用关系。
         windows = ()
         with collection.stage('$.windows', requires=bindings is not None, check=False) as ready:
@@ -335,7 +363,7 @@ class AnalysisPlan:
         outputs = None
         with collection.stage('$.outputs', requires=bindings is not None, check=True) as ready:
             if ready:
-                raw_outputs = object_at(root.get('outputs', {}), '$.outputs', (), ('tables', 'manifest', 'contributions','signal_csv','can_frames'))
+                raw_outputs = object_at(root.get('outputs', {}), '$.outputs', (), ('tables', 'manifest', 'contributions','signal_csv','can_frames','event_report'))
                 # 结果表只接受CSV或JSONL，清单只接受JSON。
                 outputs = OutputPlan(choice_at(raw_outputs.get('tables', 'readable_csv'), ('readable_csv', 'csv', 'jsonl'), '$.outputs.tables'), choice_at(raw_outputs.get('manifest', 'json'), ('json',), '$.outputs.manifest'),
                     choice_at(raw_outputs.get('contributions', 'none'), ('none', 'full'), '$.outputs.contributions'))
@@ -343,7 +371,12 @@ class AnalysisPlan:
                 from dataclasses import replace
                 from .export_options import parse_signal_output,parse_frame_output
                 outputs=replace(outputs,signal_csv=parse_signal_output(raw_outputs.get('signal_csv'),signals,windows,sources=sources),
-                    can_frames=parse_frame_output(raw_outputs.get('can_frames'),sources,windows))
+                    can_frames=parse_frame_output(raw_outputs.get('can_frames'),sources,windows,signals=signals,rules=rules),
+                    event_report=choice_at(raw_outputs.get('event_report', False), (False, True), '$.outputs.event_report'))
+                # 事件报告里的编号取自可读事件表的Event no.；供程序读的csv、jsonl表没有这个编号。
+                if outputs.event_report and outputs.tables != 'readable_csv':
+                    raise PlanValidationError('$.outputs.event_report', 'the event report is written together with the readable result tables only',
+                        hint='leave outputs.tables out (readable_csv), or turn event_report off')
         # 设备标签是可选的客户文本；在静态检查时拒绝空白和非文本，避免运行到导出才失败。
         metadata = None
         with collection.stage('$.metadata', check=False) as ready:
@@ -351,10 +384,12 @@ class AnalysisPlan:
                 metadata = metadata_at(root.get('metadata', {}), '$.metadata')
                 if 'device_label' in metadata:
                     text_at(metadata['device_label'], '$.metadata.device_label')
-        # 统计起点改变事件计算的结果，引用关系要等全部节点解析完才能确定。
+        # 统计起点改变事件计算的结果和改写改到的帧，引用关系要等全部节点解析完才能确定。
+        # outputs那一段解析失败（outputs为None）时没有可用的改写，按没有改写引用处理，不另报错。
         with collection.stage('$.rules', requires=True, check=False) as ready:
             if ready:
-                require_selection_origin(rules, calculations, root.get('rules', ()))
+                edits = outputs.can_frames.edits if outputs is not None and outputs.can_frames is not None else ()
+                require_selection_origin(rules, calculations, root.get('rules', ()), edits)
         # 在构造完整计划前拒绝任何结构/依赖错误，不输出部分可执行对象。
         collection.finish()
         from dataclasses import replace

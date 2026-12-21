@@ -52,7 +52,7 @@ Paths below are relative to `sources[]`. Thus `sources[].paths` means the `paths
 | `path` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, or wildcard with the same selection rules as `paths`. Prefer consistent `paths`; not used for memory. |
 | `paths` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, wildcard, or explicit list that expands to 1–4096 files. Files discovered within each directory or wildcard entry use natural order; explicit list entries preserve order without a later global reorder. Default ASC/BLF, explicit `can_asc`, and `raw_can_csv` also accept `{path: FILE, offset: 2s}` entries; default ASC/BLF and `can_asc` entries can also carry `start` (see [Per-file start time](#file-start)). `signal_csv` and explicit `can_blf` accept neither per-file offsets nor `start`. How several files are joined in time is set by `file_merge` above; by default they are sorted by recorded time (`merge_by_time`). |
 
-`load_analysis_plan` resolves paths from the declaring configuration file. `AnalysisPlan.from_dict` uses `base_dir`, or the current directory when omitted.
+`load_analysis_plan` resolves paths from the declaring configuration file. `AnalysisPlan.from_dict` uses `base_dir`, or the current directory when omitted. Windows paths can be written as they are, but in YAML do not put a path with single `\` characters in double quotes; see [Writing paths](configuration-language.md#windows-paths).
 
 <a id="目录与连续文件"></a>
 ## Directories and continuous files
@@ -154,9 +154,9 @@ Fields are in `sources[]` and apply to BLF, ASC, and raw-message CSV. `signal_cs
 
 | Field | Type and requirement | Default | Meaning |
 |---|---|---|---|
-| `dbc_by_channel` | Object, required when decoding signals | None | Maps decimal channel strings without leading zeros to DBC paths. Identify the input channel from the log display or acquisition-device configuration; configuration channel numbers start at 1. For the first channel, write `{"1":"network.dbc"}`; the program handles internal numbering. Each source currently uses one channel and its DBC. It may be omitted when you only export original frames and decode no signals (for example only `outputs.can_frames`); then no signal, message calculation or frame resampling may use this source, otherwise an error is reported at `$.sources[i].dbc_by_channel`. For converting log files only, use [converting log files](frame-convert.md). |
+| `dbc_by_channel` | Object, required when decoding DBC signals | None | Maps decimal channel strings without leading zeros to DBC paths. Identify the input channel from the log display or acquisition-device configuration; configuration channel numbers start at 1. For the first channel, write `{"1":"network.dbc"}`; the program handles internal numbering. Each source currently uses one channel and its DBC. It may be omitted when you only export original frames and decode no signals (for example only `outputs.can_frames`); then no signal, message calculation or frame resampling may use this source, otherwise an error is reported at `$.sources[i].dbc_by_channel`. For converting log files only, use [converting log files](frame-convert.md). It can also be left out when every signal uses the [bit-field notation](signals.md#signal-bits) (`field.bits`); the channel is then written on the signals. |
 | `reader` | Object; required for raw CSV, otherwise optional | Format defaults | Reader options. Common `decode_policy` defaults to `strict`. See [text input](text-inputs.md) for layouts; not every format accepts every reader field. |
-| `reader.input_check` | Optional string | `"auto"` | `auto` checks timestamps according to dependencies; `full` requires whole-source time order. Applies to all four CAN source types. Ordinary ASC checks needed channels/IDs while collecting earliest/latest source time during the same read. |
+| `reader.input_check` | Optional string | `"auto"` | `auto` checks only the messages this task uses; `full` checks the whole source: the time order of every message and, for ASC and raw CAN CSV, the form of every line. Applies to all four CAN source types. Under `auto`, ASC and raw CAN CSV lines of messages that are not used are not checked line by line, while earliest/latest source time is still collected during the same read. |
 
 <a id="blf读取入口的额外选项"></a>
 ### Additional options for the BLF reader entry point
@@ -231,13 +231,14 @@ Normalized `source_type` determines the path. `can_asc`, `raw_can_csv`, and reta
 <a id="signalsfield选择can报文中的信号"></a>
 ### signals[].field: select a CAN signal
 
-BLF, ASC, and raw CAN CSV share the same binding structure. `frame_id` and `signal` are required; a unique DBC channel allows omitted `channel`. `message` is not accepted. Channel, ID, and signal name locate the value.
+BLF, ASC, and raw CAN CSV share the same binding structure. `frame_id` is required, together with either `signal` or `bits`; a unique DBC channel allows omitted `channel`. `message` is not accepted. Channel, ID, and signal name locate the value. When there is no DBC, or the frame is not in the DBC, use `bits` to take bytes and bits straight from the frame; see [Without a DBC](signals.md#signal-bits) for the notation and all keys.
 
 | Field | Type and requirement | Meaning |
 |---|---|---|
-| `channel` | Positive integer; optional for a unique DBC channel | Public 1-based channel matching `dbc_by_channel`. ASC channel 1 remains configuration 1; internal conversion is automatic. |
+| `channel` | Positive integer; optional for a unique DBC channel, required when the source has no DBC | Public 1-based channel matching `dbc_by_channel`. ASC channel 1 remains configuration 1; internal conversion is automatic. |
 | `frame_id` | Required integer or string | DBC message ID: `0x100`, `0b100000000`, and decimal `256` all mean 256. Unprefixed `010` is decimal 10. Range 0–536870911; explicit standard frames allow at most 2047. |
-| `signal` | Required nonempty string | Exact, case-sensitive DBC signal name such as `PackVoltage`, not the analysis alias `voltage`. |
+| `signal` | Nonempty string; either this or `bits` | Exact, case-sensitive DBC signal name such as `PackVoltage`, not the analysis alias `voltage`. |
+| `bits` | Object; either this or `signal` | Takes bytes and bits straight from the frame without a DBC. Write the position with `byte` (and `byte_count`) or with `start_bit` and `bit_count`; the other keys are `byte_order`, `signed`, `factor`, `offset` and `only_if`, explained in [bit-field signals](signals.md#signal-bits). Example for bytes 4 and 5 with the high byte first: `{byte: 4, byte_count: 2, byte_order: big_endian}`. |
 | `is_extended` | Optional Boolean; automatic when omitted | False selects standard frames; true selects extended frames. Use DBC and actual frame flags. Small IDs can be extended; do not infer type from ID magnitude. Null is invalid. |
 | `is_fd` | Optional Boolean; automatic when omitted | False selects classic CAN, true CAN FD. Use actual frame type, not payload length. Null is invalid. |
 
@@ -250,15 +251,20 @@ Suppose standard and extended message `0x100` both contain `PackVoltage`. A log 
 The supported case where the DBC says FD but the actual log is classic CAN remains compatible and records a notice. Explicit type selection does not modify input frames. Each source uses one channel and DBC, continuous files retain order, and DBC factor/offset must not be applied again.
 
 <a id="解码范围与时间检查范围"></a>
+<a id="check-scope"></a>
 ### Decoding scope versus timestamp-check scope
 
 `sources[].reader.decode_scope` applies only to the pure-BLF entry point: default `requested` decodes required messages; `all` broadens attempted decoding. The table above describes skips and failures; it does not establish that every frame passed DBC checks.
 
-`sources[].reader.input_check` applies to all CAN sources: default `auto` follows task requirements; `full` checks whole-source ordering. It does not enable all signal decoding or diagnostic output.
+`sources[].reader.input_check` applies to all CAN sources and sets the check scope: default `auto` checks only the messages this task uses; `full` checks the whole source (the time order of every message and, for ASC and raw CAN CSV, the form of every line). It does not enable all signal decoding or diagnostic output.
 
 A whole-file fixed-period message-energy sum may not need message times. Activities and time-range selections do. Inspect `input_requirements` in `explain` for required signals and time checks. Unchecked records cannot be called verified.
 
-For ordinary ASC and mixed ASC/BLF, auto requires only selected channels/IDs to advance in original order. Microsecond regressions in unrelated Tx frames do not block analysis. Earliest/latest source times are collected during the same read separately from ordering checks; original timestamps are unchanged. Full checks/raw export reject whole-source regressions. Target regressions, including across continuous files, always fail; no automatic sorting, clamping, or cleaning occurs. ASC relative increments still accumulate across all relevant time rows: skipping unrelated decoding does not discard increments. Raw CSV retains its own column parsing/time rules; ASC behavior does not imply arbitrary malformed CSV rows are ignored.
+For ordinary ASC, mixed ASC/BLF and raw CAN CSV, `auto` checks only the lines of the selected channels and message IDs: their form and data length must be correct and their times must advance in original order. Lines of messages that are not used are not checked line by line. Microsecond regressions in unrelated Tx frames do not block analysis, and a wrong time, data byte or length in such a line is not reported. Earliest/latest source times are still collected during the same read, separately from ordering checks; original timestamps are unchanged.
+
+Under `auto` these lines are still checked one by one: ASC lines that are not ordinary data frames (header, comments, trigger blocks, status lines, error frames, CAN FD frames, and lines that cannot be recognized as ordinary data frames); raw CAN CSV rows whose message ID cannot be read; and, when `dataset.domain` is not written and the time range comes from the whole file, the first and last row of every block of raw CAN CSV text that is read (1 MiB), so the first and last row of each file are always among them. Explicit `full` checks every line. Full checks and raw export reject whole-source regressions. Target regressions, including across continuous files, always fail; no automatic sorting, clamping, or cleaning occurs.
+
+ASC relative increments still accumulate across all relevant time rows, so such files are read line by line as before: skipping unrelated decoding does not discard increments. When a raw CAN CSV source declares a midnight threshold (`rollover_min_drop`), the time of every row is still read as before.
 
 Rules, windows, calculations, and exports can omit `dataset.domain` and use actual observation. Multiple sources use the union of observed ranges. Empty observation produces no events and null session statistics. A whole-file message sum that needs no time can avoid constructing a time domain, but time filters, events, and other temporal features still require time checks. Omitting domain does not disable them. See [analysis range](dataset.md) and [message calculations](message-calculations.md).
 

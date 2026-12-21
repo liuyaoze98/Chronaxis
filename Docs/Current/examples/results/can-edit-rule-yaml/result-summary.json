@@ -1,0 +1,68 @@
+{
+  "status": "completed",
+  "table_format": "readable_csv",
+  "row_counts": {
+    "events": 1
+  },
+  "device_label": "school",
+  "analysis_outcome": {
+    "rules": [
+      {
+        "rule_id": "working",
+        "status": "events_found",
+        "event_count": 1,
+        "has_unknown": false,
+        "unobserved_signals": []
+      }
+    ],
+    "calculations": {
+      "complete": 0,
+      "partial": 0,
+      "indeterminate": 0,
+      "no_observation": 0
+    }
+  },
+  "presentation": {
+    "version": 1,
+    "time_unit": "s",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
+    "common_identity": {
+      "dataset_id": "edit_while_working",
+      "entity_id": "edit_while_working",
+      "session_id": "edit_while_working"
+    }
+  },
+  "result_messages": [
+    "working: events found (1)"
+  ],
+  "files": [
+    {
+      "path": "event_results.csv",
+      "bytes": 121,
+      "sha256": "452d88bb4779105ff806a655432551d1baf68852215da728917c2ff73857b7e6",
+      "rows": 1
+    },
+    {
+      "path": "exports/export-00000000/manifest.json",
+      "bytes": 694,
+      "sha256": "3b8bff8c5ce1867629d73d1eeefbc7e237c84f799ab284d962f1b3e5864c7a55",
+      "frames": 22,
+      "generated": 0,
+      "passthrough": 22,
+      "skipped_grid_points": 0,
+      "format": "asc",
+      "status": "completed"
+    },
+    {
+      "path": "exports/export-00000000/vehicle_edited.asc",
+      "bytes": 1596,
+      "sha256": "61f8b7c5219c7c80579db2738e447c17b402dfa60606f565226074c69a520de4"
+    },
+    {
+      "path": "exports.jsonl",
+      "bytes": 269,
+      "sha256": "d0709cd842136ef30ae4700b989fb482e9ecbab920e86dfd358f638db99e9ae0"
+    }
+  ]
+}

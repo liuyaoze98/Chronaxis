@@ -72,7 +72,7 @@ TypeError/ValueError为错类型/回退/中途terminal/边界不符。
 
 - `TypeError`：`A detection batch must be a tuple of ConditionTick` - `ValueError`：`Nothing can be pushed after the real terminal` - `ValueError`：`The first group must be the domain start` - `ValueError`：`A condition group repeats, goes back or is outside the domain` - `ValueError`：`terminal does not match the real domain end`
 
-源码：[`src/chronaxis/core/temporal_reference.py:20`](../../../src/chronaxis/core/temporal_reference.py#L20)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:20`](../../../src/chronaxis/core/temporal_reference.py#L20)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-require_detector"></a>
 ## `require_detector`
@@ -104,7 +104,7 @@ TypeError/ValueError/OverflowError为配置或来源冲突。
 
 - `TypeError`：`Detection needs a TemporalRule and tuple refs` - `ValueError`：`The detection source session does not match`
 
-源码：[`src/chronaxis/core/temporal_reference.py:53`](../../../src/chronaxis/core/temporal_reference.py#L53)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:53`](../../../src/chronaxis/core/temporal_reference.py#L53)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceTemporalDetector"></a>
 ## `ReferenceTemporalDetector`
@@ -123,7 +123,7 @@ ReferenceTemporalDetector(rule, start_ns, end_ns, source_refs=(), *, record_cloc
 ```
 
 
-源码：[`src/chronaxis/core/temporal_reference.py:74`](../../../src/chronaxis/core/temporal_reference.py#L74)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:74`](../../../src/chronaxis/core/temporal_reference.py#L74)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceTemporalDetector-__init__"></a>
 ### `ReferenceTemporalDetector.__init__`
@@ -156,7 +156,7 @@ TypeError、ValueError或OverflowError: 规则、时间范围或来源归属不�
 
 初始化本实例状态，没有全局缓存或文件操作。
 
-源码：[`src/chronaxis/core/temporal_reference.py:85`](../../../src/chronaxis/core/temporal_reference.py#L85)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:85`](../../../src/chronaxis/core/temporal_reference.py#L85)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceTemporalDetector-next_deadline_ns"></a>
 ### `ReferenceTemporalDetector.next_deadline_ns`
@@ -184,7 +184,7 @@ int ns或None；超domain门槛永不误cast/wrap。
 
 无主动异常；状态局部。
 
-源码：[`src/chronaxis/core/temporal_reference.py:120`](../../../src/chronaxis/core/temporal_reference.py#L120)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:120`](../../../src/chronaxis/core/temporal_reference.py#L120)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceTemporalDetector-_consume"></a>
 ### `ReferenceTemporalDetector._consume`
@@ -214,7 +214,7 @@ TypeError、ValueError或OverflowError: 构造事件时模型检查失败，错�
 
 阈值恰好等于当前结束时间仍可确认；真实FALSE优先闭合，真实无效更新优先中断。单纯观测结束截断活动；会话终点不创建新持续候选。
 
-源码：[`src/chronaxis/core/temporal_reference.py:136`](../../../src/chronaxis/core/temporal_reference.py#L136)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:136`](../../../src/chronaxis/core/temporal_reference.py#L136)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceTemporalDetector-push"></a>
 ### `ReferenceTemporalDetector.push`
@@ -244,7 +244,7 @@ ValueError为finish后/回退/边界错，带有明确类型的协议异常传�
 
 - `ValueError`：`The detector has finished`
 
-源码：[`src/chronaxis/core/temporal_reference.py:231`](../../../src/chronaxis/core/temporal_reference.py#L231)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:231`](../../../src/chronaxis/core/temporal_reference.py#L231)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceTemporalDetector-drain_events"></a>
 ### `ReferenceTemporalDetector.drain_events`
@@ -274,7 +274,7 @@ MemoryError为tuple构造失败，此时原输出保持未排空。
 
 成功后只清空events，候选/确认/前态/初始化/抑制及生命周期均保持。
 
-源码：[`src/chronaxis/core/temporal_reference.py:256`](../../../src/chronaxis/core/temporal_reference.py#L256)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:256`](../../../src/chronaxis/core/temporal_reference.py#L256)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceTemporalDetector-finish"></a>
 ### `ReferenceTemporalDetector.finish`
@@ -304,7 +304,7 @@ ValueError为缺terminal或重复finish。
 
 - `ValueError`：`finish needs the real terminal to be used and cannot be repeated`
 
-源码：[`src/chronaxis/core/temporal_reference.py:269`](../../../src/chronaxis/core/temporal_reference.py#L269)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:269`](../../../src/chronaxis/core/temporal_reference.py#L269)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-detect_reference"></a>
 ## `detect_reference`
@@ -335,4 +335,4 @@ TypeError/ValueError为模型/批大小，检测协议错误传播。
 
 - `TypeError`：`detect needs a ConditionTimeline and a positive int batch_rows`
 
-源码：[`src/chronaxis/core/temporal_reference.py:286`](../../../src/chronaxis/core/temporal_reference.py#L286)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/temporal_reference.py:286`](../../../src/chronaxis/core/temporal_reference.py#L286)（行号对应 Chronaxis 0.6.0 源码）。

@@ -9,10 +9,12 @@ from pathlib import Path
 from .checks import PlanValidationError, array_at, object_at, text_at
 
 
-def source_defaults(raw, index, *, inferred_type=None):
+def source_defaults(raw, index, *, inferred_type=None, bit_fields: bool = False):
     """补来源名、ASC/BLF格式及时间默认值，不修改调用方字典。
 
-    参数: raw为单来源字典，index为零基来源序号；inferred_type为已编译来源类型。
+    参数: raw为单来源字典，index为零基来源序号；inferred_type为已编译来源类型；
+        bit_fields (bool): 这个来源有没有位段信号（field.bits，BIT-SIGNAL-01）；有时纯BLF来源也取通用的ASC/BLF入口，
+            因为BLF专用入口不取位段。
     返回: 新字典；已有计划的调用方可避免重复展开目录。
     异常: PlanValidationError表示未知格式、显式空时间或非法名称。
     """
@@ -32,7 +34,7 @@ def source_defaults(raw, index, *, inferred_type=None):
                 'cannot tell whether this is ASC or BLF; for CSV or in-memory input set source_type')
         result['source_type'] = ('can_asc' if suffixes == {'.asc'} else
             'can_blf' if suffixes == {'.blf'} and 'offsets' not in result and 'starts' not in result
-            and result.get('file_merge') != 'move_to_follow' else 'asc_or_blf')
+            and result.get('file_merge') != 'move_to_follow' and not bit_fields else 'asc_or_blf')
     # 不用“or {}”吞掉显式null；用户输入的错误必须仍然报出。
     clock = dict(object_at(result.get('time', {}), path + '.time', (),
                           ('time_type', 'unit', 'origin', 'offset', 'timezone', 'timezone_offset_minutes')))

@@ -1,0 +1,84 @@
+{
+  "status": "completed",
+  "table_format": "readable_csv",
+  "row_counts": {
+    "events": 6
+  },
+  "device_label": "school",
+  "analysis_outcome": {
+    "rules": [
+      {
+        "rule_id": "counting",
+        "status": "events_found",
+        "event_count": 1,
+        "has_unknown": false,
+        "unobserved_signals": []
+      },
+      {
+        "rule_id": "from_13",
+        "status": "events_found",
+        "event_count": 1,
+        "has_unknown": false,
+        "unobserved_signals": []
+      },
+      {
+        "rule_id": "before_21",
+        "status": "events_found",
+        "event_count": 1,
+        "has_unknown": false,
+        "unobserved_signals": []
+      },
+      {
+        "rule_id": "elapsed_15_to_vol3",
+        "status": "events_found",
+        "event_count": 1,
+        "has_unknown": false,
+        "unobserved_signals": []
+      },
+      {
+        "rule_id": "outside_10_to_30",
+        "status": "events_found",
+        "event_count": 2,
+        "has_unknown": false,
+        "unobserved_signals": []
+      }
+    ],
+    "calculations": {
+      "complete": 0,
+      "partial": 0,
+      "indeterminate": 0,
+      "no_observation": 0
+    }
+  },
+  "presentation": {
+    "version": 1,
+    "time_unit": "s",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
+    "common_identity": {
+      "dataset_id": "time_conditions",
+      "entity_id": "time_conditions",
+      "session_id": "time_conditions"
+    }
+  },
+  "result_messages": [
+    "counting: events found (1)",
+    "from_13: events found (1)",
+    "before_21: events found (1)",
+    "elapsed_15_to_vol3: events found (1)",
+    "outside_10_to_30: events found (2)"
+  ],
+  "files": [
+    {
+      "path": "event_report.txt",
+      "bytes": 4248,
+      "sha256": "e74aaa44437023aefc55e93d5ede9ea543b2db4d4fea71e0c04b01d702e0cdca"
+    },
+    {
+      "path": "event_results.csv",
+      "bytes": 478,
+      "sha256": "2fbcba3b595026aa3d85f25e3613ba0ad6b5dc1862543f26ed39a53502010a0d",
+      "rows": 6
+    }
+  ]
+}

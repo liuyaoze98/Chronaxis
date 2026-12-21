@@ -52,7 +52,7 @@ class RecordPointBuffer
 |---|---|---|---|---|
 |`accepts_columns`|类属性|类成员，不作为构造参数填写|False|子类支持按列入口时用同名属性覆盖；默认不支持，调用方须走consume。|
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:18`](../../../src/chronaxis/execution/record_point_buffer.py#L18)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:18`](../../../src/chronaxis/execution/record_point_buffer.py#L18)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordPointBuffer-_require_open"></a>
 ### `RecordPointBuffer._require_open`
@@ -78,7 +78,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:24`](../../../src/chronaxis/execution/record_point_buffer.py#L24)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:24`](../../../src/chronaxis/execution/record_point_buffer.py#L24)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordPointBuffer-consume"></a>
 ### `RecordPointBuffer.consume`
@@ -110,7 +110,7 @@ None。
 
 上游处理同一时刻、条件及TTL；无效值必须传入，不能跳过后连接有效值。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:29`](../../../src/chronaxis/execution/record_point_buffer.py#L29)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:29`](../../../src/chronaxis/execution/record_point_buffer.py#L29)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordPointBuffer-_append_validated"></a>
 ### `RecordPointBuffer._append_validated`
@@ -137,7 +137,7 @@ None。
 
 时间非递增、预算/取消；任何错误后与consume相同地标记失败。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:87`](../../../src/chronaxis/execution/record_point_buffer.py#L87)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:87`](../../../src/chronaxis/execution/record_point_buffer.py#L87)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordPointBuffer-_row_columns"></a>
 ### `RecordPointBuffer._row_columns`
@@ -165,7 +165,7 @@ RecordPointBuffer._row_columns(scalar, deadline)
 
 无。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:112`](../../../src/chronaxis/execution/record_point_buffer.py#L112)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:112`](../../../src/chronaxis/execution/record_point_buffer.py#L112)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordPointBuffer-consume_columns"></a>
 ### `RecordPointBuffer.consume_columns`
@@ -173,7 +173,7 @@ RecordPointBuffer._row_columns(scalar, deadline)
 按列接收一批驱动点；累计结果与把同样的点依次交给consume相同（PERF-COL-01阶段B）。
 
 ```python
-RecordPointBuffer.consume_columns(times, value, last, *, condition=None)
+RecordPointBuffer.consume_columns(times, value, last, *, condition=None, updates: 'np.ndarray | None'=None)
 ```
 
 #### 参数
@@ -184,6 +184,7 @@ RecordPointBuffer.consume_columns(times, value, last, *, condition=None)
 |`value`|tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]|是|无|位置或关键字。数值的五个等长数组(valid, quality, values, has_deadline, deadlines)；截止已并入本批内其后的失效通知。|
 |`last`|tuple|是|无|位置或关键字。本批最后一个点的行(time, ScalarValue, 截止, 条件ScalarValue或None, 条件截止)；它留在缓冲区作下一批的左端点，其截止不含之后的失效通知。|
 |`condition`|tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray] &#124; None|否|None|仅关键字。条件的同形五个数组，values为bool数组；没有条件时为None。|
+|`updates`|np.ndarray &#124; None|否|None|仅关键字。须与构造时是否带条件一致。     updates为None，或与times等长的bool数组：各驱动点是否有依赖的真实更新（样本类统计用，     与consume的actual_value_updates同义）|
 
 #### 返回说明
 
@@ -193,7 +194,7 @@ None。
 
 ResultClosedError为已关闭或已结束；ValueError为本owner不支持按列入口、条件与构造不一致、时间不递增或跨度过大；预算与累计的原错误；任何错误后与consume相同地标记失败。做法：把缓冲区里留下的左端点接在本批之前，交给owner的_accept_columns对相邻两点之间的每个区间按参考核的同一套规则累计；然后只把本批最后一个点留在缓冲区。各项时长是整数相加、数值项按原顺序进入同一个累计状态，所以与逐点分批结算的结果相同。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:121`](../../../src/chronaxis/execution/record_point_buffer.py#L121)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:121`](../../../src/chronaxis/execution/record_point_buffer.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordPointBuffer-expire_at"></a>
 ### `RecordPointBuffer.expire_at`
@@ -219,4 +220,4 @@ None。
 
 非法/回退时间或对象关闭失败；调用方必须在下一驱动点进入前通知。
 
-源码：[`src/chronaxis/execution/record_point_buffer.py:192`](../../../src/chronaxis/execution/record_point_buffer.py#L192)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_point_buffer.py:208`](../../../src/chronaxis/execution/record_point_buffer.py#L208)（行号对应 Chronaxis 0.6.0 源码）。

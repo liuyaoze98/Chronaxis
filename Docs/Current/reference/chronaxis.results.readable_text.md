@@ -54,7 +54,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/readable_text.py:26`](../../../src/chronaxis/results/readable_text.py#L26)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:26`](../../../src/chronaxis/results/readable_text.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-pad"></a>
 ## `pad`
@@ -82,7 +82,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/readable_text.py:34`](../../../src/chronaxis/results/readable_text.py#L34)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:34`](../../../src/chronaxis/results/readable_text.py#L34)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-count_text"></a>
 ## `count_text`
@@ -109,7 +109,7 @@ count_text(value: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/readable_text.py:40`](../../../src/chronaxis/results/readable_text.py#L40)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:40`](../../../src/chronaxis/results/readable_text.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-time_text"></a>
 ## `time_text`
@@ -137,7 +137,7 @@ time_text(value_ns: 'int | None', dated: bool) -> 'str | None'
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/results/readable_text.py:45`](../../../src/chronaxis/results/readable_text.py#L45)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:45`](../../../src/chronaxis/results/readable_text.py#L45)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-label_lines"></a>
 ## `label_lines`
@@ -166,4 +166,4 @@ label_lines(rows: list, indent: int=0, width: 'int | None'=None) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/readable_text.py:67`](../../../src/chronaxis/results/readable_text.py#L67)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:67`](../../../src/chronaxis/results/readable_text.py#L67)（行号对应 Chronaxis 0.6.0 源码）。

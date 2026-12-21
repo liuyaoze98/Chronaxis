@@ -19,8 +19,9 @@ from .checks import (PlanValidationError,absolute_path,array_at,canonical,choice
     duration_at,fixed_zone_minutes,metadata_at,model_at,object_at,text_at,timezone_at)
 
 
-def parse_text_source(raw,base,path):
-    """建立一个明确的新文本CAN来源。参数: raw原对象、base配置目录、path错误位置。
+def parse_text_source(raw,base,path,*,bit_channel: 'int | None' = None):
+    """建立一个明确的新文本CAN来源。参数: raw原对象、base配置目录、path错误位置；
+        bit_channel (int | None): 来源没有dbc_by_channel时，由它的位段信号（BIT-SIGNAL-01）给出的0基解码通道；没有时为None。
     返回: SourcePlan。异常: PlanValidationError定位配置问题；不发生原始输入I/O。
     """
     from .models import SourcePlan
@@ -69,6 +70,9 @@ def parse_text_source(raw,base,path):
         from .channels import channel_index
         channel_number=channel_index(channel,path+'.dbc_by_channel',key=True)
         dbc_path=absolute_path(dbc[channel],base,path+'.dbc_by_channel.'+channel)
+    elif bit_channel is not None:
+        # 没有DBC但有位段信号：解码通道取位段信号写的通道（BIT-SIGNAL-01）。
+        channel_number=bit_channel
     parser=raw.get('parser',{})
     if source_type in ('can_asc','asc_or_blf'):
         parser=object_at(parser,path+'.parser',(),('version','encoding','trigger_block_time'))

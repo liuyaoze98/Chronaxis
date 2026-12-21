@@ -164,6 +164,10 @@ def _evaluate(node, context, cache):
         value = context[node.name]
         # 上游全部质量同时作为诊断保留。
         result = Evaluation(value, value.quality)
+    elif node.operator == 'time_compare':
+        # 规则条件里的时间比较（TIME-COND-01）：调用方按查询时刻算好真假，以比较本身为键放进context；始终已知，没有异常原因。
+        value = context[node.value]
+        result = Evaluation(value, Q.NONE)
     elif node.operator == 'where':
         # 先求条件；UNKNOWN没有活动数值分支，它的原因就是当前输出无效的原因。
         condition = _evaluate(node.args[0], context, cache)

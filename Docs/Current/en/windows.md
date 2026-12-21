@@ -73,6 +73,7 @@ Paths are relative to `windows[]`, such as `windows[].name`; do not place these 
 | Rule | anchor |
 |---|---|
 | condition_duration, debounce, hysteresis, start_end | `activity` |
+| transition | `point` when neither hold duration is written; `activity` when either is, around the span the holds require. |
 | rising_edge, falling_edge, window_delta | `point` |
 | start_only | `point`; post must equal the rule's `window_duration` |
 

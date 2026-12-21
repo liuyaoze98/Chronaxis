@@ -11,6 +11,12 @@ CSV记录可以跨物理行，但整条记录字节数有界；任何错误停�
 （BoundCANCSVLayout.map_row、CSVClock.parse、_csv_frame），由它交出记录或报出原来的错误；不适合整批解析的来源、
 出现双引号的文件从那一块起整段逐行解析。两种读法交出的记录、行号、计数与报错相同。BATCH_PARSE_ENABLED为False时
 一律逐行解析，供同一输入对照两种读法。
+
+只解析用得到的行（PERF-ROUND3-01/G4）：调用方只用得到几种报文时，整批解析先只读每一行的报文ID——ID读得出、又不是要用的报文，
+这一行就此跳过，不再解析也不再核对它的时间、数据和其余单元格，其中的写法错误与时间回退不再报出；ID读不出的行、目标报文的行照常
+完整核对。按ID跳行（selected_ids）一直这样做；只交出指定ID（emit_frame_ids）时由调用方用skip_unused_rows决定，那时每一块的
+第一行与最后一行也完整解析，来源的首末时间由它们给出。这时两种读法只在写法规范的文件上交出相同的记录：逐行解析仍核对全部行。
+同一种读法下，限定了ID的读取器还能把一段要交出的行整段给调用方（peek_run、commit_run、leave_run），供它不建记录直接解码。
 """
 
 import codecs
@@ -314,15 +320,19 @@ class CANCSVRead:
     读法有两种，交出的记录相同：常见写法的来源按块整批解析（raw_csv_batch），个别读不通的行、不适合整批解析的来源
     与出现双引号之后的部分用标准库逐行解析。
     emit_frame_ids给出时只交出这些ID（channel给出时还要在这个0基通道上）的记录；其余行照常核对写法与时间先后，
-    计入count与first_ns、last_ns，但不建记录。first_ns、last_ns为已读各行的最早、最晚时间（按ID跳过的行不计），
-    first_line为其中第一行的物理行号。
+    计入count与first_ns、last_ns，但不建记录——除非skip_unused_rows为True，那时其余行只读ID（见文件说明），都计入count，
+    first_ns、last_ns取自实际解析了的行（目标行、每块首末行）。first_ns、last_ns为已读各行的最早、最晚时间
+    （按ID跳过的行不计），first_line为其中第一行的物理行号。
     """
 
     def __init__(self, spec, budget, *, check_cancel=None, retain_original=True, retain_source_time=True, flag_resolver=None,
                  selected_ids=None, emit_frame_ids: 'tuple[int, ...] | None' = None, channel: 'int | None' = None,
-                 block_bytes: int = CSV_BLOCK_BYTES):
+                 block_bytes: int = CSV_BLOCK_BYTES, skip_unused_rows: bool = False):
         """预约并只读打开一次。参数: spec为CANCSVSpec、budget共享预算、check_cancel无参取消回调；selected_ids仅在不需全原帧/来源时间的入口限定ID；
-        emit_frame_ids为只交出的报文ID（全部行仍然核对）；channel为配合emit_frame_ids的0基通道（None表示不限通道）；block_bytes为整批解析每块的字节数（测试用小值）。
+        emit_frame_ids为只交出的报文ID（全部行仍然核对）；channel为配合emit_frame_ids的0基通道（None表示不限通道）；block_bytes为整批解析每块的字节数（测试用小值）；
+        skip_unused_rows配合emit_frame_ids（PERF-ROUND3-01/G4）：为True时，整批解析里ID不在emit_frame_ids内的行只读ID，
+        不再解析和核对其余字段、也不参与时间先后的核对；每一块的第一行与最后一行仍完整解析，来源的首末时间由它们给出。
+        逐行解析（来源不适合整批解析时）不受它影响，仍核对全部行。
 
         返回: reader，不预读数据。异常: 类型/预算/I/O原错；清理失败保raw_csv_cleanup_owner。
         """
@@ -358,9 +368,17 @@ class CANCSVRead:
         self._time_position = None
         # 整批解析的状态：做法、当前块的记录流、上一块剩下的半行、块的内存预约；帧格式查询结果按（通道，ID）缓存。
         self._plan,self._batch,self._carry,self._block_cost,self._block_bytes = None,None,b'',0,block_bytes
+        # 整批解析时按“段”前进：_block为当前块，_pieces为它各段的生成器，_run_records为正在逐条交出的那一段的记录流，
+        # _ahead为已经取出、还没处理的下一项（一段，或逐行解析出的一条记录）。_batch不再使用，保留属性供旧代码判断。
+        self._block = self._pieces = self._run_records = self._ahead = None
+        self._run_left = 0  # 正在逐条交出的那一段还剩几条没交。
         self._flag_cache = {}
         self._emit = self._emit_array = self._selected_array = None
         self._emit_channel = channel
+        if type(skip_unused_rows) is not bool:
+            raise TypeError('skip_unused_rows must be a bool')
+        # 识别跨午夜时每一行都要推进时钟，不能只读ID。
+        self._skip_unused = skip_unused_rows and emit_frame_ids is not None and spec.time.rollover_min_drop_ns is None
         self.first_ns = self.last_ns = self.first_line = None
         try:
             # 文本/分列/CSV引号缓存和有界表头一起计费；不加载或预分配整文件。
@@ -515,6 +533,7 @@ class CANCSVRead:
         之前各块都没有双引号，所以没有哪条记录跨到这一块；行号与计数已经推进到这一块之前。"""
         self._file.seek(position)
         self._carry,self._batch,self._plan = b'',None,None
+        self._block = self._pieces = self._run_records = self._ahead = None
         self._reader = csv.reader(_CSVLines(self),delimiter=self.spec.layout.delimiter,strict=True)
         _release_owned_ram(self,self._block_cost,'_block_cost')
 
@@ -633,14 +652,18 @@ class CANCSVRead:
         异常: CANTextError为某一行的数据问题或时间回退——它在轮到这一行时才抛出，之前的记录已经交出，次序与逐行解析相同。
         时间先后：一段连续读通的行里，时间（日内格式为当天时刻）不早于前一行的直接算出分析时间；
         第一条早于前一行的行交逐行解析，由CSVClock按跨午夜规则处理或报错，然后从它的下一行接着整段处理。
-        按ID跳行时，只有选中的行和不能整批跳过的行参与；只交出指定ID时全部行都参与（由_block_records再筛）。
+        按ID跳行时，只有选中的行和不能整批跳过的行参与；只交出指定ID时全部行都参与（由_next_piece再筛），
+        除非调用方允许不看用不到的行（skip_unused_rows）——那时参与的是要交出的ID的行、不能只凭ID跳过的行和每块首末两行。
         """
         count = block.count
         base_line,base_count = self.line_number,self.count
         fast,extended = block.fast,block.extended
         if self._plan.needs_flags:
             fast,extended = self._resolve_flags(block)
-        if self._selected_ids is not None:
+        if block.rows is not None:
+            # 整块扫描时已经只解析了用得到的行：就是这些行参与。
+            rows = block.rows
+        elif self._selected_ids is not None:
             rows = np.flatnonzero(~block.skip_ok | np.isin(block.identifier,self._selected_array))
         else:
             rows = np.arange(count)
@@ -682,22 +705,6 @@ class CANCSVRead:
                 if record is not None:
                     yield record
         self.count,self.line_number = base_count+count,base_line+count
-
-    def _block_records(self, block: CSVBlock):
-        """处理一块并逐条交出要交出的记录。参数: block为scan_csv_block的结果（没有双引号）。
-        返回: 生成器，逐条产出RawCANRecord。异常: 同_block_pieces。只交出指定ID时，整批读通的各段在这里按通道与ID筛选后才建记录。
-        """
-        for piece in self._block_pieces(block):
-            if type(piece) is RawCANRecord:
-                yield piece
-                continue
-            part,times,extended,base_line,base_count = piece
-            if self._emit is not None:
-                keep = np.isin(block.identifier[part],self._emit_array)
-                if self._emit_channel is not None:
-                    keep &= block.channel[part] == self._emit_channel
-                part,times = part[keep],times[keep]
-            yield from self._fast_records(block,part,times,extended,base_line,base_count)
 
     def column_pieces(self, pool: 'ThreadPoolExecutor | None' = None, ahead: int = 1):
         """供直接导出按块取全部行的帧字段，不逐条建记录。
@@ -749,28 +756,136 @@ class CANCSVRead:
             raise CSVBatchUnavailable('The CSV has double quotes, so a cell may span lines')
         return block,list(self._block_pieces(block))
 
-    def _next_batch(self):
-        """整批解析，取下一条要交出的记录。参数: 无。
-        返回: RawCANRecord；返回None时，若self._plan仍在表示文件读完，若已为None表示从当前位置起改回逐行解析。
-        异常: 同_block_records；取消回调的异常原样传出。每取一条记录、每读一块都先检查取消。
+    def _next_piece(self):
+        """整批解析时取下一项：一段整批读通且要交出的行，或逐行解析出的一条记录。
+
+        参数: 无。
+        返回: (块, 块内行号数组, 这些行的分析纳秒, 帧格式数组, 这一块之前的行数, 之前的记录数)，或RawCANRecord；
+            返回None时，若self._plan仍在表示文件读完，若已为None表示从当前位置起改回逐行解析。
+        异常: 同_block_pieces。只交出指定ID时，各段在这里按通道与ID筛选；筛完没有行的段跳过。
         """
+        if self._ahead is not None:
+            piece,self._ahead = self._ahead,None
+            return piece
         while True:
-            if self._check_cancel is not None:
-                self._check_cancel()
-            if self._batch is not None:
-                record = next(self._batch,None)
-                if record is not None:
-                    return record
-                self._batch = None
+            if self._pieces is not None:
+                piece = next(self._pieces,None)
+                if piece is None:
+                    self._pieces = self._block = None
+                    continue
+                if type(piece) is RawCANRecord:
+                    return piece
+                part,times,extended,base_line,base_count = piece
+                block = self._block
+                if self._emit is not None:
+                    keep = np.isin(block.identifier[part],self._emit_array)
+                    if self._emit_channel is not None:
+                        keep &= block.channel[part] == self._emit_channel
+                    part,times = part[keep],times[keep]
+                if not part.size:
+                    continue
+                return block,part,times,extended,base_line,base_count
             raw,position = self._read_block()
             if raw is None:
                 return None
-            block = scan_csv_block(self._plan,raw)
+            # 按ID跳行时，被跳过的行只读ID（PERF-ROUND3-01/G4）；这些行本来就不看其他字段。
+            # 只交出指定ID且调用方允许时同样只读ID，另把每块首末两行完整解析，用来统计来源的首末时间。
+            if self._selected_ids is not None:
+                block = scan_csv_block(self._plan,raw,self._selected_array)
+            elif self._skip_unused:
+                block = scan_csv_block(self._plan,raw,self._emit_array,True)
+            else:
+                block = scan_csv_block(self._plan,raw)
             if block.has_quote:
                 # 双引号里的单元格可以跨行，整批切行不再可靠：从这一块的开头起改回逐行解析。
                 self._switch_plain(position)
                 return None
-            self._batch = self._block_records(block)
+            self._block,self._pieces = block,self._block_pieces(block)
+
+    def _next_batch(self):
+        """整批解析，取下一条要交出的记录。参数: 无。
+        返回: RawCANRecord；返回None时，若self._plan仍在表示文件读完，若已为None表示从当前位置起改回逐行解析。
+        异常: 同_block_pieces；取消回调的异常原样传出。每取一条记录、每读一块都先检查取消。
+        """
+        while True:
+            if self._check_cancel is not None:
+                self._check_cancel()
+            if self._run_records is not None:
+                record = next(self._run_records,None)
+                if record is not None:
+                    self._run_left -= 1
+                    return record
+                self._run_records = None
+            piece = self._next_piece()
+            if piece is None or type(piece) is RawCANRecord:
+                return piece
+            self._run_records,self._run_left = self._fast_records(*piece),int(piece[1].size)
+
+    @property
+    def run_done(self) -> bool:
+        """能整段给出的读法里（见peek_run），是否正停在两段之间（没有哪一段在逐条交出）。参数: 无。返回: bool；
+        不是整批解析、没有限定ID或要保留原文与记录时间时为False。异常: 无。"""
+        return self._runs_offered and (self._run_records is None or self._run_left == 0)
+
+    @property
+    def _runs_offered(self) -> bool:
+        """这个读取器现在是否按段给出要交出的行。参数: 无。返回: bool。异常: 无。"""
+        return (self._initialized and self._plan is not None and (self._emit is not None or self._selected_ids is not None)
+                and not self._closed and not self._retain_original and not self._retain_source_time)
+
+    def peek_run(self):
+        """限定了ID的整批解析里（只交出指定ID，或按ID跳行），看下一段要交出的行（PERF-ROUND3-01/G4），供调用方整段解码；
+        随后用commit_run或leave_run。按ID跳行时这一段里可以有别的通道上同ID的行，由调用方照逐条读取的规则处理。
+
+        参数: 无。
+        返回: (块, 块内行号数组, 这些行的分析纳秒, 帧格式数组, 这一块之前的行数, 之前的记录数)；
+            现在不能整段给出时为None——还没读表头、不是整批解析或没有限定ID、某一段正在逐条交出、
+            下一项是逐行解析出的一条记录、文件读完或已改回逐行解析。调用方照常逐条next。
+        异常: 同_block_pieces（读下一块、轮到的行有问题时）。
+        这一段的时间先后、首末时间已在取出时按逐条交出的同一套规则核对并计入。
+        """
+        if self._run_records is not None and self._run_left == 0:
+            # 上一段的记录已逐条交完（生成器还停在最后一条之后）：收掉它。
+            self._run_records.close()
+            self._run_records = None
+        if not self._runs_offered or self._run_records is not None:
+            return None
+        if self._check_cancel is not None:
+            self._check_cancel()
+        if self._ahead is None:
+            self._ahead = self._next_piece()
+        piece = self._ahead
+        return None if piece is None or type(piece) is RawCANRecord else piece
+
+    def commit_run(self) -> None:
+        """peek_run给出的那一段已由调用方整段处理：行号与计数推进到这一段的最后一行，与逐条交出完这一段时相同。
+
+        参数: 无。返回: None。异常: 无。
+        """
+        _,part,_,_,base_line,base_count = self._ahead
+        self._ahead = None
+        row = int(part[-1])
+        line = base_line+row+1
+        self.line_number,self._record_start,self.count = line,line,base_count+row+1
+
+    def leave_run(self) -> None:
+        """调用方看过peek_run给出的那一段后决定不整段处理：这一段改为逐条交出。参数: 无。返回: None。异常: 无。"""
+        piece,self._ahead = self._ahead,None
+        self._run_records,self._run_left = self._fast_records(*piece),int(piece[1].size)
+
+    def run_frame(self, piece: tuple, index: int) -> LegacyRawFrame:
+        """为一段里的某一行建一条原帧（内容与逐条交出时相同），供调用方确定这种报文怎样解码。
+
+        参数: piece为peek_run的返回值；index为段内下标。
+        返回: LegacyRawFrame。异常: 无。
+        """
+        block,part,times,extended,_,_ = piece
+        row = int(part[index])
+        moment,size,receiving = int(times[index]),int(block.size[row]),int(block.rx[row])
+        return LegacyRawFrame(timestamp=moment/10**9,arbitration_id=int(block.identifier[row]),is_extended_id=bool(extended[row] == 1),
+                              is_remote_frame=False,is_error_frame=False,channel=int(block.channel[row]),dlc=int(block.dlc[row]),
+                              data=block.data[row,:size].tobytes(),is_fd=False,is_rx=None if receiving < 0 else receiving == 1,
+                              bitrate_switch=False,error_state_indicator=False)
 
     def __next__(self):
         """返回下一原始CAN记录。参数: 无。返回: RawCANRecord。异常: EOF/定位坏行/预算/取消原错。
@@ -811,9 +926,11 @@ class CANCSVRead:
             self._file = None
         # 文件已关闭才释放解析状态与本对象实际持有的预算，不能释放其他来源费用。
         self._reader,self._bound,self._clock = None,None,None
-        if self._batch is not None:
-            self._batch.close()
+        for name in ('_run_records','_pieces'):
+            if getattr(self,name) is not None:
+                getattr(self,name).close()
         self._plan,self._batch,self._carry = None,None,b''
+        self._block = self._pieces = self._run_records = self._ahead = None
         self._flag_cache = {}
         if self._block_cost:
             _release_owned_ram(self,self._block_cost,'_block_cost')

@@ -67,7 +67,7 @@ class WindowSpec
 |`merge`|str|否|'none'|多段窗口如何合并，四种值见下表。|
 |`exit_delay_ns`|int &#124; None|否|None|只用于同名合并模式，不能重复附加post。 merge为exit_delay时必须填写非负纳秒数；其他合并模式填写None。|
 
-源码：[`src/chronaxis/core/windows.py:24`](../../../src/chronaxis/core/windows.py#L24)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/windows.py:24`](../../../src/chronaxis/core/windows.py#L24)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-WindowSpec-__post_init__"></a>
 ### `WindowSpec.__post_init__`
@@ -97,7 +97,7 @@ TypeError/ValueError/OverflowError为标识、参数或时间协议错误。
 
 - `ValueError`：`Wrong window anchor, extension or merge policy` - `ValueError`：`A point window needs at least one positive extension` - `ValueError`：`exit_delay needs activity, post=0 and a non-negative delay` - `ValueError`：`exit_delay_ns is only for exit_delay merging`
 
-源码：[`src/chronaxis/core/windows.py:40`](../../../src/chronaxis/core/windows.py#L40)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/windows.py:40`](../../../src/chronaxis/core/windows.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-Segment"></a>
 ## `Segment`
@@ -129,7 +129,7 @@ class Segment
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|全部原事件的结束质量及依赖诊断。|
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|是|无|当前所有依赖原字段引用。|
 
-源码：[`src/chronaxis/core/windows.py:68`](../../../src/chronaxis/core/windows.py#L68)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/windows.py:68`](../../../src/chronaxis/core/windows.py#L68)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-Segment-__post_init__"></a>
 ### `Segment.__post_init__`
@@ -159,7 +159,7 @@ TypeError/ValueError/OverflowError为非法结果模型。
 
 - `TypeError`：`A window needs a WindowSpec and a positive requested Interval` - `ValueError`：`The window actual range must be inside the request` - `ValueError`：`Wrong window status or coverage` - `ValueError`：`Window coverage does not match the time facts` - `ValueError`：`A window needs non-empty unique parent_event_ids` - `ValueError`：`Window event states must be a full tuple of the same length` - `TypeError`：`Window quality and sources must be 带有明确类型的 models`
 
-源码：[`src/chronaxis/core/windows.py:89`](../../../src/chronaxis/core/windows.py#L89)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/windows.py:89`](../../../src/chronaxis/core/windows.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-require_windows"></a>
 ## `require_windows`
@@ -190,7 +190,7 @@ TypeError/ValueError为类型、重复、回退、归属或锚点不匹配。
 
 - `TypeError`：`Running a window needs a tuple of Event, a WindowSpec and an Interval` - `ValueError`：`Window event rule, anchor or uniqueness does not match` - `ValueError`：`A start_only window needs merge=none and post equal to the fixed duration` - `ValueError`：`Window events cannot go back or merge across sessions` - `ValueError`：`Real activities of one rule cannot overlap` - `ValueError`：`Event facts are outside the data range`
 
-源码：[`src/chronaxis/core/windows.py:124`](../../../src/chronaxis/core/windows.py#L124)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/windows.py:124`](../../../src/chronaxis/core/windows.py#L124)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CompactSegment"></a>
 ## `CompactSegment`
@@ -215,7 +215,7 @@ class CompactSegment
 |`quality`|[QualityFlag（源码别名Q）](chronaxis.core.types.md#api-QualityFlag)|是|无|该值或结果的质量位组合；缺失、过期等原因不能通过清零掩盖。|
 |`coverage`|float &#124; None|否|None|仅下游明确设置覆盖门槛时计算，默认不保存。|
 
-源码：[`src/chronaxis/core/windows.py:155`](../../../src/chronaxis/core/windows.py#L155)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/windows.py:155`](../../../src/chronaxis/core/windows.py#L155)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-require_resolved_windows"></a>
 ## `require_resolved_windows`
@@ -246,7 +246,7 @@ None。
 
 不构造另一时间轴。
 
-源码：[`src/chronaxis/core/windows.py:168`](../../../src/chronaxis/core/windows.py#L168)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/windows.py:168`](../../../src/chronaxis/core/windows.py#L168)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-make_segment"></a>
 ## `make_segment`
@@ -281,4 +281,4 @@ Segment，稳定ID包含窗口语义、原事件引用与请求/实际边界。
 
 无；不计算扩展、分组或窗口覆盖，不修改Event。
 
-源码：[`src/chronaxis/core/windows.py:186`](../../../src/chronaxis/core/windows.py#L186)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/windows.py:186`](../../../src/chronaxis/core/windows.py#L186)（行号对应 Chronaxis 0.6.0 源码）。

@@ -103,7 +103,7 @@ execution:                     # Execution settings for this analysis
   process_count: 4             # File-worker limit 4; creation and count depend on inputs and merge mode
 ```
 
-In a general analysis, workers read and decode. For the continuous-session integrals described in [execution semantics](semantics.md), they also evaluate expressions and calculate areas within each file when files are read in order (`strict_validation`, `move_to_follow`, or a left-out `file_merge` that reads in order), or group messages that share a timestamp when files are sorted by time (`merge_by_time`); the main process handles cross-file state and accumulates the results in their original order. Other analyses keep their event and calculation state in the main process. High-performance integrator workers also evaluate same-frame contributions. A single ASC file is read in order in the current process, with ordinary `read_process_limit: 0`. At a limit of 1, sorting pure BLF by time merges in memory in the current process, while sorting by time with ASC still uses one file child. Plan limits are not measured PIDs. Four is not optimal on every machine: more workers use more resources, so adjust it for your inputs.
+In a general analysis, workers read and decode, and the main process performs every calculation and carries events and calculations across files; plans that contain only session integrals are divided the same way (see [execution semantics](semantics.md)). High-performance integrator workers also evaluate same-frame contributions. A single ASC file is read in order in the current process, with ordinary `read_process_limit: 0`. At a limit of 1, sorting pure BLF by time merges in memory in the current process, while sorting by time with ASC still uses one file child. Plan limits are not measured PIDs. Four is not optimal on every machine: more workers use more resources, so adjust it for your inputs.
 
 Independent trials use batch-root `process_count: 4` and `execution.process_count: 1` in each child plan to avoid nested file pools. A CSV, memory, multi-source or `decode_scope: all` plan currently sets the limit to 1 and reads in the current process. Independent trials can run in an outer batch; do not split a continuous session merely to obtain parallelism. Put Python execution under `if __name__ == "__main__":`; the supplied `run_analysis.py` already does this.
 
@@ -150,15 +150,15 @@ Cancellation of `fast.run` raises `InterruptedError`. A managed memory budget is
 
 ## Install Chronaxis and its default dependencies
 
-A normal installation includes the runtime dependencies for BLF, ASC, raw-message CSV, DBC decoding, decoded-signal CSV, and memory tasks. These Windows PowerShell commands create an environment and install 0.5.0, matching this guide, from PyPI:
+A normal installation includes the runtime dependencies for BLF, ASC, raw-message CSV, DBC decoding, decoded-signal CSV, and memory tasks. These Windows PowerShell commands create an environment and install 0.6.0, matching this guide, from PyPI:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.5.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.6.0"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-With the matching wheel, replace `"chronaxis==0.5.0"` with the wheel's actual path. With the matching source tree, run `.\.venv\Scripts\python.exe -m pip install .` from its root containing `pyproject.toml`.
+With the matching wheel, replace `"chronaxis==0.6.0"` with the wheel's actual path. With the matching source tree, run `.\.venv\Scripts\python.exe -m pip install .` from its root containing `pyproject.toml`.
 
 Use the same `.venv\Scripts\python.exe` for subsequent commands; activation is optional. Python 3.12 to 3.15 are allowed (3.14 and 3.15 tested on Windows only). 0.4.0 and earlier accept only 3.12 and 3.13; installing them on 3.14 or 3.15 makes pip report `No matching distribution found`. Default CAN dependencies are `python-can==4.6.1`, `cantools>=39.4.3,<46` and `natsort==8.4.0`, constrained by the installed wheel metadata. NumPy requires `>=1.26.3,<2.6` on Python 3.12, `>=2.1,<2.6` on Python 3.13, `>=2.3.2,<2.6` on Python 3.14 and `>=2.5.2,<2.6` on Python 3.15; jsonschema requires `>=4.25.1,<4.27`. The source `requirements/` directory contains four exact Windows environment snapshots. Allowed ranges do not prove every intermediate or cross-combination was tested. Use the release or wheel requested by the user, and prepare dependency wheels for offline installation. Do not change signals, thresholds or the DBC to fix an installation error.
 

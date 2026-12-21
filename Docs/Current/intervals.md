@@ -76,6 +76,8 @@ calculations:            # 列出希望获得的统计或积分结果，每项�
 
 输入中的结构损坏仍报错。所需报文结构正确，但DBC解码失败或所需值缺失时，默认把该次信号记为无效并继续，替换上一个有效值。无关报文仅执行当前计算确实需要的读取/检查；只有需要全来源观测的条件才处理全部时间。
 
+[`transition`规则](rules.md#rule-transition)的两个保持时长这一版只按实际时间计。默认的时间依据选了`fixed`或`dbc`时，写了保持时长的`transition`规则要在自己身上写`interval: {mode: actual}`，否则检查配置时报错；没有保持时长的`transition`不使用时间依据，与纯上升沿、下降沿一样不接受`interval`。
+
 ## DBC周期的适用来源
 
 BLF、ASC、原始报文CSV可从DBC取得周期；已解码CSV和memory支持actual/fixed，不能选择dbc。周期在初始化时取得，不逐帧重读；缺失、非法或无法唯一定位时明确报错，不自动退回actual。

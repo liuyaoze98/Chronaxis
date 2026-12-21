@@ -67,6 +67,32 @@ By contrast, `[power]` in an actual YAML value is an inline list containing one 
 
 A condition such as `enabled == True` is an expression string. Its `True` belongs to the expression language; it is separate from YAML's `true`. Expressions support the documented [operators and functions](expressions.md), not arbitrary Python code.
 
+<a id="windows-paths"></a>
+## Writing paths
+
+File and folder paths in a configuration (`paths`, `path` and `dbc_by_channel` of a source, `imports`, and `plan` and `template` in a batch configuration) can be written as ordinary Windows paths, but mind the quotation marks:
+
+| Written as | Example | Works? |
+|---|---|---|
+| no quotation marks | `paths: C:\Users\liuya\Desktop\can_1.asc` | yes (recommended) |
+| single quotation marks | `paths: 'C:\Users\liuya\Desktop\can_1.asc'` | yes (recommended; use them when the path contains ` #` or starts with a special character) |
+| forward slashes | `paths: C:/Users/liuya/Desktop/can_1.asc` | yes |
+| double quotation marks, every `\` written as `\\` | `paths: "C:\\Users\\liuya\\Desktop\\can_1.asc"` | yes |
+| double quotation marks with single `\` | `paths: "C:\Users\liuya\Desktop\can_1.asc"` | **no** |
+
+Inside YAML double quotation marks, a `\` starts an escape: `\n` is a line break, `\t` a tab, and `\U` must be followed by 8 hexadecimal digits. So when a Windows path is copied into double quotation marks:
+
+- Most often YAML reports a syntax error, for example `expected escape sequence of 8 hexdecimal numbers` for `"C:\Users\..."` or `found unknown escape character 'C'` for `"C:\Chronaxis-Work\..."`; the hint line says how to fix it.
+- When every `\` happens to start a valid escape, there is no syntax error, but the path is changed without notice: in `"data\new\tdata.asc"`, `\n` and `\t` become a line break and a tab. Checking the configuration then reports `the path contains control characters (line break, tab)` and shows what the path was read as.
+
+Without quotation marks, note that ` #` (a space followed by `#`) starts a comment: `C:\test #1\can_1.asc` is read as `C:\test`. Put such a path in single quotation marks.
+
+In a JSON configuration every string is in double quotation marks, so write each `\` as `\\`, or use `/`: `"paths": "C:\\Users\\liuya\\can_1.asc"` or `"paths": "C:/Users/liuya/can_1.asc"`. `"C:\Users\..."` gives `Invalid \escape`.
+
+Relative paths in a configuration start from **the folder of the configuration file**, no matter where the command runs; relative paths on the command line (for example the configuration file of `chronaxis run`, or `--output`) start from **the current folder**.
+
+On the command line, put a path with spaces in double quotation marks, but **do not end it with `\` inside the quotation marks**: write `--output "C:\my out"`, not `--output "C:\my out\"`. Windows reads the final `\"` as a quotation mark that belongs to the argument, so the path gets a quotation mark and the next arguments are taken into it. When an argument contains a quotation mark, the program stops with `Argument error: --output has a quotation mark` and says how to fix it.
+
 <a id="配置api与schema要分开读"></a>
 <a id="配置-api与schema要分开读"></a>
 ## Configuration, Python API, and JSON Schema

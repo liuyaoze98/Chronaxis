@@ -2,7 +2,7 @@
 
 > 本页使用随册合成数据，结果由实际运行产生；不能作为其他日志的预期值。
 
-本页覆盖76份可运行YAML（含2份批量清单）和2份JSON配置。两份教学基础配置及一份公共定义不独立运行，单列在末尾。
+本页覆盖78份可运行YAML（含2份批量清单）、2份JSON配置与2份报文工具配置。两份教学基础配置及一份公共定义不独立运行，单列在末尾。
 
 命令以`examples`为当前目录，结果目录可复用，每次输出增加时间文件名。普通例默认输出可读CSV（文件名、列名与状态文字为英文），时间列为精确秒、同区间指标合并，各指标分别显示状态（`名称 status`）和说明（`名称 note`）。显式csv/jsonl交换格式及原帧/信号导出仍采用各自约定；空单元格不是零。
 
@@ -20,6 +20,7 @@
 |[batch-minimal.yaml](examples/batch-minimal.yaml)|独立任务|[查看表和解释](#batch-minimal-yaml)|
 |[calculation-minimal.yaml](examples/calculation-minimal.yaml)|功率积分|[查看表和解释](#calculation-minimal-yaml)|
 |[calculation-operations.yaml](examples/calculation-operations.yaml)|统计、积分与筛选|[查看表和解释](#calculation-operations-yaml)|
+|[can-edit-rule.yaml](examples/can-edit-rule.yaml)|满足条件时改写报文并校正|[查看表和解释](#can-edit-rule-yaml)|
 |[can-joint-analysis.yaml](examples/can-joint-analysis.yaml)|CAN与独立电流表联合计算|[查看表和解释](#can-joint-analysis-yaml)|
 |[conditional-energy.yaml](examples/conditional-energy.yaml)|连续满足条件后积分|[查看表和解释](#conditional-energy-yaml)|
 |[continuous-parallel.yaml](examples/continuous-parallel.yaml)|连续分卷多进程读取|[查看表和解释](#continuous-parallel-yaml)|
@@ -84,12 +85,15 @@
 |[signal-number-minimal.yaml](examples/signal-number-minimal.yaml)|DBC电流最大值|[查看表和解释](#signal-number-minimal-yaml)|
 |[signal-state-combined.yaml](examples/signal-state-combined.yaml)|组合状态边沿|[查看表和解释](#signal-state-combined-yaml)|
 |[start-end.yaml](examples/start-end.yaml)|开始、正常结束及超时|[查看表和解释](#start-end-yaml)|
+|[time-conditions.yaml](examples/time-conditions.yaml)|条件里的时间|[查看表和解释](#time-conditions-yaml)|
 |[timing-actual.yaml](examples/timing-actual.yaml)|真实时间下的规则和配对|[查看表和解释](#timing-actual-yaml)|
 |[timing-dbc.yaml](examples/timing-dbc.yaml)|DBC周期下的规则和配对|[查看表和解释](#timing-dbc-yaml)|
 |[timing-fixed.yaml](examples/timing-fixed.yaml)|固定周期下的规则和配对|[查看表和解释](#timing-fixed-yaml)|
 |[window-exit-delay.yaml](examples/window-exit-delay.yaml)|围绕事件选窗口|[查看表和解释](#window-exit-delay-yaml)|
 |[window-merged.yaml](examples/window-merged.yaml)|围绕事件选窗口|[查看表和解释](#window-merged-yaml)|
 |[window-minimal.yaml](examples/window-minimal.yaml)|围绕事件选窗口|[查看表和解释](#window-minimal-yaml)|
+|[data/can/signals/decode.yaml](examples/data/can/signals/decode.yaml)|报文解码导出CSV|[查看结果和解释](#data-can-signals-decode-yaml)|
+|[data/can/signals/edit.yaml](examples/data/can/signals/edit.yaml)|改写电压并校正校验码|[查看结果和解释](#data-can-signals-edit-yaml)|
 
 <a id="activity-yaml"></a>
 ## activity.yaml
@@ -299,6 +303,34 @@ chronaxis run calculation-operations.yaml --output result-calculation-operations
 | 3.0 | complete | — | 0.008333333333333333 | complete | — | 30.0 | complete | — | 10.0 | complete | — | 0.0 | complete | — | 10.0 | complete | — | 3.3333333333333335 | complete | — | 0.0 | complete | — | 6.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
+
+
+<a id="can-edit-rule-yaml"></a>
+## can-edit-rule.yaml
+
+用途：满足条件时改写报文并校正。配置：[下载](examples/can-edit-rule.yaml)；功能说明：[阅读指南](frame-edit.md#edit-when)。
+
+```powershell
+chronaxis run can-edit-rule.yaml --output result-can-edit-rule-yaml
+```
+
+为什么得到这些结果：working（mode >= 1）的活动是[1,4)秒：1、2、3秒的模式是1、2、7，4秒那帧是会话终点，不算在会话里。这三帧的电压写成0（第0、1字节00 00），校验码按第0至6字节相加取低8位再异或0xFF重算为4A、48、42；0秒模式为Idle，那帧不变；通道2的0x1E5没有配DBC，也不变。条件按原文件的值算，电压改成0不影响活动的起止。
+
+[本次状态与表清单](examples/results/can-edit-rule-yaml/result-summary.json)：`completed`。
+
+**event_results：[下载完整 event_results.csv](examples/results/can-edit-rule-yaml/event_results.csv)（1行）**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | working | 1 | 1 | 4 | still active when the data ended | missing |
+
+[导出说明 exports/export-00000000/manifest.json](examples/results/can-edit-rule-yaml/exports/export-00000000/manifest.json)：frames=22，generated=0，passthrough=22，skipped_grid_points=0。
+
+[下载 exports/export-00000000/vehicle_edited.asc](examples/results/can-edit-rule-yaml/exports/export-00000000/vehicle_edited.asc)（1596字节）。
+
+[下载 exports.jsonl](examples/results/can-edit-rule-yaml/exports.jsonl)（269字节）。
+
+本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
 
 <a id="can-joint-analysis-yaml"></a>
@@ -1970,6 +2002,35 @@ chronaxis run start-end.yaml --output result-start-end-yaml
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
 
+<a id="time-conditions-yaml"></a>
+## time-conditions.yaml
+
+用途：条件里的时间。配置：[下载](examples/time-conditions.yaml)；功能说明：[阅读指南](rules.md#rule-time-conditions)。
+
+```powershell
+chronaxis run time-conditions.yaml --output result-time-conditions-yaml
+```
+
+为什么得到这些结果：三卷记录的日期行是15:59:06、16、26，分析时间0秒是15:59:06；计数每2秒一帧，15:59:10起不小于18。from_13的活动从写下的15:59:13（7秒）开始，不等15:59:14那一帧；before_21在15:59:21（15秒）时间条件变假，ended，两帧之间结束；elapsed从首卷日期行15:59:06算起，elapsed >= 15是15:59:21，vol3.asc@4是第三卷日期行后4秒即15:59:30，活动[15,24)；time_of_day写成两段的“或”，得到[0,4)与[24,28)两段，后一段在数据结束时仍在进行。对照规则counting为[4,28)。
+
+[本次状态与表清单](examples/results/time-conditions-yaml/result-summary.json)：`completed`。
+
+[下载 event_report.txt](examples/results/time-conditions-yaml/event_report.txt)（4248字节）。
+
+**event_results：[下载完整 event_results.csv](examples/results/time-conditions-yaml/event_results.csv)（6行）**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | Duration (s) | Start file | Start time in file (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | before_21 | 4 | 4 | 15 | ended | — | 11 | vol1.asc | 4 |
+| 2 | counting | 4 | 4 | 28 | still active when the data ended | missing | 24 | vol1.asc | 4 |
+| 3 | elapsed_15_to_vol3 | 15 | 15 | 24 | ended | — | 9 | vol2.asc | 5 |
+| 4 | from_13 | 7 | 7 | 28 | still active when the data ended | missing | 21 | vol1.asc | 7 |
+| 5 | outside_10_to_30 | 0 | 0 | 4 | ended | — | 4 | vol1.asc | 0 |
+| 6 | outside_10_to_30 | 24 | 24 | 28 | still active when the data ended | missing | 4 | vol3.asc | 4 |
+
+本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
+
+
 <a id="timing-actual-yaml"></a>
 ## timing-actual.yaml
 
@@ -2174,6 +2235,69 @@ chronaxis run window-minimal.yaml --output result-window-minimal-yaml
 本次没有请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
 
+## 报文工具的例子
+
+下面两份是转换配置的写法，不是分析配置：解码导出由`chronaxis can decode`运行，改写由`chronaxis can convert`运行。记录文件（decode_record、conversion_record）里有本机路径与运行时刻，不随手册发布；其中的计数摘到`tool-summary.json`。
+
+<a id="data-can-signals-decode-yaml"></a>
+## data/can/signals/decode.yaml
+
+用途：报文解码导出CSV。配置：[下载](examples/data/can/signals/decode.yaml)；功能说明：[阅读指南](frame-decode.md)。
+
+```powershell
+chronaxis can decode data/can/signals/decode.yaml --output result-decode
+```
+
+为什么得到这些结果：通道1按vehicle.dbc解码：BMS_Status每秒一帧，电压401.2、401.3、401.4、401.5 V，3.5秒那帧只有4个字节，只取到电压与电流；VCU1每0.5秒一帧，车速从35.25 km/h起每帧加0.05。每个信号占“秒数、数值”两列，第几行就是第几次取值，各信号互不对齐，所以车速有7行而电压有5行。0x700、0x7E8不在DBC里，通道2没有配DBC，这些帧不解码，摘要里计数。
+
+**[下载完整 vehicle.csv](examples/results/data-can-signals-decode-yaml/vehicle.csv)（7行）**
+
+| seconds | PackVoltage(1,BMS_Status,vehicle.dbc) | seconds | PackCurrent(1,BMS_Status,vehicle.dbc) | seconds | Mode(1,BMS_Status,vehicle.dbc) | seconds | Temp(1,BMS_Status,vehicle.dbc) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.000000 | 401.2 | 0.000000 | -12.5 | 0.000000 | 0 | 0.000000 | 25 |
+| 1.000000 | 401.3 | 1.000000 | -12.5 | 1.000000 | 1 | 1.000000 | 25 |
+| 2.000000 | 401.4 | 2.000000 | -12.5 | 2.000000 | 2 | 2.000000 | 25 |
+| 3.000000 | 401.5 | 3.000000 | -12.5 | 3.000000 | 7 | 3.000000 | 25 |
+| 3.500000 | 401.2 | 3.500000 | -12.5 | — | — | — | — |
+| — | — | — | — | — | — | — | — |
+| — | — | — | — | — | — | — | — |
+
+共28列，此处显示前8列；空格子表示这个信号的取值已经写完，不是0。
+
+**[下载完整 vehicle_signals.csv](examples/results/data-can-signals-decode-yaml/vehicle_signals.csv)（14行）**
+
+| column | channel | message | frame_id | signal | dbc | unit | factor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| PackVoltage(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | PackVoltage | vehicle.dbc | V | 0.1 |
+| PackCurrent(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | PackCurrent | vehicle.dbc | A | 0.1 |
+| Mode(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | Mode | vehicle.dbc | — | 1 |
+| Temp(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | Temp | vehicle.dbc | degC | 1 |
+| BMS_Counter(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | BMS_Counter | vehicle.dbc | — | 1 |
+| BMS_Checksum(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | BMS_Checksum | vehicle.dbc | — | 1 |
+| VehSpd(1,VCU1,vehicle.dbc) | 1 | VCU1 | 0x2AE | VehSpd | vehicle.dbc | km/h | 0.01 |
+| Torque(1,VCU1,vehicle.dbc) | 1 | VCU1 | 0x2AE | Torque | vehicle.dbc | Nm | 0.5 |
+
+共14列，此处显示前8列，其余列见下载文件。
+
+[计数摘要](examples/results/data-can-signals-decode-yaml/tool-summary.json)。
+
+
+<a id="data-can-signals-edit-yaml"></a>
+## data/can/signals/edit.yaml
+
+用途：改写电压并校正校验码。配置：[下载](examples/data/can/signals/edit.yaml)；功能说明：[阅读指南](frame-edit.md#edit-fix)。
+
+```powershell
+chronaxis can convert data/can/signals/edit.yaml --output result-edit
+```
+
+为什么得到这些结果：通道1的0x1E5五帧电压写成400 V（4000×0.1，第0、1字节A0 0F）。打开了校正，四个8字节帧的校验码按第0至6字节相加取低8位、再与0xFF异或重算为9D、9B、99、93；计数器原来就逐帧加1，不改；3.5秒的4字节短帧没有校验码字节，只改电压。通道2那帧没有配DBC、VCU1没有改写，都与原文件相同。
+
+[下载 vehicle_400V.asc](examples/results/data-can-signals-edit-yaml/vehicle_400V.asc)（1584字节）。
+
+[计数摘要](examples/results/data-can-signals-edit-yaml/tool-summary.json)。
+
+
 ## 不能独立运行的定义文件
 
 |配置|为何没有独立结果|在哪里查看完整任务结果|
@@ -2193,7 +2317,7 @@ python tools/build_example_results.py --work work/manual-results-new --publish
 python tools/build_example_results.py --check
 ```
 
-生成时先执行76份YAML并核对案例对应的独立数学断言，再执行2份JSON及规则、时间、窗口等已有脚本的明确预期；解释文字单独维护，不由实测倒推。`--check`核对配置解析值、输入和结果文件摘要：配置注释/缩进不影响摘要，输入和结果按实际字节检查；它只证明文件一致性，不替代重新执行。
+生成时先执行78份YAML并核对案例对应的独立数学断言，再执行2份JSON、2份报文工具配置及规则、时间、窗口等已有脚本的明确预期；解释文字单独维护，不由实测倒推。`--check`核对配置解析值、输入和结果文件摘要：配置注释/缩进不影响摘要，输入和结果按实际字节检查；它只证明文件一致性，不替代重新执行。
 
 随包`examples/results/index.json`的`input_digest_policy`说明摘要算法：配置先用安全YAML解析，再对UTF-8 JSON（键排序、保留中文、紧凑分隔符、不接受NaN）计算SHA-256，忽略注释及缩进；其他输入和结果直接对最终交付文件的原始字节计算SHA-256，不转换换行。算法不额外保存第二套摘要。
 

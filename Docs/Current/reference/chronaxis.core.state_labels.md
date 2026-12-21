@@ -67,7 +67,7 @@ NFKC全半角统一、忽略大小写并去掉全部空白后的文字。
 
 无。
 
-源码：[`src/chronaxis/core/state_labels.py:26`](../../../src/chronaxis/core/state_labels.py#L26)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:26`](../../../src/chronaxis/core/state_labels.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-as_number"></a>
 ## `as_number`
@@ -92,7 +92,7 @@ as_number(text)
 
 无。
 
-源码：[`src/chronaxis/core/state_labels.py:31`](../../../src/chronaxis/core/state_labels.py#L31)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:31`](../../../src/chronaxis/core/state_labels.py#L31)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-state_pairs"></a>
 ## `state_pairs`
@@ -117,7 +117,7 @@ state_pairs(definition)
 
 无。
 
-源码：[`src/chronaxis/core/state_labels.py:52`](../../../src/chronaxis/core/state_labels.py#L52)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:52`](../../../src/chronaxis/core/state_labels.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_same"></a>
 ## `_same`
@@ -143,7 +143,7 @@ _same(a, b)
 
 无。
 
-源码：[`src/chronaxis/core/state_labels.py:66`](../../../src/chronaxis/core/state_labels.py#L66)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:66`](../../../src/chronaxis/core/state_labels.py#L66)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_invalid"></a>
 ## `_invalid`
@@ -169,7 +169,7 @@ _invalid(definition, value)
 
 无。
 
-源码：[`src/chronaxis/core/state_labels.py:73`](../../../src/chronaxis/core/state_labels.py#L73)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:73`](../../../src/chronaxis/core/state_labels.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_choices_text"></a>
 ## `_choices_text`
@@ -194,7 +194,7 @@ _choices_text(pairs)
 
 无。
 
-源码：[`src/chronaxis/core/state_labels.py:85`](../../../src/chronaxis/core/state_labels.py#L85)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:85`](../../../src/chronaxis/core/state_labels.py#L85)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-match_text"></a>
 ## `match_text`
@@ -220,7 +220,7 @@ match_text(definition, text)
 
 ValueError为信号没有取值表、文字不在取值表中（列可选文字，近似时指出准确写法），或该文字对应的码全部按无效处理。
 
-源码：[`src/chronaxis/core/state_labels.py:91`](../../../src/chronaxis/core/state_labels.py#L91)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:91`](../../../src/chronaxis/core/state_labels.py#L91)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-match_code"></a>
 ## `match_code`
@@ -246,7 +246,7 @@ match_code(definition, value)
 
 ValueError为码不在取值表中、该码按无效处理，或这段文字同时用于其他码（按文字比较无法区分，提示改写enum_code）。
 
-源码：[`src/chronaxis/core/state_labels.py:125`](../../../src/chronaxis/core/state_labels.py#L125)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:125`](../../../src/chronaxis/core/state_labels.py#L125)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-numeric_text_notice"></a>
 ## `numeric_text_notice`
@@ -272,4 +272,4 @@ numeric_text_notice(definition, text)
 
 无；取值表里没有这段文字等错误由match_text在检查配置时报告。例: 取值表0 "1"、1 "0"时，state == "1"选的是码0，提醒“文字'1'对应状态码0，不是状态码1”。
 
-源码：[`src/chronaxis/core/state_labels.py:148`](../../../src/chronaxis/core/state_labels.py#L148)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/state_labels.py:148`](../../../src/chronaxis/core/state_labels.py#L148)（行号对应 Chronaxis 0.6.0 源码）。

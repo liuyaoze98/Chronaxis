@@ -2,6 +2,8 @@
 
 `outputs.signal_csv`导出指定原信号的更新记录；可另外设置等间隔线性插值。它不改变分析中的积分结果。共同范围、文件发布与当前环境限制见[输出配置](exports.md)。
 
+只想看报文按DBC解出来的值、不做分析时，用[报文解码导出CSV](frame-decode.md)（`chronaxis can decode`）：不用在`signals`里逐个定义信号，写DBC与要导出的报文就能把全部信号写进一个CSV。两者的分工见那一章开头的对照表。
+
 ## 完整最小例与网格扩展
 
 [export-signal-minimal.yaml](examples/export-signal-minimal.yaml)从随附的quickstart.asc和teaching.dbc读取power，积分仍为38J，额外导出[0,6)内0、1、3、4秒的4条原更新。来源和信号已定义；设备标签为可选说明，省略不影响导出。

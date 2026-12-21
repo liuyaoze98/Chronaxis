@@ -151,7 +151,27 @@ class ParallelIntegralPool:
         if self._started:return
         _,self._worker_limit,workers=_startup_costs(self.spec,self.signals,self._process_count,self._options)
         # 父接收区同时覆盖READY冻结图及一个面积包；worker额度单独预付。
-        _reserve_owned_ram(self,workers,'_workers_cost')
+        # PERF-ROUND3-01：有BLF输入时给每个工作进程多留整块扫描的余量；父账本放不下就不加（工作进程保持逐帧读），
+        # 所以启动所需的最低预算不变。
+        from ..sources.asc import ASCSpec
+        from ..sources.blf import BLFSpec, BLOCK_HEADROOM
+        from ..results.budget import BudgetExceededError
+        # ASC只交出指定报文时的整块扫描需要同样多的余量。
+        extra=BLOCK_HEADROOM if any(type(item) in (BLFSpec,ASCSpec) for item in self.spec.inputs) else 0
+        # 这笔余量可以不留：留下之后账本至少还空着四分之一才留，小预算的计划不因它放不下后面的计算。
+        from .parallel_can_decode import optional_room
+        if extra and not optional_room(self._budget,workers+self._process_count*extra):
+            extra=0
+        # 实际多留的字节数（含在_workers_cost里）：startup_cost给出的是启动所需的最低预留，不含这笔可选余量。
+        self.headroom_bytes=0
+        try:
+            _reserve_owned_ram(self,workers+self._process_count*extra,'_workers_cost')
+            self._worker_limit+=extra
+            self.headroom_bytes=self._process_count*extra
+        except BudgetExceededError:
+            if not extra:
+                raise
+            _reserve_owned_ram(self,workers,'_workers_cost')
         context=multiprocessing.get_context('spawn')
         from .._process_start import spawn_entry
         from ..batch.process_tree import ProcessTree

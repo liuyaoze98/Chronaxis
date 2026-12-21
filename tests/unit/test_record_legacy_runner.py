@@ -17,6 +17,25 @@ from test_current_message_calculation import config
 import test_raw_can_continuous as files
 
 
+def setUpModule():
+    """本模块核对逐条交付更新这条路径本身（批的大小、缓存失败时的清理）：运行期间关闭逐消息计算的按列处理。
+
+    参数: 无。返回: None。异常: 无。
+    默认情况下只有逐消息计算的来源改为按列处理（PERF-ROUND3-01），不会走到这里要核对的代码；
+    按列处理与逐条交付结果相同由test_message_columns核对。
+    """
+    global _PREVIOUS_MESSAGE_COLUMNS
+    from chronaxis.execution import record_source_cursor
+    _PREVIOUS_MESSAGE_COLUMNS = record_source_cursor.MESSAGE_COLUMNS
+    record_source_cursor.MESSAGE_COLUMNS = False
+
+
+def tearDownModule():
+    """还原开关。参数: 无。返回: None。异常: 无。"""
+    from chronaxis.execution import record_source_cursor
+    record_source_cursor.MESSAGE_COLUMNS = _PREVIOUS_MESSAGE_COLUMNS
+
+
 class RecordLegacyRunnerTests(unittest.TestCase):
     """独立手算正桶800J、负桶-200J；有无时间域不改变逐条贡献规则。"""
 

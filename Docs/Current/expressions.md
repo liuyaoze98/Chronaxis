@@ -119,7 +119,7 @@ calculations:                                 # 本例的统计结果
 
 YAML中可写`condition: mode == "charge"`。表达式本身是字符串，内部的`"charge"`是状态文字；外层YAML与内部表达式分别解释，见[配置语法](configuration-language.md)。
 
-别名只能用英文字母或下划线开头，后续可以有英文字母、数字和下划线，例如current_1。不能包含空格、中文或点号，不能使用 Python 关键字或所选配置版本保留的函数名，包括本页列出的所有内置函数。原文件的中文列名或带点号字段仍可放在field中，但须另外取一个合法name用于表达式。
+别名只能用英文字母或下划线开头，后续可以有英文字母、数字和下划线，例如current_1。不能包含空格、中文或点号，不能使用 Python 关键字或所选配置版本保留的函数名，包括本页列出的所有内置函数；也不能叫`time`、`elapsed`、`time_of_day`，这三个名字留给[条件里的时间](#time-conditions)。原文件的中文列名或带点号字段仍可放在field中，但须另外取一个合法name用于表达式。
 
 ## 数值运算
 
@@ -175,6 +175,135 @@ bool之间、状态与状态文字之间只支持`==`、`!=`，不支持`<`等�
 |UNKNOWN|UNKNOWN|UNKNOWN|UNKNOWN|
 
 `not True=False`，`not False=True`，`not UNKNOWN=UNKNOWN`。程序仍记录输入的问题；不能依赖`and`/`or`来隐藏未知名称、非法语法或除零等质量信息。
+
+<a id="time-conditions"></a>
+## 条件里的时间
+
+规则的条件里可以把信号和时间写在一起，例如“15:59:13以后计数不小于18”“记录开始15秒以后”“每天22点到次日6点之间在充电”。条件里有三个表示时间的名字：
+
+|名字|表示什么|和什么比较|例子|
+|---|---|---|---|
+|`time`|文件里记录的日期时间|引号里的日期时间，或`文件名@秒数`|`time >= "2026-07-03 15:59:13"`、`time < "vol3.asc@4"`|
+|`elapsed`|记录开始后经过的秒数|不带引号的数字，单位秒；别的单位用`quantity`|`elapsed >= 15`、`elapsed < quantity(10, "min")`|
+|`time_of_day`|文件里记录的当天时刻，每天重复|引号里的`"时:分"`或`"时:分:秒"`，秒可带小数|`"08:00" <= time_of_day < "09:30"`|
+
+完整的例子（三个分卷、配置、运行命令、实际结果和读法）见[规则里的时间](rules.md#rule-time-conditions)。
+
+### 怎样写
+
+- **只和常量比较。** 比较符只有`<`、`<=`、`>`、`>=`，常量写在哪一边都可以。可以连写：`"2026-07-03 15:59:13" <= time < "2026-07-03 15:59:21"`与`time >= "2026-07-03 15:59:13" and time < "2026-07-03 15:59:21"`相同。
+- **用`and`、`or`、`not`与信号条件组合。** 例如`counter >= 18 and time >= "2026-07-03 15:59:13"`。
+- **常量要直接写出来。** `elapsed >= 600`可以，`elapsed >= 10*60`不行；按分钟写用`elapsed >= quantity(10, "min")`，`quantity`的单位必须是时间单位（`s`、`ms`、`min`、`h`等）。
+- **跨零点的时段写成两段的“或”。** 每天22点到次日6点写`time_of_day >= "22:00" or time_of_day < "06:00"`；写成`"22:00" <= time_of_day < "06:00"`是“既不早于22点又早于6点”，永远不成立。
+- **时间没有“未知”。** 时间比较的结果只有真或假。所以`counter >= 18 and time >= "2026-07-03 15:59:13"`在15:59:13以前是确定的假，即使计数此时过期；15:59:13以后与只写`counter >= 18`相同。
+- **写下的时刻就是活动的起止。** 程序把写下的每个时刻换算成分析时间，在这些时刻上即使没有报文也重新判断一次条件，所以活动从写下的时刻开始、在写下的时刻结束，不等下一帧报文。时间条件变假而结束的活动，状态是`ended`（已知结束），与信号条件变假相同。
+- 时间轴按整数纳秒计：`time > T`从T之后1纳秒起成立，`time <= T`从T之后1纳秒起不成立；`>=`与`<`就在T上变化。
+
+### 写下的时刻怎样对上数据
+
+- **`time`** 比较文件里记录的日期时间，写法与报文转换的[`--range`](frame-convert.md#convert-range)相同。ASC日期行、BLF文件头记下了日期时，写带日期的日期时间，例如`"2026-07-03 15:59:13"`，也可以写`"2026-07-03 3:59:13 pm"`；没有写am/pm时按24小时制。几个文件时，日期时间按“记录开始不晚于这个时刻的最后一个文件”换算。`"文件名@秒数"`按该文件报文自带的秒数（ASC行首的秒数、BLF距本文件开头的秒数）换算，每个分卷都从0计；只有一个输入文件时可以只写秒数，例如`"3"`。比较的是文件里写的当地日期时间，不按电脑所在的时区换算，所以ASC、BLF的写法里不写时区。绝对时间的信号表与内存来源写带日期的日期时间，可以带时区，见下表。
+- **`elapsed`** 从记录开始算起。零点是第一个文件记下的开始时刻，也就是ASC日期行或BLF文件头的时刻：报文转换写出ASC时行首的0秒、CANoe里相对时间的0秒都是这一刻。没有日期行的ASC取文件内的0秒；几个文件时取它们当中最早的开始时刻；原始报文CSV、信号表和内存来源取第一条记录的时刻。`dataset.domain`不移动这个零点。
+- **`time_of_day`** 比较文件里记录的当天时刻，每天在同一时刻重复；按`time`的换算逐天换成分析时间，只生成数据涉及的那几天。绝对时间的信号表与内存来源按来源的`time.timezone`取当地时刻。
+
+### 各种来源能写哪几种
+
+|来源|`time`|`elapsed`|`time_of_day`|
+|---|---|---|---|
+|ASC、BLF（记下了日期）|带日期的日期时间；`"文件名@秒数"`|可以|可以|
+|没有日期行的ASC|只能写`"文件名@秒数"`|可以|不能|
+|原始报文CSV|按时间列的写法：时间列是日期时间时写日期时间，并在时间后写时区（来源写了`time.timezone`时可以不写）；只记时刻的写时刻；数字时间戳写成引号里的数，例如`"1783065558.5"`|可以|时间列只记时刻，或是日期时间且来源写了`time.timezone`时可以；数字时间戳不能|
+|信号表、内存来源，绝对时间（`time.time_type: absolute`）|带日期的日期时间。常量写了时区（如`"2026-07-03 15:59:13+08:00"`）以常量为准；没写按来源的`time.timezone`；两者都没有时报错|可以|来源写了固定时区（`UTC`或`±HH:MM`）时可以|
+|信号表、内存来源，相对时间|不能|可以|不能|
+
+绝对时间的信号表与内存来源，分析时间就是记录的UTC时刻（再加`time.offset`），所以能换算日期时间：换算出的时刻是常量对应的UTC时刻加`time.offset`，结果表与运行摘要里的秒数是UTC秒数。相对时间的来源从自己的起点计时、没有日期，只能写`elapsed`。`time_of_day`要求固定时区，因为地区名（如`Asia/Shanghai`）的偏移会随季节变化。
+
+#### 例子：带时区的信号表
+
+一张已解码的信号表，时间列是带时区的日期时间（下面是开头三行，共15行，每2秒一行，`x`依次为16、17、18、19、20、32……52）：
+
+```text
+time,x
+2026-07-03T15:59:06+08:00,16
+2026-07-03T15:59:08+08:00,17
+```
+
+来源写`time_type: absolute`，再写`timezone: '+08:00'`，条件里不带时区的日期时间和`time_of_day`就按+08:00理解：
+
+```yaml
+sources:                                                    # 列出输入来源
+  - name: tab                                               # 来源名
+    source_type: signal_csv                                 # 已解码的信号表
+    path: sig_iso.csv                                       # 表文件；时间列形如2026-07-03T15:59:06+08:00
+    time_column: time                                       # 时间列的表头
+    time:                                                   # 时间列怎样解读
+      time_type: absolute                                   # 绝对时间：分析时间就是记录的UTC时刻
+      unit: ISO8601                                         # 时间列是ISO日期时间
+      timezone: '+08:00'                                    # 不带时区的常量与time_of_day按这个时区
+signals:                                                    # 分析信号
+  - name: x                                                 # 表达式里用的名字
+    source: tab                                             # 信号所在的来源
+    field: x                                                # 表里的列名
+    unit: '1'                                               # 没有单位
+    valid_for: 3s                                           # 一行的值最多沿用3秒
+rules:                                                      # 规则
+  - name: from_13                                           # 15:59:13以后
+    rule_type: condition_duration                           # 条件成立期间为一次活动
+    condition: x >= 18 and time >= "2026-07-03 15:59:13"    # 常量没写时区，按来源的+08:00
+  - name: before_21_each_day                                # 每天15:59:21以前
+    rule_type: condition_duration                           # 条件成立期间为一次活动
+    condition: x >= 18 and time_of_day < "15:59:21"         # 当地时刻按来源的+08:00
+```
+
+实际运行得到的事件表：
+
+```text
+Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note
+1,before_21_each_day,1783065550,1783065550,1783065561,ended,
+2,from_13,1783065553,1783065553,1783065574,still active when the data ended,missing
+```
+
+绝对时间来源的分析时间是UTC秒数：1783065546是2026-07-03 15:59:06（+08:00），所以1783065553是15:59:13，1783065561是15:59:21。`x`从15:59:10那一行起不小于18，`from_13`从写下的15:59:13开始，到最后一行仍在进行；`before_21_each_day`在15:59:21时间条件变假，`ended`。运行摘要的`note`写出`from_13: time >= 2026-07-03 15:59:13 -> 1783065553 s on the analysis time axis`。常量也可以自带时区，例如`"2026-07-03 15:59:13+08:00"`或`"2026-07-03 07:59:13+00:00"`，这时以常量的时区为准；来源写了`time.offset`时，换算出的时刻再加上这个偏移。
+
+
+### 几个来源时
+
+规则里的时间按条件里信号所在来源的记录时间换算。条件里的信号来自几个来源，或者条件里只有时间、而配置里有几个来源时，在这条规则上写`time_source: 来源名`指明按哪个来源（见[规则的`time_source`](rules.md#rule-time-source)）。只有一个来源时不用写。`time_source`是信号表或内存来源、规则又比较了`elapsed`时，这个来源至少要有一个信号被结果用到，否则它不会被读取、第一条记录无从得知，检查配置时就报错；只比较`time`、`time_of_day`时不必读这个来源。
+
+### 不能写的写法
+
+|写法|报错（原文节选）|改成|
+|---|---|---|
+|`time == "2026-07-03 15:59:13"`|`time cannot be compared with == or !=: time runs continuously, so it equals one moment only at a single point; write a range instead, for example "2026-07-03 15:59:13" <= time < "2026-07-03 15:59:14"`|写成一段|
+|`elapsed * 2 > 10`|`elapsed can only be compared with a constant using <, <=, > or >=, for example elapsed >= 600; it cannot be calculated with, compared with a signal or passed to a function`|`elapsed > 5`|
+|`time_of_day > counter`|`time_of_day can only be compared with a constant, not with the signal counter`|与常量比较|
+|`time < elapsed`|`time and elapsed cannot be compared with each other; compare each with a constant`|各自与常量比较|
+|`elapsed >= 10*60`|`elapsed can only be compared with a constant, not with a calculation`|`elapsed >= 600`或`elapsed >= quantity(10, "min")`|
+|`elapsed >= "15"`|`elapsed is compared with a number of seconds without quotes`|去掉引号|
+|`time >= 15`|`time is compared with text in quotes`|加引号；要数秒改用`elapsed`|
+|`where(elapsed >= 5, counter, 0) > 1`、`(elapsed >= 5) == True`|`a time comparison can only be combined with signal conditions by and, or and not`|用`and`、`or`、`not`组合|
+|派生量、计算项的`expr`或`condition`里写时间|`elapsed can only be used in rule conditions (condition, enter_condition, exit_condition, start_condition, end_condition, from_condition, to_condition); derived items, calculations and per-message formulas cannot use it`|写进规则条件，计算项用`scope: {rule: 规则名}`取这条规则的活动|
+|信号或派生量取名`time`|`time is reserved for time conditions in rules (time, elapsed and time_of_day), so a signal cannot be named time`|改名，例如`time_value`|
+|`time_of_day >= "2026-07-03 15:59:13"`|`time_of_day is a time of day without a date; write "15:59:13"`|只写时刻；要比较日期时间改用`time`|
+|ASC、BLF上写`time >= "15:59:13"`|`"15:59:13" has only a time of day; ASC and BLF files record dates and times, so write the date too`|带上日期，或改用`time_of_day`|
+|`time >= "vol9.asc@3"`|`"vol9.asc" is not one of the input files; the input files are: vol1.asc, vol2.asc, vol3.asc`|写本来源里的文件名|
+|几个输入文件时写`time >= "3"`|`"3" is seconds stored in the frames; with several input files write "FILE@SECONDS"`|写`"vol1.asc@3"`|
+|相对时间的信号表、内存来源上写`time`或`time_of_day`|`time needs dates and times, but source tab is a signal table with relative times: they count from the source's own start and have no date`|改用`elapsed`|
+|绝对时间的信号表上，常量和来源都没有时区|`"2026-07-03 15:59:13" has no time zone, and source tab sets none, so the moment it means is not known`|在常量后写时区，或给来源写`time.timezone`|
+|绝对时间的信号表上，来源没写时区却比较`time_of_day`|`time_of_day needs the local time of day, but source tab sets no time zone, so only the UTC time of its records is known`|给来源写`time.timezone`|
+|来源的`time.timezone`是地区名，却比较`time_of_day`|`time_of_day needs a fixed time zone (UTC or ±HH:MM), but source tab sets Asia/Shanghai, whose offset can change during the year`|改成固定偏移，例如`+08:00`|
+|信号表上`time`只写时刻|`"15:59:13" has only a time of day; source tab records dates and times, so write the date too`|写上日期；只比较每天的时刻用`time_of_day`|
+|信号表上写`"文件名@秒数"`或只写秒数|`"3" counts seconds within an ASC or BLF file, but source tab is a signal table whose times are dates and times`|写日期时间，或改用`elapsed`|
+|没有日期行的ASC上写带日期的`time`|运行时报`… has no date (no ASC date line), so time cannot use a date and time; write "FILE@SECONDS" with time, or compare elapsed`|改写`"文件名@秒数"`或`elapsed`|
+
+报错里还会写出出错的位置（第几行第几列）和条件原文。常见情形与改法也列在[故障排查](troubleshooting.md#time-condition-errors)。
+
+### 使用限制
+
+- 只能写在规则的条件字段里（`condition`、`enter_condition`与`exit_condition`、`start_condition`与`end_condition`、`from_condition`与`to_condition`）；`window_delta`没有条件字段。派生量、计算项和逐消息公式里都不能写。
+- 这一版没有星期几、某月某日这类日历条件；不能对时间做运算，也不能把时间与信号比较。“距上次充电结束超过1小时”这类问题要用[窗口](windows.md)或[配对](sequences.md)。
+- `time`、`time_of_day`比较的是文件里记录的时间。记录仪时钟不准、日期行写错（例如把下午写成am）时，换算出的时刻跟着错，与`--range`相同；可以先用`chronaxis inspect`看文件记录的起止时刻。
+- 地区名时区（会随季节变化偏移）下的`time_of_day`这一版不支持；没有时区数据库的电脑上，地区名在读配置时就被拒绝。
+- 高性能积分器（`chronaxis fast`）不收规则，所以也用不上时间条件。
 
 ## 内置函数
 
@@ -359,5 +488,6 @@ int64和uint64信号之间可以直接比较大小，程序按整数比较，不
 |容器、推导式、条件表达式|`[x,y]`、`{'x':x}`、`[v for v in x]`、`x if flag else y`|数值条件选择用`where(flag,x,y)`；其他容器或推导式不支持|
 |赋值、lambda、导入|`x = 2`、`(x := 2)`、`lambda x: x`、`__import__('os')`|表达式只计算值或判断条件，不执行脚本|
 |None、复数、字节串和文本操作|`None`、`1j`、`b'abc'`、`'a' + 'b'`|数据缺失用输入/质量规则表示，字符串可用于枚举标签和函数明确要求的单位等参数|
+|时间的运算，时间与信号比较|`time + 5`、`elapsed > counter`、`elapsed * 2 > 10`|`time`、`elapsed`、`time_of_day`只能在规则条件里与常量比较，见[条件里的时间](#time-conditions)|
 
 本页各项支持/拒绝例子及双后端预期由[readability_examples.py](examples/readability_examples.py)实际核对。它验证的是本页规则，不把支持这些写法扩大为支持全部Python语法。

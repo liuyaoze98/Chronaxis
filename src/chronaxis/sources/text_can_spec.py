@@ -56,9 +56,10 @@ class CANTextSpec:
             raise ValueError('CAN needs 1 to 4096 ASC/BLF files or CSV files with the same layout')
         if (self.dbc_path is not None and not isinstance(self.dbc_path,Path)) or not isinstance(self.timebase,TimebaseSpec):
             raise TypeError('Text CAN needs a DBC Path (or None) and a TimebaseSpec')
-        # DBC与通道成对出现：通道说明DBC对应日志里的哪一路，没有DBC时也没有要解码的通道。
-        if (self.dbc_path is None) != (self.channel is None):
-            raise ValueError('The text CAN DBC and channel must both be given or both left out')
+        # 有DBC就必须有通道：通道说明DBC对应日志里的哪一路。没有DBC时通道可以单独给出，
+        # 表示来源只用位段信号（BIT-SIGNAL-01），按这个通道取位；两者都没有时只导出、转换原帧。
+        if self.dbc_path is not None and self.channel is None:
+            raise ValueError('A text CAN source with a DBC needs its channel')
         if self.channel is not None and (type(self.channel) is not int or self.channel < 0):
             raise ValueError('The text CAN channel must be a non-negative int')
 

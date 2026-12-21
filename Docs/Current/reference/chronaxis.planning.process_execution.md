@@ -39,7 +39,7 @@ process_execution_errors(plan)
 
 无输入IO。
 
-源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_file_count"></a>
 ## `_file_count`
@@ -66,7 +66,7 @@ int；没有文件列表的来源为1。
 
 返回类型：int。
 
-源码：[`src/chronaxis/planning/process_execution.py:48`](../../../src/chronaxis/planning/process_execution.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:48`](../../../src/chronaxis/planning/process_execution.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_point_workers"></a>
 ## `_point_workers`
@@ -93,7 +93,7 @@ bool；原后端为auto且组点并行的静态条件成立时为True。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/process_execution.py:56`](../../../src/chronaxis/planning/process_execution.py#L56)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:56`](../../../src/chronaxis/planning/process_execution.py#L56)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-source_execution_facts"></a>
 ## `source_execution_facts`
@@ -118,4 +118,4 @@ source_execution_facts(plan)
 
 无；不读输入。
 
-源码：[`src/chronaxis/planning/process_execution.py:84`](../../../src/chronaxis/planning/process_execution.py#L84)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:86`](../../../src/chronaxis/planning/process_execution.py#L86)（行号对应 Chronaxis 0.6.0 源码）。

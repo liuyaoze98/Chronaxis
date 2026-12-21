@@ -387,11 +387,20 @@ class TextCANObservationRead:
         if hasattr(self._decoder,'next_columns'):
             return self._decoder.next_columns()
         from .can_columns import ChunkBuilder
+        # 整块解码（PERF-ROUND3-01/G6）：读取器能把下一块BLF里的目标帧整批解码时直接得到列块，不逐条建记录。
+        take=getattr(self._decoder,'block_columns',None)
+        if take is not None:
+            chunk=take(False)
+            if chunk is not None:
+                return chunk
         builder=ChunkBuilder(raw_sequence=False)
         for _ in range(rows):
             try:
                 builder.add(next(self._decoder))
             except StopIteration:
+                break
+            if take is not None and self._decoder.block_boundary:
+                # 这一块BLF已逐条取完：先交出已收的行，下一次再试整块解码。
                 break
         return builder.finish() if len(builder) else None
 

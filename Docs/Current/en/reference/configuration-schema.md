@@ -163,10 +163,9 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "object",
   "required": [
-    "signal",
     "frame_id"
   ],
-  "description": "Actual field in the source: an original field name for signal tables/memory, or a CAN channel/message/signal locator object.",
+  "description": "Actual field in the source: an original field name for signal tables/memory; for CAN a locator object with channel and frame ID, plus the DBC signal name in signal, or bits to take bytes and bits straight from the frame.",
   "additionalProperties": false
 }
 ```
@@ -199,6 +198,26 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.allOf[1].else`
+
+```json
+{
+  "required": [
+    "signal"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.allOf[1].if`
+
+```json
+{
+  "required": [
+    "bits"
+  ]
+}
+```
+
 ### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.channel`
 
 ```json
@@ -215,7 +234,123 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "minLength": 1,
-  "description": "Original signal name in the DBC, used with frame_id to locate a signal within that message. This is not the analysis alias."
+  "description": "Original signal name in the DBC, used with frame_id to locate a signal within that message. This is not the analysis alias. Either this or bits."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits`
+
+```json
+{
+  "type": "object",
+  "description": "Takes bytes and bits straight from the frame without a DBC; either this or signal. Write the position with byte (and byte_count) or with start_bit (and bit_count). There is no DBC period, so the signal needs valid_for or period.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "Position by bytes: the first byte of the value; the first byte of a frame is 0. Either this or start_bit."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 8,
+  "description": "Position by bytes: number of bytes, 1 to 8; 1 when left out. Only together with byte."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "Position by bits: the start bit, with the same meaning as in a DBC file. Bit number = byte number × 8 + bit number inside the byte, where the lowest bit of a byte is 0; for little_endian the start bit is the lowest bit, for big_endian it is the highest bit. Either this or byte."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "Position by bits: number of bits, 1 to 64. Only together with start_bit."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "Byte order: big_endian is high byte first (Motorola), little_endian is low byte first (Intel). Required when the position is written by bits, and by bytes when there is more than one byte; there is no default."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether the raw value is a signed (two's complement) number; false when left out."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset, applied once when the value is taken; 1 when left out, and it cannot be 0. With an integer the result stays an integer."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset; 0 when left out."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "description": "Only frames in which all these bytes have the given values carry this signal; other frames do not update it. Keys are byte numbers (counted from 0, written as quoted numbers), values are integers from 0 to 255, for example {\"1\": 98, \"2\": 241}; in YAML a value can be written as 0x62. When left out, every frame of this ID carries the signal."
+}
+```
+
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.only_if.additionalProperties`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
 }
 ```
 
@@ -7416,7 +7551,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 
 ```json
 {
-  "description": "Actual field in the source: an original field name for signal tables/memory, or a CAN channel/message/signal locator object."
+  "description": "Actual field in the source: an original field name for signal tables/memory; for CAN a locator object with channel and frame ID, plus the DBC signal name in signal, or bits to take bytes and bits straight from the frame."
 }
 ```
 
@@ -7436,7 +7571,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "object",
   "required": [
-    "signal",
     "frame_id"
   ],
   "additionalProperties": false
@@ -7471,6 +7605,26 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].allOf[1].else`
+
+```json
+{
+  "required": [
+    "signal"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].allOf[1].if`
+
+```json
+{
+  "required": [
+    "bits"
+  ]
+}
+```
+
 ### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.channel`
 
 ```json
@@ -7487,7 +7641,123 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "minLength": 1,
-  "description": "Original signal name in the DBC, used with frame_id to locate a signal within that message. This is not the analysis alias."
+  "description": "Original signal name in the DBC, used with frame_id to locate a signal within that message. This is not the analysis alias. Either this or bits."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits`
+
+```json
+{
+  "type": "object",
+  "description": "Takes bytes and bits straight from the frame without a DBC; either this or signal. Write the position with byte (and byte_count) or with start_bit (and bit_count). There is no DBC period, so the signal needs valid_for or period.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "Position by bytes: the first byte of the value; the first byte of a frame is 0. Either this or start_bit."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 8,
+  "description": "Position by bytes: number of bytes, 1 to 8; 1 when left out. Only together with byte."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "Position by bits: the start bit, with the same meaning as in a DBC file. Bit number = byte number × 8 + bit number inside the byte, where the lowest bit of a byte is 0; for little_endian the start bit is the lowest bit, for big_endian it is the highest bit. Either this or byte."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "Position by bits: number of bits, 1 to 64. Only together with start_bit."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "Byte order: big_endian is high byte first (Motorola), little_endian is low byte first (Intel). Required when the position is written by bits, and by bytes when there is more than one byte; there is no default."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether the raw value is a signed (two's complement) number; false when left out."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset, applied once when the value is taken; 1 when left out, and it cannot be 0. With an integer the result stays an integer."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset; 0 when left out."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "description": "Only frames in which all these bytes have the given values carry this signal; other frames do not update it. Keys are byte numbers (counted from 0, written as quoted numbers), values are integers from 0 to 255, for example {\"1\": 98, \"2\": 241}; in YAML a value can be written as 0x62. When left out, every frame of this ID carries the signal."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.only_if.additionalProperties`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
 }
 ```
 
@@ -8072,8 +8342,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "object",
   "required": [
-    "name",
-    "signal"
+    "name"
   ],
   "additionalProperties": false
 }
@@ -8162,6 +8431,26 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "description": "Decoded signal column names carry no DBC metadata: unit must be declared in the configuration; dtype may be omitted, in which case a signal table uses float64 and memory rows use the native type of their values."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.allOf[2].else`
+
+```json
+{
+  "required": [
+    "signal"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.allOf[2].if`
+
+```json
+{
+  "required": [
+    "bits"
+  ]
 }
 ```
 
@@ -8517,6 +8806,122 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits`
+
+```json
+{
+  "type": "object",
+  "description": "Takes bytes and bits straight from the frame without a DBC; either this or signal. Write the position with byte (and byte_count) or with start_bit (and bit_count). There is no DBC period, so the signal needs valid_for or period.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "Position by bytes: the first byte of the value; the first byte of a frame is 0. Either this or start_bit."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 8,
+  "description": "Position by bytes: number of bytes, 1 to 8; 1 when left out. Only together with byte."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "Position by bits: the start bit, with the same meaning as in a DBC file. Bit number = byte number × 8 + bit number inside the byte, where the lowest bit of a byte is 0; for little_endian the start bit is the lowest bit, for big_endian it is the highest bit. Either this or byte."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "Position by bits: number of bits, 1 to 64. Only together with start_bit."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "Byte order: big_endian is high byte first (Motorola), little_endian is low byte first (Intel). Required when the position is written by bits, and by bytes when there is more than one byte; there is no default."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether the raw value is a signed (two's complement) number; false when left out."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset, applied once when the value is taken; 1 when left out, and it cannot be 0. With an integer the result stays an integer."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset; 0 when left out."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "description": "Only frames in which all these bytes have the given values carry this signal; other frames do not update it. Keys are byte numbers (counted from 0, written as quoted numbers), values are integers from 0 to 255, for example {\"1\": 98, \"2\": 241}; in YAML a value can be written as 0x62. When left out, every frame of this ID carries the signal."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.only_if.additionalProperties`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
 ### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.conversion`
 
 ```json
@@ -8800,8 +9205,65 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "onset",
     "confirmed"
   ],
-  "description": "Statistics start for a condition-duration event: the first time the condition holds or the time the duration is confirmed. Values: \"onset\" counts from the first time the condition holds; \"confirmed\" counts from confirmation. Required when minimum_duration is greater than 0 (or the comparison is >) and the rule is referenced by scope.rule in calculations, because the two values give different results; without a threshold and with >= the confirmation time equals the start, so it may be omitted and defaults to onset.",
+  "description": "Statistics start for a condition-duration event: the first time the condition holds or the time the duration is confirmed. Values: \"onset\" counts from the first time the condition holds; \"confirmed\" counts from confirmation. Required when minimum_duration is greater than 0 (or the comparison is >) and the rule is referenced by scope.rule in calculations or by when.rule in outputs.can_frames.edits, because the two values give different results and edits change different frames; without a threshold and with >= the confirmation time equals the start, so it may be omitted and defaults to onset.",
   "default": "onset"
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[0].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Name of the source whose recorded times are used for time, elapsed and time_of_day in the conditions. It can be left out when the signals in the conditions all come from one source, or when the config has only one source (that source is used); it is required when the signals come from several sources, or when the conditions compare only times and the config has several sources. It cannot be written when no condition of the rule compares a time."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[0].properties.time_source.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
 }
 ```
 
@@ -9037,6 +9499,63 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.rules.items.oneOf[1].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Name of the source whose recorded times are used for time, elapsed and time_of_day in the conditions. It can be left out when the signals in the conditions all come from one source, or when the config has only one source (that source is used); it is required when the signals come from several sources, or when the conditions compare only times and the config has several sources. It cannot be written when no condition of the rule compares a time."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[1].properties.time_source.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
 ### `analysis.schema.json: $.properties.rules.items.oneOf[1].properties.rule_type`
 
 ```json
@@ -9237,6 +9756,63 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "const": false,
   "description": "Whether to trigger when the first known condition is already true. The default depends on rule type; falling edges cannot enable it. Constant: false.",
   "default": false
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[2].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Name of the source whose recorded times are used for time, elapsed and time_of_day in the conditions. It can be left out when the signals in the conditions all come from one source, or when the config has only one source (that source is used); it is required when the signals come from several sources, or when the conditions compare only times and the config has several sources. It cannot be written when no condition of the rule compares a time."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[2].properties.time_source.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
 }
 ```
 
@@ -9451,6 +10027,63 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "boolean",
   "description": "Whether to trigger when the first known condition is already true. The default depends on rule type; falling edges cannot enable it.",
   "default": false
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[3].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Name of the source whose recorded times are used for time, elapsed and time_of_day in the conditions. It can be left out when the signals in the conditions all come from one source, or when the config has only one source (that source is used); it is required when the signals come from several sources, or when the conditions compare only times and the config has several sources. It cannot be written when no condition of the rule compares a time."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[3].properties.time_source.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
 }
 ```
 
@@ -9940,6 +10573,63 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.rules.items.oneOf[5].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Name of the source whose recorded times are used for time, elapsed and time_of_day in the conditions. It can be left out when the signals in the conditions all come from one source, or when the config has only one source (that source is used); it is required when the signals come from several sources, or when the conditions compare only times and the config has several sources. It cannot be written when no condition of the rule compares a time."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[5].properties.time_source.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
 ### `analysis.schema.json: $.properties.rules.items.oneOf[5].properties.rule_type`
 
 ```json
@@ -10162,6 +10852,63 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
   "description": "How long the exit condition must remain true before exit, or the exit delay used when merging segments. Its meaning depends on the rule/window; a unit is required.",
   "default": "0s"
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[6].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Name of the source whose recorded times are used for time, elapsed and time_of_day in the conditions. It can be left out when the signals in the conditions all come from one source, or when the config has only one source (that source is used); it is required when the signals come from several sources, or when the conditions compare only times and the config has several sources. It cannot be written when no condition of the rule compares a time."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[6].properties.time_source.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
 }
 ```
 
@@ -10405,6 +11152,63 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.rules.items.oneOf[7].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Name of the source whose recorded times are used for time, elapsed and time_of_day in the conditions. It can be left out when the signals in the conditions all come from one source, or when the config has only one source (that source is used); it is required when the signals come from several sources, or when the conditions compare only times and the config has several sources. It cannot be written when no condition of the rule compares a time."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[7].properties.time_source.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
 ### `analysis.schema.json: $.properties.rules.items.oneOf[7].properties.rule_type`
 
 ```json
@@ -10507,6 +11311,325 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```
 
 ### `analysis.schema.json: $.properties.rules.items.oneOf[7].properties.interval.oneOf[2].properties.driver`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Original signal name that drives this calculation or selects the DBC cycle. Omission is allowed only when the declaration has a unique identifiable driver."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "name",
+    "rule_type"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].not`
+
+```json
+{
+  "required": [
+    "from_no_data",
+    "to_no_data"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.name`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Unique declaration name. Start with a non-reserved English letter or underscore, followed by letters, digits, or underscores. Names must not repeat."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.name.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.from_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Boolean expression for the state before the jump; the time right before the jump must be in this state. Write either this or from_no_data."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.from_no_data`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Signal name to use when the state before the jump is \"this signal has no data\"; it must be a signal defined under signals. Write either this or from_condition; it cannot be combined with to_no_data."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.to_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Boolean expression for the state after the jump; the moment it turns from false to true is the jump. Write either this or to_no_data."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.to_no_data`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Signal name to use when the state after the jump is \"this signal has no data\"; it must be a signal defined under signals. Write either this or to_condition; it cannot be combined with from_no_data."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.from_minimum_duration`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Shortest time the state before the jump must have held without a break, with a unit; only time seen in the recording counts. Left out means 0s.",
+  "examples": [
+    "0s",
+    "500ms"
+  ],
+  "default": "0s"
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.to_minimum_duration`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Shortest time the state after the jump must hold without a break, with a unit; if it stops holding or cannot be judged during that time, the jump does not count. Left out means 0s.",
+  "examples": [
+    "0s",
+    "500ms"
+  ],
+  "default": "0s"
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Name of the source whose recorded times are used for time, elapsed and time_of_day in the conditions. It can be left out when the signals in the conditions all come from one source, or when the config has only one source (that source is used); it is required when the signals come from several sources, or when the conditions compare only times and the config has several sources. It cannot be written when no condition of the rule compares a time."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.time_source.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.rule_type`
+
+```json
+{
+  "const": "transition",
+  "description": "Event-rule type, determining the meanings of conditions, durations, thresholds, and other fields. Fixed value: \"transition\" (a strict jump from one state straight to another, optionally with a minimum hold before and after)."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval`
+
+```json
+{
+  "description": "Interval source for this node. Omission inherits the global default. Multiple candidate drivers require an explicit driver."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[0]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "mode"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[0].properties.mode`
+
+```json
+{
+  "const": "actual",
+  "description": "Interval source: actual uses observed timestamp differences, fixed uses an explicit value, and dbc reads the driving message cycle at runtime. Export-period objects allow only dbc. Constant: \"actual\"."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "mode",
+    "value"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[1].properties.mode`
+
+```json
+{
+  "const": "fixed",
+  "description": "Interval source: actual uses observed timestamp differences, fixed uses an explicit value, and dbc reads the driving message cycle at runtime. Export-period objects allow only dbc. Constant: \"fixed\"."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[1].properties.value`
+
+```json
+{
+  "type": "string",
+  "minLength": 2,
+  "description": "Positive fixed calculation interval with a unit, such as 100ms. actual and dbc do not accept this field."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[1].properties.driver`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Original signal name that drives this calculation or selects the DBC cycle. Omission is allowed only when the declaration has a unique identifiable driver."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[2]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "mode"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[2].properties.mode`
+
+```json
+{
+  "const": "dbc",
+  "description": "Interval source: actual uses observed timestamp differences, fixed uses an explicit value, and dbc reads the driving message cycle at runtime. Export-period objects allow only dbc. Constant: \"dbc\"."
+}
+```
+
+### `analysis.schema.json: $.properties.rules.items.oneOf[8].properties.interval.oneOf[2].properties.driver`
 
 ```json
 {
@@ -14328,6 +15451,567 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "null"
   ],
   "description": "Fixed timezone of the date and time written into the output file, for example +08:00 or UTC. When the source declares an absolute timezone, record times are converted to this zone; together with capture_date it is only recorded in the manifest. Not allowed when the source declares no timezone; omit it when the zones are the same."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Edit the raw values of signals in the frames, applied in the order listed; when several edits hit the same signal of a frame the later one wins, and edits of different signals whose bits overlap are rejected. Only the bits of the target signal change; frame count, times, IDs, DLC and other bits stay as they were. Cannot be combined with resampling."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items`
+
+```json
+{
+  "type": "object",
+  "description": "One edit: write field or signal, value or raw, and optionally when.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "frame_id"
+  ],
+  "description": "Where the signal to edit is in the frame, written like the field of a signal: channel and frame ID, plus the DBC signal name signal or a bits position; use this or signal.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.allOf[0].then.properties.frame_id`
+
+```json
+{
+  "maximum": 2047,
+  "description": "Integer message IDs for standard frames are limited to 2047. The plan loader checks the range after converting string IDs."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.allOf[0].if`
+
+```json
+{
+  "required": [
+    "is_extended"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.allOf[0].if.properties.is_extended`
+
+```json
+{
+  "const": false,
+  "description": "When standard frame format is explicitly selected, an integer ID must fit in 11 bits."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.allOf[1].else`
+
+```json
+{
+  "required": [
+    "signal"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.allOf[1].if`
+
+```json
+{
+  "required": [
+    "bits"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.channel`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "description": "CAN channels in user configuration start at 1; 1 maps to internal channel 0. If omitted, inherits the source's unique channel."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.signal`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Original signal name in the DBC, used with frame_id to locate a signal within that message. This is not the analysis alias. Either this or bits."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits`
+
+```json
+{
+  "type": "object",
+  "description": "Takes bytes and bits straight from the frame without a DBC; either this or signal. Write the position with byte (and byte_count) or with start_bit (and bit_count). There is no DBC period, so the signal needs valid_for or period.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "Position by bytes: the first byte of the value; the first byte of a frame is 0. Either this or start_bit."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 8,
+  "description": "Position by bytes: number of bytes, 1 to 8; 1 when left out. Only together with byte."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "Position by bits: the start bit, with the same meaning as in a DBC file. Bit number = byte number × 8 + bit number inside the byte, where the lowest bit of a byte is 0; for little_endian the start bit is the lowest bit, for big_endian it is the highest bit. Either this or byte."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "Position by bits: number of bits, 1 to 64. Only together with start_bit."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "Byte order: big_endian is high byte first (Motorola), little_endian is low byte first (Intel). Required when the position is written by bits, and by bytes when there is more than one byte; there is no default."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether the raw value is a signed (two's complement) number; false when left out."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset, applied once when the value is taken; 1 when left out, and it cannot be 0. With an integer the result stays an integer."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset; 0 when left out."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "description": "Only frames in which all these bytes have the given values carry this signal; other frames do not update it. Keys are byte numbers (counted from 0, written as quoted numbers), values are integers from 0 to 255, for example {\"1\": 98, \"2\": 241}; in YAML a value can be written as 0x62. When left out, every frame of this ID carries the signal."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.only_if.additionalProperties`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.frame_id`
+
+```json
+{
+  "description": "CAN message ID, as an integer or string. 0x is hexadecimal, 0b binary, and no prefix decimal. The parsed value must be 0 to 536870911; an explicitly standard frame is limited to 2047."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.frame_id.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 536870911
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.frame_id.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.is_extended`
+
+```json
+{
+  "type": "boolean",
+  "description": "Optional standard/extended frame constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.is_fd`
+
+```json
+{
+  "type": "boolean",
+  "description": "Optional CAN/CAN FD constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signal`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Name of a signal defined in signals; its position is the position to edit. Use this or field. The value is read with the scale of the position itself (DBC or bits factor and offset), not with the conversion of the signal, so a signal with a conversion is rejected."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.value`
+
+```json
+{
+  "type": [
+    "number",
+    "string"
+  ],
+  "description": "Physical value to write (in the scale of the DBC or bits), or a text from the value table. The value must fall exactly on a code; a value outside the DBC minimum and maximum is rejected. Use this or raw."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.raw`
+
+```json
+{
+  "type": [
+    "integer",
+    "number",
+    "string"
+  ],
+  "description": "Code to write as it is: an integer, or a text such as \"0x0FA0\", \"0b101\" or \"-125\"; a float signal takes a number. Only checked to fit in the bits. Use this or value."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.when`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "maxProperties": 1,
+  "description": "Edit only when a condition holds; write rule or window. When left out, the whole file is edited. Conditions are worked out from the original values, so edits do not change them.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.when.properties.rule`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Rule name: edit only the frames in each activity [start, end) of this rule, with the same start and end as a calculation with scope: {rule: name}; for a moment event, only the frames exactly at that moment."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.when.properties.window`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Window name: edit only the frames in the segments of this window."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.fix_counter_checksum`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether to correct counters and checksums after editing (the algorithm of each message is in protection). Default false: counters and checksums stay as they were, so the checksums of edited frames may be wrong. Only allowed together with edits."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Messages with a counter and a checksum and their algorithms; with fix_counter_checksum on, only these messages are corrected. Only allowed together with edits."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "frame_id",
+    "counter",
+    "checksum",
+    "algorithm"
+  ],
+  "description": "Counter, checksum and algorithm of one message.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.frame_id`
+
+```json
+{
+  "description": "ID of a message with a counter and a checksum, written like frame_id in field."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.frame_id.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 536870911
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.frame_id.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.channel`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "description": "Channel of the message (from 1); when left out, every channel whose DBC has this message."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.counter`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Counter signal, a signal name in the DBC; it wraps at the maximum the DBC gives."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.checksum`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Checksum signal, a signal name in the DBC; this version supports only 8 bits filling one byte."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.algorithm`
+
+```json
+{
+  "enum": [
+    "sum_xor_ff",
+    "sum",
+    "xor",
+    "crc8"
+  ],
+  "description": "Checksum algorithm: sum_xor_ff adds the bytes, keeps the low 8 bits and XORs with 0xFF; sum adds and keeps the low 8 bits; xor XORs the bytes; crc8 is an 8-bit CRC (also write polynomial, init and xor_out, and optionally reflect)."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.polynomial`
+
+```json
+{
+  "description": "Generator polynomial of crc8, for example 0x1D for SAE J1850."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.polynomial.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.polynomial.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.init`
+
+```json
+{
+  "description": "Initial value of crc8, for example 0xFF for SAE J1850."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.init.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.init.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.xor_out`
+
+```json
+{
+  "description": "Value XORed with the crc8 result."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.xor_out.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.xor_out.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.reflect`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether crc8 reflects the input bytes and the result; default false."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.bytes`
+
+```json
+{
+  "type": "array",
+  "minItems": 2,
+  "maxItems": 2,
+  "description": "Bytes that take part: [first, last], both included; when left out, every byte except the checksum byte."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.bytes.items`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.event_report`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether to also write an event report text file: for each rule the count, start and end times, durations, the input file and the time inside that file; three columns are also added after the existing columns of the event table. It is used with the readable result tables only (tables: readable_csv). Left out means false.",
+  "default": false
 }
 ```
 

@@ -110,6 +110,7 @@ def lock(manual, runtime, device):
                  "Docs/Release/release-notes-0.4.0.md", "Docs/Release/release-notes-0.4.0.en.md",
                  "Docs/Release/release-notes-0.4.0-performance.svg", "Docs/Release/release-notes-0.4.0-performance.en.svg",
                  "Docs/Release/release-notes-0.5.0.md", "Docs/Release/release-notes-0.5.0.en.md",
+                 "Docs/Release/release-notes-0.6.0.md", "Docs/Release/release-notes-0.6.0.en.md",
                  "requirements/README.md", "requirements/constraints-windows-py312-min.txt",
                  "requirements/constraints-windows-py312-max.txt", "requirements/constraints-windows-py313-min.txt",
                  "requirements/constraints-windows-py313-max.txt",

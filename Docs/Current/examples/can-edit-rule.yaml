@@ -1,0 +1,40 @@
+# 合成教学配置；请连同配套输入使用，数值仅用于复现本例。
+config_version: 4                # 声明分析文件采用的字段结构版本；当前填写整数4
+dataset:                         # 设置本次分析名称及可选的对象、会话和时间范围
+  name: edit_while_working       # 命名本次分析数据集；名称写入结果身份字段
+sources:                         # 列出输入来源；每项规定数据位置、格式和时间解释方式
+  - paths: data/can/signals/vehicle_run.asc   # 输入文件；相对路径基于本配置；最后一帧（4秒）是会话终点
+    dbc_by_channel:              # 为每个CAN通道指定解码用DBC文件；键是通道编号的字符串
+      '1': data/can/signals/vehicle.dbc       # 通道1按这份DBC解码；路径相对当前配置文件
+signals:                         # 把输入字段定义为有名称、类型、单位和有效期的分析信号
+  - name: mode                   # 模式信号；规则用它判断
+    field:                       # 指定来源中的原始字段；CAN填写报文ID与DBC信号名
+      frame_id: '0x1E5'          # BMS_Status报文
+      signal: Mode               # 0为Idle，1、2为充电、放电
+    valid_for: 1.5s              # 一次更新最多沿用1.5秒；报文每1秒一帧
+  - name: pack_voltage           # 电压信号；改写写这个名字，就改它在报文里的位置
+    field:                       # 指定来源中的原始字段；CAN填写报文ID与DBC信号名
+      frame_id: '0x1E5'          # BMS_Status报文
+      signal: PackVoltage        # 第0、1字节，系数0.1 V
+    valid_for: 1.5s              # 一次更新最多沿用1.5秒；报文每1秒一帧
+rules:                           # 列出识别活动或瞬间变化的规则；每项产生有独立ID的事件
+  - name: working                # 规则名；改写的when引用它
+    rule_type: condition_duration          # 条件成立期间是一次活动
+    condition: mode >= 1         # 模式不是Idle时
+    minimum_duration: 0s         # 条件一成立就算活动开始，不等待
+    duration_comparison: '>='    # 持续时间不小于minimum_duration就算
+outputs:                         # 选择额外导出的数据及格式；默认结果表由运行入口提供
+  can_frames:                    # 写出原报文文件；不写scope时整段会话都写出
+    format: asc                  # 输出ASC文本文件
+    name: vehicle_edited         # 输出报文文件名，不含扩展名
+    edits:                       # 按信号改写报文的原始值
+      - signal: pack_voltage     # 改signals里的pack_voltage所在的位
+        value: 0                 # 写成0 V
+        when:                    # 只在规则的活动里改
+          rule: working          # 每次活动[开始, 结束)里的帧；条件按原文件的值算
+    fix_counter_checksum: true   # 改写后校正计数器与校验码
+    protection:                  # 带计数器、校验码的报文及算法
+      - frame_id: '0x1E5'        # BMS_Status报文
+        counter: BMS_Counter     # 计数器信号
+        checksum: BMS_Checksum   # 校验码信号
+        algorithm: sum_xor_ff    # 第0至6字节相加取低8位，再与0xFF异或

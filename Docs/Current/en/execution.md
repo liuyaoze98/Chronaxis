@@ -6,7 +6,7 @@ The root `execution` object controls how one analysis runs: file workers, numeri
 
 ## Basic configuration: choose the process limit
 
-For ASC/BLF volumes from one experiment, start with a limit of four file workers. Ordinary-analysis workers read, parse and DBC-decode files while the main process preserves continuous analysis state. For [eligible continuous-volume integrals](continuous-files.md#parallel-integrals), workers also evaluate expressions and calculate integral areas within each file; other ordinary calculations remain in the main process. With the [high-performance integrator](fast-energy.md), workers evaluate each message's contribution.
+For ASC/BLF volumes from one experiment, start with a limit of four file workers. Ordinary-analysis workers read, parse and DBC-decode files while the main process preserves continuous analysis state and performs every calculation (see [what workers and the main process do](continuous-files.md#parallel-integrals)). With the [high-performance integrator](fast-energy.md), workers evaluate each message's contribution.
 
 Put this fragment at the root of a complete analysis configuration, aligned with `dataset` and `sources`. If `execution` already exists, add or replace only its `process_count` and retain the other settings. Do not duplicate the parent key.
 
@@ -55,7 +55,7 @@ The paths below are relative to `execution`, for example `execution.backend`. Th
 
 | Field | Type | Required | Default | Meaning and choices |
 |---|---|---|---|---|
-| process_count | integer | No | 1 | Positive file-worker limit for this analysis, excluding the main process and capped by file count. Choose for available CPU and memory; null and Boolean values are invalid. See [supported reading, decoding and integration configurations](continuous-files.md). A frame export that uses [direct export](can-exports.md#export-processes) also uses this limit to decide whether to start extra processes for reading ASC. |
+| process_count | integer | No | 1 | Positive file-worker limit for this analysis, excluding the main process and capped by file count. Choose for available CPU and memory; null and Boolean values are invalid. See [supported reading and decoding configurations](continuous-files.md). A frame export that uses [direct export](can-exports.md#export-processes) also uses this limit to decide whether to start extra processes for reading ASC. |
 | backend | string | No | `auto` | `auto` selects an implementation from the whole plan; `numpy` and `reference` fix the implementation. See the choices below. |
 | batch_rows | integer | No | 65536 | Maximum signal samples delivered in one batch; choose according to available memory and batch overhead. |
 | memory_budget_bytes | integer | No | 1073741824 | Positive shared managed-memory limit, in bytes, for analysis state and file-worker buffers. |
@@ -90,7 +90,7 @@ The [minimal integral configuration](../examples/calculation-minimal.yaml) has `
 
 Both numerical implementations use the same units, validity and missing-data rules. They need not take the same time, and NumPy is not guaranteed to be faster for every task. `AnalysisRunner(backend="reference")` or the single-run CLI option `--backend reference` overrides the plan for that run. The explain fields `requested_backend`, `selected_backend` and `backend_reason` show the request, static selection and reason. The manifest records the actual reference/numpy backend; auto is a selection policy, not a third numerical algorithm. A batch override of auto selects independently for each job. Both use the project's installed dependencies.
 
-When certain conditions hold, the program also hands part of the integration to file workers: when files are read in order (`strict_validation`, `move_to_follow`, or a left-out `file_merge` that reads in order) they calculate the integral areas within each file, and when files are sorted by time (`merge_by_time`) they group each file's messages that share a timestamp. This optimization is chosen automatically; it cannot and need not be switched on, and it does not change what the integral means. See [Appendix: when the parallel integration path applies](#integral-path-conditions) at the end of this page if you are investigating performance.
+The program also chooses how the data that has been read reaches the calculations. In most plans the reading side picks out only the messages this run uses and decodes them in batches, and the main process calculates on whole batches; a few plans that must be handled record by record (for example with input tracing or integrity diagnostics) receive one record at a time. This cannot and need not be switched on, and the results are the same. See [Appendix: how data is handed to the calculations](#integral-path-conditions) at the end of this page if you are investigating performance.
 
 <a id="batch_rows输入批次大小"></a>
 <a id="batch_rows-输入批次大小"></a>
@@ -220,35 +220,32 @@ metadata:               # Optional descriptive metadata
 
 <a id="integral-path-conditions"></a>
 
-## Appendix: when the parallel integration path applies
+## Appendix: how data is handed to the calculations
 
-This section explains when the parallel integration path is used. The program selects it automatically and users do not configure it; a correct result does not by itself show that the optimization was used.
+This section explains how the data that has been read reaches the calculations. The program chooses the way automatically and users do not configure it; both ways support the same analyses and give the same results, and differ only in speed.
 
-The numerical backend and the integration path are selected separately. After `auto` selects `reference`, direct integration still has narrower requirements: in addition to the plan restrictions above, every calculation must be a simple numeric integral over the session; all input signals must come from the same source and CAN message; all integrals must share one interval basis: all actual elapsed time (`actual`), all the same fixed interval (`fixed`), or all the DBC period (`dbc`). With a fixed interval or the DBC period, the timing driver must be a signal referenced by the integral expression (the driver chosen automatically when `driver` is omitted always is), and the DBC period is that message's cycle time in the DBC loaded for this run; integrals must use zero-order hold (`zoh`), without rules, windows, or a calculation `condition`.
+**In batches.** The reading side picks out only the channels and messages this run uses, decodes them to numbers and hands them to the main process a batch at a time; the main process evaluates expressions, accumulates integrals and statistics, and advances rules on whole batches. For BLF and raw CAN CSV, a batch of messages is also decoded in one step from each signal's start bit, length, byte order, sign, factor and offset in the DBC (multiplexed and other irregular signals, and CAN FD frames, are still decoded frame by frame); ASC is decoded frame by frame and then handed over in batches as well. Most plans work this way. The conditions are:
 
-Bindings must also be unambiguous, with ordinary numeric signals that do not capture enum raw codes, and no signal export, tracing, or integrity diagnostics requested. A raw-frame export that uses [direct export](can-exports.md#export-path) does not affect this path, because the export reads the files separately after the analysis has finished reading; with frame-by-frame export the path is not used. These conditions apply to ASC, BLF, raw CAN CSV, and continuous volumes. Conditional integrals keep the general flow even when `reference` is selected, as do plans that mix actual intervals, fixed intervals and the DBC period, use different fixed values, or take the timing driver from another message. If the binding cannot establish eligibility, the general flow is retained before reading the first frame; runtime failures are reported. Explicit `reference` or `numpy` also uses its corresponding general flow.
+- the plan has exactly one source;
+- no expression uses `where`, a host function, or a function that takes the raw enum code;
+- input tracing and integrity diagnostics are not requested, and there are no temporal transforms;
+- the only export is one signal CSV for the whole session, and every exported signal takes part in a calculation. An original-frame export that uses [direct export](can-exports.md#export-path) does not matter, because the export reads the files separately after the analysis has finished reading.
 
+A plan that contains only per-message calculations (`message_calculations`), with no other calculations or rules and without per-message contribution details (`outputs.contributions` is not `full`), is processed in batches too.
 
-The supported expression forms are signal references, finite numeric constants, `+`, `-`, `*`, `/`, unary negation, `abs`, compatible unit conversion (`quantity` / `to_unit`), and `to_float64`. Every calculation must depend on at least one input signal; every node in a derived expression must meet the same restrictions. `clip`, `minimum`, `maximum`, `where`, `square`, `sqrt`, lookup and host-function calls are valid in their documented contexts but do not select this integration path. Signal types must be `int64`, `uint64` or `float64`, without captured enum codes. Source, channel, frame ID and frame-type facts must establish one common physical message; defaults already resolved from the DBC count as established facts, so users need not repeat optional locator fields.
+**Record by record.** A plan that does not meet these conditions receives decoded results one record at a time and processes them one at a time, which is slower.
 
-Using the same [two-volume configuration](../examples/continuous-parallel.yaml), change only `calculations[0].expr`:
+Plans that contain only session integrals used to have a dedicated method: file workers calculated the integral areas inside each file, or grouped the messages that share a timestamp. Batches are now faster, so these plans use them as well and the main process does the calculation; [workers only read and decode](continuous-files.md#parallel-integrals). `source_execution` in `explain` therefore reports the reader-process limit and the possible use of temporary merge files as for ordinary reading: for a pure-BLF, integral-only plan sorted by time with a process limit of `1`, `read_process_limit` is `0` and `temporary_merge_files` is `false`.
 
-| Expression | Numerical backend | File workers calculate areas? | Result |
-|---|---|---|---|
-| `abs(power)` | `reference` | Yes, if the budget admits the path | 38 J |
-| `power * 2` | `reference` | Yes, if the budget admits the path | 76 J |
-| `clip(power, quantity(0,"W"), quantity(1000,"W"))` | `reference` | No; they still read and decode | 38 J |
-| `minimum(power, power)` | `reference` | No; they still read and decode | 38 J |
+Using the same [two-volume configuration](../examples/continuous-parallel.yaml), change only `calculations[0].expr`; all four forms are calculated in batches by the main process:
 
-A derived signal defined as `twice_power = power * 2` has the same expression eligibility. `explain.selected_backend` and `source_execution.read_process_limit` describe different choices; neither proves that workers calculated integral areas. A successful result alone does not prove this optimization was used.
+| Expression | Numerical backend | Result |
+|---|---|---|
+| `abs(power)` | `reference` | 38 J |
+| `power * 2` | `reference` | 76 J |
+| `clip(power, quantity(0,"W"), quantity(1000,"W"))` | `reference` | 38 J |
+| `minimum(power, power)` | `reference` | 38 J |
 
-An eligible task with exactly one ASC/BLF source and at least two files also hands part of the work to file workers; no extra switch is needed:
+A derived signal defined as `twice_power = power * 2` gives the same result. `explain.selected_backend` and `source_execution.read_process_limit` describe the backend and the reader limit; neither shows whether data was handed over in batches or record by record, and a correct result does not show that the faster way was used.
 
-- Files read in order (`file_merge: strict_validation`, `move_to_follow`, or left out and reading in order) with `process_count` greater than `1`: workers read, decode, evaluate expressions and calculate integral areas within each file; the main process handles file boundaries and accumulates areas in their original order.
-- Files sorted by time (`file_merge: merge_by_time`, or left out and sorting by time; also with `process_count: 1`): workers read, decode and group each file's target messages that share a timestamp; after every file has been read, the main process merges the groups in time and file order, then evaluates and accumulates them with the same rules as the existing path.
-
-Both require `auto`, without lookup declarations, non-integral calculations or exports (a raw-frame export that uses direct export is allowed), and give the same results as the existing path. Raw CAN CSV, single-file runs, and runs reading files in order with a process limit of `1` keep their existing paths.
-
-The parallel integration path checks its budget before reading the first frame. If it does not fit, the original reading and calculation path is used. If that path also does not fit, or a budget, data or process failure occurs after reading begins, execution stops and reports the error; it does not reread data with another algorithm. File workers share the current memory budget rather than each receiving another copy of it.
-
-This path changes only where the work is done, not what the integral means. With 4000W at 0s, 4800W at 0.12s, one more power message at 0.30s where the recording ends, and all values valid, actual intervals give 4000×0.12 + 4800×0.18 = 1344J. A fixed 0.1s interval counts one interval between each pair of consecutive power messages and adds no tail after the last one, giving 4000×0.1 + 4800×0.1 = 880J, the same as the general flow. The DBC period works the same way with the message's DBC cycle time as the interval; a 100ms cycle also gives 880J. It does not substitute a DBC period or change the [high-performance integrator](fast-energy.md), which sums each expression contribution.
+The way data is handed over changes only how it travels, not what the integral means. With 4000W at 0s, 4800W at 0.12s, one more power message at 0.30s where the recording ends, and all values valid, actual intervals give 4000×0.12 + 4800×0.18 = 1344J. A fixed 0.1s interval counts one interval between each pair of consecutive power messages and adds no tail after the last one, giving 4000×0.1 + 4800×0.1 = 880J, the same as the general flow. The DBC period works the same way with the message's DBC cycle time as the interval; a 100ms cycle also gives 880J. It does not substitute a DBC period or change the [high-performance integrator](fast-energy.md), which sums each expression contribution.

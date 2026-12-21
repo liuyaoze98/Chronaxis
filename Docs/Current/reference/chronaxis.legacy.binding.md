@@ -4,8 +4,14 @@
 
 本模块只使用调用方已加载的数据库，不打开 DBC 或日志。候选表仅覆盖当前
 请求字段；每次运行保存有限的已见身份，避免省略帧型时混合两种同 ID 报文。
+位段字段（BIT-SIGNAL-01，signal为sources.bit_fields的规范文字）不查DBC：解析器按文字还原位段参数，
+各自持有一条单信号解码定义；哪一帧带它只看通道、报文ID与帧型，取位用与DBC信号相同的解码函数。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
+
+## 相关类型
+
+[BitField](chronaxis.sources.bit_fields.md#api-BitField)
 
 ## 对象导航
 
@@ -18,7 +24,16 @@
 |[`FrameBindingResolver.__init__`](#api-FrameBindingResolver-__init__)|为本次所需信号建立有限DBC候选，不保存日志副本。|
 |[`FrameBindingResolver.fields_for`](#api-FrameBindingResolver-fields_for)|依据实际帧取得本次绑定，并拒绝后来出现的另一种匹配身份。|
 |[`FrameBindingResolver.message_for`](#api-FrameBindingResolver-message_for)|依据实际帧取得本次绑定，并拒绝后来出现的另一种匹配身份。|
+|[`FrameBindingResolver.bit_values`](#api-FrameBindingResolver-bit_values)|解出这一帧实际带有的位段字段（BIT-SIGNAL-01）。|
 |[`FrameBindingResolver.missing_flags`](#api-FrameBindingResolver-missing_flags)|仅补原始CSV缺失的类型信息，已有列保持原值。|
+
+<details><summary>导入与重导出来源（展开）</summary>
+
+```python
+from ..sources.bit_fields import BitField, is_bit_field
+```
+
+</details>
 
 <a id="api-field_matches"></a>
 ## `field_matches`
@@ -44,7 +59,7 @@ bool；这里只判断身份，不解码。
 
 属性访问错误表示调用方未传约定模型。
 
-源码：[`src/chronaxis/legacy/binding.py:8`](../../../src/chronaxis/legacy/binding.py#L8)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:12`](../../../src/chronaxis/legacy/binding.py#L12)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-dbc_candidates"></a>
 ## `dbc_candidates`
@@ -73,7 +88,7 @@ cantools Message元组，保留不同实际类型的候选。
 
 ValueError：ID不存在、所需信号不唯一/缺失、指定类型无匹配，或同ID同类型仍有重复定义。
 
-源码：[`src/chronaxis/legacy/binding.py:17`](../../../src/chronaxis/legacy/binding.py#L17)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:21`](../../../src/chronaxis/legacy/binding.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-select_message"></a>
 ## `select_message`
@@ -99,7 +114,7 @@ select_message(candidates, frame)
 
 ValueError：实际类型也不能排除多个定义。
 
-源码：[`src/chronaxis/legacy/binding.py:47`](../../../src/chronaxis/legacy/binding.py#L47)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:51`](../../../src/chronaxis/legacy/binding.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameBindingResolver"></a>
 ## `FrameBindingResolver`
@@ -111,7 +126,7 @@ FrameBindingResolver(db, fields)
 ```
 
 
-源码：[`src/chronaxis/legacy/binding.py:65`](../../../src/chronaxis/legacy/binding.py#L65)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:69`](../../../src/chronaxis/legacy/binding.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameBindingResolver-__init__"></a>
 ### `FrameBindingResolver.__init__`
@@ -137,7 +152,7 @@ None。
 
 ValueError：字段、ID或DBC定义不明确。
 
-源码：[`src/chronaxis/legacy/binding.py:69`](../../../src/chronaxis/legacy/binding.py#L69)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:73`](../../../src/chronaxis/legacy/binding.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameBindingResolver-fields_for"></a>
 ### `FrameBindingResolver.fields_for`
@@ -162,7 +177,7 @@ FrameBindingResolver.fields_for(frame)
 
 ValueError：同一省略型绑定出现多种实际类型，或一个帧的信号指向不同DBC定义。
 
-源码：[`src/chronaxis/legacy/binding.py:83`](../../../src/chronaxis/legacy/binding.py#L83)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:97`](../../../src/chronaxis/legacy/binding.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameBindingResolver-message_for"></a>
 ### `FrameBindingResolver.message_for`
@@ -188,7 +203,36 @@ FrameBindingResolver.message_for(frame, fields)
 
 ValueError：同一省略型绑定出现多种实际类型，或一个帧的信号指向不同DBC定义。
 
-源码：[`src/chronaxis/legacy/binding.py:112`](../../../src/chronaxis/legacy/binding.py#L112)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:128`](../../../src/chronaxis/legacy/binding.py#L128)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-FrameBindingResolver-bit_values"></a>
+### `FrameBindingResolver.bit_values`
+
+解出这一帧实际带有的位段字段（BIT-SIGNAL-01）。
+
+```python
+FrameBindingResolver.bit_values(frame: 'LegacyRawFrame', fields: tuple, short: dict) -> list
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`frame`|LegacyRawFrame|是|无|位置或关键字。frame为实际数据帧|
+|`fields`|tuple|是|无|位置或关键字。fields为fields_for给出的本帧字段（其中的DBC字段被跳过）|
+|`short`|dict|是|无|位置或关键字。short为调用方持有的计数表{字段: 帧数}，帧比位段所需字节短时在这里加1。|
+
+#### 返回说明
+
+[(字段, 解码值), ...]，只含这一帧带有的位段字段，顺序同fields。
+
+#### 异常说明
+
+cantools解码错误原样传出。规则: 先看only_if——指定字节不都等于给定值的帧不带这个信号，不计数、不交付；再看帧长——数据比位段所需的字节短时同样不交付，并计入short（运行结束时告诉用户）。两种情况都不产生更新，信号的前值保留到有效期结束。
+
+返回类型：list。
+
+源码：[`src/chronaxis/legacy/binding.py:147`](../../../src/chronaxis/legacy/binding.py#L147)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameBindingResolver-missing_flags"></a>
 ### `FrameBindingResolver.missing_flags`
@@ -216,4 +260,4 @@ FrameBindingResolver.missing_flags(channel, frame_id, extended, fd)
 
 ValueError：无法唯一补足，提示需要的列映射或绑定选项。
 
-源码：[`src/chronaxis/legacy/binding.py:128`](../../../src/chronaxis/legacy/binding.py#L128)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:174`](../../../src/chronaxis/legacy/binding.py#L174)（行号对应 Chronaxis 0.6.0 源码）。

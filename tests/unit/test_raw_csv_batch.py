@@ -4,6 +4,13 @@
 比较逐条记录、读完后的计数与行号、最早最晚时间；出错的文件比较出错前交出的记录和错误文字（含行号）。
 合成数据覆盖多种列布局、时间格式、进制、分隔符、编码，以及整批读不通而要逐行兜底的各种行。
 另用小到几十字节的块反复切分，核对结果不随块的切法变化；并核对干净的文件确实没有一行走逐行解析。
+
+PERF-ROUND3-01/G4另核对“只解析用得到的行”（skip_unused_rows，以及按ID跳行时的同一做法）：
+    写法规范的文件，交出的记录、计数、行号、最早最晚时间与逐行解析相同，不随块的切法变化；
+    用不到的行写坏了（数据、时间、控制字符、时间回退）不再报错，目标行照常交出；
+    仍然报错的情况：用不到的行连报文ID都读不出、坏行正好是一块的第一行或最后一行、目标行自己写坏了——文字与逐行解析相同；
+    分隔符是竖线、声明了跨午夜阈值时不这样做，用不到的坏行照旧报错；
+    整块扫描只解析一部分行时，这些行的各字段与全部解析时相同。
 """
 
 import random
@@ -12,11 +19,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+
 from chronaxis.results.budget import ResourceBudget
 from chronaxis.sources import raw_csv
 from chronaxis.sources.raw_can import CANTextError
 from chronaxis.sources.raw_csv import CANCSVRead, CANCSVSpec, CSVTimeSpec
-from chronaxis.sources.raw_csv_batch import CSVBatchPlan
+from chronaxis.sources.raw_csv_batch import CSVBatchPlan, scan_csv_block
 from chronaxis.sources.raw_csv_layout import CANCSVLayout, ColumnMapping
 
 DEVICE_HEAD = '序号,通道,传输方向,时间戳,ID,帧格式,帧类型,长度,数据,'
@@ -217,6 +226,131 @@ class RawCSVBatchTests(unittest.TestCase):
         expected = self.both(self.device(rows), emit_frame_ids=(0x1AC,), channel=0)
         self.assertIn(':23:', expected['error'])
         self.assertEqual(len(expected['records']), 6)
+
+    def test_skip_unused_rows_matches_plain_on_clean_file(self):
+        """写法规范的文件：只解析用得到的行时，交出的记录、计数、行号、最早最晚时间与逐行解析相同。参数: 无。返回: None。异常: 断言失败。"""
+        rows = [device_row(index, 6_000_000 + index * 1000, channel=1 + index % 2, identifier=0x1AC if index % 3 == 0 else 0x200 + index % 5)
+                for index in range(90)]
+        # 一条目标行的数据没有按两位十六进制写：整批读不通，由逐行解析交出，次序不变。
+        rows[33] = device_row(33, 6_033_000, identifier=0x1AC, dlc=2, data='1 2')
+        spec = self.device(rows)
+        everything = self.read(spec, False)
+        wanted = [record for record in everything['records'] if record.frame.channel == 0 and record.frame.arbitration_id == 0x1AC]
+        expected = self.both(spec, emit_frame_ids=(0x1AC,), channel=0, skip_unused_rows=True)
+        self.assertIsNone(expected['error'])
+        self.assertEqual(expected['records'], wanted)
+        self.assertEqual((expected['count'], expected['first'], expected['last']),
+                         (90, everything['records'][0].time_ns, everything['records'][-1].time_ns))
+        # 一整块里只有那条目标行、首行与末行之外的目标行都整批读通：逐行解析恰好一次。
+        self.assertEqual(self.read(spec, True, emit_frame_ids=(0x1AC,), channel=0, skip_unused_rows=True)['slow'], 1)
+
+    def test_skip_unused_rows_ignores_bad_unused_rows(self):
+        """用不到的行写坏了不再报错；不允许跳过时照旧报错。参数: 无。返回: None。异常: 断言失败。"""
+        rows = [device_row(index, 7_000_000 + index * 1000, identifier=0x1AC if index % 4 == 0 else 0x300) for index in range(40)]
+        rows[21] = rows[21].replace('0x08,', '0x08,GG ', 1)                       # 数据不是十六进制
+        rows[22] = rows[22].replace('00:00:07.022.0', '00:00:xx', 1)             # 时间读不出
+        rows[23] = rows[23].replace('接收', '接\x01收', 1)                        # 控制字符
+        rows[26] = device_row(26, 6_000_000, identifier=0x300)                    # 时间早于前一行
+        spec = self.device(rows)
+        self.assertIn('00:00:xx', rows[22])
+        kept = self.read(spec, True, emit_frame_ids=(0x1AC,), channel=0)
+        self.assertIn(':23:', kept['error'])
+        actual = self.read(spec, True, emit_frame_ids=(0x1AC,), channel=0, skip_unused_rows=True)
+        self.assertIsNone(actual['error'])
+        self.assertEqual([record.sequence for record in actual['records']], list(range(0, 40, 4)))
+        self.assertEqual((actual['count'], actual['line'], actual['slow']), (40, 41, 0))
+        self.assertEqual((actual['first'], actual['last']), (7_000_000_000, 7_039_000_000))
+        # 逐行解析不受这个参数影响，仍核对全部行。
+        self.assertIn(':23:', self.read(spec, False, emit_frame_ids=(0x1AC,), channel=0, skip_unused_rows=True)['error'])
+
+    def test_skip_unused_rows_still_reports_these(self):
+        """仍然报错的情况：ID读不出的行、文件第一行与最后一行、目标行——文字与逐行解析相同。参数: 无。返回: None。异常: 断言失败。"""
+        def rows():
+            """四十行，每四行一条目标报文。参数: 无。返回: 行的列表。异常: 无。"""
+            return [device_row(index, 7_000_000 + index * 1000, identifier=0x1AC if index % 4 == 0 else 0x300) for index in range(40)]
+        options = dict(emit_frame_ids=(0x1AC,), channel=0, skip_unused_rows=True)
+
+        def failure(broken: list) -> dict:
+            """两种读法在同一行报同样的错、之前交出的记录相同（各种块大小）。参数: broken为行的列表。返回: 逐行解析的结果。异常: 断言失败。
+            出错后的计数与最早最晚时间不比较：逐行解析停在出错行的前一行，只解析用得到的行时停在前一条参与核对的行。"""
+            spec = self.device(broken)
+            expected = self.read(spec, False, **options)
+            for size in (37, 300, 1 << 20):
+                actual = self.read(spec, True, block_bytes=size, **options)
+                self.assertEqual((actual['error'], actual['records']), (expected['error'], expected['records']), size)
+            return expected
+        # 用不到的行，报文ID读不出。
+        broken = rows()
+        broken[21] = broken[21].replace('0x00000300', '0xZZ', 1)
+        expected = failure(broken)
+        self.assertIn(':23:', expected['error'])
+        self.assertEqual(len(expected['records']), 6)
+        # 目标行自己写坏了。
+        broken = rows()
+        broken[24] = broken[24].replace('0x08,', '0x08,GG ', 1)
+        expected = failure(broken)
+        self.assertIn(':26:', expected['error'])
+        self.assertEqual(len(expected['records']), 6)
+        # 目标行的时间早于前面的行。
+        broken = rows()
+        broken[24] = device_row(24, 6_000_000, identifier=0x1AC)
+        self.assertIn(':26:', failure(broken)['error'])
+        # 用不到的坏行正好是文件的最后一行、第一行：整块读时它们是块的末行、首行，仍然完整核对。
+        for position, line in ((39, ':41:'), (1, None)):
+            broken = rows()
+            broken[position] = broken[position].replace('0x08,', '0x08,GG ', 1)
+            actual = self.read(self.device(broken), True, **options)
+            self.assertEqual(actual['error'] is not None and line in actual['error'], line is not None, position)
+        broken = rows()
+        broken[0], broken[1] = broken[1].replace('0x08,', '0x08,GG ', 1), broken[0]
+        self.assertIn(':2:', self.read(self.device(broken), True, **options)['error'])
+
+    def test_skip_unused_rows_not_applied(self):
+        """分隔符是竖线、声明了跨午夜阈值：不跳过用不到的行，坏行照旧报错，与逐行解析相同。参数: 无。返回: None。异常: 断言失败。"""
+        lines = ['|'.join([str(index), f'{0x120 if index % 3 == 0 else 0x300:x}', '2', '0a0b' if index != 7 else 'zz0b', 'Rx', 'false'])
+                 for index in range(12)]
+        spec = CANCSVSpec(self.write(lines, encoding='utf-8'), self.other_layout(delimiter='|'), CSVTimeSpec(unit='s'),
+                          id_base=16, payload_style='contiguous')
+        expected = self.both(spec, emit_frame_ids=(0x120,), skip_unused_rows=True)
+        self.assertIn(':8:', expected['error'])
+        self.assertEqual(len(expected['records']), 3)
+        rows = [device_row(index, 9_000_000 + index * 1000, identifier=0x1AC if index % 4 == 0 else 0x300) for index in range(20)]
+        rows[9] = rows[9].replace('0x08,', '0x08,GG ', 1)
+        time = CSVTimeSpec(format='clock-ms-us-v1', rollover_min_drop_ns=43200 * 10**9)
+        spec = CANCSVSpec(self.write([DEVICE_HEAD, *rows]), device_layout(), time, length_base=16, channel_origin=1)
+        expected = self.both(spec, emit_frame_ids=(0x1AC,), channel=0, skip_unused_rows=True)
+        self.assertIn(':11:', expected['error'])
+
+    def test_scan_selected_rows_equal_full_scan(self):
+        """整块扫描只解析一部分行时，rows是选中的ID、ID读不出的行与首末行；这些行的各字段与全部解析时相同。参数: 无。返回: None。异常: 断言失败。"""
+        rows = [device_row(index, 5_000_000 + index * 1000, channel=1 + index % 3, sending=index % 2 == 0,
+                           identifier=(0x1AC, 0x2AC, 0x18FF50E5)[index % 3], extended=index % 3 == 2, dlc=(8, 3, 9)[index % 3])
+                for index in range(60)]
+        rows[13] = rows[13].replace('0x000002ac', '0x2ZZ', 1)
+        rows[16] = rows[16].replace('0x03,', '0x03,GG ', 1)
+        raw = ('\n'.join(rows) + '\n').encode('gbk')
+        spec = self.device(rows)
+        reader = CANCSVRead(spec, ResourceBudget())
+        try:
+            reader._initialize()
+            plan = CSVBatchPlan.build(spec, reader._bound, raw_csv._uint)
+        finally:
+            reader.close()
+        whole = scan_csv_block(plan, raw)
+        self.assertIsNone(whole.rows)
+        selected = np.array([0x1AC, 0x18FF50E5], dtype=np.int64)
+        for edges in (False, True):
+            part = scan_csv_block(plan, raw, selected, edges)
+            wanted = [index for index in range(60) if index % 3 != 1 or index == 13 or edges and index in (0, 59)]
+            self.assertEqual(part.rows.tolist(), wanted)
+            self.assertEqual(part.identifier[part.id_ok].tolist(), whole.identifier[whole.id_ok].tolist())
+            self.assertEqual(part.id_ok.tolist(), whole.id_ok.tolist())
+            for name in ('fast', 'stamp', 'channel', 'extended', 'rx', 'dlc', 'size', 'data', 'time_begin', 'time_length'):
+                self.assertEqual(getattr(part, name)[part.rows].tolist(), getattr(whole, name)[part.rows].tolist(), name)
+            # 没解析的行不算读通，也不会被当成要逐行解析的行。
+            skipped = np.setdiff1d(np.arange(60), part.rows)
+            self.assertFalse(part.fast[skipped].any())
+            self.assertTrue(part.skip_ok[skipped].all())
 
     def test_selected_ids_skips_rows_like_plain(self):
         """按ID跳行：无关的行即使别的列写坏了也照样跳过，选中的行相同。参数: 无。返回: None。异常: 断言失败。"""

@@ -49,6 +49,9 @@ class CANFramesOutput:
     window: str | None = None
     resampling: FrameGridSpec | None = None
     rules: tuple[FrameRebuildRule,...] = ()
+    edits: tuple = ()  # 按信号改写（CAN-TOOLS-03/C2）：results.frame_edit.EditRequest元组，按列出的先后；没写时为空元组。
+    fix_counter_checksum: 'bool | None' = None  # 计数器与校验码校正的开关（C3）；没写时为None。
+    protection: object = None  # 打开校正时为results.frame_protection.ProtectionSet（各报文的计数器、校验码与算法）；没打开时为None。
 
     def __post_init__(self):
         """校验来源、独立规格和重建规则。参数: 字段。返回: None。异常: 类型/范围错。
@@ -63,6 +66,9 @@ class CANFramesOutput:
         identities={(r.channel,r.frame_id,r.is_extended,r.is_fd) for r in self.rules}
         if len(identities)!=len(self.rules) or self.resampling is not None and not self.rules and self.resampling.unknown_policy!='nearest':
             raise ValueError('duplicate rebuild rules, or no rule that can run')
+        # 改写不与重采样同用：重建的帧再改写，语义不清（CAN-TOOLS-03决定第16项）。
+        if type(self.edits) is not tuple or self.edits and self.resampling is not None:
+            raise ValueError('edits must be a tuple and cannot be combined with resampling')
 
 
 def _typed_scope(scope,window,*,allow_all=False):
@@ -186,10 +192,14 @@ def _signal_grid_driver(definitions,sources,continuous,driver,path):
     if driver is not None:
         if type(driver) is not str or driver not in continuous:
             raise PlanValidationError(path+'.resampling.period.driver','the driver must be one of the continuous source signals of this export')
-        return driver
-    if len(candidates)!=1:
+    elif len(candidates)!=1:
         raise PlanValidationError(path+'.resampling.period.driver','with several frame periods, name the driver signal')
-    return next(iter(candidates.values()))
+    else:
+        driver=next(iter(candidates.values()))
+    # 驱动信号是位段信号时周期取它声明的period（BIT-SIGNAL-01）；没有声明就在这里报错。
+    from .intervals import _require_bit_period
+    _require_bit_period(definitions[driver],path+'.resampling.period')
+    return driver
 
 
 def parse_signal_output(value,signals,windows,*,sources=()):
@@ -243,14 +253,19 @@ def _blf_only(source: object) -> bool:
     return bool(inputs) and all(item.path.suffix.lower()=='.blf' for item in inputs)
 
 
-def parse_frame_output(value,sources,windows):
-    """核帧来源、日期和可选重建规则。参数: value、当前来源/窗口。返回: CANFramesOutput或None。异常: 定位配置错。
+def parse_frame_output(value,sources,windows,*,signals: tuple = (),rules: tuple = ()):
+    """核帧来源、日期、可选重建规则与按信号改写。
+
+    参数: value为outputs.can_frames的原值；sources、windows为当前来源与窗口；
+        signals (tuple): 已编译的信号（SignalPlan），改写里写signal时用；rules (tuple): 已编译的规则，改写里写when时用。
+    返回: CANFramesOutput或None。异常: 定位配置错。
     """
     if value is None:
         return None
     path='$.outputs.can_frames'
     raw=object_at(value,path,('format',),('source','scope','window','resampling','output_offset',
-        'source_time_reference','capture_date','timezone_offset_minutes','split','name','filter'))
+        'source_time_reference','capture_date','timezone_offset_minutes','split','name','filter',
+        'edits','fix_counter_checksum','protection'))
     # 按报文ID与通道筛选（CAN-TOOLS-01）：写了才筛选；写法与报错见results.frame_filter.parse_frame_filter。
     from ..results.frame_filter import parse_frame_filter
     frame_filter=parse_frame_filter(raw.get('filter'),path+'.filter')
@@ -295,7 +310,7 @@ def parse_frame_output(value,sources,windows):
         check_frame_names(spec,declared,scope,windows)
     except ValueError as error:
         raise PlanValidationError(path+'.name',str(error)) from error
-    grid=None; rules=[]
+    grid=None; rebuild=[]
     if raw.get('resampling') is not None:
         # 报文重采样要按DBC重写信号：来源没有DBC时报错（FRAME-CONVERT-01）。
         from .inputs import require_dbc
@@ -327,19 +342,66 @@ def parse_frame_output(value,sources,windows):
                 tuple(array_at(item.get('protected',[]),where+'.protected')),item.get('same_time_policy','error'))
             if rule.channel!=declared.config.channel:
                 raise PlanValidationError(where+'.channel','the rebuild rule channel must match the DBC channel of the source')
-            rules.append(rule)
-        identities=[(r.channel,r.frame_id,r.is_extended,r.is_fd) for r in rules]
-        if len(rules)>4096 or len(set(identities))!=len(rules):
+            rebuild.append(rule)
+        identities=[(r.channel,r.frame_id,r.is_extended,r.is_fd) for r in rebuild]
+        if len(rebuild)>4096 or len(set(identities))!=len(rebuild):
             raise PlanValidationError(path+'.resampling.messages','duplicate frame rules, or more than 4096')
-        if not rules and grid.unknown_policy!='nearest':
+        if not rebuild and grid.unknown_policy!='nearest':
             raise PlanValidationError(path+'.resampling.messages','a rebuild needs a frame list or a nearest-neighbour policy for unknown frames')
         # 筛选作用于写出的全部报文（含重建的）：要重建的报文被筛掉时重建白做，属于配置自相矛盾，运行前报出（CAN-TOOLS-01）。
         if frame_filter is not None:
-            for index,rule in enumerate(rules):
+            for index,rule in enumerate(rebuild):
                 # 规则里的通道是内部编号（从0起），筛选条件的通道从1起。
                 kept_channel=not frame_filter.channels or rule.channel is None or rule.channel+1 in frame_filter.channels
                 inside=lambda ranges: any(low<=rule.frame_id<=high for low,high in ranges)
                 if not kept_channel or frame_filter.ids and not inside(frame_filter.ids) or inside(frame_filter.exclude_ids):
                     raise PlanValidationError(f'{path}.resampling.messages[{index}]',
                         f'frame 0x{rule.frame_id:X} to rebuild is removed by filter: let it through the filter, or delete it from resampling.messages')
-    return CANFramesOutput(source,spec,scope,window,grid,tuple(rules))
+    edits,fix,protection=_frame_edits(raw,path,declared,sources,signals,rules,windows,grid)
+    return CANFramesOutput(source,spec,scope,window,grid,tuple(rebuild),edits,fix,protection)
+
+
+def _frame_edits(raw: dict, path: str, declared: 'SourcePlan', sources: tuple, signals: tuple, rules: tuple, windows: tuple,
+                 grid: 'FrameGridSpec | None') -> tuple:
+    """核对分析配置里的按信号改写（CAN-TOOLS-03/C2）。
+
+    参数: raw (dict): outputs.can_frames的原对象；path (str): 它的位置；declared (SourcePlan): 导出报文的来源；
+        sources (tuple): 全部来源；signals (tuple): 已编译的信号；rules (tuple): 已编译的规则；windows (tuple): 窗口；
+        grid (FrameGridSpec | None): 报文重采样的设置。
+    返回: (EditRequest元组, fix_counter_checksum或None, results.frame_protection.ProtectionSet或None)；没写edits时为((), None, None)；
+        没打开校正时第三项为None。
+    异常: PlanValidationError为没写edits却写了fix_counter_checksum或protection、与resampling同写、
+        DBC读不了、改写的写法不对（见results.frame_edit.read_edits）、校正的写法不对（见results.frame_protection.read_protection）。
+    做法: 来源的DBC按计划编译的同一次加载取得（AnalysisPlan.from_dict期间同一份DBC只加载一次，AGENTS 8.4.2）。
+    """
+    for key in ('fix_counter_checksum','protection'):
+        # 校正只用于改写（决定第15项）：没写edits时写了这两项（包括写false）都报错。
+        if key in raw and 'edits' not in raw:
+            raise PlanValidationError(f'{path}.{key}',f'{key} is only used when signals are edited ({path}.edits), and this config has no edits',
+                                      hint=f'delete {key}, or write edits')
+    if 'edits' not in raw:
+        return (),None,None
+    if grid is not None:
+        raise PlanValidationError(path+'.edits','edits cannot be combined with resampling: editing rebuilt frames is not defined',
+                                  hint='export the frames without resampling to edit them, or remove edits')
+    fix=raw.get('fix_counter_checksum')
+    if 'fix_counter_checksum' in raw and type(fix) is not bool:
+        raise PlanValidationError(path+'.fix_counter_checksum','must be true or false')
+    from pathlib import Path
+    from .frame_signals import DbcChannels, load_dbc_channels
+    from ..results.frame_edit import EditContext, read_edits
+    index=next(number for number,item in enumerate(sources) if item.name==declared.name)
+    where=f'$.sources[{index}].dbc_by_channel'
+    config=declared.config
+    dbc_path=getattr(config,'dbc_path',None)
+    channel=getattr(config,'channel',None)
+    if dbc_path is not None and channel is not None:
+        dbcs=load_dbc_channels({str(channel+1):str(dbc_path)},Path(dbc_path).parent,where)
+    else:
+        dbcs=DbcChannels((),where)
+    context=EditContext(declared.name,{item.definition.name:item.definition for item in signals},
+                        tuple(rule.rule_id for rule in rules),tuple(window.window_id for window in windows))
+    edits=read_edits(raw['edits'],path+'.edits',dbcs,context)
+    # 计数器与校验码的校正（C3）：与转换配置同一套检查；没打开时为None。
+    from ..results.frame_protection import read_protection
+    return edits,fix,read_protection(raw.get('protection'),path,dbcs,fix,edits,'protection' in raw)

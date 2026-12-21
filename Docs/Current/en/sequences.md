@@ -47,7 +47,7 @@ sequences:                   # Pair requests with permitted responses
 | max_delay | Duration string | Required | Maximum delay, at least min_delay. A response exactly at `2s` matches a 2 s deadline; a later response does not. |
 | max_pending | Integer | Default 65536 | Positive maximum number of pending requests. Exceeding it raises an error, rather than discarding requests or converting them to timeouts. |
 
-The referenced rules may be `rising_edge`, `falling_edge` or `start_only` (with its repeat settings). `condition_duration`, `hysteresis`, `debounce` and `start_end` produce activities, and `window_delta` is not connected to pairing in this version; these cannot be used in start/response.
+The referenced rules may be `rising_edge`, `falling_edge`, `start_only` (with its repeat settings) or a `transition` without hold durations (the moment one state goes straight to another). `condition_duration`, `hysteresis`, `debounce` and `start_end` produce activities, and `window_delta` is not connected to pairing in this version; these cannot be used in start/response.
 
 The optional per-pair `interval` selects actual, fixed or DBC timing and otherwise inherits `intervals.default`; see [Calculation intervals](intervals.md). The minimal example omits min_delay and max_pending to use 0s and 65536.
 

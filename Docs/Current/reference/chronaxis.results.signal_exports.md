@@ -65,7 +65,7 @@ class SignalCSVExportSpec
 |`signals`|tuple[str, ...]|是|无|唯一非空别名，最多4096，保持配置顺序。|
 |`resampling`|[SignalGridSpec](chronaxis.results.signal_grid.md#api-SignalGridSpec) &#124; None|否|None|默认原始采样，显式连续量才进入线性网格。|
 
-源码：[`src/chronaxis/results/signal_exports.py:27`](../../../src/chronaxis/results/signal_exports.py#L27)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:27`](../../../src/chronaxis/results/signal_exports.py#L27)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SignalCSVExportSpec-__post_init__"></a>
 ### `SignalCSVExportSpec.__post_init__`
@@ -95,7 +95,7 @@ SignalCSVExportSpec.__post_init__()
 
 - `ValueError`：`A signal CSV needs 1 to 4096 aliases` - `ValueError`：`Duplicate alias in the signal CSV` - `ValueError`：`Resampled signals must be a subset of the chosen signals`
 
-源码：[`src/chronaxis/results/signal_exports.py:33`](../../../src/chronaxis/results/signal_exports.py#L33)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:33`](../../../src/chronaxis/results/signal_exports.py#L33)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_csv_bytes"></a>
 ## `_csv_bytes`
@@ -120,7 +120,7 @@ UTF8 bytes。
 
 CSV/Unicode/内存错。
 
-源码：[`src/chronaxis/results/signal_exports.py:51`](../../../src/chronaxis/results/signal_exports.py#L51)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:51`](../../../src/chronaxis/results/signal_exports.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_sample_row"></a>
 ## `_sample_row`
@@ -146,7 +146,7 @@ _sample_row(sample, compact=False)
 
 安全编码错。
 
-源码：[`src/chronaxis/results/signal_exports.py:60`](../../../src/chronaxis/results/signal_exports.py#L60)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:60`](../../../src/chronaxis/results/signal_exports.py#L60)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_reference_json"></a>
 ## `_reference_json`
@@ -171,7 +171,7 @@ JSON文本或空字符串。
 
 安全编码错。
 
-源码：[`src/chronaxis/results/signal_exports.py:74`](../../../src/chronaxis/results/signal_exports.py#L74)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:74`](../../../src/chronaxis/results/signal_exports.py#L74)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_write_grid"></a>
 ## `_write_grid`
@@ -199,7 +199,7 @@ _write_grid(owner, rows, counts, compact=False)
 
 编码/预算/I/O/取消错。
 
-源码：[`src/chronaxis/results/signal_exports.py:81`](../../../src/chronaxis/results/signal_exports.py#L81)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:81`](../../../src/chronaxis/results/signal_exports.py#L81)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SignalCSVWriter"></a>
 ## `SignalCSVWriter`
@@ -213,7 +213,7 @@ SignalCSVWriter(spec, interval, destination, budget, *, device_label, check_canc
 继承关系：[ExportFiles](chronaxis.results.export_files.md#api-ExportFiles)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/results/signal_exports.py:101`](../../../src/chronaxis/results/signal_exports.py#L101)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:101`](../../../src/chronaxis/results/signal_exports.py#L101)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SignalCSVWriter-__init__"></a>
 ### `SignalCSVWriter.__init__`
@@ -248,7 +248,7 @@ owner。
 
 原构造错。
 
-源码：[`src/chronaxis/results/signal_exports.py:104`](../../../src/chronaxis/results/signal_exports.py#L104)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:104`](../../../src/chronaxis/results/signal_exports.py#L104)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SignalCSVWriter-push"></a>
 ### `SignalCSVWriter.push`
@@ -273,7 +273,7 @@ None。
 
 原输入/写入错。
 
-源码：[`src/chronaxis/results/signal_exports.py:141`](../../../src/chronaxis/results/signal_exports.py#L141)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:141`](../../../src/chronaxis/results/signal_exports.py#L141)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SignalCSVWriter-observed_end"></a>
 ### `SignalCSVWriter.observed_end`
@@ -298,7 +298,7 @@ None。
 
 越界。
 
-源码：[`src/chronaxis/results/signal_exports.py:162`](../../../src/chronaxis/results/signal_exports.py#L162)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:162`](../../../src/chronaxis/results/signal_exports.py#L162)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SignalCSVWriter-complete"></a>
 ### `SignalCSVWriter.complete`
@@ -324,7 +324,7 @@ SignalCSVWriter.complete()
 
 原完成错。
 
-源码：[`src/chronaxis/results/signal_exports.py:172`](../../../src/chronaxis/results/signal_exports.py#L172)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:172`](../../../src/chronaxis/results/signal_exports.py#L172)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-export_signal_csv"></a>
 ## `export_signal_csv`
@@ -364,4 +364,4 @@ export_signal_csv(records, spec, interval, destination, budget, *, device_label,
 
 - `TypeError`：`A signal export needs a selection and an Interval` - `TypeError`：`device_label must be a string` - `ValueError`：`device_label cannot be empty or only spaces; export needs a valid backend and an optional cancel callback` - `TypeError`：`A signal export only accepts decoded history records`
 
-源码：[`src/chronaxis/results/signal_exports.py:192`](../../../src/chronaxis/results/signal_exports.py#L192)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/signal_exports.py:192`](../../../src/chronaxis/results/signal_exports.py#L192)（行号对应 Chronaxis 0.6.0 源码）。

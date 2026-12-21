@@ -14,6 +14,10 @@
         从直接导出退回时，已写的内容全部丢弃，另建一个保留原帧的游标把来源重读一遍。重采样的数据有问题时直接导出
         自己报出与原有导出相同的错误，不退回（FIX-EXPORT-03）。
 direct_frame_source()判断一份计划能否走直接导出；DIRECT_EXPORT_ENABLED为False时一律走原有导出，供同一输入对照两条路径。
+按信号改写（CAN-TOOLS-03/C2）: 原帧导出写了edits时，分析读取期间记下when用到的规则的每次活动（event，起止与计算项scope: {rule}相同，
+    时刻型事件只取那一刻）与窗口的各个片段（segment），写出时换成每条改写的时间范围，交给直接导出（FrameEditSet.apply_batch）
+    或原有导出（FrameEditSet.apply_frame）。条件按原文件的值计算，改写只作用于写出的帧。原有导出这时把各份导出留到seal()再写，
+    保证写出时全部活动与片段都已知道；直接导出本来就在seal()写。
 """
 from ..core.models import Interval
 from ..results.direct_frame_export import DirectRange, export_frames_directly
@@ -128,6 +132,15 @@ class RecordExports:
         self._window_counts={}
         self.worker_process_count=0  # 退回原有导出时重读来源实际启动的文件工作进程数。
         self._option=plan.outputs.can_frames if direct is None else direct.option
+        # 按信号改写（CAN-TOOLS-03/C2）：when用到的规则与窗口、读取期间记下的活动与片段、写出用的改写集合、留到seal()的原有导出。
+        edits=self._option.edits if self._option is not None else ()
+        self._edit_rules={item.when[1] for item in edits if item.when is not None and item.when[0]=='rule'}
+        self._edit_windows={item.when[1] for item in edits if item.when is not None and item.when[0]=='window'}
+        self._activities={name:[] for name in self._edit_rules}  # 规则名→[(起点, 终点)]；时刻型事件为(时刻, 时刻+1纳秒)。
+        self._moments={name:0 for name in self._edit_rules}  # 规则名→其中时刻型事件的个数（摘要提醒用）。
+        self._segments={name:[] for name in self._edit_windows}  # 窗口名→[(起点, 终点)]。
+        self._edit_set=None  # 写出时建立的results.frame_edit.FrameEditSet；没有改写时为None。
+        self._deferred=[]  # 原有导出有改写时留到seal()的各份导出：(实际范围, 片段, 是否含终点, 名字)。
         try:
             _reserve_owned_ram(self,65536,'_fixed_cost')
             # 写成csv只有直接导出这一条路径（FIX-CSV-01）；不适用时在读文件之前就说明，不退到逐帧写出。
@@ -193,6 +206,76 @@ class RecordExports:
                         keys.add(('utc',) if clock.time_type.value=='absolute' else ('relative',clock.timebase_id,clock.origin))
                 if len(keys)>1:raise ValueError('The export and the windows have no common time base')
 
+    def event(self, event: 'Event') -> None:
+        """记下改写的when用到的规则的一次活动（CAN-TOOLS-03/C2）。
+
+        参数: event (Event): 分析得到的一次活动（核心事件）。返回: None。异常: 无。
+        起止与计算项scope: {rule: 名}相同：起点随规则的selection_origin（onset取开始、confirmed取确认），终点取结束；
+        没有结束时刻或终点不晚于起点的是时刻型事件，只改恰在那一刻的帧，记为(时刻, 时刻+1纳秒)。
+        """
+        rule_id=event.rule.rule_id
+        if rule_id not in self._activities:
+            return
+        rule=next(item for item in self._plan.rules if item.rule_id==rule_id)
+        start=event.confirmed_ns if rule.selection_origin=='confirmed' else event.start_ns
+        end=start if event.end_ns is None else event.end_ns
+        if end<=start:
+            self._moments[rule_id]+=1
+            end=start+1
+        self._activities[rule_id].append((start,end))
+
+    def _edits(self):
+        """写出用的改写集合（第一次用到时建立；之后各份导出共用，计数累加）。
+
+        参数: 无。返回: FrameEditSet；没有改写时为None。异常: 无。
+        时间范围: 不写when的改写不限；when指规则的取它的全部活动，指窗口的取它的全部片段；一次也没有时一帧也不改。
+        """
+        option=self._option
+        if option is None or not option.edits:
+            return None
+        if self._edit_set is None:
+            from ..results.frame_edit import NEVER, FrameEditSet
+            intervals=[]
+            for item in option.edits:
+                if item.when is None:
+                    intervals.append(())
+                    continue
+                kind,name=item.when
+                found=self._activities[name] if kind=='rule' else self._segments[name]
+                intervals.append(tuple(sorted(found)) or NEVER)
+            # 打开校正时（C3）连同各报文的计数器、校验码一起交给写出；FrameEditSet各用一份计数从0起的ProtectionSet。
+            self._edit_set=FrameEditSet(option.edits,tuple(intervals),protection=option.protection)
+        return self._edit_set
+
+    def protection_records(self) -> tuple:
+        """打开校正时各报文的计数器、校验码计数与原文件核对结果（运行清单与摘要用，CAN-TOOLS-03/C3）。
+
+        参数: 无。返回: 每个报文一个dict（见results.frame_protection.ProtectionSet.records）的tuple；没打开校正或还没写出时为空tuple。异常: 无。
+        """
+        if self._edit_set is None or self._edit_set.protection is None:
+            return ()
+        return tuple(self._edit_set.protection.records())
+
+    def edit_records(self) -> tuple:
+        """各条改写的计数（运行清单与摘要用，CAN-TOOLS-03/C2）。
+
+        参数: 无。返回: 每条改写一个dict（edit、where、text、when、frames，及可选note）的tuple；没有改写或还没写出时为空tuple。异常: 无。
+        时刻型事件只改恰在那一刻的帧：when指的规则全是时刻型事件、一帧也没改到时，note里提醒用窗口。
+        """
+        if self._edit_set is None:
+            return ()
+        result=[]
+        for item,record in zip(self._option.edits,self._edit_set.records()):
+            record=dict(record,when=None if item.when is None else {item.when[0]:item.when[1]})
+            if item.when is not None and item.when[0]=='rule':
+                name=item.when[1]
+                found=self._activities[name]
+                if found and self._moments[name]==len(found) and record['frames']['hit']==0:
+                    record['note']=(f'the activities of rule {name} are moments, so only frames at exactly those moments are edited, '
+                                    'and there were none; to edit frames around a moment, use a window with pre and post and when: {window: name}')
+            result.append(record)
+        return tuple(result)
+
     def _export(self,actual,segment_id=None,include_end: bool = False,*,cursor=None,index=None,name: 'str | None' = None):
         """借同次封口原帧写一份所需输出。参数: 实际范围/父片段；include_end为是否包含范围终点的原帧；
         cursor为保留了原帧的来源游标，省略时取本次分析的来源游标；index为已预留的导出序号，省略时取下一个序号；
@@ -235,7 +318,8 @@ class RecordExports:
             file_name=fill_name(name_template(name if name is not None else option.spec.name,option.spec.format),option.spec.format)
             export_can_frames(self._rebuild or self._reader,option.spec,interval,destination,self._budget,
                 source=option.source,device_label=self._plan.metadata.get('device_label','pending'),compact=True,
-                integrity=self._plan.diagnostics.integrity,file_consumer=files.extend,include_end=include_end,file_name=file_name)
+                integrity=self._plan.diagnostics.integrity,file_consumer=files.extend,include_end=include_end,file_name=file_name,
+                edits=self._edits())
             if self._rebuild is not None:self._rebuild.close();self._rebuild=None
             if self._reader is not None:self._reader.close();self._reader=None
             # 帧文件名由用户给，可以不是ASCII（FRAME-CONVERT-01）。
@@ -286,7 +370,7 @@ class RecordExports:
             try:
                 results,_=export_frames_directly(self._direct.files,self._direct.file_merge,option.spec,ranges,self._budget,
                     source=option.source,device_label=plan.metadata.get('device_label','pending'),resampling=resampling,
-                    processes=plan.execution.process_count,integrity=plan.diagnostics.integrity)
+                    processes=plan.execution.process_count,integrity=plan.diagnostics.integrity,edits=self._edits())
             except DirectExportUnsupported as error:
                 # 写成csv没有逐帧路径可退：把直接导出不处理的原因告诉用户。
                 if option.spec.format=='csv':
@@ -296,6 +380,9 @@ class RecordExports:
                     raise ValueError('Writing one file per source file failed: the source content is not supported by direct export ('+str(error)+'); remove split or set it to false to export the source files into one file') from error
                 results=None
             if results is None:
+                # 退回原有导出：直接导出那一趟的改写计数作废，重新计。
+                if self._edit_set is not None:
+                    self._edit_set=None
                 self._fall_back()
             else:
                 # 帧文件名由用户给，可以不是ASCII；分开写出的目录里是源文件数个输出文件加清单（FRAME-CONVERT-01）。
@@ -361,11 +448,18 @@ class RecordExports:
             # 整会话原帧导出到最后观测时刻为止都要写出：省略domain或显式终点晚于最后观测时包含该时刻；
             # 显式终点不晚于它时仍按含起点不含终点。
             include_end=actual is not None and (not self._plan.dataset.domain_explicit or cursor.observed_end<domain.end_ns)
+        if self._option.edits:
+            # 有改写时留到seal()：那时规则的全部活动与窗口的全部片段都已知道。
+            self._deferred.append((actual,None,include_end,None))
+            return
         self._export(actual,include_end=include_end)
 
     def segment(self,segment):
         """直接接最终片段，不保存第二份片段历史。参数: CompactSegment。返回: None。异常: 原导出错。"""
         if self._signal is not None:self._signal.segment(segment)
+        # 改写的when指这个窗口时记下片段的实际范围（CAN-TOOLS-03/C2）；与观测没有交集的片段没有范围，不记。
+        if segment.window_id in self._segments and segment.actual is not None:
+            self._segments[segment.window_id].append((segment.actual.start_ns,segment.actual.end_ns))
         if self._option is not None and self._option.scope=='segments' and (self._option.window is None or segment.window_id==self._option.window):
             # 文件名里的{window}换成窗口名，{n}换成这个窗口的第几个片段（从1起，按片段交来的先后）；{source}留给直接导出（FRAME-CONVERT-01）。
             count=self._window_counts.get(segment.window_id,0)+1
@@ -373,6 +467,8 @@ class RecordExports:
             name=self._option.spec.name.replace('{window}',segment.window_id).replace('{n}',str(count))
             if self._direct is not None:
                 self._defer(segment.actual,segment.segment_id,name)
+            elif self._option.edits:
+                self._deferred.append((segment.actual,segment.segment_id,False,name))
             else:
                 self._export(segment.actual,segment.segment_id,name=name)
 
@@ -380,6 +476,10 @@ class RecordExports:
         """全部请求完成后封索引；直接导出在这里一趟写出记下的全部范围。参数: 无。返回: None。异常: 原导出/封口错。"""
         if self._pending:
             self._write_pending()
+        # 原有导出有改写时留下的各份导出：全部活动与片段都已知道，按交来的先后写出。
+        for actual,segment_id,include_end,name in self._deferred:
+            self._export(actual,segment_id,include_end,name=name)
+        self._deferred=[]
         self._exports.seal();self._finished=True
 
     def take_exports(self,receiver):

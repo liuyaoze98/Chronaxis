@@ -47,6 +47,44 @@ def _expanded_integer_bytes(text):
     return getsizeof(0) + max(0, limbs - 1) * int_info.sizeof_digit
 
 
+class _BlockNormalizer:
+    """信号表按行块读取时一列FLOAT64取值的整列归一化（PERF-ROUND3-01）。
+
+    输入是已经由文本转换好的float64数组（有限值，绝对值小于2的53次方）。逐单元格读取时，数学上是整数的原值
+    以int交给归一化，其余以float交给归一化；这里保持同样的分法：
+    参考后端用按列驱动里那个与normalize_reference逐值相同的整列实现（没有明示无效值时int与float同一套算式）；
+    NumPy后端把是整数的与不是整数的分成两组，分别交给逐单元格读取所用的同一个数组归一化核。
+    """
+
+    def __init__(self, definition: SignalDefinition, backend: str):
+        """记下声明与后端。参数: definition为FLOAT64信号声明；backend为'reference'或'numpy'。返回: None。异常: 无。"""
+        self._definition, self._backend = definition, backend
+        self._reference = None
+        if backend == 'reference':
+            from .column_session import _Normalizer
+            self._reference = _Normalizer(definition, 'reference')
+
+    def columns(self, numbers: 'np.ndarray'):
+        """归一化一列。
+
+        参数: numbers为float64数组，形状(N,)。
+        返回: (valid, quality, values)，长度均为N；无效处values为0。
+        异常: 归一化的原错误。
+        """
+        import numpy as np
+        if self._reference is not None:
+            return self._reference.columns('reference', numbers, len(numbers))
+        from ..core.normalize_numpy import normalize_numpy
+        count = len(numbers)
+        values, valid, quality = np.zeros(count, dtype=np.float64), np.zeros(count, dtype=bool), np.zeros(count, dtype=np.uint16)
+        whole = numbers == np.floor(numbers)
+        for mask, raw in ((whole, numbers[whole].astype(np.int64)), (~whole, np.ascontiguousarray(numbers[~whole]))):
+            if len(raw):
+                packed = normalize_numpy(self._definition, raw)
+                values[mask], valid[mask], quality[mask] = np.where(packed.valid, packed.values, 0.0), packed.valid, packed.quality
+        return valid, quality, values
+
+
 class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
     """为各请求独立持有检查器，固定声明一次计账，关闭不删除输入。
 
@@ -84,6 +122,8 @@ class BudgetedSignalCSVSourceAdapter(SignalCSVSourceAdapter):
         self.active, self.handles = set(), set()
         self._requests, self._resources = set(), set()
         self._uninstalled_request = self._uninstalled_resources = None
+        # 按行块读取用的整列归一化器（PERF-ROUND3-01）：按所选后端给出与逐值归一化相同的结果。
+        self._block_normalizer = lambda definition: _BlockNormalizer(definition, backend)
         try:
             _reserve_owned_ram(self, cost, '_input_cost')
             super().__init__(spec, session_id, signals, backend=backend,clock_only=clock_only,retain_original=retain_original)
@@ -639,6 +679,68 @@ class _CSVResources:
         if width:
             count, maximum = self._string_layout.get(definition.name, (0, 0))
             self._string_layout[definition.name] = (count + 1, max(maximum, width))
+
+    def block_room(self, validator: 'BatchValidator', columns: int):
+        """按行块读取：一批开始时取这一批里不随行数变化的容量参数（PERF-ROUND3-01）。
+
+        参数: validator为跨批协议状态；columns为本次请求的列数。
+        返回: (固定字节数, 每个样本的字节数, 此刻的预算余量, 余量是否只用一半)，交给block_full。
+        异常: 无。
+        口径与should_flush相同：固定部分是打包工作区与协议状态里不随样本数变的项，另加64KiB的交接余量；
+        每个样本704字节的数组与工作区，再加接收方每样本的排队费用；有接收队列时只用余量的一半。
+        """
+        identities = sum(len(state[1]) for state in validator.pending.values())
+        fixed = 8192 + columns * 1024 + len(self.owner.signals) * 512 + identities * 256 + 65536
+        return (fixed, 704 + self.owner._consumer_sample_bytes, self.budget.memory_budget_bytes - self.budget.ram_bytes,
+                bool(self.owner._consumer_sample_bytes))
+
+    @staticmethod
+    def block_full(samples: int, columns: int, held: int, cost: int, room: tuple):
+        """按行块读取：再收一行之前判断是否应先交付当前批。
+
+        参数: samples为已缓冲的样本数；columns为每行的样本数；held为已缓冲各行的字节数；cost为下一行的字节数；
+            room为block_room的返回值。
+        返回: bool；继续累积会挤占打包空间时为True。异常: 无。
+        """
+        fixed, each, available, halve = room
+        capacity = available - held
+        if halve:
+            capacity //= 2
+        return cost + fixed + (samples + columns) * each > capacity
+
+    def block_reserve(self, total: int):
+        """按行块读取：保证“待打包”一项的预留不少于total字节。
+
+        参数: total为已缓冲各行加下一行的字节数。返回: None。
+        异常: 预算放不下所缺的部分时BudgetExceededError。
+        预留成块追加（每次至少256KiB），不必每行记一次账；放不下整块时只追加所缺的部分。
+        """
+        missing = total - self._pending_cost
+        if missing <= 0:
+            return
+        try:
+            self._add('pending', max(missing, 262144))
+        except BudgetExceededError:
+            self._add('pending', missing)
+
+    def block_settle(self, total: int):
+        """按行块读取：交批前把成块预留里没用到的部分退回，使“待打包”一项正好是实际缓冲的字节数。
+
+        参数: total为已缓冲各行的字节数。返回: None。异常: 账本一致性错误。
+        """
+        extra = self._pending_cost - total
+        if extra > 0:
+            self._release_amount('pending', extra)
+
+    def before_pack_block(self, count: int, columns: int, validator: 'BatchValidator'):
+        """按行块读取：创建数组前预留这一批的打包峰值，口径与before_pack相同（没有定宽字符串列）。
+
+        参数: count为样本数；columns为列数；validator为跨批协议状态。返回: None。
+        异常: 单批工作区超限或取消。
+        """
+        retained, workspace = self._pack_estimate(validator, count, columns, 0)
+        self._add('work', workspace)
+        self.array_cost = retained
 
     def before_pack(self, pending, validator):
         """在创建数组前预留实际候选批的峰值，不按最大批大小预先拒绝。

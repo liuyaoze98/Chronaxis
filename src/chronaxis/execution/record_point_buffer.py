@@ -118,7 +118,7 @@ class RecordPointBuffer:
         return (scalar.valid, int(scalar.quality), scalar.value if scalar.valid else 0,
                 deadline is not None, 0 if deadline is None else deadline)
 
-    def consume_columns(self, times, value, last, *, condition=None):
+    def consume_columns(self, times, value, last, *, condition=None, updates: 'np.ndarray | None' = None):
         """按列接收一批驱动点；累计结果与把同样的点依次交给consume相同（PERF-COL-01阶段B）。
 
         参数: times为int64数组，严格递增且晚于已接收的末点。
@@ -128,6 +128,8 @@ class RecordPointBuffer:
             其截止不含之后的失效通知；它留在缓冲区作为下一批的左端点，之后的expire_at照常作用于它。
             各点的ScalarValue不带部分（partial）标记：该标记只由变换产生，带变换的计划不使用本入口。
             condition为None，或条件的同形五个数组（values为bool数组）；须与构造时是否带条件一致。
+            updates为None，或与times等长的bool数组：各驱动点是否有依赖的真实更新（样本类统计用，
+            与consume的actual_value_updates同义）；给出时last要多带第六项——最后一个点的这个标志。
         返回: None。
         异常: ResultClosedError为已关闭或已结束；ValueError为本owner不支持按列入口、条件与构造不一致、
             时间不递增或跨度过大；预算与累计的原错误；任何错误后与consume相同地标记失败。
@@ -142,6 +144,9 @@ class RecordPointBuffer:
         try:
             if not self.accepts_columns or (condition is not None) != self._conditioned:
                 raise ValueError('These statistics do not support column input, or the condition does not match the setup')
+            if updates is None and getattr(self, '_samples', False):
+                # 样本类统计靠这个标志区分真实样本与保持值；不给就无法计样本，明确拒绝而不是悄悄算成没有样本。
+                raise ValueError('Sample statistics need the real update flags with column input')
             if len(self._rows) > 1:
                 # 逐点入口留下了多个待结算点：先按原方式结算，只剩共享的左端点。
                 self._flush()
@@ -169,10 +174,21 @@ class RecordPointBuffer:
                         columns[slot] = [np.concatenate(([head], body)) for head, body in
                                          zip(self._row_columns(scalar, deadline), columns[slot])]
             moments = columns[0]
+            flags = None
+            if updates is not None:
+                flags = np.asarray(updates, dtype=bool)
+                if len(flags) != count or len(last) != 6 or type(last[5]) is not bool:
+                    raise ValueError('Real update flags must match the driver points, and the last point must carry its flag')
+                if self._rows:
+                    # 接上的左端点带着它自己的标志；逐点入口没给标志时按“不是真实更新”处理，与sample_series相同。
+                    flags = np.concatenate(([bool(previous[5]) if len(previous) > 5 else False], flags))
             if len(moments) >= 2:
                 if int(moments[-1]) - int(moments[0]) >= 1 << 53:
                     raise ValueError('Column input needs the time span of a batch to be under 2^53 nanoseconds')
-                self._accept_columns(moments, columns[1], columns[2])
+                if flags is None:
+                    self._accept_columns(moments, columns[1], columns[2])
+                else:
+                    self._accept_columns(moments, columns[1], columns[2], updates=flags)
             self._rows[:] = [last]
             self._last_time = last[0]
         except BaseException as exc:
@@ -180,7 +196,7 @@ class RecordPointBuffer:
             self._failed = True
             raise
         finally:
-            columns = moments = times = value = condition = last = None
+            columns = moments = times = value = condition = last = flags = updates = None
             try:
                 _release_owned_ram(self, self._workspace_cost, '_workspace_cost')
             except BaseException as cleanup:

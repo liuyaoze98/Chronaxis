@@ -25,8 +25,9 @@ sample_minimum sample_maximum min_time max_time time_weighted_mean sample_count 
 activity_count segment_count sample_variance sample_stddev sample_rms sample_median sample_quantile
 time_variance time_stddev time_rms rolling_time_mean rolling_minimum rolling_maximum rolling_integral
 adjacent_rate window_rate sample_fit_slope
-condition_duration rising_edge falling_edge start_only window_delta debounce hysteresis start_end
-""".split())
+condition_duration rising_edge falling_edge start_only window_delta debounce hysteresis start_end transition
+time elapsed time_of_day
+""".split())  # 末行三个是规则条件里的时间名（TIME-COND-01），宿主函数也不能用。
 
 
 @dataclass(frozen=True)

@@ -128,7 +128,7 @@ DirectResampling(grid: FrameGridSpec, context: 'FrameDBCContext', channel: int, 
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('grid', 'context', 'channel', 'backend', 'legacy', 'length_policy', 'wrap_read_errors')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_rebuild.py:62`](../../../src/chronaxis/results/direct_rebuild.py#L62)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:62`](../../../src/chronaxis/results/direct_rebuild.py#L62)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectResampling-__init__"></a>
 ### `DirectResampling.__init__`
@@ -161,7 +161,7 @@ TypeError、ValueError为声明不合要求。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:75`](../../../src/chronaxis/results/direct_rebuild.py#L75)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:75`](../../../src/chronaxis/results/direct_rebuild.py#L75)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_data_frame"></a>
 ## `_data_frame`
@@ -194,7 +194,7 @@ ValueError、TypeError为字段不合法。
 
 返回类型：[LegacyRawFrame](chronaxis.legacy.records.md#api-LegacyRawFrame)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:96`](../../../src/chronaxis/results/direct_rebuild.py#L96)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:96`](../../../src/chronaxis/results/direct_rebuild.py#L96)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_row_frame"></a>
 ## `_row_frame`
@@ -223,7 +223,7 @@ LegacyRawFrame。
 
 返回类型：[LegacyRawFrame](chronaxis.legacy.records.md#api-LegacyRawFrame)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:107`](../../../src/chronaxis/results/direct_rebuild.py#L107)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:107`](../../../src/chronaxis/results/direct_rebuild.py#L107)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchResult"></a>
 ## `MatchResult`
@@ -245,7 +245,7 @@ MatchResult(hit: np.ndarray, rule: np.ndarray, hits: np.ndarray, known: np.ndarr
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('hit', 'rule', 'hits', 'known', 'length_bad', 'observe')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_rebuild.py:119`](../../../src/chronaxis/results/direct_rebuild.py#L119)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:119`](../../../src/chronaxis/results/direct_rebuild.py#L119)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchResult-__init__"></a>
 ### `MatchResult.__init__`
@@ -277,7 +277,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:130`](../../../src/chronaxis/results/direct_rebuild.py#L130)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:130`](../../../src/chronaxis/results/direct_rebuild.py#L130)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_merged"></a>
 ## `_merged`
@@ -305,7 +305,7 @@ MatchResult。
 
 返回类型：[MatchResult](chronaxis.results.direct_rebuild.md#api-MatchResult)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:139`](../../../src/chronaxis/results/direct_rebuild.py#L139)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:139`](../../../src/chronaxis/results/direct_rebuild.py#L139)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher"></a>
 ## `RuleMatcher`
@@ -320,7 +320,7 @@ RuleMatcher(resampling: DirectResampling) -> None
 ```
 
 
-源码：[`src/chronaxis/results/direct_rebuild.py:150`](../../../src/chronaxis/results/direct_rebuild.py#L150)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:150`](../../../src/chronaxis/results/direct_rebuild.py#L150)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-__init__"></a>
 ### `RuleMatcher.__init__`
@@ -347,7 +347,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:157`](../../../src/chronaxis/results/direct_rebuild.py#L157)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:157`](../../../src/chronaxis/results/direct_rebuild.py#L157)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-_key_facts"></a>
 ### `RuleMatcher._key_facts`
@@ -374,7 +374,7 @@ ValueError为DBC同ID同帧型仍有多个定义（与逐帧路径的读取相�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:169`](../../../src/chronaxis/results/direct_rebuild.py#L169)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:169`](../../../src/chronaxis/results/direct_rebuild.py#L169)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-match"></a>
 ### `RuleMatcher.match`
@@ -402,7 +402,7 @@ ValueError为DBC同ID同帧型仍有多个定义。
 
 返回类型：[MatchResult](chronaxis.results.direct_rebuild.md#api-MatchResult)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:184`](../../../src/chronaxis/results/direct_rebuild.py#L184)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:184`](../../../src/chronaxis/results/direct_rebuild.py#L184)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-_special"></a>
 ### `RuleMatcher._special`
@@ -430,7 +430,7 @@ ValueError为DBC同ID同帧型仍有多个定义。每种(通道, ID连同扩展
 
 返回类型：[MatchResult](chronaxis.results.direct_rebuild.md#api-MatchResult)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:205`](../../../src/chronaxis/results/direct_rebuild.py#L205)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:205`](../../../src/chronaxis/results/direct_rebuild.py#L205)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-_with_unknown"></a>
 ### `RuleMatcher._with_unknown`
@@ -460,7 +460,7 @@ MatchResult，按批内位置排好；未知报文的规则序号为-1、匹配�
 
 返回类型：[MatchResult](chronaxis.results.direct_rebuild.md#api-MatchResult)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:248`](../../../src/chronaxis/results/direct_rebuild.py#L248)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:248`](../../../src/chronaxis/results/direct_rebuild.py#L248)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-_known_key"></a>
 ### `RuleMatcher._known_key`
@@ -487,7 +487,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:267`](../../../src/chronaxis/results/direct_rebuild.py#L267)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:267`](../../../src/chronaxis/results/direct_rebuild.py#L267)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-_named"></a>
 ### `RuleMatcher._named`
@@ -515,7 +515,7 @@ ValueError为DBC同ID同帧型仍有多个定义。
 
 返回类型：[MatchResult](chronaxis.results.direct_rebuild.md#api-MatchResult)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:275`](../../../src/chronaxis/results/direct_rebuild.py#L275)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:275`](../../../src/chronaxis/results/direct_rebuild.py#L275)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-bind"></a>
 ### `RuleMatcher.bind`
@@ -543,7 +543,7 @@ ValueError为“同一绑定匹配多种实际帧，请补充 is_fd: 信号名�
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:306`](../../../src/chronaxis/results/direct_rebuild.py#L306)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:306`](../../../src/chronaxis/results/direct_rebuild.py#L306)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-observe"></a>
 ### `RuleMatcher.observe`
@@ -571,7 +571,7 @@ ValueError为一帧同时被两条有定义的规则点名，或一条规则先�
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:322`](../../../src/chronaxis/results/direct_rebuild.py#L322)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:322`](../../../src/chronaxis/results/direct_rebuild.py#L322)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RuleMatcher-length_error"></a>
 ### `RuleMatcher.length_error`
@@ -599,7 +599,7 @@ DirectExportUnsupported为核对结果与整批判断不一致。帧长按解码
 
 返回类型：ValueError。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:328`](../../../src/chronaxis/results/direct_rebuild.py#L328)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:328`](../../../src/chronaxis/results/direct_rebuild.py#L328)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames"></a>
 ## `MatchedFrames`
@@ -619,7 +619,7 @@ MatchedFrames(budget: 'ResourceBudget') -> None
 ```
 
 
-源码：[`src/chronaxis/results/direct_rebuild.py:343`](../../../src/chronaxis/results/direct_rebuild.py#L343)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:343`](../../../src/chronaxis/results/direct_rebuild.py#L343)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-__init__"></a>
 ### `MatchedFrames.__init__`
@@ -646,7 +646,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:355`](../../../src/chronaxis/results/direct_rebuild.py#L355)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:355`](../../../src/chronaxis/results/direct_rebuild.py#L355)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-add"></a>
 ### `MatchedFrames.add`
@@ -679,7 +679,7 @@ DirectExportUnsupported为内存预算不够。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:364`](../../../src/chronaxis/results/direct_rebuild.py#L364)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:364`](../../../src/chronaxis/results/direct_rebuild.py#L364)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-seal"></a>
 ### `MatchedFrames.seal`
@@ -707,7 +707,7 @@ DirectExportUnsupported为内存预算不够，或收到的帧不是按归并先
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:385`](../../../src/chronaxis/results/direct_rebuild.py#L385)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:385`](../../../src/chronaxis/results/direct_rebuild.py#L385)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-_joined"></a>
 ### `MatchedFrames._joined`
@@ -737,7 +737,7 @@ MatchedFrames._joined(arrays: list, dtype: 'type | None') -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:432`](../../../src/chronaxis/results/direct_rebuild.py#L432)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:432`](../../../src/chronaxis/results/direct_rebuild.py#L432)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-within"></a>
 ### `MatchedFrames.within`
@@ -765,7 +765,7 @@ MatchedFrames.within(start_ns: int, end_ns: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:439`](../../../src/chronaxis/results/direct_rebuild.py#L439)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:439`](../../../src/chronaxis/results/direct_rebuild.py#L439)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-at"></a>
 ### `MatchedFrames.at`
@@ -792,7 +792,7 @@ MatchedFrames.at(time_ns: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:445`](../../../src/chronaxis/results/direct_rebuild.py#L445)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:445`](../../../src/chronaxis/results/direct_rebuild.py#L445)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-identity_columns"></a>
 ### `MatchedFrames.identity_columns`
@@ -819,7 +819,7 @@ MatchedFrames.identity_columns(rows: 'slice | np.ndarray') -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:449`](../../../src/chronaxis/results/direct_rebuild.py#L449)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:449`](../../../src/chronaxis/results/direct_rebuild.py#L449)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-rows_of"></a>
 ### `MatchedFrames.rows_of`
@@ -846,7 +846,7 @@ MatchedFrames.rows_of(sequence: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:467`](../../../src/chronaxis/results/direct_rebuild.py#L467)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:467`](../../../src/chronaxis/results/direct_rebuild.py#L467)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-MatchedFrames-close"></a>
 ### `MatchedFrames.close`
@@ -874,7 +874,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:471`](../../../src/chronaxis/results/direct_rebuild.py#L471)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:471`](../../../src/chronaxis/results/direct_rebuild.py#L471)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-GeneratedFrames"></a>
 ## `GeneratedFrames`
@@ -897,7 +897,7 @@ GeneratedFrames(time_ns: np.ndarray, file: np.ndarray, columns: FrameColumns, ki
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('time_ns', 'file', 'columns', 'kind', 'skipped', 'metadata', 'used', 'cost')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_rebuild.py:479`](../../../src/chronaxis/results/direct_rebuild.py#L479)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:479`](../../../src/chronaxis/results/direct_rebuild.py#L479)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-GeneratedFrames-__init__"></a>
 ### `GeneratedFrames.__init__`
@@ -930,7 +930,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:491`](../../../src/chronaxis/results/direct_rebuild.py#L491)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:491`](../../../src/chronaxis/results/direct_rebuild.py#L491)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-GeneratedFrames-__len__"></a>
 ### `GeneratedFrames.__len__`
@@ -958,7 +958,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:502`](../../../src/chronaxis/results/direct_rebuild.py#L502)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:502`](../../../src/chronaxis/results/direct_rebuild.py#L502)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild"></a>
 ## `DirectRebuild`
@@ -981,7 +981,7 @@ DirectRebuild(resampling: DirectResampling, matched: MatchedFrames, budget: 'Res
 继承关系：[FrameRebuildCore](chronaxis.results.frame_rebuild.md#api-FrameRebuildCore)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/results/direct_rebuild.py:507`](../../../src/chronaxis/results/direct_rebuild.py#L507)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:507`](../../../src/chronaxis/results/direct_rebuild.py#L507)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-__init__"></a>
 ### `DirectRebuild.__init__`
@@ -1011,7 +1011,7 @@ DirectExportUnsupported为改写器构造失败、DBC周期与规则不符（由
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:520`](../../../src/chronaxis/results/direct_rebuild.py#L520)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:520`](../../../src/chronaxis/results/direct_rebuild.py#L520)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_reserve"></a>
 ### `DirectRebuild._reserve`
@@ -1040,7 +1040,7 @@ DirectExportUnsupported为内存预算不够（交逐帧路径）；取消回调
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:573`](../../../src/chronaxis/results/direct_rebuild.py#L573)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:573`](../../../src/chronaxis/results/direct_rebuild.py#L573)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_require_slots"></a>
 ### `DirectRebuild._require_slots`
@@ -1068,7 +1068,7 @@ DirectExportUnsupported为有帧被没有确定定义的规则点名——逐帧
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:581`](../../../src/chronaxis/results/direct_rebuild.py#L581)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:581`](../../../src/chronaxis/results/direct_rebuild.py#L581)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_output"></a>
 ### `DirectRebuild._output`
@@ -1096,7 +1096,7 @@ DirectExportUnsupported为内存预算不够。生成帧只记网格时刻、所
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:606`](../../../src/chronaxis/results/direct_rebuild.py#L606)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:606`](../../../src/chronaxis/results/direct_rebuild.py#L606)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_check"></a>
 ### `DirectRebuild._check`
@@ -1125,7 +1125,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:630`](../../../src/chronaxis/results/direct_rebuild.py#L630)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:630`](../../../src/chronaxis/results/direct_rebuild.py#L630)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_check_rows"></a>
 ### `DirectRebuild._check_rows`
@@ -1153,7 +1153,7 @@ ValueError为一帧匹配多条规则、DBC不认识这帧或帧长与所选定�
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:643`](../../../src/chronaxis/results/direct_rebuild.py#L643)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:643`](../../../src/chronaxis/results/direct_rebuild.py#L643)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_group_codes"></a>
 ### `DirectRebuild._group_codes`
@@ -1184,7 +1184,7 @@ int64组号数组。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:685`](../../../src/chronaxis/results/direct_rebuild.py#L685)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:685`](../../../src/chronaxis/results/direct_rebuild.py#L685)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_rebuild"></a>
 ### `DirectRebuild._rebuild`
@@ -1212,7 +1212,7 @@ ValueError为重建计算报错；DirectExportUnsupported为解码报错或内�
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:723`](../../../src/chronaxis/results/direct_rebuild.py#L723)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:723`](../../../src/chronaxis/results/direct_rebuild.py#L723)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_rows"></a>
 ### `DirectRebuild._rows`
@@ -1239,7 +1239,7 @@ DirectRebuild._rows(rows: np.ndarray)
 
 无。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:766`](../../../src/chronaxis/results/direct_rebuild.py#L766)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:766`](../../../src/chronaxis/results/direct_rebuild.py#L766)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_unknown_samples"></a>
 ### `DirectRebuild._unknown_samples`
@@ -1264,7 +1264,7 @@ DirectRebuild._unknown_samples(rows: np.ndarray)
 
 无。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:771`](../../../src/chronaxis/results/direct_rebuild.py#L771)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:771`](../../../src/chronaxis/results/direct_rebuild.py#L771)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_samples"></a>
 ### `DirectRebuild._samples`
@@ -1290,7 +1290,7 @@ DirectRebuild._samples(rows: np.ndarray, slot: int)
 
 DirectExportUnsupported为cantools解码报错（交逐帧路径）；改写器核对帧型的原错误。每个样本的字段与逐帧读取交给重建的相同：原帧、连续量与复用选择器的物理值、选择器的原始码。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:785`](../../../src/chronaxis/results/direct_rebuild.py#L785)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:785`](../../../src/chronaxis/results/direct_rebuild.py#L785)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_drained"></a>
 ### `DirectRebuild._drained`
@@ -1319,7 +1319,7 @@ DirectRebuild._drained(blocks: list, count: int, dtype: type) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:809`](../../../src/chronaxis/results/direct_rebuild.py#L809)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:809`](../../../src/chronaxis/results/direct_rebuild.py#L809)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_finish"></a>
 ### `DirectRebuild._finish`
@@ -1347,7 +1347,7 @@ DirectExportUnsupported为内存预算不够。写出的先后：按网格时刻
 
 返回类型：[GeneratedFrames](chronaxis.results.direct_rebuild.md#api-GeneratedFrames)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:820`](../../../src/chronaxis/results/direct_rebuild.py#L820)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:820`](../../../src/chronaxis/results/direct_rebuild.py#L820)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-_drop_output"></a>
 ### `DirectRebuild._drop_output`
@@ -1375,7 +1375,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:861`](../../../src/chronaxis/results/direct_rebuild.py#L861)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:861`](../../../src/chronaxis/results/direct_rebuild.py#L861)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-run"></a>
 ### `DirectRebuild.run`
@@ -1403,7 +1403,7 @@ ValueError为范围内的帧不符合重建要求（见_check）或重建计算�
 
 返回类型：[GeneratedFrames](chronaxis.results.direct_rebuild.md#api-GeneratedFrames)。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:865`](../../../src/chronaxis/results/direct_rebuild.py#L865)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:865`](../../../src/chronaxis/results/direct_rebuild.py#L865)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DirectRebuild-close"></a>
 ### `DirectRebuild.close`
@@ -1431,4 +1431,4 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_rebuild.py:898`](../../../src/chronaxis/results/direct_rebuild.py#L898)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/direct_rebuild.py:898`](../../../src/chronaxis/results/direct_rebuild.py#L898)（行号对应 Chronaxis 0.6.0 源码）。

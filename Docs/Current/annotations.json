@@ -296,6 +296,18 @@
       "device_label": "school",
       "author": "liuyaoze",
       "change": "FIX-EXPORT-01/C1：为直接导出新增的四个模块（results.direct_frames、direct_asc、direct_blf、direct_frame_export）与execution.record_exports、record_session_calculations、results.artifact_exports里新增或改签名的函数补参数类型与逐项说明，补十个类的__slots__与一个类属性说明。只补参考注释，不改任何程序。"
+    },
+    "perf_round3_01": {
+      "updated_at": "2026-12-19T10:34:35+08:00",
+      "device_label": "school",
+      "author": "liuyaoze",
+      "change": "PERF-ROUND3-01：为新增的三个内部类（sources.blf_blocks.BLFBlock、sources.can_updates._LayoutFrame、sources.dbc_columns._SignalPlan）补__slots__说明。只补参考注释，不改任何行为说明；其余新增函数的参数类型与说明都写在源码里。"
+    },
+    "time_cond_01": {
+      "updated_at": "2026-12-19T16:05:00+08:00",
+      "device_label": "school",
+      "author": "liuyaoze",
+      "change": "TIME-COND-01：为新增模块execution.time_cuts的四个内部类（ThresholdCuts、_RecordMap、DailyCuts、RuleTimeCuts）补__slots__说明。只补参考注释，不改任何行为说明；其余新增函数的参数类型与说明都写在源码里。"
     }
   },
   "chronaxis.core.conditional_time_reduction.require_conditional_time_series": {
@@ -28407,6 +28419,62 @@
       "__slots__": {
         "type": "tuple[str, ...]",
         "description": "限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.sources.blf_blocks.BLFBlock": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名（帧数、各帧的原始秒、通道、报文ID、经典帧的标志与DLC，以及取数据字节用的内部缓冲）；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.sources.can_updates._LayoutFrame": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名（帧身份六项：通道、报文ID、是否扩展帧、是否FD、是否远程帧、是否错误帧）；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.sources.dbc_columns._SignalPlan": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名（一个信号取值用的字节位置、移位、掩码、长度、符号与换算系数）；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.time_cuts.ThresholdCuts": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名（对应的时间比较、切点的分析时间、从切点起的值）；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.time_cuts._RecordMap": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名（每个文件第一条报文的当地记录时间与分析时间之差的换算表）；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.time_cuts.DailyCuts": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名（对应的时间比较、记录时间的换算、每天为真的起点与终点、永远为真或为假时的值，以及按天缓存的切点）；这些名称是实现布局，调用者不把它们作为配置填写。"
+      }
+    }
+  },
+  "chronaxis.execution.time_cuts.RuleTimeCuts": {
+    "fields": {
+      "__slots__": {
+        "type": "tuple[str, ...]",
+        "description": "限定实例内部可保存的属性名（一条规则里每个时间比较对应的切点对象）；这些名称是实现布局，调用者不把它们作为配置填写。"
       }
     }
   }

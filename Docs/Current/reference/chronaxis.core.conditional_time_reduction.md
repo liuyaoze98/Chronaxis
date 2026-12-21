@@ -58,7 +58,7 @@ TypeError/ValueError为类型、重叠、反序或越界。
 
 - `TypeError`：`Conditional time unknown ranges must be a tuple` - `ValueError`：`Conditional time unknown ranges must be in order, not overlapping and inside the actual window`
 
-源码：[`src/chronaxis/core/conditional_time_reduction.py:19`](../../../src/chronaxis/core/conditional_time_reduction.py#L19)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction.py:19`](../../../src/chronaxis/core/conditional_time_reduction.py#L19)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConditionalTimeCalculationFacts"></a>
 ## `ConditionalTimeCalculationFacts`
@@ -95,7 +95,7 @@ class ConditionalTimeCalculationFacts
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|是|无|参与计算的数据来源及其位置，例如来源名、字段名和原记录位置。保留具体SourceRef子类，便于从结果追溯输入。|
 |`ranges_retained`|bool|否|True|False只留分类所需计数，不构造未知范围。|
 
-源码：[`src/chronaxis/core/conditional_time_reduction.py:38`](../../../src/chronaxis/core/conditional_time_reduction.py#L38)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction.py:38`](../../../src/chronaxis/core/conditional_time_reduction.py#L38)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConditionalTimeCalculationFacts-__post_init__"></a>
 ### `ConditionalTimeCalculationFacts.__post_init__`
@@ -125,7 +125,7 @@ TypeError/ValueError为配置、几何或交集矛盾。
 
 - `TypeError`：`The conditional time actual range must be an Interval or None` - `ValueError`：`The conditional time actual range goes past the request` - `ValueError`：`Conditional time coverage must be a non-negative int within the actual span` - `ValueError`：`Conditional time samples, selection, valid FALSE and known overlap disagree` - `ValueError`：`Valid and unknown value ranges of conditional time do not cover the actual window` - `ValueError`：`Known and unknown condition ranges of conditional time do not cover the actual window` - `TypeError`：`Conditional time needs a 带有明确类型的 quality and a full source tuple`
 
-源码：[`src/chronaxis/core/conditional_time_reduction.py:64`](../../../src/chronaxis/core/conditional_time_reduction.py#L64)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction.py:64`](../../../src/chronaxis/core/conditional_time_reduction.py#L64)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-require_conditional_time_series"></a>
 ## `require_conditional_time_series`
@@ -157,4 +157,4 @@ TypeError/ValueError/OverflowError。
 
 - `TypeError`：`Conditional time reduction needs a CalculationSeries` - `ValueError`：`Conditional time reduction needs one unit, one dtype and an explicit BOOL condition` - `OverflowError`：`The conditional time span is larger than int64`
 
-源码：[`src/chronaxis/core/conditional_time_reduction.py:104`](../../../src/chronaxis/core/conditional_time_reduction.py#L104)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_time_reduction.py:104`](../../../src/chronaxis/core/conditional_time_reduction.py#L104)（行号对应 Chronaxis 0.6.0 源码）。

@@ -83,7 +83,7 @@ class BatchPlan:
         参数: config原生dict；base_dir为计划路径相对基准，默认当前目录。
         返回: 冻结BatchPlan。异常: PlanValidationError定位字段；不读取业务报文，模板可读取DBC元数据。
         """
-        from ..planning.checks import object_at, array_at, text_at, model_at, PlanValidationError, number_at, choice_at
+        from ..planning.checks import object_at, array_at, text_at, model_at, PlanValidationError, number_at, choice_at, check_path_text
         from ..planning.diagnostic_collection import DiagnosticCollection
         from ..planning.checks import require_json_value
         require_json_value(config, '$')
@@ -122,7 +122,9 @@ class BatchPlan:
                 raise PlanValidationError(path+'.name','job names must be unique, also ignoring case','duplicate_id',
                     hint='give each independent job a unique name')
             names.add(job_id.casefold())
-            target = Path(text_at(item['plan'], path + '.plan'))
+            # 任务配置文件的路径同样检查控制字符（WIN-PATH-01），双引号里照抄的Windows路径在这里就报错。
+            check_path_text(text_at(item['plan'], path + '.plan'), path + '.plan')
+            target = Path(item['plan'])
             if not target.is_absolute():
                 target = base / target
             jobs.append(BatchJob(job_id, target.absolute()))

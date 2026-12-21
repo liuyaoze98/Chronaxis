@@ -58,7 +58,7 @@ class CANTextSourceRef(SourceRef)
 |`raw_time`|str &#124; None|是|无|文本原文字；BLF没有时间文字，不构造副本。|
 |`time_quantized`|bool|是|无|源文字转纳秒时是否实际量化。|
 
-源码：[`src/chronaxis/sources/text_can_ref.py:15`](../../../src/chronaxis/sources/text_can_ref.py#L15)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_ref.py:15`](../../../src/chronaxis/sources/text_can_ref.py#L15)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextSourceRef-__post_init__"></a>
 ### `CANTextSourceRef.__post_init__`
@@ -88,4 +88,4 @@ CANTextSourceRef.__post_init__()
 
 - `TypeError`：`The text CAN quantization flag must be bool`
 
-源码：[`src/chronaxis/sources/text_can_ref.py:27`](../../../src/chronaxis/sources/text_can_ref.py#L27)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_ref.py:27`](../../../src/chronaxis/sources/text_can_ref.py#L27)（行号对应 Chronaxis 0.6.0 源码）。

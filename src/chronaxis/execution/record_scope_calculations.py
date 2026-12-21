@@ -203,7 +203,10 @@ class RecordScopeCalculations:
                 **extra)
             self._calculators.append(self._calculation);self._calculation=None
         # 支持按列入口的统计器按块接收数组；其余（样本类、固定间隔等）仍逐点接收。两组互不影响。
-        columnar=[calculation for calculation in self._calculators if getattr(calculation,'accepts_columns',False)]
+        # 样本类统计的按列入口要随各点带“是否真实更新”的标志（PERF-ROUND3-01），历史的按块回读不提供这一列，
+        # 所以事件与片段范围的样本统计仍逐点接收。
+        columnar=[calculation for calculation in self._calculators if getattr(calculation,'accepts_columns',False)
+                  and not getattr(calculation,'_samples',False)]
         blocks=history.column_blocks(start_ns,end_ns) if columnar else None
         if blocks is None:
             columnar=[]

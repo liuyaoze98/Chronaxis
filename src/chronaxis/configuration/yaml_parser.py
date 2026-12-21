@@ -2,6 +2,10 @@
 from math import isfinite
 
 from .models import ConfigurationError, ConfigurationLocation
+
+# 双引号里的反斜杠转义出错时的修改提示（WIN-PATH-01）：说明原因，并给出Windows路径的三种对的写法。
+QUOTED_ESCAPE_HINT=("in double quotes, \\ starts an escape such as \\n; write Windows paths without quotes or in single quotes "
+                    "('C:\\Users\\...'), or write each \\ as \\\\ or /")
 from .json_parser import MAX_DEPTH
 
 
@@ -120,6 +124,9 @@ def parse_yaml(text, source):
         if place is None and type(offset) is int:
             place=ConfigurationLocation(text.count('\n',0,offset)+1,offset-text.rfind('\n',0,offset))
         message=getattr(error,'problem',None) or getattr(error,'reason',None) or 'Invalid YAML syntax'
-        raise ConfigurationError(source,(),place,'invalid_yaml',message) from error
+        # WIN-PATH-01：双引号字符串里的反斜杠转义出错，多半是照抄了Windows路径（如"C:\Users\..."）；
+        # 解析器的上下文说明出错位置在双引号字符串里，原因提到escape时才给这条提示，其余语法错误照旧用通用提示。
+        quoted=getattr(error,'context',None)=='while scanning a double-quoted scalar' and 'escape' in str(message)
+        raise ConfigurationError(source,(),place,'invalid_yaml',message,hint=QUOTED_ESCAPE_HINT if quoted else None) from error
     finally:
         events.close()

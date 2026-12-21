@@ -4,7 +4,7 @@
 
 > These results come from actual runs of bundled synthetic data. They are not expected values for other logs.
 
-This page covers 76 runnable YAML configurations (including two batch plans) and two JSON configurations. Two teaching base files and one shared-definitions file are not standalone tasks and are listed separately at the end.
+This page covers 78 runnable YAML configurations (including two batch plans), two JSON configurations and two CAN tool configurations. Two teaching base files and one shared-definitions file are not standalone tasks and are listed separately at the end.
 
 Run commands from the shared `examples` directory; output directories can be reused with timestamped filenames. Ordinary examples use readable CSV by default: exact seconds, metrics joined by interval, and individual statuses/notes. Explicit CSV/JSONL exchange formats and frame/signal exports retain their own layouts. A blank is not zero.
 
@@ -27,6 +27,7 @@ The result tables below show the software's actual headers and values. `Event no
 |[batch-minimal.yaml](../examples/batch-minimal.yaml)|One independent job|[Tables and explanation](#batch-minimal-yaml)|
 |[calculation-minimal.yaml](../examples/calculation-minimal.yaml)|Power integral|[Tables and explanation](#calculation-minimal-yaml)|
 |[calculation-operations.yaml](../examples/calculation-operations.yaml)|Statistics, integration, and selection|[Tables and explanation](#calculation-operations-yaml)|
+|[can-edit-rule.yaml](../examples/can-edit-rule.yaml)|Editing frames while a condition holds, with correction|[Tables and explanation](#can-edit-rule-yaml)|
 |[can-joint-analysis.yaml](../examples/can-joint-analysis.yaml)|Combine CAN with an independent current table|[Tables and explanation](#can-joint-analysis-yaml)|
 |[conditional-energy.yaml](../examples/conditional-energy.yaml)|Integrate after a sustained condition|[Tables and explanation](#conditional-energy-yaml)|
 |[continuous-parallel.yaml](../examples/continuous-parallel.yaml)|Read multipart logs as one continuous session|[Tables and explanation](#continuous-parallel-yaml)|
@@ -91,12 +92,15 @@ The result tables below show the software's actual headers and values. `Event no
 |[signal-number-minimal.yaml](../examples/signal-number-minimal.yaml)|DBC current maximum|[Tables and explanation](#signal-number-minimal-yaml)|
 |[signal-state-combined.yaml](../examples/signal-state-combined.yaml)|Combined-state edge|[Tables and explanation](#signal-state-combined-yaml)|
 |[start-end.yaml](../examples/start-end.yaml)|Start, normal end, and timeout|[Tables and explanation](#start-end-yaml)|
+|[time-conditions.yaml](../examples/time-conditions.yaml)|Time in conditions|[Tables and explanation](#time-conditions-yaml)|
 |[timing-actual.yaml](../examples/timing-actual.yaml)|Rules and pairing using actual time|[Tables and explanation](#timing-actual-yaml)|
 |[timing-dbc.yaml](../examples/timing-dbc.yaml)|Rules and pairing using DBC periods|[Tables and explanation](#timing-dbc-yaml)|
 |[timing-fixed.yaml](../examples/timing-fixed.yaml)|Rules and pairing using fixed periods|[Tables and explanation](#timing-fixed-yaml)|
 |[window-exit-delay.yaml](../examples/window-exit-delay.yaml)|Windows around events|[Tables and explanation](#window-exit-delay-yaml)|
 |[window-merged.yaml](../examples/window-merged.yaml)|Windows around events|[Tables and explanation](#window-merged-yaml)|
 |[window-minimal.yaml](../examples/window-minimal.yaml)|Windows around events|[Tables and explanation](#window-minimal-yaml)|
+|[data/can/signals/decode.yaml](../examples/data/can/signals/decode.yaml)|Exporting decoded frames to CSV|[Results and explanation](#data-can-signals-decode-yaml)|
+|[data/can/signals/edit.yaml](../examples/data/can/signals/edit.yaml)|Setting the voltage and correcting checksums|[Results and explanation](#data-can-signals-edit-yaml)|
 
 <a id="activity-yaml"></a>
 ## activity.yaml
@@ -294,7 +298,7 @@ Why these results: Power is 0 W at 0 s, 10 W at 1 s, and 0 W at 4 s; observation
 
 [Run status and table list](../examples/results/calculation-operations-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full session_results.csv](../examples/results/calculation-operations-yaml/session_results.csv) (1 rows)**
+**Selection results: [Download full selection_results.csv](../examples/results/calculation-operations-yaml/selection_results.csv) (3 rows)**
 
 | Calculation | Scope | Event no. | Time (s) | Value | Unit | Value status | Selection status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -302,13 +306,41 @@ Why these results: Power is 0 W at 0 s, 10 W at 1 s, and 0 W at 4 s; observation
 | select | session | — | 1 | 10.0 | W | valid | condition met | — |
 | select | session | — | 4 | 0.0 | W | valid | condition met | — |
 
-**Selection results: [Download full selection_results.csv](../examples/results/calculation-operations-yaml/selection_results.csv) (3 rows)**
+**Session results: [Download full session_results.csv](../examples/results/calculation-operations-yaml/session_results.csv) (1 rows)**
 
 | duration (s) | duration status | duration note | energy_Wh (Wh) | energy_Wh status | energy_Wh note | integral (J) | integral status | integral note | max_time (W) | max_time status | max_time note | min_time (W) | min_time status | min_time note | sample_maximum (W) | sample_maximum status | sample_maximum note | sample_mean (W) | sample_mean status | sample_mean note | sample_minimum (W) | sample_minimum status | sample_minimum note | time_weighted_mean (W) | time_weighted_mean status | time_weighted_mean note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 3.0 | complete | — | 0.008333333333333333 | complete | — | 30.0 | complete | — | 10.0 | complete | — | 0.0 | complete | — | 10.0 | complete | — | 3.3333333333333335 | complete | — | 0.0 | complete | — | 6.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
+
+
+<a id="can-edit-rule-yaml"></a>
+## can-edit-rule.yaml
+
+Purpose: Editing frames while a condition holds, with correction. Configuration: [Download](../examples/can-edit-rule.yaml); guide: [Read the chapter](frame-edit.md#edit-when).
+
+```powershell
+chronaxis run can-edit-rule.yaml --output result-can-edit-rule-yaml
+```
+
+Why these results: the activity of working (mode >= 1) is [1, 4) s: the mode is 1, 2 and 7 at 1, 2 and 3 s, and the frame at 4 s is the end of the session, which is not in the session. In these three frames the voltage is set to 0 (bytes 0 and 1 `00 00`), and the checksums are recalculated from bytes 0 to 6 (added, low 8 bits, XOR 0xFF) to 4A, 48 and 42; at 0 s the mode is Idle and that frame does not change; the 0x1E5 frame on channel 2 has no DBC and does not change either. Conditions use the original values, so setting the voltage to 0 does not change where the activity starts and ends.
+
+[Run status and table list](../examples/results/can-edit-rule-yaml/result-summary.json): `completed`.
+
+**Event results: [Download full event_results.csv](../examples/results/can-edit-rule-yaml/event_results.csv) (1 rows)**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | working | 1 | 1 | 4 | still active when the data ended | missing |
+
+[Export manifest exports/export-00000000/manifest.json](../examples/results/can-edit-rule-yaml/exports/export-00000000/manifest.json): frames=22, generated=0, passthrough=22, skipped_grid_points=0.
+
+[Download exports/export-00000000/vehicle_edited.asc](../examples/results/can-edit-rule-yaml/exports/export-00000000/vehicle_edited.asc) (1596 bytes).
+
+[Download exports.jsonl](../examples/results/can-edit-rule-yaml/exports.jsonl) (269 bytes).
+
+No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
 
 <a id="can-joint-analysis-yaml"></a>
@@ -501,7 +533,7 @@ Why these results: Power 10 W lasts 3 s, giving 30 J. This example explicitly en
 
 [Run status and table list](../examples/results/execution-diagnostics-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full session_results.csv](../examples/results/execution-diagnostics-yaml/session_results.csv) (1 rows)**
+**Input trace: [Download full input_trace.csv](../examples/results/execution-diagnostics-yaml/input_trace.csv) (3 rows)**
 
 | Source | Record no. | Time (s) | Record type | Input location | Field value | Note |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -509,7 +541,7 @@ Why these results: Power 10 W lasts 3 s, giving 30 J. This example explicitly en
 | source_1 | 2 | 1 | decoded frame | can:0:256:0:0 | {"Power":10.0} | — |
 | source_1 | 3 | 4 | decoded frame | can:0:256:0:0 | {"Power":0.0} | — |
 
-**Input trace: [Download full input_trace.csv](../examples/results/execution-diagnostics-yaml/input_trace.csv) (3 rows)**
+**Session results: [Download full session_results.csv](../examples/results/execution-diagnostics-yaml/session_results.csv) (1 rows)**
 
 | energy (J) | energy status | energy note |
 | --- | --- | --- |
@@ -1016,7 +1048,7 @@ Why these results: Three 4000 W messages occur in [0,3). At 0 s, direction 1 con
 
 [Run status and table list](../examples/results/message-directions-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full session_results.csv](../examples/results/message-directions-yaml/session_results.csv) (1 rows)**
+**Contribution details: [Download full contributions.csv](../examples/results/message-directions-yaml/contributions.csv) (6 rows)**
 
 | Calculation | Source | Record no. | Evaluation no. | Contribution | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -1027,7 +1059,7 @@ Why these results: Three 4000 W messages occur in [0,3). At 0 s, direction 1 con
 | positive_energy | source_1 | 1 | 1 | — | condition not met, skipped |
 | positive_energy | source_1 | 2 | 2 | — | condition not met, skipped |
 
-**Contribution details: [Download full contributions.csv](../examples/results/message-directions-yaml/contributions.csv) (6 rows)**
+**Session results: [Download full session_results.csv](../examples/results/message-directions-yaml/session_results.csv) (1 rows)**
 
 | negative_energy (J) | negative_energy status | negative_energy note | positive_energy (J) | positive_energy status | positive_energy note |
 | --- | --- | --- | --- | --- | --- |
@@ -1049,7 +1081,7 @@ Why these results: Each complete message contributes 4000 W × 0.1 s = 400 J. Tw
 
 [Run status and table list](../examples/results/message-energy-yaml/result-summary.json): `completed`.
 
-**Session results: [Download full session_results.csv](../examples/results/message-energy-yaml/session_results.csv) (1 rows)**
+**Contribution details: [Download full contributions.csv](../examples/results/message-energy-yaml/contributions.csv) (3 rows)**
 
 | Calculation | Source | Record no. | Evaluation no. | Contribution | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -1057,7 +1089,7 @@ Why these results: Each complete message contributes 4000 W × 0.1 s = 400 J. Tw
 | energy | source_1 | 1 | 1 | 400.0 | counted |
 | energy | source_1 | 2 | 2 | — | input missing; missing |
 
-**Contribution details: [Download full contributions.csv](../examples/results/message-energy-yaml/contributions.csv) (3 rows)**
+**Session results: [Download full session_results.csv](../examples/results/message-energy-yaml/session_results.csv) (1 rows)**
 
 | energy (J) | energy status | energy note |
 | --- | --- | --- |
@@ -1101,13 +1133,13 @@ Why these results: The five readings are 0, 10, 0, 20, and 0 W. Their mean is 6 
 
 [Run status and table list](../examples/results/power-statistics-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full event_results.csv](../examples/results/power-statistics-yaml/event_results.csv) (4 rows)**
+**Aggregation results: [Download full aggregation_results.csv](../examples/results/power-statistics-yaml/aggregation_results.csv) (1 row)**
 
 | Aggregation | Group | Result | Unit | Status | Reason | Candidates | Used | Excluded by definition | Excluded by quality | Partial values used | Matched | Timed out | Not enough data | Pending | All found | Quality note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | load_mean_p95 | {"session_id":"power_bench"} | 19.5 | W | complete | ok | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
 
-**Session results: [Download full session_results.csv](../examples/results/power-statistics-yaml/session_results.csv) (1 row)**
+**Event results: [Download full event_results.csv](../examples/results/power-statistics-yaml/event_results.csv) (4 rows)**
 
 | Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | load_mean (W) | load_mean status | load_mean note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1116,13 +1148,13 @@ Why these results: The five readings are 0, 10, 0, 20, and 0 W. Their mean is 6 
 | 3 | loaded | 1 | 1 | 4 | ended | — | 10.0 | complete | — | 1 |
 | 4 | loaded | 5 | 5 | 7 | ended | — | 20.0 | complete | — | 5 |
 
-**Window results: [Download full window_results.csv](../examples/results/power-statistics-yaml/window_results.csv) (1 row)**
+**Session results: [Download full session_results.csv](../examples/results/power-statistics-yaml/session_results.csv) (1 row)**
 
 | cycles (1) | cycles status | cycles note | held_rms (W) | held_rms status | held_rms note | held_spread (W) | held_spread status | held_spread note | held_variance (W^2) | held_variance status | held_variance note | loads (1) | loads status | loads note | reading_median (W) | reading_median status | reading_median note | reading_p95 (W) | reading_p95 status | reading_p95 note | reading_rms (W) | reading_rms status | reading_rms note | reading_spread (W) | reading_spread status | reading_spread note | reading_variance (W^2) | reading_variance status | reading_variance note | readings (1) | readings status | readings note | starts (1) | starts status | starts note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | complete | — | 11.055415967851332 | complete | — | 7.85674201318386 | complete | — | 61.72839506172837 | complete | — | 2 | complete | — | 0.0 | complete | — | 18.0 | complete | — | 10.0 | complete | — | 8.000000000000002 | complete | — | 80.00000000000004 | complete | — | 5 | complete | — | 2 | complete | — |
 
-**Aggregation results: [Download full aggregation_results.csv](../examples/results/power-statistics-yaml/aggregation_results.csv) (1 row)**
+**Window results: [Download full window_results.csv](../examples/results/power-statistics-yaml/window_results.csv) (1 row)**
 
 | Window no. | Window | Start (s) | End (s) | Status | Event no. | Note |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1144,14 +1176,14 @@ Why these results: Charging [1,3) lasts 2 s: 400 V × 10 A × 2 s = 8000 J = 800
 
 [Run status and table list](../examples/results/preset-charge-energy-yaml/result-summary.json): `completed`.
 
-**Event results: [Download full event_results.csv](../examples/results/preset-charge-energy-yaml/event_results.csv) (1 row)**
+**Aggregation results: [Download full aggregation_results.csv](../examples/results/preset-charge-energy-yaml/aggregation_results.csv) (2 rows)**
 
 | Aggregation | Group | Result | Unit | Status | Reason | Candidates | Used | Excluded by definition | Excluded by quality | Partial values used | Matched | Timed out | Not enough data | Pending | All found | Quality note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | demo_preset_charge_total | {} | 0.005555555555555556 | Ah | complete | ok | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
 | demo_preset_energy_total | {} | 0.0022222222222222222 | kWh | complete | ok | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | yes | — |
 
-**Aggregation results: [Download full aggregation_results.csv](../examples/results/preset-charge-energy-yaml/aggregation_results.csv) (2 rows)**
+**Event results: [Download full event_results.csv](../examples/results/preset-charge-energy-yaml/event_results.csv) (1 row)**
 
 | Event no. | Rule | Start (s) | End (s) | Status | Note | demo_preset_charge (Ah) | demo_preset_charge status | demo_preset_charge note | demo_preset_energy (kWh) | demo_preset_energy status | demo_preset_energy note | Statistics start (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1980,6 +2012,35 @@ Why these results: The three activities are [0,2), [4,9), and [11,14) s. Time-we
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
 
+<a id="time-conditions-yaml"></a>
+## time-conditions.yaml
+
+Purpose: Time in conditions. Configuration: [Download](../examples/time-conditions.yaml); guide: [Read the chapter](rules.md#rule-time-conditions).
+
+```powershell
+chronaxis run time-conditions.yaml --output result-time-conditions-yaml
+```
+
+Why these results: The date lines of the three volumes are 15:59:06, 15:59:16 and 15:59:26, and analysis time 0 s is 15:59:06. The counter has one frame every 2 s and is at least 18 from 15:59:10. The activity of from_13 starts at the written time 15:59:13 (7 s) and does not wait for the frame at 15:59:14. before_21 ends at 15:59:21 (15 s), when its time condition becomes false: the status is ended and the end lies between two frames. elapsed counts from the date line of the first volume, 15:59:06, so elapsed >= 15 is 15:59:21; vol3.asc@4 is 4 s after the date line of the third volume, that is 15:59:30, and the activity is [15,24). time_of_day is written as an “or” of two ranges, giving two activities [0,4) and [24,28); the second is still going when the data ends. The comparison rule counting is [4,28).
+
+[Run status and table list](../examples/results/time-conditions-yaml/result-summary.json): `completed`.
+
+[Download event_report.txt](../examples/results/time-conditions-yaml/event_report.txt) (4248 bytes).
+
+**Event results: [Download full event_results.csv](../examples/results/time-conditions-yaml/event_results.csv) (6 rows)**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note | Duration (s) | Start file | Start time in file (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | before_21 | 4 | 4 | 15 | ended | — | 11 | vol1.asc | 4 |
+| 2 | counting | 4 | 4 | 28 | still active when the data ended | missing | 24 | vol1.asc | 4 |
+| 3 | elapsed_15_to_vol3 | 15 | 15 | 24 | ended | — | 9 | vol2.asc | 5 |
+| 4 | from_13 | 7 | 7 | 28 | still active when the data ended | missing | 21 | vol1.asc | 7 |
+| 5 | outside_10_to_30 | 0 | 0 | 4 | ended | — | 4 | vol1.asc | 0 |
+| 6 | outside_10_to_30 | 24 | 24 | 28 | still active when the data ended | missing | 4 | vol3.asc | 4 |
+
+No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
+
+
 <a id="timing-actual-yaml"></a>
 ## timing-actual.yaml
 
@@ -2003,13 +2064,13 @@ Why these results: Actual timestamp differences give a request/response delay of
 | 4 | request_edge | 1 | 1 | — | instant | — |
 | 5 | response_edge | 3 | 3 | — | instant | — |
 
-**Session results: [Download full session_results.csv](../examples/results/timing-actual-yaml/session_results.csv) (1 rows)**
+**Pairing results: [Download full pair_results.csv](../examples/results/timing-actual-yaml/pair_results.csv) (1 rows)**
 
 | Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | pair | 4 | 5 | 3 | 2 | responded | — |
 
-**Pairing results: [Download full pair_results.csv](../examples/results/timing-actual-yaml/pair_results.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/timing-actual-yaml/session_results.csv) (1 rows)**
 
 | hot_duration (s) | hot_duration status | hot_duration note |
 | --- | --- | --- |
@@ -2040,13 +2101,13 @@ Why these results: The request message has a DBC period of 1 s, advanced once pe
 | 3 | request_edge | 1 | 1 | — | instant | — |
 | 4 | response_edge | 3 | 3 | — | instant | — |
 
-**Session results: [Download full session_results.csv](../examples/results/timing-dbc-yaml/session_results.csv) (1 rows)**
+**Pairing results: [Download full pair_results.csv](../examples/results/timing-dbc-yaml/pair_results.csv) (1 rows)**
 
 | Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | pair | 3 | 4 | 3 | 1 | responded | — |
 
-**Pairing results: [Download full pair_results.csv](../examples/results/timing-dbc-yaml/pair_results.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/timing-dbc-yaml/session_results.csv) (1 rows)**
 
 | hot_duration (s) | hot_duration status | hot_duration note |
 | --- | --- | --- |
@@ -2077,13 +2138,13 @@ Why these results: request is the driver; each update advances the configured 1 
 | 3 | request_edge | 1 | 1 | — | instant | — |
 | 4 | response_edge | 3 | 3 | — | instant | — |
 
-**Session results: [Download full session_results.csv](../examples/results/timing-fixed-yaml/session_results.csv) (1 rows)**
+**Pairing results: [Download full pair_results.csv](../examples/results/timing-fixed-yaml/pair_results.csv) (1 rows)**
 
 | Pair no. | Rule | Request event no. | Response event no. | Decided at (s) | Delay (s) | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | pair | 3 | 4 | 3 | 1 | responded | — |
 
-**Pairing results: [Download full pair_results.csv](../examples/results/timing-fixed-yaml/pair_results.csv) (1 rows)**
+**Session results: [Download full session_results.csv](../examples/results/timing-fixed-yaml/session_results.csv) (1 rows)**
 
 | hot_duration (s) | hot_duration status | hot_duration note |
 | --- | --- | --- |
@@ -2184,6 +2245,68 @@ Why these results: button_pressed rises at 1, 3, and 6 s, producing three point 
 No request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
 
+<a id="can-tool-examples"></a>
+## CAN tool examples
+
+The two configurations below are written like conversion configurations, not analysis configurations: the decoded export runs with `chronaxis can decode` and the edit with `chronaxis can convert`. The records (decode_record, conversion_record) contain local paths and run times and are not published with the manual; their counts are copied into `tool-summary.json`.
+
+<a id="data-can-signals-decode-yaml"></a>
+## data/can/signals/decode.yaml
+
+Purpose: Exporting decoded frames to CSV. Configuration: [Download](../examples/data/can/signals/decode.yaml); guide: [Read the chapter](frame-decode.md).
+
+```powershell
+chronaxis can decode data/can/signals/decode.yaml --output result-decode
+```
+
+Why these results: channel 1 is decoded with vehicle.dbc. BMS_Status comes once a second with the voltage 401.2, 401.3, 401.4 and 401.5 V; the frame at 3.5 s has only 4 bytes and gives only the voltage and current. VCU1 comes every 0.5 s with the speed starting at 35.25 km/h and rising 0.05 per frame. Each signal has two columns (seconds, value), and row n is its n-th value, so the signals do not line up: the speed has 7 rows and the voltage 5. 0x700 and 0x7E8 are not in the DBC and channel 2 has no DBC; these frames are not decoded and are counted in the summary.
+
+**[Download full vehicle.csv](../examples/results/data-can-signals-decode-yaml/vehicle.csv) (7 rows)**
+
+| seconds | PackVoltage(1,BMS_Status,vehicle.dbc) | seconds | PackCurrent(1,BMS_Status,vehicle.dbc) | seconds | Mode(1,BMS_Status,vehicle.dbc) | seconds | Temp(1,BMS_Status,vehicle.dbc) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.000000 | 401.2 | 0.000000 | -12.5 | 0.000000 | 0 | 0.000000 | 25 |
+| 1.000000 | 401.3 | 1.000000 | -12.5 | 1.000000 | 1 | 1.000000 | 25 |
+| 2.000000 | 401.4 | 2.000000 | -12.5 | 2.000000 | 2 | 2.000000 | 25 |
+| 3.000000 | 401.5 | 3.000000 | -12.5 | 3.000000 | 7 | 3.000000 | 25 |
+| 3.500000 | 401.2 | 3.500000 | -12.5 | — | — | — | — |
+| — | — | — | — | — | — | — | — |
+| — | — | — | — | — | — | — | — |
+
+28 columns; the first 8 are shown. An empty cell means the signal has no more values; it is not 0.
+
+**[Download full vehicle_signals.csv](../examples/results/data-can-signals-decode-yaml/vehicle_signals.csv) (14 rows)**
+
+| column | channel | message | frame_id | signal | dbc | unit | factor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| PackVoltage(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | PackVoltage | vehicle.dbc | V | 0.1 |
+| PackCurrent(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | PackCurrent | vehicle.dbc | A | 0.1 |
+| Mode(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | Mode | vehicle.dbc | — | 1 |
+| Temp(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | Temp | vehicle.dbc | degC | 1 |
+| BMS_Counter(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | BMS_Counter | vehicle.dbc | — | 1 |
+| BMS_Checksum(1,BMS_Status,vehicle.dbc) | 1 | BMS_Status | 0x1E5 | BMS_Checksum | vehicle.dbc | — | 1 |
+| VehSpd(1,VCU1,vehicle.dbc) | 1 | VCU1 | 0x2AE | VehSpd | vehicle.dbc | km/h | 0.01 |
+| Torque(1,VCU1,vehicle.dbc) | 1 | VCU1 | 0x2AE | Torque | vehicle.dbc | Nm | 0.5 |
+
+14 columns; the first 8 are shown, the others are in the download.
+
+[Count summary](../examples/results/data-can-signals-decode-yaml/tool-summary.json).
+
+<a id="data-can-signals-edit-yaml"></a>
+## data/can/signals/edit.yaml
+
+Purpose: Setting the voltage and correcting checksums. Configuration: [Download](../examples/data/can/signals/edit.yaml); guide: [Read the chapter](frame-edit.md#edit-fix).
+
+```powershell
+chronaxis can convert data/can/signals/edit.yaml --output result-edit
+```
+
+Why these results: in the five 0x1E5 frames of channel 1 the voltage is set to 400 V (4000 x 0.1, bytes 0 and 1 `A0 0F`). Correction is on, so the checksums of the four 8-byte frames are recalculated from bytes 0 to 6 (added, low 8 bits, XOR 0xFF) to 9D, 9B, 99 and 93; the counters already counted up by 1 and are not changed; the 4-byte short frame at 3.5 s has no checksum byte and gets only the new voltage. The frame on channel 2 has no DBC and VCU1 is not edited, so both are the same as in the original file.
+
+[Download vehicle_400V.asc](../examples/results/data-can-signals-edit-yaml/vehicle_400V.asc) (1584 bytes).
+
+[Count summary](../examples/results/data-can-signals-edit-yaml/tool-summary.json).
+
 <a id="不能独立运行的定义文件"></a>
 ## Definition files that do not run independently
 
@@ -2205,7 +2328,7 @@ python tools/build_example_results.py --work work/manual-results-new --publish
 python tools/build_example_results.py --check
 ```
 
-Generation first runs independent mathematical assertions for 76 YAML configurations, then two JSON configurations and explicit expectations in the existing rule, time, window, and related scripts. Explanations are maintained separately, not reverse-engineered from observed output. `--check` compares parsed configuration values and input/result digests: comments and indentation do not affect the configuration digest, while inputs/results are checked byte-for-byte. This establishes file consistency, not a new execution.
+Generation first runs 78 YAML configurations and checks their independent mathematical assertions, then two JSON configurations, two CAN tool configurations and explicit expectations in the existing rule, time, window, and related scripts. Explanations are maintained separately, not reverse-engineered from observed output. `--check` compares parsed configuration values and input/result digests: comments and indentation do not affect the configuration digest, while inputs/results are checked byte-for-byte. This establishes file consistency, not a new execution.
 
 The download inventory records one digest per file. For YAML/JSON configurations, parse the configuration with the safe YAML loader, serialize the resulting object as UTF-8 JSON with sorted keys, no extra whitespace, unescaped Unicode and no non-finite numbers, then calculate SHA-256. Comments, indentation and line endings do not change this semantic digest. For other inputs and result files, calculate SHA-256 directly from the delivered file bytes, preserving line endings. The exact rules are also declared in `examples/results/index.json` under `input_digest_policy`.
 

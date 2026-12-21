@@ -84,7 +84,7 @@ class FrameSample
 |`known`|bool|否|False|本次读取是否在DBC中识别出该报文，默认False。|
 |`valid`|bool|否|True|该帧是否可作为重建端点，默认True；False使相关区间不插值。|
 
-源码：[`src/chronaxis/results/frame_rebuild.py:37`](../../../src/chronaxis/results/frame_rebuild.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:37`](../../../src/chronaxis/results/frame_rebuild.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameSample-__post_init__"></a>
 ### `FrameSample.__post_init__`
@@ -114,7 +114,7 @@ FrameSample.__post_init__()
 
 - `TypeError`：`A rebuild sample needs a real exported frame and explicit bool values` - `ValueError`：`A rebuild sample has too many fields` - `ValueError`：`Rebuild sample fields repeat or have an invalid type`
 
-源码：[`src/chronaxis/results/frame_rebuild.py:46`](../../../src/chronaxis/results/frame_rebuild.py#L46)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:46`](../../../src/chronaxis/results/frame_rebuild.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameGridSpec"></a>
 ## `FrameGridSpec`
@@ -135,7 +135,7 @@ class FrameGridSpec
 |`unknown_policy`|str|否|'passthrough'|passthrough按原时间透传未选择报文；nearest按网格取最近完整原帧。|
 |`max_distance_ns`|int &#124; None|否|None|nearest时必须给出的非负整数纳秒距离上限；超过时不生成，默认None。|
 
-源码：[`src/chronaxis/results/frame_rebuild.py:62`](../../../src/chronaxis/results/frame_rebuild.py#L62)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:62`](../../../src/chronaxis/results/frame_rebuild.py#L62)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameGridSpec-__post_init__"></a>
 ### `FrameGridSpec.__post_init__`
@@ -165,7 +165,7 @@ FrameGridSpec.__post_init__()
 
 - `ValueError`：`Needs a positive grid or interval and an explicit unknown policy` - `ValueError`：`Nearest neighbour for an unknown message needs a maximum distance` - `ValueError`：`The nearest-neighbour distance cannot be negative`
 
-源码：[`src/chronaxis/results/frame_rebuild.py:71`](../../../src/chronaxis/results/frame_rebuild.py#L71)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:71`](../../../src/chronaxis/results/frame_rebuild.py#L71)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_frame_packet"></a>
 ## `_frame_packet`
@@ -190,7 +190,7 @@ JSON dict。
 
 原模型非法。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:89`](../../../src/chronaxis/results/frame_rebuild.py#L89)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:89`](../../../src/chronaxis/results/frame_rebuild.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_restore_frame"></a>
 ## `_restore_frame`
@@ -215,7 +215,7 @@ ExportCANFrame。
 
 非法模型。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:109`](../../../src/chronaxis/results/frame_rebuild.py#L109)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:109`](../../../src/chronaxis/results/frame_rebuild.py#L109)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_sample_packet"></a>
 ## `_sample_packet`
@@ -240,7 +240,7 @@ _sample_packet(sample)
 
 编码错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:121`](../../../src/chronaxis/results/frame_rebuild.py#L121)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:121`](../../../src/chronaxis/results/frame_rebuild.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_restore_sample"></a>
 ## `_restore_sample`
@@ -265,7 +265,7 @@ FrameSample。
 
 结构错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:128`](../../../src/chronaxis/results/frame_rebuild.py#L128)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:128`](../../../src/chronaxis/results/frame_rebuild.py#L128)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_facts"></a>
 ## `_facts`
@@ -290,7 +290,7 @@ _facts(sample)
 
 编码错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:135`](../../../src/chronaxis/results/frame_rebuild.py#L135)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:135`](../../../src/chronaxis/results/frame_rebuild.py#L135)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore"></a>
 ## `FrameRebuildCore`
@@ -309,7 +309,7 @@ class FrameRebuildCore
 ```
 
 
-源码：[`src/chronaxis/results/frame_rebuild.py:142`](../../../src/chronaxis/results/frame_rebuild.py#L142)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:142`](../../../src/chronaxis/results/frame_rebuild.py#L142)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_cancel"></a>
 ### `FrameRebuildCore._cancel`
@@ -339,7 +339,7 @@ FrameRebuildCore._cancel()
 
 - `ResultClosedError`：`The frame rebuild is closed`
 
-源码：[`src/chronaxis/results/frame_rebuild.py:153`](../../../src/chronaxis/results/frame_rebuild.py#L153)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:153`](../../../src/chronaxis/results/frame_rebuild.py#L153)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_output"></a>
 ### `FrameRebuildCore._output`
@@ -365,7 +365,7 @@ FrameRebuildCore._output(item, identity=())
 
 子类没有实现时NotImplementedError。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:161`](../../../src/chronaxis/results/frame_rebuild.py#L161)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:161`](../../../src/chronaxis/results/frame_rebuild.py#L161)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_group"></a>
 ### `FrameRebuildCore._group`
@@ -392,7 +392,7 @@ FrameRebuildCore._group(samples, patcher, identity)
 
 原重建错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:167`](../../../src/chronaxis/results/frame_rebuild.py#L167)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:167`](../../../src/chronaxis/results/frame_rebuild.py#L167)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_reason"></a>
 ### `FrameRebuildCore._reason`
@@ -421,7 +421,7 @@ FrameRebuildCore._reason(left, right, left_bad, right_bad, patcher)
 
 非法DBC布局。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:192`](../../../src/chronaxis/results/frame_rebuild.py#L192)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:192`](../../../src/chronaxis/results/frame_rebuild.py#L192)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_skip"></a>
 ### `FrameRebuildCore._skip`
@@ -448,7 +448,7 @@ FrameRebuildCore._skip(time_ns, reason, identity)
 
 输出错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:219`](../../../src/chronaxis/results/frame_rebuild.py#L219)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:219`](../../../src/chronaxis/results/frame_rebuild.py#L219)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_emit"></a>
 ### `FrameRebuildCore._emit`
@@ -480,7 +480,7 @@ FrameRebuildCore._emit(time_ns, base, left, right, patcher, values, identity, mo
 
 量化/输出错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:224`](../../../src/chronaxis/results/frame_rebuild.py#L224)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:224`](../../../src/chronaxis/results/frame_rebuild.py#L224)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_nearest"></a>
 ### `FrameRebuildCore._nearest`
@@ -510,7 +510,7 @@ FrameRebuildCore._nearest(time_ns, left, right, left_bad, right_bad, identity)
 
 输出错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:255`](../../../src/chronaxis/results/frame_rebuild.py#L255)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:255`](../../../src/chronaxis/results/frame_rebuild.py#L255)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_segment"></a>
 ### `FrameRebuildCore._segment`
@@ -540,7 +540,7 @@ FrameRebuildCore._segment(left, right, left_bad, right_bad, patcher, identity)
 
 原计算/输出错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:266`](../../../src/chronaxis/results/frame_rebuild.py#L266)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:266`](../../../src/chronaxis/results/frame_rebuild.py#L266)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildCore-_reconstruction_metadata"></a>
 ### `FrameRebuildCore._reconstruction_metadata`
@@ -566,7 +566,7 @@ dict（网格、范围、计数与各规则）。
 
 无。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:303`](../../../src/chronaxis/results/frame_rebuild.py#L303)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:303`](../../../src/chronaxis/results/frame_rebuild.py#L303)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead"></a>
 ## `FrameRebuildRead`
@@ -580,7 +580,7 @@ FrameRebuildRead(records, spec, interval, rules, budget, work_dir, *, backend='n
 继承关系：[FrameRebuildCore](chronaxis.results.frame_rebuild.md#api-FrameRebuildCore)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/results/frame_rebuild.py:325`](../../../src/chronaxis/results/frame_rebuild.py#L325)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:325`](../../../src/chronaxis/results/frame_rebuild.py#L325)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead-__init__"></a>
 ### `FrameRebuildRead.__init__`
@@ -620,7 +620,7 @@ FrameRebuildRead.__init__(records, spec, interval, rules, budget, work_dir, *, b
 
 - `ValueError`：`Frame rebuild needs a grid, a range and a backend` - `ValueError`：`Rebuild rules must be a finite tuple of (rule, Message)` - `ValueError`：`One message cannot have two rebuild rules`
 
-源码：[`src/chronaxis/results/frame_rebuild.py:328`](../../../src/chronaxis/results/frame_rebuild.py#L328)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:328`](../../../src/chronaxis/results/frame_rebuild.py#L328)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead-_output"></a>
 ### `FrameRebuildRead._output`
@@ -646,7 +646,7 @@ FrameRebuildRead._output(item, identity=())
 
 排序/配额错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:382`](../../../src/chronaxis/results/frame_rebuild.py#L382)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:382`](../../../src/chronaxis/results/frame_rebuild.py#L382)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead-prepare"></a>
 ### `FrameRebuildRead.prepare`
@@ -676,7 +676,7 @@ self。
 
 - `TypeError`：`Frame rebuild needs the FrameSample stream of the same run` - `ValueError`：`Original frame time or order goes backwards; offline sorting is not used to hide input errors` - `ValueError`：`A chosen message has no DBC decode identity, or its length is wrong`
 
-源码：[`src/chronaxis/results/frame_rebuild.py:397`](../../../src/chronaxis/results/frame_rebuild.py#L397)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:397`](../../../src/chronaxis/results/frame_rebuild.py#L397)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead-__iter__"></a>
 ### `FrameRebuildRead.__iter__`
@@ -702,7 +702,7 @@ FrameRebuildRead.__iter__()
 
 准备或重复游标错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:463`](../../../src/chronaxis/results/frame_rebuild.py#L463)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:463`](../../../src/chronaxis/results/frame_rebuild.py#L463)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead-export_metadata"></a>
 ### `FrameRebuildRead.export_metadata`
@@ -730,7 +730,7 @@ dict或None。
 
 无。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:472`](../../../src/chronaxis/results/frame_rebuild.py#L472)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:472`](../../../src/chronaxis/results/frame_rebuild.py#L472)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead-__next__"></a>
 ### `FrameRebuildRead.__next__`
@@ -756,7 +756,7 @@ ExportCANFrame/SkippedCANFrame。
 
 EOF/校验错。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:477`](../../../src/chronaxis/results/frame_rebuild.py#L477)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:477`](../../../src/chronaxis/results/frame_rebuild.py#L477)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead-_close_input"></a>
 ### `FrameRebuildRead._close_input`
@@ -782,7 +782,7 @@ FrameRebuildRead._close_input()
 
 原关闭错保责任。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:487`](../../../src/chronaxis/results/frame_rebuild.py#L487)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:487`](../../../src/chronaxis/results/frame_rebuild.py#L487)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-FrameRebuildRead-close"></a>
 ### `FrameRebuildRead.close`
@@ -808,7 +808,7 @@ FrameRebuildRead.close()
 
 原关闭/释放错可重试。
 
-源码：[`src/chronaxis/results/frame_rebuild.py:496`](../../../src/chronaxis/results/frame_rebuild.py#L496)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/frame_rebuild.py:496`](../../../src/chronaxis/results/frame_rebuild.py#L496)（行号对应 Chronaxis 0.6.0 源码）。
 
 ## 内部匿名回调
 

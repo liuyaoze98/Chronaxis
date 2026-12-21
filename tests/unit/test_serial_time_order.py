@@ -224,9 +224,13 @@ class SerialTimeOrderTests(unittest.TestCase):
         fact, = source_execution_facts(AnalysisPlan.from_dict(deepcopy(raw)))
         self.assertEqual((fact['read_process_limit'], fact['temporary_merge_files']), (2, True))
         raw['execution']['process_count'] = 1
-        # 只算积分时auto选中组点并行，单进程也用文件工作进程和暂存，保持原声明。
+        # 只算积分的计划默认改由按列路径处理（PERF-ROUND3-01），与带规则的计划一样在当前进程归并。
         integral_only = self.config(files, rules=False)
         fact, = source_execution_facts(AnalysisPlan.from_dict(deepcopy(integral_only)))
+        self.assertEqual((fact['read_process_limit'], fact['temporary_merge_files']), (0, False))
+        # 保留积分专用通道时，auto选中组点并行，单进程也用文件工作进程和暂存。
+        with patch.dict('os.environ', {'CHRONAXIS_DIRECT_INTEGRALS': '1'}):
+            fact, = source_execution_facts(AnalysisPlan.from_dict(deepcopy(integral_only)))
         self.assertEqual((fact['read_process_limit'], fact['temporary_merge_files']), (1, True))
         raw['sources'][0]['file_merge'] = 'strict_validation'
         fact, = source_execution_facts(AnalysisPlan.from_dict(deepcopy(raw)))

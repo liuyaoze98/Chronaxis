@@ -46,7 +46,7 @@ class NumpyIntegralTerms
 |`valid`|np.ndarray|是|无|bool形状(N-1,)，True位置可归约。|
 |`facts`|[IntegralFacts](chronaxis.core.integral_terms.md#api-IntegralFacts)|是|无|当前块原请求/覆盖/诊断和完整真实来源。|
 
-源码：[`src/chronaxis/core/integral_terms_numpy.py:21`](../../../src/chronaxis/core/integral_terms_numpy.py#L21)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/integral_terms_numpy.py:21`](../../../src/chronaxis/core/integral_terms_numpy.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-NumpyIntegralTerms-__post_init__"></a>
 ### `NumpyIntegralTerms.__post_init__`
@@ -76,7 +76,7 @@ TypeError/ValueError为数组或事实错误。
 
 - `TypeError`：`Array integral terms need 1-D float64/bool arrays of the same length and IntegralFacts` - `ValueError`：`Array integral terms must be read-only and finite, with 0 at invalid positions`
 
-源码：[`src/chronaxis/core/integral_terms_numpy.py:28`](../../../src/chronaxis/core/integral_terms_numpy.py#L28)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/integral_terms_numpy.py:28`](../../../src/chronaxis/core/integral_terms_numpy.py#L28)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-compute_integral_terms_numpy"></a>
 ## `compute_integral_terms_numpy`
@@ -105,4 +105,4 @@ NumpyIntegralTerms；实际临时/输出列为N或N-1，面积单位input_unit�
 
 输入/单位/时间/分配错误传播；浮点故障追加质量并使对应项无效。
 
-源码：[`src/chronaxis/core/integral_terms_numpy.py:44`](../../../src/chronaxis/core/integral_terms_numpy.py#L44)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/integral_terms_numpy.py:44`](../../../src/chronaxis/core/integral_terms_numpy.py#L44)（行号对应 Chronaxis 0.6.0 源码）。

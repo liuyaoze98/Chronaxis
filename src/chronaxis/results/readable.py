@@ -20,6 +20,7 @@ from .readable_format import STATES, REASONS, seconds, explanation, quality_text
 
 IDENTITY = ('dataset_id', 'entity_id', 'session_id')
 LABELS = ('Dataset', 'Entity', 'Session')
+EVENT_REPORT = 'event_report.txt'  # 请求事件报告时另写的文本；发布时与其他结果文件共用同一个时间后缀。
 FILES = {'events': 'event_results.csv', 'segments': 'window_results.csv', 'calculations': 'session_results.csv',
          'sequences': 'pair_results.csv', 'selections': 'selection_results.csv', 'aggregations':'aggregation_results.csv',
          'contributions': 'contributions.csv', 'input_trace': 'input_trace.csv'}
@@ -52,6 +53,13 @@ class ReadableWriter:
         self.counts, self.infos = {}, {}
         self.confirmation = False
         self.origins = {}
+        # 跳转规则补写两列所需的时间差：规则名到(跳转时刻晚于开始的纳秒数, 最后一次更新早于跳转时刻的纳秒数或None)。
+        self.jumps = {}
+        # 事件表在原有列之后按需追加的列名；没有相应的跳转规则时为空，事件表与原来逐字节相同。
+        self.jump_columns = []
+        # 请求事件报告时：按规则把时刻归到文件的定位器，以及事件表再追加的三列；没有请求时为None与空。
+        self.locator = None
+        self.report_columns = []
         self.quality_handle = None
         self.coverage = None
 
@@ -279,6 +287,27 @@ class ReadableWriter:
             values.extend((value, STATES.get(metric['status'], metric['status']), explanation(metric)))
         return values
 
+    def _jump_values(self, row: dict) -> list:
+        """给出事件表追加列的取值。
+
+        参数: row为事件的平坦字段。返回: 先是与jump_columns等长的取值：跳转时刻＝开始时刻加上规则的前保持时长；
+            最后一次更新＝跳转时刻减去检测器量出的有效期。不是跳转规则的行，或该项不适用时为空文本。
+            请求了事件报告时再接三项：持续时间、开始时刻所在的文件、文件内时间。
+        异常: 无。只用事件已有的开始时刻和规则参数计算，不读取输入。
+        """
+        if not self.jump_columns and self.locator is None:
+            return []
+        jump, gap = self.jumps.get(row['rule_id'], (None, None))
+        moment = None if jump is None else row['start_ns'] + jump
+        values = {'Jump (s)': seconds(moment),
+                  'Last update (s)': seconds(None if moment is None or gap is None else moment - gap)}
+        result = [values[name] for name in self.jump_columns]
+        if self.locator is not None:
+            # 事件报告打开时的三列：持续时间是结束减开始（点事件没有）；开始时刻所在的文件与文件内时间。
+            where = self.locator.position(row['rule_id'], row['start_ns'])
+            result += ['' if row['end_ns'] is None else seconds(row['end_ns'] - row['start_ns']), where[0], where[1]]
+        return result
+
     def _base(self, table, row, number):
         """形成业务列，保留事件/窗口/配对不同含义。
 
@@ -293,10 +322,10 @@ class ReadableWriter:
             values.extend((seconds(row['end_ns']), STATES[row['status']], quality_text(row['quality'])))
             metrics = self._metric_values('event', row, row['event_id'])
             if not self.metrics['event']:
-                return values + metrics
+                return values + metrics + self._jump_values(row)
             # 没有本事件指标的行（例如同一表中的其他规则）不填统计起点。
             counted = any(state != 'not applicable' for state in metrics[1::3])
-            return values + metrics + [seconds(self._statistics_start(row)) if counted else '']
+            return values + metrics + [seconds(self._statistics_start(row)) if counted else ''] + self._jump_values(row)
         if table == 'segments':
             return [number, row['window_id'], seconds(row['start_ns']), seconds(row['end_ns']),
                     STATES[row['status']], ', '.join(str(self._number('events', row, p)) for p in row['parent_event_ids']),
@@ -392,6 +421,16 @@ class ReadableWriter:
         """
         self.quality_handle, self.coverage = quality_handle, coverage
         self.origins = dict(self.owner.metadata.selection_origins)
+        times = self.owner.metadata.transition_times
+        self.jumps = {rule: (jump, gap) for rule, jump, _, _, gap in times}
+        # 配置里有结果为一段或检测掉线的跳转规则才有Jump列，有检测掉线的规则才有Last update列；与本次有没有事件无关。
+        # 只有结果是一个时刻的普通跳转规则时不加列：它的跳转时刻就是Start (s)。
+        self.jump_columns = ((['Jump (s)'] if any(span or lost for _, _, span, lost, _ in times) else [])
+                             + (['Last update (s)'] if any(lost for _, _, _, lost, _ in times) else []))
+        if self.owner.metadata.event_report is not None:
+            from .event_report import _Locator
+            self.locator = _Locator(self.owner.metadata.event_report)
+            self.report_columns = ['Duration (s)', 'Start file', 'Start time in file (s)']
         self.prepare()
         identity = self.owner.spool.identity_summary or (None, None, None)
         self.varying = tuple(index for index, value in enumerate(identity) if value is None)
@@ -400,7 +439,7 @@ class ReadableWriter:
             'calculations': self._metric_columns('session'),
             'events': ['Event no.', 'Rule', 'Start (s)'] + (['Confirmed (s)'] if self.confirmation else [])
                 + ['End (s)', 'Status', 'Note'] + self._metric_columns('event')
-                + (['Statistics start (s)'] if self.metrics['event'] else []),
+                + (['Statistics start (s)'] if self.metrics['event'] else []) + self.jump_columns + self.report_columns,
             'segments': ['Window no.', 'Window', 'Start (s)', 'End (s)', 'Status', 'Event no.', 'Note']
                 + self._metric_columns('segment'),
             'sequences': ['Pair no.', 'Rule', 'Request event no.', 'Response event no.', 'Decided at (s)', 'Delay (s)', 'Status', 'Note'],
@@ -422,7 +461,61 @@ class ReadableWriter:
         for table, names in detail_columns.items():
             if table in self.owner.spool.tables:
                 paths.append(self._write_owned_rows(table, [LABELS[i] for i in self.varying] + names, detail=True))
+        if self.locator is not None:
+            paths.append(self._write_event_report())
         return tuple(paths)
+
+    def _report_events(self):
+        """按事件表的编号次序逐个给出(编号, 事件字段)；每次调用从头读一遍索引，不把事件留在内存里。
+
+        参数: 无。返回: 生成器；本次没有任何事件时不产生内容。异常: 索引读取或JSON错误原样传出。
+        """
+        payload = None
+        try:
+            if self.connection is None or 'events' not in self.owner.spool.tables:
+                return
+            with self._reader('events', indexed=True) as cursor:
+                for number, payload in cursor:
+                    yield number, json.loads(payload)
+        finally:
+            payload = cursor = None
+
+    def _write_event_report(self):
+        """写出事件报告文本（EVENT-REPORT-01），内容全部取自本次已算好的事件与随结果保存的事实，不读输入日志。
+
+        参数: 无。返回: 报告路径。异常: 编码、IO或取消原样传播。文件按UTF-8带BOM写，与CSV相同；
+            文件信息登记到infos，随清单发布；请求了完整性摘要时随写计算。
+        """
+        from .event_report import write_event_report
+        metadata = self.owner.metadata
+        path = self.directory / EVENT_REPORT
+        digest = hashlib.sha256() if metadata.integrity_diagnostics else None
+        size = 0
+        outcome = metadata.analysis_outcome
+        outcomes = {} if outcome is None else {item.rule_id: (item.status, item.event_count) for item in outcome.rules}
+        with self._output(path) as handle:
+            class _Text:
+                """把文字编码后写进二进制句柄并累计字节数。"""
+
+                @staticmethod
+                def write(text: str) -> int:
+                    """写一段文字。参数: text为要写的文字。返回: 字符数。异常: 没写全时OSError。"""
+                    nonlocal size
+                    payload = text.encode('utf-8')
+                    if handle.write(payload) != len(payload):
+                        raise OSError('The event report was not written completely')
+                    size += len(payload)
+                    if digest is not None:
+                        digest.update(payload)
+                    return len(text)
+            _Text.write('\ufeff')
+            write_event_report(_Text, software=metadata.software_version, facts=metadata.event_report,
+                               outcomes=outcomes, jumps=self.jumps, events=self._report_events)
+        info = dict(name=path.name, bytes=size)
+        if digest is not None:
+            info['sha256'] = digest.hexdigest()
+        self.infos[path.name] = info
+        return path
 
     def _detail_rows(self, table):
         """直接输出请求的明细，保留未知、值类型及必要定位。

@@ -1,6 +1,6 @@
 # 配置字段完整参考
 
-> 对应 Chronaxis 0.5.0。
+> 对应 Chronaxis 0.6.0。
 
 先读[配置教程](../configuration.md)。JSON路径含`$defs`的条目是可复用结构；`$ref`指向这些结构。schema描述形状，运行能力由计划解析和AnalysisRunner校验决定，不能据枚举值推断已接线。
 
@@ -192,7 +192,70 @@
                 "signal": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "DBC中该信号的原始名称，与frame_id一起定位同一报文内的信号；这里不是分析别名。"
+                  "description": "DBC中该信号的原始名称，与frame_id一起定位同一报文内的信号；这里不是分析别名。与bits二选一。"
+                },
+                "bits": {
+                  "type": "object",
+                  "properties": {
+                    "byte": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 63,
+                      "description": "按字节写位置：从第几个字节开始，第一个字节是0。与start_bit二选一。"
+                    },
+                    "byte_count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8,
+                      "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写。"
+                    },
+                    "start_bit": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 511,
+                      "description": "按位写位置：起始位，含义与DBC文件相同。位号＝字节序号×8＋字节内的位号，字节内最低位是0；little_endian的起始位是最低位，big_endian的起始位是最高位。与byte二选一。"
+                    },
+                    "bit_count": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 64,
+                      "description": "按位写位置：位数，1至64。只与start_bit一起写。"
+                    },
+                    "byte_order": {
+                      "enum": [
+                        "big_endian",
+                        "little_endian"
+                      ],
+                      "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。按位写时必填；按字节写且多于1个字节时必填；没有默认值。"
+                    },
+                    "signed": {
+                      "type": "boolean",
+                      "description": "原始值是否按有符号数（补码）解释；省略为false。"
+                    },
+                    "factor": {
+                      "type": "number",
+                      "description": "物理值＝原始值×factor＋offset，只在解码时算一次；省略为1，不能为0。写整数时结果保持整数。"
+                    },
+                    "offset": {
+                      "type": "number",
+                      "description": "物理值＝原始值×factor＋offset；省略为0。"
+                    },
+                    "only_if": {
+                      "type": "object",
+                      "minProperties": 1,
+                      "propertyNames": {
+                        "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 255
+                      },
+                      "description": "只有这些字节都等于给定值的帧才带这个信号，其他帧不更新它。键是字节序号（从0数，写成带引号的数字），值是0至255的整数，例如{\"1\": 98, \"2\": 241}；YAML里值可以写0x62。省略表示这个报文ID的每一帧都带。"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
                 },
                 "frame_id": {
                   "oneOf": [
@@ -219,11 +282,10 @@
                 }
               },
               "required": [
-                "signal",
                 "frame_id"
               ],
               "additionalProperties": false,
-              "description": "来源中的真实字段。信号表/内存使用原字段名，CAN使用完整通道和报文信号定位对象。",
+              "description": "来源中的真实字段。信号表/内存使用原字段名；CAN使用定位对象：通道、报文ID，加DBC信号名signal，或用bits直接按字节和位取值。",
               "allOf": [
                 {
                   "if": {
@@ -244,6 +306,18 @@
                         "description": "标准帧的整数报文ID上限为2047；字符串转换后的范围由计划加载器核实。"
                       }
                     }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "bits"
+                    ]
+                  },
+                  "else": {
+                    "required": [
+                      "signal"
+                    ]
                   }
                 }
               ]
@@ -6856,7 +6930,7 @@
 
 ```json
 {
-  "description": "来源中的真实字段。信号表/内存使用原字段名，CAN使用完整通道和报文信号定位对象。"
+  "description": "来源中的真实字段。信号表/内存使用原字段名；CAN使用定位对象：通道、报文ID，加DBC信号名signal，或用bits直接按字节和位取值。"
 }
 ```
 
@@ -6876,7 +6950,6 @@
 {
   "type": "object",
   "required": [
-    "signal",
     "frame_id"
   ],
   "additionalProperties": false
@@ -6909,6 +6982,23 @@
 }
 ```
 
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].allOf[1]`
+
+```json
+{
+  "if": {
+    "required": [
+      "bits"
+    ]
+  },
+  "else": {
+    "required": [
+      "signal"
+    ]
+  }
+}
+```
+
 ## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.channel`
 
 ```json
@@ -6925,7 +7015,118 @@
 {
   "type": "string",
   "minLength": 1,
-  "description": "DBC中该信号的原始名称，与frame_id一起定位同一报文内的信号；这里不是分析别名。"
+  "description": "DBC中该信号的原始名称，与frame_id一起定位同一报文内的信号；这里不是分析别名。与bits二选一。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits`
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "按字节写位置：从第几个字节开始，第一个字节是0。与start_bit二选一。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 8,
+  "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "按位写位置：起始位，含义与DBC文件相同。位号＝字节序号×8＋字节内的位号，字节内最低位是0；little_endian的起始位是最低位，big_endian的起始位是最高位。与byte二选一。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "按位写位置：位数，1至64。只与start_bit一起写。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。按位写时必填；按字节写且多于1个字节时必填；没有默认值。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "原始值是否按有符号数（补码）解释；省略为false。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "物理值＝原始值×factor＋offset，只在解码时算一次；省略为1，不能为0。写整数时结果保持整数。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "物理值＝原始值×factor＋offset；省略为0。"
+}
+```
+
+## `$.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "additionalProperties": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 255
+  },
+  "description": "只有这些字节都等于给定值的帧才带这个信号，其他帧不更新它。键是字节序号（从0数，写成带引号的数字），值是0至255的整数，例如{\"1\": 98, \"2\": 241}；YAML里值可以写0x62。省略表示这个报文ID的每一帧都带。"
 }
 ```
 
@@ -7494,8 +7695,7 @@
 {
   "type": "object",
   "required": [
-    "name",
-    "signal"
+    "name"
   ],
   "additionalProperties": false
 }
@@ -7565,6 +7765,23 @@
   "then": {
     "required": [
       "unit"
+    ]
+  }
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.allOf[2]`
+
+```json
+{
+  "if": {
+    "required": [
+      "bits"
+    ]
+  },
+  "else": {
+    "required": [
+      "signal"
     ]
   }
 }
@@ -7908,6 +8125,117 @@
 }
 ```
 
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits`
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "按字节写位置：从第几个字节开始，第一个字节是0。与start_bit二选一。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 8,
+  "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "按位写位置：起始位，含义与DBC文件相同。位号＝字节序号×8＋字节内的位号，字节内最低位是0；little_endian的起始位是最低位，big_endian的起始位是最高位。与byte二选一。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "按位写位置：位数，1至64。只与start_bit一起写。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。按位写时必填；按字节写且多于1个字节时必填；没有默认值。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "原始值是否按有符号数（补码）解释；省略为false。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "物理值＝原始值×factor＋offset，只在解码时算一次；省略为1，不能为0。写整数时结果保持整数。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "物理值＝原始值×factor＋offset；省略为0。"
+}
+```
+
+## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "additionalProperties": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 255
+  },
+  "description": "只有这些字节都等于给定值的帧才带这个信号，其他帧不更新它。键是字节序号（从0数，写成带引号的数字），值是0至255的整数，例如{\"1\": 98, \"2\": 241}；YAML里值可以写0x62。省略表示这个报文ID的每一帧都带。"
+}
+```
+
 ## `$.properties.signals.items.oneOf[1].properties.signals.items.properties.conversion`
 
 ```json
@@ -8148,8 +8476,60 @@
     "onset",
     "confirmed"
   ],
-  "description": "持续条件事件的统计起点，选择首次成立时刻或持续时间得到确认的时刻。可选值：\"onset\"：从条件首次成立时刻计算；\"confirmed\"：从持续条件确认时刻计算。设了大于0的minimum_duration（或比较为>）且规则被calculations的scope.rule引用时必须填写，两种取值会得到不同结果；不设门槛且比较为>=时确认时刻等于开始时刻，可以省略，按onset。",
+  "description": "持续条件事件的统计起点，选择首次成立时刻或持续时间得到确认的时刻。可选值：\"onset\"：从条件首次成立时刻计算；\"confirmed\"：从持续条件确认时刻计算。设了大于0的minimum_duration（或比较为>）且规则被calculations的scope.rule或outputs.can_frames.edits的when.rule引用时必须填写，两种取值会得到不同结果、改写改到不同的帧；不设门槛且比较为>=时确认时刻等于开始时刻，可以省略，按onset。",
   "default": "onset"
+}
+```
+
+## `$.properties.rules.items.oneOf[0].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "条件里的time、elapsed、time_of_day按哪个来源的记录时间换算，写来源名。条件里的信号都来自同一个来源，或配置只有一个来源时可省略（按那个来源）；信号来自几个来源，或条件里只有时间而配置有几个来源时必须填写。条件里没有时间比较时不能写。"
 }
 ```
 
@@ -8380,6 +8760,58 @@
 }
 ```
 
+## `$.properties.rules.items.oneOf[1].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "条件里的time、elapsed、time_of_day按哪个来源的记录时间换算，写来源名。条件里的信号都来自同一个来源，或配置只有一个来源时可省略（按那个来源）；信号来自几个来源，或条件里只有时间而配置有几个来源时必须填写。条件里没有时间比较时不能写。"
+}
+```
+
 ## `$.properties.rules.items.oneOf[1].properties.rule_type`
 
 ```json
@@ -8575,6 +9007,58 @@
   "const": false,
   "description": "第一次已知条件已经成立时是否触发。默认值按规则类型确定，下降沿不允许开启。 固定值：false。",
   "default": false
+}
+```
+
+## `$.properties.rules.items.oneOf[2].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "条件里的time、elapsed、time_of_day按哪个来源的记录时间换算，写来源名。条件里的信号都来自同一个来源，或配置只有一个来源时可省略（按那个来源）；信号来自几个来源，或条件里只有时间而配置有几个来源时必须填写。条件里没有时间比较时不能写。"
 }
 ```
 
@@ -8784,6 +9268,58 @@
   "type": "boolean",
   "description": "第一次已知条件已经成立时是否触发。默认值按规则类型确定，下降沿不允许开启。",
   "default": false
+}
+```
+
+## `$.properties.rules.items.oneOf[3].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "条件里的time、elapsed、time_of_day按哪个来源的记录时间换算，写来源名。条件里的信号都来自同一个来源，或配置只有一个来源时可省略（按那个来源）；信号来自几个来源，或条件里只有时间而配置有几个来源时必须填写。条件里没有时间比较时不能写。"
 }
 ```
 
@@ -9263,6 +9799,58 @@
 }
 ```
 
+## `$.properties.rules.items.oneOf[5].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "条件里的time、elapsed、time_of_day按哪个来源的记录时间换算，写来源名。条件里的信号都来自同一个来源，或配置只有一个来源时可省略（按那个来源）；信号来自几个来源，或条件里只有时间而配置有几个来源时必须填写。条件里没有时间比较时不能写。"
+}
+```
+
 ## `$.properties.rules.items.oneOf[5].properties.rule_type`
 
 ```json
@@ -9480,6 +10068,58 @@
   "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
   "description": "退出条件连续满足多久才退出或合并片段的退出延迟；由所在规则/窗口明确含义，必须带单位。",
   "default": "0s"
+}
+```
+
+## `$.properties.rules.items.oneOf[6].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "条件里的time、elapsed、time_of_day按哪个来源的记录时间换算，写来源名。条件里的信号都来自同一个来源，或配置只有一个来源时可省略（按那个来源）；信号来自几个来源，或条件里只有时间而配置有几个来源时必须填写。条件里没有时间比较时不能写。"
 }
 ```
 
@@ -9718,6 +10358,58 @@
 }
 ```
 
+## `$.properties.rules.items.oneOf[7].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "条件里的time、elapsed、time_of_day按哪个来源的记录时间换算，写来源名。条件里的信号都来自同一个来源，或配置只有一个来源时可省略（按那个来源）；信号来自几个来源，或条件里只有时间而配置有几个来源时必须填写。条件里没有时间比较时不能写。"
+}
+```
+
 ## `$.properties.rules.items.oneOf[7].properties.rule_type`
 
 ```json
@@ -9820,6 +10512,310 @@
 ```
 
 ## `$.properties.rules.items.oneOf[7].properties.interval.oneOf[2].properties.driver`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "明确推进此计算或DBC周期选择的原信号名；仅在唯一可判断的声明中允许省略。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "name",
+    "rule_type"
+  ],
+  "additionalProperties": false,
+  "not": {
+    "required": [
+      "from_no_data",
+      "to_no_data"
+    ]
+  }
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.name`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "声明的唯一标识。使用非保留的英文字母或下划线开头、后接字母数字下划线的名称；不能重复。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.from_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "起始状态的布尔表达式；跳转前紧挨着的一段时间须处于这个状态。与from_no_data二选一。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.from_no_data`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "起始状态是“这个信号没有报文”时填写的信号名；须是signals里定义的信号。与from_condition二选一，不能与to_no_data同时使用。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.to_condition`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "目标状态的布尔表达式；它由假变真的那一刻是跳转时刻。与to_no_data二选一。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.to_no_data`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "目标状态是“这个信号没有报文”时填写的信号名；须是signals里定义的信号。与to_condition二选一，不能与from_no_data同时使用。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.from_minimum_duration`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "跳转前起始状态至少连续保持的时长，必须带单位；只算记录里看得到的部分。省略按0s。",
+  "examples": [
+    "0s",
+    "500ms"
+  ],
+  "default": "0s"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.to_minimum_duration`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "跳转后目标状态至少连续保持的时长，必须带单位；保持期间目标状态不成立或无法判断时这次跳转不算。省略按0s。",
+  "examples": [
+    "0s",
+    "500ms"
+  ],
+  "default": "0s"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.time_source`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "not": {
+    "enum": [
+      "abs",
+      "isclose",
+      "False",
+      "None",
+      "True",
+      "and",
+      "as",
+      "assert",
+      "async",
+      "await",
+      "break",
+      "class",
+      "continue",
+      "def",
+      "del",
+      "elif",
+      "else",
+      "except",
+      "finally",
+      "for",
+      "from",
+      "global",
+      "if",
+      "import",
+      "in",
+      "is",
+      "lambda",
+      "nonlocal",
+      "not",
+      "or",
+      "pass",
+      "raise",
+      "return",
+      "try",
+      "while",
+      "with",
+      "yield"
+    ],
+    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+  },
+  "description": "条件里的time、elapsed、time_of_day按哪个来源的记录时间换算，写来源名。条件里的信号都来自同一个来源，或配置只有一个来源时可省略（按那个来源）；信号来自几个来源，或条件里只有时间而配置有几个来源时必须填写。条件里没有时间比较时不能写。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.rule_type`
+
+```json
+{
+  "const": "transition",
+  "description": "事件规则类型，决定条件、时长、阈值及其他字段的含义。 固定值：\"transition\"（从一个状态严格跳到另一个状态，可要求跳转前后各保持一段时间）。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval`
+
+```json
+{
+  "description": "此节点采用的间隔来源；省略则继承全局default，多个驱动候选时须明确driver。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[0]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "mode"
+  ],
+  "additionalProperties": false
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[0].properties.mode`
+
+```json
+{
+  "const": "actual",
+  "description": "间隔来源：actual使用实际记录时间差，fixed使用显式value，dbc在运行时读取驱动报文周期；导出周期对象仅允许dbc。 固定值：\"actual\"。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "mode",
+    "value"
+  ],
+  "additionalProperties": false
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[1].properties.mode`
+
+```json
+{
+  "const": "fixed",
+  "description": "间隔来源：actual使用实际记录时间差，fixed使用显式value，dbc在运行时读取驱动报文周期；导出周期对象仅允许dbc。 固定值：\"fixed\"。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[1].properties.value`
+
+```json
+{
+  "type": "string",
+  "minLength": 2,
+  "description": "fixed计算间隔的带单位正时长，例如100ms；actual/dbc不接受此字段。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[1].properties.driver`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "明确推进此计算或DBC周期选择的原信号名；仅在唯一可判断的声明中允许省略。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[2]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "mode"
+  ],
+  "additionalProperties": false
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[2].properties.mode`
+
+```json
+{
+  "const": "dbc",
+  "description": "间隔来源：actual使用实际记录时间差，fixed使用显式value，dbc在运行时读取驱动报文周期；导出周期对象仅允许dbc。 固定值：\"dbc\"。"
+}
+```
+
+## `$.properties.rules.items.oneOf[8].properties.interval.oneOf[2].properties.driver`
 
 ```json
 {
@@ -13453,6 +14449,557 @@
     "null"
   ],
   "description": "写出文件中日期时间所属的固定时区，例如+08:00或UTC。来源按absolute声明了时区时，把记录时间换到该时区再写；配合capture_date时只记入清单。来源未声明时区时不能填写；时区相同可省略。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "按信号改写报文原始值，按列出的先后应用；同一帧同一信号被几条命中时后面的为准，不同信号的位重叠时报错。只改目标信号所占的位，帧数、时间、ID、DLC与其余位都不变。不能与resampling同写。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items`
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "description": "一条改写：写field或signal、value或raw，可写when。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "frame_id"
+  ],
+  "additionalProperties": false,
+  "description": "要改的信号在报文里的位置，写法与信号的field相同：通道、报文ID，加DBC信号名signal或位段bits；与signal二选一。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.allOf[0]`
+
+```json
+{
+  "if": {
+    "properties": {
+      "is_extended": {
+        "const": false,
+        "description": "显式选择标准帧时，整数ID不得超过11位范围。"
+      }
+    },
+    "required": [
+      "is_extended"
+    ]
+  },
+  "then": {
+    "properties": {
+      "frame_id": {
+        "maximum": 2047,
+        "description": "标准帧的整数报文ID上限为2047；字符串转换后的范围由计划加载器核实。"
+      }
+    }
+  }
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.allOf[1]`
+
+```json
+{
+  "if": {
+    "required": [
+      "bits"
+    ]
+  },
+  "else": {
+    "required": [
+      "signal"
+    ]
+  }
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.channel`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "description": "用户配置CAN通道从1开始，1对应内部0；省略时继承来源唯一通道。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.signal`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "DBC中该信号的原始名称，与frame_id一起定位同一报文内的信号；这里不是分析别名。与bits二选一。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits`
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "按字节写位置：从第几个字节开始，第一个字节是0。与start_bit二选一。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 8,
+  "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "按位写位置：起始位，含义与DBC文件相同。位号＝字节序号×8＋字节内的位号，字节内最低位是0；little_endian的起始位是最低位，big_endian的起始位是最高位。与byte二选一。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "按位写位置：位数，1至64。只与start_bit一起写。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。按位写时必填；按字节写且多于1个字节时必填；没有默认值。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "原始值是否按有符号数（补码）解释；省略为false。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "物理值＝原始值×factor＋offset，只在解码时算一次；省略为1，不能为0。写整数时结果保持整数。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "物理值＝原始值×factor＋offset；省略为0。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "additionalProperties": {
+    "type": "integer",
+    "minimum": 0,
+    "maximum": 255
+  },
+  "description": "只有这些字节都等于给定值的帧才带这个信号，其他帧不更新它。键是字节序号（从0数，写成带引号的数字），值是0至255的整数，例如{\"1\": 98, \"2\": 241}；YAML里值可以写0x62。省略表示这个报文ID的每一帧都带。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.frame_id`
+
+```json
+{
+  "description": "CAN报文ID；整数或字符串均可。0x前缀为十六进制，0b为二进制，无前缀为十进制；解析后须在0至536870911内，显式标准帧最多2047。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.frame_id.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 536870911
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.frame_id.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.is_extended`
+
+```json
+{
+  "type": "boolean",
+  "description": "标准／扩展帧可选约束。省略时根据DBC和实际报文识别；只有歧义时要求补充。显式null无效。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.is_fd`
+
+```json
+{
+  "type": "boolean",
+  "description": "CAN／CAN FD可选约束。省略时根据DBC和实际报文识别；只有歧义时要求补充。显式null无效。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signal`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "signals里定义的信号名，它的定位就是要改的位置；与field二选一。写入值按定位本身的换算（DBC或位段的系数、偏移）解释，不经过信号上的conversion，所以引用写有conversion的信号时报错。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.value`
+
+```json
+{
+  "type": [
+    "number",
+    "string"
+  ],
+  "description": "写入的物理值（单位按DBC或位段的换算），或取值表里的文字；物理值须恰好落在一个原始码上，超出DBC最小、最大值时报错。与raw二选一。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.raw`
+
+```json
+{
+  "type": [
+    "integer",
+    "number",
+    "string"
+  ],
+  "description": "直接写入的原始码：整数，或文字\"0x0FA0\"、\"0b101\"、\"-125\"；IEEE浮点信号写浮点数。只检查位数放得下。与value二选一。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.when`
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "maxProperties": 1,
+  "description": "只在满足条件时改，写rule或window之一；省略时改整个文件。条件按原文件的值计算，改写不会反过来影响条件。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.when.properties.rule`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "规则名：只改这条规则每次活动[开始, 结束)里的帧，起止与计算项scope: {rule: 名}相同；时刻型事件只改恰在那个时刻的帧。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.when.properties.window`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "窗口名：只改这个窗口各片段里的帧。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.fix_counter_checksum`
+
+```json
+{
+  "type": "boolean",
+  "description": "改写后是否校正计数器与校验码（各报文的算法写在protection）；默认false，计数器、校验码保持原值，改过的帧校验码可能不对。只在写了edits时可写。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "带计数器、校验码的报文及算法；打开fix_counter_checksum时只校正这里列出的报文。只在写了edits时可写。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "frame_id",
+    "counter",
+    "checksum",
+    "algorithm"
+  ],
+  "additionalProperties": false,
+  "description": "一个报文的计数器、校验码与算法。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.frame_id`
+
+```json
+{
+  "description": "带计数器、校验码的报文ID，写法与field的frame_id相同。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.frame_id.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 536870911
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.frame_id.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.channel`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "description": "报文所在的通道（从1起）；省略时指所有配了DBC、DBC里有这个报文的通道。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.counter`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "计数器信号，DBC里的信号名；循环的上限取DBC给的最大值。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.checksum`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "校验码信号，DBC里的信号名；这一版只支持8位、单独占满一个字节。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.algorithm`
+
+```json
+{
+  "enum": [
+    "sum_xor_ff",
+    "sum",
+    "xor",
+    "crc8"
+  ],
+  "description": "校验码算法：sum_xor_ff参与计算的字节相加取低8位再与0xFF异或；sum相加取低8位；xor逐个异或；crc8为8位CRC（另写polynomial、init、xor_out，可选reflect）。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.polynomial`
+
+```json
+{
+  "description": "crc8的生成多项式，例如SAE J1850为0x1D。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.polynomial.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.polynomial.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.init`
+
+```json
+{
+  "description": "crc8的初值，例如SAE J1850为0xFF。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.init.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.init.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.xor_out`
+
+```json
+{
+  "description": "crc8的结果再异或的值。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.xor_out.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.xor_out.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.reflect`
+
+```json
+{
+  "type": "boolean",
+  "description": "crc8是否按位反转输入与结果；省略为false。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.bytes`
+
+```json
+{
+  "type": "array",
+  "minItems": 2,
+  "maxItems": 2,
+  "description": "参与计算的字节：[起, 止]，都包含；省略时是校验码所在字节以外的全部字节。"
+}
+```
+
+## `$.properties.outputs.properties.can_frames.oneOf[1].properties.protection.items.properties.bytes.items`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63
+}
+```
+
+## `$.properties.outputs.properties.event_report`
+
+```json
+{
+  "type": "boolean",
+  "description": "是否另写一份事件报告文本：各规则出现的次数、起止时间、持续时间、所在文件与文件内时间；同时在事件表原有列之后追加三列。只与可读结果表（tables为readable_csv）一起使用。省略为false。",
+  "default": false
 }
 ```
 

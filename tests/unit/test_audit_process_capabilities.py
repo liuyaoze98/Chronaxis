@@ -117,8 +117,14 @@ class ProcessCapabilityEntryTests(unittest.TestCase):
         """普通time_order单工作槽也检查，接续有效上限1不检查。参数: 无。返回: None。异常: 断言失败。
 
         PERF-READ-01起，纯BLF只有一个文件的time_order在当前进程读取，不建工作槽，也不检查；
-        两个文件、上限1时本例只算会话积分，auto选中组点并行，仍用一个工作槽并检查。
+        两个文件、上限1时本例只算会话积分：保留积分专用通道（CHRONAXIS_DIRECT_INTEGRALS=1）时auto选中组点并行，
+        仍用一个工作槽并检查；默认改由按列路径处理（PERF-ROUND3-01），在当前进程归并，不建工作槽，也不检查。
         """
+        for lanes in (False, True):
+            self.scheduling_cases(lanes)
+
+    def scheduling_cases(self, lanes: bool):
+        """逐种文件数、进程上限与接续方式核对。参数: lanes为True时保留积分专用通道。返回: None。异常: 断言失败。"""
         for files in (1, 2):
             for count in (1, 4):
                 for merge in ('concatenate', 'time_order'):
@@ -127,7 +133,8 @@ class ProcessCapabilityEntryTests(unittest.TestCase):
                     raw['sources'][0]['file_merge'] = CONFIG_MERGE[merge]
                     raw['execution'] = {'process_count': count}
                     plan = AnalysisPlan.from_dict(raw)
-                    with self.subTest(files=files, count=count, merge=merge), ExitStack() as stack:
+                    with self.subTest(files=files, count=count, merge=merge, lanes=lanes), ExitStack() as stack:
+                        stack.enter_context(patch.dict('os.environ', {'CHRONAXIS_DIRECT_INTEGRALS': '1' if lanes else '0'}))
                         stack.enter_context(patch.object(capabilities.sys, 'platform', 'linux'))
                         probe = stack.enter_context(patch.object(capabilities, '_pidfd_group_capability',
                                                                  return_value=('unavailable', 'synthetic')))
@@ -136,7 +143,7 @@ class ProcessCapabilityEntryTests(unittest.TestCase):
                                                  side_effect=AssertionError('不应启动进程')))
                         runner = AnalysisRunner()
                         validation, explanation = runner.validate(plan), runner.explain(plan)
-                    expected = min(count, files) > 1 or merge == 'time_order' and files > 1
+                    expected = min(count, files) > 1 or lanes and merge == 'time_order' and files > 1
                     self.assertEqual(probe.call_count, 2 if expected else 0)
                     self.assertTrue(validation.valid)
                     self.assertEqual(any('pidfd' in text for text in validation.warnings), expected)

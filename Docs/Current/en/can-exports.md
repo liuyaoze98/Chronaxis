@@ -31,7 +31,7 @@ outputs:         # Additional result files to publish
 
 Exporting original frames does not decode them again: after the analysis has finished reading, the program takes the frames in the requested range straight from the source files and writes them. See [Direct export and frame-by-frame export](#export-path).
 
-When you only export original frames and decode no signals, the source may omit `dbc_by_channel`; see [CAN common fields](inputs.md). `resampling` rewrites signals with the DBC and still needs it. To fix volume times, change the format or cut a time range without any analysis, [converting log files](frame-convert.md) is simpler and needs no analysis configuration.
+When you only export original frames and decode no signals, the source may omit `dbc_by_channel`; see [CAN common fields](inputs.md). `resampling` rewrites signals with the DBC and still needs it. To set a signal to a given value while a condition holds, see [Editing frames by signal](frame-edit.md#edit-when). To change the format, cut a time range, keep only some frames or put volumes on one time axis without any analysis, [converting log files](frame-convert.md) is simpler and needs no analysis configuration.
 
 <a id="扩展设置"></a>
 ### Add a reconstructed frame grid
@@ -59,7 +59,7 @@ These fields are relative to `outputs.can_frames`:
 | `format` | String | Yes | None | `"asc"` for text CAN logs, `"blf"` for binary BLF, or `"csv"` for a table with one frame per line (layout and limits in [Export as CSV](#csv-format)). Choose according to the receiving tool. |
 | `scope` | String or object | No | `session` | Whole session, `{window: context}`, or `{windows: all}`. Window names come from `windows[].name`; see [Export scope](exports.md#export-scope). |
 | `name` | String | Yes | None | Output frame file name without extension; the program adds `.asc`, `.blf` or `.csv` for `format` (an extension, if written, must match `format`). Placeholders keep several files apart: `{source}` becomes the source file name without extension and is required with `split: true` and several source files; window exports may use `{window}` (window name) and `{n}` (the segment number within that window, from 1), optional because each segment has its own export directory anyway. No other braces and none of `\ / : * ? " < > |`; at most 128 characters including the extension. Quote values that start with a brace in YAML, e.g. `name: "{source}_joined"`. |
-| `split` | Boolean | No | `false` | Whether to write one file per source file. `false`: all source files go into one file named after `name`. `true`: each source file that has frames in the export range gets its own file, kept apart by `{source}` in `name`; for example with `name: "{source}"`, `can_20260703155853_CS_2.blf` exported as ASC becomes `can_20260703155853_CS_2.asc`. The files of one export share one date line, so their times continue from file to file; see [Split-volume export and CANoe playback](#export-split). To replay volumes in CANoe without analysis, [converting log files](frame-convert.md) is simpler. |
+| `split` | Boolean | No | `false` | Whether to write one file per source file. `false`: all source files go into one file named after `name`. `true`: each source file that has frames in the export range gets its own file, kept apart by `{source}` in `name`; for example with `name: "{source}"`, `can_20260703155853_CS_2.blf` exported as ASC becomes `can_20260703155853_CS_2.asc`. The files of one export share one date line (the date of the file holding the first frame written), and the line times of later files are recalculated from it; see [Split-volume export and CANoe playback](#export-split). To replay volumes in CANoe without analysis, [converting log files](frame-convert.md) is simpler. |
 | `filter` | Object | No | All frames in the range are written | Writes only some frames by message ID or channel, with one or more of the lists `ids` (write only these IDs), `exclude_ids` (do not write these IDs) and `channels` (write only these channels, counted from 1), for example `filter: {ids: ["0x100-0x1FF"], channels: [1]}`. IDs are integers or text: `0x` means hexadecimal, a range is `"0x100-0x1FF"` (both ends included); a standard and an extended frame with the same value both match; with both `ids` and `exclude_ids`, selection comes first; error frames have no ID and are not written when `ids` is given. It affects only the written frames, not the signals used by calculations; a range left empty by the filter is treated like a range without frames, without an extra error. The export manifest records the `filter`. The rules are those of `--id`, `--exclude-id` and `--channel` in [log file conversion](frame-convert.md#convert-filter). |
 | `resampling` | Object or `null` | No | `null` | Omitted/`null` retains original frames. An object enables regular reconstructed frames using the rules below. Rebuilt frames are filtered by `filter` too; a rebuilt message removed by `filter` is rejected before the run. |
 | `output_offset` | Time string | No | `"0s"` | Adds a fixed positive or negative shift to all written frame times, without changing analysis time. The source-alignment `sources[].time.offset` is not applied to exports. For example, if undated records count from 0 and the test actually started at 08:00, write `"28800s"`; do not use it to add a timezone to times that already carry a date. |
@@ -143,7 +143,7 @@ For example, if the original ASC date line is `date Fri Oct 23 02:05:40.123 pm 2
 | ASC → ASC | The date line stays `date Fri Oct 23 02:05:40.123 pm 2026`; the first line still starts at 0.5 seconds |
 | ASC → BLF | The BLF header is 2026-10-23 14:05:40.623, the local time of the first frame |
 | BLF → ASC | The date line is taken from the BLF header; line times are seconds from the header |
-| BLF → BLF | The header date and time are unchanged |
+| BLF → BLF | The header start time becomes the millisecond of the first frame written; the date and time of each frame are unchanged |
 
 `sources[].time.offset` only aligns sources for analysis and is not applied to exports: even with `offset: 5s` on the source, the example above still exports 0.5 seconds. To shift written times as a whole, use `output_offset`. ASC date lines and BLF headers are both local times without a timezone, so converting between them needs no timezone. Write `timezone` only to convert into another zone, and only when the source declares an absolute `time.timezone`.
 
@@ -162,7 +162,7 @@ Begin Triggerblock Fri Oct 23 02:05:40.123 pm 2026
 End TriggerBlock
 ```
 
-- The date line uses English weekday and month names, the 12-hour clock with lowercase am/pm, and three millisecond digits. It takes the date of the file that holds the first exported frame, plus `output_offset`; anything below one millisecond goes into the line times. When the export is split by source file, every file of the export uses this one date line.
+- The date line uses English weekday and month names, the 12-hour clock with lowercase am/pm, and three millisecond digits. It takes the date of the file that holds the first frame written (the first frame actually written after cutting and filtering), plus `output_offset`; anything below one millisecond goes into the line times. When the export is split by source file, every file of the export uses this one date line. Rules and examples are in [Written times and the date line](frame-convert.md#convert-times).
 - A line time is the written time minus the date line. Exporting one file gives the same line times as the original, and so does exporting only part of it, which makes comparison easy.
 - Line times use six decimals when exact to the microsecond, otherwise nine, so no precision is lost. Lines end with CR+LF.
 - Internal events, `Start of measurement`, and a `// version` line claiming a CANoe version are not written.
@@ -264,8 +264,8 @@ outputs:             # Additional result files to publish
     split: true      # Write one file per source file
 ```
 
-- Each source file that has frames in the export range gets its own file: `{source}` in `name` becomes the source file name without extension, followed by the export format's extension; e.g. with `name: "{source}_joined"`, `can_2.asc` becomes `can_2_joined.asc`. Source files without frames in the range get no empty file; when the export has no frames at all, the export directory holds only `manifest.json`.
-- The files of one export share one basis for written times: every ASC file has the same header, using the date line of the file that holds the export's first frame; every BLF header starts at the millisecond of the export's first frame. Later files therefore continue the time of earlier ones; in the example of the previous section part2.asc is written at 10.5 and 11.25 seconds.
+- Each source file that has frames in the export range gets its own file: `{source}` in `name` becomes the source file name without extension, followed by the export format's extension; e.g. with `name: "{source}_out"`, `can_2.asc` becomes `can_2_out.asc`. Source files without frames in the range get no empty file; when the export has no frames at all, the export directory holds only `manifest.json`.
+- The files of one export share one basis for written times: every ASC file has the same header, using the date line of the file that holds the first frame written by the export (the first frame actually written after cutting and filtering); every BLF header starts at the millisecond of that frame. The line times of later files are therefore recalculated from this date line; in the example of the previous section part2.asc is written at 10.5 and 11.25 seconds, and the date and time of the frames do not change. Rules and examples are in [Written times and the date line](frame-convert.md#convert-times).
 - Loading the exported files together in CANoe gives one continuous time axis, with one curve per signal.
 
 For example, ten volumes of about 196 seconds each are exported as ten files that start at 0, 196, 392 … 1765 seconds, together covering about 0 to 1839 seconds.
@@ -308,6 +308,7 @@ With scope `session`, original frames are exported up to and including the last 
 | When splitting by source file … the same output file name | Two source file names are equal once the extension is removed (ignoring case) | Rename one source file, or remove `split` to write one file |
 | Splitting by source file (split: true) … only available with direct export; splitting by source file failed | This export cannot use direct export; see [Direct export and frame-by-frame export](#export-path) | Remove `split` or write `false` to export into one file |
 | … needs the DBC to decode … but this source has no dbc_by_channel | A signal, message calculation or `resampling` needs the DBC | Add `dbc_by_channel` to the source; it may be omitted only when exporting original frames |
+| Errors about editing frames (`edits`) | — | See “Common errors” in the chapter [Editing frames by signal](frame-edit.md#edit-errors) |
 
 <a id="csv-format"></a>
 ## Export as CSV
@@ -388,12 +389,17 @@ sources:                           # Input sources
           data: 数据
 ```
 
+<a id="can-edits"></a>
+## Editing frames while a condition holds (edits, when)
+
+Write `edits` under `outputs.can_frames` of an analysis configuration to replace the raw value of a signal with a given value while writing the frames; each edit can have `when` to edit only during the activities of a rule or the segments of a window, for example "set the voltage to 0 only while charging". How to write them, the example, where `when` starts and ends and the correction of counters and checksums are in the chapter [Editing frames by signal](frame-edit.md#edit-when). Edits cannot be written together with `resampling`.
+
 <a id="export-path"></a>
 ## Direct export and frame-by-frame export
 
 The program has two ways of writing frames. It chooses between them automatically; the configuration neither needs nor accepts a setting for it. Both ways export the same frames with the same times. The order differs only in one minor case under resampling; see [How resampled frames are written](#export-resampling).
 
-**Direct export** is the default, for original frames and for resampling alike. After the analysis has finished reading, the program reads the source files once more, finds the frames inside the export range, rewrites their times and writes them in batches. Exporting many window segments still takes only this one extra pass. Raw CAN CSV sources work the same way: the program reads the frame fields of many lines at once and writes them in batches as ASC lines or BLF objects. The analysis reads and calculates exactly as it would without an export, so [parallel reading and parallel integration](continuous-files.md) remain available. Because the source files are read twice (three times with resampling), do not modify, move or overwrite them while the run is in progress.
+**Direct export** is the default, for original frames and for resampling alike. After the analysis has finished reading, the program reads the source files once more, finds the frames inside the export range, rewrites their times and writes them in batches. Exporting many window segments still takes only this one extra pass. Raw CAN CSV sources work the same way: the program reads the frame fields of many lines at once and writes them in batches as ASC lines or BLF objects. The analysis reads and calculates exactly as it would without an export, so [parallel reading](continuous-files.md) remains available. Because the source files are read twice (three times with resampling), do not modify, move or overwrite them while the run is in progress.
 
 Direct export is also used while `diagnostics.integrity` or `diagnostics.trace` is on. The diagnostics on the analysis side are the same as they would be without a frame export; with `diagnostics.integrity`, the export index additionally records the SHA-256 of every frame file. In a configuration that only exports and analyses nothing, the analysis does not read the source files, so the run manifest holds no digest of the input content.
 
@@ -442,7 +448,7 @@ When the data of a named message is faulty, direct export reports the same error
 
 Exports by window, and session exports with `dataset.domain` set, have a range bounded at both ends. ASC files are then read only near that range. Line times in an ASC file never decrease, so the program bisects the file by time to find the start of the range and reads up to its end; when several windows are far apart, the parts between them are skipped. The larger the file and the smaller the range, the more time is saved.
 
-The skipped parts are no longer checked line by line. In a configuration that only exports and performs no analysis, a malformed line or a backward time step in those parts is not reported. In a configuration with analysis, the analysis still reads the whole file and checks it as usual. BLF sources, raw CAN CSV sources and ASC files [read record by record](#export-layouts) are still read in full.
+The skipped parts are no longer checked line by line. In a configuration that only exports and performs no analysis, a malformed line or a backward time step in those parts is not reported. In a configuration with analysis, the analysis still reads the whole file and checks it within the [check scope](inputs.md#check-scope): by default only the messages this run uses, and every line only with `reader.input_check: full`. BLF sources, raw CAN CSV sources and ASC files [read record by record](#export-layouts) are still read in full.
 
 <a id="export-processes"></a>
 ### Reading ASC with several processes

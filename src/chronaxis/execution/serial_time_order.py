@@ -74,6 +74,9 @@ class SerialTimeOrderDecodeRead:
         self._sequence = 0
         self._last_time = None
         self.retained_count = 0
+        # 按块读取（PERF-ROUND3-01/G6）：各文件的列块流归并成的生成器，以及归并中暂存的行按字节预留的费用。
+        self._merged = None
+        self._hold_cost = 0
         try:
             declarations = _metadata_bytes((tuple(str(item.path) for item in spec.inputs), signals, self._options))
             _reserve_owned_ram(self, 1048576 + 32 * declarations, '_fixed_cost')
@@ -215,6 +218,85 @@ class SerialTimeOrderDecodeRead:
             raise self._wrapped(index, error) from None
         heapq.heappush(self._heap, (record.raw.time_ns, index, record.raw.sequence, record))
 
+    def _file_chunks(self, index: int):
+        """一个文件的列块流：能整块解码时直接取列块，否则逐条收成列块；文件读完时保留其事实并关闭读取器。
+
+        参数:
+            index (int): 文件在列表中的位置。
+        返回: 生成器，按文件内顺序交出CANColumnChunk（序号列为文件内的帧序号）。
+        异常: 读取错误按工作进程格式包装；预算错误原样。
+        """
+        from .can_columns import ChunkBuilder
+        reader = self._readers[index]
+        while True:
+            try:
+                chunk = reader.block_columns(True)
+                eof = False
+                if chunk is None:
+                    builder = ChunkBuilder(raw_sequence=True)
+                    while not builder.full:
+                        try:
+                            builder.add(next(reader))
+                        except StopIteration:
+                            eof = True
+                            break
+                        if reader.block_boundary:
+                            break
+                    chunk = builder.finish()
+                if eof:
+                    self._facts[index] = (reader.count, reader.decode_calls, reader.first_ns, reader.last_ns)
+                    reader.close()
+                    self._readers[index] = None
+            except BudgetExceededError:
+                raise
+            except Exception as error:
+                raise self._wrapped(index, error) from None
+            if len(chunk):
+                yield chunk
+            if eof:
+                return
+
+    def _hold(self, held: int) -> None:
+        """归并中暂存的行所占字节超过已预留的部分时补预留。参数: held为当前暂存字节数。返回: None。异常: 预算错误。"""
+        missing = held - self._slot_cost - self._hold_cost
+        if missing > 0:
+            _reserve_owned_ram(self, missing, '_hold_cost')
+
+    def next_columns(self):
+        """按块读取：交出按“时间、文件位置、文件内序号”归并好的下一个列块（PERF-ROUND3-01/G6）。
+
+        参数: 无。
+        返回: CANColumnChunk（至少一行），序号列为全来源归并后的连续序号；全部文件读完返回None。
+        异常: 读取、预算错误由本对象登记清理后抛出。
+        各文件各出一条列块流（能整块解码就整块，否则逐条收集），由merge_time_order归并；输出的行及其先后
+        与__next__逐条出堆相同。同一个对象上按块读取与逐条读取不混用。
+        """
+        if self._closed or self._exhausted:
+            return None
+        try:
+            if self._merged is None:
+                self.prepare_metadata()
+                from .can_columns import merge_time_order
+                self._merged = merge_time_order([self._file_chunks(index) for index in range(len(self._readers))], hold=self._hold)
+            chunk = next(self._merged, None)
+            if chunk is None:
+                self._exhausted = True
+                return None
+            from .can_columns import CANColumnChunk
+            import numpy as np
+            first, last = int(chunk.times[0]), int(chunk.times[-1])
+            if self._last_time is not None and first < self._last_time:
+                raise SourceReadError('The merged CAN output time goes backwards')
+            self._last_time = last
+            count = len(chunk)
+            sequences = np.arange(self._sequence, self._sequence + count, dtype=np.int64)
+            self._sequence += count
+            self.retained_count += count
+            return CANColumnChunk(chunk.times, chunk.missing, sequences, chunk.layouts, chunk.rows, chunk.columns)
+        except BaseException as error:
+            _cleanup_owner(self, error, 'text_can_cleanup_owner', 'single-process CAN merge read')
+            raise
+
     def __iter__(self):
         """返回本次游标。参数: 无。返回: self。异常: 无。"""
         return self
@@ -267,6 +349,8 @@ class SerialTimeOrderDecodeRead:
         self._context = None  # 借用的DBC对象由出借方关闭。
         self._metadata = None
         _release_owned_ram(self, self._metadata_cost, '_metadata_cost')
+        self._merged = None
+        _release_owned_ram(self, self._hold_cost, '_hold_cost')
         _release_owned_ram(self, self._slot_cost, '_slot_cost')
         _release_owned_ram(self, self._fixed_cost, '_fixed_cost')
         self._closed = True

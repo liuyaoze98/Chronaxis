@@ -383,6 +383,20 @@ def slice_rows(chunk, start, stop):
                           chunk.sequences[start:stop], tuple(layouts), tuple(rows), tuple(columns))
 
 
+def split_rows(chunk: 'CANColumnChunk'):
+    """把一个列块切成若干块，每块不超过MAX_ROWS行、估算字节不超过WIRE_TARGET，供进程间传输。
+
+    参数: chunk为列块（至少一行）。返回: list，按行的先后；本来就不超限时只有chunk自己。异常: 无。
+    整块解码一次给出一整块BLF里的目标帧，行数可能超过逐条收集时的上限；切开后每块与逐条收集的块同样受限。
+    """
+    total = len(chunk)
+    # 每行的字节数按整块平均；另留一半余量给表头与混合列的逐值编码。
+    limit = min(MAX_ROWS, max(1, int(total * WIRE_TARGET / (2 * max(1, chunk.nbytes)))))
+    if total <= limit:
+        return [chunk]
+    return [slice_rows(chunk, start, min(total, start + limit)) for start in range(0, total, limit)]
+
+
 def _join_columns(pieces):
     """把同一字段的几段值列接成一列；种类不一致时退回list，逐值不变。
 

@@ -1,0 +1,15 @@
+﻿column,channel,message,frame_id,signal,dbc,unit,factor,offset,minimum,maximum,value_table,value_count,file
+"PackVoltage(1,BMS_Status,vehicle.dbc)",1,BMS_Status,0x1E5,PackVoltage,vehicle.dbc,V,0.1,0,0,6553.5,,5,vehicle.csv
+"PackCurrent(1,BMS_Status,vehicle.dbc)",1,BMS_Status,0x1E5,PackCurrent,vehicle.dbc,A,0.1,0,-3276.8,3276.7,,5,vehicle.csv
+"Mode(1,BMS_Status,vehicle.dbc)",1,BMS_Status,0x1E5,Mode,vehicle.dbc,,1,0,0,15,0=Idle;1=Charging;2=Discharging;15=Invalid,4,vehicle.csv
+"Temp(1,BMS_Status,vehicle.dbc)",1,BMS_Status,0x1E5,Temp,vehicle.dbc,degC,1,-40,-40,215,,4,vehicle.csv
+"BMS_Counter(1,BMS_Status,vehicle.dbc)",1,BMS_Status,0x1E5,BMS_Counter,vehicle.dbc,,1,0,0,15,,4,vehicle.csv
+"BMS_Checksum(1,BMS_Status,vehicle.dbc)",1,BMS_Status,0x1E5,BMS_Checksum,vehicle.dbc,,1,0,0,255,,4,vehicle.csv
+"VehSpd(1,VCU1,vehicle.dbc)",1,VCU1,0x2AE,VehSpd,vehicle.dbc,km/h,0.01,0,0,655.35,,7,vehicle.csv
+"Torque(1,VCU1,vehicle.dbc)",1,VCU1,0x2AE,Torque,vehicle.dbc,Nm,0.5,0,-1024,1023.5,,7,vehicle.csv
+"VCU_Counter(1,VCU1,vehicle.dbc)",1,VCU1,0x2AE,VCU_Counter,vehicle.dbc,,1,0,0,15,,7,vehicle.csv
+"VCU_Checksum(1,VCU1,vehicle.dbc)",1,VCU1,0x2AE,VCU_Checksum,vehicle.dbc,,1,0,0,255,,7,vehicle.csv
+"Page(1,MuxMsg,vehicle.dbc)",1,MuxMsg,0x3E8,Page,vehicle.dbc,,1,0,0,255,,4,vehicle.csv
+"ValueA(1,MuxMsg,vehicle.dbc)",1,MuxMsg,0x3E8,ValueA,vehicle.dbc,,1,0,0,65535,,2,vehicle.csv
+"ValueB(1,MuxMsg,vehicle.dbc)",1,MuxMsg,0x3E8,ValueB,vehicle.dbc,,2,0,0,510,,1,vehicle.csv
+"F32(1,FloatMsg,vehicle.dbc)",1,FloatMsg,0x3E9,F32,vehicle.dbc,,1,0,,,,2,vehicle.csv

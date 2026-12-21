@@ -33,7 +33,7 @@ from .checks import PlanValidationError, array_at, object_at, text_at
 补来源名、ASC/BLF格式及时间默认值，不修改调用方字典。
 
 ```python
-source_defaults(raw, index, *, inferred_type=None)
+source_defaults(raw, index, *, inferred_type=None, bit_fields: bool=False)
 ```
 
 ### 参数
@@ -43,6 +43,7 @@ source_defaults(raw, index, *, inferred_type=None)
 |`raw`|dict|是|无|位置或关键字。一条来源配置；已有显式字段保留。|
 |`index`|int|是|无|位置或关键字。来源在数组中的零基序号，省略名称时生成source_N。|
 |`inferred_type`|str &#124; None|否|None|仅关键字。已编译来源格式；None按明确路径后缀推导ASC/BLF，CSV/内存须显式类型。|
+|`bit_fields`|bool|否|False|仅关键字。这个来源有没有位段信号（field.bits，BIT-SIGNAL-01）；有时纯BLF来源也取通用的ASC/BLF入口， 因为BLF专用入口不取位段。|
 
 ### 返回说明
 
@@ -52,7 +53,7 @@ source_defaults(raw, index, *, inferred_type=None)
 
 PlanValidationError表示未知格式、显式空时间或非法名称。
 
-源码：[`src/chronaxis/planning/input_defaults.py:12`](../../../src/chronaxis/planning/input_defaults.py#L12)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/input_defaults.py:12`](../../../src/chronaxis/planning/input_defaults.py#L12)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-source_reference"></a>
 ## `source_reference`
@@ -80,4 +81,4 @@ source_reference(raw, sources, path, *, can_only=False)
 
 PlanValidationError表示无候选、多候选或非法显式名称。
 
-源码：[`src/chronaxis/planning/input_defaults.py:49`](../../../src/chronaxis/planning/input_defaults.py#L49)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/input_defaults.py:51`](../../../src/chronaxis/planning/input_defaults.py#L51)（行号对应 Chronaxis 0.6.0 源码）。

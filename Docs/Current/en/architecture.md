@@ -77,6 +77,8 @@ ASC, BLF, and raw CAN CSV use shared frame-reading and DBC-decoding modules. Ori
 
 Demand-driven decoding and field selection use plan dependencies. `explain` reports their scope. Each task processes required fields; additional diagnostics are generated when requested.
 
+When a task uses only a few messages, the reading side does not build an object for every message. BLF is decompressed block by block and the target messages are picked directly by channel and message ID; ASC and raw CAN CSV are read as blocks of text and only the lines of target messages are parsed. The picked messages are decoded in batches from each signal's start bit, length, byte order, sign, factor and offset in the DBC (BLF and raw CAN CSV; multiplexed and other irregular signals, CAN FD frames, and ASC still go to cantools frame by frame). Reading that needs every message (original-frame export, `input_check: full`) still reads record by record (python-can for BLF). Both ways read the same messages, times and values; the only difference is that under `input_check: auto` [text lines that are not used are no longer checked line by line](inputs.md#check-scope).
+
 <a id="单任务与批量任务的调用关系"></a>
 ## 6. Single analyses and batch tasks
 
@@ -95,7 +97,7 @@ Independent batch tasks
 
 Plan validation and explanation precede record reading. Some errors, including actual frame/DBC decoding failures and backwards timestamps, can only be detected during execution. ASC and raw CAN CSV parse text into located frames; BLF reads binary frames. All three then decode with the selected policy and feed the same general signal/time rules, without vehicle-specific IDs or DBC names in the core.
 
-`window_delta` needs earlier observations. Hysteresis, debounce, and `start_end` retain state and deadlines; sequences retain pending matches. State continues across `batch_rows` boundaries and continuous files, while independent tasks have isolated state.
+`window_delta` needs earlier observations. Hysteresis, debounce, `start_end` and `transition` retain state and deadlines; sequences retain pending matches. State continues across `batch_rows` boundaries and continuous files, while independent tasks have isolated state.
 
 A requested signal export retains the necessary data during the read. Original frames are not kept during the read by default: after the analysis has finished reading, the export reads the source files once more and writes the frames in range directly. Only cases that use frame-by-frame export, such as resampling, keep original frames during the read. Export resampling interpolates before or after sample times according to its settings; it does not change analysis events or integrals. Signal selection, raw-message selection, scope, period, and origin remain separate settings. Budget failure does not authorize dropping data or shortening a range.
 

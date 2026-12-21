@@ -86,10 +86,10 @@ Omitted optional fields use their defaults. Except for metadata explicitly allow
 |---|---|---|
 | `name` | Required string | Unique analysis name referenced by expressions and calculations, such as `current`. Start with a non-reserved English letter or underscore; no spaces. |
 | `source` | String; optional for a unique source | Select an existing `sources[].name`, such as `meter`, not a CSV path. |
-| `field` | Required string or mapping | CSV: exact header such as `Current_mA`; memory: a `rows[].values` key; CAN: channel, frame ID, and DBC signal name as described in [CAN fields](inputs.md#can-field). Names are case-sensitive. |
+| `field` | Required string or mapping | CSV: exact header such as `Current_mA`; memory: a `rows[].values` key; CAN: channel, frame ID, and DBC signal name as described in [CAN fields](inputs.md#can-field). Names are case-sensitive. A CAN signal can also skip the DBC and take bytes and bits straight from the frame with `bits`; see [Without a DBC](#signal-bits). |
 | `dtype` | String; optional | `float64`: finite fractional values; `int64`: integers from -2^63 to 2^63-1; `uint64`: integers from 0 to 2^64-1; `bool`: true/false; `enum`: named states. For CAN without explicit `choices`, infer numeric type from the DBC physical range. All-Boolean or all-string explicit mapping targets can imply bool/enum. A DBC enumeration alone does not automatically select enum: `state == 1` remains valid, and the value-table text works too, for example `state == "charging"`; see [state codes and state text](#signal-state-text). A signal-table CSV with omitted `dtype` uses `float64`: configuration checking does not read the file or guess from its content, so declare `int64`/`uint64` for bit operations or integers above 2^53, `bool` for `true`/`false` columns, and `enum` with `choices` for state text. Memory input with omitted `dtype` follows the values of that field: all Boolean gives `bool`; all integers give `int64` (`uint64` when a value exceeds the int64 maximum and none is negative); any fractional value gives `float64`; no value at all gives `float64`. Text values, or Boolean values mixed with numbers in one field, are reported with a hint on what to declare. With `choices` supplied and `dtype` omitted, CSV and memory infer `bool` or `enum` from the targets as CAN does. An explicit `dtype` always wins. |
 | `unit` | Nonempty string; optional for CAN | Target analysis unit such as `A` or `V`; quote dimensionless `"1"`. CAN defaults to the DBC unit; missing DBC units become `unknown`, while bool/enum use `"1"`. Version 4 converts compatible known units when both scale and offset are omitted. |
-| `valid_for` | Optional positive duration | Maximum time an update can be held, such as `200ms`, chosen from sampling and tolerated age. Zero, negative, null, and infinite durations are invalid. Default: three times `period` or the DBC message period. Missing required period information causes a configuration error. |
+| `valid_for` | Optional positive duration | Maximum time an update can be held, such as `200ms`, chosen from sampling and tolerated age. Zero, negative, null, and infinite durations are invalid. Default: three times `period` or the DBC message period. Missing required period information causes a configuration error. A [bit-field signal](#signal-bits) has no DBC period: write `valid_for` or `period`. |
 | `period` | Optional positive duration | Normal update period, used to derive omitted validity. Use acquisition settings or message specifications, such as `100ms`. Overrides the DBC message period; never inferred from adjacent timestamps. Omission can use DBC; zero/null are invalid. Does not create samples. |
 | `conversion` | Optional object | Conversion after decoding. Version 4 infers the complete conversion only when both scale and offset are omitted, including in `{}`. If either coefficient is explicit, the other defaults to scale 1 or offset 0, and the complete pair is validated without an additional automatic conversion. Null is invalid. |
 | `conversion.input_unit` | Optional nonempty string | Physical unit before extra conversion. In version 4, CAN omission reads it from the DBC; CSV/memory omission inherits `unit`, so supply the input unit when conversion is needed. Omit the field instead of using null: version 4 automatic conversion requires unit text. A nonempty DBC unit must exactly match the resulting input unit. |
@@ -99,8 +99,8 @@ Omitted optional fields use their defaults. Except for metadata explicitly allow
 | `choices` | List of two-item lists; CAN enum may use DBC; otherwise default `[]` | Map `[input code, analysis value]` using equipment definitions. Bool: `[[0,false],[1,true]]`; enum: `[[0,idle],[7,running]]`. Codes may be integers, Booleans, or strings, matched by type. Bool targets must be Boolean; enum targets nonempty text. CAN `dtype: enum` with omitted choices uses the DBC enumeration. Supply a manual table if needed; it replaces rather than merges the DBC table. Float decoded codes, including 0.5 or 1.0, cannot be mapped this way: retain numeric dtype and numeric conditions, without truncating or rescaling again. CSV/memory enums need a manual table. Omitted bool mapping accepts only native Booleans. Numeric signals do not use this field. |
 | `valid_range` | Optional two-number list | Inclusive bounds after conversion, such as `[-100,100]` A; lower must not exceed upper. 101 A becomes `OUT_OF_RANGE`, not 100 or zero. Omission adds no physical-range restriction; type and missing-value checks still apply. `[]`/null are invalid. Not applicable to bool/enum. |
 | `invalid_values` | Scalar list; default `[]` | Invalid sentinels matched by type and value before extra conversion. Check the parsed/decoded value: integer 65535 uses `[65535]`, not a converted 65.535. Omission/`[]` adds no sentinels; null is invalid. For a CAN signal, configuration checking verifies that each number can result from DBC decoding; a value that can never match (such as 1038.3 for the decoded value 1038.3000000000002, or the raw code 16383) is an error that shows the correct setting. Strings, Booleans and IEEE float DBC signals are not checked. |
-| `invalid_raw_codes` | Integer list; default `[]` | Only for CAN signals decoded with a DBC (ASC, BLF, raw CAN CSV): write invalid raw codes that the data specification defines but the DBC value table does not mark, such as `[16383]`. Codes the value table already marks are [excluded automatically](#signal-dbc-invalid) and need not be written. Configuration checking converts them with the signal's DBC scaling into exactly the decoded values and adds them to `invalid_values`, with the same effect as writing the decoded values there. Codes must fit the signal's bit length; IEEE float DBC signals, decoded CSV and memory sources cannot use it and report an error. |
-| `dbc_invalid` | `auto` or `ignore`; default `auto` | Only for CAN signals decoded with a DBC. `auto`: raw codes whose value-table text means invalid are treated as invalid, and nothing is judged when the table has no such text; see [Invalid codes in the DBC value table](#signal-dbc-invalid). `ignore`: no judgement, these codes take part in calculations as ordinary values; use it when the table text is wrong or the original values are really needed. Decoded CSV and memory sources report an error for this field. |
+| `invalid_raw_codes` | Integer list; default `[]` | Only for CAN signals decoded with a DBC (ASC, BLF, raw CAN CSV): write invalid raw codes that the data specification defines but the DBC value table does not mark, such as `[16383]`. Codes the value table already marks are [excluded automatically](#signal-dbc-invalid) and need not be written. Configuration checking converts them with the signal's DBC scaling into exactly the decoded values and adds them to `invalid_values`, with the same effect as writing the decoded values there. Codes must fit the signal's bit length; IEEE float DBC signals, decoded CSV and memory sources cannot use it and report an error. A [bit-field signal](#signal-bits) can use it too; the raw codes are scaled with its own `factor` and `offset`. |
+| `dbc_invalid` | `auto` or `ignore`; default `auto` | Only for CAN signals decoded with a DBC. `auto`: raw codes whose value-table text means invalid are treated as invalid, and nothing is judged when the table has no such text; see [Invalid codes in the DBC value table](#signal-dbc-invalid). `ignore`: no judgement, these codes take part in calculations as ordinary values; use it when the table text is wrong or the original values are really needed. Decoded CSV and memory sources report an error for this field. A bit-field signal has no value table and cannot use this field. |
 | `sample_policy` | String; default `backward_hold` | Only `backward_hold` is supported: retain the latest update within validity, without linear interpolation. Usually omit it. |
 | `same_time_policy` | String; default `error` | `error` rejects conflicting same-time values, types, validity, quality, or raw enum codes. Identical facts merge using the largest source sequence; `last_by_sequence` selects that sequence even when facts conflict. Choose from duplicate-record requirements, not magnitude or filename. |
 | `semantic_id` | Nonempty string or null; default null | Business meaning for preset role lookup or requested tracing. Ordinary calculations can omit it. For auto lookup, use the [role table](presets.md#preset-role-requirements), such as `battery.current`, not a guessed name. Expressions use `name`, not the dotted ID. |
@@ -185,6 +185,195 @@ For CAN source `bus` plus CSV source `meter`, place `source: bus` beside the gro
 | CAN | Native bool returned by the reader. | Integer DBC codes 0/1 need explicit mapping; float codes cannot use it. |
 
 CSV matches `reader.missing_values` before Boolean parsing. Thus a declared missing token `NA` becomes invalid rather than a Boolean-format error. Input codes must be unique by type and value; several codes may map to the same result, such as `[[0,false],[1,true],[2,true]]`. CSV also rejects text ambiguity: integer 1 and string `"1"` cannot both be input codes.
+
+<a id="signal-bits"></a>
+## Without a DBC: take bytes and bits straight from the frame
+
+Some frames are not in the DBC, or there is no DBC at all. Diagnostic replies are the usual case: they are read as "byte so-and-so means this" and are seldom written into a DBC. For these, write `bits` instead of `signal` in the signal's `field`, and say where the value starts, how many bytes it takes, which byte order it uses and how to scale it. After that the signal is used in expressions, rules and calculations like any DBC signal.
+
+### Complete example: a temperature in diagnostic replies
+
+The input [diag.asc](../examples/bits/diag.asc) and the [complete configuration](../examples/bits/analysis.yaml) are in the same folder. The data are synthetic teaching data, not a vehicle measurement.
+
+A controller answers the tester on frame 0x7E8. Several kinds of reply share this frame ID. Bytes are counted from 0:
+
+| Time | Data bytes (byte 0 to 7) | What this frame is |
+|---|---|---|
+| 0 s | `05 62 F1 90 03 84 00 00` | Reply to reading identifier F190; bytes 4 and 5 are 0x0384 = 900, temperature 50.0 °C |
+| 1 s | `05 62 F1 8C 00 2A 00 00` | Reply to reading identifier F18C; the same position holds another quantity |
+| 2 s | `05 62 F1 90 03 8E 00 00` | Reply to reading F190; 910, 51.0 °C |
+| 3 s | `03 7F 22 31 00 00 00 00` | Negative reply: byte 1 is 0x7F |
+| 4 s | `05 62 F1 90 03 98 00 00` | Reply to reading F190; 920, 52.0 °C |
+| 5 s | `02 7E 00` | A reply of only 3 bytes |
+| 6 s | `05 62 F1 90 03 A2 00 00` | Reply to reading F190; 930, 53.0 °C |
+
+Byte 1 is the service of the reply (0x62 means the read succeeded), bytes 2 and 3 are the data identifier, and bytes 4 and 5 are the data with the high byte first. Temperature = raw value × 0.1 − 40. One unrelated frame at 7 s only marks the end of the recording.
+
+The configuration defines two signals: `coolant_temp` takes the temperature from the replies to reading F190, and `reply_service` takes the service byte of every frame.
+
+```yaml
+config_version: 4                     # Analysis configuration version
+dataset:                              # Analysis identity
+  name: diagnostic_reply              # Name of this analysis
+sources:                              # Input sources
+  - paths: diag.asc                   # No DBC: dbc_by_channel is left out
+signals:                              # Signals available to expressions
+  - frame_id: '0x7E8'                 # Shared frame ID
+    channel: 1                        # Required because the source has no DBC
+    valid_for: 3s                     # Bit-field signals have no DBC period: write valid_for or period
+    signals:                          # Signals of this frame
+      - name: coolant_temp            # Name used in expressions
+        unit: degC                    # Unit of the scaled value
+        bits:                         # Take the value straight from the frame, instead of signal
+          byte: 4                     # First byte of the value; the first byte of a frame is 0
+          byte_count: 2               # Number of bytes
+          byte_order: big_endian      # High byte first (Motorola); little_endian is low byte first (Intel)
+          factor: 0.1                 # Value = raw × factor + offset
+          offset: -40                 # Value = raw × factor + offset
+          only_if:                    # Only frames with these byte values carry this signal
+            '1': 0x62                 # Byte 1 must be 0x62; byte numbers are quoted
+            '2': 0xF1                 # Byte 2 must be 0xF1
+            '3': 0x90                 # Byte 3 must be 0x90
+      - name: reply_service           # Name used in expressions
+        bits:                         # Take the value straight from the frame
+          byte: 1                     # One byte needs no byte order
+rules:                                # Event rules
+  - name: negative_reply              # Rule name
+    rule_type: rising_edge            # Event when the condition becomes true
+    condition: reply_service == 0x7F  # The reply is a negative reply
+calculations:                         # Requested results
+  - name: temp_min                    # Result name
+    operation: sample_minimum         # Smallest valid sample
+    expr: coolant_temp                # Signal to use
+    unit: degC                        # Result unit
+  - name: temp_max                    # Result name
+    operation: sample_maximum         # Largest valid sample
+    expr: coolant_temp                # Signal to use
+    unit: degC                        # Result unit
+  - name: temp_mean                   # Result name
+    operation: time_weighted_mean     # Mean weighted by how long each value is held
+    expr: coolant_temp                # Signal to use
+    unit: degC                        # Result unit
+```
+
+Three things differ from a configuration that uses a DBC:
+
+- **The source has no `dbc_by_channel`.** When every signal is written with `bits`, no DBC is needed, and neither checking the configuration nor running it reads one.
+- **You write the channel.** The channel normally comes from the key of `dbc_by_channel`. Without it, write `channel` on the signal or on the frame group. The bit-field signals of one source must be on one channel.
+- **You write the expire time.** A DBC signal gets its default expire time from the frame period in the DBC. A bit-field signal has no such source, so write `valid_for` or `period`.
+
+In the folder of these two files run `chronaxis run analysis.yaml --output diag-result`. Actual output: [calculation table](../examples/bits/results/session_results.csv), [event table](../examples/bits/results/event_results.csv).
+
+| temp_min (degC) | temp_max (degC) | temp_mean (degC) |
+|---|---|---|
+| 50.0 | 53.0 | 51.28571428571428 |
+
+How the results come about:
+
+- **Only four frames update the temperature.** The four replies to reading F190 at 0, 2, 4 and 6 s satisfy `only_if` and give 50.0, 51.0, 52.0 and 53.0 °C, so the minimum is 50.0 and the maximum 53.0.
+- **The other three frames leave the temperature alone.** The F18C reply at 1 s and the negative reply at 3 s do not satisfy `only_if`; the frame at 5 s has only 3 bytes and does not reach bytes 4 and 5. None of them updates `coolant_temp`, which keeps its last value. Without `only_if`, the frame at 1 s would be read as 0x002A × 0.1 − 40 = -35.8 °C and the frame at 3 s as -40.0 °C, and the results would be wrong.
+- **The time-weighted mean** uses how long each value is held: 50.0 for 2 s, 51.0 for 2 s, 52.0 for 2 s and 53.0 for 1 s, so (50×2 + 51×2 + 52×2 + 53×1) ÷ 7 = 359 ÷ 7 ≈ 51.2857.
+- **The event table has one `negative_reply`** at 3 s, where `reply_service` changes from 0x62 to 0x7F.
+
+### Two ways to write the position
+
+The position inside `bits` can be written in two ways. Use only one.
+
+**By bytes**: for values made of whole bytes. No bit numbers are needed.
+
+```yaml
+field:                      # Location of the signal
+  frame_id: '0x7E8'         # Frame ID
+  bits:                     # Take the value straight from the frame
+    byte: 4                 # First byte; the first byte of a frame is 0
+    byte_count: 2           # Number of bytes
+    byte_order: big_endian  # High byte first
+```
+
+**By bits**: for copying from a DBC or a signal matrix. The numbers mean the same as in a DBC file.
+
+```yaml
+field:                      # Location of the signal
+  frame_id: '0x7E8'         # Frame ID
+  bits:                     # Take the value straight from the frame
+    start_bit: 39           # Start bit, as in a DBC file
+    bit_count: 16           # Number of bits
+    byte_order: big_endian  # High byte first: start_bit is the highest bit
+```
+
+Both blocks are the `field` of a signal and take the same bits. A bit number is the byte number × 8 plus the bit number inside the byte; inside a byte the lowest bit is 0 and the highest is 7. So the highest bit of byte 4 is 4 × 8 + 7 = 39.
+
+`byte_order` decides how several bytes are joined into one number, and also which end `start_bit` points to:
+
+| `byte_order` | How the bytes are joined | Which bit `start_bit` is | Example: bytes 4 and 5 are `03 84` |
+|---|---|---|---|
+| `big_endian` (Motorola) | High byte first | The highest bit | 0x0384 = 900, `start_bit: 39` |
+| `little_endian` (Intel) | Low byte first | The lowest bit | 0x8403 = 33795, `start_bit: 32` |
+
+When `byte_order` is required: always when the position is written by bits; when written by bytes and the value has more than one byte. A value of one byte does not need it. There is no default, so that a missing `byte_order` cannot silently decode in the wrong order.
+
+Some signal matrices give the lowest bit as the start bit of a high-byte-first signal. That notation is not supported here: convert it to the highest bit, or write the position by bytes. Then check the result as described next.
+
+### Check that the position is right
+
+Bit numbers are easy to get wrong. Run `chronaxis explain analysis.yaml`: under `Input signals:` every bit-field signal has a line, and the part after `bits:` says which bytes and bits it uses, so it can be compared with the frame. The two lines actually printed for this example:
+
+```text
+  coolant_temp ← source_1 channel 1, frame 0x7E8 (2024), bits: bytes 4-5, big_endian, unsigned, value = raw * 0.1 - 40; only frames with byte 1 = 0x62, byte 2 = 0xF1, byte 3 = 0x90; unit degC; expire time valid_for=3s; sample policy=hold the latest valid value until it expires (backward_hold) (default)
+  reply_service ← source_1 channel 1, frame 0x7E8 (2024), bits: byte 1, unsigned, value = raw; unit unknown; expire time valid_for=3s; sample policy=hold the latest valid value until it expires (backward_hold) (default)
+```
+
+The part between `bits:` and the first `; unit` is the layout: which bytes, the byte order, signed or not, the scaling, and the bytes limited by `only_if`.
+
+A value that does not fill whole bytes is shown with the bit numbers inside the byte. For example `byte 1 bits 4-7, byte 2` means the high 4 bits of byte 1 and all of byte 2.
+
+### All keys of bits
+
+| Key | Type | Required | Meaning and values |
+|---|---|---|---|
+| `byte` | Integer, 0 to 63 | Either this or `start_bit` | By bytes: the first byte of the value; the first byte of a frame is 0. |
+| `byte_count` | Integer, 1 to 8 | Optional, default 1 | By bytes: number of bytes. Only together with `byte`. |
+| `start_bit` | Integer, 0 to 511 | Either this or `byte` | By bits: the start bit, as explained above. |
+| `bit_count` | Integer, 1 to 64 | Required with `start_bit` | By bits: number of bits. Only together with `start_bit`. |
+| `byte_order` | `big_endian` or `little_endian` | Required by bits; required by bytes when there is more than one byte | Byte order. No default. |
+| `signed` | Boolean | Optional, default `false` | Whether the raw value is a signed (two's complement) number. For 8 bits, 0xFF is 255 with `false` and -1 with `true`. |
+| `factor` | Number, not 0 | Optional, default 1 | Value = raw × `factor` + `offset`. |
+| `offset` | Number | Optional, default 0 | As above. |
+| `only_if` | Object | Optional | Only frames in which all these bytes have the given values carry this signal. Keys are quoted byte numbers, values are integers from 0 to 255; see the example above. When left out, every frame of this ID carries the signal. |
+
+When `factor` and `offset` are both integers the result is an integer; when one of them has a fraction the result is a decimal number. The scaling is applied once, when the value is taken. `conversion` on the signal is a separate unit conversion step; the two do not repeat each other.
+
+Bit fields may overlap, for example a whole byte and its low 4 bits. On one frame ID, bit-field signals can be used together with DBC signals.
+
+### Which frames update a bit-field signal
+
+Among the frames whose channel, frame ID and frame type match, two kinds do not update the signal. It keeps its last value until the expire time ends:
+
+- **Frames that do not satisfy `only_if`.** This is for a frame ID that carries several kinds of content, as in the example above.
+- **Frames shorter than the bytes the value needs.** For example bytes 4 and 5 need at least 6 bytes, and a frame of 3 bytes does not reach them. This is not an error and the run goes on.
+
+This differs from DBC signals: when the frame of a DBC signal cannot be decoded, one invalid update is recorded and replaces the last value.
+
+### Other differences from DBC signals
+
+| Topic | DBC signal | Bit-field signal |
+|---|---|---|
+| Unit | Read from the DBC when left out | Written in `unit` on the signal; `unknown` when left out |
+| Data type | Derived from the DBC when left out | When left out: integer if `factor` and `offset` are both integers, otherwise `float64` |
+| Expire time | 3 times the DBC frame period when left out | Write `valid_for` or `period` |
+| Invalid values | Codes that the value table marks as invalid are excluded automatically | No value table, so nothing is excluded automatically; write `invalid_raw_codes` or `valid_range` |
+| State text | Text from the DBC value table can be written in conditions | No value table; for text write `dtype: enum` and `choices` |
+| Intervals with mode `dbc` | Use the frame period in the DBC | Use the `period` declared on the signal; an error when it is not declared |
+
+`dbc_invalid` only has a meaning for DBC signals and cannot be written on a bit-field signal.
+
+### Current limits
+
+- The fast integrator (`chronaxis fast run`) does not read bit-field signals; the same configuration can be run with `chronaxis run`.
+- Export rules that rebuild frames from signals (`outputs.can_frames.resampling`) still take DBC signals only. Exporting original frames is not affected.
+- Only integer bit fields of 1 to 64 bits are supported; a signal declared as IEEE float in a DBC cannot be written this way.
+- Long replies that span several frames (multi-frame diagnostic transport) are not supported; only bytes inside one frame can be taken.
+- When all inputs are BLF files, a source with bit-field signals is read by the general ASC/BLF reader, and the configuration needs no change. In that case `source_type: can_blf` cannot be written, nor the options only that reader accepts, `legacy_profile` and `reader.decode_scope`.
 
 <a id="怎样选择转换编码和质量字段"></a>
 ## Choose conversion, encoding, and quality fields
@@ -376,7 +565,7 @@ Omitted `valid_for` uses three times the current signal's period: first explicit
 
 A 100 ms voltage period gives 300 ms default validity; a 10 ms current period gives 30 ms. Each signal is independent: the driving signal's period does not become every signal's period. Explicit `valid_for: 500ms` overrides the default. Expiry always uses actual message time. Voltage updated at 1 second with 300 ms validity expires at 1.3 seconds, even if fixed-period accumulation advances more slowly.
 
-Signal `period` does not automatically change a calculation's interval selection or an export resampling grid. Configure those features separately when required.
+Signal `period` does not automatically change a calculation's interval selection or an export resampling grid. Configure those features separately when required. There is one case where it is used: a [bit-field signal](#signal-bits) has no DBC period, so when intervals or a signal export use mode `dbc`, they advance by the `period` declared on that signal.
 
 `valid_for: 3s` permits an update to be held for at most 3 seconds while observation supports it. A new update replaces the old one; without an update, the value becomes unknown exactly at expiry. This is neither sample frequency, event timeout, nor `minimum_duration` confirmation time.
 

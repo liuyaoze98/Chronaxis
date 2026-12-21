@@ -41,6 +41,7 @@ PUBLIC_TOOLS = {
     'check_manual_followup_api.py', 'test_manual_followup_api.py',
     'test_manual_k_inputs.py', 'test_manual_k_execution.py', 'test_manual_k_api.py',
     'example_result_contracts.py', 'test_example_result_contracts.py', 'test_power_statistics_example.py',
+    'frame_convert_examples.py', 'test_frame_convert_examples.py',
 }
 
 

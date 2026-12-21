@@ -23,6 +23,7 @@
 | select明细 | `selection_results.csv`（选择结果） | 每次更新的值、单位、有效性及满足/未知状态。 |
 | v4 结果聚合 | `aggregation_results.csv`（聚合结果） | 一行对应一个组，列出数值、单位、候选数、参与数及排除原因。文件名带本次运行的时间后缀。 |
 | 明确请求贡献或输入追溯 | `contributions.csv`（贡献明细）、`input_trace.csv`（输入追溯） | 保留所需定位和原因，普通任务不产生。 |
+| 明确请求事件报告 | `event_report.txt`（事件报告） | 文本文件：各规则出现的次数、起止时间、持续时间、所在文件与文件内时间。见[事件报告](#event-report)。 |
 
 共同的数据集、对象和会话名称只在本次运行清单的presentation.common_identity保存；出现多个值时，对应身份列才加入表中。区间编号只在本次输出内有效，不能用来跨次运行关联。信号CSV及ASC/BLF原帧导出保持各自的数据格式，不使用这套结果表结构。
 
@@ -31,6 +32,16 @@
 每项指标分别看状态列：`complete`（完整）表示本项计算完整；`partial`（部分有效）只包含能计算的部分；`indeterminate`（无法确定）表示不能给出可用数值。空单元格不等于0。区间状态`data interrupted`（数据中断）与`still active when the data ended`（观测结束，活动尚未确认结束）是不同的情况；其余区间状态为`ended`（正常结束）、`timed out`（超时结束）和点事件的`instant`。说明列把缺失（`missing`）、过期（`expired`）、解码失败（`decode failed`）等质量位写成文字；空说明不证明输入在现实中绝对正确。
 
 没有事件时保留空表和清单中的result_messages，例如`the condition held, but not long enough`（条件曾成立，但持续时间不满足要求）；不会补一行能量0。全局存在条件未知可以与某个已输出区间的完整计算并存。多个指标中一项缺失，不会把其他项一起标为完整或失败。
+
+事件表在两种情况下会在原有各列**之后**多出几列，原有各列的位置不变：
+
+|多出的列|什么时候出现|含义|
+|---|---|---|
+|`Jump (s)`|配置里有“结果是一段”或“检测掉线”的[跳转规则](rules.md#rule-transition)|跳转规则的行写跳转时刻；其他规则的行为空。|
+|`Last update (s)`|配置里有`to_no_data`的跳转规则|掉线前最后一次更新的时刻；其他行为空。|
+|`Duration (s)`、`Start file`、`Start time in file (s)`|打开了[事件报告](#event-report)|持续时间（结束减开始，点事件为空）、开始时刻所在的输入文件、它在这个文件里的时间。|
+
+两种都没用到时，事件表与以前完全相同。按列的位置读事件表的脚本，用到这些功能后要注意末尾多了列。
 
 <a id="v4-aggregations"></a>
 ## 聚合结果怎样读
@@ -97,6 +108,143 @@ results/
 CLI完成摘要的manifest、API返回的OutputManifest.manifest_path指向本次实际清单；从清单outputs读取本次表文件。不要拼固定run_manifest.json，也不要在同目录内随意挑一个同类CSV或“最新文件”。同一AnalysisResult在关闭前可再次write到同一目录或其他目录，无需重读输入。显式work_dir仍须为新目录，与可复用的最终结果目录不同。
 
 本章表格中的`event_results.csv`、`session_results.csv`等是文件用途名称；实际运行均在扩展名前增加时间后缀。随手册保存的教学结果保留生成时的文件名，下载链接不代表新运行使用固定文件名。
+
+<a id="event-report"></a>
+## 事件报告：次数、持续时间与所在文件
+
+按条件找出片段之后，常常还想一眼看到：每个条件出现了几次、每次从几秒到几秒、持续多久、出在哪个输入文件、在文件里的什么位置。事件表里有起止时间，但没有次数汇总，也不知道出自哪个文件。打开事件报告后，结果目录里多一个文本文件`event_report_<时间后缀>.txt`，把这些放在一起。
+
+它是按需写出的。在配置里加一行：
+
+```yaml
+outputs:              # 选择额外导出的数据及格式；默认结果表由运行入口提供
+  event_report: true  # 选择是否另写一份事件报告文本；true时事件表同时多三列
+```
+
+或者不改配置，只在这一次运行的命令行加`--event-report`：
+
+```text
+chronaxis run analysis.yaml --output result --event-report
+```
+
+两种写法效果相同。不打开时不生成这个文件，也不多读任何内容，结果与以前完全相同。
+
+### 完整例子：两卷记录上的充电片段
+
+[完整配置](examples/event-report/analysis.yaml)与两卷合成数据[part-1.asc](examples/event-report/part-1.asc)、[part-2.asc](examples/event-report/part-2.asc)及[signals.dbc](examples/event-report/signals.dbc)保存在同一目录（数据与[连续条件能量示例](conditional-energy.md)的相同）：`part-1.asc`是0到89秒，`part-2.asc`是90到123秒，两卷作为一次连续的记录。状态在0到59秒为2，60秒为0，61秒起又为2，直到122秒。
+
+```yaml
+config_version: 4                              # 声明分析配置结构版本；当前必须填写整数4
+dataset:                                       # 设置本次分析名称及可选的对象、会话和时间范围
+  name: charging_report                        # 命名本次分析数据集；名称写入结果身份字段
+sources:                                       # 列出输入来源；每项规定数据位置、格式和时间解释方式
+  - paths: [part-1.asc, part-2.asc]            # 选择输入文件、连续分卷列表或目录；相对路径基于本配置，目录按自然序读取
+    dbc_by_channel:                            # 为每个CAN通道指定解码用DBC文件；键是通道编号的字符串
+      '1': signals.dbc                         # 为这个通道指定DBC文件；路径相对当前配置文件，通道键须为字符串
+signals:                                       # 把输入字段定义为有名称、类型、单位和有效期的分析信号
+  - name: state                                # 给分析信号取名称；后续表达式和计算通过此名称引用它
+    field:                                     # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
+      frame_id: '0x100'                        # 选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
+      signal: State                            # 填写DBC中的信号名称，大小写须一致
+  - name: current                              # 给分析信号取名称；后续表达式和计算通过此名称引用它
+    field:                                     # 指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
+      frame_id: '0x100'                        # 选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
+      signal: Current                          # 填写DBC中的信号名称，大小写须一致
+rules:                                         # 列出识别活动或瞬间变化的规则；每项产生有独立ID的事件
+  - name: charging_long                        # 为规则取唯一名称；窗口rule和计算scope通过此名选择它的事件
+    rule_type: condition_duration              # 选择活动或变化识别算法；本例条件连续成立达到minimum_duration后确认活动
+    condition: state == 0x2 and current >= 10  # 填写由已定义信号组成的真假条件；按要检测的业务情况设置
+    minimum_duration: 60s                      # 设置条件连续成立多久才确认活动；时长阈值由业务要求决定
+    duration_comparison: ">"                   # 选择持续时长比较；>=包含相等边界，>为严格超过且不含相等边界
+  - name: into_charging                        # 为规则取唯一名称；窗口rule和计算scope通过此名选择它的事件
+    rule_type: transition                      # 选择活动或变化识别算法；本例起始状态直接变成目标状态时记一次跳转，中间经过别的值或报文中断都不算
+    from_condition: state == 0x0               # 设置跳转前的起始状态；写一条真假条件，引用上方定义的信号
+    to_condition: state == 0x2                 # 设置跳转后的目标状态；这条条件由假变真的那一刻是跳转时刻
+outputs:                                       # 选择额外导出的数据及格式；默认结果表由运行入口提供
+  event_report: true                           # 选择是否另写一份事件报告文本；true时事件表同时多三列
+```
+
+运行后实际写出的[event_report.txt](examples/event-report/results/event_report.txt)：
+
+```text
+Chronaxis event report
+software  0.6.0
+dataset   charging_report
+times     seconds on the analysis time axis, not reset to zero
+in file   time counted inside that file: the time at the start of an ASC line, or the time shown when the file is opened alone
+duration  end minus start; it is not the duration calculation, which adds up only the time a condition was known to be true
+
+Input files (source_1)
+no.  file        first frame (s)  last frame (s)  date in file
+1    part-1.asc  0                89              none
+2    part-2.asc  90               123             none
+
+Rules
+rule           result        count  total (s)  shortest (s)  longest (s)
+charging_long  events found  1      61         61            61
+into_charging  events found  1
+
+Rule definitions
+charging_long  condition held; condition state == 0x2 and current >= 10; held for more than 60s; statistics start at the first true time
+into_charging  strict jump from one state straight to another; from state == 0x0; to state == 0x2; minimum hold before the jump=0ns (default), minimum hold after the jump=0ns (default); result: one instant at the jump
+
+Count by file (counted in the file where an occurrence starts, or where a transition jumps; in an overlap of two files, the earlier one)
+file        charging_long  into_charging
+part-1.asc  1              1
+part-2.asc  0              0
+
+Occurrences
+no.  rule           start (s)  end (s)  duration (s)  status   starts in   at (s)  ends in     at (s)
+1    charging_long  61         122      61            ended    part-1.asc  61      part-2.asc  122
+2    into_charging  61                                instant  part-1.asc  61
+
+Transitions (the jump of each transition rule; last update is the last frame before a signal was lost)
+no.  rule           jump (s)  in file     at (s)  last update (s)  in file  at (s)
+2    into_charging  61        part-1.asc  61
+```
+
+内容是英文（程序的输出一律是英文），规则名和文件名照原样。从上到下：
+
+|这一块|内容|怎么读|
+|---|---|---|
+|抬头|软件版本、数据集名，以及三行说明|`times`：时间是分析时间轴上的秒数，不归零。`in file`：文件内时间，就是打开这个文件能看到的时间——ASC每行开头的秒数，BLF单独打开时时间轴上的秒数。`duration`：持续时间是结束减开始。|
+|`Input files`|每个输入文件第一帧、最后一帧的时间，文件里有没有日期|本例两卷都没有日期行，所以`date in file`是`none`。|
+|`Rules`|每条规则一行：结果、次数、持续时间的合计、最短、最长|没有事件的规则也有一行，次数是0，`result`写原因。点事件没有持续时间，后三格为空。|
+|`Rule definitions`|每条规则的类型和条件原文|方便对照“这个名字是哪个条件”。|
+|`Count by file`|行是文件，列是规则，格子里是次数|一次事件算在它**开始**的那个文件；跳转规则算在跳转时刻所在的文件。|
+|`Occurrences`|每个事件一行|`no.`与事件表的`Event no.`相同。`starts in`、`at (s)`是开始时刻所在的文件和文件内时间，`ends in`、`at (s)`是结束时刻的。|
+|`Transitions`|跳转规则的每次跳转一行|只在配置里有[跳转规则](rules.md#rule-transition)时才有这一块。掉线的规则另写最后一次更新的时刻和位置。|
+
+本例的`charging_long`从61秒到122秒，开始在第一卷、结束在第二卷，是一段跨文件的片段。这两卷的行时间是接着写的，所以文件内时间就是61和122：在`part-2.asc`里搜行首为`122`的那一行，就是结束的那一帧。
+
+打开报告时，事件表同时在原有各列之后多三列，方便在表格软件里按文件筛选、按持续时间排序：
+
+```text
+Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,Duration (s),Start file,Start time in file (s)
+1,charging_long,61,121.000000001,122,ended,,61,part-1.asc,61
+2,into_charging,61,61,,instant,,,part-1.asc,61
+```
+
+### 几种特殊情况
+
+|情况|报告怎么写|
+|---|---|
+|片段跨文件|开始、结束的文件分别写；按文件计数时算在开始的文件。|
+|时刻落在两个文件时间范围的交叠里|两个文件都列出，用`+`连接，各自给出文件内时间，例如`a.blf+b.blf`、`196.04+0.04`。程序不记录是哪个文件的哪一帧触发的，不猜；按文件计数时算在排在前面的文件。|
+|时刻落在两个文件之间的空档，或最后一个文件结束之后|写前一个文件，并在文件内时间后标`(after last frame)`。常见于信号过期造成的结束，和跳转规则的掉线时刻。|
+|文件带日期|明细多出`clock`列，写这一刻的钟表时间（文件的日期加文件内时间），例如`2026-07-03 04:18:42.232`。|
+|用了`file_merge: move_to_follow`|所在文件按挪动后的时间判断；文件内时间仍是文件自己的时间，与打开原文件看到的一致。|
+|一次分析有多个来源|文件名前加来源名，如`bus:part-1.asc`。|
+|来源是信号CSV、原始报文CSV或内存|不做文件定位：文件一栏写`not available for this source type`，其余内容照写。|
+|没有任何事件|报告照写：规则表各行次数为0并写出原因，明细只有表头。|
+
+### 使用限制
+
+- 报告里的持续时间是“结束减开始”。它不是`duration`计算：`duration`只累计“条件已知为真”的时间，中间有判断不出来的时段时两者不相等。
+- 事件报告只能和默认的可读结果表一起用。`outputs.tables`写了`csv`或`jsonl`时，检查配置会报错（报告里的编号取自可读事件表的`Event no.`）。
+- 这一版只列事件规则的结果；窗口和[配对](sequences.md)仍看各自的结果表。不给出行号或帧序号。
+- [批量任务](batch.md)里每个任务可以各自打开事件报告，各写各的；没有跨任务的总表。
+- 打开后每个ASC、BLF输入文件多读一次开头和结尾。十个真实BLF文件（共约120 MiB）的一次分析，打开报告比不打开多用约0.6秒（50.5秒对51.1秒，各运行一次）。
 
 ## 缺失不是零
 
@@ -238,11 +386,16 @@ for row in result.iter_calculations():
 信号CSV与CAN报文导出由outputs单独请求，实际索引路径和导出目录分别由本次 manifest 的 `exports.index_file`、`exports.directory` 给出；它们带本次运行的时间后缀。原值和插值后的估计值有各自文件；CAN原帧与重建帧不混称原始输入。导出网格不改变分析积分间隔，见[导出](exports.md)。
 
 <a id="metadata-output"></a>
+<a id="run-manifest"></a>
 ## 运行清单里有什么
 
 运行清单记录本次运行的基本信息：run_id、plan_hash、backend、config_version、started_at、device_label、software_version、source_time_interpretation、parsing_policy、process_count、worker_process_count、retain_work和detailed_diagnostics，以及本次实际写出的结果文件。process_count是本次生效的文件工作进程上限，已计入命令行或Python调用的覆盖；worker_process_count是实际启动并完成工作的文件工作进程数，0表示全部在主进程内完成。有持续条件规则被计算按事件统计时，selection_origins写明各规则的统计起点（`onset`或`confirmed`）。输入身份、会话边界、限制等只在实际适用时出现；在diagnostics中开启trace或integrity时，还会写入相应的诊断信息，见[执行设置](execution.md)。
 
 普通运行不需要为清单做任何设置。读取清单时，先确认某个键存在再使用，不要假定所有可选字段都有值。字段的完整定义见[RunMetadata](public-api/RunMetadata.md)。
+
+配置里有[跳转规则](rules.md#rule-transition)时，清单另有`transition_times`：每条跳转规则一项，`jump_after_start_ns`是“跳转时刻晚于事件开始多少纳秒”（用程序读事件时，事件的`start_ns`加上它就是跳转时刻）；检测掉线的规则另有`last_update_before_jump_ns`，是“最后一次更新早于跳转时刻多少纳秒”，本次没有发生掉线时为`null`。
+
+规则条件里写了[时间](expressions.md#time-conditions)时，清单另有`time_condition_notes`：每个时间比较一行英文，写出比较的原文和它换算到的分析时间，例如`from_13: time >= 2026-07-03 15:59:13 -> 7 s on the analysis time axis`。换算出的时刻在数据之前或之后时注明`(before the data starts)`或`(after the data ends)`；`time_of_day`写出写下的时刻在数据范围内每天出现的分析时间和次数，例如`-> 24 s on the analysis time axis (once within the data)`，几次时写`(3 times within the data)`，多于四次只写前四个并注明`(the first 4 times within the data)`；一次也没有写`does not occur within the data`，比较恒成立写`true all day, so it limits nothing`，恒不成立写`never true`。秒数与结果表的时间是同一个坐标。没有时间比较时没有这一项。完整例子见[规则里的时间](rules.md#rule-time-conditions)。
 
 ## 为什么运行成功却没有事件
 

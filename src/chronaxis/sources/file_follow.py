@@ -37,7 +37,8 @@ class FileEdges:
     """一个文件的首末帧分析时间与日期参照。
 
     first_ns、last_ns为第一帧、最后一帧的分析时间（纳秒），文件没有报文时都为None；
-    anchor_ns为日期参照（没有日期时为None）；anchor_has_fraction为日期参照是否写到秒以下。
+    anchor_ns为日期参照（没有日期时为None）；anchor_has_fraction为日期参照是否写到秒以下；
+    key_base为“分析时间减文件内时间”的固定差，事件报告用它把分析时间换回文件里看到的时间（EVENT-REPORT-01）。
     """
 
     path: Path  # 文件路径。
@@ -45,6 +46,7 @@ class FileEdges:
     last_ns: int | None  # 最后一帧的分析时间（纳秒）；没有报文时为None。
     anchor_ns: int | None  # 日期参照（不带时区的当地时间纳秒）；没有日期时为None。
     anchor_has_fraction: bool  # 日期参照是否带小数秒；带小数时“舍到整秒”的前提不成立，平移时写警告。
+    key_base: int | None = None  # 文件内时间加它得到分析时间（纳秒）；逐条读全文件的退回办法取不到时为None。
 
 
 @dataclass(frozen=True)
@@ -83,9 +85,10 @@ def file_edges(spec: 'ASCSpec | BLFSpec', *, full_read: bool = True) -> 'FileEdg
         try:
             scanner = ASCFileScanner(spec, ResourceBudget())
             if scanner.empty:
-                return FileEdges(spec.path, None, None, scanner.anchor_ns, scanner.anchor_has_fraction)
+                return FileEdges(spec.path, None, None, scanner.anchor_ns, scanner.anchor_has_fraction, scanner.key_base)
             # 扫描器的first_key、tail_key就是分析时间（行时间加key_base）。
-            return FileEdges(spec.path, scanner.first_key, scanner.tail_key(), scanner.anchor_ns, scanner.anchor_has_fraction)
+            return FileEdges(spec.path, scanner.first_key, scanner.tail_key(), scanner.anchor_ns, scanner.anchor_has_fraction,
+                             scanner.key_base)
         except (ASCLayoutUnsupported, DirectExportUnsupported):
             return read_edges(spec) if full_read else None
     from ..results.direct_blf import BLFFileScanner
@@ -93,13 +96,13 @@ def file_edges(spec: 'ASCSpec | BLFSpec', *, full_read: bool = True) -> 'FileEdg
         scanner = BLFFileScanner(spec, ResourceBudget())
         first = _blf_first_stamp(scanner)
         if first is None:
-            return FileEdges(spec.path, None, None, scanner.anchor_ns, scanner.anchor_has_fraction)
+            return FileEdges(spec.path, None, None, scanner.anchor_ns, scanner.anchor_has_fraction, scanner.key_base)
         last = blf_last_stamp(spec.path)
         if last is None:
             return read_edges(spec) if full_read else None
         # 对象时间加key_base得到分析时间（文件头开始时刻按毫秒精确值，不带浮点尾数）。
         return FileEdges(spec.path, first + scanner.key_base, last + scanner.key_base, scanner.anchor_ns,
-                         scanner.anchor_has_fraction)
+                         scanner.anchor_has_fraction, scanner.key_base)
     except DirectExportUnsupported:
         return read_edges(spec) if full_read else None
 

@@ -1,0 +1,7 @@
+﻿Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,Jump (s),Last update (s)
+1,back,13,13,,instant,,13,
+2,becomes_aa,2,2,,instant,,,
+3,becomes_aa,6,6,,instant,,,
+4,jump,2,2,,instant,,2,
+5,jump_held,0,0,4,ended,,2,
+6,lost,12,12,,instant,,12,9

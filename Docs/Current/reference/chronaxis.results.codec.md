@@ -78,7 +78,7 @@ ResultFormatError表示类型或深度不受支持。
 
 - `ResultFormatError`：`A result row is nested more than 32 levels deep`
 
-源码：[`src/chronaxis/results/codec.py:37`](../../../src/chronaxis/results/codec.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/codec.py:37`](../../../src/chronaxis/results/codec.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_unpack"></a>
 ## `_unpack`
@@ -108,7 +108,7 @@ ResultFormatError/TypeError/ValueError为结构或模型校验错误。
 
 - `ResultFormatError`：`Unknown or extra result type label` - `ResultFormatError`：`A result row is nested more than 32 levels deep` - `ResultFormatError`：`A non-finite result must use a diagnostic label` - `ResultFormatError`：`A result structure needs a type label` - `ResultFormatError`：`Wrong enum value type` - `ResultFormatError`：`Result model fields are missing or unknown`
 
-源码：[`src/chronaxis/results/codec.py:77`](../../../src/chronaxis/results/codec.py#L77)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/codec.py:77`](../../../src/chronaxis/results/codec.py#L77)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_unique_object"></a>
 ## `_unique_object`
@@ -133,7 +133,7 @@ dict。
 
 ResultFormatError为重复字段。
 
-源码：[`src/chronaxis/results/codec.py:126`](../../../src/chronaxis/results/codec.py#L126)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/codec.py:126`](../../../src/chronaxis/results/codec.py#L126)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_reject_constant"></a>
 ## `_reject_constant`
@@ -158,7 +158,7 @@ _reject_constant(value)
 
 ResultFormatError始终抛出。
 
-源码：[`src/chronaxis/results/codec.py:153`](../../../src/chronaxis/results/codec.py#L153)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/codec.py:153`](../../../src/chronaxis/results/codec.py#L153)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-estimate_row_bytes"></a>
 ## `estimate_row_bytes`
@@ -185,7 +185,7 @@ ResultFormatError为未登记类型或过深结构；不测量全进程RSS。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/codec.py:162`](../../../src/chronaxis/results/codec.py#L162)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/codec.py:162`](../../../src/chronaxis/results/codec.py#L162)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_estimate"></a>
 ## `_estimate`
@@ -217,7 +217,7 @@ ResultFormatError为类型/深度不支持。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/codec.py:175`](../../../src/chronaxis/results/codec.py#L175)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/codec.py:175`](../../../src/chronaxis/results/codec.py#L175)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-encode_row"></a>
 ## `encode_row`
@@ -249,7 +249,7 @@ ResultFormatError/ValueError为类型、大小或格式错误。
 
 返回类型：bytes。
 
-源码：[`src/chronaxis/results/codec.py:199`](../../../src/chronaxis/results/codec.py#L199)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/codec.py:199`](../../../src/chronaxis/results/codec.py#L199)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-decode_row"></a>
 ## `decode_row`
@@ -281,4 +281,4 @@ ResultFormatError为解析/版本/模型错误，ValueError为限额配置错误
 
 返回类型：ResultRow。
 
-源码：[`src/chronaxis/results/codec.py:222`](../../../src/chronaxis/results/codec.py#L222)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/codec.py:222`](../../../src/chronaxis/results/codec.py#L222)（行号对应 Chronaxis 0.6.0 源码）。

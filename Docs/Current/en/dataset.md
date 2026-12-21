@@ -54,6 +54,15 @@ The first three identifiers start with an English letter or underscore, followed
 
 A request for `[0,12)` with observations ending at 8 s does not make 8–12 s valid. The program retains the requested range and missing-data information; `valid_for` cannot extend observation. [Execution](execution.md) and [calculation](calculations.md) settings determine whether partial data is accepted.
 
+<a id="domain-and-time-conditions"></a>
+## Division of work with time in rule conditions
+
+`dataset.domain` limits **the whole analysis**: every rule, window and calculation looks only at that range. To let **one rule** look at part of the time, write the time into that rule's condition, for example `counter >= 18 and time >= "2026-07-03 15:59:13"`; see [Time in rules](rules.md#rule-time-conditions). Both can be written together: `domain` first cuts the range of the whole analysis, and the time in a rule then limits that rule.
+
+They are written differently: the start and end of `domain` are analysis times (seconds such as `2s` for relative time, a date and time with a time zone for absolute time); the `time` in a rule is the date and time recorded in the file or `"FILE@SECONDS"`, and `elapsed` is seconds since the recording started.
+
+The zero of `elapsed` is the start of the recording and does not move with `domain`. In the three volumes of [Time in rules](rules.md#rule-time-conditions), the recording starts at 15:59:06. When `domain` starts at second 8 of the analysis time (15:59:14), the activity of `elapsed >= 5 and counter >= 18` starts at 15:59:14, because `elapsed >= 5` already holds from 15:59:11; if the zero moved with `domain`, it would start only at 15:59:19.
+
 <a id="省略分析范围"></a>
 ## Omit the analysis range
 

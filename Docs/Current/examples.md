@@ -42,11 +42,15 @@
 |任务|完整材料与说明|核对结果|
 |---|---|---|
 |同一报文的多个信号集中绑定|[配置](examples/grouped/analysis.yaml)、[ASC](examples/grouped/pack.asc)、[DBC](examples/grouped/pack.dbc)；[信号指南](signals.md)|[最大电压42V](examples/grouped/results/session_results.csv)、[0.1秒边沿](examples/grouped/results/event_results.csv)|
+|没有DBC，按字节和位取值|[配置](examples/bits/analysis.yaml)、[ASC](examples/bits/diag.asc)；[信号指南](signals.md#signal-bits)|[温度50.0～53.0 ℃](examples/bits/results/session_results.csv)、[3秒的否定应答](examples/bits/results/event_results.csv)|
+|一个状态直接变成另一个状态，报文掉线与恢复|[配置](examples/transition/analysis.yaml)、[ASC](examples/transition/mode.asc)；[规则说明](rules.md#rule-transition)|[直接跳转在2秒、掉线在12秒、恢复在13秒](examples/transition/results/event_results.csv)|
+|规则只看某段时间：几点以后、记录开始几秒以后、每天某段时刻|[配置](examples/time-conditions.yaml)、三卷ASC（[vol1](examples/data/can/convert/vol1.asc)、[vol2](examples/data/can/convert/vol2.asc)、[vol3](examples/data/can/convert/vol3.asc)）；[规则里的时间](rules.md#rule-time-conditions)|[15:59:13以后的活动从15:59:13开始、15:59:21以前的在15:59:21结束](examples/results/time-conditions-yaml/event_report.txt)|
+|各条件出现的次数、持续时间与所在文件|[配置](examples/event-report/analysis.yaml)、[第一卷](examples/event-report/part-1.asc)、[第二卷](examples/event-report/part-2.asc)、[DBC](examples/event-report/signals.dbc)；[事件报告说明](results.md#event-report)|[事件报告](examples/event-report/results/event_report.txt)、[事件表](examples/event-report/results/event_results.csv)|
 |按DBC周期导出两种网格|[配置](examples/dbc-grid/analysis.yaml)、[ASC](examples/dbc-grid/grid.asc)、[DBC](examples/dbc-grid/grid.dbc)；[信号导出](signal-exports.md)、[CAN导出](can-exports.md)|[信号4行](examples/dbc-grid/results/resampled.csv)、[CAN 5帧](examples/dbc-grid/results/grid.asc)|
 
 ## 按功能选择最小配置与扩展示例
 
-下面每个文件都是完整分析配置；输入文件一并保存在data目录。最小例先展示一个目标，扩展例增加对应选项。具体预期值及原因在相应指南中，不需要从其他未给出的配置猜测引用名称。
+下面每个文件都是完整配置（报文文件转换、按信号改写与解码导出三行是转换配置的写法，分别由`chronaxis can convert`、`chronaxis can decode`运行，其余是分析配置）；输入文件一并保存在data目录。最小例先展示一个目标，扩展例增加对应选项。具体预期值及原因在相应指南中，不需要从其他未给出的配置猜测引用名称。
 
 |功能|最小完整配置|扩展及说明|
 |---|---|---|
@@ -66,6 +70,10 @@
 |批量|[batch-minimal.yaml](examples/batch-minimal.yaml)|[两个独立任务](examples/batch-extended.yaml)，见[批量任务](batch.md)|
 |信号导出|[原始更新](examples/export-signal-minimal.yaml)|[500ms网格](examples/export-signal-grid.yaml)，见[信号导出](signal-exports.md)|
 |CAN导出|[原帧](examples/export-can-minimal.yaml)|[重建网格](examples/export-can-grid.yaml)、[全部窗口](examples/export-can-all-windows.yaml)，见[CAN导出](can-exports.md)|
+|满足条件时改写报文|[can-edit-rule.yaml](examples/can-edit-rule.yaml)|只在规则的活动里把电压写成0并校正校验码，见[满足条件时改写](frame-edit.md#edit-when)|
+|报文文件转换|[convert.yaml](examples/data/can/convert/convert.yaml)|三个ASC分卷与两份BLF；命令行与配置文件的全部例子见[报文文件转换](frame-convert.md)|
+|按信号改写报文|[edit.yaml](examples/data/can/signals/edit.yaml)|改整个文件并校正计数器与校验码；[只改一段时间](examples/data/can/signals/edit-range.yaml)，见[按信号改写报文](frame-edit.md)|
+|报文解码导出CSV|[decode.yaml](examples/data/can/signals/decode.yaml)|[只导出几个报文和信号](examples/data/can/signals/decode-select.yaml)，见[报文解码导出CSV](frame-decode.md)|
 
 BLF及混合格式可用[生成与验证脚本](examples/prepare_can_examples.py)在新目录创建同数据对照；命令与输出目录结构见[快速开始](quickstart.md)。
 

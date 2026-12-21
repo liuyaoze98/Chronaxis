@@ -146,7 +146,8 @@ class ConvertTests(unittest.TestCase):
         self.assertFalse((self.root / 'r7').exists())
 
     def test_configuration_file(self):
-        """转换配置文件：sources、outputs.can_frames、ranges；省略split时分开写出；不接受分析内容与DBC；命令行不能重复写name。
+        """转换配置文件：sources、outputs.can_frames、ranges；省略split时分开写出；不接受分析内容；没写解码导出与改写时不接受DBC
+        （CAN-TOOLS-03/A1起，DBC只用于这两项，报错说明随之改）；命令行不能重复写name。
         参数: 无。返回: None。异常: 断言失败。"""
         sources = self.paths('asc')
         config = dict(sources=[dict(paths=sources)], outputs=dict(can_frames=dict(name='{source}_{range}')),
@@ -160,7 +161,7 @@ class ConvertTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('config file', err)
         for change, message in ((dict(signals=[]), 'chronaxis run'),
-                                (dict(sources=[dict(paths=sources, dbc_by_channel={'1': 'x.dbc'})]), 'needs no DBC')):
+                                (dict(sources=[dict(paths=sources, dbc_by_channel={'1': 'x.dbc'})]), 'converting frames needs no DBC')):
             with self.subTest(change=list(change)):
                 bad = dict(deepcopy(config), **change)
                 path.write_text(json.dumps(bad, ensure_ascii=False), encoding='utf-8')

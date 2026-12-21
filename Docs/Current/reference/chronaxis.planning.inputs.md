@@ -22,6 +22,7 @@ CAN支持既有单BLF profile与新ASC/原始CSV静态规格，完整原定位�
 |---|---|
 |[`decoded_dtype`](#api-decoded_dtype)|确定已解码来源（信号表CSV、内存行）省略dtype时使用的类型（FIX-DTYPE-01）。|
 |[`parse_sources`](#api-parse_sources)|按声明顺序解析内存、已解码CSV或原始CAN规格，不读取分析文件。|
+|[`_bit_channel`](#api-_bit_channel)|没有dbc_by_channel的文本CAN来源，从位段信号取得要解码的通道（BIT-SIGNAL-01）。|
 |[`parse_signals`](#api-parse_signals)|检查原字段到简单别名的转换与有效期声明。|
 |[`require_dbc`](#api-require_dbc)|用到CAN来源的DBC前核对它写了dbc_by_channel（FRAME-CONVERT-01：只导出、转换原帧时DBC可以省略）。|
 
@@ -45,6 +46,7 @@ from .signal_validity import declared_valid_for
 from .input_defaults import source_defaults, source_reference
 from .input_paths import expand_source_files
 from .dbc_defaults import DBCDefaults
+from .bit_signals import bit_locator
 ```
 
 </details>
@@ -81,7 +83,7 @@ PlanValidationError: 内存字段含文字，或真假值与数字混在同一�
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/inputs.py:39`](../../../src/chronaxis/planning/inputs.py#L39)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:40`](../../../src/chronaxis/planning/inputs.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-parse_sources"></a>
 ## `parse_sources`
@@ -89,7 +91,7 @@ PlanValidationError: 内存字段含文字，或真假值与数字混在同一�
 按声明顺序解析内存、已解码CSV或原始CAN规格，不读取分析文件。
 
 ```python
-parse_sources(value, base: Path) -> tuple[SourcePlan, ...]
+parse_sources(value, base: Path, bit_users: 'dict | None'=None) -> tuple[SourcePlan, ...]
 ```
 
 ### 参数
@@ -98,6 +100,7 @@ parse_sources(value, base: Path) -> tuple[SourcePlan, ...]
 |---|---|---|---|---|
 |`value`|list|是|无|位置或关键字。sources配置数组，每项含名称、来源种类和时间声明。|
 |`base`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。相对CSV、BLF及DBC路径的词法解释基准。|
+|`bit_users`|dict &#124; None|否|None|位置或关键字。bit_signals.bit_signal_users的结果，{来源名: [(通道原值或None, 配置位置), ...]}， 列出用了位段信号（field.bits，BIT-SIGNAL-01）的来源；None或空表示没有位段信号。|
 
 ### 返回说明
 
@@ -113,7 +116,36 @@ PlanValidationError: 字段、格式、名称、时序、时间基准或来源�
 
 返回类型：tuple[[SourcePlan](chronaxis.planning.models.md#api-SourcePlan), ...]。
 
-源码：[`src/chronaxis/planning/inputs.py:89`](../../../src/chronaxis/planning/inputs.py#L89)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:90`](../../../src/chronaxis/planning/inputs.py#L90)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-_bit_channel"></a>
+## `_bit_channel`
+
+没有dbc_by_channel的文本CAN来源，从位段信号取得要解码的通道（BIT-SIGNAL-01）。
+
+```python
+_bit_channel(users: 'list | tuple', raw: dict, path: str) -> 'int | None'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`users`|list &#124; tuple|是|无|位置或关键字。users为这个来源里位段信号的(通道原值或None, 通道的配置位置)|
+|`raw`|dict|是|无|位置或关键字。raw为来源配置|
+|`path`|str|是|无|位置或关键字。path为来源的配置位置。|
+
+### 返回说明
+
+0基通道；来源写了dbc_by_channel、没有位段信号，或位段信号都没写通道时为None（都没写通道的情况由parse_signals在信号位置报“要写channel”）。
+
+### 异常说明
+
+PlanValidationError为通道写法不合法，或同一来源的位段信号写了不同的通道。
+
+返回类型：int &#124; None。
+
+源码：[`src/chronaxis/planning/inputs.py:296`](../../../src/chronaxis/planning/inputs.py#L296)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-parse_signals"></a>
 ## `parse_signals`
@@ -148,7 +180,7 @@ PlanValidationError: 结构、来源、字段、类型、单位、有效期或�
 
 返回类型：tuple[[SignalPlan](chronaxis.planning.models.md#api-SignalPlan), ...]。
 
-源码：[`src/chronaxis/planning/inputs.py:286`](../../../src/chronaxis/planning/inputs.py#L286)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:315`](../../../src/chronaxis/planning/inputs.py#L315)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-require_dbc"></a>
 ## `require_dbc`
@@ -177,4 +209,4 @@ PlanValidationError，位置为$.sources[序号].dbc_by_channel，说明是哪�
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/inputs.py:460`](../../../src/chronaxis/planning/inputs.py#L460)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:519`](../../../src/chronaxis/planning/inputs.py#L519)（行号对应 Chronaxis 0.6.0 源码）。

@@ -81,6 +81,8 @@ Voltage updates only at 0 s and remains valid for 150 ms; current arrives at 0 a
 
 Structurally damaged input remains an error. If a required message is structurally valid but DBC decoding fails or a required value is absent, the default behavior marks that update invalid and continues, replacing the previous valid value. Unrelated frames receive only the reading and checks actually required by the task; all-source timestamps are processed only when the task needs the complete observation range.
 
+The two hold durations of a [`transition` rule](rules.md#rule-transition) count recorded time only in this version. When the default interval is `fixed` or `dbc`, a `transition` rule with a hold duration needs `interval: {mode: actual}` on itself, or checking the configuration fails; a `transition` without hold durations uses no interval and, like pure rising and falling edges, rejects `interval`.
+
 <a id="dbc周期的适用来源"></a>
 ## Inputs that support a DBC period
 

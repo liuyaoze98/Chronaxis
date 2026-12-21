@@ -40,7 +40,7 @@ cantools.database.load 返回的数据库；保留 frame_id_mask=None、prune_ch
 
 文件打开、格式识别、解析及关闭错误原样传播。不会读取缓存环境变量、进入 diskcache、修改进程环境或保存数据库副本；调用方负责数据库复用和输入身份检查。
 
-源码：[`src/chronaxis/dbc_loading.py:13`](../../../src/chronaxis/dbc_loading.py#L13)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/dbc_loading.py:13`](../../../src/chronaxis/dbc_loading.py#L13)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_parse"></a>
 ## `_parse`
@@ -67,7 +67,7 @@ _parse(stream, database_format, cantools)
 
 解析错误原样传播。不启用缓存、不放宽严格检查。
 
-源码：[`src/chronaxis/dbc_loading.py:27`](../../../src/chronaxis/dbc_loading.py#L27)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/dbc_loading.py:27`](../../../src/chronaxis/dbc_loading.py#L27)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-load_dbc_with_labels"></a>
 ## `load_dbc_with_labels`
@@ -97,4 +97,4 @@ load_dbc_with_labels(path, cantools)
 
 字节按与load_dbc_file相同的编码、非法字节替换和换行处理交给cantools，解析结果不变；cp1252读法会把GBK/UTF-8中文写成乱码，UTF-8里的部分字节还会被替换成“�”，事后无法还原，所以另按字节取出VAL_文字，供计划编译还原成可读文字。只供计划编译使用；运行时读取仍用load_dbc_file。
 
-源码：[`src/chronaxis/dbc_loading.py:45`](../../../src/chronaxis/dbc_loading.py#L45)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/dbc_loading.py:45`](../../../src/chronaxis/dbc_loading.py#L45)（行号对应 Chronaxis 0.6.0 源码）。

@@ -3,8 +3,13 @@
 做什么: 读一组ASC、BLF或原始报文CSV文件，不分析、不解码，按需要截取时间段，写成ASC、BLF或报文CSV文件。
     默认每个源文件写一个输出文件（各文件共用一个日期行，时间接着往下走，在CANoe里一起加载不会叠在一起）；
     merge为True时合成一个文件。不需要DBC。
+    转换配置里写了按信号改写（outputs.can_frames.edits，CAN-TOOLS-03，检查在can_convert_signals）时可以写dbc_by_channel；
+    这一版还不能执行改写，写了时检查完就报错停下，什么文件也不写。解码后的值导出为CSV由chronaxis can decode（can_decode）运行，
+    转换配置写了outputs.decoded_csv时报错并提示改用它。
     可按报文ID或通道只写出一部分（CAN-TOOLS-01：ids、exclude_ids、channels，规则见results.frame_filter）；
     筛选后一帧都没有时报错，并列出文件里实际有的ID与通道。
+    可按时长或帧数把输出切成几份（CAN-TOOLS-02：piece_duration、piece_frames，规则见results.frame_pieces），
+    文件名里的{piece}换成份的序号；各份共用这次输出的日期行或BLF文件头开始时刻，时间接着往下走。
     可给某个文件的报文改通道号、把某个文件的时间整体挪动（CHANNEL-MERGE-01：channel_map、time_shift，规则见can_convert_files），
     用于把同一事件分通道录制的几个文件合成一个文件；交叠的文件按通道写说明或警告。
 输入: 文件、目录或通配符（展开规则与配置里的paths相同），或一个转换配置文件（.yaml/.yml/.json）。
@@ -33,12 +38,16 @@ from .planning.checks import PlanValidationError
 CONFIG_SUFFIXES = ('.yaml', '.yml', '.json')  # 只给一个这种后缀的参数时按转换配置文件读。
 FORMATS = ('asc', 'blf', 'csv')  # 输出格式，也是输出文件的扩展名。
 RECORD_PREFIX = 'conversion_record_'  # 转换记录文件名的前缀，后接本次时间后缀。
+# 改写后计数器与校验码保持原值（校正在C3）：摘要与转换记录里的提醒。
+EDIT_NOTE = 'counters and checksums of edited frames were kept as they were, so their checksums may no longer match'
 CAN_TYPES = ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv')  # 能转换的来源种类。
 # 转换配置不接受的分析内容：写了就提示改用chronaxis run。
 _ANALYSIS_KEYS = ('config_version', 'dataset', 'signals', 'signal_groups', 'calculations', 'rules', 'windows', 'intervals',
                   'message_calculations', 'presets', 'derived', 'overrides', 'imports', 'diagnostics')
 # 转换配置outputs.can_frames可写的项（name必填）；scope、resampling、source等分析导出才有的项不接受。
-_FRAME_KEYS = ('format', 'split', 'output_offset', 'source_time_reference', 'capture_date', 'timezone', 'filter')
+_FRAME_KEYS = ('format', 'split', 'output_offset', 'source_time_reference', 'capture_date', 'timezone', 'filter', 'pieces')
+# 切成几份（CAN-TOOLS-02）的两种写法：命令行参数名、配置pieces里的键与Python参数名一一对应。
+_PIECE_OPTIONS = (('--piece-duration', 'duration'), ('--piece-frames', 'frames'))
 _SOURCE_NAME = 'can'  # 命令行输入没有来源名，用这个名字（只出现在转换记录里）。
 _INT64 = (-(2**63), 2**63 - 1)  # 一端不限时的范围端点。
 # 按ID与通道筛选（CAN-TOOLS-01）：命令行参数名、配置filter里的键与Python参数名一一对应。
@@ -47,6 +56,8 @@ _PLAN_PATHS = (('$.outputs.can_frames.filter.ids', '--id'), ('$.outputs.can_fram
                ('$.outputs.can_frames.filter.channels', '--channel'),
                ('$.outputs.can_frames.name', '--name'), ('$.outputs.can_frames.format', '--format'),
                ('$.outputs.can_frames.split', '--merge'), ('$.execution.process_count', '--process-count'),
+               ('$.outputs.can_frames.edits', 'edits'), ('$.sources[0].dbc_by_channel', 'dbc_by_channel'),
+               ('$.outputs.can_frames.fix_counter_checksum', 'fix_counter_checksum'), ('$.outputs.can_frames.protection', 'protection'),
                ('$.sources[0].file_merge', '--file-merge'),
                ('$.sources[0]', 'input files'))  # 命令行输入时，把配置字段位置换成参数名。
 
@@ -65,7 +76,7 @@ class ConvertResult:
     record: Path  # 转换记录“conversion_record_<时间后缀>.txt”（给人看的文本）的绝对路径。
     file_merge: str  # 文件在时间上的接法：strict_validation、merge_by_time或move_to_follow（没写时为merge_by_time）。
     notes: tuple[str, ...]  # 说明与警告：ASC分卷对齐、没写file_merge时按先后读的原因、move_to_follow每个文件挪了多少、交叠文件按通道的说明、没用上的通道改号；没有可说明的事项时为空元组。
-    details: dict  # 转换记录的内容（字典）：kind、created、device_label、inputs、files（源文件）、output、format、split、file_merge、file_merge_notes、ranges、可选filter、可选channel_map（每项file与map）与time_shift（每项file与shift_ns），以及outputs（每个输出文件的file、range、sources、frames、first_ns、last_ns、date_line_ns、time_basis）；时间为纳秒整数，与文本记录里的日期时间是同一时刻。
+    details: dict  # 转换记录的内容（字典）：kind、created、device_label、inputs、files（源文件）、output、format、split、file_merge、file_merge_notes、ranges、可选filter、可选pieces（切法：duration_ns与duration，或frames）、可选channel_map（每项file与map）与time_shift（每项file与shift_ns），以及outputs（每个输出文件的file、range、sources、frames、first_ns、last_ns、date_line_ns、time_basis）；时间为纳秒整数，与文本记录里的日期时间是同一时刻。
 
 
 @dataclass(frozen=True)
@@ -85,6 +96,8 @@ class _Request:
     from_file: bool  # True表示请求来自转换配置文件，报错位置写配置字段；False写命令行参数名。
     inputs: tuple[str, ...]  # 用户原样给的输入文字，写进转换记录。
     options: 'FileOptions | None' = None  # 逐文件的通道改号与时间挪动（CHANNEL-MERGE-01）；都没写时为None。
+    pieces: 'PieceRule | None' = None  # 按时长或帧数切成几份的规则（CAN-TOOLS-02）；不切时为None。
+    signals: 'SignalOptions | None' = None  # 解码导出与改写用的项（CAN-TOOLS-03，can_convert_signals）；命令行输入时为None。
 
     def where(self, item: str) -> str:
         """给出报错位置的写法：命令行时写参数名，配置文件时写字段位置。
@@ -105,13 +118,16 @@ def convert_can_files(inputs: 'str | Path | list[str | Path]', output: 'str | Pa
                       ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None,
                       channels: 'list[int | str] | None' = None,
                       channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None,
+                      piece_duration: 'str | None' = None, piece_frames: 'int | str | None' = None,
+                      dbc_by_channel: 'dict | None' = None, edits: 'list[dict] | None' = None,
+                      fix_counter_checksum: 'bool | None' = None, protection: 'list[dict] | None' = None,
                       process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None) -> ConvertResult:
-    """把报文文件转换成ASC、BLF或报文CSV，可截取时间段、按报文ID或通道只写出一部分；不分析、不需要DBC。
+    """把报文文件转换成ASC、BLF或报文CSV，可截取时间段、按报文ID或通道只写出一部分、按信号改写报文；不分析，只有改写时才要DBC。
 
     参数:
         inputs (str | Path | list): 输入文件、目录或通配符（可混写ASC与BLF，只给一个文件也可以）；
             或一个转换配置文件路径（.yaml/.yml/.json），用配置文件时name、format、merge、file_merge、ranges、ids、exclude_ids、channels、
-            channel_map、time_shift都写在配置里，这里不能再给。
+            channel_map、time_shift、dbc_by_channel、edits、fix_counter_checksum、protection都写在配置里，这里不能再给。
         output (str | Path): 结果目录，不存在时新建；报文文件直接写在里面，不覆盖已有文件。
         name (str): 输出文件名（必填，不含扩展名，程序按格式加上）。多个源文件分开写出时必须含{source}（换成各源文件名），
             截多段时必须含{range}（换成段名）。
@@ -134,9 +150,23 @@ def convert_can_files(inputs: 'str | Path | list[str | Path]', output: 'str | Pa
             同名时写路径，可带*、?通配符。也接受命令行写法的文字列表['B.blf=2', 'B.blf:1=3']。省略表示不改号。
         time_shift (dict | list[str] | None): 把某个文件的报文时间整体挪动（CHANNEL-MERGE-01）：{'B.blf': '-0.35s'}，单位s、ms、us或ns；
             分析时间与写出时间一起挪，做法与move_to_follow的平移相同。也接受['B.blf=-0.35s']。省略表示不挪动。
+        piece_duration (str | None): 按时长切成几份（CAN-TOOLS-02）：每份最多这么长时间，写法如'600s'（单位s、ms、us或ns）。
+            第一份从截取段的起点开始（没截取或起点不限时从这一路的第一帧开始），每份含起点、不含终点；
+            某个时长里一帧都没有时不写空文件，序号不跳号。与piece_frames二选一；文件名必须含{piece}。省略表示不切。
+        piece_frames (int | str | None): 按帧数切成几份：每份最多这么多帧（正整数），最后一份可以不满。与piece_duration二选一。
+            merge为False（每个源文件一份）时每个源文件的输出各自切，截多段时每段各自切。省略表示不切。
+        dbc_by_channel (dict | None): 各通道的DBC，例如{'1': 'car.dbc'}，只用于按信号改写（edits）；通道是改号以后的通道。省略表示没有DBC。
+        edits (list[dict] | None): 按信号改写报文（CAN-TOOLS-03），写法与转换配置的outputs.can_frames.edits相同：每项写field
+            （{'frame_id': ..., 'signal': ...}或{'channel': ..., 'frame_id': ..., 'bits': {...}}）与value或raw之一，可写ranges只改这些时间段。
+            按列出的先后应用；不打开fix_counter_checksum时计数器与校验码保持原值。省略表示不改写。
+        fix_counter_checksum (bool | None): 改写后是否校正计数器与校验码（CAN-TOOLS-03/C3），与转换配置的outputs.can_frames.fix_counter_checksum
+            相同：True时按protection校正，必须同时给edits与protection；False或省略时保持原值。只给它而没给edits时报错。
+        protection (list[dict] | None): 带计数器、校验码的报文及算法，写法与转换配置的outputs.can_frames.protection相同：每项写frame_id、
+            counter、checksum（DBC里的信号名）与algorithm（'sum_xor_ff'、'sum'、'xor'或'crc8'；crc8另写polynomial、init、xor_out，可写reflect），
+            可写channel与bytes（[起, 止]，两端都含）。只在fix_counter_checksum为True时给；省略表示不校正。
         process_count (int | None): 读ASC时最多用几个进程；省略沿用配置（没有配置时为1）。
         check_cancel (callable | None): 可选的无参取消回调，读写中途调用，抛出异常即中止（已写的暂存全部删除）。
-    返回: ConvertResult（写出的文件、转换记录路径、实际文件衔接方式与说明）。
+    返回: ConvertResult（写出的文件、转换记录路径、实际文件衔接方式与说明；改写时details里有各条改写的计数，校正时另有各报文的校正计数）。
     异常: PlanValidationError为参数或配置不对（名字、时间写法、范围、格式、ID或通道写法、文件不存在、结果目录已有同名文件等，
             写出前报出）；
         ValueError为某一段一帧都没有（列出文件记录的起止时刻）、筛选后一帧都没有（列出文件里实际有的ID与通道），
@@ -145,7 +175,9 @@ def convert_can_files(inputs: 'str | Path | list[str | Path]', output: 'str | Pa
     """
     request = _request(inputs, output, name=name, format=format, merge=merge, file_merge=file_merge, ranges=ranges,
                        selection=dict(ids=ids, exclude_ids=exclude_ids, channels=channels), process_count=process_count,
-                       channel_map=channel_map, time_shift=time_shift)
+                       channel_map=channel_map, time_shift=time_shift, pieces=dict(duration=piece_duration, frames=piece_frames),
+                       dbc_by_channel=dbc_by_channel, edits=edits, correction=dict(fix_counter_checksum=fix_counter_checksum,
+                                                                                    protection=protection))
     plan = _plan(request)
     from .sources.file_merge_auto import resolve_plan_file_merge
     from .execution.record_exports import direct_frame_source
@@ -171,13 +203,25 @@ def convert_can_files(inputs: 'str | Path | list[str | Path]', output: 'str | Pa
     from .can_convert_ranges import resolve_ranges
     segments = resolve_ranges(request.ranges, direct.files, plan.sources[0], request.where('ranges'))
     names = _names(request, direct.files, segments, plan.outputs.can_frames.spec)
-    return _write(request, plan, direct, segments, names, check_cancel, pairs)
+    edit_set = None
+    if request.signals is not None and request.signals.active:
+        # 每条改写的ranges换成分析时间范围，写法与截取的段相同（起点包含、终点不含）。
+        intervals = []
+        for item in request.signals.edits:
+            try:
+                parts = resolve_ranges(item.ranges, direct.files, plan.sources[0], item.where + '.ranges') if item.ranges else ()
+            except PlanValidationError as error:
+                raise _renamed(error) if not request.from_file else error
+            intervals.append(tuple((part.lower_ns, part.upper_ns) for part in parts))
+        edit_set = request.signals.edit_set(tuple(intervals))
+    return _write(request, plan, direct, segments, names, check_cancel, pairs, edit_set)
 
 
 def _request(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, name: 'str | None', format: 'str | None',
              merge: bool, file_merge: 'str | None', ranges: 'list[str | dict] | None', selection: dict,
              process_count: 'int | None', channel_map: 'dict | list | None' = None,
-             time_shift: 'dict | list | None' = None) -> _Request:
+             time_shift: 'dict | list | None' = None, pieces: 'dict | None' = None, dbc_by_channel: 'dict | None' = None,
+             edits: 'list | None' = None, correction: 'dict | None' = None) -> _Request:
     """把参数或转换配置文件整理成_Request。
 
     参数:
@@ -191,6 +235,11 @@ def _request(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, n
         selection (dict): 筛选条件{'ids': 列表或None, 'exclude_ids': 列表或None, 'channels': 列表或None}；全为None表示不筛选。
         process_count (int | None): 读ASC的进程数上限；None沿用配置或默认。
         channel_map (dict | list | None): 逐文件的通道改号；time_shift (dict | list | None): 逐文件的时间挪动（写法见convert_can_files）。
+        pieces (dict | None): 切成几份的写法{'duration': 文字或None, 'frames': 整数、文字或None}（CAN-TOOLS-02）；None表示不切。
+        dbc_by_channel (dict | None): Python参数给的各通道DBC（只用于改写）；None表示没给。
+        edits (list | None): Python参数给的改写（写法同转换配置的edits）；None表示没给。
+        correction (dict | None): Python参数给的校正{'fix_counter_checksum': 值或None, 'protection': 值或None}（CAN-TOOLS-03/C3）；
+            None或两项都是None表示没给。
     返回: _Request。
     异常: PlanValidationError为参数类型或写法不对、配置文件里有不认识或分析才用的内容、与命令行重复给出、输入文件展开失败。
     """
@@ -220,6 +269,9 @@ def _request(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, n
         if file_merge is not None:
             given.append('--file-merge')
         given += [label for label, value in (('--channel-map', channel_map), ('--time-shift', time_shift)) if value]
+        given += [label for label, key in _PIECE_OPTIONS if pieces and pieces.get(key) is not None]
+        given += [label for label, value in (('dbc_by_channel', dbc_by_channel), ('edits', edits)) if value is not None]
+        given += [label for label, value in (correction or {}).items() if value is not None]
         if given:
             raise PlanValidationError(given[0], 'With a conversion config file, ' + ', '.join(given) + ' must be written in the config file, not on the command line')
         return _from_file(Path(items[0]).absolute(), target, texts, process_count)
@@ -255,7 +307,19 @@ def _request(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, n
         from .can_convert_files import per_file_source
         source = per_file_source(source, len(files))
     config = dict(sources=[source], outputs=dict(can_frames=frames))
-    return _Request(_analysis_config(config, process_count), base, target, name, parsed, False, texts, options)
+    rule = piece_rule((pieces or {}).get('duration'), (pieces or {}).get('frames'), [label for label, _ in _PIECE_OPTIONS])
+    signals = None
+    # 校正的两个参数（C3）：给了的才写进can_frames，没给的与配置文件里没写相同。
+    corrected = {key: value for key, value in (correction or {}).items() if value is not None}
+    if dbc_by_channel is not None or edits is not None or corrected:
+        # Python参数里的改写（CAN-TOOLS-03/C1）与校正（C3）：与转换配置同一套检查，报错位置换成参数名。
+        from .can_convert_signals import read_signal_options
+        written = dict(({} if edits is None else {'edits': edits}), **corrected)
+        try:
+            _, signals = read_signal_options(dbc_by_channel, {'can_frames': written}, base)
+        except PlanValidationError as error:
+            raise _renamed(error) from error
+    return _Request(_analysis_config(config, process_count), base, target, name, parsed, False, texts, options, rule, signals)
 
 
 def _selection(selection: dict) -> dict:
@@ -309,11 +373,12 @@ def _from_file(path: Path, output: Path, texts: tuple, process_count: 'int | Non
     sources = raw['sources']
     if type(sources) is not list or len(sources) != 1 or type(sources[0]) is not dict:
         raise PlanValidationError('$.sources', 'A conversion config needs exactly one source (one set of frame files)')
-    if 'dbc_by_channel' in sources[0]:
-        raise PlanValidationError('$.sources[0].dbc_by_channel', 'Conversion does not decode frames and needs no DBC; remove dbc_by_channel')
+    # dbc_by_channel只给解码导出与改写用（CAN-TOOLS-03/A1），先取下，由can_convert_signals另行核对；转换计划不读DBC。
+    source = dict(sources[0])
+    dbc = source.pop('dbc_by_channel', None)
     # 文件项里的channel_map、time_shift（CHANNEL-MERGE-01）先取下，计划只看到path、offset、start。
     from .can_convert_files import item_options
-    first, options = item_options(sources[0], path.parent, '$.sources[0]')
+    first, options = item_options(source, path.parent, '$.sources[0]')
     if options is not None and any(item is not None for item in options.shifts):
         if first.get('source_type') not in (None, 'asc_or_blf', 'can_asc'):
             raise PlanValidationError('$.sources[0].source_type', 'time_shift needs source_type asc_or_blf or can_asc '
@@ -321,8 +386,19 @@ def _from_file(path: Path, output: Path, texts: tuple, process_count: 'int | Non
         from .can_convert_files import per_file_source
         first = per_file_source(first, len(options.shifts))
     sources = [first]
+    # 一份配置只写一种输出（CAN-TOOLS-03决定第23项）：写了解码导出（decoded_csv）时提示改用chronaxis can decode。
+    from .can_convert_signals import FRAME_SIGNAL_KEYS, one_output, read_signal_options
+    one_output(raw['outputs'], 'convert')
     outputs = object_at(raw['outputs'], '$.outputs', ('can_frames',), ())
-    frames = dict(object_at(outputs['can_frames'], '$.outputs.can_frames', ('name',), _FRAME_KEYS))
+    frames_raw, signals = read_signal_options(dbc, outputs, path.parent)
+    # 改写各项已取下；允许的键里仍列出它们，写错键名时提示里能给出这些名字。
+    frames = dict(object_at(frames_raw, '$.outputs.can_frames', ('name',), _FRAME_KEYS + FRAME_SIGNAL_KEYS))
+    # 切成几份（CAN-TOOLS-02）只由转换处理：从交给计划的配置里取下，另行核对。
+    rule = None
+    if 'pieces' in frames:
+        where = '$.outputs.can_frames.pieces'
+        written = object_at(frames.pop('pieces'), where, (), tuple(key for _, key in _PIECE_OPTIONS))
+        rule = piece_rule(written.get('duration'), written.get('frames'), [f'{where}.{key}' for _, key in _PIECE_OPTIONS], where)
     # 转换命令默认按源文件分开写出；写split: false合成一个文件。
     frames.setdefault('split', True)
     if 'format' not in frames:
@@ -345,7 +421,42 @@ def _from_file(path: Path, output: Path, texts: tuple, process_count: 'int | Non
     config = dict(sources=[source], outputs=dict(can_frames=frames))
     if 'metadata' in raw:
         config['metadata'] = raw['metadata']
-    return _Request(_analysis_config(config, count), path.parent, output, frames['name'], parsed, True, texts, options)
+    return _Request(_analysis_config(config, count), path.parent, output, frames['name'], parsed, True, texts, options, rule, signals)
+
+
+def piece_rule(duration: object, frames: object, where: 'list[str]', group: 'str | None' = None) -> 'PieceRule | None':
+    """核对切成几份的写法（CAN-TOOLS-02），整理成PieceRule。
+
+    参数:
+        duration (object): 每份的时长文字，例如'600s'；None表示没写。
+        frames (object): 每份的帧数，正整数或只含数字的文字（命令行给的是文字）；None表示没写。
+        where (list[str]): 两项报错位置，依次对应duration与frames（命令行写参数名，配置写字段位置）。
+        group (str | None): 配置里pieces对象的位置；两项都没写时报在这里。命令行为None（两项都没写表示不切）。
+    返回: PieceRule；命令行两项都没写时为None。
+    异常: PlanValidationError为两项都写了、配置里两项都没写、时长不是带单位的正数、帧数不是正整数。
+    """
+    from .results.frame_pieces import PieceRule
+    from .timebase.conversion import parse_duration
+    if duration is None and frames is None:
+        if group is not None:
+            raise PlanValidationError(group, 'write duration (for example 600s) or frames (for example 1000000)', 'missing_field')
+        return None
+    if duration is not None and frames is not None:
+        raise PlanValidationError(where[0], 'write only one of the piece duration and the piece frame count')
+    if duration is not None:
+        # 时长写法与全产品相同：数字加s、ms、us或ns；0会切出无穷多份，拒绝。
+        try:
+            value = parse_duration(duration).time_ns if type(duration) is str else None
+        except (TypeError, ValueError, OverflowError) as error:
+            raise PlanValidationError(where[0], str(error) + ', for example 600s') from error
+        if value is None or value <= 0:
+            raise PlanValidationError(where[0], 'must be a duration longer than 0 with a unit (s, ms, us or ns), for example 600s')
+        return PieceRule(duration_ns=value, text=duration.strip())
+    # 帧数：整数（不接受True、False与小数），命令行的文字只能是数字。
+    count = frames if type(frames) is int else int(frames) if type(frames) is str and frames.strip().isdigit() else None
+    if count is None or count < 1:
+        raise PlanValidationError(where[1], 'must be a whole number of frames of at least 1, for example 1000000')
+    return PieceRule(frames=count)
 
 
 def _analysis_config(config: dict, process_count: 'int | None') -> dict:
@@ -358,7 +469,8 @@ def _analysis_config(config: dict, process_count: 'int | None') -> dict:
     result = dict(config_version=4, dataset=dict(name='convert'), signals=[], **config)
     frames = dict(result['outputs']['can_frames'])
     if type(frames.get('name')) is str:
-        frames['name'] = frames['name'].replace('{range}', 'range')
+        # {range}、{piece}（CAN-TOOLS-02）只有转换才有，由本模块另行核对与填写。
+        frames['name'] = frames['name'].replace('{range}', 'range').replace('{piece}', 'piece')
     result['outputs'] = dict(can_frames=frames)
     if process_count is not None:
         result['execution'] = dict(process_count=process_count)
@@ -374,7 +486,8 @@ def _renamed(error: PlanValidationError) -> PlanValidationError:
     path = issue.path
     for prefix, label in _PLAN_PATHS:
         if path == prefix or path.startswith(prefix + '.') or path.startswith(prefix + '['):
-            path = label
+            # Python参数的改写、DBC与校正保留下面的位置（例如edits[0].value、protection[0].counter），其余换成参数名。
+            path = label + path[len(prefix):] if label in ('edits', 'dbc_by_channel', 'protection') else label
             break
     message = issue.message if len(error.diagnostics) == 1 else str(error)
     return PlanValidationError(path, message, issue.code, hint=issue.hint)
@@ -410,10 +523,13 @@ def _names(request: _Request, files: tuple, segments: list, spec: 'FrameExportSp
         或结果目录里已有将要写出的同名文件（列出这些文件，一个也不写）。
     做法: 分开写出时哪些源文件在段内有报文要读完才知道，这里按每段×每个源文件的全部可能名字检查，宁严勿漏。
     """
-    from .results.frame_names import fill_name, name_template, unique_names
+    from .results.frame_names import fill_name, name_template, partial_name, unique_names
     named = any(item.name is not None for item in segments)
-    allowed = (('source',) if spec.split else ()) + (('range',) if named else ())
-    required = (('source',) if spec.split and len(files) > 1 else ()) + (('range',) if len(segments) > 1 else ())
+    # 切成几份（CAN-TOOLS-02）时名字里必须有{piece}；{piece}要到写出时才知道，这里先把它换成占位的“#”号核对其余部分。
+    cut = request.pieces is not None
+    allowed = (('source',) if spec.split else ()) + (('range',) if named else ()) + (('piece',) if cut else ())
+    required = ((('source',) if spec.split and len(files) > 1 else ()) + (('range',) if len(segments) > 1 else ())
+                + (('piece',) if cut else ()))
     if len(segments) > 1 and any(item.name is None for item in segments):
         raise PlanValidationError(request.where('ranges'), 'When cutting several ranges, name each one: write "NAME=START~END"')
     try:
@@ -424,15 +540,22 @@ def _names(request: _Request, files: tuple, segments: list, spec: 'FrameExportSp
             result.append(item)
             if spec.split:
                 for source in files:
-                    names.append(fill_name(item, spec.format, source=source.path.stem))
+                    names.append(fill_name(partial_name(item, source=source.path.stem), spec.format, piece='#' if cut else None))
                     owners.append(f'range {segment.name} of {source.path.name}' if segment.name else source.path.name)
             else:
-                names.append(fill_name(item, spec.format))
+                names.append(fill_name(item, spec.format, piece='#' if cut else None))
                 owners.append(f'range {segment.name}' if segment.name else 'output')
         unique_names(names, owners)
     except ValueError as error:
         raise PlanValidationError(request.where('name'), str(error)) from error
-    existing = [item for item in names if (request.output / item).exists()]
+    if cut:
+        # 份数要写完才知道：结果目录里已有“{piece}处是数字”的同名文件就一个也不写（与不覆盖已有文件的规则一致）。
+        import re
+        patterns = [re.compile(re.escape(item).replace('\\#', '[0-9]+'), re.IGNORECASE) for item in names]
+        present = sorted(entry.name for entry in request.output.iterdir()) if request.output.is_dir() else []
+        existing = [entry for entry in present if any(pattern.fullmatch(entry) for pattern in patterns)]
+    else:
+        existing = [item for item in names if (request.output / item).exists()]
     if existing:
         raise PlanValidationError(request.where('output'), f'The result folder {request.output} already has files with these names: ' + ', '.join(existing[:20])
                                   + (' and more' if len(existing) > 20 else '') + '; use another name or result folder. Existing files are not overwritten')
@@ -440,7 +563,7 @@ def _names(request: _Request, files: tuple, segments: list, spec: 'FrameExportSp
 
 
 def _write(request: _Request, plan: 'AnalysisPlan', direct: 'DirectFrameSource', segments: list, names: list,
-           check_cancel: 'Callable[[], None] | None', pairs: 'list | None' = None) -> ConvertResult:
+           check_cancel: 'Callable[[], None] | None', pairs: 'list | None' = None, edits: 'FrameEditSet | None' = None) -> ConvertResult:
     """一趟读取写出全部段，移进结果目录，写转换记录。
 
     参数:
@@ -451,6 +574,7 @@ def _write(request: _Request, plan: 'AnalysisPlan', direct: 'DirectFrameSource',
         names (list): _names的返回，与segments一一对应的文件名写法。
         check_cancel (Callable[[], None] | None): 可选取消回调，交给直接导出在读写中途调用。
         pairs (list | None): 运行开始时记下的交叠或挪动超过1秒的相邻文件（见sources.file_merge_auto.decide_file_merge）。
+        edits (FrameEditSet | None): 按信号改写（CAN-TOOLS-03/C1）；None表示不改写。
     返回: ConvertResult。
     异常: ValueError为某一段一帧都没有，或来源内容不在直接导出支持的范围内；OSError为读写失败；
         取消回调抛出的异常原样传出。任何异常传出前本次的暂存与已移入的文件都已删除。
@@ -490,7 +614,8 @@ def _write(request: _Request, plan: 'AnalysisPlan', direct: 'DirectFrameSource',
         try:
             results, observed = export_frames_directly(direct.files, direct.file_merge, spec, ranges, budget,
                 source=plan.sources[0].name, device_label=plan.metadata.get('device_label', 'pending'),
-                check_cancel=check_cancel, processes=plan.execution.process_count, filter_seen=seen, channels=states)
+                check_cancel=check_cancel, processes=plan.execution.process_count, filter_seen=seen, channels=states,
+                pieces=request.pieces, edits=edits)
         except DirectExportUnsupported as error:
             raise ValueError('Conversion failed: the source content is not supported by direct export (' + str(error) + ')') from error
         # 只写时刻的段要求文件记录不跨午夜，否则无法确定是哪一天（写出后、移入前核对，失败时一个文件也不留）。
@@ -519,8 +644,9 @@ def _write(request: _Request, plan: 'AnalysisPlan', direct: 'DirectFrameSource',
                 moved.append(target)
                 detail = details.get(item)
                 first, last = spans.get(item, (None, None))
+                # 切成几份且合成一路时，每份可能来自多个源文件（input为None），与合成一个文件时一样列出全部源文件。
                 outputs.append({'file': item, 'range': segment.name,
-                                'sources': [detail['input']] if detail else [file.path.name for file in direct.files],
+                                'sources': [detail['input']] if detail and detail.get('input') else [file.path.name for file in direct.files],
                                 'frames': detail['frames'] if detail else manifest['frames'],
                                 'first_ns': first, 'last_ns': last,
                                 'date_line_ns': manifest.get('date_line_ns'), 'time_basis': manifest.get('time_basis')})
@@ -541,6 +667,17 @@ def _write(request: _Request, plan: 'AnalysisPlan', direct: 'DirectFrameSource',
         # 写了筛选条件时记进转换记录；没写时不加这一项。
         if spec.frame_filter is not None:
             document['filter'] = {key: list(values) for key, values in spec.frame_filter.to_record().items()}
+        # 切成几份时记下切法（CAN-TOOLS-02）；不切时不加这一项。
+        if request.pieces is not None:
+            document['pieces'] = request.pieces.to_record()
+        # 按信号改写时记下各条的计数与提醒（CAN-TOOLS-03/C1）；没写改写时不加这两项。
+        # 打开校正时（C3）提醒换成校正的说明，另记各报文的计数器、校验码计数与原文件核对结果。
+        if edits is not None:
+            from .results.frame_protection import FIX_NOTE
+            document['edits'] = edits.records()
+            document['edit_note'] = EDIT_NOTE if edits.protection is None else FIX_NOTE
+            if edits.protection is not None:
+                document['protection'] = edits.protection.records()
         with record.open('x', encoding='utf-8') as stream:
             stream.write(record_text(document))
         moved.append(record)
@@ -570,6 +707,19 @@ def filter_words(record: dict) -> str:
     """
     labels = (('ids', 'IDs'), ('exclude_ids', 'excluded IDs'), ('channels', 'channels'))
     return '; '.join(f'{label} ' + ', '.join(str(value) for value in record[key]) for key, label in labels if key in record)
+
+
+def piece_words(document: dict) -> 'str | None':
+    """把切法写成一句英文（转换记录与命令行摘要用，CAN-TOOLS-02）。
+
+    参数: document (dict): 转换记录的内容。返回: 例如'every 600 s'、'every 1,000,000 frames'；没切时为None。异常: 无。
+    """
+    from .results.frame_pieces import PieceRule
+    record = document.get('pieces')
+    if record is None:
+        return None
+    rule = PieceRule(frames=record['frames']) if 'frames' in record else PieceRule(duration_ns=record['duration_ns'], text=record['duration'])
+    return rule.words()
 
 
 def option_lines(document: dict, key: str) -> 'list | None':
@@ -619,7 +769,8 @@ def record_text(document: dict) -> str:
                           ('note', list(document['file_merge_notes'])),
                           ('filter', filter_words(document['filter']) if 'filter' in document else None),
                           ('channel map', option_lines(document, 'channel_map')),
-                          ('time shift', option_lines(document, 'time_shift'))], width=width)
+                          ('time shift', option_lines(document, 'time_shift')),
+                          ('pieces', piece_words(document))], width=width)
     if document['ranges']:
         lines.append('')
         lines += label_lines([('ranges', len(document['ranges']))], width=width)
@@ -627,6 +778,25 @@ def record_text(document: dict) -> str:
         lines += label_lines([(item['name'] or 'range', f"{item['start'] or ''} ~ {item['end'] or ''}".strip())
                               for item in document['ranges']], indent=2, width=width - 2)
     lines.append('')
+    # 改写与校正的两节（CAN-TOOLS-03）各自之后空一行；都没有时与原来相同，只空一行就是输出文件一节。
+    if 'edits' in document:
+        lines += label_lines([('edits', len(document['edits'])), ('note', document['edit_note'])], width=width)
+        dated = bool(document['outputs']) and document['outputs'][0]['time_basis'] in ('recorded', 'capture_date')
+        from .results.frame_protection import not_corrected_text, protection_rows
+        for item in document['edits']:
+            lines.append('  ' + item['text'])
+            lines += label_lines(edit_rows(item['frames'], dated), indent=4, width=width - 4)
+            # 打开校正而这条改写的报文没写在protection里（Q10）：注明未校正。
+            if not_corrected_text(item):
+                lines.append('    ' + not_corrected_text(item))
+        lines.append('')
+    if 'protection' in document:
+        # 打开校正时（C3）：每个报文一行说明，下面是校验码、计数器的计数与原文件的核对；不符的帧超过一半时醒目提示。
+        lines += label_lines([('protection', len(document['protection']))], width=width)
+        for item in document['protection']:
+            lines.append('  ' + item['text'])
+            lines += label_lines(protection_rows(item['frames']) + [('WARNING', item['warning'])], indent=4, width=width - 4)
+        lines.append('')
     lines += label_lines([('output files', len(document['outputs']))], width=width)
     for item in document['outputs']:
         basis = item['time_basis']
@@ -640,6 +810,38 @@ def record_text(document: dict) -> str:
                               ('date line', time_text(item['date_line_ns'], True) if document['format'] == 'asc' else None),
                               ('times', BASIS_WORDS.get(basis, basis))], indent=4, width=width - 4)
     return '\n'.join(lines) + '\n'
+
+
+def edit_rows(frames: dict, dated: bool) -> list:
+    """一条改写的计数写成几行（转换记录用；摘要用edit_words）。
+
+    参数: frames (dict): EditStats.record()的结果；dated (bool): 写出时刻有没有日期。
+    返回: [(标签, 文字), ...]；为0的跳过项不写。异常: 无。
+    """
+    from .results.readable_text import count_text, time_text
+    rows = [('frames hit', count_text(frames['hit'])), ('changed', count_text(frames['changed'])),
+            ('already set', count_text(frames['unchanged']))]
+    for key, label in (('other_branch', 'other mux page'), ('not_only_if', 'not only_if'), ('too_short', 'too short'),
+                       ('overridden', 'overridden')):
+        if frames[key]:
+            rows.append((label, count_text(frames[key])))
+    rows += [('first change', time_text(frames['first_ns'], dated)), ('last change', time_text(frames['last_ns'], dated))]
+    return rows
+
+
+def edit_words(frames: dict) -> str:
+    """一条改写的计数写成一句（命令行摘要用）。
+
+    参数: frames (dict): EditStats.record()的结果。
+    返回: 例如'5 frames hit, 3 changed, 1 already had the value, 1 too short'。异常: 无。
+    """
+    from .results.readable_text import count_text
+    parts = [f"{count_text(frames['hit'])} frame{'' if frames['hit'] == 1 else 's'} hit", f"{count_text(frames['changed'])} changed"]
+    for key, words in (('unchanged', 'already had the value'), ('other_branch', 'on another multiplexer page'),
+                       ('not_only_if', 'not matching only_if'), ('too_short', 'too short'), ('overridden', 'overridden by a later edit')):
+        if frames[key]:
+            parts.append(f'{count_text(frames[key])} {words}')
+    return ', '.join(parts)
 
 
 def _filtered_message(segments: list, frame_filter: 'FrameFilter', seen: 'FilterSeen') -> str:

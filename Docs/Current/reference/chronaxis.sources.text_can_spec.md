@@ -59,7 +59,7 @@ class CANTextSpec
 |`file_merge_notes`|tuple|否|()|auto选择与ASC分卷对齐的说明，由运行开始的选择步骤写入，供运行清单显示；不参与对象比较。|
 |`file_merge_choice`|str|否|''|显示给用户的取值，运行开始时写入；空为按file_merge换算。|
 
-源码：[`src/chronaxis/sources/text_can_spec.py:18`](../../../src/chronaxis/sources/text_can_spec.py#L18)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_spec.py:18`](../../../src/chronaxis/sources/text_can_spec.py#L18)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextSpec-__post_init__"></a>
 ### `CANTextSpec.__post_init__`
@@ -89,7 +89,7 @@ CANTextSpec.__post_init__()
 
 - `ValueError`：`Text CAN needs 1 to 4096 parser declarations of one format` - `TypeError`：`Text CAN needs a DBC Path and a TimebaseSpec` - `ValueError`：`The text CAN channel must be a non-negative int`
 
-源码：[`src/chronaxis/sources/text_can_spec.py:37`](../../../src/chronaxis/sources/text_can_spec.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_spec.py:37`](../../../src/chronaxis/sources/text_can_spec.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextSpec-source_type"></a>
 ### `CANTextSpec.source_type`
@@ -105,7 +105,7 @@ CANTextSpec.source_type
 读取属性，不使用调用括号。
 
 
-源码：[`src/chronaxis/sources/text_can_spec.py:66`](../../../src/chronaxis/sources/text_can_spec.py#L66)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_spec.py:67`](../../../src/chronaxis/sources/text_can_spec.py#L67)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextSpec-offset_ns"></a>
 ### `CANTextSpec.offset_ns`
@@ -133,4 +133,4 @@ CANTextSpec.offset_ns
 
 无。
 
-源码：[`src/chronaxis/sources/text_can_spec.py:74`](../../../src/chronaxis/sources/text_can_spec.py#L74)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_spec.py:75`](../../../src/chronaxis/sources/text_can_spec.py#L75)（行号对应 Chronaxis 0.6.0 源码）。

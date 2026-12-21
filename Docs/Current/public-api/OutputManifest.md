@@ -28,4 +28,4 @@ OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Pat
 |`row_counts`|tuple[tuple[str, int], ...]|是|无|各固定结果表的实际行数记录。|
 |`status`|str|否|'completed'|本次发布结果状态，成功为completed。|
 
-源码：[`src/chronaxis/results/manifest.py:365`](../../../src/chronaxis/results/manifest.py#L365)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:424`](../../../src/chronaxis/results/manifest.py#L424)（行号对应 Chronaxis 0.6.0 源码）。

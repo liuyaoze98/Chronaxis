@@ -72,7 +72,7 @@ None，不重编号或转换类型。
 
 TypeError为非原生int，ValueError为负数；无I/O。
 
-源码：[`src/chronaxis/sources/can_spec.py:23`](../../../src/chronaxis/sources/can_spec.py#L23)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:23`](../../../src/chronaxis/sources/can_spec.py#L23)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-can_field_from_key"></a>
 ## `can_field_from_key`
@@ -97,7 +97,7 @@ LegacyCANField，保信号名大小写、点号及可选帧类型，不读取DBC
 
 TypeError/ValueError/UnicodeError为类型、JSON、重复键、字段、数值或非规范键；不接受仅语义相同但空白、键序或转义不同的文本，不eval或反序列化任意对象。
 
-源码：[`src/chronaxis/sources/can_spec.py:35`](../../../src/chronaxis/sources/can_spec.py#L35)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:35`](../../../src/chronaxis/sources/can_spec.py#L35)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANSpec"></a>
 ## `LegacyCANSpec`
@@ -129,7 +129,7 @@ class LegacyCANSpec
 |`file_merge_notes`|tuple|否|()|auto选择的说明，由运行开始的选择步骤写入，供运行清单显示；不参与对象比较。|
 |`file_merge_choice`|str|否|''|显示给用户的取值，运行开始时写入；空为按file_merge换算。|
 
-源码：[`src/chronaxis/sources/can_spec.py:55`](../../../src/chronaxis/sources/can_spec.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:55`](../../../src/chronaxis/sources/can_spec.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANSpec-input_paths"></a>
 ### `LegacyCANSpec.input_paths`
@@ -157,7 +157,7 @@ tuple。
 
 无；不扫描目录。
 
-源码：[`src/chronaxis/sources/can_spec.py:82`](../../../src/chronaxis/sources/can_spec.py#L82)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:82`](../../../src/chronaxis/sources/can_spec.py#L82)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANSpec-__post_init__"></a>
 ### `LegacyCANSpec.__post_init__`
@@ -187,7 +187,7 @@ TypeError为路径/通道/时基/单位/profile/偏移/解码范围类型错误�
 
 无open/stat/resolve/DBC/依赖加载，不核实存在性或实际BLF内容。
 
-源码：[`src/chronaxis/sources/can_spec.py:86`](../../../src/chronaxis/sources/can_spec.py#L86)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:86`](../../../src/chronaxis/sources/can_spec.py#L86)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANSourceRef"></a>
 ## `CANSourceRef`
@@ -219,7 +219,7 @@ class CANSourceRef(SourceRef)
 |`timestamp`|float|是|无|有限原浮点秒，可保负数和-0.0；精度已损失时不能恢复。|
 |`time_quantized`|bool|是|无|显式时间转换是否按纳秒量化，不等于浮点精度完好。|
 
-源码：[`src/chronaxis/sources/can_spec.py:143`](../../../src/chronaxis/sources/can_spec.py#L143)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:143`](../../../src/chronaxis/sources/can_spec.py#L143)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANSourceRef-__post_init__"></a>
 ### `CANSourceRef.__post_init__`
@@ -245,7 +245,7 @@ None，全部原声明保持冻结。
 
 TypeError/ValueError/UnicodeError为身份、profile、JSON定位、序号、原时间或量化标志非法，或field与附加定位冲突；没有失效补零或隐式别名。
 
-源码：[`src/chronaxis/sources/can_spec.py:162`](../../../src/chronaxis/sources/can_spec.py#L162)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:162`](../../../src/chronaxis/sources/can_spec.py#L162)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANSourceRef-evaluation_index"></a>
 ### `CANSourceRef.evaluation_index`
@@ -273,4 +273,4 @@ CANSourceRef.evaluation_index
 
 无；不产生额外求值或计数。
 
-源码：[`src/chronaxis/sources/can_spec.py:197`](../../../src/chronaxis/sources/can_spec.py#L197)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/can_spec.py:197`](../../../src/chronaxis/sources/can_spec.py#L197)（行号对应 Chronaxis 0.6.0 源码）。

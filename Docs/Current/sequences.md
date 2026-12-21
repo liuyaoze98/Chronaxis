@@ -52,7 +52,7 @@ sequences:                   # 把请求事件与响应事件按允许等待时�
 |max_delay|时长字符串|是|无|规定请求到响应的最长允许时长；从响应截止要求取得。不能小于min_delay。例如`"2s"`：请求后恰好2秒的响应仍可配对，超过2秒则不能。|
 |max_pending|整数|否|`65536`|限制同时等待响应的请求数，控制内存占用；大于0，按预计并发数量设置。超过时报错，不丢掉旧请求，也不会自动把它们判成超时。|
 
-`start`和`response`所引用的规则种类可以是`rising_edge`（由假变真）、`falling_edge`（由真变假）或`start_only`（按其重复触发设置产生点）。`condition_duration`、`hysteresis`、`debounce`、`start_end`描述的是一段活动，`window_delta`本版也未接入配对，不能填入这两个字段。
+`start`和`response`所引用的规则种类可以是`rising_edge`（由假变真）、`falling_edge`（由真变假）、`start_only`（按其重复触发设置产生点），或没有保持时长的`transition`（一个状态直接变成另一个状态的时刻）。`condition_duration`、`hysteresis`、`debounce`、`start_end`描述的是一段活动，`window_delta`本版也未接入配对，不能填入这两个字段。
 
 可在本配对的interval对象中选择实际时间差、固定周期或DBC周期，省略时继承intervals.default。详见[计算间隔](intervals.md)。
 

@@ -25,7 +25,7 @@ python -m chronaxis run continuous-parallel.yaml --output result-continuous
 |`python -m chronaxis config init/convert/resolve/origins`|详见[配置工具](configuration-tools.md)和[公共定义](imports.md)|生成模板、转换格式、展开配置、按请求查看来源|
 |`python -m chronaxis validate PLAN`|可选`--backend auto/reference/numpy`、`--process-count 正整数`及`--format text/json`|仅检查计划，默认易读文字；--format json供程序读取|
 |`python -m chronaxis explain PLAN`|同上|列出将使用的信号、资源上限、输入检查范围和计算实现|
-|`python -m chronaxis run PLAN`|必填`--output`；可选`--work-dir`、`--backend`、`--process-count`和`--format text/json`|分析、发布、关闭后打印完成摘要（默认文字，json供程序读取）|
+|`python -m chronaxis run PLAN`|必填`--output`；可选`--work-dir`、`--backend`、`--process-count`、`--event-report`和`--format text/json`|分析、发布、关闭后打印完成摘要（默认文字，json供程序读取）|
 |`python -m chronaxis batch run BATCH`|必填`--output`；可选`--process-count`、`--format text/json`|运行多个独立计划并写逐任务报告；见[批量](batch.md)|
 |`python -m chronaxis fast validate PLAN`|计划路径，可选 `--process-count`|检查同帧计算和 DBC 绑定，输出 JSON|
 |`python -m chronaxis fast explain PLAN`|计划路径，可选 `--process-count`|以 JSON 列出输入文件、计算定义和失败处理方式|
@@ -33,7 +33,9 @@ python -m chronaxis run continuous-parallel.yaml --output result-continuous
 |`python -m chronaxis fast batch BATCH`|必填 `--output`，可选 `--total`、`--process-count`、`--format text/json`|处理独立文件；`--total` 请求同一模板中可比计算项的总量，见[fast 批量](fast-energy.md)|
 |`python -m chronaxis guide`|可选 `--language zh/en`、`--output 新文件.zip`|显示现有 README 路径；指定 output 时另存双语 ZIP|
 |`python -m chronaxis manual`|可选 `--language zh/en`|显示随包 Markdown 用户手册首页路径；不写文件|
-|`python -m chronaxis can convert 输入… --name 名字 --output 目录`|可选`--format asc/blf/csv`、`--merge`、`--file-merge`、`--range 段名=起点~终点`、`--id`、`--exclude-id`、`--channel`、`--channel-map`、`--time-shift`（后六个可重复）、`--process-count`、`--json`；或只给一个转换配置文件|把ASC、BLF或原始报文CSV转换成ASC、BLF或报文CSV，可截取时间段、只要部分报文、把分通道录制的文件合成一个；不分析、不需要DBC；见[报文文件转换](frame-convert.md)|
+|`python -m chronaxis can convert 输入… --name 名字 --output 目录`|可选`--format asc/blf/csv`、`--merge`、`--file-merge`、`--range 段名=起点~终点`、`--id`、`--exclude-id`、`--channel`、`--channel-map`、`--time-shift`（后六个可重复）、`--process-count`、`--json`；或只给一个转换配置文件|把ASC、BLF或原始报文CSV转换成ASC、BLF或报文CSV，可截取时间段、只要部分报文、把分通道录制的文件合成一个；转换配置里还可按信号改写报文并校正计数器与校验码（只有改写时才要DBC）；不分析；见[报文文件转换](frame-convert.md)|
+|`python -m chronaxis can decode 配置 --output 目录`|可选`--process-count`、`--json`；只收一个解码导出配置文件|按DBC或位段把报文解出来，全部信号写进一个CSV（每个信号一对“秒数、数值”列），另写说明表与记录；不分析、不改报文；见[报文解码导出CSV](frame-decode.md)|
+|`python -m chronaxis can compare A边 B边`|可选`--output`、`--differences-csv`、`--time-tolerance`、`--time-window`、`--ignore time/channel/direction`（可重复）、`--id`、`--exclude-id`、`--channel`、`--range`、`--file-merge`、`--channel-map`、`--time-shift`、`--process-count`、`--json`；或只给一个比对配置文件|逐帧比较两份（或两组）ASC、BLF报文文件，列出只有一边有、内容不同、时间不同的帧及位置；不写`--output`时不写文件；两边相同返回0、有差异返回3，见[两份报文文件逐帧比对](frame-compare.md)|
 |`python -m chronaxis inspect 输入…`|可选 `--dbc`（可重复）、`--format text/json`；读CSV时可选 `--encoding`、`--delimiter`|只读概览ASC/BLF或已解码CSV：记录的起止日期时间、各类帧与各通道的帧数、有哪些报文、DBC信号单位与取值范围；多个ASC/BLF分卷时另列相邻两卷的交叠或空档；不写文件，见[查看输入概览](#查看输入概览)|
 
 `PLAN`与`BATCH`换成文件路径。任何方式安装后都可直接用`chronaxis`命令。成功返回0，取消返回130；失败时的1和2按下面的[退出码与错误位置](#退出码与错误位置)区分，不能仅凭“文件错误”判断。帮助见`python -m chronaxis --help`及各子命令`--help`。完整参数与实现见[cli](reference/chronaxis.cli.md)。
@@ -57,23 +59,33 @@ fast run的进程数来自分析配置execution.process_count；fast batch来自
 |--encoding|字符串|否，仅inspect读CSV|utf-8-sig|CSV文件编码，与分析配置中reader的encoding同义。|
 |--delimiter|字符串|否，仅inspect读CSV|逗号|CSV字段分隔符。|
 |--backend|字符串|否|使用计划中的backend|`auto`按整个计划选择；`reference`、`numpy`固定数值实现。适用于validate、explain、run，并覆盖配置中的选择。|
-|--output|目录路径|run、batch run、fast run/batch、can convert|必填|可重复使用的结果目录；每次运行创建带时间后缀的不同文件。can convert把转换后的文件直接写在这里，文件名由`--name`给出，不覆盖已有文件。|
+|--output|目录路径|run、batch run、fast run/batch、can convert、can decode必填；can compare可省|—|可重复使用的结果目录；每次运行创建带时间后缀的不同文件。can convert把转换后的文件直接写在这里，文件名由`--name`给出，不覆盖已有文件。can decode写数值表、说明表与记录，已有同名文件时报错。can compare写了才写比对报告，省略时只在屏幕上给结论。|
 |输入…|文件、目录或通配符|can convert|无|ASC、BLF文件（可混写），或一个转换配置文件（`.yaml`、`.yml`、`.json`）。|
-|--name|字符串|can convert（不用配置文件时）|无|输出文件名，不含扩展名；`{source}`换成源文件名，`{range}`换成段名，规则见[输出文件名](frame-convert.md#convert-name)。|
-|--merge|开关，不跟值|否，仅can convert|每个源文件写一个文件|合成一个文件。|
-|--file-merge|字符串|否，仅can convert|`merge_by_time`|几个源文件在时间上怎么接：`merge_by_time`按记录时间排，`strict_validation`按先后读、时间回退报错，`move_to_follow`把后一个文件挪到前一个后面；见[几个文件在时间上怎么接](frame-convert.md#convert-file-merge)。与`--merge`无关。|
+|--name|字符串|can convert（不用配置文件时）|无|输出文件名，不含扩展名；`{source}`换成源文件名，`{range}`换成段名，`{piece}`换成切出的份的序号，规则见[输出文件名](frame-convert.md#convert-name)。|
+|--merge|开关，不跟值|否，仅can convert|每个源文件写一个文件|合成一个文件；见[分开写出与合成一个文件](frame-convert.md#convert-merge)。|
+|--file-merge|字符串|否，仅can convert|`merge_by_time`|几个源文件在时间上怎么接：`merge_by_time`按记录时间排，`strict_validation`按先后读、时间回退报错，`move_to_follow`把后一个文件挪到前一个后面；见[多个文件的时间接续](frame-convert.md#convert-file-merge)。与`--merge`无关。|
 |--range|文本，可重复|否，仅can convert|转换全部报文|截取一段，写成`段名=起点~终点`（只截一段时可省`段名=`）；时间写法与12、24小时制见[截取时间段](frame-convert.md#convert-range)。|
-|--id|文本，可重复|否，仅can convert|不按ID选|只写出这些报文ID：`0x1E5`（十六进制）、`485`（十进制）或范围`0x100-0x1FF`（两端都含）；规则见[只要部分报文](frame-convert.md#convert-filter)。|
+|--id|文本，可重复|否，仅can convert|不按ID选|只写出这些报文ID：`0x1E5`（十六进制）、`485`（十进制）或范围`0x100-0x1FF`（两端都含）；规则见[按报文ID和通道筛选](frame-convert.md#convert-filter)。|
 |--exclude-id|文本，可重复|否，仅can convert|不去掉任何ID|不写出这些报文ID，写法同`--id`；与`--id`同时写时先选后去。|
 |--channel|整数，可重复|否，仅can convert|不按通道选|只写出这些通道的报文，通道从1起；写了`--channel-map`时按改号以后的通道。|
-|--channel-map|文本，可重复|否，仅can convert|不改号|给某个文件的报文改通道号：`文件=新通道`整份改记（文件里只能有一个通道），`文件:原通道=新通道`逐个通道改；文件写文件名、路径或通配符，新通道为1至255；见[分通道录制的文件合成一个](frame-convert.md#convert-channels)。|
+|--channel-map|文本，可重复|否，仅can convert|不改号|给某个文件的报文改通道号：`文件=新通道`整份改记（文件里只能有一个通道），`文件:原通道=新通道`逐个通道改；文件写文件名、路径或通配符，新通道为1至255；见[合并分通道录制的文件](frame-convert.md#convert-channels)。|
 |--time-shift|文本，可重复|否，仅can convert|不挪动|把某个文件的报文时间整体挪动：`文件=时间`，时间带单位，例如`B.blf=-0.35s`；写出的时间一起挪。|
-|--json|开关，不跟值|否，仅can convert|打印文字摘要|结束时改为打印一行JSON供程序读取，其中`details`是转换记录的全部内容。|
+|--piece-duration|带单位的时长|否，仅can convert|不切|把输出按时长切成几份，例如`600s`；与`--piece-frames`二选一，名字里要写`{piece}`；见[把大文件切小](frame-convert.md#convert-pieces)。|
+|--piece-frames|正整数|否，仅can convert|不切|把输出按帧数切成几份，例如`1000000`。|
+|--json|开关，不跟值|否，can convert、can compare、can decode|打印文字摘要|结束时改为打印一行JSON供程序读取；can convert、can decode的`details`是转换记录、解码记录的全部内容，can compare另给`identical`与`counts`。|
+|配置|文件路径|can decode|无|一个解码导出配置文件（`.yaml`、`.yml`、`.json`），`outputs`里写`decoded_csv`；转换命令的`--range`、`--id`等不能写在命令行，写进配置。|
+|A边、B边|文件、目录或通配符|can compare|无|两边各写一个；一边有多个文件时按`--file-merge`接成一路；只给一个比对配置文件时B边省略。见[两份报文文件逐帧比对](frame-compare.md)。|
+|--time-tolerance、--time-window|带单位的时长|否，仅can compare|`1us`、`1s`|两帧时间相差不超过容差算同一时刻；内容相同、时间差在时间窗以内记为时间不同；见[怎样算同一帧](frame-compare.md#compare-rules)。|
+|--ignore|`time`、`channel`或`direction`，可重复|否，仅can compare|都比|不比时间（按每个报文的先后只比内容）、通道号或收发方向。|
+|--differences-csv|开关，不跟值|否，仅can compare|不写|另写全部差异表`differences_<时间后缀>.csv`，要有`--output`。|
 |--work-dir|目录路径|否，仅普通run支持|自动创建本次专用工作目录|存中间数据和暂存结果；自行指定时也必须是尚不存在的路径。|
+|--event-report|开关，不跟值|否，仅普通run支持|不写事件报告|这一次运行另写一份事件报告文本（次数、起止时间、持续时间、所在文件），与配置里写`outputs.event_report: true`效果相同；不改配置文件。见[事件报告](results.md#event-report)。|
 |--process-count|整数|否，run/validate/explain/batch run及fast对应命令|普通分析沿用execution.process_count；批量沿用根级process_count，默认均1|正整数。普通分析限制读取/解码，fast单会话还在工作进程求单帧贡献；均不含主进程；独立批量限制分析任务进程数，不含各任务的旧CAN子进程。|
 |-h / --help|开关，不跟值|否|执行命令|显示当前层级的帮助并退出，不运行分析。例如`python -m chronaxis run --help`。|
 
 初始化、格式互转和有效配置展开使用config init/convert/resolve，参数和保护规则见[配置工具](configuration-tools.md)。
+
+`can convert`与`can decode`收的配置写法相同，只是`outputs`里写的不同：写`can_frames`（报文文件，可含按信号改写`edits`）的是转换配置，用`can convert`运行；写`decoded_csv`（解码后的值）的是解码导出配置，用`can decode`运行。一份配置只写其中一种，用错了命令时报错并提示该用哪个命令。要看改写后的值，先`can convert`写出文件，再对它`can decode`。
 
 ## 退出码与错误位置
 
@@ -85,6 +97,8 @@ fast run的进程数来自分析配置execution.process_count；fast batch来自
 |普通 `batch run`|批量配置或参数不合法；`template`／`inputs`在加载时展开或构建子计划时出现配置内容错误|批量配置或模板文件无法读取；`jobs`子配置在任务启动后校验失败，或其他已开始的子任务失败；输出、批量报告或清理失败|
 |`fast validate`、`fast explain`、`fast run`|准备配置、DBC或输入清单失败，包括这些阶段的文件错误|仅 `fast run`：开始执行后的日志读取、计算或结果发布失败|
 |`fast batch`|批量预检查失败、输出目录无法建立；最终批量报告写出失败且没有随异常返回可恢复报告|任务报告标记失败；或执行故障已经携带当次批量报告|
+|`can convert`、`can compare`|参数或配置写错、一边有日期另一边没有而又要比时间|读写文件失败、内容不在支持的范围内；can compare发现差异时返回3（不是失败）|
+|全部命令（Windows）|参数里有引号字符（带引号的路径以`\`结尾时出现），见[路径的写法](configuration-language.md#windows-paths)|—|
 
 例如：
 
@@ -160,10 +174,9 @@ Volumes: 2 ASC/BLF files, in the given order
   Without file_merge, chronaxis run and can convert use merge_by_time (frames sorted by recorded time).
   With file_merge: move_to_follow the files would be moved by:
   2  run10.asc  +0.000001 s
-  - Warning: the start time of run10.asc has fractions of a second, so the file time is probably exact. Moving it may be wrong; check the result.
 ```
 
-这两个示例文件的日期行带小数秒，时间本来就准，所以`move_to_follow`的那条警告提醒不必挪动。
+这两个示例文件的日期行都是整秒`00:00:00.000`，报文都在第0秒，所以选`move_to_follow`时只把run10.asc往后挪1微秒，接在run2.asc最后一帧之后。
 
 下面是一次真实记录（十个BLF分卷，文件不随手册提供）的节选。CANoe写的文件头开始时刻只到整秒，所以每卷开头比上一卷结尾早0.15—0.21秒（交叠），第6、7卷之间相隔0.789秒：
 
@@ -189,12 +202,13 @@ Volumes: 10 ASC/BLF files, in the given order
 
 两卷任一没有日期或没有报文时，写`cannot be compared with the previous volume`（与上一卷无法比较）。相邻两卷交叠超过1秒时写一条警告（多半是文件顺序写错或不属于同一次记录），运行照样按时间排。
 
-两份文件交叠超过较短那份时长的一半时，inspect把它们当作**同时录制**（例如两台记录仪各录一路总线），不再当分卷：不写交叠警告，也不给`move_to_follow`的挪动量（照着挪会把同时发生的报文错开），改为列出两边的通道、两边都有的ID，通道相同时给出改号写法。例子见[分通道录制的文件合成一个](frame-convert.md#convert-channels)。
+两份文件交叠超过较短那份时长的一半时，inspect把它们当作**同时录制**（例如两台记录仪各录一路总线），不再当分卷：不写交叠警告，也不给`move_to_follow`的挪动量（照着挪会把同时发生的报文错开），改为列出两边的通道、两边都有的ID，通道相同时给出改号写法。例子见[合并分通道录制的文件](frame-convert.md#convert-channels)。
 
 `--format json`输出同样的内容。顶层`files`数组每项对应一个文件：ASC/BLF有`path`、`format`、`date`、`first_s`、`last_s`、`recorded`（`start`、`end`为记录起止的文字，`dated`为是否有日期）、`records`、`data_frames`、`fd_frames`、`remote_frames`、`error_frames`、`extended_frames`、`channels`（每项`channel`、`frames`）和`messages`；每个报文有`channel`、`frame_id`、`extended`、`fd`、`count`、`first_s`、`last_s`、`min_interval_ms`、`max_interval_ms`、`dlc`，给了DBC时另有`dbc_message`、`signals`（`name`、`unit`、`unit_missing`、`scale`、`offset`、`choices`、`decoded`、`min`、`max`）和`decode_errors`，文件级`dbc`列出`messages_not_in_file`。CSV有`columns`（`name`、`non_empty`、`numeric`、`min`、`max`、`first`）和`rows`。读取失败的文件只有`path`和`error`。有两个及以上ASC/BLF文件时另有顶层`volumes`：`files`每项为`path`与`after_previous_s`（本卷首条减上一卷末条的秒数，负数为交叠，不能比较时为null），`move_to_follow_s`（选`move_to_follow`时本卷的平移量，第1卷为`"0"`，算不出或有同时录制的文件时为null），`file_merge`为不写`file_merge`时采用的取值（通常为`merge_by_time`，时间不能相互比较时为`strict_validation`，会报错时为null），`notes`为说明与警告，`error`为会报的错误，`move_to_follow`为`{notes, error, skipped}`（`skipped`为有同时录制的文件、不给平移量），`same_time`为同时录制的文件对，每项有`files`（两个文件名）、`overlap_s`、`channels`（两边各自的通道）、`shared_channels`、`shared_ids`和`free_channel`（建议改成的通道，通道不相同时为null）。
 
 inspect只读、不写文件，每次调用把所给文件完整读一遍，大文件需要与一次读取相当的时间（十个各约百万帧的BLF约4.5分钟）。某个文件读取失败、或目录与通配符展不出文件时照常输出其他文件，退出码为1。
 
+<a id="run-summary"></a>
 ## 运行结束摘要
 
 run成功后终端默认打印文字，每行一项。在examples目录运行`python -m chronaxis run conditional-energy.yaml --output result-conditional-energy`，打印（`<结果目录>`代表结果目录的绝对路径）：
@@ -218,8 +232,11 @@ preview        first rows of each table: add --format json, or open the result f
 |`tables`|各结果表的行数|
 |`result files`|本次发布的结果文件，一行一个|
 |`exports`|只在有原帧或信号导出时出现：每份导出一行（类型、范围、片段号、分析时间起止），下面一行一个文件；超过20份时提示其余见导出索引文件|
+|`edits`|只在原帧导出写了[按信号改写](frame-edit.md)时出现：每条改写一行说明、一行计数，最后一行说明计数器与校验码是否校正|
+|`protection`|只在打开了计数器与校验码的校正时出现：每个报文一行说明，下面两行是校正的计数与原文件的核对，见[改写后校正计数器与校验码](frame-edit.md#edit-fix)|
+|`WARNING`|只在原文件里有报文的校验码多于一半与所写算法不符时出现：提示算法、字节或信号可能写错了|
 |`outcome`|各规则与计算的结果状态说明|
-|`note`|文件衔接方式、DBC无效码、取值表文字等说明，原样照抄|
+|`note`|文件衔接方式、DBC无效码、取值表文字等说明，原样照抄。规则条件里写了[时间](expressions.md#time-conditions)时，每个时间比较一行，写出它换算到的分析时间，例如`from_13: time >= 2026-07-03 15:59:13 -> 7 s on the analysis time axis`，完整例子见[规则里的时间](rules.md#rule-time-conditions)|
 |`preview`|提示结果表的前几行要加`--format json`查看或直接打开结果文件|
 
 加`--format json`时改为打印一行JSON，给程序读。除原有的`status`、`manifest`、`row_counts`等字段外，还直接给出本次文件和结果，不必再到目录里查找、打开结果表：
@@ -230,6 +247,8 @@ preview        first rows of each table: add --format json, or open the result f
 |`exports`|仅在有原帧或信号导出时出现。`items`每项为导出类型`type`、范围`scope`、所属片段`segment_id`、区间`interval_s`和该次导出全部文件的绝对路径`files`；`more`为true表示超过20项，其余见导出索引文件|
 |`preview`|按结果表列出前20行，只含本次计划实际保存的表：`events`、`segments`、`sequences`、`calculations`、`aggregations`、`selections`。每张表是`rows`和`more`；`more`为true表示该表超过20行，完整内容见`files`中的结果表|
 |`preview_error`|只在读取预览失败时出现；结果已经完整发布，按`files`打开结果表即可，退出码仍为0|
+|`frame_edits`、`frame_protection`|只在原帧导出写了按信号改写、打开了校正时出现：每条改写、每个报文一项，内容与运行清单的`run.frame_edits`、`run.frame_protection`相同|
+|`time_condition_messages`|只在规则条件里写了时间时出现：每个时间比较一项，写出换算到的分析时间，最后一项说明在这些时刻上会重新判断条件；内容与文字摘要`note`里的这几行相同|
 
 以[条件能量](conditional-energy.md)示例为例，加`--format json`时`preview`为：
 

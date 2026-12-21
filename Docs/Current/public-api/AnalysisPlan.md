@@ -75,7 +75,7 @@ for preset, bindings in zip(plan.presets, plan.preset_bindings):
 # demo_preset current current explicit
 ```
 
-源码：[`src/chronaxis/planning/plan.py:65`](../../../src/chronaxis/planning/plan.py#L65)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:87`](../../../src/chronaxis/planning/plan.py#L87)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisPlan-extensions"></a>
 ### `AnalysisPlan.extensions`
@@ -103,7 +103,7 @@ AnalysisPlan.extensions
 
 无。
 
-源码：[`src/chronaxis/planning/plan.py:111`](../../../src/chronaxis/planning/plan.py#L111)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:133`](../../../src/chronaxis/planning/plan.py#L133)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisPlan-lookups"></a>
 ### `AnalysisPlan.lookups`
@@ -131,7 +131,7 @@ AnalysisPlan.lookups
 
 无。
 
-源码：[`src/chronaxis/planning/plan.py:116`](../../../src/chronaxis/planning/plan.py#L116)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:138`](../../../src/chronaxis/planning/plan.py#L138)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisPlan-from_dict"></a>
 ### `AnalysisPlan.from_dict`
@@ -142,7 +142,7 @@ AnalysisPlan.lookups
 AnalysisPlan.from_dict(config: dict, *, base_dir: Path | str | None=None, extensions=None) -> 'AnalysisPlan'
 ```
 
-装饰器：`classmethod`, `public_errors`, `diagnose_plan`。
+装饰器：`classmethod`, `public_errors`, `diagnose_plan`, `_shared_dbc`。
 
 #### 参数
 
@@ -168,4 +168,4 @@ OSError: 获取当前工作目录或转换路径时发生系统错误，可原�
 
 返回类型：[AnalysisPlan](AnalysisPlan.md#api-AnalysisPlan)。
 
-源码：[`src/chronaxis/planning/plan.py:123`](../../../src/chronaxis/planning/plan.py#L123)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:146`](../../../src/chronaxis/planning/plan.py#L146)（行号对应 Chronaxis 0.6.0 源码）。

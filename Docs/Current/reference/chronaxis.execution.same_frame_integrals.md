@@ -110,7 +110,7 @@ bool；实际间隔且无驱动、或固定间隔/DBC周期且驱动为表达式
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:39`](../../../src/chronaxis/execution/same_frame_integrals.py#L39)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:39`](../../../src/chronaxis/execution/same_frame_integrals.py#L39)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-direct_integral_inputs"></a>
 ## `direct_integral_inputs`
@@ -137,7 +137,7 @@ direct_integral_inputs(plan: AnalysisPlan) -> tuple[SignalDefinition, ...] | Non
 
 返回类型：tuple[[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition), ...] &#124; None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:54`](../../../src/chronaxis/execution/same_frame_integrals.py#L54)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:54`](../../../src/chronaxis/execution/same_frame_integrals.py#L54)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-direct_integral_interval"></a>
 ## `direct_integral_interval`
@@ -164,7 +164,7 @@ direct_integral_interval(plan: AnalysisPlan) -> tuple[str, int | None]
 
 返回类型：tuple[str, int &#124; None]。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:97`](../../../src/chronaxis/execution/same_frame_integrals.py#L97)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:97`](../../../src/chronaxis/execution/same_frame_integrals.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-dbc_driver_cycle"></a>
 ## `dbc_driver_cycle`
@@ -192,7 +192,7 @@ dbc_driver_cycle(plan: AnalysisPlan, fields: Sequence[Mapping]) -> int | None
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:113`](../../../src/chronaxis/execution/same_frame_integrals.py#L113)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:113`](../../../src/chronaxis/execution/same_frame_integrals.py#L113)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameBinding"></a>
 ## `SameFrameBinding`
@@ -214,7 +214,7 @@ class SameFrameBinding
 |`fd`|bool &#124; None|是|无|原配置的CAN/FD约束；None保留原投影器的自动识别。|
 |`dbc_fd`|bool|是|无|DBC声明的FD属性，沿用经典CAN兼容规则。|
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:136`](../../../src/chronaxis/execution/same_frame_integrals.py#L136)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:136`](../../../src/chronaxis/execution/same_frame_integrals.py#L136)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameBinding-matches"></a>
 ### `SameFrameBinding.matches`
@@ -241,7 +241,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:146`](../../../src/chronaxis/execution/same_frame_integrals.py#L146)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:146`](../../../src/chronaxis/execution/same_frame_integrals.py#L146)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-same_frame_binding"></a>
 ## `same_frame_binding`
@@ -269,7 +269,7 @@ same_frame_binding(definitions: tuple[SignalDefinition, ...], facts: Sequence[Ma
 
 返回类型：[SameFrameBinding](chronaxis.execution.same_frame_integrals.md#api-SameFrameBinding) &#124; None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:155`](../../../src/chronaxis/execution/same_frame_integrals.py#L155)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:155`](../../../src/chronaxis/execution/same_frame_integrals.py#L155)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_NotCompilable"></a>
 ## `_NotCompilable`
@@ -283,7 +283,7 @@ class _NotCompilable(Exception)
 继承关系：Exception。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:193`](../../../src/chronaxis/execution/same_frame_integrals.py#L193)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:193`](../../../src/chronaxis/execution/same_frame_integrals.py#L193)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_has_shared_composite_nodes"></a>
 ## `_has_shared_composite_nodes`
@@ -308,7 +308,7 @@ _has_shared_composite_nodes(roots)
 
 非法内部树的属性错误；不改变合法表达式或求值规则。只遍历一次实际节点；共享派生树继续使用原求值核的单次结果缓存。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:202`](../../../src/chronaxis/execution/same_frame_integrals.py#L202)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:202`](../../../src/chronaxis/execution/same_frame_integrals.py#L202)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_compile_float_program"></a>
 ## `_compile_float_program`
@@ -333,7 +333,7 @@ callable(context)->(value, quality)。
 
 _NotCompilable为非FLOAT64节点、非简单算子或编译期常量/系数不能精确表示为float。规则来源: binary_reference（两侧原因并集、除零DOMAIN_ERROR、非有限NONFINITE）、unary_reference、to_float_reference、affine_reference（含纯倍率下溢PRECISION_LOSS）。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:222`](../../../src/chronaxis/execution/same_frame_integrals.py#L222)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:222`](../../../src/chronaxis/execution/same_frame_integrals.py#L222)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_compile_float_program-binary"></a>
 ### `_compile_float_program.binary`
@@ -361,7 +361,7 @@ _compile_float_program.binary(context, left=left, right=right, op=op)
 
 内部上下文缺键KeyError。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:247`](../../../src/chronaxis/execution/same_frame_integrals.py#L247)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:247`](../../../src/chronaxis/execution/same_frame_integrals.py#L247)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_compile_float_program-unary"></a>
 ### `_compile_float_program.unary`
@@ -388,7 +388,7 @@ _compile_float_program.unary(context, child=child, negate=negate)
 
 内部上下文缺键KeyError。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:276`](../../../src/chronaxis/execution/same_frame_integrals.py#L276)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:276`](../../../src/chronaxis/execution/same_frame_integrals.py#L276)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_compile_float_program-affine"></a>
 ### `_compile_float_program.affine`
@@ -416,7 +416,7 @@ _compile_float_program.affine(context, child=child, factor=factor, shift=shift)
 
 内部上下文缺键KeyError；数值失败作为质量返回。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:294`](../../../src/chronaxis/execution/same_frame_integrals.py#L294)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:294`](../../../src/chronaxis/execution/same_frame_integrals.py#L294)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_compile_bool_program"></a>
 ## `_compile_bool_program`
@@ -443,7 +443,7 @@ _NotCompilable为BOOL信号名、整数比较、where或其他未覆盖算子。
 
 返回类型：Callable。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:312`](../../../src/chronaxis/execution/same_frame_integrals.py#L312)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:312`](../../../src/chronaxis/execution/same_frame_integrals.py#L312)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_compile_bool_program-comparison"></a>
 ### `_compile_bool_program.comparison`
@@ -473,7 +473,7 @@ bool与None，或None与两侧原因并集。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:333`](../../../src/chronaxis/execution/same_frame_integrals.py#L333)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:333`](../../../src/chronaxis/execution/same_frame_integrals.py#L333)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_compile_bool_program-negation"></a>
 ### `_compile_bool_program.negation`
@@ -501,7 +501,7 @@ _compile_bool_program.negation(context: dict, child: Callable=child) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:355`](../../../src/chronaxis/execution/same_frame_integrals.py#L355)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:355`](../../../src/chronaxis/execution/same_frame_integrals.py#L355)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_compile_bool_program-logic"></a>
 ### `_compile_bool_program.logic`
@@ -530,7 +530,7 @@ _compile_bool_program.logic(context: dict, children: tuple=children, deciding: b
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:368`](../../../src/chronaxis/execution/same_frame_integrals.py#L368)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:368`](../../../src/chronaxis/execution/same_frame_integrals.py#L368)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-compile_point_program"></a>
 ## `compile_point_program`
@@ -557,7 +557,7 @@ compile_point_program(root: ExprNode) -> tuple | None
 
 返回类型：tuple &#124; None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:391`](../../../src/chronaxis/execution/same_frame_integrals.py#L391)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:391`](../../../src/chronaxis/execution/same_frame_integrals.py#L391)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_float_normalizer"></a>
 ## `_float_normalizer`
@@ -582,7 +582,7 @@ callable(raw)->(value, quality)。其余情况（缺失、非有限、超宽整�
 
 内部定义结构不合法时保留原TypeError或ValueError。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:423`](../../../src/chronaxis/execution/same_frame_integrals.py#L423)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:423`](../../../src/chronaxis/execution/same_frame_integrals.py#L423)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_float_normalizer-slow"></a>
 ### `_float_normalizer.slow`
@@ -607,7 +607,7 @@ _float_normalizer.slow(raw)
 
 原值不符合标量协议时保留参考核TypeError。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:437`](../../../src/chronaxis/execution/same_frame_integrals.py#L437)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:437`](../../../src/chronaxis/execution/same_frame_integrals.py#L437)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_float_normalizer-normalize"></a>
 ### `_float_normalizer.normalize`
@@ -632,7 +632,7 @@ _float_normalizer.normalize(raw)
 
 不支持的原值结构沿参考核报TypeError。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:448`](../../../src/chronaxis/execution/same_frame_integrals.py#L448)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:448`](../../../src/chronaxis/execution/same_frame_integrals.py#L448)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_same_value"></a>
 ## `_same_value`
@@ -660,7 +660,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:471`](../../../src/chronaxis/execution/same_frame_integrals.py#L471)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:471`](../../../src/chronaxis/execution/same_frame_integrals.py#L471)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_reference_group_values"></a>
 ## `_reference_group_values`
@@ -688,7 +688,7 @@ _reference_group_values(expressions, definitions, time, context)
 
 原表达式求值异常继续传播，不用空值代替错误。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:478`](../../../src/chronaxis/execution/same_frame_integrals.py#L478)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:478`](../../../src/chronaxis/execution/same_frame_integrals.py#L478)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-same_frame_evaluator_cost"></a>
 ## `same_frame_evaluator_cost`
@@ -715,7 +715,7 @@ int，非负的保守预约字节数。
 
 非法静态模型的原类型或属性错误。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:498`](../../../src/chronaxis/execution/same_frame_integrals.py#L498)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:498`](../../../src/chronaxis/execution/same_frame_integrals.py#L498)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameEvaluator"></a>
 ## `SameFrameEvaluator`
@@ -727,7 +727,7 @@ SameFrameEvaluator(budget, definitions, expressions, binding, session_id, *, der
 ```
 
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:509`](../../../src/chronaxis/execution/same_frame_integrals.py#L509)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:509`](../../../src/chronaxis/execution/same_frame_integrals.py#L509)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameEvaluator-__init__"></a>
 ### `SameFrameEvaluator.__init__`
@@ -757,7 +757,7 @@ None，构造新的有限求值owner。
 
 参数类型错误时TypeError；定义、绑定或表达式不一致时ValueError；预算不足时BudgetExceededError，清理失败附same_frame_evaluator_cleanup_owner。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:512`](../../../src/chronaxis/execution/same_frame_integrals.py#L512)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:512`](../../../src/chronaxis/execution/same_frame_integrals.py#L512)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameEvaluator-normalize"></a>
 ### `SameFrameEvaluator.normalize`
@@ -782,7 +782,7 @@ tuple[ScalarValue, ...]，与definitions的声明顺序一致。
 
 已关闭时ResultClosedError，缺少已证明字段时ValueError；原归一化异常继续传播。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:572`](../../../src/chronaxis/execution/same_frame_integrals.py#L572)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:572`](../../../src/chronaxis/execution/same_frame_integrals.py#L572)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameEvaluator-evaluate"></a>
 ### `SameFrameEvaluator.evaluate`
@@ -808,7 +808,7 @@ tuple[tuple[ScalarValue, int | None], ...]，与计算项同序；第二项为�
 
 已关闭时ResultClosedError；原表达式求值异常继续传播。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:596`](../../../src/chronaxis/execution/same_frame_integrals.py#L596)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:596`](../../../src/chronaxis/execution/same_frame_integrals.py#L596)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameEvaluator-close"></a>
 ### `SameFrameEvaluator.close`
@@ -834,7 +834,7 @@ None。
 
 预算退款失败可重试。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:621`](../../../src/chronaxis/execution/same_frame_integrals.py#L621)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:621`](../../../src/chronaxis/execution/same_frame_integrals.py#L621)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-same_frame_integrals_cost"></a>
 ## `same_frame_integrals_cost`
@@ -861,7 +861,7 @@ int，保守字节数：固定声明费、快速路径工作区及首个同一�
 
 非法静态模型的原类型或属性错误；不构造owner、不修改账本。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:631`](../../../src/chronaxis/execution/same_frame_integrals.py#L631)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:631`](../../../src/chronaxis/execution/same_frame_integrals.py#L631)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals"></a>
 ## `SameFrameIntegrals`
@@ -873,7 +873,7 @@ SameFrameIntegrals(budget: ResourceBudget, definitions: tuple[SignalDefinition, 
 ```
 
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:643`](../../../src/chronaxis/execution/same_frame_integrals.py#L643)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:643`](../../../src/chronaxis/execution/same_frame_integrals.py#L643)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-__init__"></a>
 ### `SameFrameIntegrals.__init__`
@@ -907,7 +907,7 @@ None。构造器预付并安装自有状态；调用SameFrameIntegrals(...)取�
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:646`](../../../src/chronaxis/execution/same_frame_integrals.py#L646)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:646`](../../../src/chronaxis/execution/same_frame_integrals.py#L646)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-_require_open"></a>
 ### `SameFrameIntegrals._require_open`
@@ -935,7 +935,7 @@ ResultClosedError。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:741`](../../../src/chronaxis/execution/same_frame_integrals.py#L741)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:741`](../../../src/chronaxis/execution/same_frame_integrals.py#L741)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-consume"></a>
 ### `SameFrameIntegrals.consume`
@@ -962,7 +962,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:746`](../../../src/chronaxis/execution/same_frame_integrals.py#L746)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:746`](../../../src/chronaxis/execution/same_frame_integrals.py#L746)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-_consume_fast"></a>
 ### `SameFrameIntegrals._consume_fast`
@@ -991,7 +991,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:800`](../../../src/chronaxis/execution/same_frame_integrals.py#L800)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:800`](../../../src/chronaxis/execution/same_frame_integrals.py#L800)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-consume_group"></a>
 ### `SameFrameIntegrals.consume_group`
@@ -1022,7 +1022,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:852`](../../../src/chronaxis/execution/same_frame_integrals.py#L852)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:852`](../../../src/chronaxis/execution/same_frame_integrals.py#L852)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-_flush_fast"></a>
 ### `SameFrameIntegrals._flush_fast`
@@ -1050,7 +1050,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:883`](../../../src/chronaxis/execution/same_frame_integrals.py#L883)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:883`](../../../src/chronaxis/execution/same_frame_integrals.py#L883)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-_flush"></a>
 ### `SameFrameIntegrals._flush`
@@ -1078,7 +1078,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:914`](../../../src/chronaxis/execution/same_frame_integrals.py#L914)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:914`](../../../src/chronaxis/execution/same_frame_integrals.py#L914)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-finish"></a>
 ### `SameFrameIntegrals.finish`
@@ -1105,7 +1105,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:953`](../../../src/chronaxis/execution/same_frame_integrals.py#L953)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:953`](../../../src/chronaxis/execution/same_frame_integrals.py#L953)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SameFrameIntegrals-close"></a>
 ### `SameFrameIntegrals.close`
@@ -1133,7 +1133,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/same_frame_integrals.py:979`](../../../src/chronaxis/execution/same_frame_integrals.py#L979)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/same_frame_integrals.py:979`](../../../src/chronaxis/execution/same_frame_integrals.py#L979)（行号对应 Chronaxis 0.6.0 源码）。
 
 ## 内部匿名回调
 

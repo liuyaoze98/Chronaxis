@@ -96,7 +96,7 @@ TypeError：bool、float及其他类型；ValueError：前缀、数字格式或�
 
 无；不用于ASC等原始文件的专有进制解析。
 
-源码：[`src/chronaxis/legacy/records.py:27`](../../../src/chronaxis/legacy/records.py#L27)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:27`](../../../src/chronaxis/legacy/records.py#L27)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_small_item_fits"></a>
 ## `_small_item_fits`
@@ -127,7 +127,7 @@ bool。True表示完整原生dict均已检查且整个ITEM的保守上界不超�
 
 只接受非空原生ASCII键及原生bool、有限float或绝对值不超过64bit的int。非有限诊断、Unicode、大整数和近限额记录都交回原精确路径；不复制或缓存值。
 
-源码：[`src/chronaxis/legacy/records.py:68`](../../../src/chronaxis/legacy/records.py#L68)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:68`](../../../src/chronaxis/legacy/records.py#L68)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_integer"></a>
 ## `_integer`
@@ -155,7 +155,7 @@ _integer(value, name, minimum=0, maximum=None)
 
 TypeError为非int，ValueError为超范围；无转换或I/O。
 
-源码：[`src/chronaxis/legacy/records.py:121`](../../../src/chronaxis/legacy/records.py#L121)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:121`](../../../src/chronaxis/legacy/records.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_text"></a>
 ## `_text`
@@ -181,7 +181,7 @@ _text(value, name)
 
 TypeError/ValueError为类型、空文本或超过单包字符上限；不改大小写/空格。
 
-源码：[`src/chronaxis/legacy/records.py:134`](../../../src/chronaxis/legacy/records.py#L134)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:134`](../../../src/chronaxis/legacy/records.py#L134)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_shape"></a>
 ## `_shape`
@@ -208,7 +208,7 @@ _shape(value, names, name)
 
 TypeError/ValueError为容器或字段不符。
 
-源码：[`src/chronaxis/legacy/records.py:147`](../../../src/chronaxis/legacy/records.py#L147)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:147`](../../../src/chronaxis/legacy/records.py#L147)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyRawFrame"></a>
 ## `LegacyRawFrame`
@@ -236,7 +236,7 @@ class LegacyRawFrame
 |`bitrate_switch`|bool|是|无|原FD速率切换标志。|
 |`error_state_indicator`|bool|是|无|原FD错误状态指示。|
 
-源码：[`src/chronaxis/legacy/records.py:161`](../../../src/chronaxis/legacy/records.py#L161)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:161`](../../../src/chronaxis/legacy/records.py#L161)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyRawFrame-__post_init__"></a>
 ### `LegacyRawFrame.__post_init__`
@@ -266,7 +266,7 @@ TypeError/ValueError为非法字段或超过CAN最大payload。
 
 - `ValueError`：`The frame timestamp must be finite float seconds` - `ValueError`：`Frame data must be bytes of at most 64 bytes` - `TypeError`：`The frame channel must be int, str or None` - `ValueError`：`The frame channel text is too long`
 
-源码：[`src/chronaxis/legacy/records.py:177`](../../../src/chronaxis/legacy/records.py#L177)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:177`](../../../src/chronaxis/legacy/records.py#L177)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_raw_frame_from_validated_fields"></a>
 ## `_raw_frame_from_validated_fields`
@@ -302,7 +302,7 @@ _raw_frame_from_validated_fields(timestamp, arbitration_id, is_extended_id, is_r
 
 仅分配错误。
 
-源码：[`src/chronaxis/legacy/records.py:200`](../../../src/chronaxis/legacy/records.py#L200)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:200`](../../../src/chronaxis/legacy/records.py#L200)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyDecodedFrame"></a>
 ## `LegacyDecodedFrame`
@@ -321,7 +321,7 @@ class LegacyDecodedFrame
 |`frame`|[LegacyRawFrame](chronaxis.legacy.records.md#api-LegacyRawFrame)|是|无|同次原msg公开快照。|
 |`values`|Mapping[str, int &#124; float &#124; bool]|是|无|原返回字典，空dict不推断错误原因。|
 
-源码：[`src/chronaxis/legacy/records.py:226`](../../../src/chronaxis/legacy/records.py#L226)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:226`](../../../src/chronaxis/legacy/records.py#L226)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyDecodedFrame-__post_init__"></a>
 ### `LegacyDecodedFrame.__post_init__`
@@ -351,7 +351,7 @@ TypeError/ValueError为序号、frame或数值类型错误。
 
 - `TypeError`：`A decoded record needs a LegacyRawFrame and a mapping of values`
 
-源码：[`src/chronaxis/legacy/records.py:233`](../../../src/chronaxis/legacy/records.py#L233)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:233`](../../../src/chronaxis/legacy/records.py#L233)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StoredRawFrame"></a>
 ## `StoredRawFrame`
@@ -370,7 +370,7 @@ class StoredRawFrame
 |`time_ns`|int|是|无|明确映射后的int64纳秒，不改变原frame.timestamp。|
 |`frame`|[LegacyRawFrame](chronaxis.legacy.records.md#api-LegacyRawFrame)|是|无|原公开写出字段。|
 
-源码：[`src/chronaxis/legacy/records.py:257`](../../../src/chronaxis/legacy/records.py#L257)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:257`](../../../src/chronaxis/legacy/records.py#L257)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-StoredRawFrame-__post_init__"></a>
 ### `StoredRawFrame.__post_init__`
@@ -400,7 +400,7 @@ TypeError/ValueError为字段或int64范围不符。
 
 - `TypeError`：`Raw temporary storage needs a LegacyRawFrame`
 
-源码：[`src/chronaxis/legacy/records.py:264`](../../../src/chronaxis/legacy/records.py#L264)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:264`](../../../src/chronaxis/legacy/records.py#L264)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANField"></a>
 ## `LegacyCANField`
@@ -421,7 +421,7 @@ class LegacyCANField
 |`is_extended`|bool &#124; None|否|None|None表示未限定，运行时结合DBC及实际帧识别；False限定标准帧且ID不超过0x7FF，True限定扩展帧。Python允许None表达省略，JSON/YAML填写时只能是布尔值。|
 |`is_fd`|bool &#124; None|否|None|None表示未限定，按日志实际帧匹配；False限定经典CAN，True限定CAN FD。DBC为FD而实际为经典CAN可按已批准规则兼容，不修改真实帧。JSON/YAML填写时只能是布尔值。|
 
-源码：[`src/chronaxis/legacy/records.py:276`](../../../src/chronaxis/legacy/records.py#L276)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:276`](../../../src/chronaxis/legacy/records.py#L276)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANField-__post_init__"></a>
 ### `LegacyCANField.__post_init__`
@@ -447,7 +447,7 @@ LegacyCANField.__post_init__()
 
 TypeError：类型不是原生整数/字符串或布尔值；ValueError：ID格式、范围、标准帧上限或信号名非法。省略的帧型为None，允许留待运行时识别。
 
-源码：[`src/chronaxis/legacy/records.py:285`](../../../src/chronaxis/legacy/records.py#L285)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:285`](../../../src/chronaxis/legacy/records.py#L285)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANField-key"></a>
 ### `LegacyCANField.key`
@@ -475,7 +475,7 @@ LegacyCANField.key
 
 原json编码错误；无I/O或DBC查询。
 
-源码：[`src/chronaxis/legacy/records.py:299`](../../../src/chronaxis/legacy/records.py#L299)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:299`](../../../src/chronaxis/legacy/records.py#L299)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANRequest"></a>
 ## `LegacyCANRequest`
@@ -494,7 +494,7 @@ class LegacyCANRequest
 |`dbc_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|只供worker加载一次DBC。|
 |`fields`|tuple[[LegacyCANField](chronaxis.legacy.records.md#api-LegacyCANField), ...]|是|无|空tuple可原样读取全部帧，不省decode。|
 
-源码：[`src/chronaxis/legacy/records.py:308`](../../../src/chronaxis/legacy/records.py#L308)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:308`](../../../src/chronaxis/legacy/records.py#L308)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANRequest-__post_init__"></a>
 ### `LegacyCANRequest.__post_init__`
@@ -524,7 +524,7 @@ TypeError/ValueError为路径类型或重复定位错误。
 
 - `TypeError`：`The CAN request path must be a Path` - `TypeError`：`The CAN request fields must be a tuple of LegacyCANField` - `ValueError`：`Too many CAN locations to send` - `ValueError`：`Duplicate CAN location in the request` - `ValueError`：`The CAN path is too long to send`
 
-源码：[`src/chronaxis/legacy/records.py:315`](../../../src/chronaxis/legacy/records.py#L315)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:315`](../../../src/chronaxis/legacy/records.py#L315)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyCANRequest-profile"></a>
 ### `LegacyCANRequest.profile`
@@ -552,7 +552,7 @@ LegacyCANRequest.profile
 
 无。
 
-源码：[`src/chronaxis/legacy/records.py:341`](../../../src/chronaxis/legacy/records.py#L341)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:341`](../../../src/chronaxis/legacy/records.py#L341)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-frame_to_dict"></a>
 ## `frame_to_dict`
@@ -581,7 +581,7 @@ TypeError为非法模型。
 
 - `TypeError`：`needs a LegacyRawFrame`
 
-源码：[`src/chronaxis/legacy/records.py:347`](../../../src/chronaxis/legacy/records.py#L347)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:347`](../../../src/chronaxis/legacy/records.py#L347)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-frame_from_dict"></a>
 ## `frame_from_dict`
@@ -610,7 +610,7 @@ TypeError/ValueError为形状、hex或原frame字段非法。
 
 - `ValueError`：`data_hex must be complete hex of at most 64 bytes`
 
-源码：[`src/chronaxis/legacy/records.py:357`](../../../src/chronaxis/legacy/records.py#L357)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:357`](../../../src/chronaxis/legacy/records.py#L357)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_value_to_wire"></a>
 ## `_value_to_wire`
@@ -639,7 +639,7 @@ TypeError为未支持值；不按数值truthiness丢弃False或0。
 
 - `TypeError`：`A decoded value to send must be a number or bool`
 
-源码：[`src/chronaxis/legacy/records.py:370`](../../../src/chronaxis/legacy/records.py#L370)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:370`](../../../src/chronaxis/legacy/records.py#L370)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_value_from_wire"></a>
 ## `_value_from_wire`
@@ -668,7 +668,7 @@ TypeError/ValueError为未知类型、标签或未标记非有限数值。
 
 - `TypeError`：`Invalid decoded value, or a missing non-finite label` - `ValueError`：`Unknown non-finite decode label`
 
-源码：[`src/chronaxis/legacy/records.py:383`](../../../src/chronaxis/legacy/records.py#L383)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:383`](../../../src/chronaxis/legacy/records.py#L383)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-decoded_to_dict"></a>
 ## `decoded_to_dict`
@@ -697,7 +697,7 @@ TypeError为非法模型；原值编码错误传播。
 
 - `TypeError`：`needs a LegacyDecodedFrame`
 
-源码：[`src/chronaxis/legacy/records.py:399`](../../../src/chronaxis/legacy/records.py#L399)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:399`](../../../src/chronaxis/legacy/records.py#L399)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-decoded_from_dict"></a>
 ## `decoded_from_dict`
@@ -726,7 +726,7 @@ TypeError/ValueError为形状或值非法。
 
 - `TypeError`：`decoded values must be a dict`
 
-源码：[`src/chronaxis/legacy/records.py:411`](../../../src/chronaxis/legacy/records.py#L411)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:411`](../../../src/chronaxis/legacy/records.py#L411)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_decoded_from_checked_dict"></a>
 ## `_decoded_from_checked_dict`
@@ -763,7 +763,7 @@ LegacyDecodedFrame，原字段、数值类型及非有限诊断按公共入口�
 
 首次解包已检查UTF-8、重复键、深度和64KiB；本函数不是独立解析入口，不开放trusted参数。公共decoded_from_dict仍独立完整检查，不能改走本路径省略边界。本层新建的values只含原生不可变标量，未向外暴露；常见完整值可用保守上界证明ITEM不超限，不能证明时沿原精确路径。核完ITEM外壳/全部值后可直接冻结，不需要公开构造器为外部可变Mapping设置的第二遍检查和复制。
 
-源码：[`src/chronaxis/legacy/records.py:426`](../../../src/chronaxis/legacy/records.py#L426)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:426`](../../../src/chronaxis/legacy/records.py#L426)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_try_decoded_small_packet"></a>
 ## `_try_decoded_small_packet`
@@ -796,7 +796,7 @@ _try_decoded_small_packet(payload)
 
 保留UTF-8、重复键、裸非有限常量检查及完整frame/sequence校验；只有原生ASCII键和有限数值/bool满足完整ITEM保守上界，才省去重复JSON树遍历。固定字段结构的深度与标量已由模型核定，ITEM上界也覆盖较小decoded包。复杂值、Unicode、近限额等均返回原路径；成功只创建一份frame及自有values。
 
-源码：[`src/chronaxis/legacy/records.py:484`](../../../src/chronaxis/legacy/records.py#L484)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:484`](../../../src/chronaxis/legacy/records.py#L484)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_decoded_from_packet"></a>
 ## `_decoded_from_packet`
@@ -825,7 +825,7 @@ LegacyDecodedFrame；完整字段、原值类型、量化前时间及非有限�
 
 普通失败退出except并释放试算对象后，重新由原完整解析/构建决定报错；不提前把frame错误置于wire错误前。公共decode_packet及decoded_from_dict不变。
 
-源码：[`src/chronaxis/legacy/records.py:534`](../../../src/chronaxis/legacy/records.py#L534)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:534`](../../../src/chronaxis/legacy/records.py#L534)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-field_to_dict"></a>
 ## `field_to_dict`
@@ -854,7 +854,7 @@ TypeError为非法模型。
 
 - `TypeError`：`needs a LegacyCANField`
 
-源码：[`src/chronaxis/legacy/records.py:556`](../../../src/chronaxis/legacy/records.py#L556)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:556`](../../../src/chronaxis/legacy/records.py#L556)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-field_from_dict"></a>
 ## `field_from_dict`
@@ -879,7 +879,7 @@ LegacyCANField。
 
 TypeError/ValueError为形状或字段非法。
 
-源码：[`src/chronaxis/legacy/records.py:566`](../../../src/chronaxis/legacy/records.py#L566)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:566`](../../../src/chronaxis/legacy/records.py#L566)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_scalar_size"></a>
 ## `_scalar_size`
@@ -909,7 +909,7 @@ TypeError/ValueError/UnicodeError为类型/数值/限额；标量暂态最多单
 
 - `ValueError`：`A packet is larger than 65536 bytes` - `ValueError`：`The text to send is larger than one packet` - `ValueError`：`The integer to send is too large for one packet` - `TypeError`：`Unsupported scalar type to send` - `ValueError`：`A non-finite number to send needs a label`
 
-源码：[`src/chronaxis/legacy/records.py:583`](../../../src/chronaxis/legacy/records.py#L583)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:583`](../../../src/chronaxis/legacy/records.py#L583)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_decoded_entry_size"></a>
 ## `_decoded_entry_size`
@@ -936,7 +936,7 @@ _decoded_entry_size(name, value, remaining)
 
 原类型、非空名称或wire限额错误。
 
-源码：[`src/chronaxis/legacy/records.py:620`](../../../src/chronaxis/legacy/records.py#L620)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:620`](../../../src/chronaxis/legacy/records.py#L620)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_decoded_values_size"></a>
 ## `_decoded_values_size`
@@ -966,7 +966,7 @@ _decoded_values_size(values, remaining)
 
 - `ValueError`：`Too many decoded signals to send in 64 KiB`
 
-源码：[`src/chronaxis/legacy/records.py:631`](../../../src/chronaxis/legacy/records.py#L631)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:631`](../../../src/chronaxis/legacy/records.py#L631)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_wire_tree"></a>
 ## `_wire_tree`
@@ -997,7 +997,7 @@ TypeError/ValueError为类型/深度/总量；无任意类构建。
 
 - `ValueError`：`The data to send is nested too deeply or too large` - `TypeError`：`Only JSON structures can be sent, not other objects` - `ValueError`：`A container to send is larger than one packet` - `ValueError`：`A packet is larger than 65536 bytes` - `TypeError`：`Keys of a dict to send must be str`
 
-源码：[`src/chronaxis/legacy/records.py:646`](../../../src/chronaxis/legacy/records.py#L646)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:646`](../../../src/chronaxis/legacy/records.py#L646)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-encode_packet"></a>
 ## `encode_packet`
@@ -1026,7 +1026,7 @@ TypeError/ValueError为类型/非有限/深度/字节上限或JSON编码失败�
 
 - `TypeError`：`The root of a packet must be a dict` - `ValueError`：`A packet is larger than 65536 bytes`
 
-源码：[`src/chronaxis/legacy/records.py:683`](../../../src/chronaxis/legacy/records.py#L683)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:683`](../../../src/chronaxis/legacy/records.py#L683)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_unique_object"></a>
 ## `_unique_object`
@@ -1055,7 +1055,7 @@ ValueError为重复字段。
 
 - `ValueError`：`A packet has a duplicate JSON key`
 
-源码：[`src/chronaxis/legacy/records.py:701`](../../../src/chronaxis/legacy/records.py#L701)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:701`](../../../src/chronaxis/legacy/records.py#L701)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_reject_constant"></a>
 ## `_reject_constant`
@@ -1080,7 +1080,7 @@ _reject_constant(value)
 
 ValueError总是抛出。
 
-源码：[`src/chronaxis/legacy/records.py:714`](../../../src/chronaxis/legacy/records.py#L714)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:714`](../../../src/chronaxis/legacy/records.py#L714)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-decode_packet"></a>
 ## `decode_packet`
@@ -1109,4 +1109,4 @@ TypeError/ValueError/UnicodeError为类型、大小、格式或结构非法。
 
 - `ValueError`：`A packet must be bytes of 1 to 65536 bytes` - `TypeError`：`The root of a packet must be a dict`
 
-源码：[`src/chronaxis/legacy/records.py:722`](../../../src/chronaxis/legacy/records.py#L722)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/records.py:722`](../../../src/chronaxis/legacy/records.py#L722)（行号对应 Chronaxis 0.6.0 源码）。

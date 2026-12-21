@@ -65,7 +65,7 @@ _new_root(value) -> Path
 
 返回类型：[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)。
 
-源码：[`src/chronaxis/batch/runner.py:24`](../../../src/chronaxis/batch/runner.py#L24)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:24`](../../../src/chronaxis/batch/runner.py#L24)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_facts"></a>
 ## `_facts`
@@ -93,7 +93,7 @@ _facts(job, plan=None) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/batch/runner.py:30`](../../../src/chronaxis/batch/runner.py#L30)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:30`](../../../src/chronaxis/batch/runner.py#L30)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_cancelled"></a>
 ## `_cancelled`
@@ -121,7 +121,7 @@ _cancelled(job, reason) -> BatchJobResult
 
 返回类型：[BatchJobResult](chronaxis.batch.models.md#api-BatchJobResult)。
 
-源码：[`src/chronaxis/batch/runner.py:41`](../../../src/chronaxis/batch/runner.py#L41)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:41`](../../../src/chronaxis/batch/runner.py#L41)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_report"></a>
 ## `_report`
@@ -155,7 +155,7 @@ _report(root, jobs, results, process_count, fail_fast, cancelled, label, reason)
 
 返回类型：[BatchReport](chronaxis.batch.models.md#api-BatchReport)。
 
-源码：[`src/chronaxis/batch/runner.py:46`](../../../src/chronaxis/batch/runner.py#L46)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:46`](../../../src/chronaxis/batch/runner.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_run_job"></a>
 ## `_run_job`
@@ -186,7 +186,7 @@ _run_job(job, directory, backend, stop, cancel) -> BatchJobResult
 
 返回类型：[BatchJobResult](chronaxis.batch.models.md#api-BatchJobResult)。
 
-源码：[`src/chronaxis/batch/runner.py:55`](../../../src/chronaxis/batch/runner.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:55`](../../../src/chronaxis/batch/runner.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_pause"></a>
 ## `_pause`
@@ -212,7 +212,7 @@ None。
 
 主进程取消。
 
-源码：[`src/chronaxis/batch/runner.py:103`](../../../src/chronaxis/batch/runner.py#L103)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:103`](../../../src/chronaxis/batch/runner.py#L103)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BatchRunner"></a>
 ## `BatchRunner`
@@ -224,7 +224,7 @@ BatchRunner(process_count=1, *, fail_fast=False, backend=None)
 ```
 
 
-源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:108`](../../../src/chronaxis/batch/runner.py#L108)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BatchRunner-__init__"></a>
 ### `BatchRunner.__init__`
@@ -255,7 +255,7 @@ BatchRunner.__init__(process_count=1, *, fail_fast=False, backend=None)
 
 - `ValueError`：`process_count must be a positive int` - `TypeError`：`fail_fast must be bool`
 
-源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:111`](../../../src/chronaxis/batch/runner.py#L111)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BatchRunner-run"></a>
 ### `BatchRunner.run`
@@ -293,7 +293,7 @@ BatchRunner.run(jobs, output_dir, *, cancel_event=None, device_label='pending') 
 
 返回类型：[BatchReport](chronaxis.batch.models.md#api-BatchReport)。
 
-源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:124`](../../../src/chronaxis/batch/runner.py#L124)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BatchRunner-_run"></a>
 ### `BatchRunner._run`
@@ -318,4 +318,4 @@ BatchRunner._run(jobs, output_dir, *, cancel_event, device_label, fast_specs=Non
 |`fast_rows`|dict &#124; None|否|None|仅关键字。请求总量或命令行摘要需要各文件数值时，收集各任务未舍入行，按任务名存放；None时工作进程不回传结果行。|
 |`fast_total`|bool &#124; None|否|None|仅关键字。本批是否求总量；True时工作进程核对模板DBC未变。None沿用原规则，即请求结果行就视为求总量；命令行摘要只取结果行时传False。|
 
-源码：[`src/chronaxis/batch/runner.py:134`](../../../src/chronaxis/batch/runner.py#L134)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/batch/runner.py:134`](../../../src/chronaxis/batch/runner.py#L134)（行号对应 Chronaxis 0.6.0 源码）。

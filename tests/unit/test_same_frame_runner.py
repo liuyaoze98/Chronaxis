@@ -6,6 +6,7 @@
 
 from contextlib import ExitStack
 from uuid import uuid4
+import os
 import unittest
 from unittest.mock import patch
 
@@ -17,6 +18,24 @@ import test_record_runner as fixtures
 
 # 测试内部沿用旧名字concatenate、time_order区分两种接法；写进配置时换成用户取值（VOLUME-JOIN-01）。
 CONFIG_MERGE = {'concatenate': 'strict_validation', 'time_order': 'merge_by_time'}
+
+
+def setUpModule():
+    """本模块核对积分专用通道本身：运行期间保留这些通道。参数: 无。返回: None。异常: 无。
+
+    默认情况下只含积分的计划改由按列路径处理（PERF-ROUND3-01），不会走到这里要核对的代码。
+    """
+    global _PREVIOUS_DIRECT_INTEGRALS
+    _PREVIOUS_DIRECT_INTEGRALS = os.environ.get('CHRONAXIS_DIRECT_INTEGRALS')
+    os.environ['CHRONAXIS_DIRECT_INTEGRALS'] = '1'
+
+
+def tearDownModule():
+    """还原环境变量。参数: 无。返回: None。异常: 无。"""
+    if _PREVIOUS_DIRECT_INTEGRALS is None:
+        os.environ.pop('CHRONAXIS_DIRECT_INTEGRALS', None)
+    else:
+        os.environ['CHRONAXIS_DIRECT_INTEGRALS'] = _PREVIOUS_DIRECT_INTEGRALS
 
 
 class SameFrameRunnerTests(unittest.TestCase):

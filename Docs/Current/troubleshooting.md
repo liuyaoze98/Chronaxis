@@ -51,7 +51,7 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 
 `condition_duration`缺少`duration_comparison`时，请按业务选择：`">="`包含恰好达到门槛的活动，`">"`要求严格超过。
 
-规则被计算的`scope.rule`引用、却没有`selection_origin`时，请按业务选择：`onset`从条件首次成立算起，`confirmed`从持续确认算起。旧配置以前省略时等于`onset`，要保持原结果就补一行`selection_origin: onset`。
+规则被计算的`scope.rule`引用、或被改写报文的`when: {rule}`引用，却没有`selection_origin`时，请按业务选择：`onset`从条件首次成立算起，`confirmed`从持续确认算起；改写时两种起点改到的帧不同，见[when的起止](frame-edit.md#edit-when-span)。旧配置以前省略时等于`onset`，要保持原结果就补一行`selection_origin: onset`。
 
 
 | 现象或错误 | 原因与检查 | 修正动作 |
@@ -62,6 +62,9 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 重复键、未知字段或旧版本错误 | 配置结构不符合当前规则 | 合并重复映射，核对大小写与拼写；分析配置只接受整数4；旧配置须按当前字段和单位规则迁移，不能只改版本数字。见[配置版本](configuration.md)。 |
 | YAML锚点/别名/标签被拒绝 | 当前语法不支持这些功能 | 使用普通映射/列表；共享定义采用[imports](imports.md)。 |
 | `unit: 1`被拒绝 | YAML将1解析为数字，单位要求字符串 | 无量纲写`unit: '1'`。 |
+| `found unknown escape character`、`expected escape sequence`或`Invalid \escape` | YAML或JSON的双引号里照抄了带`\`的Windows路径 | YAML路径不加引号或用单引号；JSON把`\`写成`\\`或用`/`。见[路径的写法](configuration-language.md#windows-paths)。 |
+| `the path contains control characters (line break, tab)` | 双引号里的`\n`、`\t`等被读成了换行、制表符，路径被悄悄改了 | 同上；报错里写出了路径被读成的样子。 |
+| `Argument error: --output has a quotation mark` | 命令行里带引号的路径以`\`结尾，Windows把结尾的`\"`当作引号字符 | 去掉路径末尾的`\`，例如写`"C:\my out"`。 |
 | 表达式不合法 | 使用原始列名、Python任意函数或不允许的属性路径 | 先在signals绑定name，再按[表达式](expressions.md)语法填写；YAML true与表达式True属于不同层。 |
 
 ## 文件、时间与解码
@@ -69,13 +72,49 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 现象 | 检查步骤 | 修正动作 |
 |---|---|---|
 | 配置校验通过但run提示文件/列不存在 | 静态检查没有读取业务文件；相对路径以声明文件目录为起点 | 用config origins查看声明位置；核对path、time_column、field的实际拼写。 |
-| 连续文件时间回退，或交叠超过1秒的警告 | paths顺序错误，文件不属于同一次记录，或写了`file_merge: strict_validation`而分卷交界交叠 | 只有连续试验才放在同一来源。默认`file_merge: merge_by_time`按时间排，不会因交叠报错，ASC各卷从0重新计时也会自动对齐；分卷日期只记到整秒、交界处数值来回跳时改用`move_to_follow`，或用[逐文件start](inputs.md#file-start)写准确开始时刻。交叠超过1秒时先核对文件顺序和来源；两份文件几乎整段重叠时多半是同时录制的不同通道，见[分通道录制的文件合成一个](frame-convert.md#convert-channels)。不能任意增加时间掩盖回退。 |
+| 连续文件时间回退，或交叠超过1秒的警告 | paths顺序错误，文件不属于同一次记录，或写了`file_merge: strict_validation`而分卷交界交叠 | 只有连续试验才放在同一来源。默认`file_merge: merge_by_time`按时间排，不会因交叠报错，ASC各卷从0重新计时也会自动对齐；分卷日期只记到整秒、交界处数值来回跳时改用`move_to_follow`，或用[逐文件start](inputs.md#file-start)写准确开始时刻。交叠超过1秒时先核对文件顺序和来源；两份文件几乎整段重叠时多半是同时录制的不同通道，见[合并分通道录制的文件](frame-convert.md#convert-channels)。不能任意增加时间掩盖回退。 |
 | BLF按absolute读取时要求time.timezone | BLF文件头是不带时区的当地时间 | 写记录设备所在的时区，例如+08:00；要保持0.1.0及以前的结果写UTC。文件头无效时写[逐文件start](inputs.md#file-start)。 |
 | 导出报`capture_date cannot be written`（不能再填capture_date） | 来源已带日期（ASC日期行、BLF文件头或start） | 删去capture_date；需要整体平移写output_offset，见[导出的日期和时间](can-exports.md#export-time)。 |
 | 导出的BLF时间差了几个小时 | 原来用0.1.0及以前版本把文件头写成了UTC，或读取时把文件头时区声明错了 | 当前版本按原记录的当地时间写文件头；读取时把time.timezone写成记录设备所在的时区。 |
 | 两来源不能联合计算 | time.time_type/time.clock/单位或偏移不能证明同一时刻 | 使用真实同步依据设置共同时间基准，见[时间同步](inputs.md)。 |
 | CAN报文不能解码 | 通道、标准/扩展帧、FD标志、ID或DBC定义不相符 | 核对field中的channel、frame_id、signal和DBC映射；帧型通常自动识别，提示歧义时才补充is_extended或is_fd。再检查实际帧长度。 |
+| 位段信号（`field.bits`）的数值不对 | 起始位、字节序或换算写错；高字节在前（`big_endian`）时`start_bit`是最高位 | 运行`chronaxis explain`，看该信号的版式行（占哪几个字节、哪几位、怎么换算），对照报文核对；整字节的量改用`byte`、`byte_count`的写法。见[核对写得对不对](signals.md#signal-bits)。 |
+| 位段信号一直没有值：计算结果为空，用到它的规则在运行说明里写`no data for: 信号名` | 通道或报文ID不对；`only_if`没有一帧符合；或每一帧都比位段所需的字节短 | 用`chronaxis inspect`看这个报文ID在哪个通道、每帧几个字节；核对`only_if`里的字节序号（从0数）和值。 |
 | ASC或原始CSV格式错误 | reader.version、列映射、分隔符或时间格式与文件不一致 | 对照[文本CAN输入](text-inputs.md)；结构错误不能靠partial解码策略跳过。 |
+| 解码导出CSV的表里某些信号行数少、下面是空格子 | 每个信号的取值次数不同，各信号的行互不对齐；空格子表示这个信号的取值已经写完 | 不是缺数据；按每个信号自己的`seconds`列读，见[表的样子](frame-decode.md#decode-table)。 |
+| 解码导出CSV里某些报文没有出现 | 报文不在这个通道的DBC里、通道没配DBC，或没写进`messages`、`signals` | 看摘要里的`not in the DBC`、`no DBC`、`not chosen`三行，按[屏幕摘要](frame-decode.md#decode-summary)补DBC或改选。 |
+| 改写后的报文被接收方判为校验错误 | 没有打开校正，改过的帧计数器、校验码保持原值；或`protection`写的算法、字节不对 | 打开`fix_counter_checksum`并写`protection`；看摘要里`source file`一行的原文件核对，多于一半不符时算法或字节写错了，见[改写后校正计数器与校验码](frame-edit.md#edit-fix)。 |
+| 打开校正后没被改写的帧也变了 | 原文件计数器接不上（丢帧，或几个分卷按时间排时在重叠处交错），接不上处以后的帧被重排 | 摘要写出重排了几帧；分卷改写时来源写`file_merge: move_to_follow`，不想动计数器时关掉校正。 |
+| 分析配置里按规则改写，一帧也没改到 | 规则是边沿类的时刻型事件，只改恰在那一刻的帧；或规则一次活动也没有 | 看摘要里那条改写下的提醒；要改事件前后几秒的帧，用窗口和`when: {window: 名}`，见[when的起止](frame-edit.md#edit-when-span)。 |
+
+<a id="time-condition-errors"></a>
+## 规则条件里的时间
+
+写法的完整说明见[条件里的时间](expressions.md#time-conditions)。报错原文是英文，下表按原文里的关键句查找。
+
+| 报错或现象 | 原因 | 修正动作 |
+|---|---|---|
+| `cannot be compared with == or !=` | 时间连续地走，“恰好等于某一刻”只在一个点上成立 | 写成一段，例如`"2026-07-03 15:59:13" <= time < "2026-07-03 15:59:14"`。 |
+| `can only be compared with a constant` | 时间做了运算，与信号或另一个时间名比较，或常量写成了算式（如`10*60`） | 每个时间名只与直接写出的常量比较；按分钟写`elapsed >= quantity(10, "min")`。 |
+| `can only be combined with signal conditions by and, or and not` | 时间比较放进了`where(...)`，或与布尔值做了`==` | 用`and`、`or`、`not`把时间比较与信号条件连起来。 |
+| `can only be used in rule conditions` | 时间写在了派生量、计算项或逐消息公式里 | 写进规则条件；计算项用`scope: {rule: 规则名}`取这条规则的活动。 |
+| `is reserved for time conditions in rules` | 信号或派生量取名`time`、`elapsed`或`time_of_day` | 改名，例如`time_value`，并改掉引用它的表达式。 |
+| `has only a time of day`、`is a time of day without a date` | `time`与`time_of_day`的写法弄反了 | `time`写带日期的日期时间；只比较每天的时刻用`time_of_day`。 |
+| `is not one of the input files` | `"文件名@秒数"`里的文件不在这个来源里；几个来源时，也可能是规则按另一个来源换算 | 写这个来源的文件名，或用`time_source`指明有这个文件的来源。 |
+| `with several input files write "FILE@SECONDS"` | 几个输入文件时只写了秒数 | 写成`"vol1.asc@3"`。 |
+| `needs dates and times, but source … with relative times` | 相对时间的信号表、内存来源用了`time`或`time_of_day` | 改用`elapsed`（从第一条记录算起的秒数）；时间列本是日期时间的，把来源改成`time_type: absolute`。 |
+| `has no time zone, and source … sets none` | 绝对时间的信号表、内存来源上，日期时间常量没写时区，来源也没写`time.timezone` | 在常量后写时区，例如`"2026-07-03 15:59:13+08:00"`，或给来源写`time.timezone`。 |
+| `time_of_day needs the local time of day, but source … sets no time zone` | 绝对时间的信号表、内存来源没写`time.timezone`，只知道UTC时刻 | 给来源写`time.timezone`，例如`"+08:00"`。 |
+| `time_of_day needs a fixed time zone` | 来源的`time.timezone`是地区名，偏移随季节变化 | 改成固定偏移，例如`"+08:00"`。 |
+| `counts seconds within an ASC or BLF file, but source … is a signal table` | 信号表、内存来源上写了`"文件名@秒数"`或只写秒数 | 写日期时间，或改用`elapsed`。 |
+| 运行时报`has no date (no ASC date line)` | ASC没有日期行，不能写带日期的日期时间 | 改写`"文件名@秒数"`或`elapsed`。 |
+| `write time_source to say whose recorded time they follow` | 条件里的信号来自几个来源，或条件里只有时间而配置有几个来源 | 在规则上写`time_source: 来源名`。 |
+| `time_source is only used when a condition of this rule compares time` | 规则条件里没有时间，却写了`time_source` | 删掉`time_source`。 |
+| `elapsed is counted from the first record of time_source …, so it is not read` | 规则比较了`elapsed`，`time_source`是信号表或内存来源，但没有结果用到这个来源的信号，它不会被读取（只比较`time`、`time_of_day`时不报这条） | 在条件或计算里用上这个来源的信号，或把`time_source`改成会被读取的来源。 |
+| 运行成功但没有事件；运行摘要里这条比较注明`(before the data starts)`或`(after the data ends)` | 写下的时刻不在数据范围内：日期写错、12小时制与24小时制弄混，或记录仪把下午记成了am | 用`chronaxis inspect`看文件记录的起止时刻，按文件里记录的写法改，见[12小时制与24小时制](frame-convert.md#convert-range)。 |
+| 运行摘要里`time_of_day`那一行写`never true` | 比较永远不成立，例如`time_of_day < "00:00"`，这条规则不会有活动 | 改写比较；跨零点的时段写成两段的“或”。 |
+| 运行摘要里`time_of_day`那一行写`true all day, so it limits nothing` | 比较整天都成立，例如`time_of_day >= "00:00"`，写了等于没写 | 删掉这个比较，或改成真正要的时刻。 |
+| 活动的起止与实际时刻差了整几小时 | `time`、`time_of_day`比较的是文件里记录的当地时间，不按电脑的时区换算；记录仪时钟本身不准时也跟着差 | 按文件里记录的时间写；时钟差已知时按已知的差改写常量。 |
 
 ## 结果为空或不完整
 
@@ -84,6 +123,9 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | value为空 | 查看operation、scope、status、reason、quality；没有样本、零长度、全未知和strict拒绝均可能为空 | 先确认请求范围与观测范围，再检查信号valid_for、无效值、条件。不要改成0掩盖原因。 |
 | status=partial | 只算出所需范围内可确认的部分 | 对照[部分结果](execution.md)判断是否接受；调整policy不会补回原始观测。 |
 | 没有事件 | 条件未持续够久、没有已知边沿、有效期不足或阈值/单位错误 | 检查规则类型和minimum_duration/emit_initial；用小段可手算数据复现。 |
+| `transition`规则没有事件，但数据里看得到从A到B | 中间隔着别的值（哪怕一帧）；两帧之间超过了信号的有效期，信号先过期了；或者起始、目标状态没有保持够`from_minimum_duration`、`to_minimum_duration` | 导出这个信号（`outputs.signal_csv`）逐帧看跳转前后的取值与间隔；有效期太短就把`valid_for`调大；不要求保持时去掉两个时长。只想找“变成B”而不管之前是什么，用`rising_edge`。 |
+| `to_no_data`规则没有事件，但报文确实断过 | 断的时间没有超过信号的有效期；断在记录末尾（记录结束不算掉线）；或者断之前不处于`from_condition`的状态 | `chronaxis explain`看这个信号的有效期；掉线时刻是“最后一帧加有效期”，记录要持续到这之后才能判定。 |
+| 事件报告里文件一栏是`not available for this source type` | 来源是信号CSV、原始报文CSV或内存，这一版不做文件定位 | 报告的其余内容照常可用；要定位到文件，请用ASC或BLF来源。 |
 | 请求配对indeterminate | 等待期间条件未知，或观测提前结束 | 核对响应来源覆盖与valid_for，不能直接报告设备无响应。 |
 | 覆盖字段缺失 | minimum_coverage省略或为0，或操作不属于相关时间统计 | 查看实际行模型；公开摘要不提供三个数值覆盖率。 |
 | ContributionsUnavailableError | 运行时未保存逐消息贡献 | 确有需要时设outputs.contributions: full并重新运行。 |

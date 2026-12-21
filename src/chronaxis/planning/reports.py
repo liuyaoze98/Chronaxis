@@ -34,7 +34,7 @@ from ..legacy.records import PROFILE_ID
 
 # 静态校验和explain共用同一真实能力表，显式后端覆盖由调用方的有效plan view传入。
 _BACKENDS = BACKENDS
-_RULES = ('condition_duration', 'rising_edge', 'falling_edge', 'start_only', 'window_delta', 'debounce', 'hysteresis', 'start_end')
+_RULES = ('condition_duration', 'rising_edge', 'falling_edge', 'start_only', 'window_delta', 'debounce', 'hysteresis', 'start_end', 'transition')
 _MERGES = ('none', 'overlap', 'overlap_and_adjacent', 'exit_delay')
 _CALCULATIONS = ('integral', 'sample_minimum', 'sample_maximum', 'sample_mean', 'min_time',
             'max_time', 'time_weighted_mean', 'duration', 'select')
@@ -380,6 +380,79 @@ def state_text_messages(plan):
     return messages
 
 
+def time_condition_messages(plan: AnalysisPlan) -> list:
+    """说明规则条件里的时间比较与它们的执行方式（TIME-COND-01），validate、explain与run的摘要共用。
+
+    参数: plan (AnalysisPlan): 已构建的计划。
+    返回: 英文说明列表：每条有时间比较的规则一行（按哪个来源换算、各比较的含义），最后一行说明在切点上补查；没有时间比较时为空列表。
+        按列路径与逐组循环都支持时间条件（TIME-COND-01/B2），这里不再说明退回。
+    异常: 无；不读取文件。
+    """
+    timed = [rule for rule in plan.rules if rule.time_comparisons]
+    if not timed:
+        return []
+    # 什么时候换算：CAN文件来源打开文件时，信号表与内存来源运行开始时（B4）。
+    from .time_conditions import conversion_moment
+    lines = [f'{rule.rule_id}: time conditions, read with the recorded times of source {rule.time_source} '
+             f'(the analysis times are worked out {conversion_moment(plan.sources, rule.time_source)}): '
+             + '; '.join(item.describe() for item in rule.time_comparisons) for rule in timed]
+    lines.append('Rules with time conditions are checked again at each time written in them, '
+                 'so an activity starts and ends exactly at that time even without a frame there.')
+    return lines
+
+
+def frame_edit_messages(plan: AnalysisPlan) -> list:
+    """列出原帧导出里的每条改写（CAN-TOOLS-03/C2），validate、explain与run的摘要共用。
+
+    参数: plan (AnalysisPlan): 已构建的计划。
+    返回: 英文说明列表：每条改写一行（信号、所在报文与位、写入的物理值与原始码、when）；打开校正时再每个报文一行（计数器、校验码与算法）
+        及未校正的报文；最后一行说明计数器与校验码；没有改写时为空列表。
+    异常: 无；不读取文件。
+    """
+    from .export_options import CANFramesOutput
+    option = getattr(plan.outputs, 'can_frames', None)
+    # validate也收到类型不对的计划（例如测试里换进去的未支持值）：不是原帧输出对象时没有改写可列，不在这里报错。
+    if type(option) is not CANFramesOutput or not option.edits:
+        return []
+    lines = [item.text(number) for number, item in enumerate(option.edits, 1)]
+    from ..can_convert import EDIT_NOTE
+    from ..results.frame_protection import FIX_NOTE
+    protection = option.protection
+    if protection is not None:
+        # 打开校正时（C3）：列出各报文的计数器、校验码与算法，以及被改写却没写在protection里的报文。
+        lines += [item.text(number) for number, item in enumerate(protection.items, 1)]
+        if protection.uncovered:
+            lines.append('not corrected (not in protection): ' + ', '.join(protection.uncovered))
+    note = EDIT_NOTE if protection is None else FIX_NOTE
+    lines.append('Frame edits: ' + note + '; conditions (when) are worked out from the original values')
+    return lines
+
+
+def time_source_errors(plan: AnalysisPlan, requirements: 'InputRequirements') -> tuple:
+    """规则比较了elapsed、它的time_source是信号表或内存来源、这个来源却不会被读取时的错误（TIME-COND-01）。
+
+    参数: plan (AnalysisPlan): 已构建的计划；requirements (InputRequirements): 同一计划的读取需求。
+    返回: 英文错误文字的tuple；没有这种情况时为空tuple。
+    异常: 无。
+    原因: 这两种来源的elapsed从第一条记录算起；没有任何结果用到它的信号时它不会被读取，第一条记录无从得知。
+        只比较time、time_of_day的规则不用第一条记录（绝对时间的来源按时间设置换算，B4），不报错；
+        CAN文件来源不受影响：运行开始时直接读各文件的第一条报文。
+    """
+    kinds = {source.name: source.source_type for source in plan.sources}
+    names = {'signal_csv': 'a signal table', 'memory': 'a memory source'}
+    errors = []
+    for rule in plan.rules:
+        source = rule.time_source
+        if (source is None or kinds.get(source) not in names or requirements.for_source(source).active
+                or all(item.kind != 'elapsed' for item in rule.time_comparisons)):
+            continue
+        errors.append(f'{rule.rule_id}: elapsed is counted from the first record of time_source {source}, which is '
+                      f'{names[kinds[source]]}, but no result of this config uses a signal of {source}, so it is not read '
+                      f'and its first record is not known; use a signal of {source} in a condition or calculation, '
+                      'or set time_source to a source that is read')
+    return tuple(errors)
+
+
 def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
     """报告静态配置有效性及当前读取、执行和发布能力限制。
 
@@ -422,6 +495,9 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
             requirements = collect_input_requirements(plan)
         except (TypeError, ValueError) as error:
             errors += ('cannot work out the input needs: ' + str(error),)
+    if requirements is not None:
+        # 时间按信号表、内存来源换算而那个来源不会被读取（TIME-COND-01）：elapsed的零点无从得知，检查配置时就报出。
+        errors += time_source_errors(plan, requirements)
     # 状态来自当前实际接线，没有导入旧reader。
     capabilities = {'configuration_static': 'implemented', 'memory': 'implemented', 'signal_csv': 'implemented',
                     'can_blf': 'implemented', PROFILE_ID: 'implemented', 'can_asc': 'implemented','asc_or_blf':'implemented','raw_can_csv':'implemented',
@@ -442,6 +518,20 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
     if any(rule.start_end is not None for rule in plan.rules):
         capabilities['start_end'] = 'implemented' if not errors else 'unavailable'
         warnings.append('start_end records from a new rising edge of the start condition to the end condition or the time limit; the first start can be configured. timeout means the time ran out while the end condition could be checked; missing data stays interrupted/truncated. A new start during an activity is not queued, and files or batches do not reset it.')
+    if any(rule.transition is not None for rule in plan.rules):
+        capabilities['transition'] = 'implemented' if not errors else 'unavailable'
+        warnings.append('transition counts a jump only when the time right before it was in the from state (from true, to false) and the to state turns true at that moment; '
+                        'any other value in between, an expired signal or an invalid value breaks it. Hold durations are minimums in recorded time; a jump whose hold cannot be confirmed before the data ends is not written.')
+    # 规则条件里的时间比较（TIME-COND-01）：逐条列出，具体分析时间打开文件时才换算；执行走逐组循环。
+    notes = time_condition_messages(plan)
+    if notes:
+        capabilities['time_conditions'] = 'implemented' if not errors else 'unavailable'
+        warnings.extend(notes)
+    # 原帧导出里按信号改写（CAN-TOOLS-03/C2）：逐条列出信号、位置、写入的值与码、when。
+    edits = frame_edit_messages(plan)
+    if edits:
+        capabilities['frame_edits'] = 'implemented' if not errors else 'unavailable'
+        warnings.extend(edits)
     if any(rule.rule_type == 'window_delta' for rule in plan.rules):
         capabilities['window_delta'] = 'implemented' if not errors else 'unavailable'
         warnings.append('window_delta is judged over a complete finite window that holds each value until the next one; a short window or a gap gives UNKNOWN. It outputs rising instant events, the window settings stay in the plan, and it cannot be used as sequence input yet.')

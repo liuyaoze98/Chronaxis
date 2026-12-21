@@ -53,9 +53,12 @@ def sequence_dependencies(item, rules, bindings):
     dependencies = set()
     for name in (item.start_rule, item.response_rule):
         rule = catalog.get(name)
-        if rule is None or rule.rule_type not in ('rising_edge', 'falling_edge', 'start_only'):
-            raise ValueError('a sequence can only use rising, falling or start_only instant rules of this plan: ' + name)
-        dependencies.update(rule.condition.dependencies)
+        # 结果是一个时刻的跳转规则同样产生点事件，可以配对；结果是一段的不行。
+        instant = rule is not None and (rule.rule_type in ('rising_edge', 'falling_edge', 'start_only')
+                                        or rule.rule_type == 'transition' and not rule.transition.segment)
+        if not instant:
+            raise ValueError('a sequence can only use instant rules of this plan (rising, falling, start_only, or a transition without hold durations): ' + name)
+        dependencies.update(rule.dependencies)
     result = tuple(sorted(dependencies))
     bindings.require_synchronized(result)
     # 常量条件没有信号依赖，但使用dataset观测轴；其隐含时钟也必须与另一端相同。

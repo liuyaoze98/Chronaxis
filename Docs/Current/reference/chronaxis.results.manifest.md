@@ -15,6 +15,7 @@
 |[`RunMetadata`](#api-RunMetadata)|保存一次运行的身份、实际计算后端、时间解释及诊断摘要。通常从仍打开的AnalysisResult.metadata读取，不需要自行构造。来源明细字段是可选模型：只有调用方提供真实读取明细时才有内容。当前AnalysisRunner没有填充can_sources和text_can_sources，两者保持空元组；这不表示没有读取CAN文件，也不表示DBC已经校验。to_dict的摘要与详细模式见下方方法说明。|
 |[`RunMetadata.__post_init__`](#api-RunMetadata-__post_init__)|验证清单文本与明确会话范围，不访问外部输入。|
 |[`RunMetadata.estimated_bytes`](#api-RunMetadata-estimated_bytes)|在asdict/JSON复制前估算元数据与其临时对象开销。|
+|[`RunMetadata._transition_times`](#api-RunMetadata-_transition_times)|把跳转规则的时间差写成按规则名索引的JSON对象。|
 |[`RunMetadata.to_dict`](#api-RunMetadata-to_dict)|返回独立JSON兼容元数据，调用侧必须先预留estimated_bytes。|
 |[`_metadata_size`](#api-_metadata_size)|统计已校验元数据树的基础对象大小，不产生转换树。|
 |[`OutputManifest`](#api-OutputManifest)|保存成功发布目录、清单和固定白名单表行数；legacy只在启用时出现。|
@@ -52,7 +53,7 @@ from ..legacy.records import LegacyCANField
 保存一次运行的身份、实际计算后端、时间解释及诊断摘要。通常从仍打开的AnalysisResult.metadata读取，不需要自行构造。来源明细字段是可选模型：只有调用方提供真实读取明细时才有内容。当前AnalysisRunner没有填充can_sources和text_can_sources，两者保持空元组；这不表示没有读取CAN文件，也不表示DBC已经校验。to_dict的摘要与详细模式见下方方法说明。
 
 ```python
-RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = (), file_merge_notes: tuple[str, ...] = ()) -> None
+RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: str, config_version: int, source_time_interpretation: str, session_boundaries: tuple[tuple[str, int, int], ...], started_at: str, mapping_hashes: tuple[str, ...] = (), dbc_hashes: tuple[str, ...] = (), parsing_policy: str = 'decoded-results', dependency_versions: tuple[tuple[str, str], ...] = (), limitations: tuple[str, ...] = (), software_version: str = <factory>, device_label: str = 'pending', signal_bindings: tuple[chronaxis.core.binding.SignalDefinition, ...] = (), preset_bindings: tuple[chronaxis.results.binding_metadata.PresetBindingMetadata, ...] = (), can_sources: tuple[chronaxis.results.can_metadata.CANSourceMetadata, ...] = (), session_ids: tuple[str, ...] = (), text_can_sources: tuple[chronaxis.results.text_can_metadata.TextCANSourceMetadata, ...] = (), threshold_durations: tuple[chronaxis.results.threshold_metadata.SummaryThresholdDuration, ...] = (), detailed_diagnostics: bool = False, retain_work: bool = False, input_diagnostics: tuple[chronaxis.results.input_diagnostics.InputDiagnostic, ...] = (), trace_requested: bool = False, integrity_diagnostics: bool = False, frame_format_notices: tuple[tuple[str, chronaxis.results.can_metadata.CANFrameFormatNotice], ...] = (), analysis_outcome: chronaxis.results.analysis_outcome.AnalysisOutcome | None = None, aggregation_definitions: tuple = (), process_count: int = 1, worker_process_count: int = 0, selection_origins: tuple[tuple[str, str], ...] = (), file_merge_notes: tuple[str, ...] = (), transition_times: tuple[tuple[str, int, bool, bool, int | None], ...] = (), time_condition_notes: tuple[str, ...] = (), frame_edits: tuple[dict, ...] = (), frame_protection: tuple[dict, ...] = (), event_report: object = None) -> None
 ```
 
 ### 属性与数据字段
@@ -92,8 +93,13 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`worker_process_count`|int|否|0|实际启动并完成读取或计算的文件工作进程数，取值在0与process_count之间；0表示全部在主进程内完成。|
 |`selection_origins`|tuple[tuple[str, str], ...]|否|()|被事件计算引用的持续条件规则及实际统计起点，每项为(规则名, onset或confirmed)元组；没有这类规则时为空元组。写入清单时成为规则名到起点的对象。|
 |`file_merge_notes`|tuple[str, ...]|否|()|本次运行文件在时间上怎么接的说明与警告：没写file_merge而按先后读的原因、move_to_follow每个文件挪了多少、ASC相对时间分卷自动补的偏移等，每项一句文字；没有可说明的事项时为空元组。|
+|`transition_times`|tuple[tuple[str, int, bool, bool, int &#124; None], ...]|否|()|每条跳转规则（transition）一项：(规则名, 跳转时刻晚于事件开始的纳秒数, 结果是否为一段, 是否检测掉线, 最后一次更新早于跳转时刻的纳秒数或None)；没有跳转规则时为空元组。写入清单时成为规则名到这些时间差的对象。|
+|`time_condition_notes`|tuple[str, ...]|否|()|规则条件里每个时间比较实际换算到的分析时间（TIME-COND-01），英文，每个比较一行；没有时间比较时为空元组，有内容时始终输出。|
+|`frame_edits`|tuple[dict, ...]|否|()|原帧导出里每条改写一项（CAN-TOOLS-03）：edit（第几条）、where、text、when、frames（hit、changed、unchanged、other_branch、not_only_if、too_short、overridden、first_ns、last_ns）及可选note；没有改写时为空元组，有内容时始终输出。|
+|`frame_protection`|tuple[dict, ...]|否|()|打开计数器与校验码校正时每个报文一项（CAN-TOOLS-03/C3）：protection（第几项）、where、text、message、algorithm、frames（frames、renumbered、recalculated、short、checked、mismatched、counted、gaps）与warning（原文件里不符的帧超过一半时的提醒，否则为None）；没打开校正时为空元组，有内容时始终输出。|
+|`event_report`|object|否|None|请求了事件报告时写报告所需的事实（输入文件的时间范围与规则说明）；没有请求时为None。只供写报告用，不写进清单JSON。|
 
-源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RunMetadata-__post_init__"></a>
 ### `RunMetadata.__post_init__`
@@ -125,7 +131,7 @@ TypeError/ValueError为结构或事实格式错误。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:78`](../../../src/chronaxis/results/manifest.py#L78)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:84`](../../../src/chronaxis/results/manifest.py#L84)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -153,7 +159,35 @@ RunMetadata.estimated_bytes() -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:223`](../../../src/chronaxis/results/manifest.py#L223)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:246`](../../../src/chronaxis/results/manifest.py#L246)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-RunMetadata-_transition_times"></a>
+### `RunMetadata._transition_times`
+
+把跳转规则的时间差写成按规则名索引的JSON对象。
+
+```python
+RunMetadata._transition_times() -> dict
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+{规则名: {jump_after_start_ns: 跳转时刻晚于事件开始的纳秒数}}；检测掉线的规则另有last_update_before_jump_ns（最后一次更新早于跳转时刻的纳秒数，本次没有发生掉线时为null）。
+
+#### 异常说明
+
+无，字段已在构造时校验。
+
+返回类型：dict。
+
+源码：[`src/chronaxis/results/manifest.py:258`](../../../src/chronaxis/results/manifest.py#L258)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RunMetadata-to_dict"></a>
 ### `RunMetadata.to_dict`
@@ -181,7 +215,7 @@ RunMetadata.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:235`](../../../src/chronaxis/results/manifest.py#L235)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:268`](../../../src/chronaxis/results/manifest.py#L268)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_metadata_size"></a>
 ## `_metadata_size`
@@ -208,7 +242,7 @@ _metadata_size(value) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:338`](../../../src/chronaxis/results/manifest.py#L338)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:397`](../../../src/chronaxis/results/manifest.py#L397)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-OutputManifest"></a>
 ## `OutputManifest`
@@ -230,7 +264,7 @@ OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Pat
 |`row_counts`|tuple[tuple[str, int], ...]|是|无|各固定结果表的实际行数记录。|
 |`status`|str|否|'completed'|本次发布结果状态，成功为completed。|
 
-源码：[`src/chronaxis/results/manifest.py:365`](../../../src/chronaxis/results/manifest.py#L365)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:424`](../../../src/chronaxis/results/manifest.py#L424)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-OutputManifest-__post_init__"></a>
 ### `OutputManifest.__post_init__`
@@ -262,7 +296,7 @@ TypeError/ValueError为字段错误。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:375`](../../../src/chronaxis/results/manifest.py#L375)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:434`](../../../src/chronaxis/results/manifest.py#L434)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ExportManifest"></a>
 ## `ExportManifest`
@@ -281,7 +315,7 @@ ExportManifest(output_dir: pathlib.Path, manifest_path: pathlib.Path, output_fil
 |`manifest_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|本次带时间后缀的完成清单Path，直接使用实际返回路径。|
 |`output_files`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), ...]|是|无|本次导出的数据文件Path元组，不含由manifest_path单独提供的完成清单。|
 
-源码：[`src/chronaxis/results/manifest.py:392`](../../../src/chronaxis/results/manifest.py#L392)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:451`](../../../src/chronaxis/results/manifest.py#L451)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ExportManifest-__post_init__"></a>
 ### `ExportManifest.__post_init__`
@@ -307,4 +341,4 @@ None。
 
 类型或路径错，不访问文件。
 
-源码：[`src/chronaxis/results/manifest.py:399`](../../../src/chronaxis/results/manifest.py#L399)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:458`](../../../src/chronaxis/results/manifest.py#L458)（行号对应 Chronaxis 0.6.0 源码）。

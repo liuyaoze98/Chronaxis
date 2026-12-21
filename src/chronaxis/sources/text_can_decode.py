@@ -11,10 +11,12 @@ DBC沿用decode_choices=False/allow_truncated=True参数，但新入口先严格
 
 from dataclasses import dataclass
 from decimal import Decimal
+import os
 from hashlib import file_digest
 from pathlib import Path
 
 from ..dbc_loading import load_dbc_file
+from .bit_fields import is_bit_field
 
 from ..core.binding import SignalDefinition
 from ..core.validation import require_identifier
@@ -107,6 +109,10 @@ class DecodedCANRecord:
             raise ValueError('A frame that was not decoded cannot have rebuilt values')
 
 
+# 整块解码（PERF-ROUND3-01/G6；原始报文CSV的整段解码为G4）。开关设为0时保持逐帧解码，用于对照与排查。
+BLOCK_DECODE = os.environ.get('CHRONAXIS_BLOCK_DECODE', '1') != '0'
+
+
 class CANTextDecodeRead:
     """拥有单次DBC和逐文件解析器；EOF后保有限元数据到显式close。"""
 
@@ -185,6 +191,8 @@ class CANTextDecodeRead:
         self._extra_fields=() if database_context is None else database_context.extra_fields
         self._frame_values=self._frame_layout=()
         self._known_field_keys = None
+        # 位段信号（BIT-SIGNAL-01）：帧比位段所需字节短的帧数，按字段键累计；运行结束时写进说明。
+        self.short_bit_frames = {}
         self._held_cost = self._fixed_cost = self._dbc_cost = self._metadata_cost = 0
         self._db = self._raw = self._metadata = None
         # 是否已完成首次准备（加载DBC、建绑定）；没有DBC的来源准备后_db仍为None，不能再用_db判断（FRAME-CONVERT-01）。
@@ -306,29 +314,35 @@ class CANTextDecodeRead:
             'dbc_sha256':before,'fields':facts,'decode_choices':False,'allow_truncated':True,
             'selected_length_check':'legacy' if self._legacy_blf_decode else 'partial' if self.spec.decode_policy=='partial' else 'exact',
             'decode_scope':self._serial_blf_policy or 'requested','cantools_version':cantools.__version__,
-            'record_check_scope':'selected_ids' if ((self._selected_ids is not None and self.spec.source_type=='raw_can_csv') or (self._serial_blf_policy is not None and self._emit_frame_ids is not None and self.spec.input_check=='auto')) else 'source',
+            'record_check_scope':'selected_ids' if ((self.spec.source_type=='raw_can_csv' and (self._selected_ids is not None or self._emit_frame_ids is not None and self.spec.input_check=='auto')) or (self._serial_blf_policy is not None and self._emit_frame_ids is not None and self.spec.input_check=='auto')) else 'source',
             'time_order_check_scope':'none' if self._blf_time_scope=='none' else 'selected_ids' if self._time_frame_ids is not None else 'source'})
         self._prepared = True
 
     def _start_without_dbc(self, cantools: 'ModuleType') -> None:
-        """来源没有DBC时的首次准备（FRAME-CONVERT-01）：不加载DBC，不解码任何报文，只交付原帧与时间。
+        """来源没有DBC时的首次准备：不加载DBC。没有信号时只交付原帧与时间（FRAME-CONVERT-01）；
+        信号全是位段写法时（BIT-SIGNAL-01）照常建绑定，直接按字节和位取值。
 
         参数: cantools (module): 已导入的cantools，只用来记录版本。
         返回: None。
-        异常: ValueError为没有DBC却要解码信号或借用DBC上下文（规划阶段已拒绝，这里防止直接调用时出错）；预算错误。
+        异常: ValueError为没有DBC却要解码DBC信号、要DBC周期或借用DBC上下文（规划阶段已拒绝，这里防止直接调用时出错）；预算错误。
         """
-        if self._fields or self._extra_fields or self._database_context is not None or self._cycle_fields or self._metadata_fields:
+        fields = tuple(dict.fromkeys(field for _,field in self._fields))
+        # 要周期或只作时钟的字段不解码取值，但同样必须是位段字段：周期取信号声明的period，不查DBC。
+        described = tuple(dict.fromkeys((*fields,*self._cycle_fields,*self._metadata_fields)))
+        if (any(not is_bit_field(field.signal) for field in described) or self._extra_fields or self._database_context is not None):
             raise ValueError('The source has no DBC, so signals cannot be decoded; write dbc_by_channel for the source')
-        # 绑定表为空：每帧都没有要解码的字段；原始CSV缺帧型列时也不能从DBC补。
+        # 没有信号时绑定表为空，每帧都没有要解码的字段；原始CSV缺帧型列时也不能从DBC补。
         from ..legacy.binding import FrameBindingResolver
-        self._binding_resolver = FrameBindingResolver(None, ())
-        self._field_keys, self._known_field_keys = {}, frozenset()
-        _reserve_owned_ram(self,4096,'_metadata_cost')
+        self._binding_resolver = FrameBindingResolver(None, fields)
+        self._field_keys = {field:field.key for field in fields}
+        self._known_field_keys = frozenset(self._field_keys.values())
+        facts = _field_metadata(None,described,cycle_fields=self._cycle_fields)
+        _reserve_owned_ram(self,4096+_metadata_bytes(freeze_metadata(facts))*16,'_metadata_cost')
         self._metadata = freeze_metadata({'profile':'can-text-v1','dbc_path':None,
-            'dbc_sha256':None,'fields':[],'decode_choices':False,'allow_truncated':True,
+            'dbc_sha256':None,'fields':facts,'decode_choices':False,'allow_truncated':True,
             'selected_length_check':'legacy' if self._legacy_blf_decode else 'partial' if self.spec.decode_policy=='partial' else 'exact',
             'decode_scope':self._serial_blf_policy or 'requested','cantools_version':cantools.__version__,
-            'record_check_scope':'selected_ids' if ((self._selected_ids is not None and self.spec.source_type=='raw_can_csv') or (self._serial_blf_policy is not None and self._emit_frame_ids is not None and self.spec.input_check=='auto')) else 'source',
+            'record_check_scope':'selected_ids' if ((self.spec.source_type=='raw_can_csv' and (self._selected_ids is not None or self._emit_frame_ids is not None and self.spec.input_check=='auto')) or (self._serial_blf_policy is not None and self._emit_frame_ids is not None and self.spec.input_check=='auto')) else 'source',
             'time_order_check_scope':'none' if self._blf_time_scope=='none' else 'selected_ids' if self._time_frame_ids is not None else 'source'})
         self._prepared = True
 
@@ -340,8 +354,10 @@ class CANTextDecodeRead:
         """
         frame = raw.frame
         self._frame_values=self._frame_layout=()
-        # 没有DBC：不解码，原帧照常交付（FRAME-CONVERT-01）。
-        if self._db is None:
+        # 位段字段表（BIT-SIGNAL-01）；配置里没有位段信号时为空，下面的DBC路径与原来逐行相同。
+        bits = self._binding_resolver.bits
+        # 没有DBC也没有位段信号：不解码，原帧照常交付（FRAME-CONVERT-01）。
+        if self._db is None and not bits:
             return (), 'unselected'
         # 普通文本政策不从远程/错误帧生成信号；纯BLF legacy沿旧政策尝试解码。
         if (frame.is_remote_frame or frame.is_error_frame) and not self._legacy_blf_decode:
@@ -351,7 +367,7 @@ class CANTextDecodeRead:
         if not selected and not decode_all:
             if not self._classify_unselected:
                 return (),'unselected'
-            return (), 'unselected' if any(message.frame_id == frame.arbitration_id for message in self._db.messages) else 'unknown'
+            return (), 'unselected' if self._db is not None and any(message.frame_id == frame.arbitration_id for message in self._db.messages) else 'unknown'
         message = self._binding_resolver.message_for(frame, selected) if selected else None
         if message is not None:
             try:
@@ -368,7 +384,8 @@ class CANTextDecodeRead:
                 raise CANTextError(raw.path,raw.line_number,'Failed to decode a frame defined in the DBC: '+str(error)) from error
         else:
             try:
-                values = message.decode(frame.data, decode_choices=False, allow_truncated=True)
+                # 这一帧只选中位段字段时没有DBC定义可解（BIT-SIGNAL-01），值由下面的位段解码给出；其余情况与原来相同。
+                values = {} if message is None else message.decode(frame.data, decode_choices=False, allow_truncated=True)
             except DecodeError as error:
                 if self.spec.decode_policy == 'legacy' and not self._legacy_blf_decode:
                     raise CANTextError(raw.path,raw.line_number,'Failed to decode a frame defined in the DBC: '+str(error)) from error
@@ -385,6 +402,17 @@ class CANTextDecodeRead:
             self._frame_values=tuple((name,value) for name,value in values.items() if name in names)
             self._frame_layout=tuple((signal.name,int(signal.conversion.numeric_scaled_to_raw(values[signal.name])))
                 for signal in message.signals if signal.is_multiplexer and signal.name in values)
+        if bits:
+            # 位段字段（BIT-SIGNAL-01）各用自己的定义取值；only_if不符或帧太短的不在taken里，这一帧就不交付它，
+            # 不当作一次无效更新。位段不做DBC那样的整帧长度检查：没有声明的报文长度可比，按每个位段所需的字节判断。
+            try:
+                taken = dict(self._binding_resolver.bit_values(frame, selected, self.short_bit_frames))
+            except (DecodeError,ValueError,KeyError) as error:
+                raise CANTextError(raw.path,raw.line_number,'Failed to take bits from a frame: '+str(error)) from error
+            result = tuple((self._field_keys[field],taken[field] if field in bits else values.get(field.signal))
+                           for field in dict.fromkeys(selected) if field not in bits or field in taken)
+            # 只有位段字段而一个都不带时，与不含所需信号的帧同样处理。
+            return (result,'decoded') if result else ((),'unselected')
         # 同一原字段可有多个分析别名；只交付一次物理值，额外转换由pack_decoded按别名执行。
         return tuple((self._field_keys[field],values.get(field.signal)) for field in dict.fromkeys(selected)),'decoded'
 
@@ -426,11 +454,16 @@ class CANTextDecodeRead:
                             retain_original=self._trace,retain_source_time=self._retain_source_time or self._trace,
                             **({'flag_resolver':self._binding_resolver.missing_flags,
                                 'selected_ids':self._selected_ids,
-                                **({'emit_frame_ids':tuple(sorted(self._emit_frame_ids)),'channel':self.spec.channel}
+                                # PERF-ROUND3-01/G4：input_check为auto时，用不到的行只读ID，不再逐行核对；full仍核对全部行。
+                                **({'emit_frame_ids':tuple(sorted(self._emit_frame_ids)),'channel':self.spec.channel,
+                                    'skip_unused_rows':self.spec.input_check=='auto'}
                                    if self._emit_frame_ids is not None and self._selected_ids is None else {})} if factory is CANCSVRead else
                                {'time_selector':self._time_selected if self._time_frame_ids is not None else None,
                                 'previous_exact_time':self._last_selected_time,
-                                'first_anchor_ns':self.anchor_ns} if factory is ASCRead else
+                                'first_anchor_ns':self.anchor_ns,
+                                # PERF-ROUND3-01：只核所需帧的顺序时，其余普通数据行不必逐行解析；读取器按全部帧统计帧数与首末时间。
+                                **({'project_ids':frozenset(self._time_frame_ids),'project_channel':self.spec.channel}
+                                   if self._time_frame_ids is not None else {})} if factory is ASCRead else
                                {'emit_frame_ids':self._emit_frame_ids,'channel':None if self._serial_blf_policy is not None else self.spec.channel,
                                 'binary_time':self._serial_blf_policy is not None,
                                 'previous_order_ns':int(self._last_selected_time.scaleb(9)) if self._serial_blf_policy is not None and self._last_selected_time is not None else None,
@@ -451,6 +484,7 @@ class CANTextDecodeRead:
                     if isinstance(self._raw, BLFRead) and self.spec.input_check == 'auto' and self._serial_blf_policy != 'all':
                         self.full_check_count += self._raw.full_check_count
                     self._blf_observation()
+                    self._asc_observation()
                     self._csv_observation(True)
                     if isinstance(self._raw, ASCRead):
                         # full模式的最后元数据时刻也延续；按需模式只保所需帧，空文件不清零。
@@ -468,6 +502,7 @@ class CANTextDecodeRead:
                     self.last_ns = raw.time_ns if self.last_ns is None else max(self.last_ns,raw.time_ns)
                 self.count = self._completed_count + self._raw.count
                 self._blf_observation()
+                self._asc_observation()
                 self._csv_observation(False)
                 # 首个取得日期参照的文件即为分卷建议的基准；并行时每个工作读取器只处理一个文件。
                 if self.anchor_ns is None and getattr(self._raw,'anchor_ns',None) is not None:
@@ -512,6 +547,299 @@ class CANTextDecodeRead:
             _cleanup_owner(self,error,'text_can_cleanup_owner','text CAN reading')
             raise
 
+    def block_columns(self, raw_sequence: bool):
+        """把下一块BLF里挑中的帧（或原始报文CSV里下一段要交出的行，见_csv_columns）整批解码成一个列块
+        （PERF-ROUND3-01/G6、G4），不为每一帧建记录。
+
+        参数:
+            raw_sequence (bool): True时序号列取各帧在原文件内的帧序号（工作进程用），False时取全部文件连续的序号
+                （与逐条交付的记录相同）。
+        返回: CANColumnChunk（至少一行）；现在不能整批处理时为None——调用方照常逐条next，由逐条路径处理这一块或报错。
+        异常: 读取下一块时与逐帧读取相同的错误。
+        只在最常见的读法上启用：纯BLF按ID挑帧、有DBC、没有位段信号、不保留原帧与记录时间、不带重采样用的DBC上下文；
+        单个BLF文件的串行读法只在按需解码（requested）时启用，全部解码（all）仍逐帧。一块里只要有一处逐帧解码时可能报错或要特别处理的情况（数据长度与DBC不符、
+        同一绑定对上多种帧型、时间早于上一文件的结尾等），这一块就整块留给逐条路径，报错与原来相同。
+        各列与逐条解码后收成的列块相同：时间、序号、帧身份与字段键相同的行归一种布局，布局按首次出现的先后排列；
+        规整的信号整批取值（dbc_columns），其余信号逐帧调用cantools。
+        """
+        raw = self._raw
+        if BLOCK_DECODE and type(raw) is CANCSVRead:
+            return self._csv_columns(raw, raw_sequence)
+        if (not BLOCK_DECODE or type(raw) is not BLFRead or not self._prepared or self._db is None or self._binding_resolver.bits
+                or self._serial_blf_policy not in (None, 'requested') or self._legacy_blf_decode or self._database_context is not None
+                or self._post_decode_frame_ids is not None or self._emit_frame_ids is None or self._trace
+                or self._retain_source_time or self._closed or self._failed
+                or (self._time_frame_ids is not None and not self._emit_frame_ids <= self._time_frame_ids)):
+            return None
+        import numpy as np
+        from ..execution.can_columns import CANColumnChunk, _typed
+        try:
+            while True:
+                found = raw.selected_block()
+                if found is None:
+                    return None
+                block, chosen = found
+                if not chosen.size:
+                    # 这一块没有目标帧：整批计入首末时间与帧数，接着看下一块。
+                    raw.take_block(block, chosen)
+                    self._after_block(raw)
+                    continue
+                built = self._block_layouts(block, chosen, np, _typed)
+                if built is None:
+                    raw.leave_block()
+                    return None
+                layouts, rows, columns, decoded = built
+                # 时间不早于上一条交付的目标帧（跨文件时是上一文件的最后一条）；早了就留给逐条路径按原文字报错。
+                if self._last_selected_time is not None:
+                    first_seconds = float(block.seconds[int(chosen[0])])
+                    if Decimal(f'{raw._mapped(first_seconds)}e-9') < self._last_selected_time:
+                        raw.leave_block()
+                        return None
+                sequences, times = raw.take_block(block, chosen)
+                self._after_block(raw)
+                self._last_selected_time = Decimal(f'{int(times[-1])}e-9')
+                if self.first_order_time is None:
+                    self.first_order_time = Decimal(f'{int(times[0])}e-9')
+                self.decode_calls += decoded
+                self.retained_count += len(times)
+                if not raw_sequence:
+                    sequences = sequences + self._completed_count
+                return CANColumnChunk(times, None, sequences, layouts, rows, columns)
+        except StopIteration:
+            raise
+        except BaseException as error:
+            self._failed = True
+            _cleanup_owner(self,error,'text_can_cleanup_owner','text CAN reading')
+            raise
+
+    @property
+    def block_boundary(self) -> bool:
+        """当前BLF读取器是否正停在两块之间（上一块里挑中的帧已取完）。参数: 无。返回: bool。异常: 无。
+
+        逐条收集列块的循环在这里停一下，下一次先试block_columns，使整块解码尽快接上。
+        """
+        raw = self._raw
+        return type(raw) is BLFRead and raw.block_done or type(raw) is CANCSVRead and self._csv_blocks(raw) and raw.run_done
+
+    def _csv_blocks(self, raw: 'CANCSVRead') -> bool:
+        """这个来源的原始报文CSV能否整段解码（只看读取设置，不看下一段的内容）。参数: raw为当前的原始报文CSV读取器。返回: bool。异常: 无。
+
+        条件与BLF的整块解码相同（有DBC、没有位段信号、不保留原帧与记录时间等）；另要求读取器交出的行都参与时间先后的核对、
+        都要交付——只核部分ID的先后、或交付前还要再筛ID时保持逐条读取。
+        """
+        return not (not BLOCK_DECODE or not self._prepared or self._db is None or self._binding_resolver.bits
+                    or self._serial_blf_policy is not None or self._database_context is not None
+                    or self._post_decode_frame_ids is not None or self._trace or self._retain_source_time or self._closed or self._failed
+                    or self._time_frame_ids is not None or self._emit_frame_ids is not None and raw._emit is None)
+
+    def _after_block(self, raw: 'BLFRead') -> None:
+        """整批计入一块之后，更新帧数、来源时间范围和日期参照，与逐条读取时每条记录后的更新相同。
+
+        参数: raw为当前BLF读取器。返回: None。异常: 无。
+        """
+        self.count = self._completed_count + raw.count
+        self._blf_observation()
+        if self.anchor_ns is None and raw.anchor_ns is not None:
+            self.anchor_ns,self.anchor_has_fraction = raw.anchor_ns,raw.anchor_has_fraction
+
+    def _block_layouts(self, block: object, chosen: object, np: object, typed: object):
+        """把一块BLF里挑中的帧按帧身份分组并取出各字段的值。
+
+        参数:
+            block: 当前块（全是经典CAN帧）。
+            chosen: 挑中帧在块内的下标，升序。
+            np: numpy模块。
+            typed: 把一列Python值收成数组的函数（列块用的同一个）。
+        返回: (布局tuple, 各布局的行号tuple, 各布局的值列tuple, 实际解码的帧数)；这一块不能整批处理时为None。
+        异常: 无（逐帧路径会报错的情形都返回None，由它报出）。
+        """
+        from ..legacy.worker import _frame
+        flags, dlc, raw_id = block.classic
+        flags, dlc, raw_id = flags[chosen], dlc[chosen].astype(np.int64), raw_id[chosen]
+        if int(dlc.max()) > 15:
+            # 经典帧的DLC大于15时“DLC应有的字节数”与实际的8个字节不符，逐帧路径在长度检查处报错。
+            return None
+        return self._layouts(block.channel[chosen], block.arbitration_id[chosen], (raw_id & 0x80000000) != 0, (flags & 0x80) != 0,
+                             np.minimum(dlc, 8), lambda members: block.payloads(chosen[members]),
+                             lambda member: _frame(block.message(int(chosen[member]))), np, typed)
+
+    def _layouts(self, channel: object, identifier: object, extended: object, remote: object, sizes: object,
+                 payloads_of: object, frame_of: object, np: object, typed: object):
+        """把一批经典CAN帧按帧身份分组并取出各字段的值（BLF的一块、原始报文CSV的一段共用）。
+
+        参数:
+            channel: 各帧的通道（从0起，int64数组）。
+            identifier: 各帧的报文ID（不含扩展位）。
+            extended: 各帧是否扩展帧（bool数组）。
+            remote: 各帧是否远程帧（bool数组）。
+            sizes: 各帧的数据字节数（0到8）。
+            payloads_of: callable(组内各帧的位置数组) -> uint8矩阵，形状(帧数, 8)。
+            frame_of: callable(一帧的位置) -> 这一帧的原帧（LegacyRawFrame），用来确定这种报文怎样解码。
+            np: numpy模块。
+            typed: 把一列Python值收成数组的函数（列块用的同一个）。
+        返回: (布局tuple, 各布局的行号tuple, 各布局的值列tuple, 实际解码的帧数)；这批帧不能整批处理时为None。
+        异常: 无（逐帧路径会报错的情形都返回None，由它报出）。
+        """
+        # 分组键：通道、是否远程帧、是否扩展帧、报文ID；稳定排序保持组内的先后。
+        codes = (channel << 31) | (remote.astype(np.int64) << 30) | (extended.astype(np.int64) << 29) | identifier
+        order = np.argsort(codes, kind='stable')
+        sorted_codes = codes[order]
+        starts = np.flatnonzero(np.concatenate(([True], sorted_codes[1:] != sorted_codes[:-1])))
+        stops = np.concatenate((starts[1:], [len(sorted_codes)]))
+        policy = 'strict' if self.spec.decode_policy == 'legacy' else self.spec.decode_policy
+        groups, decoded = [], 0
+        for start, stop in zip(starts.tolist(), stops.tolist()):
+            members = np.sort(order[start:stop])
+            plan = self._group_plan(int(sorted_codes[start]), frame_of, int(members[0]))
+            if plan is None:
+                return None
+            identity, keys, message, plans, names = plan
+            if message is None:
+                # 远程帧，或没有所选字段的帧：照常交付这一行，不带值。
+                groups.append((int(members[0]), (identity, ()), members, ()))
+                continue
+            lengths = sizes[members]
+            expected = message.length
+            if policy != 'legacy' and bool((lengths != expected).any() if policy == 'strict' else (lengths > expected).any()):
+                return None
+            decoded += len(members)
+            columns = None
+            payloads = payloads_of(members)
+            if plans is not None and int(lengths.min()) >= expected:
+                columns = [plans.take(payloads, name) for name in names]
+                if any(column is None for column in columns):
+                    columns = None
+            if columns is None:
+                columns = self._group_values(payloads, lengths.tolist(), message, names, typed)
+                if columns is None:
+                    return None
+            groups.append((int(members[0]), (identity, keys), members, tuple(columns)))
+        # 布局按各自第一行出现的先后排列，与逐条收集时相同。
+        groups.sort(key=lambda item: item[0])
+        return (tuple(item[1] for item in groups), tuple(item[2].astype(np.intp) for item in groups),
+                tuple(item[3] for item in groups), decoded)
+
+    def _group_plan(self, code: int, frame_of: object, member: int):
+        """取一种帧（通道、报文ID、帧型相同）的解码安排；每种帧只在第一次遇到时算一次。
+
+        参数: code为分组键；frame_of为按位置建原帧的函数；member为这种帧的一个位置（用来建一条有代表性的原帧）。
+        返回: (帧身份六元组, 字段键tuple, DBC报文或None, 整批取值对象或None, 信号名tuple)；
+            逐帧路径在这种帧上会报错（绑定歧义等）时为None。
+        异常: 无。
+        """
+        cache = self.__dict__.setdefault('_block_plans', {})
+        if code in cache:
+            return cache[code]
+        from .dbc_columns import MessageColumns
+        frame = frame_of(member)
+        identity = (frame.channel, frame.arbitration_id, frame.is_extended_id, frame.is_fd, frame.is_remote_frame, frame.is_error_frame)
+        plan = None
+        try:
+            if frame.is_remote_frame or frame.is_error_frame:
+                plan = (identity, (), None, None, ())
+            else:
+                selected = self._binding_resolver.fields_for(frame)
+                if not selected:
+                    plan = (identity, (), None, None, ())
+                else:
+                    message = self._binding_resolver.message_for(frame, selected)
+                    fields = tuple(dict.fromkeys(selected))
+                    if message is not None:
+                        columns = self.__dict__.setdefault('_message_columns', {})
+                        if id(message) not in columns:
+                            columns[id(message)] = MessageColumns(message)
+                        plan = (identity, tuple(self._field_keys[field] for field in fields), message, columns[id(message)],
+                                tuple(field.signal for field in fields))
+        except ValueError:
+            plan = None
+        if plan is not None:
+            cache[code] = plan
+        return plan
+
+    def _group_values(self, payloads: object, lengths: list, message: object, names: tuple, typed: object):
+        """逐帧调用cantools取一组帧的值（不能整批取值的信号、数据比报文短的帧）。
+
+        参数: payloads为这组帧的数据字节矩阵；lengths为各帧的数据字节数；message为DBC报文；
+            names为要取的信号名；typed为把一列值收成数组的函数。
+        返回: 各信号一列（数组或list）；逐帧路径在某一帧上会报错时为None。
+        异常: 无。
+        与_decode的处理相同：解码失败且政策不是legacy时这一帧各信号记为None；政策为legacy时逐帧路径会报错，这里返回None交给它。
+        """
+        from cantools.database.errors import DecodeError
+        values = []
+        if self._serial_blf_policy is not None:
+            # 单个BLF文件的串行读法沿用它自己的解码政策：解码失败的帧各信号记为None，不报错（与_decode相同）。
+            from types import SimpleNamespace
+            for row, size in zip(payloads, lengths):
+                values.append(decode_serial_frame(self._db, SimpleNamespace(arbitration_id=message.frame_id, data=row[:size].tobytes()),
+                                                  message, self._duplicate_ids))
+            return [typed([item.get(name) for item in values]) for name in names]
+        for row, size in zip(payloads, lengths):
+            try:
+                values.append(message.decode(row[:size].tobytes(), decode_choices=False, allow_truncated=True))
+            except DecodeError:
+                if self.spec.decode_policy == 'legacy':
+                    return None
+                values.append({})
+            except (ValueError, KeyError):
+                return None
+        return [typed([item.get(name) for item in values]) for name in names]
+
+    def _csv_columns(self, raw: 'CANCSVRead', raw_sequence: bool):
+        """把原始报文CSV里下一段要交出的行整段解码成一个列块（PERF-ROUND3-01/G4），不为每一行建记录。
+
+        参数: raw为当前的原始报文CSV读取器；raw_sequence含义同block_columns。
+        返回: CANColumnChunk（至少一行）；现在不能整段处理时为None，调用方照常逐条next。
+        异常: CANTextError为本文件第一行早于上一文件最后一行、或这一段第一行早于上一条交付的目标帧（文字与逐条读取相同）；
+            读下一块时读取器的原错误。
+        启用条件见_csv_blocks，且读取器是限定了ID的整批解析（只交出指定ID，或按ID跳行）。
+        按ID跳行时别的通道上同ID的行照常交付、不带值，与逐条读取相同。
+        一段里有逐条解码会报错或要特别处理的情况（数据长度与DBC不符、同一绑定对上多种帧型）时，这一段改为逐条交出。
+        """
+        if not self._csv_blocks(raw):
+            return None
+        import numpy as np
+        from ..execution.can_columns import CANColumnChunk, _typed
+        try:
+            piece = raw.peek_run()
+            if piece is None:
+                return None
+            block, part, times, extended, base_line, base_count = piece
+            built = self._layouts(block.channel[part], block.identifier[part], extended[part] == 1, np.zeros(len(part), dtype=bool),
+                                  block.size[part], lambda members: block.data[part[members]],
+                                  lambda member: raw.run_frame(piece, member), np, _typed)
+            if built is None:
+                raw.leave_run()
+                return None
+            layouts, rows, columns, decoded = built
+            raw.commit_run()
+            # 以下各步与逐条读取时每条记录之后的更新相同：来源时间范围、帧数、分卷交界与目标帧的时间先后。
+            first, last = int(times[0]), int(times[-1])
+            self.first_ns = first if self.first_ns is None else min(self.first_ns, first)
+            self.last_ns = last if self.last_ns is None else max(self.last_ns, last)
+            self.count = self._completed_count + raw.count
+            self._csv_observation(False)
+            current = Decimal(f'{first}e-9')
+            if self._last_selected_time is not None and current < self._last_selected_time:
+                raise CANTextError(raw.spec.path, base_line + int(part[0]) + 1, boundary_message(
+                    self._last_selected_time, current, relative=False, name=raw.spec.path.name, current_anchor=None,
+                    first_anchor=self.anchor_ns, current_fraction=False))
+            self._last_selected_time = Decimal(f'{last}e-9')
+            if self.first_order_time is None:
+                self.first_order_time = current
+            self.decode_calls += decoded
+            self.retained_count += len(times)
+            sequences = base_count + part.astype(np.int64)
+            if not raw_sequence:
+                sequences = sequences + self._completed_count
+            return CANColumnChunk(times, None, sequences, layouts, rows, columns)
+        except StopIteration:
+            raise
+        except BaseException as error:
+            self._failed = True
+            _cleanup_owner(self,error,'text_can_cleanup_owner','text CAN reading')
+            raise
+
     def _blf_observation(self):
         """接收BLF投影前已核的范围和顺序事实。参数: 无。返回: None。异常: 无。
 
@@ -523,16 +851,25 @@ class CANTextDecodeRead:
             if self._time_frame_ids is None:
                 if self.first_order_time is None and self._raw.first_order_ns is not None:
                     self.first_order_time=Decimal(f'{self._raw.first_order_ns}e-9')
-                if self._raw.last_order_ns is not None:
-                    current=Decimal(f'{self._raw.last_order_ns}e-9')
-                    # EOF或当前记录之后的全来源时间，不在当前记录检查之前前移比较点。
-                    if self._raw.closed:
-                        self._last_selected_time=current
+                # EOF或当前记录之后的全来源时间，不在当前记录检查之前前移比较点；只有文件读完时才用得到这个值，平时不构造。
+                if self._raw.closed and self._raw.last_order_ns is not None:
+                    self._last_selected_time=Decimal(f'{self._raw.last_order_ns}e-9')
+    def _asc_observation(self) -> None:
+        """接收“只交出指定报文”的ASC读取器按全部帧统计的最早、最晚时间。参数: 无。返回: None。异常: 无。
+
+        这种读取器不为用不到的报文建记录（PERF-ROUND3-01），来源的时间范围要从它那里取；文件尾部只有无关帧时也更新来源结束。
+        逐行读取的ASC读取器不提供这两个值，这里什么也不做。
+        """
+        if isinstance(self._raw, ASCRead) and self._raw.first_ns is not None:
+            self.first_ns = self._raw.first_ns if self.first_ns is None else min(self.first_ns, self._raw.first_ns)
+            self.last_ns = self._raw.last_ns if self.last_ns is None else max(self.last_ns, self._raw.last_ns)
+
     def _csv_observation(self, finished: bool) -> None:
         """接收“只交出指定ID”的CSV读取器按全部行统计的事实。参数: finished为这个文件是否已读完。返回: None。
         异常: CANTextError为本文件第一行早于上一文件最后一行（文字与逐条交付全部帧时相同）。
 
-        这种读取器不为无关报文建记录，所以来源的最早、最晚时间要从它那里取；分卷交界的时间先后也按全部行核对：
+        这种读取器不为无关报文建记录，所以来源的最早、最晚时间要从它那里取；分卷交界的时间先后也按它实际解析了的行核对
+        （input_check为full时是全部行；为auto时是目标行与每块首末行，文件的第一行与最后一行总在其中）：
         每个文件第一次有统计时，拿它第一行的时间与上一文件最后一行比较；文件读完时，把比较点推进到它的最后一行。
         """
         raw = self._raw

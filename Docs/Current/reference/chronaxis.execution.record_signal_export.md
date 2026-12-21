@@ -22,6 +22,7 @@
 |[`RecordSignalExport._begin`](#api-RecordSignalExport-_begin)|第一次需要写出时确定真实起点，末端暂以请求上限约束。|
 |[`RecordSignalExport._flush`](#api-RecordSignalExport-_flush)|交出上一实际组并释放待定费用。|
 |[`RecordSignalExport.observe`](#api-RecordSignalExport-observe)|仅保所选样本的一个完整时刻；不在最新值状态里重复保存导出值。|
+|[`RecordSignalExport.observe_samples`](#api-RecordSignalExport-observe_samples)|按列驱动一次交来若干个要导出的样本，效果与把它们所在的时间组依次交给observe相同（PERF-ROUND3-01/G4）。|
 |[`RecordSignalExport.finish`](#api-RecordSignalExport-finish)|EOF收紧末端，再交末组和网格，登记唯一输出。|
 |[`RecordSignalExport.segment`](#api-RecordSignalExport-segment)|片段确定后只读必要样本，复用同一导出器。|
 |[`RecordSignalExport.closed`](#api-RecordSignalExport-closed)|返回资源关闭状态。|
@@ -52,7 +53,7 @@ RecordSignalExport(plan, budget, cursors, exports, path)
 ```
 
 
-源码：[`src/chronaxis/execution/record_signal_export.py:16`](../../../src/chronaxis/execution/record_signal_export.py#L16)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:16`](../../../src/chronaxis/execution/record_signal_export.py#L16)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-__init__"></a>
 ### `RecordSignalExport.__init__`
@@ -81,7 +82,7 @@ owner。
 
 构造原错。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:18`](../../../src/chronaxis/execution/record_signal_export.py#L18)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:18`](../../../src/chronaxis/execution/record_signal_export.py#L18)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-update_observation"></a>
 ### `RecordSignalExport.update_observation`
@@ -106,7 +107,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:46`](../../../src/chronaxis/execution/record_signal_export.py#L46)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:46`](../../../src/chronaxis/execution/record_signal_export.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-_bounds"></a>
 ### `RecordSignalExport._bounds`
@@ -132,7 +133,7 @@ RecordSignalExport._bounds()
 
 无。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:54`](../../../src/chronaxis/execution/record_signal_export.py#L54)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:54`](../../../src/chronaxis/execution/record_signal_export.py#L54)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-_begin"></a>
 ### `RecordSignalExport._begin`
@@ -157,7 +158,7 @@ None。
 
 构造原错。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:63`](../../../src/chronaxis/execution/record_signal_export.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:63`](../../../src/chronaxis/execution/record_signal_export.py#L63)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-_flush"></a>
 ### `RecordSignalExport._flush`
@@ -183,7 +184,7 @@ None。
 
 原写入/清理错。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:76`](../../../src/chronaxis/execution/record_signal_export.py#L76)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:76`](../../../src/chronaxis/execution/record_signal_export.py#L76)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-observe"></a>
 ### `RecordSignalExport.observe`
@@ -208,7 +209,34 @@ None。
 
 原错。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:82`](../../../src/chronaxis/execution/record_signal_export.py#L82)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:82`](../../../src/chronaxis/execution/record_signal_export.py#L82)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-RecordSignalExport-observe_samples"></a>
+### `RecordSignalExport.observe_samples`
+
+按列驱动一次交来若干个要导出的样本，效果与把它们所在的时间组依次交给observe相同（PERF-ROUND3-01/G4）。
+
+```python
+RecordSignalExport.observe_samples(samples: list) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`samples`|list|是|无|位置或关键字。样本，按到达先后排好（时间不降）；只含本导出选中的信号。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+写出器与预算的原错误。逐组交付时，最后一个时刻组总是先留着（要等读取结束、范围的末端确定后才知道它写不写），前面的组依次写出。这里照同样的办法：时间等于本批最后一个时刻的样本留作待定，其余的先把此前待定的写出、再依次写出；本批开头与此前待定的样本同一时刻时，它们属于同一个时刻组，一起留着。待定样本的内存按每个8KiB预留（与时间组暂存每个样本的预留相同），不逐个递归估算。
+
+返回类型：None。
+
+源码：[`src/chronaxis/execution/record_signal_export.py:94`](../../../src/chronaxis/execution/record_signal_export.py#L94)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-finish"></a>
 ### `RecordSignalExport.finish`
@@ -234,7 +262,7 @@ None。
 
 原发布错。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:94`](../../../src/chronaxis/execution/record_signal_export.py#L94)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:121`](../../../src/chronaxis/execution/record_signal_export.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-segment"></a>
 ### `RecordSignalExport.segment`
@@ -259,7 +287,7 @@ None。
 
 原导出错。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:106`](../../../src/chronaxis/execution/record_signal_export.py#L106)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:133`](../../../src/chronaxis/execution/record_signal_export.py#L133)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-closed"></a>
 ### `RecordSignalExport.closed`
@@ -287,7 +315,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:122`](../../../src/chronaxis/execution/record_signal_export.py#L122)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:149`](../../../src/chronaxis/execution/record_signal_export.py#L149)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSignalExport-close"></a>
 ### `RecordSignalExport.close`
@@ -313,4 +341,4 @@ None。
 
 原关闭错。
 
-源码：[`src/chronaxis/execution/record_signal_export.py:126`](../../../src/chronaxis/execution/record_signal_export.py#L126)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_signal_export.py:153`](../../../src/chronaxis/execution/record_signal_export.py#L153)（行号对应 Chronaxis 0.6.0 源码）。

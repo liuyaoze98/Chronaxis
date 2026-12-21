@@ -16,13 +16,14 @@ concatenate只预读每个工作进程的一块，按文件顺序消费；time_o
 
 ## 相关类型
 
-[ControlChannel](chronaxis._control_wire.md#api-ControlChannel)、[DecodedCANRecord](chronaxis.sources.text_can_decode.md#api-DecodedCANRecord)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[SourceReadError](chronaxis.sources.protocol.md#api-SourceReadError)
+[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[ControlChannel](chronaxis._control_wire.md#api-ControlChannel)、[DecodedCANRecord](chronaxis.sources.text_can_decode.md#api-DecodedCANRecord)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[SourceReadError](chronaxis.sources.protocol.md#api-SourceReadError)
 
 ## 对象导航
 
 |对象|用途|
 |---|---|
 |[`_with_position`](#api-_with_position)|给本入口刚从固定块核验完成的记录重编号，不再解析其不可变字段键。|
+|[`optional_room`](#api-optional_room)|一笔可以不留的预留（工作进程整块扫描的余量）是否留得起。|
 |[`ParallelCANDecodeRead`](#api-ParallelCANDecodeRead)|拥有有限文件工作槽及唯一有序输出；文件EOF不结束来源。|
 |[`ParallelCANDecodeRead.__init__`](#api-ParallelCANDecodeRead-__init__)|保存冻结文件任务，不读输入。|
 |[`ParallelCANDecodeRead.closed`](#api-ParallelCANDecodeRead-closed)|返回实际关闭事实。|
@@ -31,6 +32,8 @@ concatenate只预读每个工作进程的一块，按文件顺序消费；time_o
 |[`ParallelCANDecodeRead._receive`](#api-ParallelCANDecodeRead-_receive)|接收独立控制消息并监测退出。|
 |[`ParallelCANDecodeRead._bytes`](#api-ParallelCANDecodeRead-_bytes)|接收已预付且限定长度的数据。|
 |[`ParallelCANDecodeRead._assign`](#api-ParallelCANDecodeRead-_assign)|给空闲进程一个冻结文件并核元数据。|
+|[`ParallelCANDecodeRead._send_file`](#api-ParallelCANDecodeRead-_send_file)|把一个冻结文件发给空闲进程，不等它就绪。|
+|[`ParallelCANDecodeRead._accept_ready`](#api-ParallelCANDecodeRead-_accept_ready)|等进程报告就绪并核对它的元数据。|
 |[`ParallelCANDecodeRead._accept_metadata`](#api-ParallelCANDecodeRead-_accept_metadata)|在原费用份额内接收READY，仅为实际超出的固定图预付差额。|
 |[`ParallelCANDecodeRead._accept_metadata.reserve_model`](#api-ParallelCANDecodeRead-_accept_metadata-reserve_model)|先给新图及冻结副本付费。|
 |[`ParallelCANDecodeRead.worker_process_count`](#api-ParallelCANDecodeRead-worker_process_count)|返回本次实际启动的文件工作进程数，关闭后仍可查看。|
@@ -42,6 +45,12 @@ concatenate只预读每个工作进程的一块，按文件顺序消费；time_o
 |[`ParallelCANDecodeRead._prepare_sorted`](#api-ParallelCANDecodeRead-_prepare_sorted)|先流式暂存已校验文件，再释放进程额度开始归并。|
 |[`ParallelCANDecodeRead._push`](#api-ParallelCANDecodeRead-_push)|为一个有序文件取下一记录，堆键固定时间/文件位置/局部序号。|
 |[`ParallelCANDecodeRead._collect_columns`](#api-ParallelCANDecodeRead-_collect_columns)|按时间归并前收齐各文件的列块包：先留内存，超出份额后写暂存。|
+|[`ParallelCANDecodeRead._read_ahead`](#api-ParallelCANDecodeRead-_read_ahead)|按先后读时让排在后面的文件先读：已经分到工作进程的文件，读好的块先收进各自的队列。|
+|[`ParallelCANDecodeRead._take_block`](#api-ParallelCANDecodeRead-_take_block)|取当前文件的下一块：预读队列里有就先用，没有再等工作进程交来。|
+|[`ParallelCANDecodeRead._time_floors`](#api-ParallelCANDecodeRead-_time_floors)|各文件的行最早可能的时间（纳秒）：边收边归并要靠它判断“还没开始读的文件不会再有更早的行”。|
+|[`ParallelCANDecodeRead._asc_floor`](#api-ParallelCANDecodeRead-_asc_floor)|读一个ASC文件到第一条要核对顺序的帧为止，返回它的分析时间。|
+|[`ParallelCANDecodeRead._asc_floor.selected`](#api-ParallelCANDecodeRead-_asc_floor-selected)|是否是要核对顺序的帧。|
+|[`ParallelCANDecodeRead._stream_columns`](#api-ParallelCANDecodeRead-_stream_columns)|按时间归并时边收边归并：工作进程还在读后面的文件时，已经确定不会被插队的行先交出去计算。|
 |[`ParallelCANDecodeRead._hold`](#api-ParallelCANDecodeRead-_hold)|归并中已取出、尚未交出的行超过已预约空间时补足预约。|
 |[`ParallelCANDecodeRead._column_stream`](#api-ParallelCANDecodeRead-_column_stream)|按文件内顺序交出一个文件已收齐的列块，供归并使用。|
 |[`ParallelCANDecodeRead.next_columns`](#api-ParallelCANDecodeRead-next_columns)|列块模式下返回按归并政策排好的下一个列块。|
@@ -55,6 +64,7 @@ concatenate只预读每个工作进程的一块，按文件顺序消费；time_o
 
 ```python
 from dataclasses import replace
+from collections import deque
 from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
@@ -96,7 +106,33 @@ _with_position(record, input_index, sequence)
 
 新编号、类型、状态或字段对结构非法时沿用内部工厂检查。仅供本模块已核记录使用；外部记录构造和新块解码仍完整解析规范字段。临时键集合至多4096项，按512+192*4096字节小于1MiB；它在已有8MiB接收/归并空间中、6MiB模型上界以外的2MiB余量内，用完即释放，不跨记录缓存。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:39`](../../../src/chronaxis/execution/parallel_can_decode.py#L39)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:46`](../../../src/chronaxis/execution/parallel_can_decode.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-optional_room"></a>
+## `optional_room`
+
+一笔可以不留的预留（工作进程整块扫描的余量）是否留得起。
+
+```python
+optional_room(budget: 'ResourceBudget', amount: int)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`budget`|ResourceBudget|是|无|位置或关键字。父进程的预算账本。|
+|`amount`|int|是|无|位置或关键字。连同这笔可选部分在内，这一次要预留的总字节数。|
+
+### 返回说明
+
+bool；留下之后账本至少还空着四分之一时为True。
+
+### 异常说明
+
+无。理由: 这笔余量只换来更快的读法，不留也能算；后面的计算、规则和结果缓冲要从同一个账本里预留，启动读取进程时还不知道它们要多少。小预算的计划（例如64MiB）原来放得下，不能因为这笔余量变成放不下。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:70`](../../../src/chronaxis/execution/parallel_can_decode.py#L70)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead"></a>
 ## `ParallelCANDecodeRead`
@@ -111,7 +147,7 @@ ParallelCANDecodeRead(spec, budget, signals, *, process_count, work_dir, emit_fr
 ```
 
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:63`](../../../src/chronaxis/execution/parallel_can_decode.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:85`](../../../src/chronaxis/execution/parallel_can_decode.py#L85)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-__init__"></a>
 ### `ParallelCANDecodeRead.__init__`
@@ -142,7 +178,7 @@ owner。
 
 类型/预算。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:70`](../../../src/chronaxis/execution/parallel_can_decode.py#L70)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:92`](../../../src/chronaxis/execution/parallel_can_decode.py#L92)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-closed"></a>
 ### `ParallelCANDecodeRead.closed`
@@ -170,7 +206,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:113`](../../../src/chronaxis/execution/parallel_can_decode.py#L113)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:142`](../../../src/chronaxis/execution/parallel_can_decode.py#L142)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-exhausted"></a>
 ### `ParallelCANDecodeRead.exhausted`
@@ -198,7 +234,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:118`](../../../src/chronaxis/execution/parallel_can_decode.py#L118)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:147`](../../../src/chronaxis/execution/parallel_can_decode.py#L147)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-metadata"></a>
 ### `ParallelCANDecodeRead.metadata`
@@ -226,7 +262,7 @@ ParallelCANDecodeRead.metadata
 
 未开始时拒绝。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:123`](../../../src/chronaxis/execution/parallel_can_decode.py#L123)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:152`](../../../src/chronaxis/execution/parallel_can_decode.py#L152)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_receive"></a>
 ### `ParallelCANDecodeRead._receive`
@@ -234,7 +270,7 @@ ParallelCANDecodeRead.metadata
 接收独立控制消息并监测退出。
 
 ```python
-ParallelCANDecodeRead._receive(slot)
+ParallelCANDecodeRead._receive(slot, *, others: bool=True)
 ```
 
 #### 参数
@@ -242,6 +278,7 @@ ParallelCANDecodeRead._receive(slot)
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`slot`|dict|是|无|位置或关键字。本owner拥有的一个工作槽，保存process/control/data/tree及当前file/block/reply；不能传其他任务的进程槽。|
+|`others`|bool|否|True|仅关键字。others为False时只看这个槽自己的通知，其他槽的留在各自通道里不取。|
 
 #### 返回说明
 
@@ -249,9 +286,9 @@ tuple。
 
 #### 异常说明
 
-子错误/崩溃/取消。
+子错误/崩溃/取消。启动阶段用others=False：各进程同时启动后，就绪与错误仍按文件顺序逐个接收，几个文件都出错时报出来的总是排在最前面的那个，与逐个启动时相同。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:129`](../../../src/chronaxis/execution/parallel_can_decode.py#L129)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:158`](../../../src/chronaxis/execution/parallel_can_decode.py#L158)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_bytes"></a>
 ### `ParallelCANDecodeRead._bytes`
@@ -277,7 +314,7 @@ bytes。
 
 断连/协议错。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:158`](../../../src/chronaxis/execution/parallel_can_decode.py#L158)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:194`](../../../src/chronaxis/execution/parallel_can_decode.py#L194)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_assign"></a>
 ### `ParallelCANDecodeRead._assign`
@@ -303,7 +340,60 @@ None。
 
 读取或声明不符。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:172`](../../../src/chronaxis/execution/parallel_can_decode.py#L172)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:208`](../../../src/chronaxis/execution/parallel_can_decode.py#L208)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-ParallelCANDecodeRead-_send_file"></a>
+### `ParallelCANDecodeRead._send_file`
+
+把一个冻结文件发给空闲进程，不等它就绪。
+
+```python
+ParallelCANDecodeRead._send_file(slot: dict, index: int)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`slot`|dict|是|无|位置或关键字。slot为工作槽|
+|`index`|int|是|无|位置或关键字。index为文件位置。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+发送失败原样传出。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:214`](../../../src/chronaxis/execution/parallel_can_decode.py#L214)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-ParallelCANDecodeRead-_accept_ready"></a>
+### `ParallelCANDecodeRead._accept_ready`
+
+等进程报告就绪并核对它的元数据。
+
+```python
+ParallelCANDecodeRead._accept_ready(slot: dict, index: int, *, started: bool=True)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`slot`|dict|是|无|位置或关键字。slot为已发过文件的工作槽|
+|`index`|int|是|无|位置或关键字。index为文件位置|
+|`started`|bool|否|True|仅关键字。started为False表示还在启动阶段，只收这个槽自己的通知。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+读取或声明不符。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:222`](../../../src/chronaxis/execution/parallel_can_decode.py#L222)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_accept_metadata"></a>
 ### `ParallelCANDecodeRead._accept_metadata`
@@ -328,7 +418,7 @@ None，首份冻结事实保留到close，后续只比较后释放。
 
 包错误、事实不同、预算或取消；退款失败附注保原错及可重试拥有者。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:186`](../../../src/chronaxis/execution/parallel_can_decode.py#L186)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:236`](../../../src/chronaxis/execution/parallel_can_decode.py#L236)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_accept_metadata-reserve_model"></a>
 ### `ParallelCANDecodeRead._accept_metadata.reserve_model`
@@ -353,7 +443,7 @@ None。
 
 原预算错误。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:196`](../../../src/chronaxis/execution/parallel_can_decode.py#L196)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:246`](../../../src/chronaxis/execution/parallel_can_decode.py#L246)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-worker_process_count"></a>
 ### `ParallelCANDecodeRead.worker_process_count`
@@ -381,7 +471,7 @@ ParallelCANDecodeRead.worker_process_count
 
 无。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:235`](../../../src/chronaxis/execution/parallel_can_decode.py#L235)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:285`](../../../src/chronaxis/execution/parallel_can_decode.py#L285)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-prepare_metadata"></a>
 ### `ParallelCANDecodeRead.prepare_metadata`
@@ -407,7 +497,7 @@ ParallelCANDecodeRead.prepare_metadata()
 
 启动/预算/元数据错。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:239`](../../../src/chronaxis/execution/parallel_can_decode.py#L239)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:289`](../../../src/chronaxis/execution/parallel_can_decode.py#L289)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_block"></a>
 ### `ParallelCANDecodeRead._block`
@@ -433,7 +523,7 @@ ParallelCANDecodeRead._block(index, *, records=True)
 
 协议/读取错误。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:295`](../../../src/chronaxis/execution/parallel_can_decode.py#L295)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:367`](../../../src/chronaxis/execution/parallel_can_decode.py#L367)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_record_identity"></a>
 ### `ParallelCANDecodeRead._record_identity`
@@ -459,7 +549,7 @@ None。
 
 来源、原文件或序号不同步时SourceReadError。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:340`](../../../src/chronaxis/execution/parallel_can_decode.py#L340)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:412`](../../../src/chronaxis/execution/parallel_can_decode.py#L412)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_next_task"></a>
 ### `ParallelCANDecodeRead._next_task`
@@ -484,7 +574,7 @@ None。
 
 初始化错。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:352`](../../../src/chronaxis/execution/parallel_can_decode.py#L352)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:424`](../../../src/chronaxis/execution/parallel_can_decode.py#L424)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_stop_workers"></a>
 ### `ParallelCANDecodeRead._stop_workers`
@@ -509,7 +599,7 @@ None。
 
 真实关闭失败保留槽。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:360`](../../../src/chronaxis/execution/parallel_can_decode.py#L360)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:432`](../../../src/chronaxis/execution/parallel_can_decode.py#L432)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_prepare_sorted"></a>
 ### `ParallelCANDecodeRead._prepare_sorted`
@@ -535,7 +625,7 @@ None。
 
 配额/IO/原输入错误。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:404`](../../../src/chronaxis/execution/parallel_can_decode.py#L404)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:476`](../../../src/chronaxis/execution/parallel_can_decode.py#L476)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_push"></a>
 ### `ParallelCANDecodeRead._push`
@@ -560,7 +650,7 @@ None。
 
 暂存截断。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:452`](../../../src/chronaxis/execution/parallel_can_decode.py#L452)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:524`](../../../src/chronaxis/execution/parallel_can_decode.py#L524)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_collect_columns"></a>
 ### `ParallelCANDecodeRead._collect_columns`
@@ -586,7 +676,161 @@ None；返回时工作进程已正常结束。
 
 读取、预算、配额或IO错误。内存份额为内存预算的八分之一；一旦开始写暂存，之后的包都写暂存，保证每个文件内“内存中的包在前、暂存中的包在后”，读回时顺序不变。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:490`](../../../src/chronaxis/execution/parallel_can_decode.py#L490)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:562`](../../../src/chronaxis/execution/parallel_can_decode.py#L562)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-ParallelCANDecodeRead-_read_ahead"></a>
+### `ParallelCANDecodeRead._read_ahead`
+
+按先后读时让排在后面的文件先读：已经分到工作进程的文件，读好的块先收进各自的队列。
+
+```python
+ParallelCANDecodeRead._read_ahead()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+读取、预算错误；还没收过块的文件出错时立即报出（与没有预读时相同）。做法: 只收已经就绪的块，不等待；每收一块就许可那个进程读下一块。队列里的字节超过内存份额时不再收（那个进程停在发送上）；当前文件不受这个限制，所以读取不会卡住。文件提前读完时把工作进程交给下一个还没开始的文件。报错位置: 已经收过块的文件后来出的错不在这里报，留到轮到它、且队列里的块都用完时再报，与逐个文件读取时相同。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:616`](../../../src/chronaxis/execution/parallel_can_decode.py#L616)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-ParallelCANDecodeRead-_take_block"></a>
+### `ParallelCANDecodeRead._take_block`
+
+取当前文件的下一块：预读队列里有就先用，没有再等工作进程交来。
+
+```python
+ParallelCANDecodeRead._take_block(index: int)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`index`|int|是|无|位置或关键字。index为当前文件位置。|
+
+#### 返回说明
+
+(是否文件结束, 这一块到达时的文件事实, 原包bytes, 是否刚从工作进程收到)。最后一项为真时调用方解开包之后要许可那个进程读下一块；为假时许可已在预读收下它时发过。
+
+#### 异常说明
+
+读取、协议错误；这个文件预读时留下的错误在这里报出。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:659`](../../../src/chronaxis/execution/parallel_can_decode.py#L659)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-ParallelCANDecodeRead-_time_floors"></a>
+### `ParallelCANDecodeRead._time_floors`
+
+各文件的行最早可能的时间（纳秒）：边收边归并要靠它判断“还没开始读的文件不会再有更早的行”。
+
+```python
+ParallelCANDecodeRead._time_floors()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+list，下标为文件位置；有文件给不出这个时间时返回None，调用方仍先收齐再归并。
+
+#### 异常说明
+
+打开文件头失败的原错误。依据: BLF里每个对象的时间是相对文件头起始时刻的非负偏移，所以文件头起始时刻换算成的分析时间不晚于这个文件的任何一行；换算与读取器逐帧使用的是同一个函数和同一个平移。只读文件头，不读报文。
+
+ASC没有这样的文件头：改为读到这个文件第一条要核对顺序的帧为止，取它的时间——文件里要核对顺序的帧时间不降（读取器会检查），交出的行都在其中，所以不早于它。文件里没有这样的帧时返回None。原始报文CSV等其他格式返回None。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:676`](../../../src/chronaxis/execution/parallel_can_decode.py#L676)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-ParallelCANDecodeRead-_asc_floor"></a>
+### `ParallelCANDecodeRead._asc_floor`
+
+读一个ASC文件到第一条要核对顺序的帧为止，返回它的分析时间。
+
+```python
+ParallelCANDecodeRead._asc_floor(item: 'ASCSpec')
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`item`|[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)|是|无|位置或关键字。item为这个文件的ASCSpec。|
+
+#### 返回说明
+
+int纳秒；文件里没有这样的帧时为None。
+
+#### 异常说明
+
+文件头或这之前的行的格式错误（工作进程读到同样的行时也会报出）。用与工作进程相同的读取设置：只核所需帧顺序时只交出这些帧，其余行不逐行解析，所以很快读到第一条。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:708`](../../../src/chronaxis/execution/parallel_can_decode.py#L708)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-ParallelCANDecodeRead-_asc_floor-selected"></a>
+### `ParallelCANDecodeRead._asc_floor.selected`
+
+是否是要核对顺序的帧。
+
+```python
+ParallelCANDecodeRead._asc_floor.selected(frame: 'LegacyRawFrame')
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`frame`|LegacyRawFrame|是|无|位置或关键字。frame为原帧。|
+
+#### 返回说明
+
+bool。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:721`](../../../src/chronaxis/execution/parallel_can_decode.py#L721)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-ParallelCANDecodeRead-_stream_columns"></a>
+### `ParallelCANDecodeRead._stream_columns`
+
+按时间归并时边收边归并：工作进程还在读后面的文件时，已经确定不会被插队的行先交出去计算。
+
+```python
+ParallelCANDecodeRead._stream_columns(floors: list)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`floors`|list|是|无|位置或关键字。floors为各文件的行最早可能的时间（_time_floors的结果）。|
+
+#### 返回说明
+
+生成器，逐块交出归并后的CANColumnChunk，顺序与先收齐再归并（merge_time_order）相同。
+
+#### 异常说明
+
+读取、预算、块号不连续、文件内时间回退或报文没有时间。做法: 每个文件记一个“以后收到的行不会早于它”的时刻——还没开始读的文件用floors，读到一半的文件用已收到的最后一行的时刻，读完的文件不再限制。全部文件这个时刻的最小值记作H：时间早于H的行不会再被插队，按“时间、文件位置、文件内先后”归并后交出；等于H的行留到下一轮。一次交出不超过STREAM_ROWS行。内存: 已收未交的行超过内存份额时，改回先收齐（超出份额的写暂存）再归并，行为与关闭本开关时相同。
+
+源码：[`src/chronaxis/execution/parallel_can_decode.py:735`](../../../src/chronaxis/execution/parallel_can_decode.py#L735)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_hold"></a>
 ### `ParallelCANDecodeRead._hold`
@@ -611,7 +855,7 @@ None。
 
 预算不足时原预算错误。取出的块、切出的前后两段和归并输出会短暂并存，所以按两倍加每文件1MiB计。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:544`](../../../src/chronaxis/execution/parallel_can_decode.py#L544)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:847`](../../../src/chronaxis/execution/parallel_can_decode.py#L847)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_column_stream"></a>
 ### `ParallelCANDecodeRead._column_stream`
@@ -636,7 +880,7 @@ ParallelCANDecodeRead._column_stream(index)
 
 SourceReadError为块号不连续、暂存截断或缺少文件结束标志；列块身份不符时CANBlockError。内存中的包解开后立即退还其预约；暂存中的包按写入顺序读回。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:554`](../../../src/chronaxis/execution/parallel_can_decode.py#L554)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:857`](../../../src/chronaxis/execution/parallel_can_decode.py#L857)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-next_columns"></a>
 ### `ParallelCANDecodeRead.next_columns`
@@ -662,7 +906,7 @@ CANColumnChunk（至少一行），序号列已是来源内的最终序号；来
 
 读取、预算、文件边界回退（文字与逐条模式相同）或“CAN归并输出时间回退”。按文件顺序接续：序号＝此前各文件的报文总数＋文件内序号，与逐条模式相同。按时间归并：序号为输出计数，与逐条模式相同。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:598`](../../../src/chronaxis/execution/parallel_can_decode.py#L598)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:905`](../../../src/chronaxis/execution/parallel_can_decode.py#L905)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_check_column_times"></a>
 ### `ParallelCANDecodeRead._check_column_times`
@@ -687,7 +931,7 @@ None。
 
 SourceReadError('CAN归并输出时间回退')。没有时间的行不参与比较，并使下一行不与更早的行比较（逐条模式的原有行为）。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:654`](../../../src/chronaxis/execution/parallel_can_decode.py#L654)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:972`](../../../src/chronaxis/execution/parallel_can_decode.py#L972)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-__iter__"></a>
 ### `ParallelCANDecodeRead.__iter__`
@@ -713,7 +957,7 @@ self。
 
 无。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:672`](../../../src/chronaxis/execution/parallel_can_decode.py#L672)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:990`](../../../src/chronaxis/execution/parallel_can_decode.py#L990)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-_boundary"></a>
 ### `ParallelCANDecodeRead._boundary`
@@ -742,7 +986,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:676`](../../../src/chronaxis/execution/parallel_can_decode.py#L676)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:994`](../../../src/chronaxis/execution/parallel_can_decode.py#L994)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-__next__"></a>
 ### `ParallelCANDecodeRead.__next__`
@@ -768,7 +1012,7 @@ DecodedCANRecord。
 
 EOF或读取/预算错。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:690`](../../../src/chronaxis/execution/parallel_can_decode.py#L690)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:1009`](../../../src/chronaxis/execution/parallel_can_decode.py#L1009)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ParallelCANDecodeRead-close"></a>
 ### `ParallelCANDecodeRead.close`
@@ -794,4 +1038,4 @@ None。
 
 清理失败可重试。
 
-源码：[`src/chronaxis/execution/parallel_can_decode.py:742`](../../../src/chronaxis/execution/parallel_can_decode.py#L742)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/parallel_can_decode.py:1061`](../../../src/chronaxis/execution/parallel_can_decode.py#L1061)（行号对应 Chronaxis 0.6.0 源码）。

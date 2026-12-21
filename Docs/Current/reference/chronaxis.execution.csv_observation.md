@@ -95,7 +95,7 @@ class CSVObservation
 |`row_count`|int|是|无|原时间行总数，空投影也计，不按信号列样本数计算。|
 |`source_eof`|bool|是|无|仅完整whole-source EOF的事实，完成模型必须为True。|
 
-源码：[`src/chronaxis/execution/csv_observation.py:37`](../../../src/chronaxis/execution/csv_observation.py#L37)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:37`](../../../src/chronaxis/execution/csv_observation.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservation-__post_init__"></a>
 ### `CSVObservation.__post_init__`
@@ -125,7 +125,7 @@ CSVObservation.__post_init__()
 
 - `ValueError`：`CSV data must keep the ReadRequest of the session` - `ValueError`：`CSV data needs a non-negative row count and a complete source end of file` - `ValueError`：`Empty CSV data must have None as first and last time` - `ValueError`：`CSV data first and last times cannot go backwards`
 
-源码：[`src/chronaxis/execution/csv_observation.py:54`](../../../src/chronaxis/execution/csv_observation.py#L54)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:54`](../../../src/chronaxis/execution/csv_observation.py#L54)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead"></a>
 ## `CSVObservationRead`
@@ -141,7 +141,7 @@ CSVObservationRead(owner, request)
 ```
 
 
-源码：[`src/chronaxis/execution/csv_observation.py:78`](../../../src/chronaxis/execution/csv_observation.py#L78)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:78`](../../../src/chronaxis/execution/csv_observation.py#L78)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-__init__"></a>
 ### `CSVObservationRead.__init__`
@@ -171,7 +171,7 @@ CSVObservationRead.__init__(owner, request)
 
 - `TypeError`：`Reading CSV data needs a budgeted CSV source and a ReadRequest`
 
-源码：[`src/chronaxis/execution/csv_observation.py:86`](../../../src/chronaxis/execution/csv_observation.py#L86)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:86`](../../../src/chronaxis/execution/csv_observation.py#L86)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-identity"></a>
 ### `CSVObservationRead.identity`
@@ -199,7 +199,7 @@ CSVObservationRead.identity
 
 无。
 
-源码：[`src/chronaxis/execution/csv_observation.py:119`](../../../src/chronaxis/execution/csv_observation.py#L119)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:119`](../../../src/chronaxis/execution/csv_observation.py#L119)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-closed"></a>
 ### `CSVObservationRead.closed`
@@ -227,7 +227,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无。
 
-源码：[`src/chronaxis/execution/csv_observation.py:125`](../../../src/chronaxis/execution/csv_observation.py#L125)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:125`](../../../src/chronaxis/execution/csv_observation.py#L125)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-failed"></a>
 ### `CSVObservationRead.failed`
@@ -255,7 +255,7 @@ True表示本对象已记录处理失败；False表示尚未记录失败。
 
 无。
 
-源码：[`src/chronaxis/execution/csv_observation.py:131`](../../../src/chronaxis/execution/csv_observation.py#L131)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:131`](../../../src/chronaxis/execution/csv_observation.py#L131)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-exhausted"></a>
 ### `CSVObservationRead.exhausted`
@@ -283,7 +283,7 @@ True表示输入或结果已正常读完；False表示尚未正常读完。发�
 
 无。
 
-源码：[`src/chronaxis/execution/csv_observation.py:137`](../../../src/chronaxis/execution/csv_observation.py#L137)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:137`](../../../src/chronaxis/execution/csv_observation.py#L137)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-observation"></a>
 ### `CSVObservationRead.observation`
@@ -315,7 +315,7 @@ ResultClosedError为未完成、失败或关闭。
 
 - `ResultClosedError`：`Reading CSV data has not finished normally or is closed`
 
-源码：[`src/chronaxis/execution/csv_observation.py:143`](../../../src/chronaxis/execution/csv_observation.py#L143)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:143`](../../../src/chronaxis/execution/csv_observation.py#L143)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_read_resources"></a>
 ### `CSVObservationRead._read_resources`
@@ -341,7 +341,7 @@ _ObservationCSVResources。
 
 原预算、登记或构造错误。
 
-源码：[`src/chronaxis/execution/csv_observation.py:153`](../../../src/chronaxis/execution/csv_observation.py#L153)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:153`](../../../src/chronaxis/execution/csv_observation.py#L153)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_created_iterator"></a>
 ### `CSVObservationRead._created_iterator`
@@ -366,7 +366,7 @@ CSVObservationRead._created_iterator(iterator)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_observation.py:167`](../../../src/chronaxis/execution/csv_observation.py#L167)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:167`](../../../src/chronaxis/execution/csv_observation.py#L167)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_opened_handle"></a>
 ### `CSVObservationRead._opened_handle`
@@ -391,7 +391,7 @@ CSVObservationRead._opened_handle(handle)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_observation.py:175`](../../../src/chronaxis/execution/csv_observation.py#L175)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:175`](../../../src/chronaxis/execution/csv_observation.py#L175)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_close_handle"></a>
 ### `CSVObservationRead._close_handle`
@@ -417,7 +417,7 @@ CSVObservationRead._close_handle(handle, primary)
 
 无业务根因时原关闭错误传播，已有根因只补note。
 
-源码：[`src/chronaxis/execution/csv_observation.py:183`](../../../src/chronaxis/execution/csv_observation.py#L183)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:183`](../../../src/chronaxis/execution/csv_observation.py#L183)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_close_resources"></a>
 ### `CSVObservationRead._close_resources`
@@ -446,7 +446,7 @@ CSVObservationRead._close_resources(primary)
 
 - `SourceReadError`：`The CSV data file has not closed`
 
-源码：[`src/chronaxis/execution/csv_observation.py:200`](../../../src/chronaxis/execution/csv_observation.py#L200)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:200`](../../../src/chronaxis/execution/csv_observation.py#L200)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_end_file"></a>
 ### `CSVObservationRead._end_file`
@@ -472,7 +472,7 @@ CSVObservationRead._end_file(resources, primary)
 
 正常文件结束或GeneratorExit时的原清理错误继续传播；已有其他主异常时仅给它增加note，事务式费用槽留待同一read.close重试。
 
-源码：[`src/chronaxis/execution/csv_observation.py:217`](../../../src/chronaxis/execution/csv_observation.py#L217)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:217`](../../../src/chronaxis/execution/csv_observation.py#L217)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_accept_candidate"></a>
 ### `CSVObservationRead._accept_candidate`
@@ -499,7 +499,7 @@ CSVObservationRead._accept_candidate(first, last, count)
 
 无预期异常，最终带有明确类型的字段在真正耗尽后校验。
 
-源码：[`src/chronaxis/execution/csv_observation.py:233`](../../../src/chronaxis/execution/csv_observation.py#L233)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:233`](../../../src/chronaxis/execution/csv_observation.py#L233)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_adopt_cleanup"></a>
 ### `CSVObservationRead._adopt_cleanup`
@@ -524,7 +524,7 @@ CSVObservationRead._adopt_cleanup(exc)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_observation.py:242`](../../../src/chronaxis/execution/csv_observation.py#L242)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:242`](../../../src/chronaxis/execution/csv_observation.py#L242)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-__iter__"></a>
 ### `CSVObservationRead.__iter__`
@@ -550,7 +550,7 @@ CSVObservationRead.__iter__()
 
 ResultClosedError为不可推进。
 
-源码：[`src/chronaxis/execution/csv_observation.py:252`](../../../src/chronaxis/execution/csv_observation.py#L252)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:252`](../../../src/chronaxis/execution/csv_observation.py#L252)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_ensure_active"></a>
 ### `CSVObservationRead._ensure_active`
@@ -580,7 +580,7 @@ ResultClosedError。
 
 - `ResultClosedError`：`Reading CSV data is closed, being cleaned up or failed`
 
-源码：[`src/chronaxis/execution/csv_observation.py:259`](../../../src/chronaxis/execution/csv_observation.py#L259)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:259`](../../../src/chronaxis/execution/csv_observation.py#L259)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-__next__"></a>
 ### `CSVObservationRead.__next__`
@@ -606,7 +606,7 @@ CSVObservationRead.__next__()
 
 正常StopIteration；原读取、预算或取消错误保留csv_observation_read_cleanup_owner，失败后仅可close。
 
-源码：[`src/chronaxis/execution/csv_observation.py:266`](../../../src/chronaxis/execution/csv_observation.py#L266)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:266`](../../../src/chronaxis/execution/csv_observation.py#L266)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-_close_request"></a>
 ### `CSVObservationRead._close_request`
@@ -632,7 +632,7 @@ CSVObservationRead._close_request()
 
 首个真实关闭错误，其他错误附note而不覆盖。
 
-源码：[`src/chronaxis/execution/csv_observation.py:301`](../../../src/chronaxis/execution/csv_observation.py#L301)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:301`](../../../src/chronaxis/execution/csv_observation.py#L301)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CSVObservationRead-close"></a>
 ### `CSVObservationRead.close`
@@ -658,7 +658,7 @@ CSVObservationRead.close()
 
 原文件、子资源或预算取消，未完责任保留。
 
-源码：[`src/chronaxis/execution/csv_observation.py:345`](../../../src/chronaxis/execution/csv_observation.py#L345)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:345`](../../../src/chronaxis/execution/csv_observation.py#L345)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources"></a>
 ## `_ObservationCSVResources`
@@ -675,7 +675,7 @@ _ObservationCSVResources(owner)
 继承关系：[_CSVResources](chronaxis.execution.csv_reader.md#api-_CSVResources)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/execution/csv_observation.py:362`](../../../src/chronaxis/execution/csv_observation.py#L362)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:362`](../../../src/chronaxis/execution/csv_observation.py#L362)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-__init__"></a>
 ### `_ObservationCSVResources.__init__`
@@ -700,7 +700,7 @@ _ObservationCSVResources.__init__(owner)
 
 原预算或取消错误，附恢复owner。
 
-源码：[`src/chronaxis/execution/csv_observation.py:369`](../../../src/chronaxis/execution/csv_observation.py#L369)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:369`](../../../src/chronaxis/execution/csv_observation.py#L369)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-_sync"></a>
 ### `_ObservationCSVResources._sync`
@@ -725,7 +725,7 @@ _ObservationCSVResources._sync(key)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_observation.py:384`](../../../src/chronaxis/execution/csv_observation.py#L384)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:384`](../../../src/chronaxis/execution/csv_observation.py#L384)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-_add"></a>
 ### `_ObservationCSVResources._add`
@@ -751,7 +751,7 @@ _ObservationCSVResources._add(key, amount)
 
 原预算或取消错误。
 
-源码：[`src/chronaxis/execution/csv_observation.py:394`](../../../src/chronaxis/execution/csv_observation.py#L394)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:394`](../../../src/chronaxis/execution/csv_observation.py#L394)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-_release_amount"></a>
 ### `_ObservationCSVResources._release_amount`
@@ -777,7 +777,7 @@ _ObservationCSVResources._release_amount(key, amount)
 
 原释放或取消错误。
 
-源码：[`src/chronaxis/execution/csv_observation.py:405`](../../../src/chronaxis/execution/csv_observation.py#L405)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:405`](../../../src/chronaxis/execution/csv_observation.py#L405)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-_release"></a>
 ### `_ObservationCSVResources._release`
@@ -802,7 +802,7 @@ _ObservationCSVResources._release(key)
 
 原释放取消。
 
-源码：[`src/chronaxis/execution/csv_observation.py:416`](../../../src/chronaxis/execution/csv_observation.py#L416)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:416`](../../../src/chronaxis/execution/csv_observation.py#L416)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-_move"></a>
 ### `_ObservationCSVResources._move`
@@ -833,7 +833,7 @@ ValueError为内部金额矛盾。
 
 - `ValueError`：`Handing over CSV data resources goes beyond what is left for that use`
 
-源码：[`src/chronaxis/execution/csv_observation.py:422`](../../../src/chronaxis/execution/csv_observation.py#L422)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:422`](../../../src/chronaxis/execution/csv_observation.py#L422)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-lines"></a>
 ### `_ObservationCSVResources.lines`
@@ -858,7 +858,7 @@ _ObservationCSVResources.lines(handle)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_observation.py:436`](../../../src/chronaxis/execution/csv_observation.py#L436)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:436`](../../../src/chronaxis/execution/csv_observation.py#L436)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-records"></a>
 ### `_ObservationCSVResources.records`
@@ -883,7 +883,7 @@ _ObservationCSVResources.records(reader)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_observation.py:443`](../../../src/chronaxis/execution/csv_observation.py#L443)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:443`](../../../src/chronaxis/execution/csv_observation.py#L443)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-after_pack"></a>
 ### `_ObservationCSVResources.after_pack`
@@ -908,7 +908,7 @@ _ObservationCSVResources.after_pack(validator)
 
 原账本或取消错误。
 
-源码：[`src/chronaxis/execution/csv_observation.py:449`](../../../src/chronaxis/execution/csv_observation.py#L449)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:449`](../../../src/chronaxis/execution/csv_observation.py#L449)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVResources-close"></a>
 ### `_ObservationCSVResources.close`
@@ -934,7 +934,7 @@ _ObservationCSVResources.close()
 
 原释放取消，尚未抵销槽保留供重试。
 
-源码：[`src/chronaxis/execution/csv_observation.py:464`](../../../src/chronaxis/execution/csv_observation.py#L464)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:464`](../../../src/chronaxis/execution/csv_observation.py#L464)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationPhysicalLines"></a>
 ## `_ObservationPhysicalLines`
@@ -948,7 +948,7 @@ class _ObservationPhysicalLines(_PhysicalLines)
 继承关系：[_PhysicalLines](chronaxis.execution.csv_reader.md#api-_PhysicalLines)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/execution/csv_observation.py:480`](../../../src/chronaxis/execution/csv_observation.py#L480)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:480`](../../../src/chronaxis/execution/csv_observation.py#L480)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationPhysicalLines-__next__"></a>
 ### `_ObservationPhysicalLines.__next__`
@@ -978,7 +978,7 @@ _ObservationPhysicalLines.__next__()
 
 - `BudgetExceededError`：`CSV lines and quoted records are larger than the remaining RAM estimate` - `BudgetExceededError`：`A CSV line is longer than the remaining RAM allows; the line was not read in part`
 
-源码：[`src/chronaxis/execution/csv_observation.py:483`](../../../src/chronaxis/execution/csv_observation.py#L483)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:483`](../../../src/chronaxis/execution/csv_observation.py#L483)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVRecords"></a>
 ## `_ObservationCSVRecords`
@@ -992,7 +992,7 @@ class _ObservationCSVRecords(_CSVRecords)
 继承关系：[_CSVRecords](chronaxis.execution.csv_reader.md#api-_CSVRecords)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/execution/csv_observation.py:517`](../../../src/chronaxis/execution/csv_observation.py#L517)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:517`](../../../src/chronaxis/execution/csv_observation.py#L517)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_ObservationCSVRecords-__next__"></a>
 ### `_ObservationCSVRecords.__next__`
@@ -1018,4 +1018,4 @@ _ObservationCSVRecords.__next__()
 
 原EOF、CSV、I/O、预算或取消错误。
 
-源码：[`src/chronaxis/execution/csv_observation.py:520`](../../../src/chronaxis/execution/csv_observation.py#L520)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/csv_observation.py:520`](../../../src/chronaxis/execution/csv_observation.py#L520)（行号对应 Chronaxis 0.6.0 源码）。

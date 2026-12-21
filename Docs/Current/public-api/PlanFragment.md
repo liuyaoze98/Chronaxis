@@ -29,7 +29,7 @@ PlanFragment(derived: tuple[chronaxis.core.expression.DerivedDefinition, ...] = 
 |`sequences`|tuple[[SequencePlan](../reference/chronaxis.planning.sequences.md#api-SequencePlan), ...]|否|()|读取预设生成的SequencePlan元组；没有配对任务时为空。to_dict()将非空项转换为可合入完整配置的sequences列表。|
 |`aggregations`|tuple[[PresetAggregation](../reference/chronaxis.planning.preset_models.md#api-PresetAggregation), ...]|否|()|预设生成的结果汇总，例如充电预设版本2写session_total时的全部充电段总量；为空时展开结果中不写aggregations。|
 
-源码：[`src/chronaxis/planning/preset_models.py:170`](../../../src/chronaxis/planning/preset_models.py#L170)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:170`](../../../src/chronaxis/planning/preset_models.py#L170)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-PlanFragment-to_dict"></a>
 ### `PlanFragment.to_dict`
@@ -55,4 +55,4 @@ PlanFragment.to_dict()
 
 无主动异常；实例由build_preset构造。
 
-源码：[`src/chronaxis/planning/preset_models.py:184`](../../../src/chronaxis/planning/preset_models.py#L184)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/preset_models.py:184`](../../../src/chronaxis/planning/preset_models.py#L184)（行号对应 Chronaxis 0.6.0 源码）。

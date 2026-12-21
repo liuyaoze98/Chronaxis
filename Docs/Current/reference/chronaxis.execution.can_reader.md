@@ -121,7 +121,7 @@ int；relative或未声明时为0。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/can_reader.py:58`](../../../src/chronaxis/execution/can_reader.py#L58)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:58`](../../../src/chronaxis/execution/can_reader.py#L58)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservation"></a>
 ## `CANObservation`
@@ -148,7 +148,7 @@ class CANObservation
 |`retained_record_count`|int|否|0|本次实际保留记录数，不等于贡献数。|
 |`full_check_count`|int|否|0|按需策略下非原生输入的完整检查回退数。|
 
-源码：[`src/chronaxis/execution/can_reader.py:69`](../../../src/chronaxis/execution/can_reader.py#L69)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:69`](../../../src/chronaxis/execution/can_reader.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservation-__post_init__"></a>
 ### `CANObservation.__post_init__`
@@ -178,7 +178,7 @@ CANObservation.__post_init__()
 
 - `ValueError`：`CAN data need the request, a non-negative record count and a full end of file` - `ValueError`：`Invalid CAN data time range` - `ValueError`：`Invalid CAN kept or backward counts` - `ValueError`：`First and last times cannot be reported when times were not collected` - `ValueError`：`An empty CAN input has no first and last times` - `ValueError`：`CAN data times cannot go backwards`
 
-源码：[`src/chronaxis/execution/can_reader.py:84`](../../../src/chronaxis/execution/can_reader.py#L84)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:84`](../../../src/chronaxis/execution/can_reader.py#L84)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter"></a>
 ## `BudgetedLegacyCANSourceAdapter`
@@ -190,7 +190,7 @@ BudgetedLegacyCANSourceAdapter(budget, spec, session_id, signals, *, backend='nu
 ```
 
 
-源码：[`src/chronaxis/execution/can_reader.py:112`](../../../src/chronaxis/execution/can_reader.py#L112)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:112`](../../../src/chronaxis/execution/can_reader.py#L112)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-__init__"></a>
 ### `BudgetedLegacyCANSourceAdapter.__init__`
@@ -238,7 +238,7 @@ BudgetedLegacyCANSourceAdapter.__init__(budget, spec, session_id, signals, *, ba
 
 - `TypeError`：`A CAN source needs a budget, a static spec, a tuple of definitions, a backend and a new work folder` - `ValueError`：`Rebuild fields must be a finite tuple of LegacyCANField on one channel` - `ValueError`：`CAN signal sources must match and names must be unique` - `ValueError`：`Invalid CAN check scope or time scope` - `ValueError`：`Full diagnostics, original frames or frame history must keep the times of the whole source` - `ValueError`：`The CAN field channel must equal the one declared channel` - `ValueError`：`A requested source needs batch reading; batch_read cannot be False` - `ValueError`：`requested can declare at most 4096 different frame IDs`
 
-源码：[`src/chronaxis/execution/can_reader.py:115`](../../../src/chronaxis/execution/can_reader.py#L115)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:115`](../../../src/chronaxis/execution/can_reader.py#L115)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-capture_message_updates"></a>
 ### `BudgetedLegacyCANSourceAdapter.capture_message_updates`
@@ -266,7 +266,7 @@ BudgetedLegacyCANSourceAdapter.capture_message_updates
 
 无；只读属性不允许调用方改写活read的捕获来源。
 
-源码：[`src/chronaxis/execution/can_reader.py:267`](../../../src/chronaxis/execution/can_reader.py#L267)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:267`](../../../src/chronaxis/execution/can_reader.py#L267)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-batch_read"></a>
 ### `BudgetedLegacyCANSourceAdapter.batch_read`
@@ -294,7 +294,7 @@ True表示启用按批读取CAN记录；False表示采用逐条读取方式。
 
 无。
 
-源码：[`src/chronaxis/execution/can_reader.py:276`](../../../src/chronaxis/execution/can_reader.py#L276)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:276`](../../../src/chronaxis/execution/can_reader.py#L276)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-retain_raw_frames"></a>
 ### `BudgetedLegacyCANSourceAdapter.retain_raw_frames`
@@ -322,7 +322,7 @@ True表示保存原始报文供后续导出；False表示不为此目的保存�
 
 无，不随关闭改变。
 
-源码：[`src/chronaxis/execution/can_reader.py:281`](../../../src/chronaxis/execution/can_reader.py#L281)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:281`](../../../src/chronaxis/execution/can_reader.py#L281)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-message_frame_ids"></a>
 ### `BudgetedLegacyCANSourceAdapter.message_frame_ids`
@@ -350,7 +350,7 @@ tuple或None。
 
 无。
 
-源码：[`src/chronaxis/execution/can_reader.py:286`](../../../src/chronaxis/execution/can_reader.py#L286)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:286`](../../../src/chronaxis/execution/can_reader.py#L286)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-decode_scope"></a>
 ### `BudgetedLegacyCANSourceAdapter.decode_scope`
@@ -378,7 +378,7 @@ all/requested。
 
 无。
 
-源码：[`src/chronaxis/execution/can_reader.py:291`](../../../src/chronaxis/execution/can_reader.py#L291)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:291`](../../../src/chronaxis/execution/can_reader.py#L291)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-decode_frame_ids"></a>
 ### `BudgetedLegacyCANSourceAdapter.decode_frame_ids`
@@ -406,7 +406,7 @@ tuple，close后为空。
 
 无。
 
-源码：[`src/chronaxis/execution/can_reader.py:296`](../../../src/chronaxis/execution/can_reader.py#L296)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:296`](../../../src/chronaxis/execution/can_reader.py#L296)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-_ensure_open"></a>
 ### `BudgetedLegacyCANSourceAdapter._ensure_open`
@@ -436,7 +436,7 @@ SourceClosedError。
 
 - `SourceClosedError`：`The CAN source is closed or being cleaned up`
 
-源码：[`src/chronaxis/execution/can_reader.py:300`](../../../src/chronaxis/execution/can_reader.py#L300)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:300`](../../../src/chronaxis/execution/can_reader.py#L300)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-describe"></a>
 ### `BudgetedLegacyCANSourceAdapter.describe`
@@ -462,7 +462,7 @@ SourceDescription。
 
 SourceClosedError为关闭中/已关闭。
 
-源码：[`src/chronaxis/execution/can_reader.py:306`](../../../src/chronaxis/execution/can_reader.py#L306)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:306`](../../../src/chronaxis/execution/can_reader.py#L306)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-iter_batches"></a>
 ### `BudgetedLegacyCANSourceAdapter.iter_batches`
@@ -491,7 +491,7 @@ CANObservationRead。
 
 - `SourceClosedError`：`The CAN source has a read to clean up`
 
-源码：[`src/chronaxis/execution/can_reader.py:313`](../../../src/chronaxis/execution/can_reader.py#L313)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:313`](../../../src/chronaxis/execution/can_reader.py#L313)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-iter_batches_with_observation"></a>
 ### `BudgetedLegacyCANSourceAdapter.iter_batches_with_observation`
@@ -516,7 +516,7 @@ CANObservationRead。
 
 与iter_batches相同；不复用adapter全局最后事实或request值map。
 
-源码：[`src/chronaxis/execution/can_reader.py:338`](../../../src/chronaxis/execution/can_reader.py#L338)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:338`](../../../src/chronaxis/execution/can_reader.py#L338)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-BudgetedLegacyCANSourceAdapter-close"></a>
 ### `BudgetedLegacyCANSourceAdapter.close`
@@ -542,7 +542,7 @@ None，可重试。
 
 首个实际关闭/抵销错误，最高can_source_cleanup_owner。
 
-源码：[`src/chronaxis/execution/can_reader.py:344`](../../../src/chronaxis/execution/can_reader.py#L344)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:344`](../../../src/chronaxis/execution/can_reader.py#L344)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead"></a>
 ## `CANObservationRead`
@@ -554,7 +554,7 @@ CANObservationRead(owner, request)
 ```
 
 
-源码：[`src/chronaxis/execution/can_reader.py:379`](../../../src/chronaxis/execution/can_reader.py#L379)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:379`](../../../src/chronaxis/execution/can_reader.py#L379)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-__init__"></a>
 ### `CANObservationRead.__init__`
@@ -584,7 +584,7 @@ CANObservationRead.__init__(owner, request)
 
 - `TypeError`：`A CAN read needs the real source and a ReadRequest` - `ValueError`：`The CAN request session or projection does not match` - `ValueError`：`The CAN input fingerprint needs batch reading`
 
-源码：[`src/chronaxis/execution/can_reader.py:382`](../../../src/chronaxis/execution/can_reader.py#L382)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:382`](../../../src/chronaxis/execution/can_reader.py#L382)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-capture_message_updates"></a>
 ### `CANObservationRead.capture_message_updates`
@@ -612,7 +612,7 @@ CANObservationRead.capture_message_updates
 
 无；该标志本身不证明已经完成输入。
 
-源码：[`src/chronaxis/execution/can_reader.py:436`](../../../src/chronaxis/execution/can_reader.py#L436)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:436`](../../../src/chronaxis/execution/can_reader.py#L436)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-identity"></a>
 ### `CANObservationRead.identity`
@@ -640,7 +640,7 @@ str。
 
 无，不按request值复用。
 
-源码：[`src/chronaxis/execution/can_reader.py:444`](../../../src/chronaxis/execution/can_reader.py#L444)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:444`](../../../src/chronaxis/execution/can_reader.py#L444)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-request"></a>
 ### `CANObservationRead.request`
@@ -668,7 +668,7 @@ CANObservationRead.request
 
 关闭时ResultClosedError。
 
-源码：[`src/chronaxis/execution/can_reader.py:449`](../../../src/chronaxis/execution/can_reader.py#L449)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:449`](../../../src/chronaxis/execution/can_reader.py#L449)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-closed"></a>
 ### `CANObservationRead.closed`
@@ -696,7 +696,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无。
 
-源码：[`src/chronaxis/execution/can_reader.py:455`](../../../src/chronaxis/execution/can_reader.py#L455)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:455`](../../../src/chronaxis/execution/can_reader.py#L455)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-failed"></a>
 ### `CANObservationRead.failed`
@@ -724,7 +724,7 @@ True表示本对象已记录处理失败；False表示尚未记录失败。
 
 无，不代表已清理。
 
-源码：[`src/chronaxis/execution/can_reader.py:460`](../../../src/chronaxis/execution/can_reader.py#L460)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:460`](../../../src/chronaxis/execution/can_reader.py#L460)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-finished"></a>
 ### `CANObservationRead.finished`
@@ -752,7 +752,7 @@ True表示规定的处理步骤已全部完成；False表示尚未完成。完�
 
 无。
 
-源码：[`src/chronaxis/execution/can_reader.py:465`](../../../src/chronaxis/execution/can_reader.py#L465)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:465`](../../../src/chronaxis/execution/can_reader.py#L465)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-exhausted"></a>
 ### `CANObservationRead.exhausted`
@@ -780,7 +780,7 @@ True表示输入或结果已正常读完；False表示尚未正常读完。发�
 
 无，EOF批交付仍为False。
 
-源码：[`src/chronaxis/execution/can_reader.py:470`](../../../src/chronaxis/execution/can_reader.py#L470)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:470`](../../../src/chronaxis/execution/can_reader.py#L470)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_require_open"></a>
 ### `CANObservationRead._require_open`
@@ -810,7 +810,7 @@ ResultClosedError。
 
 - `ResultClosedError`：`The CAN read is closed, failed or being cleaned up`
 
-源码：[`src/chronaxis/execution/can_reader.py:474`](../../../src/chronaxis/execution/can_reader.py#L474)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:474`](../../../src/chronaxis/execution/can_reader.py#L474)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-observation"></a>
 ### `CANObservationRead.observation`
@@ -842,7 +842,7 @@ ResultClosedError。
 
 - `ResultClosedError`：`The CAN read has not really been read to the end`
 
-源码：[`src/chronaxis/execution/can_reader.py:480`](../../../src/chronaxis/execution/can_reader.py#L480)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:480`](../../../src/chronaxis/execution/can_reader.py#L480)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-observed_bounds"></a>
 ### `CANObservationRead.observed_bounds`
@@ -870,7 +870,7 @@ CANObservationRead.observed_bounds
 
 读取器已关闭/失败。
 
-源码：[`src/chronaxis/execution/can_reader.py:488`](../../../src/chronaxis/execution/can_reader.py#L488)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:488`](../../../src/chronaxis/execution/can_reader.py#L488)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-input_fingerprints"></a>
 ### `CANObservationRead.input_fingerprints`
@@ -898,7 +898,7 @@ CANObservationRead.input_fingerprints
 
 ResultClosedError为未启用、未完成、失败或已关闭；不返回半成品hash。指纹只活到本read关闭，接收方要继续保留须在自己的预算下复制/持有。
 
-源码：[`src/chronaxis/execution/can_reader.py:497`](../../../src/chronaxis/execution/can_reader.py#L497)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:497`](../../../src/chronaxis/execution/can_reader.py#L497)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_observe_validated_packet"></a>
 ### `CANObservationRead._observe_validated_packet`
@@ -925,7 +925,7 @@ CANObservationRead._observe_validated_packet(process, payload, batch)
 
 SourceReadError为归属/原序不符；原hash/取消错误保持且标记失败。时间区是头后每原帧8字节，记录区保每条长度及原JSON；不包含随分批改变的包头。任一更新中断后本read永久失败，不能重试同一批或发布部分指纹。
 
-源码：[`src/chronaxis/execution/can_reader.py:509`](../../../src/chronaxis/execution/can_reader.py#L509)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:509`](../../../src/chronaxis/execution/can_reader.py#L509)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-runtime_metadata"></a>
 ### `CANObservationRead.runtime_metadata`
@@ -957,7 +957,7 @@ CANObservationRead.runtime_metadata
 
 - `ResultClosedError`：`The CAN read has not got READY for this run yet`
 
-源码：[`src/chronaxis/execution/can_reader.py:548`](../../../src/chronaxis/execution/can_reader.py#L548)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:548`](../../../src/chronaxis/execution/can_reader.py#L548)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-prepare_metadata"></a>
 ### `CANObservationRead.prepare_metadata`
@@ -983,7 +983,7 @@ CANObservationRead.prepare_metadata()
 
 原启动错误，沿本read清理链处理。重复调用复用同次初始化；不把初始化成功当作输入EOF。
 
-源码：[`src/chronaxis/execution/can_reader.py:558`](../../../src/chronaxis/execution/can_reader.py#L558)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:558`](../../../src/chronaxis/execution/can_reader.py#L558)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_adopt"></a>
 ### `CANObservationRead._adopt`
@@ -1008,7 +1008,7 @@ CANObservationRead._adopt(exc)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/can_reader.py:573`](../../../src/chronaxis/execution/can_reader.py#L573)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:573`](../../../src/chronaxis/execution/can_reader.py#L573)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_fail"></a>
 ### `CANObservationRead._fail`
@@ -1033,7 +1033,7 @@ CANObservationRead._fail(exc)
 
 清理副错只note。
 
-源码：[`src/chronaxis/execution/can_reader.py:583`](../../../src/chronaxis/execution/can_reader.py#L583)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:583`](../../../src/chronaxis/execution/can_reader.py#L583)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_start"></a>
 ### `CANObservationRead._start`
@@ -1063,7 +1063,7 @@ CANObservationRead._start()
 
 - `SourceReadError`：`The CAN READY of this run does not match the fixed requested policy of the source` - `SourceReadError`：`The CAN READY check or time scope of this run differs from the source` - `SourceReadError`：`A source that decodes all frames must keep the v1 READY without an on-demand policy`
 
-源码：[`src/chronaxis/execution/can_reader.py:590`](../../../src/chronaxis/execution/can_reader.py#L590)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:590`](../../../src/chronaxis/execution/can_reader.py#L590)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_accept"></a>
 ### `CANObservationRead._accept`
@@ -1088,7 +1088,7 @@ CANObservationRead._accept(batch)
 
 原协议/预算/取消，由上层poison。
 
-源码：[`src/chronaxis/execution/can_reader.py:680`](../../../src/chronaxis/execution/can_reader.py#L680)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:680`](../../../src/chronaxis/execution/can_reader.py#L680)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_release_current"></a>
 ### `CANObservationRead._release_current`
@@ -1114,7 +1114,7 @@ CANObservationRead._release_current()
 
 原抵销/取消。
 
-源码：[`src/chronaxis/execution/can_reader.py:696`](../../../src/chronaxis/execution/can_reader.py#L696)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:696`](../../../src/chronaxis/execution/can_reader.py#L696)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_new_record"></a>
 ### `CANObservationRead._new_record`
@@ -1144,7 +1144,7 @@ True有新原帧，False为CAN读取进程真实EOF。
 
 - `SourceReadError`：`CAN record time goes backwards; records are not reordered` - `SourceReadError`：`The channel or standard/FD flags of the target CAN frame_id are ambiguous` - `SourceReadError`：`The CAN process did not reach a full end of file`
 
-源码：[`src/chronaxis/execution/can_reader.py:701`](../../../src/chronaxis/execution/can_reader.py#L701)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:701`](../../../src/chronaxis/execution/can_reader.py#L701)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_deliver_message"></a>
 ### `CANObservationRead._deliver_message`
@@ -1170,7 +1170,7 @@ None。
 
 投影、预算或消费者错误由read统一标记失败并清理。
 
-源码：[`src/chronaxis/execution/can_reader.py:745`](../../../src/chronaxis/execution/can_reader.py#L745)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:745`](../../../src/chronaxis/execution/can_reader.py#L745)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_batch"></a>
 ### `CANObservationRead._batch`
@@ -1196,7 +1196,7 @@ CANObservationRead._batch()
 
 原refs/归一化/预约/协议错误。
 
-源码：[`src/chronaxis/execution/can_reader.py:756`](../../../src/chronaxis/execution/can_reader.py#L756)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:756`](../../../src/chronaxis/execution/can_reader.py#L756)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-__iter__"></a>
 ### `CANObservationRead.__iter__`
@@ -1222,7 +1222,7 @@ CANObservationRead.__iter__()
 
 无，不启动读取。
 
-源码：[`src/chronaxis/execution/can_reader.py:784`](../../../src/chronaxis/execution/can_reader.py#L784)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:784`](../../../src/chronaxis/execution/can_reader.py#L784)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-__next__"></a>
 ### `CANObservationRead.__next__`
@@ -1248,7 +1248,7 @@ SignalBatch。
 
 真StopIteration/原来源/预算/取消，最高read可恢复。
 
-源码：[`src/chronaxis/execution/can_reader.py:788`](../../../src/chronaxis/execution/can_reader.py#L788)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:788`](../../../src/chronaxis/execution/can_reader.py#L788)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_close_child"></a>
 ### `CANObservationRead._close_child`
@@ -1273,7 +1273,7 @@ CANObservationRead._close_child(slot)
 
 原close错误。
 
-源码：[`src/chronaxis/execution/can_reader.py:818`](../../../src/chronaxis/execution/can_reader.py#L818)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:818`](../../../src/chronaxis/execution/can_reader.py#L818)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-_finish"></a>
 ### `CANObservationRead._finish`
@@ -1303,7 +1303,7 @@ CANObservationRead._finish()
 
 - `SourceReadError`：`The CAN input has not really finished yet` - `SourceReadError`：`The CAN frame store of this run is not complete and sealed yet` - `SourceReadError`：`The frame count of the CAN input fingerprint does not match the finished data`
 
-源码：[`src/chronaxis/execution/can_reader.py:828`](../../../src/chronaxis/execution/can_reader.py#L828)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:828`](../../../src/chronaxis/execution/can_reader.py#L828)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-take_raw_store"></a>
 ### `CANObservationRead.take_raw_store`
@@ -1333,7 +1333,7 @@ CANObservationRead.take_raw_store(receiver, slot='_raw_store')
 
 - `ResultClosedError`：`The raw store is not finished or was handed over` - `ValueError`：`Handing over the raw store needs the same budget and an empty receiving slot`
 
-源码：[`src/chronaxis/execution/can_reader.py:863`](../../../src/chronaxis/execution/can_reader.py#L863)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:863`](../../../src/chronaxis/execution/can_reader.py#L863)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-take_message_store"></a>
 ### `CANObservationRead.take_message_store`
@@ -1359,7 +1359,7 @@ CANObservationRead.take_message_store(receiver, slot='_message_store')
 
 ResultClosedError为未开启、未完成或已移交；ValueError为预算/槽不符；父安装前后取消保原异常和can_observation_read_cleanup_owner。
 
-源码：[`src/chronaxis/execution/can_reader.py:888`](../../../src/chronaxis/execution/can_reader.py#L888)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:888`](../../../src/chronaxis/execution/can_reader.py#L888)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANObservationRead-close"></a>
 ### `CANObservationRead.close`
@@ -1385,4 +1385,4 @@ CANObservationRead.close()
 
 首个子关闭/费用取消；can_observation_read_cleanup_owner保本对象。
 
-源码：[`src/chronaxis/execution/can_reader.py:915`](../../../src/chronaxis/execution/can_reader.py#L915)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/can_reader.py:915`](../../../src/chronaxis/execution/can_reader.py#L915)（行号对应 Chronaxis 0.6.0 源码）。

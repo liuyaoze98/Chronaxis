@@ -50,7 +50,21 @@ reader_options.decode_policy|选择异常CAN帧的处理策略；不同读取路
 ''')
 # 报文文件转换的配置文件（FRAME-CONVERT-01）：截取时间段。
 register('', '''
-ranges|转换配置专用：截取的时间段，每项一段；省略时转换全部报文
+ranges|转换或比对配置专用：截取（比对时为只比）的时间段，每项一段；省略时为全部报文
+''')
+# 两份报文文件逐帧比对的配置文件（CAN-TOOLS-02）：比较口径与只比的部分。
+register('', '''
+compare|比对配置专用：比较口径与只比的部分；各项都可省略
+''')
+register('compare.', '''
+time_tolerance|两帧时间相差不超过它就算同一时刻；带单位，省略为1us
+time_window|内容相同、时间差超过容差但不超过它时记为时间不同；省略为1s
+ignore|不比的项：time只比内容，channel不比通道号，direction不比收发方向；省略时都比
+filter|只比一部分报文；写法与转换配置的filter相同，省略时比全部报文
+filter.ids|只比这些报文ID；0x开头按十六进制，范围写成"0x100-0x1FF"
+filter.exclude_ids|不比这些报文ID；与ids同时写时先选后去
+filter.channels|只比这些通道的报文；通道从1起
+differences_csv|另写全部差异表；要在命令行写--output
 ''')
 register('ranges[].', '''
 name|段名；截多段时每段都要写，并在outputs.can_frames.name里用{range}
@@ -85,6 +99,7 @@ time.unit|声明输入时间数值的单位；根据文件说明填写s/ms/us/ns
 time.origin|命名相对时间的共同起点；来自同步依据，同名不会自动校时
 time.offset|给换算后的时间加固定偏移；依据时钟校准结果填写，不是数值偏移
 time.clock|命名相对时间的共同起点；来自同步依据，同名不会自动校时
+time.timezone|声明记录时间所在的时区，例如+08:00；不带时区的日期时间按它理解，规则条件里的time_of_day按它取当地时刻
 rows|提供内存来源的记录列表；每条记录含时间及该时刻的字段值
 rows[].time|填写本条合成记录的发生时间，按本来源的time声明解释
 rows[].values|列出本条记录实际更新的原字段及值；字段名供signals.field选择
@@ -116,6 +131,26 @@ field|指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/D
 field.channel|选择信号所在的CAN通道；从日志通道记录取得
 field.frame_id|选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
 field.signal|填写DBC中的信号名称，大小写须一致
+field.bits|不查DBC，直接按字节和位从报文取值；与signal二选一
+field.bits.byte|按字节写位置：从第几个字节开始；第一个字节是0
+field.bits.byte_count|按字节写位置：占几个字节；省略为1
+field.bits.start_bit|按位写位置：起始位，含义与DBC文件相同；与byte二选一
+field.bits.bit_count|按位写位置：位数，1至64
+field.bits.byte_order|选择字节序；big_endian高字节在前（Motorola），little_endian低字节在前（Intel）
+field.bits.signed|声明原始值是否按有符号数解释；省略为false
+field.bits.factor|设置换算倍率；物理值＝原始值×factor＋offset，省略为1
+field.bits.offset|设置换算加数；物理值＝原始值×factor＋offset，省略为0
+field.bits.only_if|限定哪些帧带这个信号；键是带引号的字节序号，值是该字节须等于的数
+bits|不查DBC，直接按字节和位从报文取值；与signal二选一
+bits.byte|按字节写位置：从第几个字节开始；第一个字节是0
+bits.byte_count|按字节写位置：占几个字节；省略为1
+bits.start_bit|按位写位置：起始位，含义与DBC文件相同；与byte二选一
+bits.bit_count|按位写位置：位数，1至64
+bits.byte_order|选择字节序；big_endian高字节在前（Motorola），little_endian低字节在前（Intel）
+bits.signed|声明原始值是否按有符号数解释；省略为false
+bits.factor|设置换算倍率；物理值＝原始值×factor＋offset，省略为1
+bits.offset|设置换算加数；物理值＝原始值×factor＋offset，省略为0
+bits.only_if|限定哪些帧带这个信号；键是带引号的字节序号，值是该字节须等于的数
 dtype|选择分析值类型；float64小数、int64有符号整数、uint64非负整数、bool真假、enum状态名称
 unit|声明分析值的单位；按物理含义填写，无量纲用字符串"1"；按已登记的兼容单位换算数值
 input_unit|声明CSV解析或DBC解码后、额外换算前的单位；查列说明或DBC物理单位
@@ -142,6 +177,12 @@ selection_origin|选择活动计算起点；onset包含确认前等待，confirm
 emit_initial|控制初始已为真时是否发出初始事件；true发出，false等待实际变化
 start_condition|设置开始活动的条件；引用上方定义的信号
 end_condition|设置结束活动的条件；引用上方定义的信号
+from_condition|设置跳转前的起始状态；写一条真假条件，引用上方定义的信号
+to_condition|设置跳转后的目标状态；这条条件由假变真的那一刻是跳转时刻
+from_no_data|起始状态是“这个信号没有报文”时填信号名；与from_condition二选一
+to_no_data|目标状态是“这个信号没有报文”时填信号名；与to_condition二选一
+from_minimum_duration|设置跳转前起始状态至少保持多久；省略为0s，不设门槛
+to_minimum_duration|设置跳转后目标状态至少保持多久；省略为0s，不设门槛
 enter_condition|设置进入活动的条件；与退出条件分别判断
 exit_condition|设置退出活动的条件；按恢复要求填写
 enter_delay|设置进入条件需连续成立的等待时间；0s表示不额外等待
@@ -155,6 +196,7 @@ direction|选择变化方向；rise检测上升，fall检测下降，any检测�
 monotonic|控制窗口内是否要求持续同向变化；true检查，false仅检查规定的变化幅度
 coverage_policy|设置变化窗口的观测要求；当前只能填full，窗口整个时段须有有效数据
 window_duration|设置start_only一次触发后抑制新触发的时长；配套窗口post必须与此值相等
+time_source|条件里的时间按哪个来源的记录时间换算；填sources里的name，只有一个来源时省略
 ''')
 register('windows[].', '''
 exit_delay|设置活动结束后继续等待下一活动的时长；仅merge=exit_delay使用，且post须为0s
@@ -304,6 +346,7 @@ message_policy|选择每条目标报文使用哪些值；current_message-v1仅�
 register('outputs.', '''
 tables|选择结果表文件格式；csv为表格，jsonl为每行一个JSON对象
 contributions|选择是否导出每次贡献明细；用于检查逐消息求值及跳过原因
+event_report|选择是否另写一份事件报告文本；true时事件表同时多三列
 signal_csv|配置额外的信号CSV导出；null表示不启用这项额外输出
 signal_csv.signals|选择要导出的分析信号名；来自前面的信号定义
 signal_csv.scope|选择导出的时间范围；session整段会话，{window: 名称}指定窗口片段
@@ -338,10 +381,58 @@ can_frames.resampling.messages[].continuous|填写允许线性插值的DBC信号
 can_frames.resampling.messages[].protected|填写禁止重算的DBC字段名，如计数器/校验码；这些位保留基础帧值
 can_frames.resampling.messages[].same_time_policy|选择冲突同刻帧能否参与插值；error不据冲突帧插值，last_by_sequence采用读取顺序最后一帧
 ''')
+# 按信号改写报文与校正计数器、校验码（CAN-TOOLS-03/BL-19）：转换配置与分析配置的outputs.can_frames里共用。
+register('outputs.can_frames.', '''
+edits|按信号改写报文的原始值；每项改一个信号，按列出的先后应用
+edits[].signal|分析配置专用：写signals里定义的信号名，它的位置就是要改的位置；与field二选一
+edits[].value|写入的物理值或取值表文字；须恰好落在一个原始码上，超出DBC范围报错
+edits[].raw|直接写原始码；与value二选一，只检查位数放得下
+edits[].ranges|转换配置专用：只改这些时间段里的帧；省略时改整个文件
+edits[].ranges[].start|起点（包含）；写法跟文件记录时间一致，省略表示从开头
+edits[].ranges[].end|终点（不含）；省略表示到末尾
+edits[].when|分析配置专用：只在规则的活动或窗口的片段里改；省略时改整个文件
+edits[].when.rule|填写rules里的name；改每次活动[开始, 结束)里的帧，时刻型事件只改恰在那一刻的帧
+edits[].when.window|填写windows里的name；只改窗口片段里的帧
+fix_counter_checksum|改写后是否校正计数器与校验码；true按protection校正，省略或false保持原值
+protection|列出带计数器、校验码的报文及校验算法；只校正这里列出的报文
+protection[].frame_id|带计数器与校验码的报文ID；0x开头按十六进制
+protection[].channel|报文所在的通道；省略时指配了DBC、DBC里有这个报文的全部通道
+protection[].counter|计数器信号在DBC里的名字；逐帧加1，到DBC最大值后回到最小值
+protection[].checksum|校验码信号在DBC里的名字；须是单独占满一个字节的8位信号
+protection[].algorithm|校验算法；sum_xor_ff相加取低8位再异或0xFF，sum相加取低8位，xor逐个异或，crc8为8位CRC
+protection[].polynomial|crc8的生成多项式；例如SAE J1850为0x1D，只用于crc8
+protection[].init|crc8的初值；例如SAE J1850为0xFF，只用于crc8
+protection[].xor_out|crc8的结果再异或的值；例如SAE J1850为0xFF，只用于crc8
+protection[].reflect|crc8是否按位反转输入字节与结果；省略为false
+protection[].bytes|参与计算的字节[起, 止]，两端都含；省略时为校验码所在字节以外的全部字节
+''')
+# 报文解码导出CSV（CAN-TOOLS-03/BL-18）：解码导出配置的outputs.decoded_csv，由chronaxis can decode运行。
+register('outputs.', '''
+decoded_csv|解码导出专用：把报文按DBC解出来写成CSV；由chronaxis can decode运行
+decoded_csv.name|输出文件名，不含扩展名；省略时用第一个输入文件的名字
+decoded_csv.messages|导出这些报文的全部信号；写报文ID列表
+decoded_csv.signals|另外只导出某几个信号；每项是DBC信号或位段信号
+decoded_csv.signals[].channel|信号所在的通道；只有一个通道配了DBC时可省略，通道从1起
+decoded_csv.signals[].frame_id|信号所在的报文ID；0x开头按十六进制
+decoded_csv.signals[].signal|填写DBC中的信号名称，大小写须一致
+decoded_csv.signals[].name|位段信号的名字；用作表头，位段信号必填
+decoded_csv.signals[].unit|位段信号的单位；写进说明表，可省略
+decoded_csv.values|数值列写什么；physical物理值（默认），choices有取值表的写文字，raw原始码
+decoded_csv.datetime|是否给每个信号另加一列日期时间；省略为false，只写秒数
+decoded_csv.filter|按报文ID或通道只读一部分报文；省略时读全部报文
+decoded_csv.filter.ids|只读这些报文ID；0x开头按十六进制，范围写成"0x100-0x1FF"
+decoded_csv.filter.exclude_ids|不读这些报文ID；与ids同时写时先选后去
+decoded_csv.filter.channels|只读这些通道的报文；通道从1起
+''')
 register('jobs[].', '''
 id|为独立任务取唯一名称；批量报告用它识别任务
 plan|指定该任务的分析配置文件；相对于批量配置文件所在目录
 ''')
+
+
+# 规则里能写时间比较的条件字段（TIME-COND-01）；window_delta没有条件字段。
+TIME_CONDITION_FIELDS = frozenset('rules[].' + name for name in ('condition', 'enter_condition', 'exit_condition', 'start_condition',
+                                                                'end_condition', 'from_condition', 'to_condition'))
 
 
 def example_comment(path, value, parent):
@@ -351,6 +442,10 @@ def example_comment(path, value, parent):
     其他字段沿用完整路径职责词典，不把某种输出格式的解释套到另一种格式。
     """
     normalized = re.sub(r'\[\d+\]', '[]', path).removeprefix('analysis.')
+    # TIME-COND-01：条件里写了时间（time、elapsed、time_of_day）时，说明时间比较的写法，不再说“由已定义信号组成”。
+    if (normalized in TIME_CONDITION_FIELDS and isinstance(value, str)
+            and re.search(r'(?<![\w.])(time|elapsed|time_of_day)(?![\w.(])', value)):
+        return '写真假条件；信号条件与时间比较用and、or、not组合，time、elapsed、time_of_day只与常量比较'
     if normalized == 'rules[].rule_type':
         if value == 'debounce' and 'enter_delay' not in parent and 'exit_delay' not in parent:
             return '选择进入/退出状态的稳定等待规则；本例省略两项等待，默认均为0s，不增加额外确认等待'
@@ -360,6 +455,7 @@ def example_comment(path, value, parent):
             'falling_edge': 'condition由true变为false时产生瞬时事件',
             'start_only': '开始条件触发后，在window_duration内抑制重复触发',
             'start_end': 'start_condition开始活动，end_condition或timeout结束活动',
+            'transition': '起始状态直接变成目标状态时记一次跳转，中间经过别的值或报文中断都不算',
             'hysteresis': '分别用进入和退出条件判断活动，避免一个阈值附近反复切换',
             'debounce': '进入和退出条件各需保持指定时长才确认状态变化',
             'window_delta': '检查向前窗口内的变化幅度、方向及配置的单调性要求',
@@ -415,6 +511,7 @@ CURRENT = {
     'sources[].reader.decode_policy':'选择已选CAN帧长度检查和解码失败处理；strict完整长度，partial允许短帧，legacy按路径表',
     'signals[].conversion':'设置读取后额外的单位换算；不重复DBC已执行的缩放和偏移',
     'signals[].frame_id':'选择本组所属报文；从DBC取得ID，所有子信号须属于该报文',
+    'signals[].channel':'指定本组信号所在的CAN通道；来源没有dbc_by_channel时必须写，第一个通道是1',
     'signals[].signals':'列出本报文需要的子信号；继承组级定位，可覆盖周期、有效期和同刻策略',
     'signals[].signals[].signal':'填写本组报文内的DBC信号名称；大小写须一致',
     'calculations[].expr':'指定参与计算的数值或信号表达式；引用前面已定义的信号',
@@ -473,6 +570,20 @@ def comment(path: str) -> str:
     """
     path = re.sub(r'\[\d+\]', '[]', path)
     if path in CURRENT:return CURRENT[path]
+    # only_if的键是字节序号（BIT-SIGNAL-01），每一项的含义相同：这个字节必须等于右边的值。
+    only_if = re.search(r'bits\.only_if\.(\d+)$', path)
+    if only_if:
+        return f'第{only_if.group(1)}字节须等于右边的值；字节从0数，序号要加引号'
+    # 改写的field与解码导出的位段信号（CAN-TOOLS-03）：写法与信号的field、bits相同，沿用那里的说明。
+    # 不在COMMENTS里逐条登记，免得手册里只写field或bits的片段多出一个可能的父路径而无法确定按哪个注释。
+    if path == 'outputs.can_frames.edits[].field':
+        return '要改的信号在报文里的位置；写法与信号的field相同：报文ID加DBC信号名或bits'
+    if path.startswith('outputs.can_frames.edits[].field.'):
+        return comment('signals[].field.'+path[len('outputs.can_frames.edits[].field.'):])
+    if path == 'outputs.decoded_csv.signals[].bits':
+        return '不查DBC，直接按字节和位取值；位段信号写它，不写signal'
+    if path.startswith('outputs.decoded_csv.signals[].bits.'):
+        return comment('signals[].field.bits.'+path[len('outputs.decoded_csv.signals[].bits.'):])
     if path.startswith('signals[].signals[].'):
         return comment('signals[].'+path[len('signals[].signals[].'):])
     if path.startswith('signals[].conversion.'):

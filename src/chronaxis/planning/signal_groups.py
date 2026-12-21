@@ -49,8 +49,16 @@ def signal_entries(value):
                 forbidden = set(child) & ({'field', 'source', 'signals'} | set(LOCATOR))
                 if forbidden:
                     raise PlanValidationError(child_path, 'signals in a group cannot repeat the frame location: ' + ', '.join(sorted(forbidden)))
+                if 'bits' in child:
+                    # 位段信号（BIT-SIGNAL-01）：子项用bits代替signal，展开成field.bits，由信号解析统一校验。
+                    if 'signal' in child:
+                        raise PlanValidationError(child_path + '.bits', 'write either signal (a signal name in the DBC) or bits (a position in the frame), not both')
+                    expanded = dict(common, **child)
+                    expanded['field'] = dict(locator, bits=expanded.pop('bits'))
+                    yield expanded, child_path
+                    continue
                 if 'signal' not in child:
-                    raise PlanValidationError(child_path + '.signal', 'needs the DBC signal name')
+                    raise PlanValidationError(child_path + '.signal', 'needs the DBC signal name, or bits for a position in the frame')
                 text_at(child['signal'], child_path + '.signal')
                 expanded = dict(common, **child)
                 expanded['field'] = dict(locator, signal=expanded.pop('signal'))

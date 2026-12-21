@@ -23,8 +23,10 @@
 |`chronaxis.RunMetadata`|[RunMetadata](public-api/RunMetadata.md#api-RunMetadata)：保存运行身份、实际后端、时间解释、会话边界与兼容限制。|
 |`chronaxis.AnalysisError`|[AnalysisError](public-api/AnalysisError.md#api-AnalysisError)：表示分析或结果交付失败；异常本身不承诺旧输出已回滚。|
 |`chronaxis.ResultClosedError`|[ResultClosedError](public-api/ResultClosedError.md#api-ResultClosedError)：表示结果已经关闭，不能再创建迭代器、读取或发布。|
-|`chronaxis.convert_can_files`|[convert_can_files](public-api/convert_can_files.md#api-convert_can_files)：把ASC、BLF或原始报文CSV转换成ASC、BLF或报文CSV，可截取时间段、按报文ID或通道只写出一部分；不分析、不需要DBC；与`chronaxis can convert`相同，见[报文文件转换](frame-convert.md)。|
-|`chronaxis.ConvertResult`|[ConvertResult](public-api/ConvertResult.md#api-ConvertResult)：convert_can_files的返回值：写出的各文件、文本转换记录的路径、实际的文件衔接方式，以及转换记录的内容`details`。|
+|`chronaxis.convert_can_files`|[convert_can_files](public-api/convert_can_files.md#api-convert_can_files)：把ASC、BLF或原始报文CSV转换成ASC、BLF或报文CSV，可截取时间段、按报文ID或通道只写出一部分、按信号改写报文并校正计数器与校验码；不分析，只有改写时才要DBC；与`chronaxis can convert`相同，见[报文文件转换](frame-convert.md)。|
+|`chronaxis.ConvertResult`|[ConvertResult](public-api/ConvertResult.md#api-ConvertResult)：convert_can_files的返回值：写出的各文件、文本转换记录的路径、实际的文件衔接方式，以及转换记录的内容`details`（改写时含各条改写与校正的计数）。|
+|`chronaxis.decode_can_files`|[decode_can_files](public-api/decode_can_files.md#api-decode_can_files)：按DBC或位段把报文解码，全部信号写进一个CSV（每个信号一对“秒数、数值”列），另写说明表与记录；不分析、不改报文；与`chronaxis can decode`相同，见[报文解码导出CSV](frame-decode.md)。|
+|`chronaxis.DecodeResult`|[DecodeResult](public-api/DecodeResult.md#api-DecodeResult)：decode_can_files的返回值：写出的数值表、说明表、记录的路径，以及记录的内容`details`。|
 
 ## 批量任务
 

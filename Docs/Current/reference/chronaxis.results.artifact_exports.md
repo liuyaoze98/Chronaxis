@@ -51,7 +51,7 @@ ArtifactExportStore(budget, path, session_id, device_label, *, integrity=True, r
 ```
 
 
-源码：[`src/chronaxis/results/artifact_exports.py:19`](../../../src/chronaxis/results/artifact_exports.py#L19)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:19`](../../../src/chronaxis/results/artifact_exports.py#L19)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-__init__"></a>
 ### `ArtifactExportStore.__init__`
@@ -85,7 +85,7 @@ __init__返回None；使用类名构造时得到已经初始化的对象。后�
 
 - `TypeError`：`device_label must be a string` - `ValueError`：`device_label cannot be empty or only spaces; the frame export cancel callback must be callable`
 
-源码：[`src/chronaxis/results/artifact_exports.py:22`](../../../src/chronaxis/results/artifact_exports.py#L22)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:22`](../../../src/chronaxis/results/artifact_exports.py#L22)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-closed"></a>
 ### `ArtifactExportStore.closed`
@@ -113,7 +113,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无。
 
-源码：[`src/chronaxis/results/artifact_exports.py:46`](../../../src/chronaxis/results/artifact_exports.py#L46)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:46`](../../../src/chronaxis/results/artifact_exports.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-owned_ram"></a>
 ### `ArtifactExportStore.owned_ram`
@@ -141,7 +141,7 @@ bytes。
 
 无。
 
-源码：[`src/chronaxis/results/artifact_exports.py:52`](../../../src/chronaxis/results/artifact_exports.py#L52)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:52`](../../../src/chronaxis/results/artifact_exports.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-next_path"></a>
 ### `ArtifactExportStore.next_path`
@@ -171,7 +171,7 @@ Path。
 
 - `ResultClosedError`：`No more entries can be added to the export index`
 
-源码：[`src/chronaxis/results/artifact_exports.py:57`](../../../src/chronaxis/results/artifact_exports.py#L57)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:57`](../../../src/chronaxis/results/artifact_exports.py#L57)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-reserve"></a>
 ### `ArtifactExportStore.reserve`
@@ -199,7 +199,7 @@ ArtifactExportStore.reserve()
 
 预留的序号必须在seal()之前用append(..., index=序号)登记；其间其他导出照常取得后面的序号。
 
-源码：[`src/chronaxis/results/artifact_exports.py:64`](../../../src/chronaxis/results/artifact_exports.py#L64)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:64`](../../../src/chronaxis/results/artifact_exports.py#L64)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-_close_slot"></a>
 ### `ArtifactExportStore._close_slot`
@@ -224,7 +224,7 @@ ArtifactExportStore._close_slot(slot)
 
 原close错，保槽重试。
 
-源码：[`src/chronaxis/results/artifact_exports.py:73`](../../../src/chronaxis/results/artifact_exports.py#L73)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:73`](../../../src/chronaxis/results/artifact_exports.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-_identity"></a>
 ### `ArtifactExportStore._identity`
@@ -251,7 +251,7 @@ ArtifactExportStore._identity(path)
 
 链接/非普通文件/IO。
 
-源码：[`src/chronaxis/results/artifact_exports.py:81`](../../../src/chronaxis/results/artifact_exports.py#L81)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:81`](../../../src/chronaxis/results/artifact_exports.py#L81)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-_file"></a>
 ### `ArtifactExportStore._file`
@@ -283,7 +283,7 @@ IO/内容变化。
 
 - `ResultClosedError`：`An exported file still has an open handle` - `ResultFormatError`：`The export file content differs from its registered identity` - `ResultFormatError`：`An exported file is larger than recorded`
 
-源码：[`src/chronaxis/results/artifact_exports.py:88`](../../../src/chronaxis/results/artifact_exports.py#L88)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:88`](../../../src/chronaxis/results/artifact_exports.py#L88)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-append"></a>
 ### `ArtifactExportStore.append`
@@ -319,7 +319,7 @@ ArtifactExportStore.append(export_type, scope, interval, *, segment_id=None, com
 
 - `ValueError`：`Invalid export kind or range` - `ValueError`：`The export has no completion manifest` - `ValueError`：`An export folder accepts at most 16 normal files`
 
-源码：[`src/chronaxis/results/artifact_exports.py:129`](../../../src/chronaxis/results/artifact_exports.py#L129)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:129`](../../../src/chronaxis/results/artifact_exports.py#L129)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-seal"></a>
 ### `ArtifactExportStore.seal`
@@ -345,7 +345,7 @@ ArtifactExportStore.seal()
 
 状态/排序IO错。
 
-源码：[`src/chronaxis/results/artifact_exports.py:178`](../../../src/chronaxis/results/artifact_exports.py#L178)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:178`](../../../src/chronaxis/results/artifact_exports.py#L178)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-copy_to"></a>
 ### `ArtifactExportStore.copy_to`
@@ -374,7 +374,7 @@ IO/完整性错。
 
 - `ResultClosedError`：`The export index is not sealed, or publish resources still need recovery` - `ResultFormatError`：`Export index count does not match` - `ResultFormatError`：`Export index numbers are not continuous` - `ResultFormatError`：`Wrong folder in the export index` - `ResultFormatError`：`The export index has an unsafe file name`
 
-源码：[`src/chronaxis/results/artifact_exports.py:185`](../../../src/chronaxis/results/artifact_exports.py#L185)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:185`](../../../src/chronaxis/results/artifact_exports.py#L185)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-recover_copy"></a>
 ### `ArtifactExportStore.recover_copy`
@@ -400,7 +400,7 @@ ArtifactExportStore.recover_copy()
 
 实际close错可重试。
 
-源码：[`src/chronaxis/results/artifact_exports.py:230`](../../../src/chronaxis/results/artifact_exports.py#L230)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:230`](../../../src/chronaxis/results/artifact_exports.py#L230)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ArtifactExportStore-close"></a>
 ### `ArtifactExportStore.close`
@@ -426,7 +426,7 @@ ArtifactExportStore.close()
 
 原close错。
 
-源码：[`src/chronaxis/results/artifact_exports.py:240`](../../../src/chronaxis/results/artifact_exports.py#L240)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/results/artifact_exports.py:240`](../../../src/chronaxis/results/artifact_exports.py#L240)（行号对应 Chronaxis 0.6.0 源码）。
 
 ## 内部匿名回调
 

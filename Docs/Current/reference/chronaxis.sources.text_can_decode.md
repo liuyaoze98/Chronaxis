@@ -14,7 +14,7 @@ DBC沿用decode_choices=False/allow_truncated=True参数，但新入口先严格
 
 ## 相关类型
 
-[ASCRead](chronaxis.sources.asc.md#api-ASCRead)、[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFRead](chronaxis.sources.blf.md#api-BLFRead)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[CANCSVRead](chronaxis.sources.raw_csv.md#api-CANCSVRead)、[CANTextError](chronaxis.sources.raw_can.md#api-CANTextError)、[CANTextSourceRef](chronaxis.sources.text_can_ref.md#api-CANTextSourceRef)、[CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[RawCANRecord](chronaxis.sources.raw_can.md#api-RawCANRecord)、[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)、[ResultClosedError](chronaxis.results.errors.md#api-ResultClosedError)、[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)、[_UntimedBLFRecord](chronaxis.sources.blf.md#api-_UntimedBLFRecord)
+[ASCRead](chronaxis.sources.asc.md#api-ASCRead)、[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFRead](chronaxis.sources.blf.md#api-BLFRead)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[CANCSVRead](chronaxis.sources.raw_csv.md#api-CANCSVRead)、[CANColumnChunk](chronaxis.execution.can_columns.md#api-CANColumnChunk)、[CANTextError](chronaxis.sources.raw_can.md#api-CANTextError)、[CANTextSourceRef](chronaxis.sources.text_can_ref.md#api-CANTextSourceRef)、[CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[RawCANRecord](chronaxis.sources.raw_can.md#api-RawCANRecord)、[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)、[ResultClosedError](chronaxis.results.errors.md#api-ResultClosedError)、[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)、[_UntimedBLFRecord](chronaxis.sources.blf.md#api-_UntimedBLFRecord)
 
 ## 对象导航
 
@@ -31,12 +31,22 @@ DBC沿用decode_choices=False/allow_truncated=True参数，但新入口先严格
 |[`CANTextDecodeRead.metadata`](#api-CANTextDecodeRead-metadata)|取得本次读取使用的DBC及其相关记录。|
 |[`CANTextDecodeRead.prepare_metadata`](#api-CANTextDecodeRead-prepare_metadata)|只初始化一次DBC，供计算在首帧前取得周期。|
 |[`CANTextDecodeRead._start`](#api-CANTextDecodeRead-_start)|一次加载并核所需定位/单位。|
-|[`CANTextDecodeRead._start_without_dbc`](#api-CANTextDecodeRead-_start_without_dbc)|来源没有DBC时的首次准备（FRAME-CONVERT-01）：不加载DBC，不解码任何报文，只交付原帧与时间。|
+|[`CANTextDecodeRead._start_without_dbc`](#api-CANTextDecodeRead-_start_without_dbc)|来源没有DBC时的首次准备：不加载DBC。没有信号时只交付原帧与时间（FRAME-CONVERT-01）；|
 |[`CANTextDecodeRead._decode`](#api-CANTextDecodeRead-_decode)|给本条原帧分类并按需解码。|
 |[`CANTextDecodeRead.__iter__`](#api-CANTextDecodeRead-__iter__)|迭代同次读取。|
 |[`CANTextDecodeRead._time_selected`](#api-CANTextDecodeRead-_time_selected)|判断此帧是否属于所需通道与ID；不解码、不改时间。|
 |[`CANTextDecodeRead.__next__`](#api-CANTextDecodeRead-__next__)|逐条返回原始报文和本次请求的解码信号值。|
+|[`CANTextDecodeRead.block_columns`](#api-CANTextDecodeRead-block_columns)|把下一块BLF里挑中的帧（或原始报文CSV里下一段要交出的行，见_csv_columns）整批解码成一个列块|
+|[`CANTextDecodeRead.block_boundary`](#api-CANTextDecodeRead-block_boundary)|当前BLF读取器是否正停在两块之间（上一块里挑中的帧已取完）。|
+|[`CANTextDecodeRead._csv_blocks`](#api-CANTextDecodeRead-_csv_blocks)|这个来源的原始报文CSV能否整段解码（只看读取设置，不看下一段的内容）。|
+|[`CANTextDecodeRead._after_block`](#api-CANTextDecodeRead-_after_block)|整批计入一块之后，更新帧数、来源时间范围和日期参照，与逐条读取时每条记录后的更新相同。|
+|[`CANTextDecodeRead._block_layouts`](#api-CANTextDecodeRead-_block_layouts)|把一块BLF里挑中的帧按帧身份分组并取出各字段的值。|
+|[`CANTextDecodeRead._layouts`](#api-CANTextDecodeRead-_layouts)|把一批经典CAN帧按帧身份分组并取出各字段的值（BLF的一块、原始报文CSV的一段共用）。|
+|[`CANTextDecodeRead._group_plan`](#api-CANTextDecodeRead-_group_plan)|取一种帧（通道、报文ID、帧型相同）的解码安排；每种帧只在第一次遇到时算一次。|
+|[`CANTextDecodeRead._group_values`](#api-CANTextDecodeRead-_group_values)|逐帧调用cantools取一组帧的值（不能整批取值的信号、数据比报文短的帧）。|
+|[`CANTextDecodeRead._csv_columns`](#api-CANTextDecodeRead-_csv_columns)|把原始报文CSV里下一段要交出的行整段解码成一个列块（PERF-ROUND3-01/G4），不为每一行建记录。|
 |[`CANTextDecodeRead._blf_observation`](#api-CANTextDecodeRead-_blf_observation)|接收BLF投影前已核的范围和顺序事实。|
+|[`CANTextDecodeRead._asc_observation`](#api-CANTextDecodeRead-_asc_observation)|接收“只交出指定报文”的ASC读取器按全部帧统计的最早、最晚时间。|
 |[`CANTextDecodeRead._csv_observation`](#api-CANTextDecodeRead-_csv_observation)|接收“只交出指定ID”的CSV读取器按全部行统计的事实。|
 |[`CANTextDecodeRead.close`](#api-CANTextDecodeRead-close)|关闭自有解析器及DBC状态，可重试。|
 |[`CANTextDecodeRead.__enter__`](#api-CANTextDecodeRead-__enter__)|建立显式资源上下文。|
@@ -51,6 +61,7 @@ from decimal import Decimal
 from hashlib import file_digest
 from pathlib import Path
 from ..dbc_loading import load_dbc_file
+from .bit_fields import is_bit_field
 from ..core.binding import SignalDefinition
 from ..core.validation import require_identifier
 from ..execution.history import _metadata_bytes
@@ -95,7 +106,7 @@ class DecodedCANRecord
 |`frame_values`|tuple[tuple[str, int &#124; float &#124; bool &#124; None], ...]|否|()|显式重建所需原物理字段。|
 |`frame_layout`|tuple[tuple[str, int], ...]|否|()|当次复用选择器的原始码值。|
 
-源码：[`src/chronaxis/sources/text_can_decode.py:40`](../../../src/chronaxis/sources/text_can_decode.py#L40)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:42`](../../../src/chronaxis/sources/text_can_decode.py#L42)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DecodedCANRecord-__post_init__"></a>
 ### `DecodedCANRecord.__post_init__`
@@ -125,7 +136,7 @@ DecodedCANRecord.__post_init__()
 
 - `ValueError`：`Invalid decoded CAN record structure or state` - `ValueError`：`A frame that was not decoded cannot carry signal values` - `ValueError`：`A frame that was not decoded cannot have rebuilt values` - `TypeError`：`Decoded values need standard field keys and number or None values` - `ValueError`：`Duplicate decoded CAN field` - `ValueError`：`Invalid rebuilt values or layout`
 
-源码：[`src/chronaxis/sources/text_can_decode.py:52`](../../../src/chronaxis/sources/text_can_decode.py#L52)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:54`](../../../src/chronaxis/sources/text_can_decode.py#L54)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DecodedCANRecord-_from_bound_values"></a>
 ### `DecodedCANRecord._from_bound_values`
@@ -160,7 +171,7 @@ DecodedCANRecord._from_bound_values(source, input_index, sequence, raw, values, 
 
 字段不在当前绑定中、值类型或记录结构不合法时拒绝。外部构造仍调用完整字段解析；此入口只供同次解码结果复用绑定检查。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:58`](../../../src/chronaxis/sources/text_can_decode.py#L58)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:60`](../../../src/chronaxis/sources/text_can_decode.py#L60)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-DecodedCANRecord-_validate"></a>
 ### `DecodedCANRecord._validate`
@@ -185,7 +196,7 @@ None。
 
 非法结构、未知字段、重复键或无值状态携带数据。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:77`](../../../src/chronaxis/sources/text_can_decode.py#L77)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:79`](../../../src/chronaxis/sources/text_can_decode.py#L79)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead"></a>
 ## `CANTextDecodeRead`
@@ -197,7 +208,7 @@ CANTextDecodeRead(spec, budget, signals, *, check_cancel=None, database_context=
 ```
 
 
-源码：[`src/chronaxis/sources/text_can_decode.py:110`](../../../src/chronaxis/sources/text_can_decode.py#L110)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:116`](../../../src/chronaxis/sources/text_can_decode.py#L116)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-__init__"></a>
 ### `CANTextDecodeRead.__init__`
@@ -243,7 +254,7 @@ CANTextDecodeRead.__init__(spec, budget, signals, *, check_cancel=None, database
 
 - `TypeError`：`Text CAN reading needs the static settings, a budget and the needed signal definitions` - `ValueError`：`Text CAN names must be unique` - `ValueError`：`The text CAN field channel does not match the source` - `ValueError`：`A shared DBC context must match the current file and shared budget`
 
-源码：[`src/chronaxis/sources/text_can_decode.py:113`](../../../src/chronaxis/sources/text_can_decode.py#L113)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:119`](../../../src/chronaxis/sources/text_can_decode.py#L119)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-closed"></a>
 ### `CANTextDecodeRead.closed`
@@ -271,7 +282,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:214`](../../../src/chronaxis/sources/text_can_decode.py#L214)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:222`](../../../src/chronaxis/sources/text_can_decode.py#L222)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-exhausted"></a>
 ### `CANTextDecodeRead.exhausted`
@@ -299,7 +310,7 @@ True表示输入或结果已正常读完；False表示尚未正常读完。发�
 
 无。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:220`](../../../src/chronaxis/sources/text_can_decode.py#L220)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:228`](../../../src/chronaxis/sources/text_can_decode.py#L228)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-metadata"></a>
 ### `CANTextDecodeRead.metadata`
@@ -331,7 +342,7 @@ CANTextDecodeRead.metadata
 
 - `ResultClosedError`：`Text CAN has no DBC metadata from this run yet`
 
-源码：[`src/chronaxis/sources/text_can_decode.py:226`](../../../src/chronaxis/sources/text_can_decode.py#L226)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:234`](../../../src/chronaxis/sources/text_can_decode.py#L234)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-prepare_metadata"></a>
 ### `CANTextDecodeRead.prepare_metadata`
@@ -357,7 +368,7 @@ CANTextDecodeRead.prepare_metadata()
 
 失败/关闭拒绝，启动错误交实际owner清理。不打开原始文件，不改变EOF状态。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:233`](../../../src/chronaxis/sources/text_can_decode.py#L233)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:241`](../../../src/chronaxis/sources/text_can_decode.py#L241)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-_start"></a>
 ### `CANTextDecodeRead._start`
@@ -387,12 +398,13 @@ CANTextDecodeRead._start()
 
 - `ValueError`：`The DBC changed while it was being loaded`
 
-源码：[`src/chronaxis/sources/text_can_decode.py:250`](../../../src/chronaxis/sources/text_can_decode.py#L250)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:258`](../../../src/chronaxis/sources/text_can_decode.py#L258)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-_start_without_dbc"></a>
 ### `CANTextDecodeRead._start_without_dbc`
 
-来源没有DBC时的首次准备（FRAME-CONVERT-01）：不加载DBC，不解码任何报文，只交付原帧与时间。
+来源没有DBC时的首次准备：不加载DBC。没有信号时只交付原帧与时间（FRAME-CONVERT-01）；
+信号全是位段写法时（BIT-SIGNAL-01）照常建绑定，直接按字节和位取值。
 
 ```python
 CANTextDecodeRead._start_without_dbc(cantools: 'ModuleType') -> None
@@ -410,11 +422,11 @@ None。
 
 #### 异常说明
 
-ValueError为没有DBC却要解码信号或借用DBC上下文（规划阶段已拒绝，这里防止直接调用时出错）；预算错误。
+ValueError为没有DBC却要解码DBC信号、要DBC周期或借用DBC上下文（规划阶段已拒绝，这里防止直接调用时出错）；预算错误。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:313`](../../../src/chronaxis/sources/text_can_decode.py#L313)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:321`](../../../src/chronaxis/sources/text_can_decode.py#L321)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-_decode"></a>
 ### `CANTextDecodeRead._decode`
@@ -439,7 +451,7 @@ CANTextDecodeRead._decode(raw)
 
 所选政策的长度检查或非DBC解码错误。文本legacy遇DecodeError停止；strict/partial及明确的纯BLF legacy转接将其记为本条无值，缺失信号不沿用前值。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:335`](../../../src/chronaxis/sources/text_can_decode.py#L335)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:349`](../../../src/chronaxis/sources/text_can_decode.py#L349)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-__iter__"></a>
 ### `CANTextDecodeRead.__iter__`
@@ -465,7 +477,7 @@ CANTextDecodeRead.__iter__()
 
 无。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:391`](../../../src/chronaxis/sources/text_can_decode.py#L391)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:419`](../../../src/chronaxis/sources/text_can_decode.py#L419)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-_time_selected"></a>
 ### `CANTextDecodeRead._time_selected`
@@ -490,7 +502,7 @@ bool；None选择全部帧。
 
 无。纯BLF串行按ID沿用旧时间范围，其他来源同时匹配通道；同ID帧型交绑定解析器核对。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:396`](../../../src/chronaxis/sources/text_can_decode.py#L396)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:424`](../../../src/chronaxis/sources/text_can_decode.py#L424)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-__next__"></a>
 ### `CANTextDecodeRead.__next__`
@@ -516,7 +528,264 @@ DecodedCANRecord。
 
 EOF/定位数据错/原I/O、预算、取消。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:405`](../../../src/chronaxis/sources/text_can_decode.py#L405)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:433`](../../../src/chronaxis/sources/text_can_decode.py#L433)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-block_columns"></a>
+### `CANTextDecodeRead.block_columns`
+
+把下一块BLF里挑中的帧（或原始报文CSV里下一段要交出的行，见_csv_columns）整批解码成一个列块
+（PERF-ROUND3-01/G6、G4），不为每一帧建记录。
+
+```python
+CANTextDecodeRead.block_columns(raw_sequence: bool)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`raw_sequence`|bool|是|无|位置或关键字。True时序号列取各帧在原文件内的帧序号（工作进程用），False时取全部文件连续的序号 （与逐条交付的记录相同）。|
+
+#### 返回说明
+
+CANColumnChunk（至少一行）；现在不能整批处理时为None——调用方照常逐条next，由逐条路径处理这一块或报错。
+
+#### 异常说明
+
+读取下一块时与逐帧读取相同的错误。只在最常见的读法上启用：纯BLF按ID挑帧、有DBC、没有位段信号、不保留原帧与记录时间、不带重采样用的DBC上下文；单个BLF文件的串行读法只在按需解码（requested）时启用，全部解码（all）仍逐帧。一块里只要有一处逐帧解码时可能报错或要特别处理的情况（数据长度与DBC不符、同一绑定对上多种帧型、时间早于上一文件的结尾等），这一块就整块留给逐条路径，报错与原来相同。各列与逐条解码后收成的列块相同：时间、序号、帧身份与字段键相同的行归一种布局，布局按首次出现的先后排列；规整的信号整批取值（dbc_columns），其余信号逐帧调用cantools。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:550`](../../../src/chronaxis/sources/text_can_decode.py#L550)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-block_boundary"></a>
+### `CANTextDecodeRead.block_boundary`
+
+当前BLF读取器是否正停在两块之间（上一块里挑中的帧已取完）。
+
+```python
+CANTextDecodeRead.block_boundary: bool
+```
+
+装饰器：`property`。
+
+读取属性，不使用调用括号。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+bool。
+
+#### 异常说明
+
+无。
+
+逐条收集列块的循环在这里停一下，下一次先试block_columns，使整块解码尽快接上。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:616`](../../../src/chronaxis/sources/text_can_decode.py#L616)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-_csv_blocks"></a>
+### `CANTextDecodeRead._csv_blocks`
+
+这个来源的原始报文CSV能否整段解码（只看读取设置，不看下一段的内容）。
+
+```python
+CANTextDecodeRead._csv_blocks(raw: 'CANCSVRead') -> bool
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`raw`|[CANCSVRead](chronaxis.sources.raw_csv.md#api-CANCSVRead)|是|无|位置或关键字。raw为当前的原始报文CSV读取器。|
+
+#### 返回说明
+
+bool。
+
+#### 异常说明
+
+无。
+
+条件与BLF的整块解码相同（有DBC、没有位段信号、不保留原帧与记录时间等）；另要求读取器交出的行都参与时间先后的核对、都要交付——只核部分ID的先后、或交付前还要再筛ID时保持逐条读取。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:624`](../../../src/chronaxis/sources/text_can_decode.py#L624)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-_after_block"></a>
+### `CANTextDecodeRead._after_block`
+
+整批计入一块之后，更新帧数、来源时间范围和日期参照，与逐条读取时每条记录后的更新相同。
+
+```python
+CANTextDecodeRead._after_block(raw: 'BLFRead') -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`raw`|[BLFRead](chronaxis.sources.blf.md#api-BLFRead)|是|无|位置或关键字。raw为当前BLF读取器。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:635`](../../../src/chronaxis/sources/text_can_decode.py#L635)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-_block_layouts"></a>
+### `CANTextDecodeRead._block_layouts`
+
+把一块BLF里挑中的帧按帧身份分组并取出各字段的值。
+
+```python
+CANTextDecodeRead._block_layouts(block: object, chosen: object, np: object, typed: object)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`block`|object|是|无|位置或关键字。当前块（全是经典CAN帧）。|
+|`chosen`|object|是|无|位置或关键字。挑中帧在块内的下标，升序。|
+|`np`|object|是|无|位置或关键字。numpy模块。|
+|`typed`|object|是|无|位置或关键字。把一列Python值收成数组的函数（列块用的同一个）。|
+
+#### 返回说明
+
+(布局tuple, 各布局的行号tuple, 各布局的值列tuple, 实际解码的帧数)；这一块不能整批处理时为None。
+
+#### 异常说明
+
+无（逐帧路径会报错的情形都返回None，由它报出）。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:645`](../../../src/chronaxis/sources/text_can_decode.py#L645)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-_layouts"></a>
+### `CANTextDecodeRead._layouts`
+
+把一批经典CAN帧按帧身份分组并取出各字段的值（BLF的一块、原始报文CSV的一段共用）。
+
+```python
+CANTextDecodeRead._layouts(channel: object, identifier: object, extended: object, remote: object, sizes: object, payloads_of: object, frame_of: object, np: object, typed: object)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`channel`|object|是|无|位置或关键字。各帧的通道（从0起，int64数组）。|
+|`identifier`|object|是|无|位置或关键字。各帧的报文ID（不含扩展位）。|
+|`extended`|object|是|无|位置或关键字。各帧是否扩展帧（bool数组）。|
+|`remote`|object|是|无|位置或关键字。各帧是否远程帧（bool数组）。|
+|`sizes`|object|是|无|位置或关键字。各帧的数据字节数（0到8）。|
+|`payloads_of`|object|是|无|位置或关键字。callable(组内各帧的位置数组) -> uint8矩阵，形状(帧数, 8)。|
+|`frame_of`|object|是|无|位置或关键字。callable(一帧的位置) -> 这一帧的原帧（LegacyRawFrame），用来确定这种报文怎样解码。|
+|`np`|object|是|无|位置或关键字。numpy模块。|
+|`typed`|object|是|无|位置或关键字。把一列Python值收成数组的函数（列块用的同一个）。|
+
+#### 返回说明
+
+(布局tuple, 各布局的行号tuple, 各布局的值列tuple, 实际解码的帧数)；这批帧不能整批处理时为None。
+
+#### 异常说明
+
+无（逐帧路径会报错的情形都返回None，由它报出）。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:666`](../../../src/chronaxis/sources/text_can_decode.py#L666)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-_group_plan"></a>
+### `CANTextDecodeRead._group_plan`
+
+取一种帧（通道、报文ID、帧型相同）的解码安排；每种帧只在第一次遇到时算一次。
+
+```python
+CANTextDecodeRead._group_plan(code: int, frame_of: object, member: int)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`code`|int|是|无|位置或关键字。code为分组键|
+|`frame_of`|object|是|无|位置或关键字。frame_of为按位置建原帧的函数|
+|`member`|int|是|无|位置或关键字。member为这种帧的一个位置（用来建一条有代表性的原帧）。|
+
+#### 返回说明
+
+(帧身份六元组, 字段键tuple, DBC报文或None, 整批取值对象或None, 信号名tuple)；逐帧路径在这种帧上会报错（绑定歧义等）时为None。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:722`](../../../src/chronaxis/sources/text_can_decode.py#L722)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-_group_values"></a>
+### `CANTextDecodeRead._group_values`
+
+逐帧调用cantools取一组帧的值（不能整批取值的信号、数据比报文短的帧）。
+
+```python
+CANTextDecodeRead._group_values(payloads: object, lengths: list, message: object, names: tuple, typed: object)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`payloads`|object|是|无|位置或关键字。payloads为这组帧的数据字节矩阵|
+|`lengths`|list|是|无|位置或关键字。lengths为各帧的数据字节数|
+|`message`|object|是|无|位置或关键字。message为DBC报文|
+|`names`|tuple|是|无|位置或关键字。names为要取的信号名|
+|`typed`|object|是|无|位置或关键字。带有明确类型的为把一列值收成数组的函数。|
+
+#### 返回说明
+
+各信号一列（数组或list）；逐帧路径在某一帧上会报错时为None。
+
+#### 异常说明
+
+无。与_decode的处理相同：解码失败且政策不是legacy时这一帧各信号记为None；政策为legacy时逐帧路径会报错，这里返回None交给它。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:759`](../../../src/chronaxis/sources/text_can_decode.py#L759)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-_csv_columns"></a>
+### `CANTextDecodeRead._csv_columns`
+
+把原始报文CSV里下一段要交出的行整段解码成一个列块（PERF-ROUND3-01/G4），不为每一行建记录。
+
+```python
+CANTextDecodeRead._csv_columns(raw: 'CANCSVRead', raw_sequence: bool)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`raw`|[CANCSVRead](chronaxis.sources.raw_csv.md#api-CANCSVRead)|是|无|位置或关键字。raw为当前的原始报文CSV读取器|
+|`raw_sequence`|bool|是|无|位置或关键字。raw_sequence含义同block_columns。|
+
+#### 返回说明
+
+CANColumnChunk（至少一行）；现在不能整段处理时为None，调用方照常逐条next。
+
+#### 异常说明
+
+CANTextError为本文件第一行早于上一文件最后一行、或这一段第一行早于上一条交付的目标帧（文字与逐条读取相同）；读下一块时读取器的原错误。启用条件见_csv_blocks，且读取器是限定了ID的整批解析（只交出指定ID，或按ID跳行）。按ID跳行时别的通道上同ID的行照常交付、不带值，与逐条读取相同。一段里有逐条解码会报错或要特别处理的情况（数据长度与DBC不符、同一绑定对上多种帧型）时，这一段改为逐条交出。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:788`](../../../src/chronaxis/sources/text_can_decode.py#L788)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-_blf_observation"></a>
 ### `CANTextDecodeRead._blf_observation`
@@ -544,7 +813,37 @@ None。
 
 文件尾部只有无关帧时也更新来源结束；这些事实不能当成已消费水位。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:515`](../../../src/chronaxis/sources/text_can_decode.py#L515)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:843`](../../../src/chronaxis/sources/text_can_decode.py#L843)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-CANTextDecodeRead-_asc_observation"></a>
+### `CANTextDecodeRead._asc_observation`
+
+接收“只交出指定报文”的ASC读取器按全部帧统计的最早、最晚时间。
+
+```python
+CANTextDecodeRead._asc_observation() -> None
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+这种读取器不为用不到的报文建记录（PERF-ROUND3-01），来源的时间范围要从它那里取；文件尾部只有无关帧时也更新来源结束。逐行读取的ASC读取器不提供这两个值，这里什么也不做。
+
+返回类型：None。
+
+源码：[`src/chronaxis/sources/text_can_decode.py:857`](../../../src/chronaxis/sources/text_can_decode.py#L857)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-_csv_observation"></a>
 ### `CANTextDecodeRead._csv_observation`
@@ -569,11 +868,11 @@ None。
 
 CANTextError为本文件第一行早于上一文件最后一行（文字与逐条交付全部帧时相同）。
 
-这种读取器不为无关报文建记录，所以来源的最早、最晚时间要从它那里取；分卷交界的时间先后也按全部行核对：每个文件第一次有统计时，拿它第一行的时间与上一文件最后一行比较；文件读完时，把比较点推进到它的最后一行。
+这种读取器不为无关报文建记录，所以来源的最早、最晚时间要从它那里取；分卷交界的时间先后也按它实际解析了的行核对（input_check为full时是全部行；为auto时是目标行与每块首末行，文件的第一行与最后一行总在其中）：每个文件第一次有统计时，拿它第一行的时间与上一文件最后一行比较；文件读完时，把比较点推进到它的最后一行。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:531`](../../../src/chronaxis/sources/text_can_decode.py#L531)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:867`](../../../src/chronaxis/sources/text_can_decode.py#L867)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-close"></a>
 ### `CANTextDecodeRead.close`
@@ -599,7 +898,7 @@ CANTextDecodeRead.close()
 
 原关闭/预算错误。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:556`](../../../src/chronaxis/sources/text_can_decode.py#L556)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:893`](../../../src/chronaxis/sources/text_can_decode.py#L893)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-__enter__"></a>
 ### `CANTextDecodeRead.__enter__`
@@ -625,7 +924,7 @@ CANTextDecodeRead.__enter__()
 
 无。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:575`](../../../src/chronaxis/sources/text_can_decode.py#L575)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:912`](../../../src/chronaxis/sources/text_can_decode.py#L912)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-CANTextDecodeRead-__exit__"></a>
 ### `CANTextDecodeRead.__exit__`
@@ -652,7 +951,7 @@ False。
 
 正常退出时的关闭错误。
 
-源码：[`src/chronaxis/sources/text_can_decode.py:580`](../../../src/chronaxis/sources/text_can_decode.py#L580)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:917`](../../../src/chronaxis/sources/text_can_decode.py#L917)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-pack_text_records"></a>
 ## `pack_text_records`
@@ -684,4 +983,62 @@ SignalSeries，保精确纳秒、同一时刻原序号和CANTextSourceRef；调�
 
 - `TypeError`：`Text CAN normalization needs definitions and a finite tuple of decoded records` - `ValueError`：`A text CAN record does not match the signal source`
 
-源码：[`src/chronaxis/sources/text_can_decode.py:590`](../../../src/chronaxis/sources/text_can_decode.py#L590)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/text_can_decode.py:927`](../../../src/chronaxis/sources/text_can_decode.py#L927)（行号对应 Chronaxis 0.6.0 源码）。
+
+## 内部匿名回调
+
+
+<a id="lambda-663"></a>
+### 第663行匿名函数
+
+```python
+lambda members: block.payloads(chosen[members])
+```
+
+|参数|含义|返回/异常|
+|---|---|---|
+|`members`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
+
+<a id="lambda-664"></a>
+### 第664行匿名函数
+
+```python
+lambda member: _frame(block.message(int(chosen[member])))
+```
+
+|参数|含义|返回/异常|
+|---|---|---|
+|`member`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
+
+<a id="lambda-718"></a>
+### 第718行匿名函数
+
+```python
+lambda item: item[0]
+```
+
+|参数|含义|返回/异常|
+|---|---|---|
+|`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
+
+<a id="lambda-809"></a>
+### 第809行匿名函数
+
+```python
+lambda members: block.data[part[members]]
+```
+
+|参数|含义|返回/异常|
+|---|---|---|
+|`members`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
+
+<a id="lambda-810"></a>
+### 第810行匿名函数
+
+```python
+lambda member: raw.run_frame(piece, member)
+```
+
+|参数|含义|返回/异常|
+|---|---|---|
+|`member`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|

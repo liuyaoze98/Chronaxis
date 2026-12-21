@@ -36,4 +36,4 @@ TimeOverflowError: 任一输入或相加结果超出int64范围。
 
 返回类型：int。
 
-源码：[`src/chronaxis/timebase/conversion.py:307`](../../../src/chronaxis/timebase/conversion.py#L307)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/timebase/conversion.py:307`](../../../src/chronaxis/timebase/conversion.py#L307)（行号对应 Chronaxis 0.6.0 源码）。

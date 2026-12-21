@@ -1,0 +1,42 @@
+﻿Chronaxis event report
+software  0.6.0
+dataset   time_conditions
+times     seconds on the analysis time axis, not reset to zero
+in file   time counted inside that file: the time at the start of an ASC line, or the time shown when the file is opened alone
+duration  end minus start; it is not the duration calculation, which adds up only the time a condition was known to be true
+
+Input files (source_1)
+no.  file      first frame (s)  last frame (s)  date in file
+1    vol1.asc  0                8               2026-07-03 15:59:06.000
+2    vol2.asc  10               18              2026-07-03 15:59:16.000
+3    vol3.asc  20               28              2026-07-03 15:59:26.000
+
+Rules
+rule                result        count  total (s)  shortest (s)  longest (s)
+counting            events found  1      24         24            24
+from_13             events found  1      21         21            21
+before_21           events found  1      11         11            11
+elapsed_15_to_vol3  events found  1      9          9             9
+outside_10_to_30    events found  2      8          4             4
+
+Rule definitions
+counting            condition held; condition counter >= 18; held for at least 0ns; statistics start at the first true time
+from_13             condition held; condition counter >= 18 and time >= "2026-07-03 15:59:13"; held for at least 0ns; statistics start at the first true time; time conditions (recorded times of source source_1, converted when the files are opened): time >= 2026-07-03 15:59:13 (recorded local time)
+before_21           condition held; condition counter >= 18 and time < "2026-07-03 15:59:21"; held for at least 0ns; statistics start at the first true time; time conditions (recorded times of source source_1, converted when the files are opened): time < 2026-07-03 15:59:21 (recorded local time)
+elapsed_15_to_vol3  condition held; condition counter >= 18 and elapsed >= 15 and time < "vol3.asc@4"; held for at least 0ns; statistics start at the first true time; time conditions (recorded times of source source_1, converted when the files are opened): elapsed >= 15 s (time since the recording started); time < vol3.asc@4 (4 s into vol3.asc)
+outside_10_to_30    condition held; condition counter >= 16 and (time_of_day >= "15:59:30" or time_of_day < "15:59:10"); held for at least 0ns; statistics start at the first true time; time conditions (recorded times of source source_1, converted when the files are opened): time_of_day >= 15:59:30 (recorded local time of day, every day); time_of_day < 15:59:10 (recorded local time of day, every day)
+
+Count by file (counted in the file where an occurrence starts, or where a transition jumps; in an overlap of two files, the earlier one)
+file      counting  from_13  before_21  elapsed_15_to_vol3  outside_10_to_30
+vol1.asc  1         1        1          0                   1
+vol2.asc  0         0        0          1                   0
+vol3.asc  0         0        0          0                   1
+
+Occurrences
+no.  rule                start (s)  end (s)  duration (s)  status                            starts in  at (s)  clock                    ends in   at (s)  clock
+1    before_21           4          15       11            ended                             vol1.asc   4       2026-07-03 15:59:10.000  vol2.asc  5       2026-07-03 15:59:21.000
+2    counting            4          28       24            still active when the data ended  vol1.asc   4       2026-07-03 15:59:10.000  vol3.asc  8       2026-07-03 15:59:34.000
+3    elapsed_15_to_vol3  15         24       9             ended                             vol2.asc   5       2026-07-03 15:59:21.000  vol3.asc  4       2026-07-03 15:59:30.000
+4    from_13             7          28       21            still active when the data ended  vol1.asc   7       2026-07-03 15:59:13.000  vol3.asc  8       2026-07-03 15:59:34.000
+5    outside_10_to_30    0          4        4             ended                             vol1.asc   0       2026-07-03 15:59:06.000  vol1.asc  4       2026-07-03 15:59:10.000
+6    outside_10_to_30    24         28       4             still active when the data ended  vol3.asc   4       2026-07-03 15:59:30.000  vol3.asc  8       2026-07-03 15:59:34.000

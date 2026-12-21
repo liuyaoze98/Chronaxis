@@ -132,6 +132,19 @@ class FileFollowTests(unittest.TestCase):
         self.assertTrue(any('b.asc has no date' in item for item in result.warnings))
         self.assertEqual(result.inputs[1].offset_ns, result.inputs[1].file_offset_ns)
 
+    def test_asc_whole_second_date_has_no_fraction_warning(self):
+        """BUG-ASC-004：CANoe的ASC日期行总写3位毫秒；.000算整秒，不写“小数秒”警告，.250才写（与BLF按数值判断一致）。
+        两卷各有11帧；只核对有没有“小数秒”警告，其余平移警告与本缺陷无关。参数: 无。返回: None。异常: 断言。"""
+        whole = (ASCSpec(self.asc('w1.asc', 'Fri Jul 3 03:59:06.000 pm 2026', [k / 10 for k in range(11)])),
+                 ASCSpec(self.asc('w2.asc', 'Fri Jul 3 03:59:16.000 pm 2026', [k / 10 for k in range(11)])))
+        warnings = move_to_follow(whole).warnings
+        self.assertFalse(any('fractions of a second' in item for item in warnings), warnings)
+        self.assertEqual(len(move_to_follow(whole).notes), 1)
+        fraction = (ASCSpec(self.asc('f1.asc', 'Fri Jul 3 03:59:06.250 pm 2026', [k / 10 for k in range(11)])),
+                    ASCSpec(self.asc('f2.asc', 'Fri Jul 3 03:59:16.250 pm 2026', [k / 10 for k in range(11)])))
+        self.assertTrue(any('the start time of f2.asc has fractions of a second' in item
+                            for item in move_to_follow(fraction).warnings))
+
     def test_run_matches_manual_offset(self):
         """交叠0.4秒的两卷：move_to_follow的积分与strict_validation加手写offset相同，运行清单写出平移量。
         参数: 无。返回: None。异常: 断言。"""

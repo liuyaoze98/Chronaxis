@@ -41,9 +41,14 @@
 |[`RecordSessionCalculations._emit_segment`](#api-RecordSessionCalculations-_emit_segment)|只写实际片段与父关联，后续指标借用同一片段。|
 |[`RecordSessionCalculations._count_outcome`](#api-RecordSessionCalculations-_count_outcome)|随已写出的指标计数。|
 |[`RecordSessionCalculations.analysis_outcome`](#api-RecordSessionCalculations-analysis_outcome)|取得同次规则和指标概况。|
+|[`RecordSessionCalculations.transition_times`](#api-RecordSessionCalculations-transition_times)|收集各跳转规则补写时刻所需的时间差。|
+|[`RecordSessionCalculations.frame_edit_records`](#api-RecordSessionCalculations-frame_edit_records)|原帧导出里各条改写的计数（CAN-TOOLS-03/C2，运行清单与摘要用）。|
+|[`RecordSessionCalculations.frame_protection_records`](#api-RecordSessionCalculations-frame_protection_records)|打开校正时各报文的计数器、校验码计数（CAN-TOOLS-03/C3，运行清单与摘要用）。|
+|[`RecordSessionCalculations.time_condition_notes`](#api-RecordSessionCalculations-time_condition_notes)|收集各规则时间比较实际换算到的分析时间（TIME-COND-01）。|
 |[`RecordSessionCalculations.threshold_summaries`](#api-RecordSessionCalculations-threshold_summaries)|生成明确预设请求的有限汇总，不复制状态轨迹。|
 |[`RecordSessionCalculations._emit_sequence`](#api-RecordSessionCalculations-_emit_sequence)|只写最终配对结论，不复制事件全文。|
 |[`RecordSessionCalculations._consume_message`](#api-RecordSessionCalculations-_consume_message)|按原序收集有限目标批，供同来源各累计器共用。|
+|[`RecordSessionCalculations._consume_message_columns`](#api-RecordSessionCalculations-_consume_message_columns)|把读取器交来的一段列块交给本来源的各逐消息累计器，不逐条建更新对象（PERF-ROUND3-01）。|
 |[`RecordSessionCalculations._flush_messages`](#api-RecordSessionCalculations-_flush_messages)|共享当前目标批完成各汇总计算，不创建历史或逐次输出。|
 |[`RecordSessionCalculations._consume_direct_update`](#api-RecordSessionCalculations-_consume_direct_update)|向已完成首帧前检查的同帧owner交付更新。|
 |[`RecordSessionCalculations._before_direct_group`](#api-RecordSessionCalculations-_before_direct_group)|结算前更新省略domain的实际范围；显式裁剪不额外查询。|
@@ -111,7 +116,7 @@ RecordSessionCalculations(plan, budget, work_dir, *, requirements=None, declarat
 ```
 
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:51`](../../../src/chronaxis/execution/record_session_calculations.py#L51)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:51`](../../../src/chronaxis/execution/record_session_calculations.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-__init__"></a>
 ### `RecordSessionCalculations.__init__`
@@ -141,7 +146,7 @@ RecordSessionCalculations.__init__(plan, budget, work_dir, *, requirements=None,
 
 构造原错附record_session_cleanup_owner供父会话接管。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:54`](../../../src/chronaxis/execution/record_session_calculations.py#L54)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:54`](../../../src/chronaxis/execution/record_session_calculations.py#L54)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_new"></a>
 ### `RecordSessionCalculations._new`
@@ -169,7 +174,7 @@ owner。
 
 原错。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:120`](../../../src/chronaxis/execution/record_session_calculations.py#L120)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:120`](../../../src/chronaxis/execution/record_session_calculations.py#L120)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_consume_group"></a>
 ### `RecordSessionCalculations._consume_group`
@@ -194,7 +199,7 @@ None。
 
 表达式/预算/累计原错。非驱动无效更新仅截断待算值，不新增周期；条件截止独立处理。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:128`](../../../src/chronaxis/execution/record_session_calculations.py#L128)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:128`](../../../src/chronaxis/execution/record_session_calculations.py#L128)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_emit_selection"></a>
 ### `RecordSessionCalculations._emit_selection`
@@ -221,7 +226,7 @@ None。
 
 暂存错误。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:196`](../../../src/chronaxis/execution/record_session_calculations.py#L196)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:196`](../../../src/chronaxis/execution/record_session_calculations.py#L196)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_emit_input_trace"></a>
 ### `RecordSessionCalculations._emit_input_trace`
@@ -252,7 +257,7 @@ None。
 
 暂存错误。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:205`](../../../src/chronaxis/execution/record_session_calculations.py#L205)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:205`](../../../src/chronaxis/execution/record_session_calculations.py#L205)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_emit_contribution"></a>
 ### `RecordSessionCalculations._emit_contribution`
@@ -279,7 +284,7 @@ None。
 
 暂存原错。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:212`](../../../src/chronaxis/execution/record_session_calculations.py#L212)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:212`](../../../src/chronaxis/execution/record_session_calculations.py#L212)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-execute_into"></a>
 ### `RecordSessionCalculations.execute_into`
@@ -304,7 +309,7 @@ None，不在这里发布文件。
 
 原始准备、读取或计算错误；保留可重试的record_session_cleanup_owner。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:222`](../../../src/chronaxis/execution/record_session_calculations.py#L222)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:222`](../../../src/chronaxis/execution/record_session_calculations.py#L222)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_execute_parallel_integrals"></a>
 ### `RecordSessionCalculations._execute_parallel_integrals`
@@ -329,7 +334,7 @@ True 表示已经写入完整结果；False 表示静态条件、绑定或预算
 
 已选路径的读取、累计和资源错误直接传播，不重扫或改用另一后端。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:264`](../../../src/chronaxis/execution/record_session_calculations.py#L264)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:268`](../../../src/chronaxis/execution/record_session_calculations.py#L268)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_split_frame_export"></a>
 ### `RecordSessionCalculations._split_frame_export`
@@ -355,7 +360,7 @@ RecordSessionCalculations._split_frame_export(plan, requirements)
 
 原计划校验或需求收集错误。分出去之后，分析部分的读取与计算和没有请求原帧导出时完全一样：来源游标不保留原帧，按列读取、文件内并行等路径照常可用；只有原帧导出、没有任何计算或信号导出时，不建立来源游标。原帧由直接导出在读取结束后自己读文件写出。能否分出去由record_exports.split_frame_export判断（explain的静态来源执行声明用同一个函数），条件见那里的说明。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:299`](../../../src/chronaxis/execution/record_session_calculations.py#L299)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:303`](../../../src/chronaxis/execution/record_session_calculations.py#L303)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_finish_direct_exports"></a>
 ### `RecordSessionCalculations._finish_direct_exports`
@@ -383,7 +388,7 @@ None。
 
 供不经过_complete_results的执行路径（文件内并行积分）在计算完成后调用。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:322`](../../../src/chronaxis/execution/record_session_calculations.py#L322)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:326`](../../../src/chronaxis/execution/record_session_calculations.py#L326)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-worker_process_count"></a>
 ### `RecordSessionCalculations.worker_process_count`
@@ -413,7 +418,7 @@ RecordSessionCalculations.worker_process_count
 
 候选并行会话未被采用时已从游标列表移除，只汇总完成本次工作的所有者。直接导出退回原有导出时重读来源也会启动工作进程；那次重读在分析读取结束之后，两批进程不同时存在，取两者中较大的。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:332`](../../../src/chronaxis/execution/record_session_calculations.py#L332)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:336`](../../../src/chronaxis/execution/record_session_calculations.py#L336)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_prepare_requests"></a>
 ### `RecordSessionCalculations._prepare_requests`
@@ -438,7 +443,7 @@ RecordSessionCalculations._prepare_requests(spool)
 
 汇总状态构造错误。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:341`](../../../src/chronaxis/execution/record_session_calculations.py#L341)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:345`](../../../src/chronaxis/execution/record_session_calculations.py#L345)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_prepare_input_state"></a>
 ### `RecordSessionCalculations._prepare_input_state`
@@ -463,7 +468,7 @@ RecordSessionCalculations._prepare_input_state(choices)
 
 来源、DBC周期或资源构造错误；子资源立即登记到本会话。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:370`](../../../src/chronaxis/execution/record_session_calculations.py#L370)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:374`](../../../src/chronaxis/execution/record_session_calculations.py#L374)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_prepare_operators"></a>
 ### `RecordSessionCalculations._prepare_operators`
@@ -492,7 +497,7 @@ None。
 
 单位、周期或资源构造错误，已构造对象仍由本会话持有。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:474`](../../../src/chronaxis/execution/record_session_calculations.py#L474)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:481`](../../../src/chronaxis/execution/record_session_calculations.py#L481)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_complete_results"></a>
 ### `RecordSessionCalculations._complete_results`
@@ -518,7 +523,7 @@ None。
 
 尾部计算、封存或写入错误。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:609`](../../../src/chronaxis/execution/record_session_calculations.py#L609)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:635`](../../../src/chronaxis/execution/record_session_calculations.py#L635)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_append_aggregate_input"></a>
 ### `RecordSessionCalculations._append_aggregate_input`
@@ -543,7 +548,7 @@ None。
 
 原写出/归约错误终止整个会话。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:661`](../../../src/chronaxis/execution/record_session_calculations.py#L661)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:687`](../../../src/chronaxis/execution/record_session_calculations.py#L687)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_finish_actual_tails"></a>
 ### `RecordSessionCalculations._finish_actual_tails`
@@ -569,7 +574,7 @@ None。
 
 表达式、预算或累计错误原样传播。不新增样本、贡献或追溯；观察结束和TTL都来自真实输入，domain仅负责裁剪。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:669`](../../../src/chronaxis/execution/record_session_calculations.py#L669)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:695`](../../../src/chronaxis/execution/record_session_calculations.py#L695)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_consume_constants"></a>
 ### `RecordSessionCalculations._consume_constants`
@@ -595,7 +600,7 @@ None。
 
 求值/预算/计算原错；无观测不喂任何点。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:708`](../../../src/chronaxis/execution/record_session_calculations.py#L708)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:734`](../../../src/chronaxis/execution/record_session_calculations.py#L734)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_emit_event"></a>
 ### `RecordSessionCalculations._emit_event`
@@ -620,7 +625,7 @@ None。
 
 原写入错。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:731`](../../../src/chronaxis/execution/record_session_calculations.py#L731)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:757`](../../../src/chronaxis/execution/record_session_calculations.py#L757)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_emit_event_duration"></a>
 ### `RecordSessionCalculations._emit_event_duration`
@@ -647,7 +652,7 @@ None。
 
 原发布错。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:746`](../../../src/chronaxis/execution/record_session_calculations.py#L746)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:776`](../../../src/chronaxis/execution/record_session_calculations.py#L776)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_emit_segment"></a>
 ### `RecordSessionCalculations._emit_segment`
@@ -672,7 +677,7 @@ None。
 
 原发布/计算错。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:764`](../../../src/chronaxis/execution/record_session_calculations.py#L764)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:794`](../../../src/chronaxis/execution/record_session_calculations.py#L794)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_count_outcome"></a>
 ### `RecordSessionCalculations._count_outcome`
@@ -699,7 +704,7 @@ None。
 
 未支持的内部状态。同时记下全部带覆盖率结果中的最低值，供运行清单与说明写出（FIX-RIGID-02/A1）。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:782`](../../../src/chronaxis/execution/record_session_calculations.py#L782)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:812`](../../../src/chronaxis/execution/record_session_calculations.py#L812)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-analysis_outcome"></a>
 ### `RecordSessionCalculations.analysis_outcome`
@@ -725,7 +730,117 @@ AnalysisOutcome。
 
 规则未完成。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:792`](../../../src/chronaxis/execution/record_session_calculations.py#L792)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:822`](../../../src/chronaxis/execution/record_session_calculations.py#L822)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-RecordSessionCalculations-transition_times"></a>
+### `RecordSessionCalculations.transition_times`
+
+收集各跳转规则补写时刻所需的时间差。
+
+```python
+RecordSessionCalculations.transition_times()
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+tuple，每项见RecordRuleTimeline.transition_times。
+
+#### 异常说明
+
+规则已关闭。
+
+源码：[`src/chronaxis/execution/record_session_calculations.py:827`](../../../src/chronaxis/execution/record_session_calculations.py#L827)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-RecordSessionCalculations-frame_edit_records"></a>
+### `RecordSessionCalculations.frame_edit_records`
+
+原帧导出里各条改写的计数（CAN-TOOLS-03/C2，运行清单与摘要用）。
+
+```python
+RecordSessionCalculations.frame_edit_records() -> tuple
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+execution.record_exports.RecordExports.edit_records的结果；没有改写时为空tuple。
+
+#### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/execution/record_session_calculations.py:831`](../../../src/chronaxis/execution/record_session_calculations.py#L831)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-RecordSessionCalculations-frame_protection_records"></a>
+### `RecordSessionCalculations.frame_protection_records`
+
+打开校正时各报文的计数器、校验码计数（CAN-TOOLS-03/C3，运行清单与摘要用）。
+
+```python
+RecordSessionCalculations.frame_protection_records() -> tuple
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+execution.record_exports.RecordExports.protection_records的结果；没打开校正时为空tuple。
+
+#### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/execution/record_session_calculations.py:841`](../../../src/chronaxis/execution/record_session_calculations.py#L841)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-RecordSessionCalculations-time_condition_notes"></a>
+### `RecordSessionCalculations.time_condition_notes`
+
+收集各规则时间比较实际换算到的分析时间（TIME-COND-01）。
+
+```python
+RecordSessionCalculations.time_condition_notes() -> tuple
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+英文说明的tuple。
+
+#### 异常说明
+
+规则已关闭。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/execution/record_session_calculations.py:851`](../../../src/chronaxis/execution/record_session_calculations.py#L851)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-threshold_summaries"></a>
 ### `RecordSessionCalculations.threshold_summaries`
@@ -751,7 +866,7 @@ tuple。
 
 未完成统计错误。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:797`](../../../src/chronaxis/execution/record_session_calculations.py#L797)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:855`](../../../src/chronaxis/execution/record_session_calculations.py#L855)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_emit_sequence"></a>
 ### `RecordSessionCalculations._emit_sequence`
@@ -776,7 +891,7 @@ None。
 
 原写入错。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:810`](../../../src/chronaxis/execution/record_session_calculations.py#L810)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:868`](../../../src/chronaxis/execution/record_session_calculations.py#L868)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_consume_message"></a>
 ### `RecordSessionCalculations._consume_message`
@@ -801,7 +916,33 @@ None。
 
 预算、计算或取消原错；完整明细仍逐消息交付。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:822`](../../../src/chronaxis/execution/record_session_calculations.py#L822)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:880`](../../../src/chronaxis/execution/record_session_calculations.py#L880)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-RecordSessionCalculations-_consume_message_columns"></a>
+### `RecordSessionCalculations._consume_message_columns`
+
+把读取器交来的一段列块交给本来源的各逐消息累计器，不逐条建更新对象（PERF-ROUND3-01）。
+
+```python
+RecordSessionCalculations._consume_message_columns(chunk: 'CANColumnChunk', projection: 'CANUpdateProjection')
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`chunk`|CANColumnChunk|是|无|位置或关键字。chunk为CANColumnChunk|
+|`projection`|CANUpdateProjection|是|无|位置或关键字。projection为本次读取的报文投影。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+预算、计算或取消原错。只在没有诊断、不要逐条贡献明细、本来源没有别的消费者时由游标调用；其余情况仍走_consume_message。
+
+源码：[`src/chronaxis/execution/record_session_calculations.py:921`](../../../src/chronaxis/execution/record_session_calculations.py#L921)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_flush_messages"></a>
 ### `RecordSessionCalculations._flush_messages`
@@ -827,7 +968,7 @@ None。
 
 原计算/取消错误优先；清理失败保留费用，供close重试。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:863`](../../../src/chronaxis/execution/record_session_calculations.py#L863)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:935`](../../../src/chronaxis/execution/record_session_calculations.py#L935)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_consume_direct_update"></a>
 ### `RecordSessionCalculations._consume_direct_update`
@@ -854,7 +995,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:891`](../../../src/chronaxis/execution/record_session_calculations.py#L891)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:963`](../../../src/chronaxis/execution/record_session_calculations.py#L963)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_before_direct_group"></a>
 ### `RecordSessionCalculations._before_direct_group`
@@ -882,7 +1023,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:895`](../../../src/chronaxis/execution/record_session_calculations.py#L895)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:967`](../../../src/chronaxis/execution/record_session_calculations.py#L967)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_advance_observed_domain"></a>
 ### `RecordSessionCalculations._advance_observed_domain`
@@ -908,7 +1049,7 @@ None。显式范围保持原裁剪规则；省略范围只保一个当前并集�
 
 非法时间或已封闭检测器的推进错误沿原清理路径传播。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:903`](../../../src/chronaxis/execution/record_session_calculations.py#L903)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:975`](../../../src/chronaxis/execution/record_session_calculations.py#L975)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_merge_columns"></a>
 ### `RecordSessionCalculations._merge_columns`
@@ -934,7 +1075,7 @@ None，输入真正结束才返回。
 
 原读取、计算或预算错误。与_merge_sources的对应关系：已观测范围和来源末端在处理一批之前更新，时机与逐组循环“先前瞻、再处理”相同；最后一个时间组在读取结束、来源末端登记之后处理。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:935`](../../../src/chronaxis/execution/record_session_calculations.py#L935)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:1007`](../../../src/chronaxis/execution/record_session_calculations.py#L1007)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_merge_sources"></a>
 ### `RecordSessionCalculations._merge_sources`
@@ -960,7 +1101,7 @@ None，所有实际来源EOF才返回。
 
 原读取/计算/预算错误。不按文件顺序拼接不同来源，不为跨源合并建磁盘历史。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:965`](../../../src/chronaxis/execution/record_session_calculations.py#L965)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:1040`](../../../src/chronaxis/execution/record_session_calculations.py#L1040)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_close_slot"></a>
 ### `RecordSessionCalculations._close_slot`
@@ -985,7 +1126,7 @@ None。
 
 原关闭错，槽保留以便重试。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:1027`](../../../src/chronaxis/execution/record_session_calculations.py#L1027)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:1105`](../../../src/chronaxis/execution/record_session_calculations.py#L1105)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-_require_closed"></a>
 ### `RecordSessionCalculations._require_closed`
@@ -1012,7 +1153,7 @@ None。
 
 AnalysisError保留原责任。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:1036`](../../../src/chronaxis/execution/record_session_calculations.py#L1036)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:1114`](../../../src/chronaxis/execution/record_session_calculations.py#L1114)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-RecordSessionCalculations-close"></a>
 ### `RecordSessionCalculations.close`
@@ -1038,4 +1179,4 @@ None。
 
 原关闭/预算错误；不会抵销其他owner的费用。
 
-源码：[`src/chronaxis/execution/record_session_calculations.py:1041`](../../../src/chronaxis/execution/record_session_calculations.py#L1041)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/execution/record_session_calculations.py:1119`](../../../src/chronaxis/execution/record_session_calculations.py#L1119)（行号对应 Chronaxis 0.6.0 源码）。

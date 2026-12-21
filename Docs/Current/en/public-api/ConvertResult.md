@@ -29,4 +29,4 @@ ConvertResult(files: tuple[pathlib.Path, ...], record: pathlib.Path, file_merge:
 
 ## Source locations
 
-- [`src/chronaxis/can_convert.py:55`](../../../../src/chronaxis/can_convert.py#L55) — line number in the Chronaxis 0.5.0 source.
+- [`src/chronaxis/can_convert.py:66`](../../../../src/chronaxis/can_convert.py#L66) — line number in the Chronaxis 0.6.0 source.

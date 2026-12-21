@@ -60,7 +60,7 @@ TypeError/ValueError为结构或不可能范围。
 
 - `TypeError`：`Conditional integral unknown ranges must be a tuple` - `ValueError`：`Conditional integral unknown ranges must be in order, not overlapping and inside the actual window`
 
-源码：[`src/chronaxis/core/conditional_integral_terms.py:20`](../../../src/chronaxis/core/conditional_integral_terms.py#L20)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_integral_terms.py:20`](../../../src/chronaxis/core/conditional_integral_terms.py#L20)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConditionalIntegralFacts"></a>
 ## `ConditionalIntegralFacts`
@@ -95,7 +95,7 @@ class ConditionalIntegralFacts
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|是|无|参与计算的数据来源及其位置，例如来源名、字段名和原记录位置。保留具体SourceRef子类，便于从结果追溯输入。|
 |`ranges_retained`|bool|否|True|仅明确请求时保留未知范围；False不能用于完整明细归约。|
 
-源码：[`src/chronaxis/core/conditional_integral_terms.py:39`](../../../src/chronaxis/core/conditional_integral_terms.py#L39)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_integral_terms.py:39`](../../../src/chronaxis/core/conditional_integral_terms.py#L39)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ConditionalIntegralFacts-__post_init__"></a>
 ### `ConditionalIntegralFacts.__post_init__`
@@ -125,7 +125,7 @@ TypeError/ValueError为类型、覆盖或未知几何错误。
 
 - `TypeError`：`Conditional integral facts need an integral CalculationDefinition` - `TypeError`：`The conditional integral actual range must be an Interval or None` - `ValueError`：`The conditional integral actual range goes past the request` - `ValueError`：`Conditional integral coverage must be a non-negative int within the actual span` - `ValueError`：`Conditional integral samples, selection, FALSE and known durations disagree` - `ValueError`：`Valid and unknown value ranges of the conditional integral do not cover the actual window` - `ValueError`：`Known and unknown condition ranges of the conditional integral do not cover the actual window` - `TypeError`：`Conditional integral facts need a 带有明确类型的 quality and a full source tuple`
 
-源码：[`src/chronaxis/core/conditional_integral_terms.py:63`](../../../src/chronaxis/core/conditional_integral_terms.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_integral_terms.py:63`](../../../src/chronaxis/core/conditional_integral_terms.py#L63)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalIntegralTerms"></a>
 ## `ReferenceConditionalIntegralTerms`
@@ -144,7 +144,7 @@ class ReferenceConditionalIntegralTerms
 |`valid`|tuple[bool, ...]|是|无|只有TRUE选择且正常面积为True。|
 |`facts`|[ConditionalIntegralFacts](chronaxis.core.conditional_integral_terms.md#api-ConditionalIntegralFacts)|是|无|当前块覆盖与完整定位，不是整窗最终状态。|
 
-源码：[`src/chronaxis/core/conditional_integral_terms.py:104`](../../../src/chronaxis/core/conditional_integral_terms.py#L104)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_integral_terms.py:104`](../../../src/chronaxis/core/conditional_integral_terms.py#L104)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-ReferenceConditionalIntegralTerms-__post_init__"></a>
 ### `ReferenceConditionalIntegralTerms.__post_init__`
@@ -174,7 +174,7 @@ TypeError/ValueError为列结构、面积或事实类型。
 
 - `TypeError`：`Reference conditional integral terms need tuples of the same length and ConditionalIntegralFacts` - `ValueError`：`Conditional integral areas must be finite float/bool, with 0 at invalid positions`
 
-源码：[`src/chronaxis/core/conditional_integral_terms.py:111`](../../../src/chronaxis/core/conditional_integral_terms.py#L111)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_integral_terms.py:111`](../../../src/chronaxis/core/conditional_integral_terms.py#L111)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-require_conditional_integral_terms"></a>
 ## `require_conditional_integral_terms`
@@ -207,4 +207,4 @@ TypeError/ValueError/OverflowError为模型、能力、单位或时间错误。
 
 - `TypeError`：`A conditional integral needs a CalculationSeries and a CalculationDefinition` - `ValueError`：`A conditional integral only supports a numeric integral with an explicit BOOL condition` - `OverflowError`：`The conditional integral span is larger than int64`
 
-源码：[`src/chronaxis/core/conditional_integral_terms.py:124`](../../../src/chronaxis/core/conditional_integral_terms.py#L124)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/conditional_integral_terms.py:124`](../../../src/chronaxis/core/conditional_integral_terms.py#L124)（行号对应 Chronaxis 0.6.0 源码）。

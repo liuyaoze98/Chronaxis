@@ -47,7 +47,7 @@ chronaxis run analysis.yaml --output can-result
 |path|路径文本或路径列表|文件来源须与paths二选一|无|可填文件、目录或通配符；与paths使用相同选择规则。通常统一使用paths；memory不填写。|
 |paths|路径文本或路径列表|文件来源须与path二选一|无|可填单文件、目录、通配符或显式列表，展开后为1～4096个文件。每个目录或通配符条目内发现的文件自然排序，显式列表条目保持原顺序，不再将全部条目混排；默认ASC/BLF、显式can_asc和raw_can_csv的每项也可用{path: 文件, offset: 2s}；默认ASC/BLF与can_asc的每项还可写start（见[逐文件开始时刻](#file-start)）。signal_csv与显式can_blf不接受逐文件offset或start。多个文件在时间上怎么接见file_merge项，默认按记录时间排（merge_by_time）。|
 
-用load_analysis_plan加载时，相对路径以配置文件所在目录为起点；用AnalysisPlan.from_dict构建时，以传入的base_dir为起点，未传则用当前工作目录。
+用load_analysis_plan加载时，相对路径以配置文件所在目录为起点；用AnalysisPlan.from_dict构建时，以传入的base_dir为起点，未传则用当前工作目录。Windows路径照常写即可，但YAML里不要用双引号括起只写一个`\`的路径，见[路径的写法](configuration-language.md#windows-paths)。
 
 ## 目录与连续文件
 
@@ -149,9 +149,9 @@ signals:                       # 分别绑定两个来源的信号
 
 |字段|数据类型|必填|默认值|可填写的值与含义|
 |---|---|---|---|---|
-|dbc_by_channel|对象|解码信号时必填|无|决定每个通道用哪个DBC解码。根据日志显示或采集设备配置确定输入所在通道，配置编号从1开始，键写成无前导零的十进制文本；值是实际DBC路径。例如第一路通道填写{"1":"network.dbc"}，程序自动完成内部编号匹配。当前每个来源使用一个通道及其DBC。只导出原始报文、不解码信号时（例如只写`outputs.can_frames`）可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样，写了就在`$.sources[i].dbc_by_channel`报错。只为转换报文文件时用[报文文件转换](frame-convert.md)。|
+|dbc_by_channel|对象|解码DBC信号时必填|无|决定每个通道用哪个DBC解码。根据日志显示或采集设备配置确定输入所在通道，配置编号从1开始，键写成无前导零的十进制文本；值是实际DBC路径。例如第一路通道填写{"1":"network.dbc"}，程序自动完成内部编号匹配。当前每个来源使用一个通道及其DBC。只导出原始报文、不解码信号时（例如只写`outputs.can_frames`）可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样，写了就在`$.sources[i].dbc_by_channel`报错。只为转换报文文件时用[报文文件转换](frame-convert.md)。信号全是[位段写法](signals.md#signal-bits)（`field.bits`，直接按字节和位取值）时也可以省略，这时通道写在信号上。|
 |reader|对象|原始CSV必填；其他CAN可省略|按格式取默认值|组织读取选项。共同的reader.decode_policy默认strict；文本格式及列布局见[文本输入](text-inputs.md)。reader中的各字段并非每种来源都接受。|
-|reader.input_check|字符串|否|`"auto"`|auto按任务依赖检查时间；full要求完整来源时间顺序。适用于can_blf、can_asc、asc_or_blf和raw_can_csv。普通ASC只检查所需通道/ID的顺序，来源最早/最晚时间仍在同次读取中统计；详见下方检查范围。|
+|reader.input_check|字符串|否|`"auto"`|auto只检查本次任务用到的报文；full检查完整来源：全部报文的时间顺序，ASC与原始报文CSV还逐行检查每一行的写法。适用于can_blf、can_asc、asc_or_blf和raw_can_csv。auto下ASC与原始报文CSV里用不到的报文行不逐行检查，来源最早/最晚时间仍在同次读取中统计；详见下方检查范围。|
 
 ### BLF读取入口的额外选项
 
@@ -223,13 +223,14 @@ reader.decode_policy决定已选数据帧的长度检查与解码失败处理。
 <a id="can-field"></a>
 ### signals[].field：选择CAN报文中的信号
 
-BLF、ASC和原始报文CSV使用相同的绑定结构。必填`frame_id`和`signal`；唯一DBC通道可省略`channel`，field不接受message字段，报文由通道、ID和信号名定位。
+BLF、ASC和原始报文CSV使用相同的绑定结构。必填`frame_id`，以及`signal`与`bits`中的一个；唯一DBC通道可省略`channel`，field不接受message字段，报文由通道、ID和信号名定位。没有DBC、或报文不在DBC里时用`bits`直接按字节和位取值，写法与全部键见[没有DBC：直接按字节和位取值](signals.md#signal-bits)。
 
 |字段|数据类型|必填及默认|填写内容与例子|
 |---|---|---|---|
-|channel|正整数|唯一DBC通道时可省略|选择信号来自哪个CAN通道。从1开始的用户通道编号，须与dbc_by_channel一致。ASC文字通道1填写1；程序自行转换为内部0。|
+|channel|正整数|唯一DBC通道时可省略；来源没有DBC时必填|选择信号来自哪个CAN通道。从1开始的用户通道编号，须与dbc_by_channel一致。ASC文字通道1填写1；程序自行转换为内部0。|
 |frame_id|整数或字符串|必填，无默认|选择包含所需信号的报文ID，从DBC报文定义取得。0x100十六进制、0b100000000二进制、256十进制都表示256；无前缀010按十进制10。范围0～536870911，显式标准帧最多2047。|
-|signal|非空字符串|必填，无默认|选择目标报文中的哪一个DBC信号。复制该报文定义里的名称，例如PackVoltage，大小写一致；这里不填分析别名voltage。|
+|signal|非空字符串|与bits二选一，无默认|选择目标报文中的哪一个DBC信号。复制该报文定义里的名称，例如PackVoltage，大小写一致；这里不填分析别名voltage。|
+|bits|对象|与signal二选一，无默认|不查DBC，直接按字节和位取值。位置写`byte`（配`byte_count`）或`start_bit`（配`bit_count`），另有`byte_order`、`signed`、`factor`、`offset`、`only_if`；逐项说明见[位段信号](signals.md#signal-bits)。例如第4、5字节高字节在前：`{byte: 4, byte_count: 2, byte_order: big_endian}`。|
 |is_extended|布尔值|可省略，自动识别|限制标准/扩展ID帧的选择。false只选标准帧，true只选扩展帧；依据DBC与实际日志标志填写。省略时自动识别，小ID也可能是扩展帧，不能按ID数值猜。null不合法。|
 |is_fd|布尔值|可省略，自动识别|限制经典CAN/CAN FD帧的选择。false选经典CAN，true选CAN FD；依据日志实际类型填写。省略保留自动识别，不按载荷长度猜；null不合法。|
 
@@ -241,16 +242,21 @@ JSON不允许直接写带进制前缀的数值，因此写`"frame_id": "0x100"`�
 
 DBC标为FD但日志实际为经典CAN的已支持兼容继续保留，并记录提示；显式设置类型只用于选择报文，不修改输入帧。每个来源仍使用一个通道和对应DBC，连续文件按原序处理。DBC已经应用的factor/offset不能重复执行。
 
+<a id="check-scope"></a>
 ### 解码范围与时间检查范围
 
 以下两个选项回答不同的问题，完整路径分别为`sources[].reader.decode_scope`和`sources[].reader.input_check`：
 
 - `decode_scope`只用于纯BLF入口，决定尝试解码哪些报文。默认 `"requested"` 处理当前任务需要的报文；`"all"` 扩大尝试范围，具体跳过和失败情况见上表，不证明全部报文已通过DBC检查。
-- `input_check`用于所有CAN来源，决定时间检查范围。默认 `"auto"` 根据任务决定；`"full"` 检查完整来源的时间顺序，不是开启所有信号解码或所有诊断输出。
+- `input_check`用于所有CAN来源，决定检查范围。默认 `"auto"` 只检查本次任务用到的报文；`"full"` 检查完整来源（全部报文的时间顺序，ASC与原始报文CSV还包括每一行的写法），不是开启所有信号解码或所有诊断输出。
 
 例如只按固定周期累计整份文件的消息能量，可能不需要报文时间；但找活动或筛选某段时间，就需要检查时间。运行explain后，可在 `input_requirements` 查看本次需要的信号和时间检查范围。未检查的记录不能据此认定为正确。
 
-普通ASC及混合ASC/BLF的`auto`模式只要求所需通道和报文ID按原顺序推进；无关Tx帧的微秒回退不会阻断分析。来源范围与记录顺序分开处理：最早/最晚观测时间在同次读取中统计，原始时间不改写。显式`full`或原帧导出仍拒绝全来源回退；目标报文及跨连续文件的目标时间回退始终报错，不自动排序、钳平或清洗。ASC的relative增量仍按全部相关时间行依次累加，不能把跳过无关解码理解为丢弃这些增量。原始CSV沿用其列解析及时间策略，不能由ASC的说明推定它会忽略任意坏行。
+普通ASC、混合ASC/BLF和原始报文CSV的`auto`模式只检查所需通道和报文ID的行：这些行的写法和数据长度要正确，时间按原顺序推进。用不到的报文行不逐行检查——无关Tx帧的微秒回退不会阻断分析，这些行里写错的时间、数据字节或长度也不会被报出。来源范围与记录顺序分开处理：最早/最晚观测时间仍在同次读取中统计，原始时间不改写。
+
+`auto`下仍然逐行检查的有：ASC里不是普通数据帧的行（文件头、注释、触发块、状态行、错误帧、CAN FD帧，以及认不出是普通数据帧的行）；原始报文CSV里读不出报文ID的行；没写`dataset.domain`、要按整个文件确定时间范围时，原始报文CSV每读入一块（1 MiB文本）的第一行和最后一行，因此每个文件的第一行和最后一行总在其中。显式`full`逐行检查全部行；显式`full`或原帧导出仍拒绝全来源回退；目标报文及跨连续文件的目标时间回退始终报错，不自动排序、钳平或清洗。
+
+ASC的relative增量仍按全部相关时间行依次累加，这类文件照旧逐行读取，不能把跳过无关解码理解为丢弃这些增量；原始报文CSV声明了跨午夜阈值（`rollover_min_drop`）时，全部行的时间也照旧读取。
 
 普通规则、窗口、计算和导出也可以省略`dataset.domain`，程序采用输入实际观测范围；多来源取观测范围的并集，没有观测数据不生成事件，会话统计返回空值。仅整文件逐消息累计且不需要时间时，可以不额外建立时间范围；存在时间筛选、事件或其他时间相关功能时仍检查所需时间。省略domain不会关闭时间相关功能所需的检查。详见[分析范围](dataset.md)和[当前消息累计](message-calculations.md)。
 

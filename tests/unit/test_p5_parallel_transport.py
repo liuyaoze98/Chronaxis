@@ -223,7 +223,15 @@ class P5ParallelTransportTests(unittest.TestCase):
         files=(self.file('a.asc'),self.file('b.asc',3));pool,budget=self.pool(files)
         startup=pool.startup_cost(pool.spec,(self.definition,),process_count=2,**pool._options)
         pool.prepare_metadata()
-        self.assertEqual(budget.ram_bytes,startup+pool._metadata_cost)
+        # startup_cost是启动所需的最低预留；账本宽裕时另给每个工作进程留整块扫描的余量（PERF-ROUND3-01），单独记在headroom_bytes。
+        from chronaxis.sources.blf import BLOCK_HEADROOM
+        self.assertEqual(pool.headroom_bytes,2*BLOCK_HEADROOM)
+        self.assertEqual(budget.ram_bytes,startup+pool._metadata_cost+pool.headroom_bytes)
+        # 账本不宽裕（留下之后空不出四分之一）时不留这笔余量，实际预留与startup_cost相同。
+        small,ledger=self.pool(files,budget=ResourceBudget(startup+pool._metadata_cost+2*BLOCK_HEADROOM+(4<<20)))
+        small.prepare_metadata()
+        self.assertEqual((small.headroom_bytes,ledger.ram_bytes),(0,startup+small._metadata_cost))
+        small.close()
         before=budget.ram_bytes
         cost=pool.configuration_cost((self.definition,),(self.expression,),(self.specification,),
                                     self.binding,'session',domain=self.domain,batch_intervals=4096)

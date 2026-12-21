@@ -61,14 +61,25 @@ class ConfigurationDocument:
 
 
 class ConfigurationError(ValueError):
-    """保存语法错误码、文件和字段位置；消息不打印整份配置或执行任意内容。"""
+    """保存语法错误码、文件和字段位置；消息不打印整份配置或执行任意内容。
 
-    def __init__(self, source, field_path, location, code, message):
-        """建立错误事实。参数: 来源/tuple路径/位置/代码/原因。返回: None。异常: 无。"""
+    hint为针对这一处具体原因的修改提示（WIN-PATH-01：双引号里的反斜杠转义），没有时为None，
+    由planning.checks.configuration_error按错误代码给通用提示。
+    """
+
+    def __init__(self, source, field_path, location, code, message, hint: 'str | None' = None):
+        """建立错误事实。
+
+        参数: source为来源文件名；field_path为tuple字段路径；location为行列位置或None；code为错误代码；
+            message为原因；hint (str | None)为针对具体原因的修改提示，省略时为None。
+        返回: None。异常: 无。
+        """
         self.source=source
         self.field_path=tuple(field_path)
         self.location=location
         self.code=code
         self.message=message
+        # 具体原因的提示只随错误带出，不改变错误代码与原文，调用方没有时退回按代码的通用提示。
+        self.hint=hint
         place=source if location is None else f'{source}:{location.line}:{location.column}'
         super().__init__(f'{place} {field_path_text(self.field_path)}: {message}')

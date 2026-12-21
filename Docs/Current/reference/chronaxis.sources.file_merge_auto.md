@@ -89,7 +89,7 @@ class MergeDecision
 |`notes`|tuple[str, ...]|是|无|自动选择与对齐的说明（英文），写入运行清单；没有可说明的事项时为空元组。|
 |`choice`|str|是|无|显示给用户的取值。|
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:48`](../../../src/chronaxis/sources/file_merge_auto.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:48`](../../../src/chronaxis/sources/file_merge_auto.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_systemtime_ns"></a>
 ## `_systemtime_ns`
@@ -114,7 +114,7 @@ int纳秒；年份为0或日期不存在时为None（读取库对无效文件头
 
 无。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:63`](../../../src/chronaxis/sources/file_merge_auto.py#L63)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:63`](../../../src/chronaxis/sources/file_merge_auto.py#L63)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-blf_header_span"></a>
 ## `blf_header_span`
@@ -139,7 +139,7 @@ blf_header_span(path)
 
 无；打开失败也返回None，由正式读取报告原错误。文件头布局（与python-can相同）：签名LOGG，偏移40处为开始、56处为结束的SYSTEMTIME（8个小端uint16）。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:79`](../../../src/chronaxis/sources/file_merge_auto.py#L79)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:79`](../../../src/chronaxis/sources/file_merge_auto.py#L79)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_blf_shift"></a>
 ## `_blf_shift`
@@ -165,7 +165,7 @@ int纳秒。
 
 无。与BLFRead一致：absolute时逐文件start替代文件头日期，relative时start不改变分析时间；两者都加offset_ns。时区平移对同一来源的全部文件相同，不影响先后比较，这里不计。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:100`](../../../src/chronaxis/sources/file_merge_auto.py#L100)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:100`](../../../src/chronaxis/sources/file_merge_auto.py#L100)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-asc_head"></a>
 ## `asc_head`
@@ -190,7 +190,7 @@ asc_head(spec)
 
 无；格式或打开错误留给正式读取报告。最多读_HEAD_LINES行，读到第一条计时行即停止。规则与ASCRead首个计时行相同：只有date行或触发块日期之一时直接采用；两者不同时按trigger_block_time，auto取首条事件更贴近块开始的一种（ASCRead._measurement_closer）。不占用资源用量记录，不改变正式读取。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:109`](../../../src/chronaxis/sources/file_merge_auto.py#L109)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:109`](../../../src/chronaxis/sources/file_merge_auto.py#L109)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_seconds"></a>
 ## `_seconds`
@@ -215,7 +215,7 @@ _seconds(value_ns)
 
 无。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:146`](../../../src/chronaxis/sources/file_merge_auto.py#L146)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:146`](../../../src/chronaxis/sources/file_merge_auto.py#L146)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-align_asc_inputs"></a>
 ## `align_asc_inputs`
@@ -240,7 +240,7 @@ align_asc_inputs(inputs)
 
 无。适用：全部为相对时间ASC、至少两个文件、没有任何逐文件offset或start。任一文件读不到日期或首条报文时不补偏移。判断：第k个文件日期Dk、首卷日期D0、首条报文按本卷日期计的时刻tk。“各卷重新计时”时报文真实时刻为Dk+tk，“接着测量开始计时”时为D0+tk；取首条报文更贴近本卷日期Dk的一种，相等时取后者（与原行为相同，不补偏移）。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:152`](../../../src/chronaxis/sources/file_merge_auto.py#L152)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:152`](../../../src/chronaxis/sources/file_merge_auto.py#L152)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-spec_file_merge"></a>
 ## `spec_file_merge`
@@ -267,7 +267,7 @@ ValueError为取值不认识（旧取值另提示新名字，英文）。
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:182`](../../../src/chronaxis/sources/file_merge_auto.py#L182)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:182`](../../../src/chronaxis/sources/file_merge_auto.py#L182)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-file_merge_choice"></a>
 ## `file_merge_choice`
@@ -294,7 +294,7 @@ str：运行开始后为实际选择；之前按读取声明里的值换算，�
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:199`](../../../src/chronaxis/sources/file_merge_auto.py#L199)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:199`](../../../src/chronaxis/sources/file_merge_auto.py#L199)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-unset_message"></a>
 ## `unset_message`
@@ -321,7 +321,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:209`](../../../src/chronaxis/sources/file_merge_auto.py#L209)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:209`](../../../src/chronaxis/sources/file_merge_auto.py#L209)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_unset_error"></a>
 ## `_unset_error`
@@ -348,7 +348,7 @@ ValueError。
 
 返回类型：ValueError。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:219`](../../../src/chronaxis/sources/file_merge_auto.py#L219)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:219`](../../../src/chronaxis/sources/file_merge_auto.py#L219)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-overlap_warning"></a>
 ## `overlap_warning`
@@ -376,7 +376,7 @@ overlap_warning(name: str, overlap_ns: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:224`](../../../src/chronaxis/sources/file_merge_auto.py#L224)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:224`](../../../src/chronaxis/sources/file_merge_auto.py#L224)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_overlap_warnings"></a>
 ## `_overlap_warnings`
@@ -405,7 +405,7 @@ _overlap_warnings(inputs: tuple, spans: list, pairs: 'list | None'=None) -> tupl
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:236`](../../../src/chronaxis/sources/file_merge_auto.py#L236)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:236`](../../../src/chronaxis/sources/file_merge_auto.py#L236)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_asc_spans"></a>
 ## `_asc_spans`
@@ -432,7 +432,7 @@ _asc_spans(inputs: tuple) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:257`](../../../src/chronaxis/sources/file_merge_auto.py#L257)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:257`](../../../src/chronaxis/sources/file_merge_auto.py#L257)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_merge_warnings"></a>
 ## `_merge_warnings`
@@ -462,7 +462,7 @@ _merge_warnings(inputs: tuple, dated: bool, spans: 'list | None', pairs: 'list |
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:273`](../../../src/chronaxis/sources/file_merge_auto.py#L273)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:273`](../../../src/chronaxis/sources/file_merge_auto.py#L273)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_blf_spans"></a>
 ## `_blf_spans`
@@ -489,7 +489,7 @@ _blf_spans(inputs: tuple) -> 'list | None'
 
 返回类型：list &#124; None。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:295`](../../../src/chronaxis/sources/file_merge_auto.py#L295)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:295`](../../../src/chronaxis/sources/file_merge_auto.py#L295)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-decide_file_merge"></a>
 ## `decide_file_merge`
@@ -522,7 +522,7 @@ ValueError为没写file_merge而不能按时间排，或显式merge_by_time而�
 
 读BLF文件头、ASC开头；move_to_follow与ASC交叠检查另读文件结尾。规则: 显式merge_by_time与原time_order完全相同（单个文件也走按时间排的读取），只多写警告；没写时单个文件按先后读，纯BLF文件头都不交叠时执行改走按先后接续（结果相同），时间不能相互比较时按先后读并说明，其余按时间排；做不到按时间排时报错。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:310`](../../../src/chronaxis/sources/file_merge_auto.py#L310)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:310`](../../../src/chronaxis/sources/file_merge_auto.py#L310)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-time_order_block"></a>
 ## `time_order_block`
@@ -548,7 +548,7 @@ time_order_block(plan, config)
 
 无。条件与静态校验process_execution_errors相同。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:370`](../../../src/chronaxis/sources/file_merge_auto.py#L370)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:370`](../../../src/chronaxis/sources/file_merge_auto.py#L370)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-resolve_plan_file_merge"></a>
 ## `resolve_plan_file_merge`
@@ -578,7 +578,7 @@ ValueError同decide_file_merge，另有旧profile的BLF来源不能用move_to_fo
 
 读BLF文件头与多文件相对时间ASC的开头；move_to_follow与ASC交叠检查另读文件结尾。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:383`](../../../src/chronaxis/sources/file_merge_auto.py#L383)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:383`](../../../src/chronaxis/sources/file_merge_auto.py#L383)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-resolve_fast_file_merge"></a>
 ## `resolve_fast_file_merge`
@@ -603,4 +603,4 @@ resolve_fast_file_merge(spec)
 
 ValueError同decide_file_merge。fast在一个会话内归并，不受普通分析的单来源、批量工作进程限制。顶层复制的首文件字段随首个文件更新（move_to_follow不动首个文件）。
 
-源码：[`src/chronaxis/sources/file_merge_auto.py:418`](../../../src/chronaxis/sources/file_merge_auto.py#L418)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/sources/file_merge_auto.py:418`](../../../src/chronaxis/sources/file_merge_auto.py#L418)（行号对应 Chronaxis 0.6.0 源码）。

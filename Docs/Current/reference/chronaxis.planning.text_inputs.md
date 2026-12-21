@@ -37,7 +37,7 @@ from .checks import PlanValidationError, absolute_path, array_at, canonical, cho
 建立一个明确的新文本CAN来源。
 
 ```python
-parse_text_source(raw, base, path)
+parse_text_source(raw, base, path, *, bit_channel: 'int | None'=None)
 ```
 
 ### 参数
@@ -47,6 +47,7 @@ parse_text_source(raw, base, path)
 |`raw`|dict[str, object]|是|无|位置或关键字。原始can_asc或raw_can_csv来源配置，字段说明见[文本CAN输入](../text-inputs.md)。|
 |`base`|[pathlib.Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。当前配置文件所在目录，来源中的相对路径以此为基准。|
 |`path`|str|是|无|位置或关键字。来源对象在JSON中的位置，用于错误提示，例如$.sources[0]。|
+|`bit_channel`|int &#124; None|否|None|仅关键字。来源没有dbc_by_channel时，由它的位段信号（BIT-SIGNAL-01）给出的0基解码通道；没有时为None。|
 
 ### 返回说明
 
@@ -56,4 +57,4 @@ SourcePlan。
 
 PlanValidationError定位配置问题；不发生原始输入I/O。
 
-源码：[`src/chronaxis/planning/text_inputs.py:22`](../../../src/chronaxis/planning/text_inputs.py#L22)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/text_inputs.py:22`](../../../src/chronaxis/planning/text_inputs.py#L22)（行号对应 Chronaxis 0.6.0 源码）。

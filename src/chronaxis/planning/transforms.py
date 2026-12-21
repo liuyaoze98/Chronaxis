@@ -67,6 +67,9 @@ def build_transforms(raw, bindings, derived, *, timezone=None):
         base = object_at(item, path, ('name','operation','expr'), ('window','step','origin','max_gap','unit',
                          'minimum_coverage','partial_policy'))
         name = text_at(base['name'], path+'.name', identifier=True)
+        # 变换的名字可在表达式里引用，与信号同属一个名称空间；时间名留给规则条件（TIME-COND-01）。
+        from .time_conditions import require_not_time_name
+        require_not_time_name(name, path+'.name', 'transform')
         if name in original or name in formulas or name in rows:
             raise PlanValidationError(path+'.name', 'names of transforms, derived signals and source signals must be unique')
         registry = getattr(bindings,'extensions',None)

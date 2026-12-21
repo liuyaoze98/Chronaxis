@@ -355,6 +355,55 @@ class LegacySumAccumulator:
         # 提交前不再调用预算或数值代码；候选分配与临时费用收尾均已完成。
         self._state = candidate
 
+    def consume_rows(self, times: list | None, sequences: list, identity: tuple, values: list, reasons: list) -> None:
+        """consume的按行入口：一批同一种帧的求值结果，不建逐条贡献对象（PERF-ROUND3-01）。
+
+        参数:
+            times: 各行时间（int纳秒或None）；整批没有时间时可传None。
+            sequences: 各行原帧序号。
+            identity: (通道, 报文ID, 是否扩展帧, 是否FD, 是否远程帧, 是否错误帧)。
+            values: 各行贡献值（float），跳过的行为None。
+            reasons: 各行跳过原因（LegacySkipReason），有贡献的行为None。
+        返回: None；成功提交全部行，任何失败不推进原数值、计数或顺序。
+        异常: ValueError为批上限或顺序；OverflowError为累计非有限；其余与consume相同。
+        与consume的关系: 顺序核对、计数、求和用的是同一套规则与同一个求和函数，结果相同。
+        """
+        self._ensure_open()
+        candidate = None
+        try:
+            if len(sequences) > self._max_batch_rows:
+                raise ValueError("This batch is larger than max_batch_rows")
+            if not sequences:
+                return
+            extra = max(0, 4096 + len(sequences) * 256 - self._workspace_cost)
+            if extra:
+                _reserve_owned_ram(self, extra, "_batch_cost")
+            order, carry, contribution_count, previous_skips = self._state
+            candidate_order = copy(order)
+            candidate_order.accept_rows(times, sequences, identity)
+            skips = list(previous_skips)
+            selected = []
+            for value, reason in zip(values, reasons):
+                if value is None:
+                    skips[_SKIP_REASONS.index(reason)] += 1
+                else:
+                    selected.append(value)
+            if selected:
+                if self._backend == "reference":
+                    carry = _sum_reference(carry, tuple(selected))
+                else:
+                    from .sum_numpy import sum_numpy
+                    carry = sum_numpy(carry, tuple(selected))
+            candidate = (candidate_order, carry, contribution_count + len(selected), tuple(skips))
+            candidate_order = skips = selected = None
+            _release_owned_ram(self, self._batch_cost, "_batch_cost")
+        except BaseException as exc:
+            candidate = None
+            self._release_failed_batch(exc)
+            exc.legacy_sum_cleanup_owner = self
+            raise
+        self._state = candidate
+
     def snapshot(self) -> LegacySumSnapshot:
         """返回调用方拥有的独立冻结快照，不舍入、不封口或证明来源EOF。
 

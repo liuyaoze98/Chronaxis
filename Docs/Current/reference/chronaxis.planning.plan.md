@@ -37,6 +37,8 @@ from_dict不读分析数据，按需读取DBC元数据；load_analysis_plan还�
 
 |对象|用途|
 |---|---|
+|[`_shared_dbc`](#api-_shared_dbc)|让一次计划编译里同一份DBC只加载一次（AGENTS 8.4.2：每份DBC每次编译最多加载一次）。|
+|[`_shared_dbc.wrapped`](#api-_shared_dbc-wrapped)|在共用DBC缓存的范围里编译。|
 |[`AnalysisPlan`](#api-AnalysisPlan)|保存一个会话的分析配置，以及静态检查得到的对象。|
 |[`AnalysisPlan.__post_init__`](#api-AnalysisPlan-__post_init__)|拒绝直接构造或replace得到的旧版本计划，不只检查字典入口。|
 |[`AnalysisPlan.extensions`](#api-AnalysisPlan-extensions)|读取计划使用的宿主注册。|
@@ -77,6 +79,64 @@ from .intervals import IntervalPlan, DiagnosticPlan
 ```
 
 </details>
+
+<a id="api-_shared_dbc"></a>
+## `_shared_dbc`
+
+让一次计划编译里同一份DBC只加载一次（AGENTS 8.4.2：每份DBC每次编译最多加载一次）。
+
+```python
+_shared_dbc(function: 'Callable') -> 'Callable'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`function`|Callable|是|无|位置或关键字。AnalysisPlan.from_dict的实现。|
+
+### 返回说明
+
+包装后的函数。
+
+### 异常说明
+
+无（被包装函数的异常原样传出）。做法: 编译期间打开planning.dbc_defaults.scoped_dbc_cache，信号元数据补全与按信号改写（CAN-TOOLS-03/C2）共用同一次加载；编译结束即释放，不跨计划保留；已在fast准备的缓存范围里时沿用外层缓存。
+
+返回类型：Callable。
+
+源码：[`src/chronaxis/planning/plan.py:64`](../../../src/chronaxis/planning/plan.py#L64)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-_shared_dbc-wrapped"></a>
+### `_shared_dbc.wrapped`
+
+在共用DBC缓存的范围里编译。
+
+```python
+_shared_dbc.wrapped(cls: type, *args: object, **kwargs: object) -> 'AnalysisPlan'
+```
+
+装饰器：`wraps(function)`。
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`cls`|type|是|无|位置或关键字。AnalysisPlan类；args (object): from_dict的位置参数；kwargs (object): from_dict的关键字参数。|
+|`args`|object|否|()|可变位置。args (object): from_dict的位置参数|
+|`kwargs`|object|否|{}|可变关键字。kwargs (object): from_dict的关键字参数。|
+
+#### 返回说明
+
+AnalysisPlan。
+
+#### 异常说明
+
+原样传出。
+
+返回类型：[AnalysisPlan](chronaxis.planning.plan.md#api-AnalysisPlan)。
+
+源码：[`src/chronaxis/planning/plan.py:74`](../../../src/chronaxis/planning/plan.py#L74)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisPlan"></a>
 ## `AnalysisPlan`
@@ -142,7 +202,7 @@ for preset, bindings in zip(plan.presets, plan.preset_bindings):
 # demo_preset current current explicit
 ```
 
-源码：[`src/chronaxis/planning/plan.py:65`](../../../src/chronaxis/planning/plan.py#L65)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:87`](../../../src/chronaxis/planning/plan.py#L87)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisPlan-__post_init__"></a>
 ### `AnalysisPlan.__post_init__`
@@ -156,7 +216,7 @@ AnalysisPlan.__post_init__()
 参数：无显式参数。
 
 
-源码：[`src/chronaxis/planning/plan.py:105`](../../../src/chronaxis/planning/plan.py#L105)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:127`](../../../src/chronaxis/planning/plan.py#L127)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisPlan-extensions"></a>
 ### `AnalysisPlan.extensions`
@@ -184,7 +244,7 @@ AnalysisPlan.extensions
 
 无。
 
-源码：[`src/chronaxis/planning/plan.py:111`](../../../src/chronaxis/planning/plan.py#L111)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:133`](../../../src/chronaxis/planning/plan.py#L133)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisPlan-lookups"></a>
 ### `AnalysisPlan.lookups`
@@ -212,7 +272,7 @@ AnalysisPlan.lookups
 
 无。
 
-源码：[`src/chronaxis/planning/plan.py:116`](../../../src/chronaxis/planning/plan.py#L116)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:138`](../../../src/chronaxis/planning/plan.py#L138)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-AnalysisPlan-from_dict"></a>
 ### `AnalysisPlan.from_dict`
@@ -223,7 +283,7 @@ AnalysisPlan.lookups
 AnalysisPlan.from_dict(config: dict, *, base_dir: Path | str | None=None, extensions=None) -> 'AnalysisPlan'
 ```
 
-装饰器：`classmethod`, `public_errors`, `diagnose_plan`。
+装饰器：`classmethod`, `public_errors`, `diagnose_plan`, `_shared_dbc`。
 
 #### 参数
 
@@ -249,7 +309,7 @@ OSError: 获取当前工作目录或转换路径时发生系统错误，可原�
 
 返回类型：[AnalysisPlan](chronaxis.planning.plan.md#api-AnalysisPlan)。
 
-源码：[`src/chronaxis/planning/plan.py:123`](../../../src/chronaxis/planning/plan.py#L123)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:146`](../../../src/chronaxis/planning/plan.py#L146)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-load_analysis_plan"></a>
 ## `load_analysis_plan`
@@ -289,4 +349,4 @@ from chronaxis import load_analysis_plan
 plan = load_analysis_plan("examples/analysis.yaml")
 ```
 
-源码：[`src/chronaxis/planning/plan.py:382`](../../../src/chronaxis/planning/plan.py#L382)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:417`](../../../src/chronaxis/planning/plan.py#L417)（行号对应 Chronaxis 0.6.0 源码）。

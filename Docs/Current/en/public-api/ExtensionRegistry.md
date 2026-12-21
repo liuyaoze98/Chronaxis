@@ -31,6 +31,6 @@ Registers declarations without executing callbacks or creating runtime state. Do
 
 [Worked host example](../host-extensions.md)
 
-Source: [`src/chronaxis/extensions.py:147`](../../../../src/chronaxis/extensions.py#L147) (line number in the Chronaxis 0.5.0 source).
+Source: [`src/chronaxis/extensions.py:148`](../../../../src/chronaxis/extensions.py#L148) (line number in the Chronaxis 0.6.0 source).
 
-Source: [`src/chronaxis/extensions.py:154`](../../../../src/chronaxis/extensions.py#L154) (line number in the Chronaxis 0.5.0 source).
+Source: [`src/chronaxis/extensions.py:155`](../../../../src/chronaxis/extensions.py#L155) (line number in the Chronaxis 0.6.0 source).

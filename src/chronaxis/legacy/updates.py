@@ -275,3 +275,31 @@ class LegacyUpdateOrder:
             update.time_ns, update.sequence, update.evaluation_index, count + 1, frame,
         )
         self._state = next_state
+
+    def accept_rows(self, times: list | None, sequences: list, identity: tuple) -> None:
+        """接受一批来自同一种帧的更新，规则与逐个accept相同，但不需要更新对象（PERF-ROUND3-01）。
+
+        参数:
+            times: 各行的时间（int纳秒，没有时间的行为None）；整批都没有时间时可传None。
+            sequences: 各行的原帧序号（int），同时作为求值序号，与逐条投影建更新时相同。
+            identity: (通道, 报文ID, 是否扩展帧, 是否FD, 是否远程帧, 是否错误帧)，整批相同。
+        返回: None；全部通过后一次提交最后事实与计数，任何一行不通过都不改变原状态。
+        异常: ValueError为时间模式混用、时间或原帧序号回退、求值序号不递增、同一序号的帧身份冲突（文字与accept相同）。
+        调用方负责核对会话与来源（逐条入口由accept按更新对象核对）。
+        """
+        last_time, last_sequence, last_evaluation, count, last_frame = self._state
+        for index, sequence in enumerate(sequences):
+            time_ns = None if times is None else times[index]
+            frame = (time_ns, *identity)
+            if count and (last_time is None) != (time_ns is None):
+                raise ValueError("One sequencer cannot mix timed and untimed updates")
+            if last_time is not None and time_ns < last_time:
+                raise ValueError("time_ns cannot go backwards")
+            if last_sequence is not None and sequence < last_sequence:
+                raise ValueError("sequence cannot go backwards")
+            if last_evaluation is not None and sequence <= last_evaluation:
+                raise ValueError("evaluation_index must be strictly increasing")
+            if sequence == last_sequence and frame != last_frame:
+                raise ValueError("The frame identity must be the same within one sequence")
+            last_time, last_sequence, last_evaluation, count, last_frame = time_ns, sequence, sequence, count + 1, frame
+        self._state = (last_time, last_sequence, last_evaluation, count, last_frame)

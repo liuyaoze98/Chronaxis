@@ -43,7 +43,7 @@ class UnitCompiler(_SyntaxCompiler):
 
         参数: bindings为v4绑定，derived为完整派生声明tuple。
         返回: None。
-        异常: ValueError为别名与本版本函数重名；其余声明错误沿原校验传播。
+        异常: ValueError为别名与本版本函数重名，或用了time、elapsed、time_of_day（时间条件的保留名）；其余声明错误沿原校验传播。
         """
         # 内置函数名称不能再作为信号、派生或参数别名。
         super().__init__(bindings, derived)
@@ -54,6 +54,11 @@ class UnitCompiler(_SyntaxCompiler):
         conflicts = reserved.intersection((*self.signals, *self.derived, *self.parameters))
         if conflicts:
             raise ValueError('A name clashes with a v4 function: ' + ', '.join(sorted(conflicts)))
+        # 三个时间名是规则条件里的保留名（TIME-COND-01）：信号、派生、参数都不能用；配置层在定义处另有带位置的报错。
+        from .time_conditions import TIME_NAMES
+        clashes = TIME_NAMES.intersection((*self.signals, *self.derived, *self.parameters))
+        if clashes:
+            raise ValueError('time, elapsed and time_of_day are reserved for time conditions; rename: ' + ', '.join(sorted(clashes)))
 
     def _known_node(self, result):
         """按v4目录判定组合结果的单位状态，不提升未知输入的可信度。

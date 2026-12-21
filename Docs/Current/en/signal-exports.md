@@ -2,6 +2,8 @@
 
 <a id="信号csv导出与重采样"></a>
 
+To see the values of frames decoded with a DBC without any analysis, use [Exporting decoded CAN frames to CSV](frame-decode.md) (`chronaxis can decode`): no signals have to be defined in `signals`; writing the DBC and the messages to export puts all their signals into one CSV. The table at the start of that chapter compares the two.
+
 `outputs.signal_csv` exports updates of selected original signals. You can additionally request regularly spaced values estimated by linear interpolation. Export settings do not change the analysis integral. See [Outputs](exports.md) for common scopes, publication, and optional device labels.
 
 <a id="完整最小例与网格扩展"></a>

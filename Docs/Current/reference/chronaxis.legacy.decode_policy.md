@@ -41,7 +41,7 @@ validate_decode_policy(value)
 
 ValueError。
 
-源码：[`src/chronaxis/legacy/decode_policy.py:9`](../../../src/chronaxis/legacy/decode_policy.py#L9)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/decode_policy.py:9`](../../../src/chronaxis/legacy/decode_policy.py#L9)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-stated_payload_length"></a>
 ## `stated_payload_length`
@@ -70,7 +70,7 @@ int；经典数据帧（非CAN FD）的DLC 9–15按CAN标准表示8字节，返
 
 BUG-ASC-003。读取时这类帧保留原DLC编码、数据为8字节（BUG-ASC-001），所以长度比较须用本函数，不能直接比dlc与字节数。远程帧的DLC只表示请求长度，调用方不对远程帧做这类比较。
 
-源码：[`src/chronaxis/legacy/decode_policy.py:17`](../../../src/chronaxis/legacy/decode_policy.py#L17)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/decode_policy.py:17`](../../../src/chronaxis/legacy/decode_policy.py#L17)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-check_decode_length"></a>
 ## `check_decode_length`
@@ -101,7 +101,7 @@ ValueError表示结构或所选长度政策不符；属性访问错误原样传�
 
 DLC与实际字节数按stated_payload_length比较，经典数据帧DLC 9–15带8字节为一致（BUG-ASC-003）；DLC 9–15但字节数不是8、DLC超出0–64仍为结构错误。
 
-源码：[`src/chronaxis/legacy/decode_policy.py:35`](../../../src/chronaxis/legacy/decode_policy.py#L35)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/decode_policy.py:35`](../../../src/chronaxis/legacy/decode_policy.py#L35)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-decode_serial_frame"></a>
 ## `decode_serial_frame`
@@ -129,4 +129,4 @@ decode_serial_frame(database, frame, message, duplicate_ids)
 
 唯一ID捕获普通Exception；多定义仅捕获DecodeError，其他错误原样传播。这一区别只用于明确的串行兼容入口，普通并行和文本入口不自动套用。
 
-源码：[`src/chronaxis/legacy/decode_policy.py:52`](../../../src/chronaxis/legacy/decode_policy.py#L52)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/decode_policy.py:52`](../../../src/chronaxis/legacy/decode_policy.py#L52)（行号对应 Chronaxis 0.6.0 源码）。

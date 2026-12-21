@@ -24,6 +24,7 @@ from ..core.temporal_reference import ReferenceTemporalDetector
 from ..core.temporal_numpy import NumpyTemporalDetector
 from ..core.stability import StabilitySpec, StabilityDetector
 from ..core.start_end import StartEndSpec, StartEndDetector
+from ..core.transition import TransitionSpec, TransitionDetector
 from ..results.budget import ResourceBudget
 from ..results.errors import AnalysisError, ResultClosedError
 from ..results.spool import _cleanup_owner
@@ -188,11 +189,12 @@ class BudgetedTemporalDetector:
     """
 
     def __init__(self, budget: ResourceBudget, rule: TemporalRule, start_ns: int, end_ns: int,
-                 source_refs: tuple[SourceRef, ...] = (), backend: str = 'numpy', *, stability=None, start_end=None, record_clock=False):
+                 source_refs: tuple[SourceRef, ...] = (), backend: str = 'numpy', *, stability=None, start_end=None, transition: TransitionSpec | None = None, record_clock=False):
         """先申请完整规则/来源固定空间，再创建新的独立后端检测器。
 
         参数: budget共享账本；rule冻结规则；start_ns/end_ns整数ns域；source_refs固定引用；
             backend为reference或numpy；stability或start_end分别选择防抖/迟滞或开始结束，互斥；
+            transition为状态跳转规则的规格，给出时建立跳转检测器，不能与前两项同用；
             record_clock=True时等待只由push的advances推进，默认仍按实际时间。
         返回: 新owner，未消费任何tick。
         异常: 类型/后端/规则/域/来源/预算/构造原错误；本次固定申请清理持续失败时，
@@ -209,6 +211,8 @@ class BudgetedTemporalDetector:
             raise TypeError('Debounce settings must be a StabilitySpec')
         if start_end is not None and (not isinstance(start_end, StartEndSpec) or stability is not None):
             raise TypeError('Start/end settings need their own StartEndSpec and cannot mix with hysteresis')
+        if transition is not None and (not isinstance(transition, TransitionSpec) or stability is not None or start_end is not None):
+            raise TypeError('Transition settings need their own TransitionSpec and cannot mix with hysteresis or start/end')
         # 估算只遍历调用方已提供的冻结模型，不建立事件集合、数组或core状态。
         metadata = _metadata_bytes((rule, source_refs))
         fixed = 32768 + 16 * _metadata_bytes((rule, start_ns, end_ns, source_refs, backend))
@@ -216,6 +220,8 @@ class BudgetedTemporalDetector:
             fixed += 32768 + 16 * _metadata_bytes(stability)
         if start_end is not None:
             fixed += 32768 + 16 * _metadata_bytes(start_end)
+        if transition is not None:
+            fixed += 32768 + 16 * _metadata_bytes(transition)
         # 先建立可幂等清理的空owner壳，尚不创建core或登记器。
         self._budget, self._fixed_cost, self._closed, self._failed = budget, 0, False, False
         self._rule = self._start = self._end = self._refs = self._detector = self._results = None
@@ -232,7 +238,9 @@ class BudgetedTemporalDetector:
             self._results = _BatchRegistry()
             # 实际构造器继续检查域跨度/会话归属；参考不调用数组核，数组不回退参考。
             detector_type = ReferenceTemporalDetector if backend == 'reference' else NumpyTemporalDetector
-            if start_end is not None:
+            if transition is not None:
+                self._detector = TransitionDetector(rule, start_ns, end_ns, transition, source_refs, backend=backend, record_clock=record_clock)
+            elif start_end is not None:
                 self._detector = StartEndDetector(rule, start_ns, end_ns, start_end, source_refs, backend=backend, record_clock=record_clock)
             elif stability is not None:
                 self._detector = StabilityDetector(rule, start_ns, end_ns, stability, source_refs, backend=backend, record_clock=record_clock)
@@ -424,7 +432,7 @@ class BudgetedTemporalDetector:
     def push(self, ticks: tuple[ConditionTick, ...], exit_ticks=None, *, advances=None) -> TemporalEventBatch:
         """在预算内整批推进独立core，随后正式排空当前最终事件。
 
-        参数: ticks完整组tuple，允许空批；迟滞可另给同刻exit_ticks，start_end必须提供结束组，普通防抖省略。
+        参数: ticks完整组tuple，允许空批；迟滞可另给同刻exit_ticks，start_end必须提供结束组、跳转规则必须提供目标组，普通防抖省略。
             批次不重置候选/边沿状态；advances仅记录模式提供，每组一个必要周期增量。
         返回: 须close的TemporalEventBatch，最多len(ticks)个最终事件。
         异常: 预算拒绝或申请取消发生在core前，可恢复；core调用或后续任何异常/取消使owner failed，
@@ -436,9 +444,11 @@ class BudgetedTemporalDetector:
             raise TypeError('Budgeted timing push needs a complete ConditionTick tuple')
         if isinstance(self._detector, StartEndDetector) and exit_ticks is None:
             raise TypeError('start_end needs an end condition')
-        if exit_ticks is not None and (not isinstance(self._detector, (StabilityDetector, StartEndDetector))
+        if isinstance(self._detector, TransitionDetector) and exit_ticks is None:
+            raise TypeError('transition needs a target condition')
+        if exit_ticks is not None and (not isinstance(self._detector, (StabilityDetector, StartEndDetector, TransitionDetector))
                 or type(exit_ticks) is not tuple or any(not isinstance(tick, ConditionTick) for tick in exit_ticks)):
-            raise TypeError('A separate end or exit is only for start_end or hysteresis and needs a complete ConditionTick tuple')
+            raise TypeError('A separate end, exit or target is only for start_end, hysteresis or transition and needs a complete ConditionTick tuple')
         cost = self._workspace_cost(ticks, len(ticks))
         from ..core.temporal_clock import require_clock_advances
         require_clock_advances(ticks, advances, self._detector.record_clock, self._detector.last_time)

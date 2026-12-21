@@ -43,6 +43,7 @@
 |[`LegacyUpdateOrder.last_evaluation_index`](#api-LegacyUpdateOrder-last_evaluation_index)|读取最后求值序号；|
 |[`LegacyUpdateOrder.count`](#api-LegacyUpdateOrder-count)|读取已接受次数；|
 |[`LegacyUpdateOrder.accept`](#api-LegacyUpdateOrder-accept)|接受一个完整更新，仅在全部身份及顺序检查成功后提交最后事实。|
+|[`LegacyUpdateOrder.accept_rows`](#api-LegacyUpdateOrder-accept_rows)|接受一批来自同一种帧的更新，规则与逐个accept相同，但不需要更新对象（PERF-ROUND3-01）。|
 
 <details><summary>导入与重导出来源（展开）</summary>
 
@@ -86,7 +87,7 @@ ValueError: 输入为负数。
 
 返回类型：int。
 
-源码：[`src/chronaxis/legacy/updates.py:27`](../../../src/chronaxis/legacy/updates.py#L27)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:27`](../../../src/chronaxis/legacy/updates.py#L27)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyDecodedUpdate"></a>
 ## `LegacyDecodedUpdate`
@@ -121,7 +122,7 @@ class LegacyDecodedUpdate
 |`values`|Mapping[str, int &#124; float &#124; bool &#124; str &#124; None]|是|无|原字段和值的独立冻结副本。|
 |`quality`|[QualityFlag](chronaxis.core.types.md#api-QualityFlag)|否|QualityFlag.NONE|只保留明确记录的原因位。|
 
-源码：[`src/chronaxis/legacy/updates.py:48`](../../../src/chronaxis/legacy/updates.py#L48)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:48`](../../../src/chronaxis/legacy/updates.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyDecodedUpdate-__post_init__"></a>
 ### `LegacyDecodedUpdate.__post_init__`
@@ -155,7 +156,7 @@ MemoryError: 复制原值快照所需的分配失败；不返回部分模型。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/updates.py:72`](../../../src/chronaxis/legacy/updates.py#L72)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:72`](../../../src/chronaxis/legacy/updates.py#L72)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyDecodedUpdate-_freeze_fields"></a>
 ### `LegacyDecodedUpdate._freeze_fields`
@@ -191,7 +192,7 @@ MemoryError: 复制失败，调用方不能得到部分构造的模型。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/updates.py:91`](../../../src/chronaxis/legacy/updates.py#L91)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:91`](../../../src/chronaxis/legacy/updates.py#L91)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUntimedUpdate"></a>
 ## `LegacyUntimedUpdate`
@@ -215,7 +216,7 @@ class LegacyUntimedUpdate(LegacyDecodedUpdate)
 |---|---|---|---|---|
 |`time_ns`|None|是|无|显式未采集；必填，禁止借默认0或其他占位满足时间模型。|
 
-源码：[`src/chronaxis/legacy/updates.py:146`](../../../src/chronaxis/legacy/updates.py#L146)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:146`](../../../src/chronaxis/legacy/updates.py#L146)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUntimedUpdate-__post_init__"></a>
 ### `LegacyUntimedUpdate.__post_init__`
@@ -249,7 +250,7 @@ ValueError或MemoryError: 共有身份越界、来源冲突或复制失败。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/updates.py:157`](../../../src/chronaxis/legacy/updates.py#L157)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:157`](../../../src/chronaxis/legacy/updates.py#L157)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder"></a>
 ## `LegacyUpdateOrder`
@@ -269,7 +270,7 @@ LegacyUpdateOrder(session_id: str, source: str) -> None
 ```
 
 
-源码：[`src/chronaxis/legacy/updates.py:176`](../../../src/chronaxis/legacy/updates.py#L176)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:176`](../../../src/chronaxis/legacy/updates.py#L176)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder-__init__"></a>
 ### `LegacyUpdateOrder.__init__`
@@ -299,7 +300,7 @@ ValueError: 会话或来源不是合法的共享简单标识符。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/updates.py:188`](../../../src/chronaxis/legacy/updates.py#L188)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:188`](../../../src/chronaxis/legacy/updates.py#L188)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder-session_id"></a>
 ### `LegacyUpdateOrder.session_id`
@@ -329,7 +330,7 @@ LegacyUpdateOrder.session_id: str
 
 返回类型：str。
 
-源码：[`src/chronaxis/legacy/updates.py:206`](../../../src/chronaxis/legacy/updates.py#L206)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:206`](../../../src/chronaxis/legacy/updates.py#L206)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder-source"></a>
 ### `LegacyUpdateOrder.source`
@@ -359,7 +360,7 @@ LegacyUpdateOrder.source: str
 
 返回类型：str。
 
-源码：[`src/chronaxis/legacy/updates.py:211`](../../../src/chronaxis/legacy/updates.py#L211)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:211`](../../../src/chronaxis/legacy/updates.py#L211)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder-last_time_ns"></a>
 ### `LegacyUpdateOrder.last_time_ns`
@@ -389,7 +390,7 @@ int或初始None；
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/legacy/updates.py:216`](../../../src/chronaxis/legacy/updates.py#L216)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:216`](../../../src/chronaxis/legacy/updates.py#L216)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder-last_sequence"></a>
 ### `LegacyUpdateOrder.last_sequence`
@@ -419,7 +420,7 @@ int或初始None；
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/legacy/updates.py:221`](../../../src/chronaxis/legacy/updates.py#L221)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:221`](../../../src/chronaxis/legacy/updates.py#L221)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder-last_evaluation_index"></a>
 ### `LegacyUpdateOrder.last_evaluation_index`
@@ -449,7 +450,7 @@ int或初始None；
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/legacy/updates.py:226`](../../../src/chronaxis/legacy/updates.py#L226)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:226`](../../../src/chronaxis/legacy/updates.py#L226)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder-count"></a>
 ### `LegacyUpdateOrder.count`
@@ -479,7 +480,7 @@ LegacyUpdateOrder.count: int
 
 返回类型：int。
 
-源码：[`src/chronaxis/legacy/updates.py:231`](../../../src/chronaxis/legacy/updates.py#L231)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:231`](../../../src/chronaxis/legacy/updates.py#L231)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-LegacyUpdateOrder-accept"></a>
 ### `LegacyUpdateOrder.accept`
@@ -510,4 +511,33 @@ MemoryError: 新状态分配失败；旧状态仍保持不变。
 
 返回类型：None。
 
-源码：[`src/chronaxis/legacy/updates.py:235`](../../../src/chronaxis/legacy/updates.py#L235)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/legacy/updates.py:235`](../../../src/chronaxis/legacy/updates.py#L235)（行号对应 Chronaxis 0.6.0 源码）。
+
+<a id="api-LegacyUpdateOrder-accept_rows"></a>
+### `LegacyUpdateOrder.accept_rows`
+
+接受一批来自同一种帧的更新，规则与逐个accept相同，但不需要更新对象（PERF-ROUND3-01）。
+
+```python
+LegacyUpdateOrder.accept_rows(times: list | None, sequences: list, identity: tuple) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`times`|list &#124; None|是|无|位置或关键字。各行的时间（int纳秒，没有时间的行为None）；整批都没有时间时可传None。|
+|`sequences`|list|是|无|位置或关键字。各行的原帧序号（int），同时作为求值序号，与逐条投影建更新时相同。|
+|`identity`|tuple|是|无|位置或关键字。(通道, 报文ID, 是否扩展帧, 是否FD, 是否远程帧, 是否错误帧)，整批相同。|
+
+#### 返回说明
+
+None；全部通过后一次提交最后事实与计数，任何一行不通过都不改变原状态。
+
+#### 异常说明
+
+ValueError为时间模式混用、时间或原帧序号回退、求值序号不递增、同一序号的帧身份冲突（文字与accept相同）。调用方负责核对会话与来源（逐条入口由accept按更新对象核对）。
+
+返回类型：None。
+
+源码：[`src/chronaxis/legacy/updates.py:279`](../../../src/chronaxis/legacy/updates.py#L279)（行号对应 Chronaxis 0.6.0 源码）。

@@ -51,4 +51,4 @@ report = validate_analysis_plan(plan)
 print(report.valid, report.execution_ready)
 ```
 
-源码：[`src/chronaxis/planning/reports.py:383`](../../../src/chronaxis/planning/reports.py#L383)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:456`](../../../src/chronaxis/planning/reports.py#L456)（行号对应 Chronaxis 0.6.0 源码）。

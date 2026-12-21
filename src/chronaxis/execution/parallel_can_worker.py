@@ -12,7 +12,7 @@ from time import perf_counter
 
 from .._control_wire import ControlChannel
 from .can_block_codec import encode_block, encode_metadata
-from .can_columns import ChunkBuilder, encode_chunk
+from .can_columns import ChunkBuilder, encode_chunk, split_rows
 from ..results.budget import ResourceBudget
 from ..sources.text_can_decode import CANTextDecodeRead
 
@@ -78,6 +78,14 @@ def read_columns(reader):
     异常: 读取失败原样传播；不丢弃、回读或重排记录。
     行数上限与估算字节目标由ChunkBuilder.full掌握，一块编码后远低于512KiB传输上限。
     """
+    # 整块解码（PERF-ROUND3-01/G6）：读取器能把下一块BLF里的目标帧整批解码时直接得到列块；一块太大时切开，剩下的留到下次交。
+    rest=reader.__dict__.get('_column_rest')
+    if not rest:
+        chunk=reader.block_columns(True)
+        rest=None if chunk is None else split_rows(chunk)
+    if rest:
+        reader._column_rest=rest[1:]
+        return rest[0],False
     builder=ChunkBuilder(raw_sequence=True)
     eof=False
     while not builder.full:
@@ -85,6 +93,9 @@ def read_columns(reader):
             builder.add(next(reader))
         except StopIteration:
             eof=True
+            break
+        if reader.block_boundary:
+            # 这一块BLF已逐条取完：先交出已收的行，下一次再试整块解码。
             break
     return builder.finish(),eof
 

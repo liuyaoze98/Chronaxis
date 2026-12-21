@@ -291,9 +291,26 @@ class RunSession:
             trace_requested=plan.diagnostics.trace,integrity_diagnostics=plan.diagnostics.integrity,
             process_count=plan.execution.process_count,
             worker_process_count=self._record_calculations.worker_process_count,
+            transition_times=self._record_calculations.transition_times(),
+            time_condition_notes=self._record_calculations.time_condition_notes(),
+            frame_edits=self._record_calculations.frame_edit_records(),
+            frame_protection=self._record_calculations.frame_protection_records(),
+            event_report=self._event_report_facts(plan),
             selection_origins=tuple((rule.rule_id, rule.selection_origin) for rule in plan.rules
                 if rule.rule_type == 'condition_duration'
                 and any(item.scope == 'event:' + rule.rule_id for item in plan.calculations)))
+
+    @staticmethod
+    def _event_report_facts(plan: 'AnalysisPlan') -> 'EventReportFacts | None':
+        """请求了事件报告时，取输入文件的时间范围与规则说明；没有请求时不读任何文件。
+
+        参数: plan为本次运行实际使用的计划（各文件的时间偏移已定）。返回: EventReportFacts或None。
+        异常: 读取或格式错误原样传出。副作用: 请求时每个ASC／BLF输入文件读一次开头与结尾。
+        """
+        if not plan.outputs.event_report:
+            return None
+        from ..results.event_report import plan_event_report_facts
+        return plan_event_report_facts(plan)
 
     def _adopt_cleanup(self, exc):
         """接管当前工厂明确移交的最高资源所有者，保留失败后可重试关闭的责任。

@@ -140,6 +140,54 @@ class ConfigurationTextTests(unittest.TestCase):
         self.assertEqual(time_text(1000000001),'1000000001ns')
         self.assertEqual(time_text(-1500000),'-1500us')
 
+    def test_every_built_in_operation_is_explained(self):
+        """计数、方差、标准差、RMS和分位数都有说明，表里没有的运算写运算名而不中断（BUG-EXPLAIN-001）。参数: 无。返回: None。异常: 断言。"""
+        from dataclasses import replace
+        from chronaxis import AnalysisPlan
+        from chronaxis.configuration.explanation import OPERATIONS
+        from chronaxis.core.counts_v4 import COUNT_OPERATIONS
+        from chronaxis.core.moments import MOMENTS
+        from chronaxis.core.quantiles import SAMPLE_QUANTILES
+        # 计划解析接受的内置运算都要在说明表里；以后新增运算而漏写说明时，这一项先失败。
+        built_in=('select','sample_minimum','sample_maximum','sample_mean','min_time','max_time','time_weighted_mean',
+            'duration','integral',*COUNT_OPERATIONS,*MOMENTS,*SAMPLE_QUANTILES)
+        self.assertEqual(set(built_in)-set(OPERATIONS),set())
+        config=config_fixture()
+        # 原夹具只有五种运算；这里补上此前会让说明中断的十二种，对象计数分别指向点事件规则、活动规则和窗口。
+        config['calculations'].extend([
+            {'name':'n_current','operation':'sample_count','expr':'current'},
+            {'name':'n_edges','operation':'point_event_count','rule':'alarm_edge'},
+            {'name':'n_active','operation':'activity_count','rule':'active'},
+            {'name':'n_segments','operation':'segment_count','window':'activity_context'},
+            {'name':'var_s','operation':'sample_variance','expr':'current','ddof':1},
+            {'name':'std_s','operation':'sample_stddev','expr':'current'},
+            {'name':'rms_s','operation':'sample_rms','expr':'current'},
+            {'name':'var_t','operation':'time_variance','expr':'current'},
+            {'name':'std_t','operation':'time_stddev','expr':'current'},
+            {'name':'rms_t','operation':'time_rms','expr':'current'},
+            {'name':'p95','operation':'sample_quantile','expr':'current','q':0.95},
+            {'name':'median','operation':'sample_median','expr':'current'}])
+        plan=AnalysisPlan.from_dict(config)
+        text=explanation_text(plan,AnalysisRunner().explain(plan))
+        # 每行以“两个空格+计算名+冒号”开头；只比较运算说明这一段，其余设置由别的用例覆盖。
+        for expected in ('  n_current: number of valid samples; ',
+                '  n_edges: number of point events of rule alarm_edge; ',
+                '  n_active: number of activities of rule active; ',
+                '  n_segments: number of final segments of window activity_context; ',
+                '  var_s: variance of valid samples, ddof=1 (set in config); ',
+                '  std_s: standard deviation of valid samples, ddof=0 (default); ',
+                '  rms_s: root mean square of valid samples; ',
+                '  var_t: variance over valid time (weighted by valid duration), ddof=0 (default); ',
+                '  std_t: standard deviation over valid time (weighted by valid duration), ddof=0 (default); ',
+                '  rms_t: root mean square over valid time (weighted by valid duration); ',
+                '  p95: quantile of valid samples (linear interpolation), q=0.95; ',
+                '  median: median of valid samples; '):
+            with self.subTest(line=expected):
+                self.assertIn(expected,text)
+        # 扩展登记的归约不在表里：说明沿用已有的静态报告，只把第一项的运算换成一个表外名称。
+        extended=replace(plan,calculations=(replace(plan.calculations[0],operation='plugin_total'),)+plan.calculations[1:])
+        self.assertIn('  energy: plugin_total; ',explanation_text(extended,AnalysisRunner().explain(plan)))
+
 
 if __name__=='__main__':
     unittest.main()

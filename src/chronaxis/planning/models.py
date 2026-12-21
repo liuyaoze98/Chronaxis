@@ -21,6 +21,7 @@ from ..core.validation import require_identifier, require_text
 from ..core.window_delta import WindowDeltaSpec
 from ..core.stability import StabilitySpec
 from ..core.start_end import StartEndSpec
+from ..core.transition import TransitionSpec
 # CSV/CAN仅导入静态配置，不实例化适配器、旧worker或打开文件。
 from ..sources.csv_spec import SignalCSVSpec
 from ..sources.can_spec import LegacyCANSpec
@@ -113,6 +114,9 @@ class RulePlan:
     emit_initial说明初始触发策略；window_duration_ns是start_only的固定抑制时长。
     stability保存防抖时长；exit_condition保存迟滞退出或start_end结束条件。
     start_end保存专用时限/首次策略，不借普通emit_initial启动condition_duration检测器。
+    transition保存跳转规则的两个保持时长与无报文一侧；这时condition是起始条件，exit_condition是目标条件。
+    time_source是条件里time、elapsed、time_of_day按哪个来源的记录时间换算（TIME-COND-01）：用户写的或按条件信号推定的来源名；
+    条件里没有时间比较时为None。
     实例不保存状态；迟滞复用普通条件时间线，窗口变化量使用有界历史回读。
     """
 
@@ -129,14 +133,35 @@ class RulePlan:
     exit_condition: StaticExpression | None = None  # hysteresis或start_end的独立退出条件。
     start_end: StartEndSpec | None = None  # 开始/结束的时限与首次启动，追加字段保持旧位置兼容。
     duration_comparison: str = '>='  # 持续条件达到/>门槛，其他规则只能保持默认。
+    transition: TransitionSpec | None = None  # 跳转规则的保持时长与无报文一侧；其他规则为None。
+    time_source: str | None = None  # 时间比较按哪个来源的记录时间换算（TIME-COND-01）；条件里没有时间比较时为None。
 
     def __post_init__(self):
-        """检查窗口、迟滞和开始/结束规则，保持原字段位置参数兼容。
+        """检查窗口、迟滞、开始/结束和跳转规则，保持原字段位置参数兼容。
 
-        参数: 无。返回: None。异常: 新规则类型、配置或普通规则混入专用参数。
+        参数: 无。返回: None。异常: 新规则类型、配置或普通规则混入专用参数；time_source与时间比较不对应（有比较却没有来源，或反之）。
         """
         if self.duration_comparison not in ('>=', '>') or (self.rule_type != 'condition_duration' and self.duration_comparison != '>='):
             raise ValueError('duration_comparison only applies to held conditions and must be >= or >')
+        # 时间比较与换算来源成对出现：解析器先编出时间比较、再定来源，typed构造也不能只有一半。
+        if (self.time_source is None) != (not self.time_comparisons) or (self.time_source is not None and type(self.time_source) is not str):
+            raise ValueError('a rule with time comparisons needs time_source (a source name), and a rule without them cannot have one')
+        if self.rule_type == 'transition':
+            # 起始、目标两个条件都必须是BOOL树；无报文一侧也已由解析器换成该信号的有值条件。
+            if (not isinstance(self.transition, TransitionSpec)
+                    or not isinstance(self.condition, StaticExpression)
+                    or self.condition.root.dtype is not SignalDType.BOOL
+                    or not isinstance(self.exit_condition, StaticExpression)
+                    or self.exit_condition.root.dtype is not SignalDType.BOOL):
+                raise TypeError('transition needs two BOOL conditions and a TransitionSpec')
+            if (self.minimum_duration_ns is not None or self.selection_origin is not None
+                    or self.emit_initial is not False or self.window_duration_ns is not None
+                    or self.window_delta is not None or self.stability is not None or self.retrigger != 'edge'
+                    or self.start_end is not None):
+                raise ValueError('transition cannot be mixed with other rule settings')
+            return
+        if self.transition is not None:
+            raise ValueError('other rules do not accept a TransitionSpec')
         if self.rule_type == 'start_end':
             if (not isinstance(self.start_end, StartEndSpec)
                     or not isinstance(self.condition, StaticExpression)
@@ -185,7 +210,10 @@ class RulePlan:
 
         window_delta使用rising_edge；迟滞/防抖确认后的状态使用condition_duration=0活动。
         完整窗口、条件、防抖和开始/结束时限保留在原计划；start_end也输出活动。
+        跳转规则两个保持时长都为0时输出点事件（rising_edge），否则输出一段活动。
         """
+        if self.rule_type == 'transition':
+            return 'condition_duration' if self.transition.segment else 'rising_edge'
         return ('rising_edge' if self.rule_type == 'window_delta' else
                 'condition_duration' if self.rule_type in ('debounce', 'hysteresis', 'start_end') else self.rule_type)
 
@@ -201,6 +229,15 @@ class RulePlan:
     def dependencies(self):
         """取得进出条件的去重依赖。参数: 无。返回: 名称tuple。异常: 无。"""
         return tuple(dict.fromkeys(name for expression in self.expressions for name in expression.dependencies))
+
+    @property
+    def time_comparisons(self):
+        """列出全部条件里的时间比较（TIME-COND-01），按条件与书写的顺序。
+
+        参数: 无。返回: TimeComparison元组；没有时为空元组。异常: 无。
+        """
+        from ..core.time_conditions import time_comparisons
+        return tuple(item for expression in self.expressions for item in time_comparisons(expression.root))
 
 
 @dataclass(frozen=True)
@@ -406,6 +443,7 @@ class OutputPlan:
 
     tables接受普通使用默认'readable_csv'，或供程序使用的'csv'/'jsonl'；manifest使用'json'。
     contributions仅控制逐消息贡献明细，none仍保留统计汇总和其他请求结果；省略为none。
+    event_report为True时另写一份事件报告（次数、时间、持续时间、所在文件），只与可读结果表一起使用；省略为False。
     本类不创建目录或写文件；run生成本次实际原始片段，write只复制已封口输出。
     """
 
@@ -414,3 +452,4 @@ class OutputPlan:
     contributions: str = 'none'  # 只有明确请求full时生成逐消息贡献明细。
     signal_csv: SignalCSVOutput | None = None  # 显式请求的信号长表，可单独设置线性网格。
     can_frames: CANFramesOutput | None = None  # 显式原帧/重建帧输出，默认不保额外原始数据。
+    event_report: bool = False  # 只有明确请求时另写一份事件报告文本，并在事件表后追加三列。

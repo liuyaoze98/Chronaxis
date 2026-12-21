@@ -91,6 +91,33 @@ class RecordSignalExport:
         _reserve_owned_ram(self,4096+sum(4096+_metadata_bytes(s)*16 for s in samples),'_pending_cost')
         self._pending=samples
 
+    def observe_samples(self, samples: list) -> None:
+        """按列驱动一次交来若干个要导出的样本，效果与把它们所在的时间组依次交给observe相同（PERF-ROUND3-01/G4）。
+
+        参数: samples (list): 样本，按到达先后排好（时间不降）；只含本导出选中的信号。
+        返回: None。异常: 写出器与预算的原错误。
+        逐组交付时，最后一个时刻组总是先留着（要等读取结束、范围的末端确定后才知道它写不写），
+        前面的组依次写出。这里照同样的办法：时间等于本批最后一个时刻的样本留作待定，其余的先把此前待定的
+        写出、再依次写出；本批开头与此前待定的样本同一时刻时，它们属于同一个时刻组，一起留着。
+        待定样本的内存按每个8KiB预留（与时间组暂存每个样本的预留相同），不逐个递归估算。
+        """
+        if not samples:return
+        self._begin()
+        last=samples[-1].time_ns
+        pending=list(self._pending)
+        self._pending=()
+        _release_owned_ram(self,self._pending_cost,'_pending_cost')
+        if pending and pending[0].time_ns!=last:
+            for sample in pending:self._writer.push(sample)
+            pending=[]
+        for index,sample in enumerate(samples):
+            if sample.time_ns==last:
+                pending.extend(samples[index:])
+                break
+            self._writer.push(sample)
+        _reserve_owned_ram(self,4096+8192*len(pending),'_pending_cost')
+        self._pending=tuple(pending)
+
     def finish(self):
         """EOF收紧末端，再交末组和网格，登记唯一输出。参数: 无。返回: None。异常: 原发布错。"""
         if self._option.scope!='session':return

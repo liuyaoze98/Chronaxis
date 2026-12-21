@@ -64,7 +64,7 @@ class SelectionRow
 |`source_refs`|tuple[[SourceRef](chronaxis.core.models.md#api-SourceRef), ...]|是|无|当前所有依赖的原字段定位。|
 |`unit`|str|是|无|当前分析值单位，和原带有明确类型的值一起保留。|
 
-源码：[`src/chronaxis/core/selection.py:23`](../../../src/chronaxis/core/selection.py#L23)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/selection.py:23`](../../../src/chronaxis/core/selection.py#L23)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-SelectionRow-__post_init__"></a>
 ### `SelectionRow.__post_init__`
@@ -94,7 +94,7 @@ TypeError/ValueError/OverflowError为不合法协议。
 
 - `TypeError`：`A selection row needs a 带有明确类型的 value, TRUE/UNKNOWN and a QualityFlag` - `TypeError`：`Selection row sources must be a tuple of SourceRef` - `ValueError`：`Selection row quality cannot hide the reason for an invalid value or UNKNOWN`
 
-源码：[`src/chronaxis/core/selection.py:40`](../../../src/chronaxis/core/selection.py#L40)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/selection.py:40`](../../../src/chronaxis/core/selection.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-require_selection"></a>
 ## `require_selection`
@@ -124,7 +124,7 @@ TypeError为模型错误；ValueError为算子或单位转换请求。
 
 - `TypeError`：`The selection row stream needs a CalculationSeries and a CalculationDefinition` - `ValueError`：`The selection row stream needs select and keeps the input unit`
 
-源码：[`src/chronaxis/core/selection.py:62`](../../../src/chronaxis/core/selection.py#L62)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/selection.py:62`](../../../src/chronaxis/core/selection.py#L62)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-partial_selection"></a>
 ## `partial_selection`
@@ -151,4 +151,4 @@ partial_selection(value, quality, spec)
 
 值契约不合法时传播。
 
-源码：[`src/chronaxis/core/selection.py:79`](../../../src/chronaxis/core/selection.py#L79)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/core/selection.py:79`](../../../src/chronaxis/core/selection.py#L79)（行号对应 Chronaxis 0.6.0 源码）。

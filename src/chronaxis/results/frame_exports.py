@@ -355,7 +355,7 @@ def _asc_head(date_line: int | None) -> bytes:
 
 
 def export_can_frames(records,spec,interval,destination,budget,*,source,device_label,check_cancel=None,compact=False,integrity=True,file_consumer=None,
-                      include_end: bool = False, file_name: 'str | None' = None):
+                      include_end: bool = False, file_name: 'str | None' = None, edits: 'FrameEditSet | None' = None):
     """逐条筛选并写出原始范围，完整消费新暂存后发布。
 
     参数: records同次可关闭原帧流；spec格式/时间依据；interval分析范围；destination可复用公开输出根，内部file_consumer仍独占新目录；
@@ -363,6 +363,8 @@ def export_can_frames(records,spec,interval,destination,budget,*,source,device_l
         compact关闭逐帧副本/三时间/误差计算，仅保目标帧和必要清单；
         include_end为True时包含恰在范围终点的原帧（整会话导出到最后观测时刻），否则按含起点不含终点。
         file_name (str | None): 帧文件的完整文件名（已填好占位符、带扩展名）；None时由spec.name得到（名字里不能有占位符）。
+        edits (FrameEditSet | None): 按信号改写（CAN-TOOLS-03/C2）：写出前对每一帧套用（FrameEditSet.apply_frame，与直接导出的整批套用结果相同），
+            计数累计在edits.stats里；打开校正时（C3）再定计数器、算校验码，计数器在这个文件里接续；None表示不改写。
     返回: 公开ExportManifest含实际目录/清单/文件路径；内部file_consumer模式返回Path。
     异常: 格式/时间/原历史/I/O/预算/取消错；写出时间倒退或早于日期行；spec.split为True（逐帧导出不能分开写出）；
         没有文件名或文件名不合规则（ValueError，FRAME-CONVERT-01）；
@@ -413,6 +415,7 @@ def export_can_frames(records,spec,interval,destination,budget,*,source,device_l
         count=generated=limited=skipped=0
         max_float_error=0
         last=last_output=None
+        counters={}  # 校正计数器时这个文件的接续状态（CAN-TOOLS-03/C3）；不校正时不用。
         for raw in owner.reader:
             if check_cancel is not None:
                 check_cancel()
@@ -443,6 +446,12 @@ def export_can_frames(records,spec,interval,destination,budget,*,source,device_l
                 if record.frame.is_rx is None:
                     raise ValueError('Raw frame export needs the direction is_rx')
                 output_ns=clock.output(record)
+                if edits is not None and type(record.frame.channel) is int:
+                    # 按信号改写：在帧对象上换数据（通道从0起，改写的通道从1起），之后的写出照旧；
+                    # 打开校正时计数器按这个文件接续（逐帧导出一次只写一个文件，状态随这次调用）。
+                    changed=edits.apply_frame(record.frame,record.frame.channel+1,record.time_ns,output_ns,state=counters)
+                    if changed is not record.frame:
+                        record=replace(record,frame=changed)
                 # 写出文件的时间必须不减；逐文件偏移或日期不一致造成倒退时拒绝发布，不在写出时重排。
                 if last_output is not None and output_ns<last_output:
                     raise ValueError('Output time goes backwards: check the per-file offset, start or file dates. Export does not reorder the original records')

@@ -1,0 +1,59 @@
+{
+  "edits": [
+    {
+      "edit": 1,
+      "text": "edit 1: PackVoltage in BMS_Status (0x1E5) of vehicle.dbc on channel 1, set to 400 V = code 4000 (0x0FA0), bytes 0-1, little_endian, unsigned",
+      "frames": {
+        "hit": 5,
+        "changed": 5,
+        "unchanged": 0,
+        "other_branch": 0,
+        "not_only_if": 0,
+        "too_short": 0,
+        "overridden": 0,
+        "first_ns": 1783094346000000000,
+        "last_ns": 1783094349500000000
+      }
+    }
+  ],
+  "protection": [
+    {
+      "protection": 1,
+      "text": "protection 1: BMS_Status (0x1E5) on channel 1: counter BMS_Counter (byte 6 bits 0-3, 0 to 15), checksum BMS_Checksum (byte 7), sum_xor_ff over every byte except byte 7",
+      "frames": {
+        "frames": 5,
+        "renumbered": 0,
+        "recalculated": 4,
+        "short": 1,
+        "checked": 4,
+        "mismatched": 0,
+        "counted": 4,
+        "gaps": 0
+      },
+      "warning": null
+    },
+    {
+      "protection": 2,
+      "text": "protection 2: VCU1 (0x2AE) on channel 1: counter VCU_Counter (byte 6 bits 0-3, 0 to 15), checksum VCU_Checksum (byte 7), sum_xor_ff over every byte except byte 7",
+      "frames": {
+        "frames": 7,
+        "renumbered": 0,
+        "recalculated": 0,
+        "short": 0,
+        "checked": 7,
+        "mismatched": 0,
+        "counted": 7,
+        "gaps": 0
+      },
+      "warning": null
+    }
+  ],
+  "device_label": "school",
+  "files": [
+    {
+      "path": "vehicle_400V.asc",
+      "bytes": 1584,
+      "sha256": "29b7e593b93668cc9bef7b6cab00cc6ab45143c0639c75d059d3824f40701450"
+    }
+  ]
+}

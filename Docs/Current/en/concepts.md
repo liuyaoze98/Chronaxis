@@ -30,6 +30,13 @@ For `dtype: enum`, compare a declared label, for example `current > quantity(5, 
 
 The [expression guide](expressions.md) lists all supported operators and the functions available in each configuration version: unary signs, four arithmetic operations, six comparisons, `and/or/not`, chained comparisons, parentheses, constants, enums, and type/unit restrictions. This page explains how those values behave over time.
 
+<a id="time-cuts"></a>
+### When conditions are checked again
+
+A condition is checked again only at the moments of the execution time axis: real signal updates, expiry of validity periods, the rule's own deadlines (duration thresholds, waits, timeouts), window boundaries, and the end of sources and of the session. Between two moments the condition does not change.
+
+When a rule condition has time (see [Time in conditions](expressions.md#time-conditions)), each written moment is converted to the analysis time and added to this time axis as a **time cut**. At a time cut the condition is checked again even when there is no frame, so an activity starts or ends exactly at the written moment. For example, when a counter is at least 18 from 15:59:10 and frames come every 2 seconds, the activity of `counter >= 18 and time >= "2026-07-03 15:59:13"` starts at 15:59:13, not at the next frame at 15:59:14. A time comparison is always known; it is never UNKNOWN. For rules timed by a fixed interval or the DBC period, the check at a time cut adds no time; see [Time in rules](rules.md#rule-time-conditions).
+
 <a id="unknown不是false"></a>
 ## UNKNOWN is not False
 

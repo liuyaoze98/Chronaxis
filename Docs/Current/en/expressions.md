@@ -114,7 +114,7 @@ Derived signals have no independent `dtype` or `valid_for`: their types and vali
 
 In YAML, `condition: mode == "charge"` is a string containing an expression. The quotes around `charge` belong to that expression. YAML quoting the entire field is a separate layer.
 
-Analysis aliases start with an ASCII letter or underscore, followed by ASCII letters, digits, or underscores. Chinese characters, dots, and spaces are not allowed in these aliases. Python keywords and function names reserved by the selected configuration version cannot be aliases. All built-in function names listed below are reserved. Original CSV headers and DBC signal names can contain other characters: bind them to a legal analysis alias.
+Analysis aliases start with an ASCII letter or underscore, followed by ASCII letters, digits, or underscores. Chinese characters, dots, and spaces are not allowed in these aliases. Python keywords and function names reserved by the selected configuration version cannot be aliases. All built-in function names listed below are reserved, and so are `time`, `elapsed` and `time_of_day`, which stand for [time in conditions](#time-conditions). Original CSV headers and DBC signal names can contain other characters: bind them to a legal analysis alias.
 
 <a id="算术运算"></a>
 <a id="数值运算"></a>
@@ -165,6 +165,135 @@ Use `and`, `or`, and `not` on boolean conditions. Numeric values are not implici
 | Unknown | Unknown | Unknown | Unknown |
 
 `not Unknown` remains unknown. Quality and error information is still recorded: a decisive boolean result does not hide undefined names or turn an invalid numeric value into zero.
+
+<a id="time-conditions"></a>
+## Time in conditions
+
+A rule condition can combine signals with time, for example "the counter is at least 18 after 15:59:13", "15 seconds after the recording started" or "charging between 22:00 and 06:00 each day". Three names stand for time in a condition:
+
+| Name | What it is | Compared with | Example |
+|---|---|---|---|
+| `time` | The date and time recorded in the file | A date and time in quotes, or `"FILE@SECONDS"` | `time >= "2026-07-03 15:59:13"`, `time < "vol3.asc@4"` |
+| `elapsed` | Seconds since the recording started | A number without quotes, in seconds; use `quantity` for other units | `elapsed >= 15`, `elapsed < quantity(10, "min")` |
+| `time_of_day` | The time of day recorded in the file, repeating every day | `"HH:MM"` or `"HH:MM:SS"` in quotes; seconds may have decimals | `"08:00" <= time_of_day < "09:30"` |
+
+A complete example (three volumes, the configuration, the run command, the actual results and how to read them) is in [Time in rules](rules.md#rule-time-conditions).
+
+### How to write them
+
+- **Compare with a constant only.** The operators are `<`, `<=`, `>` and `>=`; the constant may be on either side. Comparisons can be chained: `"2026-07-03 15:59:13" <= time < "2026-07-03 15:59:21"` is the same as `time >= "2026-07-03 15:59:13" and time < "2026-07-03 15:59:21"`.
+- **Combine with signal conditions by `and`, `or` and `not`**, for example `counter >= 18 and time >= "2026-07-03 15:59:13"`.
+- **Write the constant itself.** `elapsed >= 600` works, `elapsed >= 10*60` does not; for minutes write `elapsed >= quantity(10, "min")`. The unit of `quantity` must be a time unit (`s`, `ms`, `min`, `h` and so on).
+- **A period across midnight is two parts joined by "or".** From 22:00 to 06:00 the next day is `time_of_day >= "22:00" or time_of_day < "06:00"`; `"22:00" <= time_of_day < "06:00"` means "not before 22:00 and before 06:00", which is never true.
+- **Time is never unknown.** A time comparison is only true or false. So `counter >= 18 and time >= "2026-07-03 15:59:13"` is a known false before 15:59:13, even if the counter has expired then; after 15:59:13 it is the same as `counter >= 18` alone.
+- **The written moment is where the activity starts or ends.** Each written moment is converted to the analysis time, and the condition is checked again at that moment even when no frame is there, so an activity starts and ends exactly at the written time, not at the next frame. An activity that ends because a time comparison turns false has the status `ended` (a known end), as when a signal condition turns false.
+- The time axis counts whole nanoseconds: `time > T` becomes true 1 ns after T and `time <= T` becomes false 1 ns after T; `>=` and `<` change at T itself.
+
+### How a written time is matched to the data
+
+- **`time`** compares the date and time recorded in the file, written as for the [`--range`](frame-convert.md#convert-range) of file conversion. When an ASC date line or a BLF file header records the date, write a date and time such as `"2026-07-03 15:59:13"`, or `"2026-07-03 3:59:13 pm"`; without am/pm it is read as 24-hour time. With several files, a date and time is converted with the last file whose recording started at or before it. `"FILE@SECONDS"` uses the seconds stored in that file's frames (the seconds at the start of an ASC line, or the seconds from the start of that BLF file); each volume counts from 0. With a single input file the seconds alone are enough, for example `"3"`. The comparison uses the local date and time written in the file and does not convert by the computer's time zone, so no time zone is written for ASC and BLF. Signal tables and memory sources with absolute times take a date and time that may carry a time zone; see the table below.
+- **`elapsed`** counts from the start of the recording. Its zero is the start time recorded by the first file, that is the ASC date line or the BLF file header: second 0 at the start of the lines of a converted ASC, and second 0 of the relative time in CANoe. An ASC without a date line uses second 0 inside the file; with several files the earliest start is used; raw frame CSV, signal tables and memory sources use the first record. `dataset.domain` does not move this zero.
+- **`time_of_day`** compares the recorded time of day, which repeats every day. It is converted day by day with the conversion of `time`, only for the days the data cover. For signal tables and memory sources with absolute times, the local time of day follows the source's `time.timezone`.
+
+### What each source supports
+
+| Source | `time` | `elapsed` | `time_of_day` |
+|---|---|---|---|
+| ASC or BLF with a recorded date | A date and time; `"FILE@SECONDS"` | Yes | Yes |
+| ASC without a date line | `"FILE@SECONDS"` only | Yes | No |
+| Raw frame CSV | As the time column is written: a date and time with a time zone after the time (not needed when the source sets `time.timezone`); a time of day when the column holds only times of day; a numeric timestamp in quotes, such as `"1783065558.5"` | Yes | Yes when the column holds only times of day, or dates and times with `time.timezone` set on the source; not with numeric timestamps |
+| Signal table, memory source, absolute times (`time.time_type: absolute`) | A date and time. A time zone in the constant (such as `"2026-07-03 15:59:13+08:00"`) is used; without one the source's `time.timezone` is used; with neither it is an error | Yes | Yes when the source sets a fixed time zone (`UTC` or `±HH:MM`) |
+| Signal table, memory source, relative times | No | Yes | No |
+
+For signal tables and memory sources with absolute times, the analysis time is the recorded UTC time (plus `time.offset`), so dates and times can be converted: the converted moment is the UTC time of the constant plus `time.offset`, and the seconds in the result tables and the run summary are UTC seconds. A source with relative times counts from its own start and has no date, so only `elapsed` can be used with it. `time_of_day` needs a fixed time zone because the offset of a region name (such as `Asia/Shanghai`) can change during the year.
+
+#### Example: a signal table with time zones
+
+A decoded signal table whose time column holds dates and times with a time zone (the first three lines below; 15 rows in all, one every 2 seconds, `x` is 16, 17, 18, 19, 20, 32 … 52):
+
+```text
+time,x
+2026-07-03T15:59:06+08:00,16
+2026-07-03T15:59:08+08:00,17
+```
+
+The source sets `time_type: absolute` and also `timezone: '+08:00'`, so dates and times without a time zone in conditions, and `time_of_day`, are read as +08:00:
+
+```yaml
+sources:                                                    # Input sources
+  - name: tab                                               # Source name
+    source_type: signal_csv                                 # A decoded signal table
+    path: sig_iso.csv                                       # The table; its time column looks like 2026-07-03T15:59:06+08:00
+    time_column: time                                       # Header of the time column
+    time:                                                   # How the time column is read
+      time_type: absolute                                   # Absolute times: the analysis time is the recorded UTC time
+      unit: ISO8601                                         # The time column holds ISO dates and times
+      timezone: '+08:00'                                    # Constants without a time zone, and time_of_day, use this zone
+signals:                                                    # Analysis signals
+  - name: x                                                 # Name used in expressions
+    source: tab                                             # Source of the signal
+    field: x                                                # Column name in the table
+    unit: '1'                                               # No unit
+    valid_for: 3s                                           # A row's value is used for at most 3 s
+rules:                                                      # Rules
+  - name: from_13                                           # From 15:59:13 on
+    rule_type: condition_duration                           # One activity while the condition holds
+    condition: x >= 18 and time >= "2026-07-03 15:59:13"    # No time zone in the constant, so the source's +08:00 is used
+  - name: before_21_each_day                                # Each day before 15:59:21
+    rule_type: condition_duration                           # One activity while the condition holds
+    condition: x >= 18 and time_of_day < "15:59:21"         # Local time of day in the source's +08:00
+```
+
+The event table of an actual run:
+
+```text
+Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note
+1,before_21_each_day,1783065550,1783065550,1783065561,ended,
+2,from_13,1783065553,1783065553,1783065574,still active when the data ended,missing
+```
+
+The analysis time of an absolute source is UTC seconds: 1783065546 is 2026-07-03 15:59:06 (+08:00), so 1783065553 is 15:59:13 and 1783065561 is 15:59:21. `x` is at least 18 from the row at 15:59:10; `from_13` starts at the written 15:59:13 and is still active at the last row; `before_21_each_day` ends at 15:59:21 when its time comparison turns false, `ended`. The `note` of the run summary says `from_13: time >= 2026-07-03 15:59:13 -> 1783065553 s on the analysis time axis`. A constant may carry its own time zone, such as `"2026-07-03 15:59:13+08:00"` or `"2026-07-03 07:59:13+00:00"`; then the constant's zone is used. When the source sets `time.offset`, the converted moment is shifted by that offset as well.
+
+
+### Several sources
+
+The time of a rule is converted with the recorded times of the source of the signals in its conditions. When those signals come from several sources, or a condition has only time while the configuration has several sources, write `time_source: SOURCE` on the rule (see [`time_source`](rules.md#rule-time-source)). With one source it is not needed. When `time_source` is a signal table or a memory source and the rule compares `elapsed`, at least one of its signals must be used by a result; otherwise the source is not read, its first record is unknown, and the configuration check reports an error. A rule that compares only `time` and `time_of_day` does not need that source to be read.
+
+### Writings that are rejected
+
+| Writing | Error (excerpt) | Write instead |
+|---|---|---|
+| `time == "2026-07-03 15:59:13"` | `time cannot be compared with == or !=: time runs continuously, so it equals one moment only at a single point; write a range instead, for example "2026-07-03 15:59:13" <= time < "2026-07-03 15:59:14"` | A range |
+| `elapsed * 2 > 10` | `elapsed can only be compared with a constant using <, <=, > or >=, for example elapsed >= 600; it cannot be calculated with, compared with a signal or passed to a function` | `elapsed > 5` |
+| `time_of_day > counter` | `time_of_day can only be compared with a constant, not with the signal counter` | Compare with a constant |
+| `time < elapsed` | `time and elapsed cannot be compared with each other; compare each with a constant` | Compare each with a constant |
+| `elapsed >= 10*60` | `elapsed can only be compared with a constant, not with a calculation` | `elapsed >= 600` or `elapsed >= quantity(10, "min")` |
+| `elapsed >= "15"` | `elapsed is compared with a number of seconds without quotes` | Drop the quotes |
+| `time >= 15` | `time is compared with text in quotes` | Add quotes; to count seconds use `elapsed` |
+| `where(elapsed >= 5, counter, 0) > 1`, `(elapsed >= 5) == True` | `a time comparison can only be combined with signal conditions by and, or and not` | Combine with `and`, `or`, `not` |
+| Time in the `expr` or `condition` of a derived item or calculation | `elapsed can only be used in rule conditions (condition, enter_condition, exit_condition, start_condition, end_condition, from_condition, to_condition); derived items, calculations and per-message formulas cannot use it` | Put it in the rule condition; a calculation takes that rule's activities with `scope: {rule: RULE}` |
+| A signal or derived item named `time` | `time is reserved for time conditions in rules (time, elapsed and time_of_day), so a signal cannot be named time` | Rename it, for example to `time_value` |
+| `time_of_day >= "2026-07-03 15:59:13"` | `time_of_day is a time of day without a date; write "15:59:13"` | Only the time of day; to compare a date and time use `time` |
+| `time >= "15:59:13"` on ASC or BLF | `"15:59:13" has only a time of day; ASC and BLF files record dates and times, so write the date too` | Add the date, or use `time_of_day` |
+| `time >= "vol9.asc@3"` | `"vol9.asc" is not one of the input files; the input files are: vol1.asc, vol2.asc, vol3.asc` | A file of this source |
+| `time >= "3"` with several input files | `"3" is seconds stored in the frames; with several input files write "FILE@SECONDS"` | `"vol1.asc@3"` |
+| `time` or `time_of_day` on a signal table or memory source with relative times | `time needs dates and times, but source tab is a signal table with relative times: they count from the source's own start and have no date` | Use `elapsed` |
+| A date and time without a time zone on an absolute signal table that sets no time zone | `"2026-07-03 15:59:13" has no time zone, and source tab sets none, so the moment it means is not known` | Add a time zone after the time, or set `time.timezone` on the source |
+| `time_of_day` on an absolute signal table that sets no time zone | `time_of_day needs the local time of day, but source tab sets no time zone, so only the UTC time of its records is known` | Set `time.timezone` on the source |
+| `time_of_day` when the source's `time.timezone` is a region name | `time_of_day needs a fixed time zone (UTC or ±HH:MM), but source tab sets Asia/Shanghai, whose offset can change during the year` | Use a fixed offset such as `+08:00` |
+| `time` with only a time of day on a signal table | `"15:59:13" has only a time of day; source tab records dates and times, so write the date too` | Add the date; to compare only the time of day each day use `time_of_day` |
+| `"FILE@SECONDS"` or only seconds on a signal table | `"3" counts seconds within an ASC or BLF file, but source tab is a signal table whose times are dates and times` | Write a date and time, or use `elapsed` |
+| A dated `time` on an ASC without a date line | At run time: `… has no date (no ASC date line), so time cannot use a date and time; write "FILE@SECONDS" with time, or compare elapsed` | `"FILE@SECONDS"` or `elapsed` |
+
+Each error also gives the position (line and column) and the condition as written. Common cases and fixes are also listed in [Troubleshooting](troubleshooting.md#time-condition-errors).
+
+### Limits
+
+- Only in rule condition fields (`condition`, `enter_condition` and `exit_condition`, `start_condition` and `end_condition`, `from_condition` and `to_condition`); `window_delta` has no condition field. Not in derived items, calculations or per-message formulas.
+- This version has no calendar conditions such as the day of the week or a date of the month; time cannot be calculated with or compared with signals. Questions such as "more than one hour after the last charge ended" need [windows](windows.md) or [pairs](sequences.md).
+- `time` and `time_of_day` compare the times recorded in the file. When the logger clock is wrong or a date line is wrong (for example an afternoon written as am), the converted moments are wrong too, as with `--range`; `chronaxis inspect` shows the recorded start and end of each file.
+- `time_of_day` with a region time zone (whose offset changes during the year) is not supported in this version; on a computer without a time zone database, a region name is already rejected when the configuration is read.
+- The fast integrator (`chronaxis fast`) takes no rules, so time conditions do not apply there.
 
 <a id="支持的函数"></a>
 <a id="内置函数"></a>
@@ -344,5 +473,6 @@ Undefined names, incompatible units, and unsupported functions are configuration
 | Containers, comprehensions, `x if flag else y` | Use `where(flag,x,y)` in version 4 for conditional selection. |
 | Assignment, `lambda`, `import` | Expressions are not executable Python programs. |
 | `None`, complex numbers, bytes, string operations | Use strings for enum labels or literal arguments such as table names and units. |
+| Calculations with time, time compared with signals, such as `time + 5`, `elapsed > counter` or `elapsed * 2 > 10` | `time`, `elapsed` and `time_of_day` are compared with constants in rule conditions only; see [Time in conditions](#time-conditions). |
 
 The runnable [expression checks](../examples/readability_examples.py) verify actual results on both calculation backends. They demonstrate the supported expression language, not general Python execution.

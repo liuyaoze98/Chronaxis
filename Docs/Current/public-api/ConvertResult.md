@@ -30,6 +30,6 @@ ConvertResult(files: tuple[pathlib.Path, ...], record: pathlib.Path, file_merge:
 |`record`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|转换记录“conversion_record_<时间后缀>.txt”（给人看的文本）的绝对路径。|
 |`file_merge`|str|是|无|文件在时间上的接法：strict_validation、merge_by_time或move_to_follow（没写时为merge_by_time）。|
 |`notes`|tuple[str, ...]|是|无|说明与警告：ASC分卷对齐、没写file_merge时按先后读的原因、move_to_follow每个文件挪了多少、交叠文件按通道的说明、没用上的通道改号；没有可说明的事项时为空元组。|
-|`details`|dict|是|无|转换记录的内容（字典）：kind、created、device_label、inputs、files（源文件）、output、format、split、file_merge、file_merge_notes、ranges、可选filter、可选channel_map（每项file与map）与time_shift（每项file与shift_ns），以及outputs（每个输出文件的file、range、sources、frames、first_ns、last_ns、date_line_ns、time_basis）；时间为纳秒整数，与文本记录里的日期时间是同一时刻。|
+|`details`|dict|是|无|转换记录的内容（字典）：kind、created、device_label、inputs、files（源文件）、output、format、split、file_merge、file_merge_notes、ranges、可选filter、可选pieces（切法：duration_ns与duration，或frames）、可选channel_map（每项file与map）与time_shift（每项file与shift_ns），以及outputs（每个输出文件的file、range、sources、frames、first_ns、last_ns、date_line_ns、time_basis）；时间为纳秒整数，与文本记录里的日期时间是同一时刻。|
 
-源码：[`src/chronaxis/can_convert.py:55`](../../../src/chronaxis/can_convert.py#L55)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert.py:66`](../../../src/chronaxis/can_convert.py#L66)（行号对应 Chronaxis 0.6.0 源码）。

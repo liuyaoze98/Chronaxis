@@ -11,17 +11,17 @@
 <a id="api-convert_can_files"></a>
 ## `convert_can_files`
 
-把报文文件转换成ASC、BLF或报文CSV，可截取时间段、按报文ID或通道只写出一部分；不分析、不需要DBC。
+把报文文件转换成ASC、BLF或报文CSV，可截取时间段、按报文ID或通道只写出一部分、按信号改写报文；不分析，只有改写时才要DBC。
 
 ```python
-convert_can_files(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, name: 'str | None'=None, format: 'str | None'=None, merge: bool=False, file_merge: 'str | None'=None, ranges: 'list[str | dict] | None'=None, ids: 'list[str | int] | None'=None, exclude_ids: 'list[str | int] | None'=None, channels: 'list[int | str] | None'=None, channel_map: 'dict | list[str] | None'=None, time_shift: 'dict | list[str] | None'=None, process_count: 'int | None'=None, check_cancel: 'Callable[[], None] | None'=None) -> ConvertResult
+convert_can_files(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, name: 'str | None'=None, format: 'str | None'=None, merge: bool=False, file_merge: 'str | None'=None, ranges: 'list[str | dict] | None'=None, ids: 'list[str | int] | None'=None, exclude_ids: 'list[str | int] | None'=None, channels: 'list[int | str] | None'=None, channel_map: 'dict | list[str] | None'=None, time_shift: 'dict | list[str] | None'=None, piece_duration: 'str | None'=None, piece_frames: 'int | str | None'=None, dbc_by_channel: 'dict | None'=None, edits: 'list[dict] | None'=None, fix_counter_checksum: 'bool | None'=None, protection: 'list[dict] | None'=None, process_count: 'int | None'=None, check_cancel: 'Callable[[], None] | None'=None) -> ConvertResult
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`inputs`|str &#124; [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; list[str &#124; [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)]|是|无|位置或关键字。输入文件、目录或通配符（可混写ASC与BLF，只给一个文件也可以）； 或一个转换配置文件路径（.yaml/.yml/.json），用配置文件时name、format、merge、file_merge、ranges、ids、exclude_ids、channels、 channel_map、time_shift都写在配置里，这里不能再给。|
+|`inputs`|str &#124; [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; list[str &#124; [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)]|是|无|位置或关键字。输入文件、目录或通配符（可混写ASC与BLF，只给一个文件也可以）； 或一个转换配置文件路径（.yaml/.yml/.json），用配置文件时name、format、merge、file_merge、ranges、ids、exclude_ids、channels、 channel_map、time_shift、dbc_by_channel、edits、fix_counter_checksum、protection都写在配置里，这里不能再给。|
 |`output`|str &#124; [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。结果目录，不存在时新建；报文文件直接写在里面，不覆盖已有文件。|
 |`name`|str &#124; None|否|None|仅关键字。输出文件名（必填，不含扩展名，程序按格式加上）。多个源文件分开写出时必须含{source}（换成各源文件名）， 截多段时必须含{range}（换成段名）。|
 |`format`|str &#124; None|否|None|仅关键字。'asc'、'blf'或'csv'；省略时输入全是ASC就写ASC、全是BLF就写BLF，混合时必须给。|
@@ -33,12 +33,18 @@ convert_can_files(inputs: 'str | Path | list[str | Path]', output: 'str | Path',
 |`channels`|list[int &#124; str] &#124; None|否|None|仅关键字。只写出这些通道（从1起，按改号以后的通道）；省略表示不按通道选。|
 |`channel_map`|dict &#124; list[str] &#124; None|否|None|仅关键字。给某个文件的报文改通道号（CHANNEL-MERGE-01）：{'B.blf': 2}把B.blf的报文全部改记为通道2 （文件里只能有一个通道）；{'B.blf': {1: 3, 2: 4}}逐个通道改，没写的通道不变。新通道号为1至255。文件写文件名， 同名时写路径，可带*、?通配符。也接受命令行写法的文字列表['B.blf=2', 'B.blf:1=3']。省略表示不改号。|
 |`time_shift`|dict &#124; list[str] &#124; None|否|None|仅关键字。把某个文件的报文时间整体挪动（CHANNEL-MERGE-01）：{'B.blf': '-0.35s'}，单位s、ms、us或ns； 分析时间与写出时间一起挪，做法与move_to_follow的平移相同。也接受['B.blf=-0.35s']。省略表示不挪动。|
+|`piece_duration`|str &#124; None|否|None|仅关键字。按时长切成几份（CAN-TOOLS-02）：每份最多这么长时间，写法如'600s'（单位s、ms、us或ns）。 第一份从截取段的起点开始（没截取或起点不限时从这一路的第一帧开始），每份含起点、不含终点； 某个时长里一帧都没有时不写空文件，序号不跳号。与piece_frames二选一；文件名必须含{piece}。省略表示不切。|
+|`piece_frames`|int &#124; str &#124; None|否|None|仅关键字。按帧数切成几份：每份最多这么多帧（正整数），最后一份可以不满。与piece_duration二选一。 merge为False（每个源文件一份）时每个源文件的输出各自切，截多段时每段各自切。省略表示不切。|
+|`dbc_by_channel`|dict &#124; None|否|None|仅关键字。各通道的DBC，例如{'1': 'car.dbc'}，只用于按信号改写（edits）；通道是改号以后的通道。省略表示没有DBC。|
+|`edits`|list[dict] &#124; None|否|None|仅关键字。按信号改写报文（CAN-TOOLS-03），写法与转换配置的outputs.can_frames.edits相同：每项写field （{'frame_id': ..., 'signal': ...}或{'channel': ..., 'frame_id': ..., 'bits': {...}}）与value或raw之一，可写ranges只改这些时间段。 按列出的先后应用；不打开fix_counter_checksum时计数器与校验码保持原值。省略表示不改写。|
+|`fix_counter_checksum`|bool &#124; None|否|None|仅关键字。改写后是否校正计数器与校验码（CAN-TOOLS-03/C3），与转换配置的outputs.can_frames.fix_counter_checksum 相同：True时按protection校正，必须同时给edits与protection；False或省略时保持原值。只给它而没给edits时报错。|
+|`protection`|list[dict] &#124; None|否|None|仅关键字。带计数器、校验码的报文及算法，写法与转换配置的outputs.can_frames.protection相同：每项写frame_id、 counter、checksum（DBC里的信号名）与algorithm（'sum_xor_ff'、'sum'、'xor'或'crc8'；crc8另写polynomial、init、xor_out，可写reflect）， 可写channel与bytes（[起, 止]，两端都含）。只在fix_counter_checksum为True时给；省略表示不校正。|
 |`process_count`|int &#124; None|否|None|仅关键字。读ASC时最多用几个进程；省略沿用配置（没有配置时为1）。|
 |`check_cancel`|Callable[[], None] &#124; None|否|None|仅关键字。可选的无参取消回调，读写中途调用，抛出异常即中止（已写的暂存全部删除）。|
 
 ### 返回说明
 
-ConvertResult（写出的文件、转换记录路径、实际文件衔接方式与说明）。
+ConvertResult（写出的文件、转换记录路径、实际文件衔接方式与说明；改写时details里有各条改写的计数，校正时另有各报文的校正计数）。
 
 ### 异常说明
 
@@ -46,4 +52,4 @@ PlanValidationError为参数或配置不对（名字、时间写法、范围、�
 
 返回类型：[ConvertResult](ConvertResult.md#api-ConvertResult)。
 
-源码：[`src/chronaxis/can_convert.py:102`](../../../src/chronaxis/can_convert.py#L102)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/can_convert.py:115`](../../../src/chronaxis/can_convert.py#L115)（行号对应 Chronaxis 0.6.0 源码）。

@@ -28,6 +28,32 @@ def require_message_keys(keys, *, channel=None):
     return keys
 
 
+class _LayoutFrame:
+    """只带帧身份六项的替身帧：供layout_signals按与原帧相同的规则匹配，不含载荷与时间。
+
+    字段依次为通道、报文ID、是否扩展帧、是否FD、是否远程帧、是否错误帧，属性名与读取器交付的原帧相同。
+    """
+
+    __slots__ = ('channel', 'arbitration_id', 'is_extended_id', 'is_fd', 'is_remote_frame', 'is_error_frame')
+
+    def __init__(self, channel: int, arbitration_id: int, is_extended_id: bool, is_fd: bool, is_remote_frame: bool,
+                 is_error_frame: bool):
+        """记下帧身份。
+
+        参数:
+            channel: 通道编号。
+            arbitration_id: 报文ID。
+            is_extended_id: 是否扩展帧。
+            is_fd: 是否CAN FD帧。
+            is_remote_frame: 是否远程帧。
+            is_error_frame: 是否错误帧。
+        返回: None。
+        异常: 无。
+        """
+        self.channel, self.arbitration_id, self.is_extended_id = channel, arbitration_id, is_extended_id
+        self.is_fd, self.is_remote_frame, self.is_error_frame = is_fd, is_remote_frame, is_error_frame
+
+
 class CANUpdateProjection:
     """按完整报文身份索引所需字段；同一帧的多个别名只传一次物理值。"""
 
@@ -48,6 +74,9 @@ class CANUpdateProjection:
         for key in require_message_keys(message_keys):
             groups.setdefault(key, {})
         self._value_fields = frozenset(fields)
+        # 位段字段（BIT-SIGNAL-01）：解码结果里没有它表示这一帧不带这个信号，build时不交付（见build）。
+        from .bit_fields import is_bit_field
+        self._bit_fields = frozenset(field for field in fields if is_bit_field(field.signal))
         all_fields = tuple(dict.fromkeys((*fields, *clock_fields)))
         # 声明固定后规范键不再变化；在既有字段空间内共享，避免逐报文重新编码JSON。
         self._canonical_keys = MappingProxyType({field: field.key for field in all_fields})
@@ -141,6 +170,32 @@ class CANUpdateProjection:
         item = self._matching(frame)
         return () if item is None else item[0]
 
+    def layout_signals(self, identity: tuple, keys: tuple):
+        """列块里一种布局对应的更新内容：与build对同样的帧逐条建更新时选出的信号相同（PERF-ROUND3-01）。
+
+        参数:
+            identity: 帧身份(通道, 报文ID, 是否扩展帧, 是否FD, 是否远程帧, 是否错误帧)。
+            keys: 这种布局带的规范字段键元组，顺序与列块里各值列相同。
+        返回: None表示不是目标帧（与build返回None、accepts_frame为假的情形相同）；
+            否则(来源引用, {信号名: 值列下标或None})。下标为None表示这个信号属于本帧但没有值（解码失败）；
+            位段字段在这一帧不带值时不出现在映射里，与build不把它放进更新相同。
+        异常: ValueError为一个报文绑定匹配到几种帧型（与逐条处理相同）。
+        """
+        item = self._matching(_LayoutFrame(*identity))
+        if item is None:
+            return None
+        fields, reference = item
+        positions = {key: index for index, key in enumerate(keys)}
+        selected = {}
+        for field in fields:
+            if field not in self._value_fields:
+                continue
+            key = self._canonical_keys[field]
+            if key not in positions and field in self._bit_fields:
+                continue
+            selected[field.signal] = positions.get(key)
+        return reference, selected
+
     def _canonical_key(self, field):
         """借用当前投影已编码的字段键，不按原帧增加缓存。
 
@@ -164,8 +219,16 @@ class CANUpdateProjection:
         if item is None:
             return None
         fields, reference = item
-        selected = {field.signal: values.get(self._canonical_keys[field] if canonical_keys else field.signal)
-                    for field in fields if field in self._value_fields}
+        selected = {}
+        for field in fields:
+            if field not in self._value_fields:
+                continue
+            key = self._canonical_keys[field] if canonical_keys else field.signal
+            # DBC字段：属于本帧而没有值，保留None（解码失败，按一次无效更新处理）。
+            # 位段字段：没有值是only_if不符或帧太短，这一帧不带这个信号，不放进更新，前值不受影响。
+            if key not in values and field in self._bit_fields:
+                continue
+            selected[field.signal] = values.get(key)
         update_type = LegacyUntimedUpdate if time_ns is None else LegacyDecodedUpdate
         return update_type(time_ns, self.source, frame.channel, frame.arbitration_id,
                     frame.is_extended_id, frame.is_fd, frame.is_remote_frame,

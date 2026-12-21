@@ -11,6 +11,8 @@ compile_expression接收真实SignalBindings、关联实际解码证据的Decode
 MessageDeclarations，只产生不可执行的StaticExpression。
 两者均检查完整派生声明与循环依赖；数字常量按运算上下文检查单位和定宽。
 整数比较的常量边界保留精确Python整数，不因超过定宽范围而先舍入为浮点数。
+规则条件（入口参数time_conditions=True）里，time、elapsed、time_of_day可以与常量比较，编成time_compare节点
+（TIME-COND-01，见time_conditions模块）；其他表达式和派生表达式里写这三个名字一律报错。
 
 标量与数组解释器共享已检查的树，数值计算各自独立。本模块只依赖标准库
 及核心声明模型；编译状态每次新建，不修改输入，也没有跨计划的执行缓存。
@@ -44,6 +46,8 @@ from .types import SignalDType
 from .unit_registry import resolve_unit
 # 文本与标识符保留安全名称和大小写。
 from .validation import require_identifier, require_text
+# 规则条件里的时间比较（TIME-COND-01）：三个时间名与常量比较，编成time_compare节点。
+from .time_conditions import MISPLACED_MESSAGE, TIME_NAMES, compile_time_compare, is_time_name, misplaced_time_comparison, misuse_message
 
 # 运算符映射固定，禁止幂/取模/位运算等未支持语法。
 BINOPS = MappingProxyType({ast.Add: 'add', ast.Sub: 'sub', ast.Mult: 'mul', ast.Div: 'div'})
@@ -220,6 +224,8 @@ class _SyntaxCompiler:
         self.nodes = {}
         # 栈只用于完整依赖环诊断。
         self.visiting = []
+        # 是否在编译规则条件：只有这时time、elapsed、time_of_day可与常量比较（TIME-COND-01）；由编译入口设置，派生表达式里临时关闭。
+        self.time_conditions = False
 
     def _error(self, node, message):
         """给出语法位置、拒绝原因与可用别名。
@@ -285,6 +291,10 @@ class _SyntaxCompiler:
         返回: 已绑定name节点或已编译派生树。
         异常: ValueError为未知别名/环/派生表达式错误。
         """
+        # 时间名只能作为比较的一侧，由比较节点单独编译；走到这里说明写在了运算、函数参数等位置，
+        # 或不在规则条件里（TIME-COND-01）。同名信号已被保留名检查拒绝，这里不会遮住真实信号。
+        if node.id in TIME_NAMES and node.id not in self.signals and node.id not in self.derived and node.id not in self.parameters:
+            self._error(node, misuse_message(node.id, self.time_conditions))
         # 普通分析只按当前显式别名查找，不读取semantic属性。
         if node.id in self.signals:
             # 原始定义含dtype/unit及固定enum域。
@@ -314,8 +324,12 @@ class _SyntaxCompiler:
         self.visiting.append(node.id)
         # 派生表达式和明确单位必须真正接线。
         definition = self.derived[node.id]
-        # 根单位校验由parse统一实施。
-        result, _ = self.parse(definition.expr, definition.unit)
+        # 根单位校验由parse统一实施。派生表达式里不能写时间（TIME-COND-01），即使正在编译的规则条件可以写。
+        allowed, self.time_conditions = self.time_conditions, False
+        try:
+            result, _ = self.parse(definition.expr, definition.unit)
+        finally:
+            self.time_conditions = allowed
         # 成功后移除递归栈当前节点。
         self.visiting.pop()
         # 本次节点缓存仅存静态树，无信号值。
@@ -570,6 +584,9 @@ class _SyntaxCompiler:
             if any(type(operator) not in CMP for operator in node.ops):
                 # 不能让Python对象身份或容器访问进入DSL。
                 self._error(node, 'unsupported comparison')
+            # 规则条件里有时间名的比较单独编译成time_compare节点（TIME-COND-01）；不在规则条件里时照常编译，由_name报错。
+            if self.time_conditions and any(is_time_name(item) for item in (node.left, *node.comparators)):
+                return compile_time_compare(self, node)
             # 中间操作数静态树只编译一次，不执行求值副作用。
             operands = tuple(self.visit(item) for item in (node.left, *node.comparators))
             # 单个比较的类型/单位都先校验。
@@ -649,7 +666,7 @@ class _SyntaxCompiler:
         self._error(node, f'syntax not allowed: {type(node).__name__}')
 
 
-def compile_expression(text: str, bindings: SignalBindings | DecodedBindings | MessageBindings, *, derived: tuple[DerivedDefinition, ...] = (), unit: str | None = None, config_version: int | None = None, extensions=None) -> CompiledExpression:
+def compile_expression(text: str, bindings: SignalBindings | DecodedBindings | MessageBindings, *, derived: tuple[DerivedDefinition, ...] = (), unit: str | None = None, config_version: int | None = None, extensions=None, time_conditions: bool = False) -> CompiledExpression:
     """检查表达式及全部派生声明，关联当前真实输入绑定。
 
     参数:
@@ -657,6 +674,8 @@ def compile_expression(text: str, bindings: SignalBindings | DecodedBindings | M
         derived: 完整且不可变的DerivedDefinition元组，需与已登记名称一致。
         unit: 可选结果单位；兼容登记单位同时转换数值。config_version省略时继承绑定。
         extensions: 可选的宿主ExtensionRegistry，省略时使用绑定已经关联的注册。
+        time_conditions (bool): 仅关键字，默认False；True表示这是规则条件，time、elapsed、time_of_day可与常量比较
+            （TIME-COND-01），派生表达式里仍不能写。
     返回:
         CompiledExpression，保存表达式树、实际依赖别名和完整绑定身份。
     异常:
@@ -676,8 +695,8 @@ def compile_expression(text: str, bindings: SignalBindings | DecodedBindings | M
     for definition in derived:
         # Name只作为内部解析入口，位置未提供时错误默认行1列1。
         compiler._name(ast.Name(id=definition.name, ctx=ast.Load()))
-    # 根和声明单位完成所有静态语义检查。
-    root, normalized = compiler.parse(text, unit)
+    # 根和声明单位完成所有静态语义检查；时间比较只对根表达式开放。
+    root, normalized = _parse_root(compiler, text, unit, time_conditions)
     # 多源只有当前根实际共同依赖才需要同步依据。
     bindings.require_synchronized(root.aliases)
     # 身份包含来源、显式转换、值有效期、质量政策、全部派生定义和编译版本。
@@ -686,13 +705,15 @@ def compile_expression(text: str, bindings: SignalBindings | DecodedBindings | M
     return CompiledExpression(text, bindings, root, root.aliases, normalized, identity)
 
 
-def validate_expression(text: str, bindings: DeclarationBindings | MessageDeclarations, *, derived: tuple[DerivedDefinition, ...] = (), unit: str | None = None, config_version: int | None = None, extensions=None) -> StaticExpression:
+def validate_expression(text: str, bindings: DeclarationBindings | MessageDeclarations, *, derived: tuple[DerivedDefinition, ...] = (), unit: str | None = None, config_version: int | None = None, extensions=None, time_conditions: bool = False) -> StaticExpression:
     """只根据来源声明检查表达式，不读取真实输入。
 
     参数:
         text: 非空表达式文本；bindings为DeclarationBindings或MessageDeclarations。
         derived: 完整DerivedDefinition元组；unit为可选显式结果单位。
         config_version: 省略时继承绑定；extensions为可选宿主注册，不运行回调。
+        time_conditions (bool): 仅关键字，默认False；True表示这是规则条件，time、elapsed、time_of_day可与常量比较
+            （TIME-COND-01），派生表达式里仍不能写。
     返回:
         StaticExpression，说明名称、语法、类型、单位和同步声明已检查。
         该类型不能交给数值解释器执行，也不证明实际字段或数据内容已核实。
@@ -711,14 +732,35 @@ def validate_expression(text: str, bindings: DeclarationBindings | MessageDeclar
     for definition in derived:
         # 只用受限内部Name入口，无动态属性访问。
         compiler._name(ast.Name(id=definition.name, ctx=ast.Load()))
-    # 根解析保留错误行列与可用别名。
-    root, normalized = compiler.parse(text, unit)
+    # 根解析保留错误行列与可用别名；时间比较只对根表达式开放。
+    root, normalized = _parse_root(compiler, text, unit, time_conditions)
     # 声明联合依赖必须已有明确同步条件。
     bindings.require_synchronized(root.aliases)
     # 独立版本前缀确保不能与真实可执行身份混用。
     identity = expression_identity(bindings, root, normalized, derived, static=True, extensions=extensions)
     # 返回类型与CompiledExpression分开，解释器结构门槛仍然有效。
     return StaticExpression(text, bindings, root, root.aliases, normalized, identity)
+
+
+def _parse_root(compiler: '_SyntaxCompiler', text: str, unit: 'str | None', time_conditions: bool) -> tuple:
+    """解析根表达式；规则条件里另核时间比较只与and、or、not组合（TIME-COND-01）。
+
+    参数: compiler (_SyntaxCompiler): 已检查完派生声明的编译器；text (str): 根表达式文本；
+        unit (str | None): 可选结果单位；time_conditions (bool): 是否允许时间比较（只有规则条件为True）。
+    返回: (根节点, 规范AST文字)，与compiler.parse相同。
+    异常: TypeError为time_conditions不是bool；ValueError为语法、名称、类型、单位错误，或时间比较位置不对。
+    """
+    if type(time_conditions) is not bool:
+        raise TypeError('time_conditions must be True or False')
+    compiler.time_conditions = time_conditions
+    try:
+        root, normalized = compiler.parse(text, unit)
+    finally:
+        compiler.time_conditions = False
+    # 时间比较只能经and、or、not与信号条件组合，不能进where、等式或其他运算；不允许时编译器已在_name处报错。
+    if time_conditions and misplaced_time_comparison(root):
+        compiler._error(ast.parse(text, mode='eval').body, MISPLACED_MESSAGE)
+    return root, normalized
 
 
 def _create_compiler(bindings, derived, *, config_version=None, extensions=None):

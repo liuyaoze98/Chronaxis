@@ -47,4 +47,4 @@ software_version() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/_version.py:11`](../../../src/chronaxis/_version.py#L11)（行号对应 Chronaxis 0.5.0 源码）。
+源码：[`src/chronaxis/_version.py:11`](../../../src/chronaxis/_version.py#L11)（行号对应 Chronaxis 0.6.0 源码）。
