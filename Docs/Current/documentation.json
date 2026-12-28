@@ -1,7 +1,7 @@
 {
   "edition": "Current",
-  "baseline": "201981206940c971b59966f3ba5b5d11da32d6d8",
-  "updated_at": "2026-12-21T19:30:51+08:00",
+  "baseline": "8c94cb6fc75ffefd6efb6db0c3d8fa7ba601d59b",
+  "updated_at": "2026-12-28T20:06:09+08:00",
   "device_label": "school",
-  "task": "RELEASE-060-01"
+  "task": "RELEASE-070-01"
 }

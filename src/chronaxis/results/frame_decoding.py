@@ -6,11 +6,13 @@
     - 选出这种帧用DBC里的哪个报文定义（与分析解码相同的规则，legacy.binding.select_message），以及要导出的信号（DecodedColumn）；
     - 对一组帧整批取各信号的原始码：DBC信号与位段都借PERF-ROUND3-01的整批取值（sources.dbc_columns.MessageColumns.codes），
       取不了的（IEEE浮点、跨9个字节等）逐帧交cantools（只解这一个信号，scaling=False）；
+    - 字节串位置（超过8个字节的位段，CAN-TOOLS-04/B3）原样取出那几个字节，不经过cantools；
     - 一个信号只在“帧长放得下它、满足位段only_if、属于它的多路复用分支”的帧上取值，其余帧不算它的一次取值（一列里不留空）；
     - 计数：读到的帧、解码的帧、DBC里没有的报文（按通道、ID）、不在配了DBC的通道上、没选中的报文、错误帧、远程帧、
       比DBC短的帧与比DBC长的帧（按报文）、多路页不在DBC里的帧（按报文）。
-输出: 通过sink回调交出（DecodedColumn, 写出时刻数组, 原始码数组），每次是一组帧里这个信号取到值的那些帧，时间不减。
-写法（物理值、取值表文字、原始码）在写表时才定（results.decoded_csv），这里只存原始码，所以三种写法用的是同一份取值。
+输出: 出现条件相同的信号归为一组（SignalSet：同一报文、同一多路分支、同一only_if），一批帧里每组交出一次：sink(SignalSet, 写出时刻数组, 各信号的取值)，
+    时间不减；同一报文既有经典帧又有CAN FD帧时，按帧的先后合在一起交出（BUG-DECODE-001）。
+写法（物理值、取值表文字、原始码）在写表时才定（results.decoded_csv），写MF4时存原始码加换算（results.decoded_mf4）；这里只给原始码，几种写法用的是同一份取值。
 多路页不在DBC里（决定第25项）: 多路选择信号照常取值；各分支信号在这一帧没有取值；不中止，按报文计数。
     分析解码（decode_policy为strict或partial）在这种帧上cantools报错后整帧都记为没有值（选择信号也没有）；这里与它不同。
 约束: 不读文件；cantools只在需要逐帧取值时用到（在本模块的函数里导入）。
@@ -48,18 +50,16 @@ class DecodedColumn:
                  'order',  # 列的先后。
                  'target',  # signals里查到的那一项；messages与全部报文时为None。
                  'needed',  # 帧至少要几个字节才取得到。
-                 'table',  # 整批取原始码的对象（sources.dbc_columns.MessageColumns）。
+                 'table',  # 整批取原始码的对象（sources.dbc_columns.MessageColumns）；字节串为None。
                  'formats',  # 逐帧取值时按帧长的cantools位格式；用到时才建。
                  'selectors',  # 多路复用各层的选择信号与允许的取值。
-                 'dtype',  # 原始码的数组类型。
+                 'dtype',  # 原始码的数组类型；字节串为恰好这么多字节的void类型。
                  'count',  # 已交出的取值次数。
-                 'first_ns',  # 第一次取值的写出时刻。
-                 'last_ns',  # 最后一次取值的写出时刻。
                  'files')  # 写表时填：所在的文件名。
 
     def __init__(self, key: tuple, layout: 'SignalLayout', channel: int, frame_id: int, is_extended: 'bool | None',
                  message: 'cantools.database.can.Message | None', dbc: 'str | None', name: str, unit: 'str | None', order: tuple,
-                 target: 'FrameTarget | None' = None) -> None:
+                 target: 'FrameTarget | None' = None, raw: bool = False) -> None:
         """记下信号的身份并备好取值的办法。
 
         参数:
@@ -73,7 +73,8 @@ class DecodedColumn:
             name (str): 表头里的名字（DBC信号名或位段信号的name）；
             unit (str | None): 单位；没有时为None；
             order (tuple): 列的先后（通道、报文ID、DBC信号在前位段在后、在报文或signals里的先后）；
-            target (FrameTarget | None): signals里查到的那一项，用来核对帧类型（写了is_fd等时）；messages与全部报文时为None。
+            target (FrameTarget | None): signals里查到的那一项，用来核对帧类型（写了is_fd等时）；messages与全部报文时为None；
+            raw (bool): 这张表按原始码写（values: raw）时为True，表头末尾加raw标记，写回时由表头就知道格子里是原始码（CAN-TOOLS-04/F1）。
         返回: None。异常: cantools构造位格式的错误原样传出。
         """
         from .frame_edit import _needed_bytes
@@ -82,18 +83,19 @@ class DecodedColumn:
         self.message, self.dbc, self.name, self.unit, self.order, self.target = message, dbc, name, unit, order, target
         place = dbc if dbc is not None else 'bits'
         where = message.name if message is not None else f'0x{frame_id:X}'
-        self.header = f'{name}({channel},{where},{place})'  # 表头：信号名(通道,报文名,DBC文件名)；位段为名字(通道,报文ID,bits)。
-        self.needed = _needed_bytes(layout.signal)  # 帧至少要有几个字节才取得到这个信号。
-        # 整批取原始码：DBC信号用它所在报文的定义；位段用由位段参数造的单信号定义（与分析的位段取值相同）。
-        self.table = MessageColumns(message if message is not None else layout.bits.decoder())
+        # 表头：信号名(通道,报文名,DBC文件名)；位段为名字(通道,报文ID,bits)。按原始码写时末尾加raw；字节串没有物理值与原始码之分，不加。
+        self.header = f'{name}({channel},{where},{place}' + (',raw)' if raw and not layout.is_bytes else ')')
+        self.needed = layout.bits.needed_bytes if layout.is_bytes else _needed_bytes(layout.signal)  # 帧至少要有几个字节才取得到这个信号。
+        # 整批取原始码：DBC信号用它所在报文的定义；位段用由位段参数造的单信号定义（与分析的位段取值相同）；字节串直接取字节，不用。
+        self.table = None if layout.is_bytes else MessageColumns(message if message is not None else layout.bits.decoder())
         self.formats = None  # 逐帧取值时按帧长的cantools位格式；用到时才建。
         # 多路复用各层：(选择信号的cantools定义, 它至少要几个字节, 允许的取值)；不受多路复用影响时为空。
         self.selectors = tuple((branch.selector.signal, _needed_bytes(branch.selector.signal), np.array(branch.ids, dtype=np.int64))
                                for branch in layout.branch)
         signed, length = layout.signed, layout.length
-        self.dtype = np.float64 if layout.is_float else np.uint64 if not signed and length == 64 else np.int64  # 原始码的数组类型。
+        self.dtype = (np.dtype((np.void, length // 8)) if layout.is_bytes else np.float64 if layout.is_float else
+                      np.uint64 if not signed and length == 64 else np.int64)  # 原始码的数组类型。
         self.count = 0  # 已交出的取值次数。
-        self.first_ns = self.last_ns = None  # 第一次、最后一次取值的写出时刻。
         self.files = ()  # 写表时填：这个信号所在的文件名。
 
     def codes(self, payloads: np.ndarray, lengths: np.ndarray) -> np.ndarray:
@@ -103,8 +105,11 @@ class DecodedColumn:
             lengths (np.ndarray): 各帧的数据字节数（int64，都不小于needed）。
         返回: self.dtype的数组，形状(N,)。
         异常: cantools逐帧取值的错误原样传出。
-        做法: 先整批取（与cantools逐帧取原始码相同）；整批取不了时逐帧交cantools，只解这一个信号。
+        做法: 先整批取（与cantools逐帧取原始码相同）；整批取不了时逐帧交cantools，只解这一个信号。字节串把那几列字节当作一项取出。
         """
+        if self.layout.is_bytes:
+            first = self.layout.bits.first
+            return np.ascontiguousarray(payloads[:, first:self.needed]).view(self.dtype)[:, 0]
         raw = self.table.codes(payloads, self.layout.signal.name)
         if raw is not None:
             return raw.astype(self.dtype, copy=False)
@@ -117,6 +122,29 @@ class DecodedColumn:
                   for row, size in zip(payloads, lengths.tolist())]
         return np.array(values, dtype=self.dtype)
 
+    @property
+    def family(self) -> tuple:
+        """出现条件：相同的信号在同样的帧上取值，归为一组。参数: 无。返回: 可以作字典键的元组（通道、报文、帧类型、多路分支、only_if）。异常: 无。"""
+        place = ('bits', self.frame_id) if self.message is None else id(self.message)
+        kinds = None if self.target is None else (self.target.is_extended, self.target.is_fd)
+        return self.channel, place, kinds, tuple((branch.selector.name, tuple(branch.ids)) for branch in self.layout.branch), self.layout.only_if
+
+
+class SignalSet:
+    """出现条件相同的一组信号，共用一条时间轴。
+
+    只有一种情况下组里有的信号有值、有的没有：帧比DBC短，放不下后面的信号。
+    """
+
+    __slots__ = ('columns',  # 组里的DecodedColumn，按列的先后。
+                 'least',  # 组里至少有一个信号有值时，帧最少几个字节。
+                 'most')  # 组里全部信号都有值时，帧最少几个字节。
+
+    def __init__(self, columns: list) -> None:
+        """参数: columns (list): family相同的DecodedColumn，不为空。返回: None。异常: 无。"""
+        self.columns = tuple(sorted(columns, key=lambda column: column.order))
+        self.least, self.most = min(column.needed for column in columns), max(column.needed for column in columns)
+
 
 class _Kind:
     """一种帧（通道、报文ID、扩展帧、CAN FD相同）的解码安排，每种帧第一次遇到时定下。"""
@@ -124,18 +152,19 @@ class _Kind:
     __slots__ = ('category',  # DECODED、NOT_IN_DBC、NO_DBC或NOT_CHOSEN。
                  'message',  # 选中的DBC报文定义；没有时为None。
                  'columns',  # 要导出的DecodedColumn。
+                 'sets',  # columns按出现条件分成的SignalSet。
                  'table',  # 报文的整批取值对象；没有时为None。
                  'pages')  # 各多路选择信号与DBC定义了的页。
 
-    def __init__(self, category: str, message: object, columns: tuple, table: object, pages: tuple) -> None:
+    def __init__(self, category: str, message: object, columns: tuple, sets: tuple, table: object, pages: tuple) -> None:
         """记下各项。
 
         参数: category (str): DECODED、NOT_IN_DBC、NO_DBC或NOT_CHOSEN；message (object): 选中的DBC报文定义或None；
-            columns (tuple): 要导出的DecodedColumn；table (object): 报文的整批取值对象（MessageColumns）或None；
+            columns (tuple): 要导出的DecodedColumn；sets (tuple): 它们分成的SignalSet；table (object): 报文的整批取值对象（MessageColumns）或None；
             pages (tuple): 报文里各多路选择信号：(cantools定义, 至少几个字节, DBC里定义了的取值数组)，用来数多路页不在DBC里的帧。
         返回: None。异常: 无。
         """
-        self.category, self.message, self.columns, self.table, self.pages = category, message, columns, table, pages
+        self.category, self.message, self.columns, self.sets, self.table, self.pages = category, message, columns, sets, table, pages
 
 
 class FrameDecoder:
@@ -150,9 +179,10 @@ class FrameDecoder:
         参数: dbcs (DbcChannels): 各通道的DBC；choice (DecodeChoice): 要导出哪些信号（can_decode.read_choice的结果）。
         返回: None。异常: cantools构造位格式的错误原样传出。
         """
-        self._dbcs, self._every = dbcs, choice.every
+        self._dbcs, self._every, self._raw = dbcs, choice.every, choice.values == 'raw'
         self.columns = {}  # 键→DecodedColumn，按建立的先后。
         self._kinds = {}  # 帧种类的键→_Kind。
+        self._sets = {}  # DecodedColumn.family→SignalSet；同一报文的几种帧型共用。
         self._chosen = {}  # (通道, 报文定义的id)→这个报文里选中的DBC信号列（messages与signals里的DBC信号）。
         self._bits = []  # signals里的位段信号列。
         self.counts = dict(read=0, decoded=0, no_dbc_channel=0, not_chosen=0, error=0, remote=0)  # 各种帧的帧数。
@@ -168,7 +198,7 @@ class FrameDecoder:
                 if target.message is None:
                     order = (target.channel, target.frame_id, 1, 0, len(self._bits))
                     column = DecodedColumn((target.channel, 'bits', item.name), target.layout, target.channel, target.frame_id,
-                                           target.is_extended, None, None, item.name, item.unit, order, target)
+                                           target.is_extended, None, None, item.name, item.unit, order, target, self._raw)
                     self.columns[column.key] = column
                     self._bits.append(column)
                     continue
@@ -193,7 +223,7 @@ class FrameDecoder:
             position = next(index for index, entry in enumerate(message.signals) if entry is signal)
             order = (channel, message.frame_id, 0, int(message.is_extended_frame), position)
             self.columns[key] = DecodedColumn(key, _layout(signal, message, dbc.labels), channel, message.frame_id, message.is_extended_frame,
-                                              message, dbc.path.name, signal.name, signal.unit or None, order, target)
+                                              message, dbc.path.name, signal.name, signal.unit or None, order, target, self._raw)
         return self.columns[key]
 
     def _kind(self, channel: int, frame_id: int, extended: bool, fd: bool) -> _Kind:
@@ -237,23 +267,27 @@ class FrameDecoder:
                                                                            if child.multiplexer_signal == signal.name
                                                                            for item in child.multiplexer_ids or ()}), dtype=np.int64))
                           for signal in message.signals if signal.is_multiplexer)
-        plan = _Kind(category, message, tuple(columns), table, pages)
+        families = {}
+        for column in columns:
+            families.setdefault(column.family, []).append(column)
+        sets = tuple(self._sets.setdefault(family, SignalSet(items)) for family, items in families.items())
+        plan = _Kind(category, message, tuple(columns), sets, table, pages)
         self._kinds[key] = plan
         return plan
 
-    def decode(self, kind: np.ndarray, channel: np.ndarray, identifier: np.ndarray, dlc: np.ndarray, data: np.ndarray,
-               special: 'np.ndarray | None', times: np.ndarray, sink: 'Callable') -> None:
-        """解一组按时间排好的帧，把各信号取到的原始码交给sink。
+    def decode(self, kind: np.ndarray, channel: np.ndarray, identifier: np.ndarray, data: np.ndarray, lengths: np.ndarray,
+               times: np.ndarray, sink: 'Callable') -> None:
+        """解一批按时间排好的帧，把各组信号取到的原始码交给sink。
 
         参数:
             kind (np.ndarray): 帧型（direct_frames.KIND_*，uint8）；
             channel (np.ndarray): 写出时的通道（从1起，改号以后）；
-            identifier (np.ndarray): 报文ID，最高位为扩展帧标志（经典帧；错误帧与CAN FD帧的ID从special里取）；
-            dlc (np.ndarray): DLC编码（经典帧）；
-            data (np.ndarray): 数据字节(N, 8)（经典帧，DLC以外为0）；
-            special (np.ndarray | None): 与帧数等长的对象数组，错误帧与CAN FD帧放原帧（LegacyRawFrame），其余为None；没有时为None；
+            identifier (np.ndarray): 报文ID，最高位为扩展帧标志（错误帧的没有意义）；
+            data (np.ndarray): 数据字节(N, 宽度)，宽度至少8；
+            lengths (np.ndarray): 各帧的数据字节数（int64；经典帧DLC 9至15也只有8个字节）；
             times (np.ndarray): 各帧的写出时刻（int64纳秒，不减）；
-            sink (Callable): sink(DecodedColumn, 写出时刻数组, 原始码数组)，每次交出一个信号在一组帧上的取值。
+            sink (Callable): sink(SignalSet, 写出时刻数组, 取值)，取值与SignalSet.columns一一对应，每项是(原始码数组, 有值的帧)：
+                第二项为None表示每一帧都有值，否则是与时刻等长的布尔数组，原始码数组只含有值的那些帧。
         返回: None（计数累加在self上）。异常: ValueError为DBC里同一ID的定义分不清；cantools逐帧取值的错误原样传出。
         """
         count = int(kind.size)
@@ -263,21 +297,7 @@ class FrameDecoder:
         frame_id = (identifier & np.uint32(0x1FFFFFFF)).astype(np.int64)
         extended = (identifier & np.uint32(EXTENDED_BIT)) != 0
         fd = kind == KIND_FD
-        # 经典帧的数据字节数：DLC 9至15也只有8个字节（与stated_payload_length相同）。
-        lengths = np.minimum(dlc.astype(np.int64), 8)
         remote, error = kind == KIND_REMOTE, kind == KIND_ERROR
-        wide = None
-        rows = np.flatnonzero(fd) if special is not None else np.zeros(0, np.int64)
-        if rows.size:
-            # CAN FD帧的前几列没有意义：ID、扩展帧标志与数据从原帧取；数据多于8个字节的另存，取值时补进更宽的矩阵。
-            frame_id, extended, lengths, data, wide = frame_id.copy(), extended.copy(), lengths.copy(), data.copy(), {}
-            for row in rows.tolist():
-                frame = special[row]
-                payload = bytes(frame.data)
-                frame_id[row], extended[row], lengths[row] = frame.arbitration_id, bool(frame.is_extended_id), len(payload)
-                data[row] = np.frombuffer(payload[:8].ljust(8, b'\x00'), dtype=np.uint8)
-                if len(payload) > 8:
-                    wide[row] = payload
         self.counts['error'] += int(error.sum())
         self.counts['remote'] += int(remote.sum())
         usable = ~(error | remote)
@@ -289,6 +309,7 @@ class FrameDecoder:
         keys, inverse = np.unique(code[picked], return_inverse=True)
         order = np.argsort(inverse, kind='stable')
         bounds = np.searchsorted(inverse[order], np.arange(keys.size + 1))
+        found = {}  # SignalSet→[(帧在本批里的下标, 写出时刻, 取值), ...]，几种帧型各一项。
         for number, value in enumerate(keys.tolist()):
             members = picked[order[bounds[number]:bounds[number + 1]]]
             plan = self._kind(value >> 34, value & 0x1FFFFFFF, bool(value >> 32 & 1), bool(value >> 33 & 1))
@@ -300,27 +321,28 @@ class FrameDecoder:
                     self.counts[plan.category] += int(members.size)
                 continue
             self.counts['decoded'] += int(members.size)
-            self._decode_kind(plan, members, data, wide, lengths, times, sink)
+            self._decode_kind(plan, members, data, lengths, times, found)
+        for group, pieces in found.items():
+            _, stamps, values = pieces[0] if len(pieces) == 1 else _merged(pieces)
+            for column, (codes, _) in zip(group.columns, values):
+                column.count += int(codes.size)
+            sink(group, stamps, values)
 
-    def _decode_kind(self, plan: _Kind, members: np.ndarray, data: np.ndarray, wide: 'dict | None', lengths: np.ndarray,
-                     times: np.ndarray, sink: 'Callable') -> None:
+    def _decode_kind(self, plan: _Kind, members: np.ndarray, data: np.ndarray, lengths: np.ndarray,
+                     times: np.ndarray, found: dict) -> None:
         """解同一种帧的一组帧。
 
-        参数: plan (_Kind): 这种帧的解码安排；members (np.ndarray): 这组帧在本批里的下标（时间先后）；data (np.ndarray): 本批的数据字节(N, 8)；
-            wide (dict | None): 多于8个字节的FD帧数据（下标→bytes）；lengths (np.ndarray): 各帧的数据字节数；
-            times (np.ndarray): 各帧的写出时刻；sink (Callable): 见decode。
+        参数: plan (_Kind): 这种帧的解码安排；members (np.ndarray): 这组帧在本批里的下标（时间先后）；data (np.ndarray): 本批的数据字节；
+            lengths (np.ndarray): 各帧的数据字节数；
+            times (np.ndarray): 各帧的写出时刻；found (dict): 解出的取值加进这里，写法见decode。
         返回: None。异常: 同decode。
         """
         size = lengths[members]
         width = max([8, plan.message.length if plan.message is not None else 0] + [column.needed for column in plan.columns])
         width = min(max(width, int(size.max()) if size.size else 0), _MAX_BYTES)
         payloads = np.zeros((members.size, width), dtype=np.uint8)
-        payloads[:, :8] = data[members]
-        if wide is not None:
-            for place, row in enumerate(members.tolist()):
-                if row in wide:
-                    payload = wide[row][:width]
-                    payloads[place, :len(payload)] = np.frombuffer(payload, dtype=np.uint8)
+        common = min(width, data.shape[1])
+        payloads[:, :common] = data[:, :common][members]
         stamp = times[members]
         message = plan.message
         if message is not None:
@@ -338,17 +360,26 @@ class FrameDecoder:
             unknown |= (size >= needed) & ~np.isin(values, defined) & self._branch_open(plan, signal, payloads, size, selected)
         if unknown.any():
             self.pages[message.name] = self.pages.get(message.name, 0) + int(unknown.sum())
-        for column in plan.columns:
-            valid = size >= column.needed
-            for byte, expected in column.layout.only_if:
+        for group in plan.sets:
+            first = group.columns[0]
+            valid = size >= group.least
+            for byte, expected in first.layout.only_if:
                 valid &= (size > byte) & (payloads[:, byte] == expected)
-            for signal, needed, ids in column.selectors:
+            for signal, needed, ids in first.selectors:
                 valid &= (size >= needed) & np.isin(self._selector(plan, signal, payloads, selected), ids)
-            if not valid.any():
-                continue
             chosen = np.flatnonzero(valid)
-            codes = column.codes(payloads[chosen], size[chosen])
-            sink(column, stamp[chosen], codes)
+            if not chosen.size:
+                continue
+            rows, room = payloads[chosen], size[chosen]
+            whole = int(room.min()) >= group.most
+            values = []
+            for column in group.columns:
+                good = None if whole else room >= column.needed
+                if good is None or good.all():
+                    values.append((column.codes(rows, room), None))
+                else:
+                    values.append((column.codes(rows[good], room[good]) if good.any() else np.zeros(0, column.dtype), good))
+            found.setdefault(group, []).append((members[chosen], stamp[chosen], values))
 
     def _branch_open(self, plan: _Kind, signal: object, payloads: np.ndarray, size: np.ndarray, selected: dict) -> np.ndarray:
         """一个多路选择信号自己的上级分支是否成立（多层多路复用时用）。
@@ -391,3 +422,20 @@ class FrameDecoder:
             else:
                 selected[signal.name] = np.trunc(raw.astype(np.float64) * scale + offset).astype(np.int64)
         return selected[signal.name]
+
+
+def _merged(pieces: list) -> tuple:
+    """同一组信号在几种帧型里的取值，按帧的先后合成一份。
+
+    参数: pieces (list): 几份(帧在本批里的下标, 写出时刻, 取值)，写法见FrameDecoder.decode。返回: 合好的一份，写法相同。异常: 无。
+    """
+    places = np.concatenate([piece[0] for piece in pieces])
+    order = np.argsort(places)
+    values = []
+    for cells in zip(*(piece[2] for piece in pieces)):
+        good = np.concatenate([np.ones(piece[0].size, bool) if mask is None else mask for piece, (_, mask) in zip(pieces, cells)])
+        codes = np.concatenate([codes for codes, _ in cells])
+        # 原始码只有有值的帧才有：先记下每一帧用第几个，再按新的先后取。
+        used = (np.cumsum(good) - 1)[order][good[order]]
+        values.append((codes[used], None if good.all() else good[order]))
+    return places[order], np.concatenate([piece[1] for piece in pieces])[order], values

@@ -126,6 +126,6 @@ JSON配置里字符串都用双引号，`\`要写成`\\`，或改用`/`：`"path
 | 分析文件根级 `config_version` | 整数4 | 分析配置结构版本，不是软件版本或日志日期 |
 | 批量文件根级 `batch_version` | 整数1 | 批量任务列表结构，与每项分析配置分开 |
 | `presets[].version` | 默认字符串 `'1'`，通常省略 | 业务预设的角色与参数约定 |
-| `sources[].reader.version`（ASC来源） | 默认 `vector-asc-v1`，通常省略 | 输入文本格式，不是分析配置版本；其他可选格式及区别见[ASC读取格式](text-inputs.md) |
+| `sources[].reader.version`（ASC来源） | 默认 `auto`（按文件自动认CAN FD行的排列），通常省略 | 输入文本格式，不是分析配置版本；可选格式及区别见[ASC读取格式](text-inputs.md) |
 
 公共定义文件只放允许导入的 `sources`、`signals`、`derived`，不填写 `config_version`，详见[公共定义](imports.md)。

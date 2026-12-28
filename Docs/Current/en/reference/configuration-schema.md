@@ -157,246 +157,82 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.not`
+
+```json
+{
+  "required": [
+    "signals"
+  ]
+}
+```
+
 ### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field`
 
 ```json
 {
-  "type": "object",
-  "required": [
-    "frame_id"
-  ],
-  "description": "Actual field in the source: an original field name for signal tables/memory; for CAN a locator object with channel and frame ID, plus the DBC signal name in signal, or bits to take bytes and bits straight from the frame.",
-  "additionalProperties": false
+  "description": "A channel in the measurement file: the channel name alone, or group and channel to say which channel of which group."
 }
 ```
 
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.allOf[0].then.properties.frame_id`
-
-```json
-{
-  "maximum": 2047,
-  "description": "Integer message IDs for standard frames are limited to 2047. The plan loader checks the range after converting string IDs."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.allOf[0].if`
-
-```json
-{
-  "required": [
-    "is_extended"
-  ]
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.allOf[0].if.properties.is_extended`
-
-```json
-{
-  "const": false,
-  "description": "When standard frame format is explicitly selected, an integer ID must fit in 11 bits."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.allOf[1].else`
-
-```json
-{
-  "required": [
-    "signal"
-  ]
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.allOf[1].if`
-
-```json
-{
-  "required": [
-    "bits"
-  ]
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.channel`
-
-```json
-{
-  "type": "integer",
-  "minimum": 1,
-  "description": "CAN channels in user configuration start at 1; 1 maps to internal channel 0. If omitted, inherits the source's unique channel."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.signal`
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.oneOf[0]`
 
 ```json
 {
   "type": "string",
   "minLength": 1,
-  "description": "Original signal name in the DBC, used with frame_id to locate a signal within that message. This is not the analysis alias. Either this or bits."
+  "pattern": "\\S"
 }
 ```
 
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits`
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.oneOf[1]`
 
 ```json
 {
   "type": "object",
-  "description": "Takes bytes and bits straight from the frame without a DBC; either this or signal. Write the position with byte (and byte_count) or with start_bit (and bit_count). There is no DBC period, so the signal needs valid_for or period.",
+  "required": [
+    "channel"
+  ],
+  "description": "Position of a channel in a measured-signal file (signal_mdf): which channel of which group.",
   "additionalProperties": false
 }
 ```
 
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.byte`
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.oneOf[1].properties.group`
 
 ```json
 {
-  "type": "integer",
-  "minimum": 0,
-  "maximum": 63,
-  "description": "Position by bytes: the first byte of the value; the first byte of a frame is 0. Either this or start_bit."
+  "description": "The group of the channel: its name, or the number listed by inspect (counted from 1). Required when several groups have a channel of this name."
 }
 ```
 
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.byte_count`
-
-```json
-{
-  "type": "integer",
-  "minimum": 1,
-  "maximum": 8,
-  "description": "Position by bytes: number of bytes, 1 to 8; 1 when left out. Only together with byte."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.start_bit`
-
-```json
-{
-  "type": "integer",
-  "minimum": 0,
-  "maximum": 511,
-  "description": "Position by bits: the start bit, with the same meaning as in a DBC file. Bit number = byte number × 8 + bit number inside the byte, where the lowest bit of a byte is 0; for little_endian the start bit is the lowest bit, for big_endian it is the highest bit. Either this or byte."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.bit_count`
-
-```json
-{
-  "type": "integer",
-  "minimum": 1,
-  "maximum": 64,
-  "description": "Position by bits: number of bits, 1 to 64. Only together with start_bit."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.byte_order`
-
-```json
-{
-  "enum": [
-    "big_endian",
-    "little_endian"
-  ],
-  "description": "Byte order: big_endian is high byte first (Motorola), little_endian is low byte first (Intel). Required when the position is written by bits, and by bytes when there is more than one byte; there is no default."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.signed`
-
-```json
-{
-  "type": "boolean",
-  "description": "Whether the raw value is a signed (two's complement) number; false when left out."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.factor`
-
-```json
-{
-  "type": "number",
-  "description": "Value = raw × factor + offset, applied once when the value is taken; 1 when left out, and it cannot be 0. With an integer the result stays an integer."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.offset`
-
-```json
-{
-  "type": "number",
-  "description": "Value = raw × factor + offset; 0 when left out."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.only_if`
-
-```json
-{
-  "type": "object",
-  "minProperties": 1,
-  "propertyNames": {
-    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
-  },
-  "description": "Only frames in which all these bytes have the given values carry this signal; other frames do not update it. Keys are byte numbers (counted from 0, written as quoted numbers), values are integers from 0 to 255, for example {\"1\": 98, \"2\": 241}; in YAML a value can be written as 0x62. When left out, every frame of this ID carries the signal."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.bits.properties.only_if.additionalProperties`
-
-```json
-{
-  "type": "integer",
-  "minimum": 0,
-  "maximum": 255
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.frame_id`
-
-```json
-{
-  "description": "CAN message ID, as an integer or string. 0x is hexadecimal, 0b binary, and no prefix decimal. The parsed value must be 0 to 536870911; an explicitly standard frame is limited to 2047."
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.frame_id.oneOf[0]`
-
-```json
-{
-  "type": "integer",
-  "minimum": 0,
-  "maximum": 536870911
-}
-```
-
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.frame_id.oneOf[1]`
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.oneOf[1].properties.group.oneOf[0]`
 
 ```json
 {
   "type": "string",
-  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)(?![\\s\\S])",
-  "minLength": 1
+  "minLength": 1,
+  "pattern": "\\S"
 }
 ```
 
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.is_extended`
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.oneOf[1].properties.group.oneOf[1]`
 
 ```json
 {
-  "type": "boolean",
-  "description": "Optional standard/extended frame constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+  "type": "integer",
+  "minimum": 1
 }
 ```
 
-### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.properties.is_fd`
+### `analysis.schema.json: $.allOf[3].then.properties.signals.items.properties.field.oneOf[1].properties.channel`
 
 ```json
 {
-  "type": "boolean",
-  "description": "Optional CAN/CAN FD constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "Channel name in the measurement file, written as it is there; upper and lower case matter."
 }
 ```
 
@@ -443,11 +279,434 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
+    "signal_mdf"
+  ],
+  "description": "Type of the data source; it decides which reader is used and which fields are required. Values: \"signal_mdf\": measured signals in MDF 2, 3 or 4 files."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals`
+
+```json
+{
+  "description": "Bind original source fields to simple analysis signal names, specifying type, unit, and validity duration."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "frame_id"
+  ],
+  "description": "Actual field in the source: an original field name for signal tables/memory; for CAN a locator object with channel and frame ID, plus the DBC signal name in signal, or bits to take bytes and bits straight from the frame.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.allOf[0].then.properties.frame_id`
+
+```json
+{
+  "maximum": 2047,
+  "description": "Integer message IDs for standard frames are limited to 2047. The plan loader checks the range after converting string IDs."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.allOf[0].if`
+
+```json
+{
+  "required": [
+    "is_extended"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.allOf[0].if.properties.is_extended`
+
+```json
+{
+  "const": false,
+  "description": "When standard frame format is explicitly selected, an integer ID must fit in 11 bits."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.allOf[1].else`
+
+```json
+{
+  "required": [
+    "signal"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.allOf[1].if`
+
+```json
+{
+  "required": [
+    "bits"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.channel`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "description": "CAN channels in user configuration start at 1; 1 maps to internal channel 0. If omitted, inherits the source's unique channel."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.signal`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Original signal name in the DBC, used with frame_id to locate a signal within that message. This is not the analysis alias. Either this or bits."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits`
+
+```json
+{
+  "type": "object",
+  "description": "Takes the value straight from the bytes and bits of the frame, without a DBC; write either this or signal. Give the position in one way: byte (with byte_count for whole bytes, or with bit for some bits of one byte) or start_bit (with bit_count). There is no DBC cycle time, so the signal needs valid_for or period, or both.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "Position: the byte to start from; the first byte is 0. On its own or with byte_count it takes whole bytes; with bit it takes some bits of this byte. Write either this or start_bit."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 8,
+  "description": "Position by bytes: how many bytes, 1 to 8; 1 when omitted. Used only with byte, not together with bit."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 7,
+  "description": "Takes one bit or several consecutive bits of one byte: the bit to start from, where the lowest bit is 0 and the highest is 7. For several bits add bit_count, counted towards the higher bits; they must stay inside this byte. Used only with byte, not together with byte_count. For example {\"byte\": 3, \"bit\": 5} is bit 5 of byte 3."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "Position by bits: the start bit, with the same meaning as in a DBC file. Bit number = byte number × 8 + bit number inside the byte, where the lowest bit of a byte is 0; for little_endian the start bit is the lowest bit, for big_endian it is the highest bit. Either this or byte."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "Number of bits: with start_bit 1 to 64, required; with bit 1 to 8, 1 when omitted, and bit plus bit_count must not exceed 8. Used only with start_bit or bit."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "Byte order: big_endian puts the high byte first (Motorola), little_endian the low byte first (Intel). Required with start_bit, and with byte when there is more than one byte; there is no default."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether the raw value is a signed (two's complement) number; false when left out."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset, applied once when the value is taken; 1 when left out, and it cannot be 0. With an integer the result stays an integer."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset; 0 when left out."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "description": "Only frames in which all these bytes have the given values carry this signal; other frames do not update it. Keys are byte numbers (counted from 0, written as quoted numbers), values are integers from 0 to 255, for example {\"1\": 98, \"2\": 241}; in YAML a value can be written as 0x62. When left out, every frame of this ID carries the signal."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.bits.properties.only_if.additionalProperties`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.frame_id`
+
+```json
+{
+  "description": "CAN message ID, as an integer or string. 0x is hexadecimal, 0b binary, and no prefix decimal. The parsed value must be 0 to 536870911; an explicitly standard frame is limited to 2047."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.frame_id.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 536870911
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.frame_id.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.is_extended`
+
+```json
+{
+  "type": "boolean",
+  "description": "Optional standard/extended frame constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].then.properties.signals.items.properties.field.properties.is_fd`
+
+```json
+{
+  "type": "boolean",
+  "description": "Optional CAN/CAN FD constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].if`
+
+```json
+{
+  "required": [
+    "sources"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[4].if.not`
+
+```json
+{
+  "required": [
+    "imports"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[4].if.properties.sources`
+
+```json
+{
+  "description": "Sources in declaration order. Put consecutive files in one source's paths. Loading may enumerate filenames and read DBC metadata needed for omitted signal settings, but does not read business records."
+}
+```
+
+### `analysis.schema.json: $.allOf[4].if.properties.sources.items`
+
+```json
+{
+  "required": [
+    "source_type"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[4].if.properties.sources.items.properties.source_type`
+
+```json
+{
+  "enum": [
     "can_blf",
     "can_asc",
+    "can_mdf",
     "raw_can_csv"
   ],
-  "description": "Source type, selecting the reader and required fields. Options: \"can_blf\", raw CAN binary BLF; \"can_asc\", raw CAN text ASC; \"raw_can_csv\", raw CAN frame CSV with an explicit layout."
+  "description": "Type of the data source; it decides which reader is used and which fields are required. Values: \"can_blf\": raw CAN in binary BLF; \"can_asc\": raw CAN in text ASC; \"can_mdf\": CAN frames in MF4 files; \"raw_can_csv\": raw CAN frame CSV with an explicit layout."
+}
+```
+
+### `analysis.schema.json: $.allOf[5]`
+
+```json
+{
+  "$comment": "测量信号文件自己写着单位与状态文字，没写时从文件里取；信号表与内存没有可靠来源，unit必填，dtype为enum时choices必填。"
+}
+```
+
+### `analysis.schema.json: $.allOf[5].then.properties.signals`
+
+```json
+{
+  "description": "Bind original source fields to simple analysis signal names, specifying type, unit, and validity duration."
+}
+```
+
+### `analysis.schema.json: $.allOf[5].then.properties.signals.items.then`
+
+```json
+{
+  "required": [
+    "unit"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[5].then.properties.signals.items.then.then`
+
+```json
+{
+  "required": [
+    "choices"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[5].then.properties.signals.items.then.if`
+
+```json
+{
+  "required": [
+    "dtype"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[5].then.properties.signals.items.then.if.properties.dtype`
+
+```json
+{
+  "const": "enum",
+  "description": "Type of the signal, here a state. Fixed value: \"enum\" (a fixed number of states)."
+}
+```
+
+### `analysis.schema.json: $.allOf[5].then.properties.signals.items.if`
+
+```json
+{
+  "required": [
+    "field"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[5].then.properties.signals.items.if.properties.field`
+
+```json
+{
+  "type": "string",
+  "description": "Decoded signal column names carry no DBC metadata: unit must be declared in the configuration; dtype may be omitted, in which case a signal table uses float64 and memory rows use the native type of their values."
+}
+```
+
+### `analysis.schema.json: $.allOf[5].if.not`
+
+```json
+{
+  "required": [
+    "sources"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[5].if.not.properties.sources`
+
+```json
+{
+  "description": "Data sources in declared order; here only whether there is a measured-signal source matters."
+}
+```
+
+### `analysis.schema.json: $.allOf[5].if.not.properties.sources.contains`
+
+```json
+{
+  "required": [
+    "source_type"
+  ]
+}
+```
+
+### `analysis.schema.json: $.allOf[5].if.not.properties.sources.contains.properties.source_type`
+
+```json
+{
+  "const": "signal_mdf",
+  "description": "Type of the data source. Fixed value: \"signal_mdf\" (measured signals recorded in MDF 2, 3 or 4 files)."
 }
 ```
 
@@ -2998,7 +3257,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "move_to_follow"
   ],
   "default": "merge_by_time",
-  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC file without a date, BLF mixed with ASC), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
+  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC or MF4 file without a date, or mixed formats), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
 }
 ```
 
@@ -3275,7 +3534,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -3346,7 +3605,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -3406,7 +3665,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -3477,7 +3736,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -3557,11 +3816,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
+    "auto",
     "vector-asc-v1",
     "vector-asc-statistics-v1",
     "sclicer-asc-v1"
   ],
-  "description": "Select the ASC row layout. Default vector-asc-v1 reads standard Vector ASC with an optional Length/BitCount/ID suffix, retaining strict field-order, value and ID checks. vector-asc-statistics-v1 remains an explicit standard-statistics selection; sclicer-asc-v1 selects the different Sclicer FD layout. Dialects are not guessed."
+  "description": "Select how CAN FD lines are laid out in the ASC file. When left out or set to auto, the program recognizes from the CAN FD lines in the file whether it uses the standard layout or the Sclicer layout; a file without CAN FD lines is read with the standard layout. vector-asc-v1 reads standard Vector ASC with an optional Length/BitCount/ID suffix, retaining strict field-order, value and ID checks; vector-asc-statistics-v1 remains an explicit standard-statistics selection; sclicer-asc-v1 is for files whose CAN FD lines are written as \"time CANFD channel ID direction …\". An explicitly written version is applied strictly; one file cannot mix the two layouts."
 }
 ```
 
@@ -3628,7 +3888,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "move_to_follow"
   ],
   "default": "merge_by_time",
-  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC file without a date, BLF mixed with ASC), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
+  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC or MF4 file without a date, or mixed formats), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
 }
 ```
 
@@ -6673,7 +6933,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "object",
-  "description": "Automatically choose ASC or BLF reading. Format-specific options are checked against the actual source.",
+  "description": "Chooses the ASC, BLF or MF4 reader automatically; format-specific settings are checked against the actual source.",
   "additionalProperties": false
 }
 ```
@@ -6879,7 +7139,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "string",
-  "description": "Fixed timezone of the capture time, written as UTC or a signed hours-and-minutes offset such as +08:00. ASC date lines and BLF headers are local times without a timezone, so it is required for absolute time; write UTC to keep the BLF results of 0.1.0 and earlier."
+  "description": "Fixed time zone of the recorded times: UTC or a signed hour and minute offset such as +08:00. ASC date lines and BLF headers are local times without a time zone, so it is required for absolute time; it may be left out when all files are MF4. To keep BLF results of 0.1.0 and earlier, write UTC."
 }
 ```
 
@@ -6948,7 +7208,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -7019,7 +7279,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -7079,7 +7339,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -7150,7 +7410,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-  "description": "Local time at which this file's recording starts, without a timezone; replaces the ASC date line or BLF file header. Use it when the date line or header is wrong (for example an afternoon time missing PM) or the file has no date. Exports and absolute analysis use it; relative analysis time is unchanged. Put the timezone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
 }
 ```
 
@@ -7195,7 +7455,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "enum": [
     "asc_or_blf"
   ],
-  "description": "If omitted, identify ASC/BLF by extension; both may be mixed in one source in their original order. CSV and memory inputs require an explicit type."
+  "description": "When omitted, ASC, BLF and MF4 (.mf4, .mdf) are detected by extension and may be mixed in one source; CSV and memory must be chosen explicitly."
 }
 ```
 
@@ -7236,11 +7496,12 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "enum": [
+    "auto",
     "vector-asc-v1",
     "vector-asc-statistics-v1",
     "sclicer-asc-v1"
   ],
-  "description": "Select the ASC row layout. Default vector-asc-v1 reads standard Vector ASC with an optional Length/BitCount/ID suffix, retaining strict field-order, value and ID checks. vector-asc-statistics-v1 remains an explicit standard-statistics selection; sclicer-asc-v1 selects the different Sclicer FD layout. Dialects are not guessed."
+  "description": "Select how CAN FD lines are laid out in the ASC file. When left out or set to auto, the program recognizes from the CAN FD lines in the file whether it uses the standard layout or the Sclicer layout; a file without CAN FD lines is read with the standard layout. vector-asc-v1 reads standard Vector ASC with an optional Length/BitCount/ID suffix, retaining strict field-order, value and ID checks; vector-asc-statistics-v1 remains an explicit standard-statistics selection; sclicer-asc-v1 is for files whose CAN FD lines are written as \"time CANFD channel ID direction …\". An explicitly written version is applied strictly; one file cannot mix the two layouts."
 }
 ```
 
@@ -7321,7 +7582,1096 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "move_to_follow"
   ],
   "default": "merge_by_time",
-  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC file without a date, BLF mixed with ASC), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
+  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC or MF4 file without a date, or mixed formats), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "source_type"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].oneOf[0]`
+
+```json
+{
+  "required": [
+    "path"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].oneOf[0].not`
+
+```json
+{
+  "required": [
+    "paths"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].oneOf[1]`
+
+```json
+{
+  "required": [
+    "paths"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].oneOf[1].not`
+
+```json
+{
+  "required": [
+    "path"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.name`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Source name within this plan. If omitted, names such as source_1 and source_2 are assigned by declaration order. References use this name; it does not infer source fields or synchronization."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.name.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time`
+
+```json
+{
+  "description": "Source time type, unit, clock, and offset. time_type defaults to relative; an omitted clock creates an independent source origin. Set a shared clock only for sources with a known synchronization basis."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[0]`
+
+```json
+{
+  "type": "object",
+  "required": [],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[0].properties.unit`
+
+```json
+{
+  "const": "s",
+  "description": "Unit of numeric values. Units are checked during expressions and conversion and are not inferred from field or file names. Constant: \"s\", seconds."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[0].properties.offset`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Fixed offset added to source timestamps. Positive or negative values require s/ms/us/ns; this is not a timezone or date.",
+  "default": "0s"
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[0].properties.time_type`
+
+```json
+{
+  "const": "relative",
+  "description": "Time coordinates: relative to a shared origin, or absolute with a timezone. Constant: \"relative\", relative to an explicitly defined common origin."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[0].properties.clock`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "Shared name for the relative time origin. Use the same value only when inputs actually share that origin. Omitting it does not synchronize inputs."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "time_type"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[1].properties.unit`
+
+```json
+{
+  "const": "s",
+  "description": "Unit of numeric values. Units are checked during expressions and conversion and are not inferred from field or file names. Constant: \"s\", seconds."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Fixed offset added to source timestamps. Positive or negative values require s/ms/us/ns; this is not a timezone or date.",
+  "default": "0s"
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[1].properties.time_type`
+
+```json
+{
+  "const": "absolute",
+  "description": "Time coordinates: relative to a shared origin, or absolute with a timezone. Constant: \"absolute\", an absolute timestamp with a timezone basis."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.time.oneOf[1].properties.timezone`
+
+```json
+{
+  "type": "string",
+  "description": "Fixed time zone of the recorded times: UTC or a signed hour and minute offset such as +08:00. MF4 headers usually record UTC, so it may be left out; conditions on the time of day and exported dates then use UTC. When the header gives a time zone, that one is used, and a different one written here is an error; it is required when the header says that it records local time without a time zone."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path`
+
+```json
+{
+  "description": "Input file, directory, or wildcard, as one item or a list. path and paths are mutually exclusive."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "A file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[1].properties.path`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "This item's file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[2]`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 4096,
+  "description": "Paths kept in declaration order. Each directory's matched files are sorted in natural order."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[2].items`
+
+```json
+{
+  "description": "Path text, or a file declaration with its own offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[2].items.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "A file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[2].items.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[2].items.oneOf[1].properties.path`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "This item's file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[2].items.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.path.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths`
+
+```json
+{
+  "description": "Input file, directory, or wildcard, as one item or a list. path and paths are mutually exclusive."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "A file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[1].properties.path`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "This item's file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[2]`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 4096,
+  "description": "Paths kept in declaration order. Each directory's matched files are sorted in natural order."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[2].items`
+
+```json
+{
+  "description": "Path text, or a file declaration with its own offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[2].items.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "A file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[2].items.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[2].items.oneOf[1].properties.path`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "This item's file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[2].items.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.paths.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local start time of this file's recording, without a time zone; replaces the ASC date line or the BLF or MF4 file header. Use it when the date line or header is wrong (for example an afternoon time that lost its PM) or the file has no date; exports and absolute analysis use it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.offsets`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 4096,
+  "description": "Time offsets in input-file order. The number of offsets must match the file list; offsets must not silently reorder files."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.offsets.items`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Fixed time offset: a number with s/ms/us/ns. Dates are not accepted."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.dbc_by_channel`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "maxProperties": 1,
+  "description": "Explicit mapping from unique target channels to DBC files. Keys are positive integer strings starting at 1, without leading zeros. DBC paths are resolved relative to the declaring file. It may be omitted when you only export or convert original frames and decode no signals; then no signal, message calculation or frame resampling may come from this source.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.dbc_by_channel.patternProperties.^[1-9][0-9]*(?![\s\S])`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.metadata`
+
+```json
+{
+  "type": "object",
+  "description": "Additional notes as an object of JSON-native values. They do not trigger implicit conversion, template execution, or inference of business parameters."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.source_type`
+
+```json
+{
+  "const": "can_mdf",
+  "description": "Type of the data source; it decides which reader is used and which fields are required. Fixed value: \"can_mdf\" (CAN frames stored as bus records in an MF4 file)."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.reader`
+
+```json
+{
+  "type": "object",
+  "required": [],
+  "description": "Reading, text parsing, and decoding options for this source format. Omitted applicable parameters use their documented defaults.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.reader.properties.decode_policy`
+
+```json
+{
+  "enum": [
+    "strict",
+    "partial",
+    "legacy"
+  ],
+  "default": "strict",
+  "description": "Payload-length policy for selected CAN messages; defaults to strict. strict requires the actual payload length to equal the DBC length and DLC to agree with the byte count. partial allows payloads shorter than the DBC length, but not longer payloads or DLC/byte-count inconsistencies; decoding still uses the existing implementation. legacy retains the original decode calls and length handling."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.reader.properties.input_check`
+
+```json
+{
+  "type": "string",
+  "enum": [
+    "auto",
+    "full"
+  ],
+  "default": "auto",
+  "description": "auto checks time order according to actual consumers. Ordinary ASC analysis checks only required channels/IDs, while the source range uses the earliest/latest timestamps from all records read in the same pass. full and raw-frame export check all records. No mode automatically sorts records or changes timestamps."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[6].properties.file_merge`
+
+```json
+{
+  "enum": [
+    "strict_validation",
+    "merge_by_time",
+    "move_to_follow"
+  ],
+  "default": "merge_by_time",
+  "description": "How the files of one source are joined in time. merge_by_time (used when omitted): frames of all files are sorted by recorded time, times are not changed; a warning is written when neighboring files overlap by more than 1 second. When omitted, a single file, or files whose times cannot be compared (an ASC or MF4 file without a date, or mixed formats), are read in order with a note. With several sources in one analysis, inside a batch job or with decode_scope: all, sorting by time is not possible: leaving file_merge out then stops with an error; write one of the other two values. strict_validation: files are read one after another in paths order, times are not changed, and a file starting before the previous one ends stops with an error (only within the time range the task checks). move_to_follow: each later file moves as a whole so its first frame comes 1 microsecond after the previous file's last frame, then files are read in order; shifts and warnings are written to the run manifest and the conversion record. All frames are kept; nothing is deduplicated. The choice does not depend on the process count; it has no effect for a single file."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "source_type"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].oneOf[0]`
+
+```json
+{
+  "required": [
+    "path"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].oneOf[0].not`
+
+```json
+{
+  "required": [
+    "paths"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].oneOf[1]`
+
+```json
+{
+  "required": [
+    "paths"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].oneOf[1].not`
+
+```json
+{
+  "required": [
+    "path"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.name`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Source name within this plan. If omitted, names such as source_1 and source_2 are assigned by declaration order. References use this name; it does not infer source fields or synchronization."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.name.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time`
+
+```json
+{
+  "description": "Source time type, unit, clock, and offset. time_type defaults to relative; an omitted clock creates an independent source origin. Set a shared clock only for sources with a known synchronization basis."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[0]`
+
+```json
+{
+  "type": "object",
+  "required": [],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[0].properties.unit`
+
+```json
+{
+  "const": "s",
+  "description": "Unit of numeric values. Units are checked during expressions and conversion and are not inferred from field or file names. Constant: \"s\", seconds."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[0].properties.offset`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Fixed offset added to source timestamps. Positive or negative values require s/ms/us/ns; this is not a timezone or date.",
+  "default": "0s"
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[0].properties.time_type`
+
+```json
+{
+  "const": "relative",
+  "description": "Time coordinates: relative to a shared origin, or absolute with a timezone. Constant: \"relative\", relative to an explicitly defined common origin."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[0].properties.clock`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "Shared name for the relative time origin. Use the same value only when inputs actually share that origin. Omitting it does not synchronize inputs."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "time_type"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[1].properties.unit`
+
+```json
+{
+  "const": "s",
+  "description": "Unit of numeric values. Units are checked during expressions and conversion and are not inferred from field or file names. Constant: \"s\", seconds."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Fixed offset added to source timestamps. Positive or negative values require s/ms/us/ns; this is not a timezone or date.",
+  "default": "0s"
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[1].properties.time_type`
+
+```json
+{
+  "const": "absolute",
+  "description": "Time coordinates: relative to a shared origin, or absolute with a timezone. Constant: \"absolute\", an absolute timestamp with a timezone basis."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.time.oneOf[1].properties.timezone`
+
+```json
+{
+  "type": "string",
+  "description": "Fixed time zone of the recorded times: UTC or a signed hour and minute offset such as +08:00. MDF 4 headers usually record UTC, so it may be left out; when the header gives a time zone, that one is used, and a different one written here is an error. MDF 2 and 3 headers hold only local date and time, so it is required for them."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path`
+
+```json
+{
+  "description": "Input file, directory, or wildcard, as one item or a list. path and paths are mutually exclusive."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "A file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[1].properties.path`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "This item's file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local start time of this file's recording, without a time zone; replaces the start time in the file header. Use it when the header is wrong or has no date; absolute analysis uses it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[2]`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 4096,
+  "description": "Paths kept in declaration order. Each directory's matched files are sorted in natural order."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[2].items`
+
+```json
+{
+  "description": "Path text, or a file declaration with its own offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[2].items.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "A file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[2].items.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[2].items.oneOf[1].properties.path`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "This item's file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[2].items.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.path.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local start time of this file's recording, without a time zone; replaces the start time in the file header. Use it when the header is wrong or has no date; absolute analysis uses it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths`
+
+```json
+{
+  "description": "Input file, directory, or wildcard, as one item or a list. path and paths are mutually exclusive."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "A file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[1].properties.path`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "This item's file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local start time of this file's recording, without a time zone; replaces the start time in the file header. Use it when the header is wrong or has no date; absolute analysis uses it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[2]`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 4096,
+  "description": "Paths kept in declaration order. Each directory's matched files are sorted in natural order."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[2].items`
+
+```json
+{
+  "description": "Path text, or a file declaration with its own offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[2].items.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "A file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[2].items.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "path"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[2].items.oneOf[1].properties.path`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "This item's file, directory, or wildcard path."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[2].items.oneOf[1].properties.offset`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Time offset for this file, including its unit. It is added to the source-wide offset."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.paths.oneOf[2].items.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+  "description": "Local start time of this file's recording, without a time zone; replaces the start time in the file header. Use it when the header is wrong or has no date; absolute analysis uses it, relative analysis time does not change. Write the time zone in time.timezone. Example: '2026-07-03 15:59:06.250'."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.metadata`
+
+```json
+{
+  "type": "object",
+  "description": "Additional notes as an object of JSON-native values. They do not trigger implicit conversion, template execution, or inference of business parameters."
+}
+```
+
+### `analysis.schema.json: $.properties.sources.items.oneOf[7].properties.source_type`
+
+```json
+{
+  "const": "signal_mdf",
+  "description": "Type of the data source; it decides which reader is used and which fields are required. Fixed value: \"signal_mdf\" (measured signals recorded in MDF 2, 3 or 4 files, for example XCP or analog values). Files ending in .mf4, .mdf or .dat are read as measured signals only when this type is written."
 }
 ```
 
@@ -7344,35 +8694,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "field"
   ],
   "additionalProperties": false
-}
-```
-
-### `analysis.schema.json: $.properties.signals.items.oneOf[0].allOf[0].then.allOf[0].then`
-
-```json
-{
-  "required": [
-    "choices"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.signals.items.oneOf[0].allOf[0].then.allOf[0].if`
-
-```json
-{
-  "required": [
-    "field"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.signals.items.oneOf[0].allOf[0].then.allOf[0].if.properties.field`
-
-```json
-{
-  "type": "string",
-  "description": "Decoded signal column names carry no DBC metadata: unit must be declared in the configuration; dtype may be omitted, in which case a signal table uses float64 and memory rows use the native type of their values."
 }
 ```
 
@@ -7401,35 +8722,6 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "const": "enum",
   "description": "Explicit enum signals use text labels. CAN may obtain choices from the DBC; decoded inputs require choices."
-}
-```
-
-### `analysis.schema.json: $.properties.signals.items.oneOf[0].allOf[1].then`
-
-```json
-{
-  "required": [
-    "unit"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.signals.items.oneOf[0].allOf[1].if`
-
-```json
-{
-  "required": [
-    "field"
-  ]
-}
-```
-
-### `analysis.schema.json: $.properties.signals.items.oneOf[0].allOf[1].if.properties.field`
-
-```json
-{
-  "type": "string",
-  "description": "Decoded signal column names carry no DBC metadata: unit must be declared in the configuration; dtype may be omitted, in which case a signal table uses float64 and memory rows use the native type of their values."
 }
 ```
 
@@ -7650,7 +8942,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "object",
-  "description": "Takes bytes and bits straight from the frame without a DBC; either this or signal. Write the position with byte (and byte_count) or with start_bit (and bit_count). There is no DBC period, so the signal needs valid_for or period.",
+  "description": "Takes the value straight from the bytes and bits of the frame, without a DBC; write either this or signal. Give the position in one way: byte (with byte_count for whole bytes, or with bit for some bits of one byte) or start_bit (with bit_count). There is no DBC cycle time, so the signal needs valid_for or period, or both.",
   "additionalProperties": false
 }
 ```
@@ -7662,7 +8954,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 0,
   "maximum": 63,
-  "description": "Position by bytes: the first byte of the value; the first byte of a frame is 0. Either this or start_bit."
+  "description": "Position: the byte to start from; the first byte is 0. On its own or with byte_count it takes whole bytes; with bit it takes some bits of this byte. Write either this or start_bit."
 }
 ```
 
@@ -7673,7 +8965,18 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 1,
   "maximum": 8,
-  "description": "Position by bytes: number of bytes, 1 to 8; 1 when left out. Only together with byte."
+  "description": "Position by bytes: how many bytes, 1 to 8; 1 when omitted. Used only with byte, not together with bit."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[1].properties.bits.properties.bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 7,
+  "description": "Takes one bit or several consecutive bits of one byte: the bit to start from, where the lowest bit is 0 and the highest is 7. For several bits add bit_count, counted towards the higher bits; they must stay inside this byte. Used only with byte, not together with byte_count. For example {\"byte\": 3, \"bit\": 5} is bit 5 of byte 3."
 }
 ```
 
@@ -7695,7 +8998,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 1,
   "maximum": 64,
-  "description": "Position by bits: number of bits, 1 to 64. Only together with start_bit."
+  "description": "Number of bits: with start_bit 1 to 64, required; with bit 1 to 8, 1 when omitted, and bit plus bit_count must not exceed 8. Used only with start_bit or bit."
 }
 ```
 
@@ -7707,7 +9010,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "big_endian",
     "little_endian"
   ],
-  "description": "Byte order: big_endian is high byte first (Motorola), little_endian is low byte first (Intel). Required when the position is written by bits, and by bytes when there is more than one byte; there is no default."
+  "description": "Byte order: big_endian puts the high byte first (Motorola), little_endian the low byte first (Intel). Required with start_bit, and with byte when there is more than one byte; there is no default."
 }
 ```
 
@@ -7804,6 +9107,57 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "boolean",
   "description": "Optional CAN/CAN FD constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[2]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "channel"
+  ],
+  "description": "Position of a channel in a measured-signal file (signal_mdf): which channel of which group.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[2].properties.group`
+
+```json
+{
+  "description": "The group of the channel: its name, or the number listed by inspect (counted from 1). Required when several groups have a channel of this name."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[2].properties.group.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S"
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[2].properties.group.oneOf[1]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[0].properties.field.oneOf[2].properties.channel`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "pattern": "\\S",
+  "description": "Channel name in the measurement file, written as it is there; upper and lower case matter."
 }
 ```
 
@@ -8811,7 +10165,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "object",
-  "description": "Takes bytes and bits straight from the frame without a DBC; either this or signal. Write the position with byte (and byte_count) or with start_bit (and bit_count). There is no DBC period, so the signal needs valid_for or period.",
+  "description": "Takes the value straight from the bytes and bits of the frame, without a DBC; write either this or signal. Give the position in one way: byte (with byte_count for whole bytes, or with bit for some bits of one byte) or start_bit (with bit_count). There is no DBC cycle time, so the signal needs valid_for or period, or both.",
   "additionalProperties": false
 }
 ```
@@ -8823,7 +10177,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 0,
   "maximum": 63,
-  "description": "Position by bytes: the first byte of the value; the first byte of a frame is 0. Either this or start_bit."
+  "description": "Position: the byte to start from; the first byte is 0. On its own or with byte_count it takes whole bytes; with bit it takes some bits of this byte. Write either this or start_bit."
 }
 ```
 
@@ -8834,7 +10188,18 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 1,
   "maximum": 8,
-  "description": "Position by bytes: number of bytes, 1 to 8; 1 when left out. Only together with byte."
+  "description": "Position by bytes: how many bytes, 1 to 8; 1 when omitted. Used only with byte, not together with bit."
+}
+```
+
+### `analysis.schema.json: $.properties.signals.items.oneOf[1].properties.signals.items.properties.bits.properties.bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 7,
+  "description": "Takes one bit or several consecutive bits of one byte: the bit to start from, where the lowest bit is 0 and the highest is 7. For several bits add bit_count, counted towards the higher bits; they must stay inside this byte. Used only with byte, not together with byte_count. For example {\"byte\": 3, \"bit\": 5} is bit 5 of byte 3."
 }
 ```
 
@@ -8856,7 +10221,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 1,
   "maximum": 64,
-  "description": "Position by bits: number of bits, 1 to 64. Only together with start_bit."
+  "description": "Number of bits: with start_bit 1 to 64, required; with bit 1 to 8, 1 when omitted, and bit plus bit_count must not exceed 8. Used only with start_bit or bit."
 }
 ```
 
@@ -8868,7 +10233,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "big_endian",
     "little_endian"
   ],
-  "description": "Byte order: big_endian is high byte first (Motorola), little_endian is low byte first (Intel). Required when the position is written by bits, and by bytes when there is more than one byte; there is no default."
+  "description": "Byte order: big_endian puts the high byte first (Motorola), little_endian the low byte first (Intel). Required with start_bit, and with byte when there is more than one byte; there is no default."
 }
 ```
 
@@ -14003,7 +15368,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "sclicer-functions-v1",
     "can-text-v1"
   ],
-  "description": "Message reader/decoder implementation. Optional and determined by the source: the existing BLF path uses sclicer-functions-v1; ASC, raw CAN CSV, and mixed sources use can-text-v1. An explicit value must match the source."
+  "description": "Identifier of the message reading and decoding behavior; may be omitted and is then taken from the source: the BLF path uses sclicer-functions-v1; ASC, MF4, raw CAN CSV and mixed sources use can-text-v1. A value written explicitly must match the actual source."
 }
 ```
 
@@ -14848,6 +16213,356 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4`
+
+```json
+{
+  "description": "Optional export of signals to MF4, written separately from signal_csv; either one or both may be used, and signals, scope and resampling are written the same way. Writes signals.mf4 with one group and its own time axis per signal, holding physical values. Omitted or null turns it off.",
+  "default": null
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[0]`
+
+```json
+{
+  "type": "null"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "signals"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.signals`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 4096,
+  "uniqueItems": true,
+  "description": "Explicit list of original signal aliases to export, already declared in analysis signals. All signals are not exported by default."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.signals.items`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.signals.items.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.scope`
+
+```json
+{
+  "description": "Explicitly select the whole session, events from a rule, or the range of a window."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.scope.oneOf[0]`
+
+```json
+{
+  "const": "session",
+  "description": "Analyze or export the available range of the whole session."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.scope.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "window"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.scope.oneOf[1].properties.window`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "Referenced rule or window name, already declared in this configuration."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling`
+
+```json
+{
+  "description": "Independent resampling settings for this export. Omission or null keeps original sampling; an export grid must not change the calculation interval."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[0]`
+
+```json
+{
+  "type": "null"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "continuous",
+    "period",
+    "max_gap"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.continuous`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "maxItems": 4096,
+  "uniqueItems": true,
+  "description": "Numeric signals explicitly allowed to use linear resampling. State, counter, and enum signals must not be treated as continuous merely because their dtype is numeric."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.continuous.items`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.continuous.items.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.max_gap`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Maximum actual sample gap permitted for interpolation or reconstruction. A positive duration with a unit, not a fixed time offset."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.period`
+
+```json
+{
+  "description": "Export grid period. Use a positive duration string for a fixed period, or a mode: dbc object for a DBC cycle. Periods are not inferred from filenames."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.period.oneOf[0]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Fixed time offset: a number with s/ms/us/ns. Dates are not accepted."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.period.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "mode"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.period.oneOf[1].properties.mode`
+
+```json
+{
+  "const": "dbc",
+  "description": "Interval source: actual uses observed timestamp differences, fixed uses an explicit value, and dbc reads the driving message cycle at runtime. Export-period objects allow only dbc. Constant: \"dbc\"."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.period.oneOf[1].properties.driver`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+  "description": "Original signal name that drives this calculation or selects the DBC cycle. Omission is allowed only when the declaration has a unique identifiable driver."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.period.oneOf[1].properties.driver.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.signal_mf4.oneOf[1].properties.resampling.oneOf[1].properties.start`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "Origin of the resampling time grid, defaulting to 0ns. It does not change the analysis range or original frame timestamps."
+}
+```
+
 ### `analysis.schema.json: $.properties.outputs.properties.can_frames`
 
 ```json
@@ -14971,9 +16686,10 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "enum": [
     "asc",
     "blf",
-    "csv"
+    "csv",
+    "mf4"
   ],
-  "description": "CAN output format, separate from csv/jsonl result tables. Options: \"asc\", ASC text frames; \"blf\", BLF binary frames; \"csv\", raw CAN CSV text that holds only classic data frames and remote frames and cannot be combined with resampling."
+  "description": "CAN output format: asc, blf, csv or mf4; separate from the csv/jsonl choice of the result tables. Values: \"asc\": ASC text frame file; \"blf\": BLF binary frame file; \"csv\": raw frame CSV text with classic data frames and remote frames only, not together with resampling; \"mf4\": MDF 4.10 binary file written as CAN bus records."
 }
 ```
 
@@ -15067,7 +16783,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "string",
   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-  "description": "Local capture date used when writing a source without dates; elapsed seconds count from that day's midnight. Take it from experiment records; never substitute the run date. Not allowed when the source already carries a date (ASC date line, BLF header, or start); use output_offset to shift times."
+  "description": "Local capture date used when writing a source without dates; elapsed seconds count from midnight of that day. Take it from the test record, and do not present the date of the run as the capture date. Not allowed when the source carries a date (ASC date line, BLF or MF4 file header, start); use output_offset to shift all times."
 }
 ```
 
@@ -15460,7 +17176,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "array",
   "minItems": 1,
-  "description": "Edit the raw values of signals in the frames, applied in the order listed; when several edits hit the same signal of a frame the later one wins, and edits of different signals whose bits overlap are rejected. Only the bits of the target signal change; frame count, times, IDs, DLC and other bits stay as they were. Cannot be combined with resampling."
+  "description": "Edits signals in the written frames; the value can be fixed or change over time. Edits apply in the order listed. When several edits hit the same signal in the same frame, the later one counts with apply: set, while add and multiply continue from the earlier result; overlapping bits of different signals are an error. Only the bits of the target signal change: the number of frames, times, IDs, DLC and all other bits stay the same. Cannot be combined with resampling."
 }
 ```
 
@@ -15469,7 +17185,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "object",
-  "description": "One edit: write field or signal, value or raw, and optionally when.",
+  "description": "One edit: field or signal gives the position, plus one of value, raw, points, wave and from; or only table, whose headers give the positions. when can be added to limit it to a condition.",
   "additionalProperties": false
 }
 ```
@@ -15560,7 +17276,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 ```json
 {
   "type": "object",
-  "description": "Takes bytes and bits straight from the frame without a DBC; either this or signal. Write the position with byte (and byte_count) or with start_bit (and bit_count). There is no DBC period, so the signal needs valid_for or period.",
+  "description": "Takes the value straight from the bytes and bits of the frame, without a DBC; write either this or signal. Give the position in one way: byte (with byte_count for whole bytes, or with bit for some bits of one byte) or start_bit (with bit_count). There is no DBC cycle time, so the signal needs valid_for or period, or both.",
   "additionalProperties": false
 }
 ```
@@ -15572,7 +17288,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 0,
   "maximum": 63,
-  "description": "Position by bytes: the first byte of the value; the first byte of a frame is 0. Either this or start_bit."
+  "description": "Position: the byte to start from; the first byte is 0. On its own or with byte_count it takes whole bytes; with bit it takes some bits of this byte. Write either this or start_bit."
 }
 ```
 
@@ -15582,8 +17298,19 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 {
   "type": "integer",
   "minimum": 1,
-  "maximum": 8,
-  "description": "Position by bytes: number of bytes, 1 to 8; 1 when left out. Only together with byte."
+  "maximum": 64,
+  "description": "Position by bytes: how many bytes, 1 to 64; 1 when omitted. Used only with byte, not together with bit. More than 8 bytes are not a number: the value is written as a string of bytes, and byte_order, signed, factor and offset cannot be used."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.field.properties.bits.properties.bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 7,
+  "description": "Takes one bit or several consecutive bits of one byte: the bit to start from, where the lowest bit is 0 and the highest is 7. For several bits add bit_count, counted towards the higher bits; they must stay inside this byte. Used only with byte, not together with byte_count. For example {\"byte\": 3, \"bit\": 5} is bit 5 of byte 3."
 }
 ```
 
@@ -15605,7 +17332,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 1,
   "maximum": 64,
-  "description": "Position by bits: number of bits, 1 to 64. Only together with start_bit."
+  "description": "Number of bits: with start_bit 1 to 64, required; with bit 1 to 8, 1 when omitted, and bit plus bit_count must not exceed 8. Used only with start_bit or bit."
 }
 ```
 
@@ -15617,7 +17344,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "big_endian",
     "little_endian"
   ],
-  "description": "Byte order: big_endian is high byte first (Motorola), little_endian is low byte first (Intel). Required when the position is written by bits, and by bytes when there is more than one byte; there is no default."
+  "description": "Byte order: big_endian puts the high byte first (Motorola), little_endian the low byte first (Intel). Required with start_bit, and with byte when there is more than one byte; there is no default."
 }
 ```
 
@@ -15727,6 +17454,44 @@ Start with the [configuration guide](../configuration.md). The paths below locat
 }
 ```
 
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.choices`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Used only with bits in field: the text of each raw code, [[code, text], ...]. Codes are whole numbers; no code and no text may appear twice. Once written, value and points can hold these texts. With signal, the choices in the signal definition are used."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.choices.items`
+
+```json
+{
+  "type": "array",
+  "minItems": 2,
+  "maxItems": 2,
+  "items": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.choices.items.prefixItems[0]`
+
+```json
+{
+  "type": "integer"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.choices.items.prefixItems[1]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
 ### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.value`
 
 ```json
@@ -15735,7 +17500,7 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "number",
     "string"
   ],
-  "description": "Physical value to write (in the scale of the DBC or bits), or a text from the value table. The value must fall exactly on a code; a value outside the DBC minimum and maximum is rejected. Use this or raw."
+  "description": "The physical value to write (in the unit and scale of the DBC or of bits), or a text from the value table. A physical value must fall exactly on one raw code; a value outside the DBC minimum and maximum is an error. Where the value is the raw code itself (values: raw, or bits without factor and offset), the texts \"0x1068\" and \"0b101\" also work. Write either this or raw."
 }
 ```
 
@@ -15748,7 +17513,933 @@ Start with the [configuration guide](../configuration.md). The paths below locat
     "number",
     "string"
   ],
-  "description": "Code to write as it is: an integer, or a text such as \"0x0FA0\", \"0b101\" or \"-125\"; a float signal takes a number. Only checked to fit in the bits. Use this or value."
+  "description": "The raw code to write: a whole number, or a text \"0x0FA0\", \"0b101\" or \"-125\"; hexadecimal and binary texts are read bit by bit (on a signed signal a text whose highest bit is 1 is negative). An IEEE float signal takes a float. A position of 2 to 64 bytes given by byte and byte_count also takes a string of bytes, for example \"AA BB CC\". Only the number of bits is checked. Write either this or value."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.points`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Value table: [[time, value], ...] in time order. A time is seconds, a duration with a unit or a date and time; origin says where the seconds start. A value is a physical value, a state text, a string of bytes, or null (leave frames unchanged from this time on); where the value is the raw code itself, the texts \"0x1068\" and \"0b101\" also work. Each frame takes the value at its own time; no frames are added."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.points.items`
+
+```json
+{
+  "type": "array",
+  "minItems": 2,
+  "maxItems": 2,
+  "items": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.points.items.prefixItems[0]`
+
+```json
+{
+  "type": [
+    "number",
+    "string"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.points.items.prefixItems[1]`
+
+```json
+{
+  "type": [
+    "number",
+    "string",
+    "null"
+  ]
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.table`
+
+```json
+{
+  "description": "Table file: the path of one CSV file or a list of paths, in the layout that chronaxis can decode writes; every value column becomes an edit of its own. Written instead of field, signal and the value."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.table.anyOf[0]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.table.anyOf[1]`
+
+```json
+{
+  "type": "array",
+  "minItems": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.table.anyOf[1].items`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.columns`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Use only these value columns of the table file, written as their full headers; all columns when omitted. Used only with table."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.columns.items`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "Where the bits columns of the table file sit in the frames. Used only with table."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "name",
+    "frame_id",
+    "bits"
+  ],
+  "description": "Where one bits column of the table file sits in the frame, written as in signals of a decode config; choices can be added.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.name`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "The name in the header of this column."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.channel`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "description": "CAN channels in user configuration start at 1; 1 maps to internal channel 0. If omitted, inherits the source's unique channel."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.frame_id`
+
+```json
+{
+  "description": "CAN message ID, as an integer or string. 0x is hexadecimal, 0b binary, and no prefix decimal. The parsed value must be 0 to 536870911; an explicitly standard frame is limited to 2047."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.frame_id.oneOf[0]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 536870911
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.frame_id.oneOf[1]`
+
+```json
+{
+  "type": "string",
+  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)(?![\\s\\S])",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits`
+
+```json
+{
+  "type": "object",
+  "description": "Takes the value straight from the bytes and bits of the frame, without a DBC; write either this or signal. Give the position in one way: byte (with byte_count for whole bytes, or with bit for some bits of one byte) or start_bit (with bit_count). There is no DBC cycle time, so the signal needs valid_for or period, or both.",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.byte`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 63,
+  "description": "Position: the byte to start from; the first byte is 0. On its own or with byte_count it takes whole bytes; with bit it takes some bits of this byte. Write either this or start_bit."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.byte_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "Position by bytes: how many bytes, 1 to 64; 1 when omitted. Used only with byte, not together with bit. More than 8 bytes are not a number: the value is written as a string of bytes, and byte_order, signed, factor and offset cannot be used."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 7,
+  "description": "Takes one bit or several consecutive bits of one byte: the bit to start from, where the lowest bit is 0 and the highest is 7. For several bits add bit_count, counted towards the higher bits; they must stay inside this byte. Used only with byte, not together with byte_count. For example {\"byte\": 3, \"bit\": 5} is bit 5 of byte 3."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.start_bit`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 511,
+  "description": "Position by bits: the start bit, with the same meaning as in a DBC file. Bit number = byte number × 8 + bit number inside the byte, where the lowest bit of a byte is 0; for little_endian the start bit is the lowest bit, for big_endian it is the highest bit. Either this or byte."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.bit_count`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 64,
+  "description": "Number of bits: with start_bit 1 to 64, required; with bit 1 to 8, 1 when omitted, and bit plus bit_count must not exceed 8. Used only with start_bit or bit."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.byte_order`
+
+```json
+{
+  "enum": [
+    "big_endian",
+    "little_endian"
+  ],
+  "description": "Byte order: big_endian puts the high byte first (Motorola), little_endian the low byte first (Intel). Required with start_bit, and with byte when there is more than one byte; there is no default."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.signed`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether the raw value is a signed (two's complement) number; false when left out."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.factor`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset, applied once when the value is taken; 1 when left out, and it cannot be 0. With an integer the result stays an integer."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "Value = raw × factor + offset; 0 when left out."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.only_if`
+
+```json
+{
+  "type": "object",
+  "minProperties": 1,
+  "propertyNames": {
+    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+  },
+  "description": "Only frames in which all these bytes have the given values carry this signal; other frames do not update it. Keys are byte numbers (counted from 0, written as quoted numbers), values are integers from 0 to 255, for example {\"1\": 98, \"2\": 241}; in YAML a value can be written as 0x62. When left out, every frame of this ID carries the signal."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.bits.properties.only_if.additionalProperties`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "maximum": 255
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.unit`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "The unit of this column; only shown, never used to convert values."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.is_extended`
+
+```json
+{
+  "type": "boolean",
+  "description": "Optional standard/extended frame constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.is_fd`
+
+```json
+{
+  "type": "boolean",
+  "description": "Optional CAN/CAN FD constraint. If omitted, use DBC and actual frames; request an explicit value only when ambiguous. Explicit null is invalid."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.choices`
+
+```json
+{
+  "type": "array",
+  "minItems": 1,
+  "description": "The text of each raw code: [[code, text], ...]. Codes are whole numbers; no code and no text may appear twice. Once written, the cells of the table file can hold these texts."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.choices.items`
+
+```json
+{
+  "type": "array",
+  "minItems": 2,
+  "maxItems": 2,
+  "items": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.choices.items.prefixItems[0]`
+
+```json
+{
+  "type": "integer"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.signals.items.properties.choices.items.prefixItems[1]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave`
+
+```json
+{
+  "description": "Built-in wave: type is sine, pulse (square wave), saw, exp (exponential) or noise; the other keys are the parameters of that wave."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[0]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "type",
+    "amplitude",
+    "period"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[0].properties.type`
+
+```json
+{
+  "const": "sine",
+  "description": "The kind of wave; it decides which other parameters are written."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[0].properties.offset`
+
+```json
+{
+  "type": "number",
+  "description": "Centre value (physical value); 0 when omitted."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[0].properties.amplitude`
+
+```json
+{
+  "type": "number",
+  "description": "Amplitude: how far the value moves from the centre value at most."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[0].properties.period`
+
+```json
+{
+  "description": "Length of one period: seconds, or a duration with a unit (such as 2s or 500ms); must be more than 0."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[0].properties.period.anyOf[0]`
+
+```json
+{
+  "type": "number"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[0].properties.period.anyOf[1]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[0].properties.phase`
+
+```json
+{
+  "type": "number",
+  "description": "Phase in degrees; it moves the wave earlier by phase / 360 of a period. 0 when omitted."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "type",
+    "low",
+    "high",
+    "period"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1].properties.type`
+
+```json
+{
+  "const": "pulse",
+  "description": "The kind of wave; it decides which other parameters are written."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1].properties.low`
+
+```json
+{
+  "type": "number",
+  "description": "The lowest physical value in each period."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1].properties.high`
+
+```json
+{
+  "type": "number",
+  "description": "The highest physical value in each period."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1].properties.period`
+
+```json
+{
+  "description": "Length of one period: seconds, or a duration with a unit (such as 2s or 500ms); must be more than 0."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1].properties.period.anyOf[0]`
+
+```json
+{
+  "type": "number"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1].properties.period.anyOf[1]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1].properties.duty`
+
+```json
+{
+  "type": "number",
+  "exclusiveMinimum": 0,
+  "exclusiveMaximum": 1,
+  "description": "The part of each period that is high, more than 0 and less than 1; 0.5 when omitted."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[1].properties.phase`
+
+```json
+{
+  "type": "number",
+  "description": "Phase in degrees; it moves the wave earlier by phase / 360 of a period. 0 when omitted."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "type",
+    "low",
+    "high",
+    "period"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2].properties.type`
+
+```json
+{
+  "const": "saw",
+  "description": "The kind of wave; it decides which other parameters are written."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2].properties.low`
+
+```json
+{
+  "type": "number",
+  "description": "The lowest physical value in each period."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2].properties.high`
+
+```json
+{
+  "type": "number",
+  "description": "The highest physical value in each period."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2].properties.period`
+
+```json
+{
+  "description": "Length of one period: seconds, or a duration with a unit (such as 2s or 500ms); must be more than 0."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2].properties.period.anyOf[0]`
+
+```json
+{
+  "type": "number"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2].properties.period.anyOf[1]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2].properties.rise`
+
+```json
+{
+  "type": "number",
+  "minimum": 0,
+  "maximum": 1,
+  "description": "The part of each period that rises, 0 to 1; 0.5 when omitted (a triangle wave), 1 only rises, 0 only falls."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[2].properties.phase`
+
+```json
+{
+  "type": "number",
+  "description": "Phase in degrees; it moves the wave earlier by phase / 360 of a period. 0 when omitted."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[3]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "type",
+    "from",
+    "to",
+    "tau"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[3].properties.type`
+
+```json
+{
+  "const": "exp",
+  "description": "The kind of wave; it decides which other parameters are written."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[3].properties.from`
+
+```json
+{
+  "type": "number",
+  "description": "The physical value when t is 0; the change starts from it."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[3].properties.to`
+
+```json
+{
+  "type": "number",
+  "description": "The physical value approached over time."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[3].properties.tau`
+
+```json
+{
+  "description": "Time constant: seconds, or a duration with a unit; must be more than 0."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[3].properties.tau.anyOf[0]`
+
+```json
+{
+  "type": "number"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[3].properties.tau.anyOf[1]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[4]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "type",
+    "mean",
+    "sigma"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[4].properties.type`
+
+```json
+{
+  "const": "noise",
+  "description": "The kind of wave; it decides which other parameters are written."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[4].properties.mean`
+
+```json
+{
+  "type": "number",
+  "description": "Mean of the normal distribution (physical value)."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[4].properties.sigma`
+
+```json
+{
+  "type": "number",
+  "minimum": 0,
+  "description": "Standard deviation of the normal distribution, at least 0."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[4].properties.seed`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "description": "Seed of the random numbers, a whole number of at least 0. When it is left out, the number of this edit in the summary is used (1 for edit 1), so noise edits without a seed are independent of each other. The same input, configuration and seed give the same result."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[5]`
+
+```json
+{
+  "type": "object",
+  "required": [
+    "type",
+    "min",
+    "max"
+  ],
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[5].properties.type`
+
+```json
+{
+  "const": "noise",
+  "description": "The kind of wave; it decides which other parameters are written."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[5].properties.min`
+
+```json
+{
+  "type": "number",
+  "description": "Smallest value of the uniform distribution (physical value)."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[5].properties.max`
+
+```json
+{
+  "type": "number",
+  "description": "Largest value of the uniform distribution (physical value)."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.wave.oneOf[5].properties.seed`
+
+```json
+{
+  "type": "integer",
+  "minimum": 0,
+  "description": "Seed of the random numbers, a whole number of at least 0. When it is left out, the number of this edit in the summary is used (1 for edit 1), so noise edits without a seed are independent of each other. The same input, configuration and seed give the same result."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.from`
+
+```json
+{
+  "type": "string",
+  "minLength": 1,
+  "description": "The signal or derived item of the analysis to take the value from (a name in signals or derived; it may belong to another source). Each frame takes its value at that moment, converted to the unit of this position where the units allow it; frames at a moment without a valid value are not changed. Cannot be combined with value, raw, points, table, wave, origin, connect, outside, repeat or period."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.values`
+
+```json
+{
+  "enum": [
+    "physical",
+    "raw"
+  ],
+  "description": "What the numbers of this edit are: physical values (physical, when omitted) or raw codes (raw). With raw only the number of bits is checked, not the DBC range, and texts from the value table cannot be written. With table, columns whose header ends in raw always hold raw codes and do not need it; it decides about the other columns. Raw-code tables exported by 0.6.0 do not have this mark and must be written back with raw; if it is left out there is no error, and the codes are written as if they were physical values."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.apply`
+
+```json
+{
+  "enum": [
+    "set",
+    "add",
+    "multiply"
+  ],
+  "description": "How the value acts on the value in the frame: set replaces it (when omitted); add adds to it; multiply multiplies it. add and multiply start from the value left by the edits before this one, and frames whose original value is invalid or outside the DBC range are not changed. raw, texts and byte strings can only use set."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.connect`
+
+```json
+{
+  "enum": [
+    "previous",
+    "linear",
+    "smooth"
+  ],
+  "description": "How the points of the table are connected: previous holds each value until the next point (when omitted); linear uses straight lines; smooth uses a smooth curve."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.outside`
+
+```json
+{
+  "enum": [
+    "keep",
+    "hold"
+  ],
+  "description": "What happens outside the time range of the table: keep leaves the frames unchanged (when omitted); hold keeps the first and last values."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.overflow`
+
+```json
+{
+  "enum": [
+    "error",
+    "clamp"
+  ],
+  "description": "What happens when a computed value does not fit the signal, is outside the DBC range or falls on an invalid code: error makes the whole run fail (when omitted); clamp writes the nearest allowed value."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.origin`
+
+```json
+{
+  "enum": [
+    "file",
+    "activity"
+  ],
+  "description": "Where the times of a table or wave start from 0: file is the date line of the written file, the same seconds as at the start of each written ASC line (when omitted); activity is the start of each activity or segment that when refers to, so each one plays the table from the beginning; it needs when."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.repeat`
+
+```json
+{
+  "description": "How many times the table is played: a positive whole number, or forever; once when omitted."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.repeat.anyOf[0]`
+
+```json
+{
+  "const": "forever",
+  "description": "Repeat until there are no more frames."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.repeat.anyOf[1]`
+
+```json
+{
+  "type": "integer",
+  "minimum": 1
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.period`
+
+```json
+{
+  "description": "Length of one pass of the table: seconds, or a duration with a unit; from the first to the last point when omitted. Used only with repeat."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.period.anyOf[0]`
+
+```json
+{
+  "type": "number"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.can_frames.oneOf[1].properties.edits.items.properties.period.anyOf[1]`
+
+```json
+{
+  "type": "string",
+  "minLength": 1
 }
 ```
 
@@ -16002,6 +18693,132 @@ Start with the [configuration guide](../configuration.md). The paths below locat
   "type": "integer",
   "minimum": 0,
   "maximum": 63
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report`
+
+```json
+{
+  "description": "Whether to also write an HTML report of the run, run_report_<time>.html, to open in a browser: inputs, settings, rules, event timeline, result tables, data quality and signal curves around the events. On by default; false writes no report. To choose what the curves show, write an object with curves, extra_signals, pre and post instead of true. The result tables, the exports and the other files are the same either way.",
+  "default": true
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report.oneOf[0]`
+
+```json
+{
+  "type": "object",
+  "additionalProperties": false
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report.oneOf[0].properties.curves`
+
+```json
+{
+  "type": "boolean",
+  "description": "Whether to draw signal curves: a chart around each of the first events of every rule, and the same signals over the whole time range below the event timeline. On by default; a plan without rules has no curves. The other results are the same either way.",
+  "default": true
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report.oneOf[0].properties.extra_signals`
+
+```json
+{
+  "type": "array",
+  "maxItems": 4096,
+  "uniqueItems": true,
+  "description": "Names of more signals to draw, besides the ones that the rule conditions use, for example [pack_voltage]. Each must be defined under signals; derived signals and the results of transforms cannot be drawn. Leave it out for no more signals.",
+  "default": []
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report.oneOf[0].properties.extra_signals.items`
+
+```json
+{
+  "type": "string",
+  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report.oneOf[0].properties.extra_signals.items.not`
+
+```json
+{
+  "enum": [
+    "abs",
+    "isclose",
+    "False",
+    "None",
+    "True",
+    "and",
+    "as",
+    "assert",
+    "async",
+    "await",
+    "break",
+    "class",
+    "continue",
+    "def",
+    "del",
+    "elif",
+    "else",
+    "except",
+    "finally",
+    "for",
+    "from",
+    "global",
+    "if",
+    "import",
+    "in",
+    "is",
+    "lambda",
+    "nonlocal",
+    "not",
+    "or",
+    "pass",
+    "raise",
+    "return",
+    "try",
+    "while",
+    "with",
+    "yield"
+  ],
+  "description": "Reserved names are not allowed: \"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"."
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report.oneOf[0].properties.pre`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "How much time to draw before the start of an event: a non-negative duration with a unit. Leave it out for 5s.",
+  "default": "5s"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report.oneOf[0].properties.post`
+
+```json
+{
+  "type": "string",
+  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+  "description": "How much time to draw after the end of an event: a non-negative duration with a unit. Leave it out for 5s.",
+  "default": "5s"
+}
+```
+
+### `analysis.schema.json: $.properties.outputs.properties.html_report.oneOf[1]`
+
+```json
+{
+  "type": "boolean"
 }
 ```
 

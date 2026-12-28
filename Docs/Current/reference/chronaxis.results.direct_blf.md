@@ -5,7 +5,8 @@
 BLF文件的结构（与python-can的读写一致）：144字节文件头，之后是一个个容器对象；每个容器里是一段压缩过的字节，
 全部容器解压后首尾相接成一条“对象流”，流里是一个个对象（报文、错误帧、说明文字等），对象可以跨两个容器。
 每个对象以16字节的基本头开始（标记LOBJ、头长、头版本、对象长度、对象类型），接着是含时间的对象头，再接内容。
-读（BLFFileScanner）：逐个容器解压，顺着对象头往下走；连续的同类型同长度对象整批认出，用数组运算读出时间与字段。
+读（BLFFileScanner）：逐个容器解压，顺着对象头往下走；连续的同类型同长度对象整批认出，用数组运算读出时间与字段；长短交错时
+改为一次找出整块里的全部对象，按类型分组取字段。规整的CAN FD对象同样整批处理（MF4-01/E1），错误帧与不规整的CAN FD对象逐帧处理。
 只认python-can会交出的五种报文对象（类型1、86为经典帧，73为错误帧，100、101为CAN FD帧），其余对象跳过，与它相同。
 遇到认不出的结构抛DirectExportUnsupported，由调用方改走原有路径；文件内时间回退按原读取器的文字报错。
 写：rewrite_blf_objects把选中的对象复制出来，只改时间单位标志和8字节时间；build_blf_objects把帧字段整批拼成报文对象，
@@ -32,10 +33,18 @@ BLF文件的结构（与python-can的读写一致）：144字节文件头，之�
 |[`BLFFileScanner.batches`](#api-BLFFileScanner-batches)|从头读文件，逐块交出FrameBatch（可能为空批）。|
 |[`BLFFileScanner._inflate`](#api-BLFFileScanner-_inflate)|解压一组容器。|
 |[`BLFFileScanner._walk`](#api-BLFFileScanner-_walk)|解压一组容器，接在上一块剩下的字节后面，找出其中完整的报文对象。|
+|[`BLFFileScanner._locate`](#api-BLFFileScanner-_locate)|找出一块里的全部报文对象，分成若干组，每组的对象类型与头版本相同。|
+|[`BLFFileScanner._scattered`](#api-BLFFileScanner-_scattered)|对象长短交错时的找法：一次找出整块里的全部对象，按类型与头版本分组。|
+|[`BLFFileScanner._fields`](#api-BLFFileScanner-_fields)|取出一组对象的时间、帧型与各字段。|
+|[`_run_field`](#api-_run_field)|等间隔排列的一段对象里取一个字段。|
 |[`_library_frames`](#api-_library_frames)|让读取库解释若干个不常见的报文对象（错误帧、CAN FD），得到与逐帧读取相同的原帧。|
 |[`rewrite_blf_objects`](#api-rewrite_blf_objects)|把选中的报文对象复制出来，只改时间（给了channel时另改通道）。|
 |[`_special_object`](#api-_special_object)|把一帧错误帧或CAN FD帧写成报文对象，字段取值与python-can写出的相同。|
 |[`build_blf_objects`](#api-build_blf_objects)|把一批帧整批拼成报文对象，字段取值与python-can写出的相同。|
+|[`_object_heads`](#api-_object_heads)|建立一批报文对象并填好共同的字段。|
+|[`_classic_objects`](#api-_classic_objects)|把一批经典数据帧与远程帧拼成类型1的对象。|
+|[`_fd_objects`](#api-_fd_objects)|把一批规整的CAN FD帧拼成类型100的对象。|
+|[`_build_mixed`](#api-_build_mixed)|build_blf_objects遇到不只是经典数据帧的一批时的做法：各种帧分别生成，再放到各自的位置。|
 |[`_system_time`](#api-_system_time)|把不带时区的时间换成文件头里的八个字段。|
 |[`BLFContainerWriter`](#api-BLFContainerWriter)|把对象流切成容器压缩写出，结束时回填文件头。|
 |[`BLFContainerWriter.__init__`](#api-BLFContainerWriter-__init__)|写入占位文件头。|
@@ -47,11 +56,13 @@ BLF文件的结构（与python-can的读写一致）：144字节文件头，之�
 
 ```python
 from datetime import date
+from functools import partial
 from ..sources.blf import BLFRead, BLFSpec
+from ..sources.blf_blocks import frame_fields, object_marks, place_field
 from ..sources.raw_can import CANTextError
 from ..timebase.conversion import convert_time
 from .budget import _release_owned_ram, _reserve_owned_ram
-from .direct_frames import DirectExportUnsupported, EXTENDED_BIT, FLAG_REMOTE, FLAG_REMOTE_NO_DLC, FLAG_TX, FrameBatch, FrameColumns, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE, float_seconds_ns, gather_rows
+from .direct_frames import DirectExportUnsupported, EXTENDED_BIT, FD_SIZES, FLAG_BRS, FLAG_ESI, FLAG_REMOTE, FLAG_REMOTE_NO_DLC, FLAG_TX, FrameBatch, FrameColumns, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE, float_seconds_ns, gather_rows, record_view
 ```
 
 </details>
@@ -83,7 +94,7 @@ _strided(data, offset, stride, count, dtype)
 
 无；调用方保证最后一个字段不越界。
 
-源码：[`src/chronaxis/results/direct_blf.py:55`](../../../src/chronaxis/results/direct_blf.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:59`](../../../src/chronaxis/results/direct_blf.py#L59)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFFileScanner"></a>
 ## `BLFFileScanner`
@@ -99,7 +110,7 @@ BLFFileScanner(spec, budget, *, want_columns=False, chunk_bytes=BLF_CHUNK_BYTES,
 ```
 
 
-源码：[`src/chronaxis/results/direct_blf.py:64`](../../../src/chronaxis/results/direct_blf.py#L64)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:68`](../../../src/chronaxis/results/direct_blf.py#L68)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFFileScanner-__init__"></a>
 ### `BLFFileScanner.__init__`
@@ -129,7 +140,7 @@ None。
 
 DirectExportUnsupported为原读取器不能打开或确定时间（含absolute读取缺日期）；TypeError为spec类型不对。
 
-源码：[`src/chronaxis/results/direct_blf.py:72`](../../../src/chronaxis/results/direct_blf.py#L72)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:76`](../../../src/chronaxis/results/direct_blf.py#L76)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFFileScanner-analysis_ns"></a>
 ### `BLFFileScanner.analysis_ns`
@@ -154,7 +165,7 @@ int64数组。
 
 DirectExportUnsupported为时间超出换算范围。读取库的算法是“对象时间换成浮点秒，加上文件头开始时刻的浮点秒”，原读取器再把这个浮点秒精确换回纳秒并加平移。
 
-源码：[`src/chronaxis/results/direct_blf.py:106`](../../../src/chronaxis/results/direct_blf.py#L106)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:110`](../../../src/chronaxis/results/direct_blf.py#L110)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFFileScanner-rebuild_delta"></a>
 ### `BLFFileScanner.rebuild_delta`
@@ -181,7 +192,7 @@ int纳秒。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_blf.py:114`](../../../src/chronaxis/results/direct_blf.py#L114)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:118`](../../../src/chronaxis/results/direct_blf.py#L118)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFFileScanner-frame_line"></a>
 ### `BLFFileScanner.frame_line`
@@ -210,7 +221,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_blf.py:124`](../../../src/chronaxis/results/direct_blf.py#L124)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:128`](../../../src/chronaxis/results/direct_blf.py#L128)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFFileScanner-batches"></a>
 ### `BLFFileScanner.batches`
@@ -236,7 +247,7 @@ BLFFileScanner.batches()
 
 DirectExportUnsupported为文件结构不在直接导出范围内；CANTextError为文件内时间回退；OSError为读文件失败；取消回调的异常原样传出。
 
-源码：[`src/chronaxis/results/direct_blf.py:129`](../../../src/chronaxis/results/direct_blf.py#L129)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:133`](../../../src/chronaxis/results/direct_blf.py#L133)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFFileScanner-_inflate"></a>
 ### `BLFFileScanner._inflate`
@@ -261,7 +272,7 @@ bytes列表。
 
 DirectExportUnsupported为压缩数据损坏。
 
-源码：[`src/chronaxis/results/direct_blf.py:173`](../../../src/chronaxis/results/direct_blf.py#L173)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:177`](../../../src/chronaxis/results/direct_blf.py#L177)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFFileScanner-_walk"></a>
 ### `BLFFileScanner._walk`
@@ -289,7 +300,117 @@ BLFFileScanner._walk(tail, blobs, state, final)
 
 同batches()。
 
-源码：[`src/chronaxis/results/direct_blf.py:183`](../../../src/chronaxis/results/direct_blf.py#L183)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:187`](../../../src/chronaxis/results/direct_blf.py#L187)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-BLFFileScanner-_locate"></a>
+### `BLFFileScanner._locate`
+
+找出一块里的全部报文对象，分成若干组，每组的对象类型与头版本相同。
+
+```python
+BLFFileScanner._locate(data: bytes)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`data`|bytes|是|无|位置或关键字。data为一块解压后的字节。|
+
+#### 返回说明
+
+(各组, 最后一个完整对象的结束位置, 各组首尾相接后是否就是文件里的先后)；一组为(取字段的函数, 对象类型, 头长, 各对象的起点, 各对象的长度)，取字段的函数为read(位置, numpy类型)，给出各对象里从该位置起的一条记录，位置从对象开头算起。
+
+#### 异常说明
+
+DirectExportUnsupported为找不到下一个对象或对象长度不对。
+
+源码：[`src/chronaxis/results/direct_blf.py:219`](../../../src/chronaxis/results/direct_blf.py#L219)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-BLFFileScanner-_scattered"></a>
+### `BLFFileScanner._scattered`
+
+对象长短交错时的找法：一次找出整块里的全部对象，按类型与头版本分组。
+
+```python
+BLFFileScanner._scattered(data: bytes)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`data`|bytes|是|无|位置或关键字。data为一块解压后的字节，同_locate。|
+
+#### 返回说明
+
+(各组, 最后一个完整对象的结束位置)，组的内容同_locate；对象不是首尾相接时为None，由_locate接着逐段往下走。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/results/direct_blf.py:269`](../../../src/chronaxis/results/direct_blf.py#L269)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-BLFFileScanner-_fields"></a>
+### `BLFFileScanner._fields`
+
+取出一组对象的时间、帧型与各字段。
+
+```python
+BLFFileScanner._fields(data: bytes, read: object, kind: int, header: int, starts: np.ndarray, sizes: np.ndarray)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`data`|bytes|是|无|位置或关键字。data为一块解压后的字节|
+|`read`|object|是|无|位置或关键字。read为取字段的函数，见_locate|
+|`kind`|int|是|无|位置或关键字。kind为对象类型|
+|`header`|int|是|无|位置或关键字。header为对象头的字节数|
+|`starts`|np.ndarray|是|无|位置或关键字。starts为各对象的起点|
+|`sizes`|np.ndarray|是|无|位置或关键字。sizes为各对象的长度|
+
+#### 返回说明
+
+(对象时间int64纳秒, 帧型uint8, FrameColumns或None)。
+
+#### 异常说明
+
+DirectExportUnsupported为对象比它的类型需要的短、时间太大，或读取库不认其中的特殊帧。
+
+源码：[`src/chronaxis/results/direct_blf.py:289`](../../../src/chronaxis/results/direct_blf.py#L289)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_run_field"></a>
+## `_run_field`
+
+等间隔排列的一段对象里取一个字段。
+
+```python
+_run_field(data: bytes, found: int, stride: int, count: int, offset: int, dtype: object)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`data`|bytes|是|无|位置或关键字。data为bytes|
+|`found`|int|是|无|位置或关键字。found为第一个对象的起点|
+|`stride`|int|是|无|位置或关键字。stride为间隔|
+|`count`|int|是|无|位置或关键字。count为个数|
+|`offset`|int|是|无|位置或关键字。offset为字段在对象里的位置|
+|`dtype`|object|是|无|位置或关键字。dtype为字段类型。|
+
+### 返回说明
+
+只读数组（不复制）。
+
+### 异常说明
+
+无。
+
+源码：[`src/chronaxis/results/direct_blf.py:316`](../../../src/chronaxis/results/direct_blf.py#L316)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_library_frames"></a>
 ## `_library_frames`
@@ -314,7 +435,7 @@ LegacyRawFrame列表，与objects逐个对应。
 
 DirectExportUnsupported为读取库不认这些对象，或解释出来的帧数不符。做法: 把这些对象放进一个不压缩的容器、配上文件头，在内存里交给python-can的BLFReader读；只用它的公开接口。
 
-源码：[`src/chronaxis/results/direct_blf.py:275`](../../../src/chronaxis/results/direct_blf.py#L275)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:322`](../../../src/chronaxis/results/direct_blf.py#L322)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-rewrite_blf_objects"></a>
 ## `rewrite_blf_objects`
@@ -343,7 +464,7 @@ rewrite_blf_objects(buffer, start, length, stamp_ns, channel=None)
 
 无。每个对象开头起第16字节的时间单位标志改为2（纳秒），第24字节起的8字节时间改为新值；对象类型与其余字节原样保留。给了channel时，对象内容开头的通道字段（紧接在对象头之后，头长见基本头第4、5字节）改为新值：64字节CAN FD对象（类型101）占1个字节，其余四种报文对象（类型1、86、73、100）占2个字节（小端）。调用方已保证新通道号不超过255（ChannelMap的上限）。
 
-源码：[`src/chronaxis/results/direct_blf.py:300`](../../../src/chronaxis/results/direct_blf.py#L300)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:347`](../../../src/chronaxis/results/direct_blf.py#L347)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_special_object"></a>
 ## `_special_object`
@@ -369,7 +490,7 @@ bytes（长度是4的倍数）。
 
 ValueError为通道不能写成BLF，文字与原有导出相同；DirectExportUnsupported为既不是错误帧也不是CAN FD帧，或收发方向未知（由原有路径报错）。错误帧写成类型73（只保留通道、DLC、ID与前8个数据字节），CAN FD帧写成类型100。
 
-源码：[`src/chronaxis/results/direct_blf.py:332`](../../../src/chronaxis/results/direct_blf.py#L332)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:379`](../../../src/chronaxis/results/direct_blf.py#L379)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-build_blf_objects"></a>
 ## `build_blf_objects`
@@ -394,9 +515,113 @@ build_blf_objects(columns, kind, stamp_ns)
 
 ### 异常说明
 
-ValueError为远程帧没有DLC或通道超出范围，文字与原有导出相同；DirectExportUnsupported为特殊帧没有原帧可用。经典数据帧与远程帧写成类型1的对象（48字节）；错误帧、CAN FD帧很少，逐帧生成后插回原位置。
+ValueError为远程帧没有DLC或通道超出范围，文字与原有导出相同；DirectExportUnsupported为特殊帧没有原帧可用。经典数据帧与远程帧写成类型1的对象（48字节），CAN FD帧写成类型100的对象（116字节），两种都整批生成；放了原帧的帧逐帧生成。
 
-源码：[`src/chronaxis/results/direct_blf.py:358`](../../../src/chronaxis/results/direct_blf.py#L358)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:405`](../../../src/chronaxis/results/direct_blf.py#L405)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_object_heads"></a>
+## `_object_heads`
+
+建立一批报文对象并填好共同的字段。
+
+```python
+_object_heads(dtype: np.dtype, object_type: int, columns: 'FrameColumns', stamp_ns: np.ndarray)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`dtype`|np.dtype|是|无|位置或关键字。dtype为对象的记录类型|
+|`object_type`|int|是|无|位置或关键字。object_type为对象类型|
+|`columns`|[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)|是|无|位置或关键字。columns为这些帧的字段列|
+|`stamp_ns`|np.ndarray|是|无|位置或关键字。stamp_ns为各帧距文件开始时刻的纳秒（int64）|
+
+### 返回说明
+
+记录数组，数据字节与CAN FD专有字段为0。
+
+### 异常说明
+
+ValueError为通道超出范围。
+
+源码：[`src/chronaxis/results/direct_blf.py:420`](../../../src/chronaxis/results/direct_blf.py#L420)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_classic_objects"></a>
+## `_classic_objects`
+
+把一批经典数据帧与远程帧拼成类型1的对象。
+
+```python
+_classic_objects(columns: 'FrameColumns', kind: np.ndarray, stamp_ns: np.ndarray)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`columns`|[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)|是|无|位置或关键字。columns为这些帧的字段列|
+|`kind`|np.ndarray|是|无|位置或关键字。kind为各帧的帧型，只有数据帧与远程帧|
+|`stamp_ns`|np.ndarray|是|无|位置或关键字。stamp_ns为各帧距文件开始时刻的纳秒（int64）。|
+
+### 返回说明
+
+记录数组。
+
+### 异常说明
+
+ValueError为通道超出范围。
+
+源码：[`src/chronaxis/results/direct_blf.py:435`](../../../src/chronaxis/results/direct_blf.py#L435)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_fd_objects"></a>
+## `_fd_objects`
+
+把一批规整的CAN FD帧拼成类型100的对象。
+
+```python
+_fd_objects(columns: 'FrameColumns', stamp_ns: np.ndarray)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`columns`|[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)|是|无|位置或关键字。columns为这些帧的字段列，都是规整的CAN FD帧|
+|`stamp_ns`|np.ndarray|是|无|位置或关键字。stamp_ns为各帧距文件开始时刻的纳秒（int64）。|
+
+### 返回说明
+
+记录数组。
+
+### 异常说明
+
+ValueError为通道超出范围。
+
+源码：[`src/chronaxis/results/direct_blf.py:447`](../../../src/chronaxis/results/direct_blf.py#L447)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_build_mixed"></a>
+## `_build_mixed`
+
+build_blf_objects遇到不只是经典数据帧的一批时的做法：各种帧分别生成，再放到各自的位置。
+
+```python
+_build_mixed(columns: 'FrameColumns', kind: np.ndarray, stamp_ns: np.ndarray)
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`columns`|[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)|是|无|位置或关键字。columns为这批帧的字段列|
+|`kind`|np.ndarray|是|无|位置或关键字。kind为各帧的帧型|
+|`stamp_ns`|np.ndarray|是|无|位置或关键字。stamp_ns为各帧距文件开始时刻的纳秒（int64）。返回、|
+
+### 异常说明
+
+同build_blf_objects。
+
+源码：[`src/chronaxis/results/direct_blf.py:459`](../../../src/chronaxis/results/direct_blf.py#L459)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_system_time"></a>
 ## `_system_time`
@@ -422,7 +647,7 @@ _system_time(value_ns, round_up)
 
 无。
 
-源码：[`src/chronaxis/results/direct_blf.py:407`](../../../src/chronaxis/results/direct_blf.py#L407)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:486`](../../../src/chronaxis/results/direct_blf.py#L486)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFContainerWriter"></a>
 ## `BLFContainerWriter`
@@ -437,7 +662,7 @@ BLFContainerWriter(stream, budget, *, pool=None)
 ```
 
 
-源码：[`src/chronaxis/results/direct_blf.py:425`](../../../src/chronaxis/results/direct_blf.py#L425)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:504`](../../../src/chronaxis/results/direct_blf.py#L504)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFContainerWriter-__init__"></a>
 ### `BLFContainerWriter.__init__`
@@ -464,7 +689,7 @@ None。
 
 写文件或磁盘额度错误。
 
-源码：[`src/chronaxis/results/direct_blf.py:432`](../../../src/chronaxis/results/direct_blf.py#L432)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:511`](../../../src/chronaxis/results/direct_blf.py#L511)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFContainerWriter-write"></a>
 ### `BLFContainerWriter.write`
@@ -490,7 +715,7 @@ None。
 
 写文件或磁盘额度错误。攒够一批容器才压缩写盘。
 
-源码：[`src/chronaxis/results/direct_blf.py:441`](../../../src/chronaxis/results/direct_blf.py#L441)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:520`](../../../src/chronaxis/results/direct_blf.py#L520)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFContainerWriter-_flush"></a>
 ### `BLFContainerWriter._flush`
@@ -515,7 +740,7 @@ None。
 
 写文件或磁盘额度错误。
 
-源码：[`src/chronaxis/results/direct_blf.py:449`](../../../src/chronaxis/results/direct_blf.py#L449)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:528`](../../../src/chronaxis/results/direct_blf.py#L528)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFContainerWriter-finish"></a>
 ### `BLFContainerWriter.finish`
@@ -541,4 +766,4 @@ None。
 
 写文件或磁盘额度错误。本方法不关闭输出流。
 
-源码：[`src/chronaxis/results/direct_blf.py:464`](../../../src/chronaxis/results/direct_blf.py#L464)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_blf.py:543`](../../../src/chronaxis/results/direct_blf.py#L543)（行号对应 Chronaxis 0.7.0 源码）。

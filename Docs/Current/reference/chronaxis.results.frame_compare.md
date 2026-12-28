@@ -40,10 +40,15 @@
 |[`FrameSet._digest`](#api-FrameSet-_digest)|按比较口径算两种摘要。|
 |[`FrameSet.take`](#api-FrameSet-take)|取其中若干帧。|
 |[`FrameSet.concatenate`](#api-FrameSet-concatenate)|把几批接起来。|
-|[`FrameSet.payload`](#api-FrameSet-payload)|第row帧的数据字节（按DLC换算的长度；CAN FD取完整数据）。|
+|[`FrameSet.payload`](#api-FrameSet-payload)|第row帧的数据字节（经典帧按DLC、最多8个；远程帧与错误帧没有）。|
 |[`pair_by_key`](#api-pair_by_key)|在相同key里按时间先后配对：两边从最早的帧开始，时间差不超过limit就配上，否则较早的一帧落单、看它的下一帧。|
 |[`sequence_operations`](#api-sequence_operations)|把两列摘要对齐，给出与difflib的get_opcodes相同形式的操作（'equal'、'delete'、'insert'、'replace'）。|
 |[`adjacent_pairs`](#api-adjacent_pairs)|“时间不同”的配对：内容相同、按时间排在相邻位置（中间没有别的同样内容的帧）、分属两边、都还没配上、时间差不超过window。|
+|[`DifferenceTimes`](#api-DifferenceTimes)|一类差异的时刻，给HTML报告的差异位置图用（HTML-REPORT-01/B3）。内存固定：最多留16384个时刻（128 KiB）。|
+|[`DifferenceTimes.__init__`](#api-DifferenceTimes-__init__)|建立空的记录。|
+|[`DifferenceTimes.add`](#api-DifferenceTimes-add)|收下若干时刻，先后不限。|
+|[`DifferenceTimes._thin`](#api-DifferenceTimes-_thin)|分格，每格只留最早与最晚两个时刻。|
+|[`DifferenceTimes.items`](#api-DifferenceTimes-items)|按色块图的写法逐个给出时刻，从早到晚。|
 |[`DifferenceSink`](#api-DifferenceSink)|收下比对结果：计数、按报文的统计、前DETAIL_LIMIT处差异的明细，以及（要求时）逐处写进差异表。|
 |[`DifferenceSink.__init__`](#api-DifferenceSink-__init__)|建立空的汇总。|
 |[`DifferenceSink._message`](#api-DifferenceSink-_message)|一帧所属的报文。|
@@ -70,9 +75,8 @@
 
 ```python
 from dataclasses import dataclass, field
-from hashlib import blake2b
 from .channel_map import row_channels
-from .direct_frames import EXTENDED_BIT, FLAG_TX, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE
+from .direct_frames import FLAG_BRS, FLAG_ESI, FLAG_TX, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE, stacked_data
 ```
 
 </details>
@@ -100,7 +104,7 @@ class CompareRule
 |`lower_ns`|int &#124; None|否|None|只比这个时刻及以后的帧（分析时间纳秒）；None表示不限。|
 |`upper_ns`|int &#124; None|否|None|只比这个时刻以前的帧（不含）；None表示不限。|
 
-源码：[`src/chronaxis/results/frame_compare.py:46`](../../../src/chronaxis/results/frame_compare.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:48`](../../../src/chronaxis/results/frame_compare.py#L48)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CompareRule-__post_init__"></a>
 ### `CompareRule.__post_init__`
@@ -128,7 +132,7 @@ ValueError为容差、时间窗不是非负整数、时间窗小于容差、igno
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:60`](../../../src/chronaxis/results/frame_compare.py#L60)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:62`](../../../src/chronaxis/results/frame_compare.py#L62)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CompareRule-by_time"></a>
 ### `CompareRule.by_time`
@@ -158,7 +162,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/results/frame_compare.py:72`](../../../src/chronaxis/results/frame_compare.py#L72)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:74`](../../../src/chronaxis/results/frame_compare.py#L74)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_mix"></a>
 ## `_mix`
@@ -185,7 +189,7 @@ _mix(values: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_compare.py:77`](../../../src/chronaxis/results/frame_compare.py#L77)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:79`](../../../src/chronaxis/results/frame_compare.py#L79)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet"></a>
 ## `FrameSet`
@@ -195,8 +199,8 @@ _mix(values: np.ndarray) -> np.ndarray
 各数组长度相同：time为分析时间（int64纳秒）；file为来自第几个文件（int32，按这一边文件的先后，从0起）；
 ordinal为文件里第几帧（int64，从1起）；channel为通道号（int64，从1起，原帧没有整数通道时为-1）；
 ident为报文ID，扩展帧加上EXTENDED_BIT（int64；错误帧为-1）；kind为帧型（uint8，KIND_*）；tx为是否发送方向（bool）；
-dlc为DLC编码（uint8）；data为前8个数据字节（(n, 8) uint8，没有的字节为0）；wide为None或对象数组（CAN FD帧放完整数据bytes，
-其余为None）；fd为CAN FD标志（uint8，BRS为1、ESI为2）；message为“通道＋ID＋帧型”的摘要，content为整帧内容的摘要（uint64），
+dlc为DLC编码（uint8，CAN FD帧为数据字节数）；data为数据字节（(n, 宽度) uint8，没有的字节为0；宽度是8的倍数，有CAN FD帧时按最长的一帧取）；
+size为数据字节数（int64）；fd为CAN FD标志（uint8，BRS为1、ESI为2）；message为“通道＋ID＋帧型”的摘要，content为整帧内容的摘要（uint64），
 两者都按比较口径去掉不比的项后算出。
 
 ```python
@@ -207,10 +211,10 @@ FrameSet(**arrays: np.ndarray) -> None
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`__slots__`|类属性|类成员，不作为构造参数填写|('time', 'file', 'ordinal', 'channel', 'ident', 'kind', 'tx', 'dlc', 'data', 'wide', 'fd', 'message', 'content')|各列的名字，含义见类说明。|
+|`__slots__`|类属性|类成员，不作为构造参数填写|('time', 'file', 'ordinal', 'channel', 'ident', 'kind', 'tx', 'dlc', 'data', 'size', 'fd', 'message', 'content')|各列的名字，含义见类说明。|
 |`_FIELDS`|类属性|类成员，不作为构造参数填写|__slots__|取子集、接起来时逐列处理的列名，与__slots__相同。|
 
-源码：[`src/chronaxis/results/frame_compare.py:89`](../../../src/chronaxis/results/frame_compare.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:91`](../../../src/chronaxis/results/frame_compare.py#L91)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet-__init__"></a>
 ### `FrameSet.__init__`
@@ -237,7 +241,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:103`](../../../src/chronaxis/results/frame_compare.py#L103)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:105`](../../../src/chronaxis/results/frame_compare.py#L105)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet-__len__"></a>
 ### `FrameSet.__len__`
@@ -265,7 +269,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/frame_compare.py:108`](../../../src/chronaxis/results/frame_compare.py#L108)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:110`](../../../src/chronaxis/results/frame_compare.py#L110)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet-empty"></a>
 ### `FrameSet.empty`
@@ -295,7 +299,7 @@ FrameSet。
 
 返回类型：[FrameSet](chronaxis.results.frame_compare.md#api-FrameSet)。
 
-源码：[`src/chronaxis/results/frame_compare.py:113`](../../../src/chronaxis/results/frame_compare.py#L113)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:115`](../../../src/chronaxis/results/frame_compare.py#L115)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet-from_batch"></a>
 ### `FrameSet.from_batch`
@@ -324,11 +328,11 @@ FrameSet。
 
 #### 异常说明
 
-ValueError为没有帧字段。经典数据帧与远程帧整批取列；错误帧与CAN FD帧逐帧从原帧取（它们在帧字段里只放原帧）。
+ValueError为没有帧字段。整批取列；错误帧与不规整的CAN FD帧逐帧从原帧取（它们在帧字段里只放原帧）。BLF的经典帧固定存8个字节，DLC以外的几个可能是记录设备留下的残值，不是这一帧的数据：清成0再比（BUG-COMPARE-001）。
 
 返回类型：[FrameSet](chronaxis.results.frame_compare.md#api-FrameSet)。
 
-源码：[`src/chronaxis/results/frame_compare.py:121`](../../../src/chronaxis/results/frame_compare.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:123`](../../../src/chronaxis/results/frame_compare.py#L123)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet-_digest"></a>
 ### `FrameSet._digest`
@@ -351,11 +355,11 @@ None（写入message、content）。
 
 #### 异常说明
 
-无。message＝通道（不比通道时为0）、ID、帧型；content＝message再加DLC、方向（不比方向时不加）、CAN FD标志与数据字节；CAN FD帧超过8字节的数据另取blake2b的8字节摘要并进去。
+无。message＝通道（不比通道时为0）、ID、帧型；content＝message再加DLC、方向（不比方向时不加）、CAN FD标志与数据字节；CAN FD帧再并入数据字节数与第8字节以后的内容：每8个字节算一个数，打散后乘上各自的奇数再相加；全0的不起作用，所以与数据列有多宽无关。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:168`](../../../src/chronaxis/results/frame_compare.py#L168)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:174`](../../../src/chronaxis/results/frame_compare.py#L174)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet-take"></a>
 ### `FrameSet.take`
@@ -382,7 +386,7 @@ FrameSet.take(selection: 'np.ndarray | slice') -> 'FrameSet'
 
 返回类型：[FrameSet](chronaxis.results.frame_compare.md#api-FrameSet)。
 
-源码：[`src/chronaxis/results/frame_compare.py:184`](../../../src/chronaxis/results/frame_compare.py#L184)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:192`](../../../src/chronaxis/results/frame_compare.py#L192)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet-concatenate"></a>
 ### `FrameSet.concatenate`
@@ -407,16 +411,16 @@ FrameSet.concatenate(parts: 'list[FrameSet]') -> 'FrameSet'
 
 #### 异常说明
 
-无。只要有一批带wide，接起来的结果就带wide（其余位置为None）。
+无。数据列的宽度取最宽的。
 
 返回类型：[FrameSet](chronaxis.results.frame_compare.md#api-FrameSet)。
 
-源码：[`src/chronaxis/results/frame_compare.py:189`](../../../src/chronaxis/results/frame_compare.py#L189)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:197`](../../../src/chronaxis/results/frame_compare.py#L197)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameSet-payload"></a>
 ### `FrameSet.payload`
 
-第row帧的数据字节（按DLC换算的长度；CAN FD取完整数据）。
+第row帧的数据字节（经典帧按DLC、最多8个；远程帧与错误帧没有）。
 
 ```python
 FrameSet.payload(row: int) -> bytes
@@ -438,7 +442,7 @@ bytes。
 
 返回类型：bytes。
 
-源码：[`src/chronaxis/results/frame_compare.py:205`](../../../src/chronaxis/results/frame_compare.py#L205)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:207`](../../../src/chronaxis/results/frame_compare.py#L207)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-pair_by_key"></a>
 ## `pair_by_key`
@@ -469,7 +473,7 @@ pair_by_key(key_a: np.ndarray, time_a: np.ndarray, key_b: np.ndarray, time_b: np
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_compare.py:214`](../../../src/chronaxis/results/frame_compare.py#L214)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:212`](../../../src/chronaxis/results/frame_compare.py#L212)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-sequence_operations"></a>
 ## `sequence_operations`
@@ -497,7 +501,7 @@ sequence_operations(first: np.ndarray, second: np.ndarray) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/frame_compare.py:283`](../../../src/chronaxis/results/frame_compare.py#L283)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:281`](../../../src/chronaxis/results/frame_compare.py#L281)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-adjacent_pairs"></a>
 ## `adjacent_pairs`
@@ -530,38 +534,40 @@ adjacent_pairs(content_a: np.ndarray, time_a: np.ndarray, free_a: np.ndarray, co
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_compare.py:337`](../../../src/chronaxis/results/frame_compare.py#L337)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:335`](../../../src/chronaxis/results/frame_compare.py#L335)（行号对应 Chronaxis 0.7.0 源码）。
 
-<a id="api-DifferenceSink"></a>
-## `DifferenceSink`
+<a id="api-DifferenceTimes"></a>
+## `DifferenceTimes`
 
-收下比对结果：计数、按报文的统计、前DETAIL_LIMIT处差异的明细，以及（要求时）逐处写进差异表。
+一类差异的时刻，给HTML报告的差异位置图用（HTML-REPORT-01/B3）。内存固定：最多留16384个时刻（128 KiB）。
 
-counts为各类差异与“相同”的帧对数；frames为两边参与比较的帧数；messages为{(通道, ID, 帧型): [A帧数, B帧数, 只有A, 只有B,
-内容不同, 时间不同]}；details为明细（dict列表，按时间先后，最多DETAIL_LIMIT项）；time_offsets为“时间不同”各对的B减A时间差的样本
-（最多10000个，用来提示两边时钟差）；write_row为None或逐处写差异表的函数（参数为一处差异的dict）。
+放得下时全部留着。放不下时按时间分格，每格只留最早与最晚两个；格宽是2的整数次方纳秒，从1纳秒起加倍，
+直到有时刻的格子不超过4096个。这时格宽不到全部时刻跨度的1/2000（窄一半时有时刻的格子已超过4096个），而图最宽1000个像素列、画的范围不小于这个跨度，
+所以一格最多碰到相邻两个像素列，这两列有没有差异由最早与最晚两个时刻就能定：按像素合并的结果与留着全部时刻时相同。
+count为一共收下多少个。
 
 ```python
-DifferenceSink(write_row: 'callable | None'=None) -> None
+DifferenceTimes() -> None
 ```
 
 
-源码：[`src/chronaxis/results/frame_compare.py:378`](../../../src/chronaxis/results/frame_compare.py#L378)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:376`](../../../src/chronaxis/results/frame_compare.py#L376)（行号对应 Chronaxis 0.7.0 源码）。
 
-<a id="api-DifferenceSink-__init__"></a>
-### `DifferenceSink.__init__`
+<a id="api-DifferenceTimes-__init__"></a>
+### `DifferenceTimes.__init__`
 
-建立空的汇总。
+建立空的记录。
 
 ```python
-DifferenceSink.__init__(write_row: 'callable | None'=None) -> None
+DifferenceTimes.__init__() -> None
 ```
 
-#### 参数
+参数：无显式参数。
 
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`write_row`|callable &#124; None|否|None|位置或关键字。逐处写差异表的函数，None表示不写。|
+
+#### 参数说明
+
+无。
 
 #### 返回说明
 
@@ -573,7 +579,134 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:386`](../../../src/chronaxis/results/frame_compare.py#L386)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:385`](../../../src/chronaxis/results/frame_compare.py#L385)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-DifferenceTimes-add"></a>
+### `DifferenceTimes.add`
+
+收下若干时刻，先后不限。
+
+```python
+DifferenceTimes.add(times: np.ndarray) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`times`|np.ndarray|是|无|位置或关键字。时刻（int64纳秒）。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/frame_compare.py:392`](../../../src/chronaxis/results/frame_compare.py#L392)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-DifferenceTimes-_thin"></a>
+### `DifferenceTimes._thin`
+
+分格，每格只留最早与最晚两个时刻。
+
+```python
+DifferenceTimes._thin() -> None
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/frame_compare.py:402`](../../../src/chronaxis/results/frame_compare.py#L402)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-DifferenceTimes-items"></a>
+### `DifferenceTimes.items`
+
+按色块图的写法逐个给出时刻，从早到晚。
+
+```python
+DifferenceTimes.items(limit: int) -> 'Iterator'
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`limit`|int|是|无|位置或关键字。图上一行最多单独画几个。|
+
+#### 返回说明
+
+迭代器，每项(时刻, None)。
+
+#### 异常说明
+
+无。很多差异在同一时刻时，留下的可能不到limit个；这时重复最后一个，让总数仍然超过limit，图按“太多”处理。
+
+返回类型：Iterator。
+
+源码：[`src/chronaxis/results/frame_compare.py:414`](../../../src/chronaxis/results/frame_compare.py#L414)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-DifferenceSink"></a>
+## `DifferenceSink`
+
+收下比对结果：计数、按报文的统计、前DETAIL_LIMIT处差异的明细，以及（要求时）逐处写进差异表。
+
+counts为各类差异与“相同”的帧对数；frames为两边参与比较的帧数；messages为{(通道, ID, 帧型): [A帧数, B帧数, 只有A, 只有B,
+内容不同, 时间不同]}；details为明细（dict列表，按时间先后，最多DETAIL_LIMIT项）；time_offsets为“时间不同”各对的B减A时间差的样本
+（最多10000个，用来提示两边时钟差）；write_row为None或逐处写差异表的函数（参数为一处差异的dict）；
+times为None，或每类差异各一个DifferenceTimes（写HTML报告时才有）。
+
+```python
+DifferenceSink(write_row: 'callable | None'=None, *, keep_times: bool=False) -> None
+```
+
+
+源码：[`src/chronaxis/results/frame_compare.py:427`](../../../src/chronaxis/results/frame_compare.py#L427)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-DifferenceSink-__init__"></a>
+### `DifferenceSink.__init__`
+
+建立空的汇总。
+
+```python
+DifferenceSink.__init__(write_row: 'callable | None'=None, *, keep_times: bool=False) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`write_row`|callable &#124; None|否|None|位置或关键字。逐处写差异表的函数，None表示不写；keep_times (bool): 是否记下各类差异的时刻。|
+|`keep_times`|bool|否|False|仅关键字。keep_times (bool): 是否记下各类差异的时刻。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/frame_compare.py:436`](../../../src/chronaxis/results/frame_compare.py#L436)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DifferenceSink-_message"></a>
 ### `DifferenceSink._message`
@@ -603,7 +736,7 @@ DifferenceSink._message(frames: FrameSet, row: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_compare.py:396`](../../../src/chronaxis/results/frame_compare.py#L396)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:448`](../../../src/chronaxis/results/frame_compare.py#L448)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DifferenceSink-count_frames"></a>
 ### `DifferenceSink.count_frames`
@@ -631,7 +764,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:400`](../../../src/chronaxis/results/frame_compare.py#L400)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:452`](../../../src/chronaxis/results/frame_compare.py#L452)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DifferenceSink-same"></a>
 ### `DifferenceSink.same`
@@ -658,7 +791,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:412`](../../../src/chronaxis/results/frame_compare.py#L412)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:464`](../../../src/chronaxis/results/frame_compare.py#L464)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DifferenceSink-add"></a>
 ### `DifferenceSink.add`
@@ -689,7 +822,7 @@ write_row的异常。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:416`](../../../src/chronaxis/results/frame_compare.py#L416)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:468`](../../../src/chronaxis/results/frame_compare.py#L468)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DifferenceSink-_detail"></a>
 ### `DifferenceSink._detail`
@@ -720,7 +853,7 @@ dict（kind、message、a、b，a、b为该边帧的time_ns、file、ordinal、d
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/frame_compare.py:442`](../../../src/chronaxis/results/frame_compare.py#L442)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:499`](../../../src/chronaxis/results/frame_compare.py#L499)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DifferenceSink-_detail-frame"></a>
 ### `DifferenceSink._detail.frame`
@@ -748,7 +881,7 @@ dict或None。
 
 返回类型：dict &#124; None。
 
-源码：[`src/chronaxis/results/frame_compare.py:446`](../../../src/chronaxis/results/frame_compare.py#L446)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:503`](../../../src/chronaxis/results/frame_compare.py#L503)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DifferenceSink-identical"></a>
 ### `DifferenceSink.identical`
@@ -778,7 +911,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/results/frame_compare.py:457`](../../../src/chronaxis/results/frame_compare.py#L457)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:514`](../../../src/chronaxis/results/frame_compare.py#L514)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer"></a>
 ## `FrameComparer`
@@ -795,7 +928,7 @@ FrameComparer(rule: CompareRule, sink: DifferenceSink) -> None
 ```
 
 
-源码：[`src/chronaxis/results/frame_compare.py:462`](../../../src/chronaxis/results/frame_compare.py#L462)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:519`](../../../src/chronaxis/results/frame_compare.py#L519)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-__init__"></a>
 ### `FrameComparer.__init__`
@@ -823,7 +956,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:471`](../../../src/chronaxis/results/frame_compare.py#L471)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:528`](../../../src/chronaxis/results/frame_compare.py#L528)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-add"></a>
 ### `FrameComparer.add`
@@ -852,7 +985,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:480`](../../../src/chronaxis/results/frame_compare.py#L480)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:537`](../../../src/chronaxis/results/frame_compare.py#L537)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-close_side"></a>
 ### `FrameComparer.close_side`
@@ -879,7 +1012,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:509`](../../../src/chronaxis/results/frame_compare.py#L509)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:566`](../../../src/chronaxis/results/frame_compare.py#L566)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-finish"></a>
 ### `FrameComparer.finish`
@@ -907,7 +1040,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:514`](../../../src/chronaxis/results/frame_compare.py#L514)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:571`](../../../src/chronaxis/results/frame_compare.py#L571)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-_process"></a>
 ### `FrameComparer._process`
@@ -934,7 +1067,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:519`](../../../src/chronaxis/results/frame_compare.py#L519)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:576`](../../../src/chronaxis/results/frame_compare.py#L576)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-_process_by_time"></a>
 ### `FrameComparer._process_by_time`
@@ -962,7 +1095,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:528`](../../../src/chronaxis/results/frame_compare.py#L528)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:585`](../../../src/chronaxis/results/frame_compare.py#L585)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-_slab"></a>
 ### `FrameComparer._slab`
@@ -989,7 +1122,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:542`](../../../src/chronaxis/results/frame_compare.py#L542)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:599`](../../../src/chronaxis/results/frame_compare.py#L599)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-_process_by_order"></a>
 ### `FrameComparer._process_by_order`
@@ -1016,7 +1149,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_compare.py:592`](../../../src/chronaxis/results/frame_compare.py#L592)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:649`](../../../src/chronaxis/results/frame_compare.py#L649)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-_groups"></a>
 ### `FrameComparer._groups`
@@ -1045,7 +1178,7 @@ FrameComparer._groups(message: np.ndarray) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/frame_compare.py:621`](../../../src/chronaxis/results/frame_compare.py#L621)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:678`](../../../src/chronaxis/results/frame_compare.py#L678)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameComparer-_align"></a>
 ### `FrameComparer._align`
@@ -1077,7 +1210,7 @@ FrameComparer._align(side_a: FrameSet, in_a: np.ndarray, side_b: FrameSet, in_b:
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_compare.py:631`](../../../src/chronaxis/results/frame_compare.py#L631)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:688`](../../../src/chronaxis/results/frame_compare.py#L688)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-time_offset_hint"></a>
 ## `time_offset_hint`
@@ -1104,4 +1237,4 @@ time_offset_hint(sink: DifferenceSink) -> 'int | None'
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/results/frame_compare.py:698`](../../../src/chronaxis/results/frame_compare.py#L698)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_compare.py:755`](../../../src/chronaxis/results/frame_compare.py#L755)（行号对应 Chronaxis 0.7.0 源码）。

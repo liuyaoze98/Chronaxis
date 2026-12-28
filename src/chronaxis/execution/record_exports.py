@@ -18,8 +18,10 @@ direct_frame_source()判断一份计划能否走直接导出；DIRECT_EXPORT_ENA
     时刻型事件只取那一刻）与窗口的各个片段（segment），写出时换成每条改写的时间范围，交给直接导出（FrameEditSet.apply_batch）
     或原有导出（FrameEditSet.apply_frame）。条件按原文件的值计算，改写只作用于写出的帧。原有导出这时把各份导出留到seal()再写，
     保证写出时全部活动与片段都已知道；直接导出本来就在seal()写。
+    改写写from时（CAN-TOOLS-04/D2），会话把读取时记下的各个名字的值（execution.record_edit_values）放进edit_values，写出时按分析时间查。
 """
 from ..core.models import Interval
+from ..planning.export_options import signal_outputs
 from ..results.direct_frame_export import DirectRange, export_frames_directly
 from ..results.direct_frames import DirectExportUnsupported
 from ..results.direct_rebuild import DirectResampling
@@ -54,12 +56,13 @@ def direct_frame_source(plan: 'AnalysisPlan') -> 'DirectFrameSource | None':
 
     参数: plan为已经确定文件合并方式的AnalysisPlan。
     返回: DirectFrameSource（fallback尚未填写），不适用时为None。异常: 无；不读任何文件。
-    适用条件: 有原帧导出；来源是ASC或BLF文件，或全部是原始报文CSV文件；文件合并方式已确定为concatenate或time_order。
+    适用条件: 有原帧导出；来源是ASC、BLF或MF4文件，或全部是原始报文CSV文件；文件合并方式已确定为concatenate或time_order。
         开了完整性核对或追溯也适用（FIX-EXPORT-03/A2）。DIRECT_EXPORT_ENABLED为False时一律不适用。
     """
     from ..sources.asc import ASCSpec
     from ..sources.blf import BLFSpec
     from ..sources.can_spec import LegacyCANSpec
+    from ..sources.mdf import MDFSpec
     from ..sources.raw_csv import CANCSVSpec
     from ..sources.text_can_spec import CANTextSpec
     option = plan.outputs.can_frames
@@ -72,7 +75,7 @@ def direct_frame_source(plan: 'AnalysisPlan') -> 'DirectFrameSource | None':
     if isinstance(config, LegacyCANSpec):
         # 与来源游标为这种来源建立的逐文件声明相同：整个来源共用一个偏移与时区。
         files = tuple(BLFSpec(path, config.offset_ns, config.timezone_offset_minutes) for path in config.input_paths)
-    elif isinstance(config, CANTextSpec) and (all(type(item) in (ASCSpec, BLFSpec) for item in config.inputs)
+    elif isinstance(config, CANTextSpec) and (all(type(item) in (ASCSpec, BLFSpec, MDFSpec) for item in config.inputs)
                                               or all(type(item) is CANCSVSpec for item in config.inputs)):
         files = config.inputs
     else:
@@ -124,7 +127,8 @@ class RecordExports:
         此时原帧导出项取direct.option（传入的计划可以已经去掉原帧导出）。返回: owner。异常: 原构造错。"""
         self._plan,self._budget,self._cursors=plan,budget,cursors
         self._held_cost=self._fixed_cost=self._pending_cost=0
-        self._exports=self._reader=self._export_owner=self._signal=self._rebuild=self._fallback=self._context=None
+        self._exports=self._reader=self._export_owner=self._rebuild=self._fallback=self._context=None
+        self.signals=[]  # 信号导出：signal_csv、signal_mf4各一个RecordSignalExport，没要求的没有。
         self._closed=self._failed=self._finished=False
         self._direct=direct
         self._pending=[]
@@ -140,15 +144,17 @@ class RecordExports:
         self._moments={name:0 for name in self._edit_rules}  # 规则名→其中时刻型事件的个数（摘要提醒用）。
         self._segments={name:[] for name in self._edit_windows}  # 窗口名→[(起点, 终点)]。
         self._edit_set=None  # 写出时建立的results.frame_edit.FrameEditSet；没有改写时为None。
+        self.edit_values={}  # 改写的from用到的名字→查值的对象（record_edit_values.RecordEditValues.tracks），由会话在读取前放进来，归会话关闭。
         self._deferred=[]  # 原有导出有改写时留到seal()的各份导出：(实际范围, 片段, 是否含终点, 名字)。
         try:
-            _reserve_owned_ram(self,65536,'_fixed_cost')
-            # 写成csv只有直接导出这一条路径（FIX-CSV-01）；不适用时在读文件之前就说明，不退到逐帧写出。
-            if self._option is not None and self._option.spec.format=='csv' and direct is None:
-                raise ValueError('Exporting as csv only works when direct export applies: every exported source is an ASC, BLF or raw frame CSV file, and exporting separately does not change the range the analysis sees (this does not hold when several sources are read together without dataset.domain); otherwise export asc or blf')
+            # 改写的取值表从计划编译起就在内存里，运行期间计入额度（CAN-TOOLS-04/D1，与转换命令相同）。
+            _reserve_owned_ram(self,65536+sum(item.points.ram_bytes for item in edits if item.points is not None),'_fixed_cost')
+            # 写成csv、mf4只有直接导出这一条路径（FIX-CSV-01、MF4-01）；不适用时在读文件之前就说明，不退到逐帧写出。
+            if self._option is not None and self._option.spec.format in ('csv','mf4') and direct is None:
+                raise ValueError(f'Exporting as {self._option.spec.format} only works when direct export applies: every exported source is an ASC, BLF, MF4 or raw frame CSV file, and exporting separately does not change the range the analysis sees (this does not hold when several sources are read together without dataset.domain); otherwise export asc or blf')
             # 按源文件分开写出（split: true）只有直接导出能做；逐帧导出不悄悄合成一个文件（EXPORT-SPLIT-01）。
             if self._option is not None and self._option.spec.split and direct is None:
-                raise ValueError('Writing one file per source file (split: true) only works when direct export applies: every exported source is an ASC, BLF or raw frame CSV file, and exporting separately does not change the range the analysis sees (this does not hold when several sources are read together without dataset.domain); otherwise remove split or set it to false to export the source files into one file')
+                raise ValueError('Writing one file per source file (split: true) only works when direct export applies: every exported source is an ASC, BLF, MF4 or raw frame CSV file, and exporting separately does not change the range the analysis sees (this does not hold when several sources are read together without dataset.domain); otherwise remove split or set it to false to export the source files into one file')
             self._require_clock()
             if direct is not None and self._option.resampling is not None:
                 # 直接导出的重采样自己加载DBC并核对规则（分析读取不再为导出加载它）；放在读取来源之前，规则有错尽早报出。
@@ -168,11 +174,13 @@ class RecordExports:
                     integrity=plan.diagnostics.integrity,row_bytes=row_bytes)
             except BaseException as error:
                 self._exports=getattr(error,'artifact_export_store_cleanup_owner',None);raise
-            if plan.outputs.signal_csv is not None:
+            for name,option in signal_outputs(plan.outputs):
                 try:
-                    self._signal=RecordSignalExport(plan,budget,cursors,self._exports,path)
+                    self.signals.append(RecordSignalExport(plan,budget,cursors,self._exports,path,name,option))
                 except BaseException as error:
-                    self._signal=getattr(error,'record_signal_export_cleanup_owner',None);raise
+                    owner=getattr(error,'record_signal_export_cleanup_owner',None)
+                    if owner is not None:self.signals.append(owner)
+                    raise
         except BaseException as error:
             _cleanup_owner(self,error,'record_exports_cleanup_owner','record stream raw frame export');raise
 
@@ -182,8 +190,7 @@ class RecordExports:
         options=[]
         if self._option is not None:
             options.append((self._option,{self._option.source}))
-        if plan.outputs.signal_csv is not None:
-            option=plan.outputs.signal_csv
+        for _,option in signal_outputs(plan.outputs):
             options.append((option,{plan.bindings.resolve(n).source for n in option.spec.signals}))
         for option,sources in options:
             if option.scope!='segments':continue
@@ -244,7 +251,7 @@ class RecordExports:
                 found=self._activities[name] if kind=='rule' else self._segments[name]
                 intervals.append(tuple(sorted(found)) or NEVER)
             # 打开校正时（C3）连同各报文的计数器、校验码一起交给写出；FrameEditSet各用一份计数从0起的ProtectionSet。
-            self._edit_set=FrameEditSet(option.edits,tuple(intervals),protection=option.protection)
+            self._edit_set=FrameEditSet(option.edits,tuple(intervals),protection=option.protection,values=self.edit_values)
         return self._edit_set
 
     def protection_records(self) -> tuple:
@@ -259,7 +266,8 @@ class RecordExports:
     def edit_records(self) -> tuple:
         """各条改写的计数（运行清单与摘要用，CAN-TOOLS-03/C2）。
 
-        参数: 无。返回: 每条改写一个dict（edit、where、text、when、frames，及可选note）的tuple；没有改写或还没写出时为空tuple。异常: 无。
+        参数: 无。返回: 每条改写一个dict（edit、where、text、when、frames，及可选table、note）的tuple；没有改写或还没写出时为空tuple。异常: 无。
+        值取自取值文件的改写有table：{'where': 配置位置, 'files': [{'name', 'rows'}, ...]}，与转换记录的edit_tables同样的写法。
         时刻型事件只改恰在那一刻的帧：when指的规则全是时刻型事件、一帧也没改到时，note里提醒用窗口。
         """
         if self._edit_set is None:
@@ -267,6 +275,8 @@ class RecordExports:
         result=[]
         for item,record in zip(self._option.edits,self._edit_set.records()):
             record=dict(record,when=None if item.when is None else {item.when[0]:item.when[1]})
+            if item.table is not None:
+                record['table']={'where':item.table.where,'files':[{'name':name,'rows':rows} for name,rows in item.table.files]}
             if item.when is not None and item.when[0]=='rule':
                 name=item.when[1]
                 found=self._activities[name]
@@ -372,9 +382,9 @@ class RecordExports:
                     source=option.source,device_label=plan.metadata.get('device_label','pending'),resampling=resampling,
                     processes=plan.execution.process_count,integrity=plan.diagnostics.integrity,edits=self._edits())
             except DirectExportUnsupported as error:
-                # 写成csv没有逐帧路径可退：把直接导出不处理的原因告诉用户。
-                if option.spec.format=='csv':
-                    raise ValueError('Exporting as csv failed: the source content is not supported by direct export ('+str(error)+'); export asc or blf instead') from error
+                # 写成csv、mf4没有逐帧路径可退：把直接导出不处理的原因告诉用户。
+                if option.spec.format in ('csv','mf4'):
+                    raise ValueError('Exporting as '+option.spec.format+' failed: the source content is not supported by direct export ('+str(error)+'); export asc or blf instead') from error
                 # 分开写出也没有逐帧路径可退（EXPORT-SPLIT-01，用户选定报错而不是悄悄合成一个文件）。
                 if option.spec.split:
                     raise ValueError('Writing one file per source file failed: the source content is not supported by direct export ('+str(error)+'); remove split or set it to false to export the source files into one file') from error
@@ -435,7 +445,7 @@ class RecordExports:
 
     def session(self):
         """EOF后裁实际会话范围，空输入保持空输出。参数: 无。返回: None。异常: 原导出错。"""
-        if self._signal is not None:self._signal.finish()
+        for signal in self.signals:signal.finish()
         if self._option is None or self._option.scope!='session': return
         if self._direct is not None:
             self._defer(None,None);return
@@ -456,7 +466,7 @@ class RecordExports:
 
     def segment(self,segment):
         """直接接最终片段，不保存第二份片段历史。参数: CompactSegment。返回: None。异常: 原导出错。"""
-        if self._signal is not None:self._signal.segment(segment)
+        for signal in self.signals:signal.segment(segment)
         # 改写的when指这个窗口时记下片段的实际范围（CAN-TOOLS-03/C2）；与观测没有交集的片段没有范围，不记。
         if segment.window_id in self._segments and segment.actual is not None:
             self._segments[segment.window_id].append((segment.actual.start_ns,segment.actual.end_ns))
@@ -500,10 +510,14 @@ class RecordExports:
     def close(self):
         """先关当前输出及索引，再释放自有状态；不关闭借用原帧。参数: 无。返回: None。异常: 原关闭错。"""
         if self._closed:return
-        for slot in ('_signal','_export_owner','_rebuild','_reader','_fallback','_context','_exports'):
+        while self.signals:
+            self.signals[-1].close()
+            self.signals.pop()
+        for slot in ('_export_owner','_rebuild','_reader','_fallback','_context','_exports'):
             owner=getattr(self,slot)
             if owner is not None: owner.close();setattr(self,slot,None)
-        self._plan=self._cursors=self._option=self._direct=None
+        self._plan=self._cursors=self._option=self._direct=self._edit_set=None
+        self.edit_values={}
         self._pending=[]
         _release_owned_ram(self,self._pending_cost,'_pending_cost')
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost');self._closed=True

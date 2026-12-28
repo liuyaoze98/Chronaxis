@@ -14,8 +14,10 @@ from collections.abc import Iterator
 # Protocol用于实际adapter结构契约，不进行全局注册或导入任务。
 from typing import Protocol, runtime_checkable
 
+import numpy as np
+
 # 公共来源模型已校验单批shape/质量/时间，跨批承诺在这里核对。
-from .models import ReadRequest, SignalBatch, SourceDescription
+from .models import ReadRequest, SignalBatch, SourceDescription, distinct_refs
 
 
 class SourceClosedError(RuntimeError):
@@ -168,7 +170,7 @@ class BatchValidator:
             # 描述中已经校验字段实际归属。
             definition = self.catalog[name]
             # 输出类型和单位不能在batch间静默改变。
-            if column.dtype is not definition.dtype or column.unit != definition.unit or column.labels != definition.metadata.get('labels', ()) or any(ref.field != definition.field.field for ref in column.source_ref):
+            if column.dtype is not definition.dtype or column.unit != definition.unit or column.labels != definition.metadata.get('labels', ()) or any(ref.field != definition.field.field for ref in distinct_refs(column.source_ref)):
                 # 表字段与别名分开，不从semantic_id猜定位。
                 raise ValueError(f'{batch.source}: column {name} changed its contract or location')
             # 单批数组已经有序；本列首点不能早于上一批任意列的真实末点。
@@ -183,26 +185,18 @@ class BatchValidator:
             if len(column.time_ns) and ((self.description.observation_start_ns is not None and int(column.time_ns[0]) < self.description.observation_start_ns) or (self.description.observation_end_ns is not None and int(column.time_ns[-1]) > self.description.observation_end_ns)):
                 # domain不同于观测事实，前置保持样本仍可在request.start之前。
                 raise ValueError(f'{batch.source}: a sample is outside the declared data range of the source')
-            # 逐样本序号检查用于协议身份去重，不进行数值计算。
-            for time_value, sequence_value in zip(column.time_ns, column.sequence):
-                # 只转精确整数，禁止大时间先转float。
-                time, sequence = int(time_value), int(sequence_value)
-                # 新时间组替换该列pending，不保留无界历史身份集合。
+            # 列内时间已排好、序号不重复（SignalSeries核对过）：只需拿第一个时间组与前面批次的末组比较，再记下本列的末组。
+            if len(column.time_ns):
                 previous_time, sequences = pending.get(name, (None, set()))
-                # 列时间推进后旧组不可能合法回来。
-                if previous_time != time:
-                    # 当前组的去重集合仍须计入执行层预算。
-                    sequences = set()
-                # 跨batch重复同一观测必须失败，不重复计入事件/面积。
-                if sequence in sequences:
-                    # 不是正常同时间不同原行。
+                first, last = int(column.time_ns[0]), int(column.time_ns[-1])
+                if previous_time == first and not sequences.isdisjoint(column.sequence[:np.searchsorted(column.time_ns, first, 'right')].tolist()):
+                    # 不是正常同时间不同原行：跨batch重复同一观测必须失败，不重复计入事件/面积。
                     raise ValueError(f'{batch.source}: duplicate sequence in a group/{name}')
-                # 仅登记当前组序号，其他列同原行可以各自存在。
-                sequences.add(sequence)
-                # 每列pending独立，异步列不互相覆盖。
-                pending[name] = (time, sequences)
+                group = set(column.sequence[np.searchsorted(column.time_ns, last, 'left'):].tolist())
+                # 每列pending独立，异步列不互相覆盖；时间推进后旧组不可能合法回来，不保留无界历史。
+                pending[name] = (last, group | sequences if previous_time == last else group)
                 # 保存整来源最新真实末点。
-                latest = time if latest is None else max(latest, time)
+                latest = last if latest is None else max(latest, last)
         # 真实末点不能超过已知来源观测终点，即使当前批为空。
         if batch.observed_end_ns is not None and latest is not None and batch.observed_end_ns < latest:
             # 不用更早的终点悄悄截断已传输数据。

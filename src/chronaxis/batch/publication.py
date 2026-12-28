@@ -2,6 +2,7 @@
 
 报告只汇总状态、身份和错误，不合并指标或把失败会话当作零结果。沿现有结果
 发布使用平台不覆盖移动；不支持的环境明确拒绝，失败暂存保留。
+BatchRunner.run为HTML报告留了名字时（默认），同一次发布里另写一份HTML报告，先于JSON出现（HTML-REPORT-01/C4）。
 """
 
 import json
@@ -10,14 +11,23 @@ import platform
 import tempfile
 from .models import BatchReport
 
+HTML_NAME = 'batch_report.html'  # HTML报告没有时间后缀的名字；本批的名单里有它才写报告。
+
 
 def write_batch_report(report: BatchReport) -> Path:
-    """发布带本批时间的汇总文件。参数: report实际结果。返回: 实际报告路径。
+    """发布带本批时间的汇总文件；BatchRunner.run没有关掉报告时同时发布HTML报告，路径见html_report_path。
 
+    参数: report实际结果。返回: 汇总JSON的实际路径。
     异常: 类型、只读路径、未支持平台、已有目标或原文件错误；关闭失败不安装正式文件。
     副作用: 只写本批目录的唯一暂存文件，失败不删除任务结果或覆盖已有报告。
     """
     return _write_batch_report(report, {})
+
+
+def html_report_path(report: BatchReport) -> 'Path | None':
+    """本批HTML报告的路径。参数: report (BatchReport): 批量结果。返回: 绝对路径，与汇总JSON同一个时间后缀；这一批不写报告时为None。异常: 无；不检查文件是否已经写出。"""
+    names = {} if report._publication is None else report._publication.names
+    return report.output_dir.absolute() / names[HTML_NAME] if HTML_NAME in names else None
 
 
 def _write_batch_report(report, extra):
@@ -40,7 +50,13 @@ def _write_batch_report(report, extra):
         with (temporary/'batch_report.json').open('x', encoding='utf-8', newline='') as stream:
             json.dump(dict(report.to_dict(), **extra), stream, ensure_ascii=False, allow_nan=False, indent=2)
             stream.write('\n')
-        publication.publish(temporary, 'batch_report.json', only=('batch_report.json',))
+        names = ('batch_report.json',)
+        if HTML_NAME in publication.names:
+            # 报告的代码只在要写时加载；名单里JSON在最后，所以它仍然最后出现。
+            from ..report.batch_page import write_batch_page
+            write_batch_page(temporary / HTML_NAME, report, root, destination)
+            names = (HTML_NAME, *names)
+        publication.publish(temporary, 'batch_report.json', only=names)
         temporary.rmdir()
         return destination
     except BaseException as error:

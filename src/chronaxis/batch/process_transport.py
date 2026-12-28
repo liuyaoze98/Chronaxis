@@ -79,9 +79,12 @@ class ProcessWorker:
             _cleanup_owner(self, error, 'batch_worker_cleanup_owner', 'batch worker process setup')
             raise
 
-    def submit(self, job, directory, backend):
-        """发送独立任务。参数: job/目录/后端。返回: None。异常: 转换或通信错误。"""
-        self.connection.send(('run', job_packet(job), str(directory), backend))
+    def submit(self, job, directory, backend, html_report: bool = True):
+        """发送独立任务。参数: job/目录/后端；html_report (bool): False时这个任务不写HTML报告，True时照它自己的配置。返回: None。异常: 转换或通信错误。"""
+        packet = job_packet(job)
+        if not html_report:
+            packet['html_report'] = False
+        self.connection.send(('run', packet, str(directory), backend))
 
     def submit_fast(self, job, directory, spec, total, rows: bool | None = None):
         """只传准备完成的文件参数，工作进程不重新解析模板或建立下层进程。

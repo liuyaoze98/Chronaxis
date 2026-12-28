@@ -18,8 +18,8 @@ from .runner import _new_root
 JOB_LIMIT = 20
 
 
-def run_batch_cli(arguments) -> int:
-    """执行真实批量入口。参数: argparse参数。返回: 0/1/130。异常: 外层CLI处理的原错或配置错。"""
+def run_batch_cli(arguments, given: 'list | None' = None) -> int:
+    """执行真实批量入口。参数: argparse参数；given (list | None): 命令行原来的参数，写进HTML报告，None时报告里不写命令行。返回: 0/1/130。异常: 外层CLI处理的原错或配置错。"""
     plan = load_batch_plan(arguments.plan)
     try:
         if arguments.process_count is not None:
@@ -28,8 +28,11 @@ def run_batch_cli(arguments) -> int:
     except ValueError as error:
         raise PlanValidationError('$.cli', str(error)) from error
     label = os.environ.get('CHRONAXIS_DEVICE_LABEL', '').strip() or 'pending'
+    page = not getattr(arguments, 'no_report', False)
+    from ..can_cli import with_command
     try:
-        report = run_batch(plan, arguments.output, device_label=label)
+        with with_command(given, page, arguments.plan):
+            report = run_batch(plan, arguments.output, device_label=label, report=page)
     except BaseException as error:
         report = getattr(error, 'batch_report', None)
         if report is not None:
@@ -50,6 +53,8 @@ def run_batch_cli(arguments) -> int:
         output=str(report.output_dir), report=str(report.report_path),
         cleanup_pending=cleanup_failed, device_label=label,
         jobs=jobs, jobs_more=len(document['jobs']) > JOB_LIMIT)
+    if report.html_report is not None:
+        summary['html_report'] = str(report.html_report)
     # CAN-TOOLS-01/D3：默认打印给人看的文本；--format json打印原来的一行JSON给程序读。
     if getattr(arguments, 'format', 'json') == 'json':
         print(json.dumps(summary, ensure_ascii=False, allow_nan=False))

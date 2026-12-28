@@ -18,7 +18,7 @@ calculations:                 # Statistics or integrals you want; each item choo
     operation: integral       # Calculation method; here valid values are multiplied by their duration and added up, for example power times seconds gives energy
 outputs:                      # Extra data to export and its format; the default result tables come from the run command
   can_frames:                 # Extra export of original or rebuilt CAN frames; set separately from the signal CSV
-    format: asc               # Output frame file format: asc is text, blf is binary, csv is a table with one frame per row
+    format: asc               # Output frame file format: asc is text, blf is binary, mf4 opens in measurement programs, csv is a table with one frame per row
     name: exported_frames                # Output frame file name without extension; when several files are written, tell them apart with placeholders such as {source}
 execution:                    # How this analysis runs in parallel
   process_count: 4            # Up to 4 worker processes for files; never more than the number of input files

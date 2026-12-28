@@ -1,6 +1,6 @@
 {
   "device_label": "school",
-  "updated_at": "2026-12-21T19:30:51+08:00",
+  "updated_at": "2026-12-28T20:06:09+08:00",
   "objects": [
     {
       "name": "TimeConversion",
@@ -239,7 +239,7 @@
       "qualified": "AnalysisPlan",
       "group": "计划加载与检查",
       "kind": "class",
-      "signature": "(config_version: int, dataset: chronaxis.planning.models.DatasetPlan, sources: tuple[chronaxis.planning.models.SourcePlan, ...], signals: tuple[chronaxis.planning.models.SignalPlan, ...], derived: tuple[chronaxis.planning.models.DerivedPlan, ...], rules: tuple[chronaxis.planning.models.RulePlan, ...], windows: tuple[chronaxis.planning.models.WindowPlan, ...], calculations: tuple[chronaxis.planning.models.CalculationPlan, ...], presets: tuple[chronaxis.planning.preset_models.PresetSpec, ...], preset_bindings: tuple[tuple[chronaxis.planning.preset_models.RoleBinding, ...], ...], execution: chronaxis.planning.models.ExecutionPlan, outputs: chronaxis.planning.models.OutputPlan, bindings: chronaxis.core.declarations.DeclarationBindings, derived_expressions: tuple[chronaxis.core.expression.StaticExpression, ...], metadata: collections.abc.Mapping, raw_config: collections.abc.Mapping, base_dir: pathlib.Path, identity: str, message_calculations: tuple[chronaxis.planning.models.MessageCalculationPlan, ...] = (), sequences: tuple[chronaxis.planning.sequences.SequencePlan, ...] = (), intervals: 'IntervalPlan | None' = None, diagnostics: 'DiagnosticPlan | None' = None, aggregations: tuple[chronaxis.planning.aggregations.AggregationPlan, ...] = (), transforms: tuple[chronaxis.planning.transforms.TemporalTransformPlan, ...] = ()) -> None",
+      "signature": "(config_version: int, dataset: chronaxis.planning.models.DatasetPlan, sources: tuple[chronaxis.planning.models.SourcePlan, ...], signals: tuple[chronaxis.planning.models.SignalPlan, ...], derived: tuple[chronaxis.planning.models.DerivedPlan, ...], rules: tuple[chronaxis.planning.models.RulePlan, ...], windows: tuple[chronaxis.planning.models.WindowPlan, ...], calculations: tuple[chronaxis.planning.models.CalculationPlan, ...], presets: tuple[chronaxis.planning.preset_models.PresetSpec, ...], preset_bindings: tuple[tuple[chronaxis.planning.preset_models.RoleBinding, ...], ...], execution: chronaxis.planning.models.ExecutionPlan, outputs: chronaxis.planning.models.OutputPlan, bindings: chronaxis.core.declarations.DeclarationBindings, derived_expressions: tuple[chronaxis.core.expression.StaticExpression, ...], metadata: collections.abc.Mapping, raw_config: collections.abc.Mapping, base_dir: pathlib.Path, identity: str, message_calculations: tuple[chronaxis.planning.models.MessageCalculationPlan, ...] = (), sequences: tuple[chronaxis.planning.sequences.SequencePlan, ...] = (), intervals: 'IntervalPlan | None' = None, diagnostics: 'DiagnosticPlan | None' = None, aggregations: tuple[chronaxis.planning.aggregations.AggregationPlan, ...] = (), transforms: tuple[chronaxis.planning.transforms.TemporalTransformPlan, ...] = (), edit_values: tuple[chronaxis.core.expression.StaticExpression, ...] = ()) -> None",
       "parameters": [
         {
           "name": "config_version",
@@ -406,6 +406,13 @@
           "name": "transforms",
           "kind": "POSITIONAL_OR_KEYWORD",
           "type": "tuple[chronaxis.planning.transforms.TemporalTransformPlan, ...]",
+          "required": false,
+          "default": "()"
+        },
+        {
+          "name": "edit_values",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple[chronaxis.core.expression.StaticExpression, ...]",
           "required": false,
           "default": "()"
         }
@@ -706,7 +713,7 @@
       "qualified": "AnalysisResult",
       "group": "执行与结果",
       "kind": "class",
-      "signature": "(spool: chronaxis.results.spool.ResultSpool, metadata: chronaxis.results.manifest.RunMetadata, table_format: str = 'csv', *, artifact_exports=None, owned_work=None)",
+      "signature": "(spool: chronaxis.results.spool.ResultSpool, metadata: chronaxis.results.manifest.RunMetadata, table_format: str = 'csv', *, artifact_exports=None, owned_work=None, report_facts: 'RunFacts | None' = None)",
       "parameters": [
         {
           "name": "spool",
@@ -742,6 +749,13 @@
           "type": "",
           "required": false,
           "default": "None"
+        },
+        {
+          "name": "report_facts",
+          "kind": "KEYWORD_ONLY",
+          "type": "'RunFacts | None'",
+          "required": false,
+          "default": "None"
         }
       ],
       "target": "public-api/AnalysisResult.md#api-AnalysisResult"
@@ -754,7 +768,7 @@
       "qualified": "OutputManifest",
       "group": "执行与结果",
       "kind": "class",
-      "signature": "(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Path, output_files: tuple[pathlib.Path, ...], row_counts: tuple[tuple[str, int], ...], status: str = 'completed') -> None",
+      "signature": "(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Path, output_files: tuple[pathlib.Path, ...], row_counts: tuple[tuple[str, int], ...], status: str = 'completed', html_report: 'Path | None' = None) -> None",
       "parameters": [
         {
           "name": "run_id",
@@ -797,6 +811,13 @@
           "type": "str",
           "required": false,
           "default": "'completed'"
+        },
+        {
+          "name": "html_report",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "'Path | None'",
+          "required": false,
+          "default": "None"
         }
       ],
       "target": "public-api/OutputManifest.md#api-OutputManifest"
@@ -1200,7 +1221,7 @@
       "qualified": "BatchJobResult",
       "group": "批量任务",
       "kind": "class",
-      "signature": "(job_id: str, status: str, plan_path: str | None = None, plan_identity: str | None = None, dataset_id: str | None = None, entity_id: str | None = None, session_id: str | None = None, input_identity: str | None = None, run_id: str | None = None, output_dir: pathlib.Path | None = None, manifest_path: pathlib.Path | None = None, error_type: str | None = None, error_message: str | None = None, error_chain: tuple[str, ...] = (), elapsed_seconds: float = 0.0, memory_budget_bytes: int | None = None, worker_pid: int | None = None, recovery: chronaxis.batch.models.CleanupHandle | None = None) -> None",
+      "signature": "(job_id: str, status: str, plan_path: str | None = None, plan_identity: str | None = None, dataset_id: str | None = None, entity_id: str | None = None, session_id: str | None = None, input_identity: str | None = None, run_id: str | None = None, output_dir: pathlib.Path | None = None, manifest_path: pathlib.Path | None = None, error_type: str | None = None, error_message: str | None = None, error_chain: tuple[str, ...] = (), elapsed_seconds: float = 0.0, memory_budget_bytes: int | None = None, worker_pid: int | None = None, html_report: pathlib.Path | None = None, recovery: chronaxis.batch.models.CleanupHandle | None = None) -> None",
       "parameters": [
         {
           "name": "job_id",
@@ -1322,6 +1343,13 @@
           "default": "None"
         },
         {
+          "name": "html_report",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "pathlib.Path | None",
+          "required": false,
+          "default": "None"
+        },
+        {
           "name": "recovery",
           "kind": "POSITIONAL_OR_KEYWORD",
           "type": "chronaxis.batch.models.CleanupHandle | None",
@@ -1339,7 +1367,7 @@
       "qualified": "BatchReport",
       "group": "批量任务",
       "kind": "class",
-      "signature": "(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJobResult, ...], process_count: int, fail_fast: bool, cancel_requested: bool, device_label: str, worker_process_count: int = 0, infrastructure_error: str | None = None, report_path: pathlib.Path | None = None, _publication: object = None) -> None",
+      "signature": "(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJobResult, ...], process_count: int, fail_fast: bool, cancel_requested: bool, device_label: str, worker_process_count: int = 0, infrastructure_error: str | None = None, report_path: pathlib.Path | None = None, html_report: pathlib.Path | None = None, _started: tuple | None = None, _publication: object = None) -> None",
       "parameters": [
         {
           "name": "output_dir",
@@ -1401,6 +1429,20 @@
           "name": "report_path",
           "kind": "POSITIONAL_OR_KEYWORD",
           "type": "pathlib.Path | None",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "html_report",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "pathlib.Path | None",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "_started",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "tuple | None",
           "required": false,
           "default": "None"
         },
@@ -1517,7 +1559,7 @@
       "qualified": "run_batch",
       "group": "批量任务",
       "kind": "function",
-      "signature": "(plan: chronaxis.batch.models.BatchPlan, output_dir, *, process_count: int | None = None, cancel_event=None, device_label='pending')",
+      "signature": "(plan: chronaxis.batch.models.BatchPlan, output_dir, *, process_count: int | None = None, cancel_event=None, device_label='pending', report: bool = True)",
       "parameters": [
         {
           "name": "plan",
@@ -1553,6 +1595,13 @@
           "type": "",
           "required": false,
           "default": "'pending'"
+        },
+        {
+          "name": "report",
+          "kind": "KEYWORD_ONLY",
+          "type": "bool",
+          "required": false,
+          "default": "True"
         }
       ],
       "target": "public-api/run_batch.md#api-run_batch"
@@ -1565,7 +1614,7 @@
       "qualified": "convert_can_files",
       "group": "执行与结果",
       "kind": "function",
-      "signature": "(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, name: 'str | None' = None, format: 'str | None' = None, merge: bool = False, file_merge: 'str | None' = None, ranges: 'list[str | dict] | None' = None, ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None, channels: 'list[int | str] | None' = None, channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None, piece_duration: 'str | None' = None, piece_frames: 'int | str | None' = None, dbc_by_channel: 'dict | None' = None, edits: 'list[dict] | None' = None, fix_counter_checksum: 'bool | None' = None, protection: 'list[dict] | None' = None, process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None) -> chronaxis.can_convert.ConvertResult",
+      "signature": "(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, name: 'str | None' = None, format: 'str | None' = None, merge: bool = False, file_merge: 'str | None' = None, ranges: 'list[str | dict] | None' = None, ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None, channels: 'list[int | str] | None' = None, channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None, piece_duration: 'str | None' = None, piece_frames: 'int | str | None' = None, dbc_by_channel: 'dict | None' = None, edits: 'list[dict] | None' = None, fix_counter_checksum: 'bool | None' = None, protection: 'list[dict] | None' = None, process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None, report: bool = True) -> chronaxis.can_convert.ConvertResult",
       "parameters": [
         {
           "name": "inputs",
@@ -1706,6 +1755,13 @@
           "type": "'Callable[[], None] | None'",
           "required": false,
           "default": "None"
+        },
+        {
+          "name": "report",
+          "kind": "KEYWORD_ONLY",
+          "type": "bool",
+          "required": false,
+          "default": "True"
         }
       ],
       "target": "public-api/convert_can_files.md#api-convert_can_files"
@@ -1718,7 +1774,7 @@
       "qualified": "ConvertResult",
       "group": "执行与结果",
       "kind": "class",
-      "signature": "(files: tuple[pathlib.Path, ...], record: pathlib.Path, file_merge: str, notes: tuple[str, ...], details: dict) -> None",
+      "signature": "(files: tuple[pathlib.Path, ...], record: pathlib.Path, file_merge: str, notes: tuple[str, ...], details: dict, html_report: 'Path | None' = None) -> None",
       "parameters": [
         {
           "name": "files",
@@ -1754,6 +1810,13 @@
           "type": "dict",
           "required": true,
           "default": null
+        },
+        {
+          "name": "html_report",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "'Path | None'",
+          "required": false,
+          "default": "None"
         }
       ],
       "target": "public-api/ConvertResult.md#api-ConvertResult"
@@ -1766,7 +1829,7 @@
       "qualified": "decode_can_files",
       "group": "执行与结果",
       "kind": "function",
-      "signature": "(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, dbc_by_channel: 'dict | None' = None, name: 'str | None' = None, messages: 'list[str | int] | None' = None, signals: 'list[dict] | None' = None, values: 'str | None' = None, datetime: 'bool | None' = None, ranges: 'list[str | dict] | None' = None, ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None, channels: 'list[int | str] | None' = None, file_merge: 'str | None' = None, channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None, process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None) -> chronaxis.can_decode.DecodeResult",
+      "signature": "(inputs: 'str | Path | list[str | Path]', output: 'str | Path', *, dbc_by_channel: 'dict | None' = None, name: 'str | None' = None, messages: 'list[str | int] | None' = None, signals: 'list[dict] | None' = None, values: 'str | None' = None, datetime: 'bool | None' = None, ranges: 'list[str | dict] | None' = None, ids: 'list[str | int] | None' = None, exclude_ids: 'list[str | int] | None' = None, channels: 'list[int | str] | None' = None, file_merge: 'str | None' = None, channel_map: 'dict | list[str] | None' = None, time_shift: 'dict | list[str] | None' = None, process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None, format: 'str | None' = None, report: bool = True) -> chronaxis.can_decode.DecodeResult",
       "parameters": [
         {
           "name": "inputs",
@@ -1886,6 +1949,20 @@
           "type": "'Callable[[], None] | None'",
           "required": false,
           "default": "None"
+        },
+        {
+          "name": "format",
+          "kind": "KEYWORD_ONLY",
+          "type": "'str | None'",
+          "required": false,
+          "default": "None"
+        },
+        {
+          "name": "report",
+          "kind": "KEYWORD_ONLY",
+          "type": "bool",
+          "required": false,
+          "default": "True"
         }
       ],
       "target": "public-api/decode_can_files.md#api-decode_can_files"
@@ -1898,7 +1975,7 @@
       "qualified": "DecodeResult",
       "group": "执行与结果",
       "kind": "class",
-      "signature": "(tables: tuple, signals: pathlib.Path, record: pathlib.Path, details: dict) -> None",
+      "signature": "(tables: tuple, signals: 'Path | None', record: pathlib.Path, details: dict, html_report: 'Path | None' = None) -> None",
       "parameters": [
         {
           "name": "tables",
@@ -1910,7 +1987,7 @@
         {
           "name": "signals",
           "kind": "POSITIONAL_OR_KEYWORD",
-          "type": "pathlib.Path",
+          "type": "'Path | None'",
           "required": true,
           "default": null
         },
@@ -1927,6 +2004,13 @@
           "type": "dict",
           "required": true,
           "default": null
+        },
+        {
+          "name": "html_report",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "type": "'Path | None'",
+          "required": false,
+          "default": "None"
         }
       ],
       "target": "public-api/DecodeResult.md#api-DecodeResult"
@@ -2269,5 +2353,5 @@
     "unchanged": true,
     "note": "另3个继承内建异常类没有inspect.signature，沿用异常类入口，不捏造签名。"
   },
-  "baseline": "201981206940c971b59966f3ba5b5d11da32d6d8"
+  "baseline": "8c94cb6fc75ffefd6efb6db0c3d8fa7ba601d59b"
 }

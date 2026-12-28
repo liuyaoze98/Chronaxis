@@ -118,7 +118,7 @@ _expanded_integer_bytes(text)
 
 不把坏文本提前当成合法数值；语法和指数边界仍由原解析器拒绝。
 
-源码：[`src/chronaxis/execution/csv_reader.py:26`](../../../src/chronaxis/execution/csv_reader.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:26`](../../../src/chronaxis/execution/csv_reader.py#L26)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_BlockNormalizer"></a>
 ## `_BlockNormalizer`
@@ -135,7 +135,7 @@ _BlockNormalizer(definition: SignalDefinition, backend: str)
 ```
 
 
-源码：[`src/chronaxis/execution/csv_reader.py:50`](../../../src/chronaxis/execution/csv_reader.py#L50)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:50`](../../../src/chronaxis/execution/csv_reader.py#L50)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_BlockNormalizer-__init__"></a>
 ### `_BlockNormalizer.__init__`
@@ -161,7 +161,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/csv_reader.py:59`](../../../src/chronaxis/execution/csv_reader.py#L59)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:59`](../../../src/chronaxis/execution/csv_reader.py#L59)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_BlockNormalizer-columns"></a>
 ### `_BlockNormalizer.columns`
@@ -186,7 +186,7 @@ _BlockNormalizer.columns(numbers: 'np.ndarray')
 
 归一化的原错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:67`](../../../src/chronaxis/execution/csv_reader.py#L67)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:67`](../../../src/chronaxis/execution/csv_reader.py#L67)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BudgetedSignalCSVSourceAdapter"></a>
 ## `BudgetedSignalCSVSourceAdapter`
@@ -204,7 +204,7 @@ BudgetedSignalCSVSourceAdapter(budget: ResourceBudget, spec: SignalCSVSpec, sess
 继承关系：[SignalCSVSourceAdapter](chronaxis.sources.signal_csv.md#api-SignalCSVSourceAdapter)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/execution/csv_reader.py:88`](../../../src/chronaxis/execution/csv_reader.py#L88)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:88`](../../../src/chronaxis/execution/csv_reader.py#L88)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BudgetedSignalCSVSourceAdapter-__init__"></a>
 ### `BudgetedSignalCSVSourceAdapter.__init__`
@@ -240,7 +240,7 @@ BudgetedSignalCSVSourceAdapter.__init__(budget: ResourceBudget, spec: SignalCSVS
 
 - `TypeError`：`A budgeted CSV needs a ResourceBudget, a SignalCSVSpec and a tuple of signals`
 
-源码：[`src/chronaxis/execution/csv_reader.py:96`](../../../src/chronaxis/execution/csv_reader.py#L96)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:96`](../../../src/chronaxis/execution/csv_reader.py#L96)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BudgetedSignalCSVSourceAdapter-iter_batches"></a>
 ### `BudgetedSignalCSVSourceAdapter.iter_batches`
@@ -272,7 +272,7 @@ BudgetedSignalCSVSourceAdapter.iter_batches(request: ReadRequest, *, observe_bou
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/execution/csv_reader.py:134`](../../../src/chronaxis/execution/csv_reader.py#L134)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:134`](../../../src/chronaxis/execution/csv_reader.py#L134)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BudgetedSignalCSVSourceAdapter-iter_batches_with_observation"></a>
 ### `BudgetedSignalCSVSourceAdapter.iter_batches_with_observation`
@@ -301,7 +301,7 @@ CSVObservationRead；迭代交付原SignalBatch，真正StopIteration后observat
 
 增加本read自有固定预算，默认iter_batches不启用此采集。
 
-源码：[`src/chronaxis/execution/csv_reader.py:164`](../../../src/chronaxis/execution/csv_reader.py#L164)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:164`](../../../src/chronaxis/execution/csv_reader.py#L164)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BudgetedSignalCSVSourceAdapter-_ensure_open"></a>
 ### `BudgetedSignalCSVSourceAdapter._ensure_open`
@@ -333,7 +333,7 @@ SourceClosedError为来源已关闭。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/csv_reader.py:192`](../../../src/chronaxis/execution/csv_reader.py#L192)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:192`](../../../src/chronaxis/execution/csv_reader.py#L192)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BudgetedSignalCSVSourceAdapter-_read_resources"></a>
 ### `BudgetedSignalCSVSourceAdapter._read_resources`
@@ -364,7 +364,7 @@ _CSVResources。
 
 返回类型：[_CSVResources](chronaxis.execution.csv_reader.md#api-_CSVResources)。
 
-源码：[`src/chronaxis/execution/csv_reader.py:200`](../../../src/chronaxis/execution/csv_reader.py#L200)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:200`](../../../src/chronaxis/execution/csv_reader.py#L200)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BudgetedSignalCSVSourceAdapter-_close_handle"></a>
 ### `BudgetedSignalCSVSourceAdapter._close_handle`
@@ -390,7 +390,7 @@ BudgetedSignalCSVSourceAdapter._close_handle(handle, primary)
 
 无主错或GeneratorExit时原关闭错误传播；其他主错只增加note。
 
-源码：[`src/chronaxis/execution/csv_reader.py:224`](../../../src/chronaxis/execution/csv_reader.py#L224)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:224`](../../../src/chronaxis/execution/csv_reader.py#L224)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BudgetedSignalCSVSourceAdapter-close"></a>
 ### `BudgetedSignalCSVSourceAdapter.close`
@@ -418,7 +418,7 @@ BudgetedSignalCSVSourceAdapter.close() -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/csv_reader.py:240`](../../../src/chronaxis/execution/csv_reader.py#L240)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:240`](../../../src/chronaxis/execution/csv_reader.py#L240)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest"></a>
 ## `_CSVRequest`
@@ -430,7 +430,7 @@ _CSVRequest(owner, request, *, observe_bounds=False)
 ```
 
 
-源码：[`src/chronaxis/execution/csv_reader.py:314`](../../../src/chronaxis/execution/csv_reader.py#L314)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:314`](../../../src/chronaxis/execution/csv_reader.py#L314)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-__init__"></a>
 ### `_CSVRequest.__init__`
@@ -457,7 +457,7 @@ _CSVRequest.__init__(owner, request, *, observe_bounds=False)
 
 原配置、预算、取消或登记错误；持续清理失败附csv_request_cleanup_owner。
 
-源码：[`src/chronaxis/execution/csv_reader.py:317`](../../../src/chronaxis/execution/csv_reader.py#L317)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:317`](../../../src/chronaxis/execution/csv_reader.py#L317)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-_adopt_cleanup"></a>
 ### `_CSVRequest._adopt_cleanup`
@@ -482,7 +482,7 @@ _CSVRequest._adopt_cleanup(exc)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_reader.py:340`](../../../src/chronaxis/execution/csv_reader.py#L340)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:340`](../../../src/chronaxis/execution/csv_reader.py#L340)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-_created_iterator"></a>
 ### `_CSVRequest._created_iterator`
@@ -507,7 +507,7 @@ _CSVRequest._created_iterator(iterator)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_reader.py:349`](../../../src/chronaxis/execution/csv_reader.py#L349)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:349`](../../../src/chronaxis/execution/csv_reader.py#L349)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-_read_resources"></a>
 ### `_CSVRequest._read_resources`
@@ -537,7 +537,7 @@ _CSVRequest._read_resources()
 
 - `SourceClosedError`：`The default CSV request still has resources to clean up`
 
-源码：[`src/chronaxis/execution/csv_reader.py:356`](../../../src/chronaxis/execution/csv_reader.py#L356)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:356`](../../../src/chronaxis/execution/csv_reader.py#L356)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-_opened_handle"></a>
 ### `_CSVRequest._opened_handle`
@@ -562,7 +562,7 @@ _CSVRequest._opened_handle(handle)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_reader.py:372`](../../../src/chronaxis/execution/csv_reader.py#L372)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:372`](../../../src/chronaxis/execution/csv_reader.py#L372)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-_close_handle"></a>
 ### `_CSVRequest._close_handle`
@@ -588,7 +588,7 @@ _CSVRequest._close_handle(handle, primary)
 
 无主错或GeneratorExit时传播原关闭错误，其余主错保留并加note。
 
-源码：[`src/chronaxis/execution/csv_reader.py:379`](../../../src/chronaxis/execution/csv_reader.py#L379)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:379`](../../../src/chronaxis/execution/csv_reader.py#L379)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-_end_file"></a>
 ### `_CSVRequest._end_file`
@@ -614,7 +614,7 @@ _CSVRequest._end_file(resources, primary)
 
 正常结束或GeneratorExit时传播原清理错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:391`](../../../src/chronaxis/execution/csv_reader.py#L391)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:391`](../../../src/chronaxis/execution/csv_reader.py#L391)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-_close_resources"></a>
 ### `_CSVRequest._close_resources`
@@ -643,7 +643,7 @@ _CSVRequest._close_resources(primary)
 
 - `SourceReadError`：`The default CSV file was not closed successfully`
 
-源码：[`src/chronaxis/execution/csv_reader.py:404`](../../../src/chronaxis/execution/csv_reader.py#L404)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:404`](../../../src/chronaxis/execution/csv_reader.py#L404)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-__iter__"></a>
 ### `_CSVRequest.__iter__`
@@ -669,7 +669,7 @@ _CSVRequest.__iter__()
 
 无。
 
-源码：[`src/chronaxis/execution/csv_reader.py:420`](../../../src/chronaxis/execution/csv_reader.py#L420)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:420`](../../../src/chronaxis/execution/csv_reader.py#L420)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-__next__"></a>
 ### `_CSVRequest.__next__`
@@ -701,7 +701,7 @@ _CSVRequest.__next__() -> SignalBatch
 
 返回类型：[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)。
 
-源码：[`src/chronaxis/execution/csv_reader.py:424`](../../../src/chronaxis/execution/csv_reader.py#L424)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:424`](../../../src/chronaxis/execution/csv_reader.py#L424)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRequest-close"></a>
 ### `_CSVRequest.close`
@@ -729,7 +729,7 @@ _CSVRequest.close() -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/csv_reader.py:448`](../../../src/chronaxis/execution/csv_reader.py#L448)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:448`](../../../src/chronaxis/execution/csv_reader.py#L448)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources"></a>
 ## `_CSVResources`
@@ -744,7 +744,7 @@ _CSVResources(owner)
 ```
 
 
-源码：[`src/chronaxis/execution/csv_reader.py:503`](../../../src/chronaxis/execution/csv_reader.py#L503)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:503`](../../../src/chronaxis/execution/csv_reader.py#L503)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-__init__"></a>
 ### `_CSVResources.__init__`
@@ -769,7 +769,7 @@ _CSVResources.__init__(owner)
 
 BudgetExceededError。
 
-源码：[`src/chronaxis/execution/csv_reader.py:510`](../../../src/chronaxis/execution/csv_reader.py#L510)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:510`](../../../src/chronaxis/execution/csv_reader.py#L510)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-_sync"></a>
 ### `_CSVResources._sync`
@@ -794,7 +794,7 @@ _CSVResources._sync(key)
 
 原字典登记错误可重试。
 
-源码：[`src/chronaxis/execution/csv_reader.py:531`](../../../src/chronaxis/execution/csv_reader.py#L531)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:531`](../../../src/chronaxis/execution/csv_reader.py#L531)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-_add"></a>
 ### `_CSVResources._add`
@@ -824,7 +824,7 @@ _CSVResources._add(key, amount)
 
 - `SourceClosedError`：`The default CSV resources are closed or being cleaned up`
 
-源码：[`src/chronaxis/execution/csv_reader.py:542`](../../../src/chronaxis/execution/csv_reader.py#L542)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:542`](../../../src/chronaxis/execution/csv_reader.py#L542)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-_release_amount"></a>
 ### `_CSVResources._release_amount`
@@ -850,7 +850,7 @@ _CSVResources._release_amount(key, amount)
 
 原释放或取消。
 
-源码：[`src/chronaxis/execution/csv_reader.py:555`](../../../src/chronaxis/execution/csv_reader.py#L555)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:555`](../../../src/chronaxis/execution/csv_reader.py#L555)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-_move"></a>
 ### `_CSVResources._move`
@@ -881,7 +881,7 @@ _CSVResources._move(source, target, amount)
 
 - `ValueError`：`The default CSV budget handover is larger than what is left`
 
-源码：[`src/chronaxis/execution/csv_reader.py:565`](../../../src/chronaxis/execution/csv_reader.py#L565)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:565`](../../../src/chronaxis/execution/csv_reader.py#L565)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-_release"></a>
 ### `_CSVResources._release`
@@ -906,7 +906,7 @@ _CSVResources._release(key)
 
 账本一致性错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:578`](../../../src/chronaxis/execution/csv_reader.py#L578)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:578`](../../../src/chronaxis/execution/csv_reader.py#L578)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-lines"></a>
 ### `_CSVResources.lines`
@@ -931,7 +931,7 @@ _PhysicalLines。
 
 构造错误传播。
 
-源码：[`src/chronaxis/execution/csv_reader.py:582`](../../../src/chronaxis/execution/csv_reader.py#L582)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:582`](../../../src/chronaxis/execution/csv_reader.py#L582)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-records"></a>
 ### `_CSVResources.records`
@@ -956,7 +956,7 @@ _CSVRecords。
 
 构造错误传播。
 
-源码：[`src/chronaxis/execution/csv_reader.py:590`](../../../src/chronaxis/execution/csv_reader.py#L590)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:590`](../../../src/chronaxis/execution/csv_reader.py#L590)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-_sample_estimate"></a>
 ### `_CSVResources._sample_estimate`
@@ -983,7 +983,7 @@ _CSVResources._sample_estimate(time_text, text, definition)
 
 输入已由读取器限定；声明查找错误直接传播。
 
-源码：[`src/chronaxis/execution/csv_reader.py:597`](../../../src/chronaxis/execution/csv_reader.py#L597)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:597`](../../../src/chronaxis/execution/csv_reader.py#L597)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-_pack_estimate"></a>
 ### `_CSVResources._pack_estimate`
@@ -1011,7 +1011,7 @@ _CSVResources._pack_estimate(validator, count, columns, unicode_bytes)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_reader.py:622`](../../../src/chronaxis/execution/csv_reader.py#L622)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:622`](../../../src/chronaxis/execution/csv_reader.py#L622)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-should_flush"></a>
 ### `_CSVResources.should_flush`
@@ -1039,7 +1039,7 @@ bool；已有样本且继续累积会挤占打包空间时为 True。
 
 无预期异常；单条无法容纳由实际预约明确失败。
 
-源码：[`src/chronaxis/execution/csv_reader.py:639`](../../../src/chronaxis/execution/csv_reader.py#L639)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:639`](../../../src/chronaxis/execution/csv_reader.py#L639)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-before_sample"></a>
 ### `_CSVResources.before_sample`
@@ -1067,7 +1067,7 @@ _CSVResources.before_sample(time_text, text, path, definition)
 
 预算超限或预约取消，仍保留真实已付金额。
 
-源码：[`src/chronaxis/execution/csv_reader.py:669`](../../../src/chronaxis/execution/csv_reader.py#L669)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:669`](../../../src/chronaxis/execution/csv_reader.py#L669)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-block_room"></a>
 ### `_CSVResources.block_room`
@@ -1093,7 +1093,7 @@ _CSVResources.block_room(validator: 'BatchValidator', columns: int)
 
 无。口径与should_flush相同：固定部分是打包工作区与协议状态里不随样本数变的项，另加64KiB的交接余量；每个样本704字节的数组与工作区，再加接收方每样本的排队费用；有接收队列时只用余量的一半。
 
-源码：[`src/chronaxis/execution/csv_reader.py:683`](../../../src/chronaxis/execution/csv_reader.py#L683)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:683`](../../../src/chronaxis/execution/csv_reader.py#L683)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-block_full"></a>
 ### `_CSVResources.block_full`
@@ -1124,7 +1124,7 @@ bool；继续累积会挤占打包空间时为True。
 
 无。
 
-源码：[`src/chronaxis/execution/csv_reader.py:698`](../../../src/chronaxis/execution/csv_reader.py#L698)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:698`](../../../src/chronaxis/execution/csv_reader.py#L698)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-block_reserve"></a>
 ### `_CSVResources.block_reserve`
@@ -1149,7 +1149,7 @@ None。
 
 预算放不下所缺的部分时BudgetExceededError。预留成块追加（每次至少256KiB），不必每行记一次账；放不下整块时只追加所缺的部分。
 
-源码：[`src/chronaxis/execution/csv_reader.py:711`](../../../src/chronaxis/execution/csv_reader.py#L711)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:711`](../../../src/chronaxis/execution/csv_reader.py#L711)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-block_settle"></a>
 ### `_CSVResources.block_settle`
@@ -1174,7 +1174,7 @@ None。
 
 账本一致性错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:726`](../../../src/chronaxis/execution/csv_reader.py#L726)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:726`](../../../src/chronaxis/execution/csv_reader.py#L726)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-before_pack_block"></a>
 ### `_CSVResources.before_pack_block`
@@ -1201,7 +1201,7 @@ None。
 
 单批工作区超限或取消。
 
-源码：[`src/chronaxis/execution/csv_reader.py:735`](../../../src/chronaxis/execution/csv_reader.py#L735)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:735`](../../../src/chronaxis/execution/csv_reader.py#L735)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-before_pack"></a>
 ### `_CSVResources.before_pack`
@@ -1227,7 +1227,7 @@ _CSVResources.before_pack(pending, validator)
 
 单批真实工作区超限或取消；不丢样本，也不切换计算后端。
 
-源码：[`src/chronaxis/execution/csv_reader.py:745`](../../../src/chronaxis/execution/csv_reader.py#L745)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:745`](../../../src/chronaxis/execution/csv_reader.py#L745)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-after_pack"></a>
 ### `_CSVResources.after_pack`
@@ -1252,7 +1252,7 @@ _CSVResources.after_pack(validator)
 
 内部账本一致性错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:762`](../../../src/chronaxis/execution/csv_reader.py#L762)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:762`](../../../src/chronaxis/execution/csv_reader.py#L762)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-clear_pending"></a>
 ### `_CSVResources.clear_pending`
@@ -1278,7 +1278,7 @@ _CSVResources.clear_pending()
 
 账本一致性错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:777`](../../../src/chronaxis/execution/csv_reader.py#L777)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:777`](../../../src/chronaxis/execution/csv_reader.py#L777)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-end_file"></a>
 ### `_CSVResources.end_file`
@@ -1304,7 +1304,7 @@ _CSVResources.end_file()
 
 账本一致性错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:787`](../../../src/chronaxis/execution/csv_reader.py#L787)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:787`](../../../src/chronaxis/execution/csv_reader.py#L787)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVResources-close"></a>
 ### `_CSVResources.close`
@@ -1330,7 +1330,7 @@ _CSVResources.close()
 
 账本一致性错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:796`](../../../src/chronaxis/execution/csv_reader.py#L796)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:796`](../../../src/chronaxis/execution/csv_reader.py#L796)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_PhysicalLines"></a>
 ## `_PhysicalLines`
@@ -1342,7 +1342,7 @@ _PhysicalLines(resources, handle)
 ```
 
 
-源码：[`src/chronaxis/execution/csv_reader.py:812`](../../../src/chronaxis/execution/csv_reader.py#L812)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:812`](../../../src/chronaxis/execution/csv_reader.py#L812)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_PhysicalLines-__init__"></a>
 ### `_PhysicalLines.__init__`
@@ -1368,7 +1368,7 @@ _PhysicalLines.__init__(resources, handle)
 
 无。
 
-源码：[`src/chronaxis/execution/csv_reader.py:815`](../../../src/chronaxis/execution/csv_reader.py#L815)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:815`](../../../src/chronaxis/execution/csv_reader.py#L815)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_PhysicalLines-__iter__"></a>
 ### `_PhysicalLines.__iter__`
@@ -1394,7 +1394,7 @@ _PhysicalLines.__iter__()
 
 无。
 
-源码：[`src/chronaxis/execution/csv_reader.py:819`](../../../src/chronaxis/execution/csv_reader.py#L819)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:819`](../../../src/chronaxis/execution/csv_reader.py#L819)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_PhysicalLines-_retained_line_bytes"></a>
 ### `_PhysicalLines._retained_line_bytes`
@@ -1420,7 +1420,7 @@ _PhysicalLines._retained_line_bytes(text, first_line)
 
 无预期异常。
 
-源码：[`src/chronaxis/execution/csv_reader.py:823`](../../../src/chronaxis/execution/csv_reader.py#L823)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:823`](../../../src/chronaxis/execution/csv_reader.py#L823)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_PhysicalLines-__next__"></a>
 ### `_PhysicalLines.__next__`
@@ -1450,7 +1450,7 @@ BudgetExceededError/原I/O错误。
 
 - `BudgetExceededError`：`CSV lines and quoted records are larger than the remaining RAM estimate` - `BudgetExceededError`：`A CSV line is longer than the remaining RAM allows; the line was not read in part`
 
-源码：[`src/chronaxis/execution/csv_reader.py:836`](../../../src/chronaxis/execution/csv_reader.py#L836)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:836`](../../../src/chronaxis/execution/csv_reader.py#L836)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRecords"></a>
 ## `_CSVRecords`
@@ -1462,7 +1462,7 @@ _CSVRecords(resources, reader)
 ```
 
 
-源码：[`src/chronaxis/execution/csv_reader.py:870`](../../../src/chronaxis/execution/csv_reader.py#L870)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:872`](../../../src/chronaxis/execution/csv_reader.py#L872)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRecords-__init__"></a>
 ### `_CSVRecords.__init__`
@@ -1488,7 +1488,7 @@ _CSVRecords.__init__(resources, reader)
 
 无。
 
-源码：[`src/chronaxis/execution/csv_reader.py:873`](../../../src/chronaxis/execution/csv_reader.py#L873)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:875`](../../../src/chronaxis/execution/csv_reader.py#L875)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRecords-__iter__"></a>
 ### `_CSVRecords.__iter__`
@@ -1514,7 +1514,7 @@ _CSVRecords.__iter__()
 
 无。
 
-源码：[`src/chronaxis/execution/csv_reader.py:877`](../../../src/chronaxis/execution/csv_reader.py#L877)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:879`](../../../src/chronaxis/execution/csv_reader.py#L879)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_CSVRecords-__next__"></a>
 ### `_CSVRecords.__next__`
@@ -1540,7 +1540,7 @@ _CSVRecords.__next__()
 
 EOF/原csv错误/预算或I/O错误。
 
-源码：[`src/chronaxis/execution/csv_reader.py:881`](../../../src/chronaxis/execution/csv_reader.py#L881)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/csv_reader.py:883`](../../../src/chronaxis/execution/csv_reader.py#L883)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 

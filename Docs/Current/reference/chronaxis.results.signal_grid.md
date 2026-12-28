@@ -62,7 +62,7 @@ class SignalGridSpec
 |`origin_ns`|int|是|无|整数纳秒网格起点；位置按origin_ns+k*period_ns计算。|
 |`max_gap_ns`|int|是|无|正整数纳秒；两条实际端点相隔超过该值时不插值。|
 
-源码：[`src/chronaxis/results/signal_grid.py:24`](../../../src/chronaxis/results/signal_grid.py#L24)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:25`](../../../src/chronaxis/results/signal_grid.py#L25)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGridSpec-__post_init__"></a>
 ### `SignalGridSpec.__post_init__`
@@ -92,7 +92,7 @@ SignalGridSpec.__post_init__()
 
 - `ValueError`：`Continuous signals must be a finite non-empty tuple` - `ValueError`：`Duplicate continuous signal` - `ValueError`：`The grid period and maximum gap must be positive` - `TypeError`：`Grid times must be int nanoseconds`
 
-源码：[`src/chronaxis/results/signal_grid.py:32`](../../../src/chronaxis/results/signal_grid.py#L32)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:33`](../../../src/chronaxis/results/signal_grid.py#L33)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-GridRow"></a>
 ## `GridRow`
@@ -117,7 +117,7 @@ class GridRow
 |`left`|[HistorySample](chronaxis.execution.history_records.md#api-HistorySample) &#124; None|是|无|目标时间左侧的实际样本；缺少端点时为None，不创建虚构样本。|
 |`right`|[HistorySample](chronaxis.execution.history_records.md#api-HistorySample) &#124; None|是|无|目标时间右侧的实际样本；缺少端点时为None，不向范围外寻找端点。|
 
-源码：[`src/chronaxis/results/signal_grid.py:52`](../../../src/chronaxis/results/signal_grid.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:53`](../../../src/chronaxis/results/signal_grid.py#L53)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_same_fact"></a>
 ## `_same_fact`
@@ -143,7 +143,7 @@ True表示两条样本的有效性、质量标记、值的类型和内容都相�
 
 模型属性错误。
 
-源码：[`src/chronaxis/results/signal_grid.py:66`](../../../src/chronaxis/results/signal_grid.py#L66)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:67`](../../../src/chronaxis/results/signal_grid.py#L67)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGrid"></a>
 ## `SignalGrid`
@@ -151,11 +151,11 @@ True表示两条样本的有效性、质量标记、值的类型和内容都相�
 拥有每信号两个有界样本与单调目标游标；push/finish产出必须在下一次push前耗尽。
 
 ```python
-SignalGrid(spec, definitions, interval, budget, *, backend='numpy', check_cancel=None)
+SignalGrid(spec, definitions, interval, budget, *, backend='numpy', check_cancel=None, include_end: bool=False)
 ```
 
 
-源码：[`src/chronaxis/results/signal_grid.py:74`](../../../src/chronaxis/results/signal_grid.py#L74)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:75`](../../../src/chronaxis/results/signal_grid.py#L75)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGrid-__init__"></a>
 ### `SignalGrid.__init__`
@@ -163,7 +163,7 @@ SignalGrid(spec, definitions, interval, budget, *, backend='numpy', check_cancel
 核声明并预付有限状态。
 
 ```python
-SignalGrid.__init__(spec, definitions, interval, budget, *, backend='numpy', check_cancel=None)
+SignalGrid.__init__(spec, definitions, interval, budget, *, backend='numpy', check_cancel=None, include_end: bool=False)
 ```
 
 #### 参数
@@ -176,6 +176,7 @@ SignalGrid.__init__(spec, definitions, interval, budget, *, backend='numpy', che
 |`budget`|ResourceBudget|是|无|位置或关键字。本次运行共用的ResourceBudget对象，用于检查内存和临时磁盘用量。当前对象在分配前申请额度，用完后归还；同一次运行的组件应使用同一个对象。|
 |`backend`|str|否|'numpy'|仅关键字。`"reference"`使用独立参考计算；`"numpy"`使用NumPy数组计算。须明确选择一种。|
 |`check_cancel`|Callable[[], None] &#124; None|否|None|仅关键字。可选无参数回调，供调用者检查取消状态；请求取消时抛异常。None表示不调用额外取消检查。|
+|`include_end`|bool|否|False|仅关键字。范围是否止于最后一条记录——是则恰在终点的更新作最后一段的右端点，网格点仍不含终点；写出器在读完后可以改这个属性。|
 
 #### 返回说明
 
@@ -189,7 +190,7 @@ __init__返回None；使用类名构造时得到已经初始化的对象。后�
 
 - `TypeError`：`A linear export needs a grid, a range and a backend` - `TypeError`：`A linear export needs a tuple of the original binding definitions`
 
-源码：[`src/chronaxis/results/signal_grid.py:77`](../../../src/chronaxis/results/signal_grid.py#L77)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:78`](../../../src/chronaxis/results/signal_grid.py#L78)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGrid-_row"></a>
 ### `SignalGrid._row`
@@ -220,7 +221,7 @@ GridRow。
 
 无。
 
-源码：[`src/chronaxis/results/signal_grid.py:107`](../../../src/chronaxis/results/signal_grid.py#L107)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:112`](../../../src/chronaxis/results/signal_grid.py#L112)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGrid-_until"></a>
 ### `SignalGrid._until`
@@ -248,7 +249,7 @@ GridRow迭代。
 
 数值/取消错误。
 
-源码：[`src/chronaxis/results/signal_grid.py:114`](../../../src/chronaxis/results/signal_grid.py#L114)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:119`](../../../src/chronaxis/results/signal_grid.py#L119)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGrid-_resolve"></a>
 ### `SignalGrid._resolve`
@@ -273,7 +274,7 @@ GridRow迭代。
 
 数值/预算/取消错误。
 
-源码：[`src/chronaxis/results/signal_grid.py:148`](../../../src/chronaxis/results/signal_grid.py#L148)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:153`](../../../src/chronaxis/results/signal_grid.py#L153)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGrid-push"></a>
 ### `SignalGrid.push`
@@ -302,7 +303,7 @@ SignalGrid.push(sample)
 
 - `ResultClosedError`：`The grid is closed or finished` - `TypeError`：`The grid needs the history of the chosen continuous signals` - `ValueError`：`A grid sample does not match its binding` - `ValueError`：`Time goes backwards for one signal in the grid input` - `ValueError`：`Duplicate record number at the same time in the grid`
 
-源码：[`src/chronaxis/results/signal_grid.py:166`](../../../src/chronaxis/results/signal_grid.py#L166)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:171`](../../../src/chronaxis/results/signal_grid.py#L171)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGrid-finish"></a>
 ### `SignalGrid.finish`
@@ -332,7 +333,7 @@ GridRow迭代。
 
 - `ResultClosedError`：`The grid cannot be finished twice`
 
-源码：[`src/chronaxis/results/signal_grid.py:201`](../../../src/chronaxis/results/signal_grid.py#L201)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:207`](../../../src/chronaxis/results/signal_grid.py#L207)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalGrid-close"></a>
 ### `SignalGrid.close`
@@ -358,4 +359,4 @@ SignalGrid.close()
 
 原预算释放错误。
 
-源码：[`src/chronaxis/results/signal_grid.py:211`](../../../src/chronaxis/results/signal_grid.py#L211)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/signal_grid.py:217`](../../../src/chronaxis/results/signal_grid.py#L217)（行号对应 Chronaxis 0.7.0 源码）。

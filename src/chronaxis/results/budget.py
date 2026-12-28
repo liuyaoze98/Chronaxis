@@ -2,6 +2,8 @@
 
 输入为显式正整数限额及申请bytes，输出为检查后的当前/峰值统计。
 RAM申请先校验再分配，释放只能抵销已申请金额；spool保留诊断文件，累计不释放。
+可让出的数据（报告里的曲线，HTML-REPORT-01/E2）另记一笔：同样占限额，但分析一要用就整个让出，所以分析能不能做完、
+各处按余额做的选择、清单里的资源数，都与没有这笔数据时相同。
 AnalysisRunner及执行组件共用账本登记数组nbytes、状态和历史存储费用；它不代表全进程RSS上限。
 三个资源事务helper只围绕直接预算调用登记实际归属，或委托真实owner.close，
 不创建来源、数组或文件。轻量累计器可复用这些协议，无需加载结果编解码和暂存。
@@ -117,15 +119,69 @@ class ResourceBudget:
         self.memory_budget_bytes = memory_budget_bytes
         self.spool_quota_bytes = spool_quota_bytes
         self.ram_bytes = self.peak_ram_bytes = self.spool_bytes = 0
+        # 可让出的数据占的内存与磁盘，不计入上面三项；_spare为它的所有者，没有时为None。
+        self.spare_ram_bytes = self.spare_spool_bytes = 0
+        self._spare, self._spare_held = None, False
+
+    def attach_spare(self, owner: 'CurveCapture') -> None:
+        """登记可让出数据的所有者；额度不够分析用时调用它的give_up。
+
+        参数: owner (CurveCapture): 所有者；give_up(原因)要立即交还它占的全部额度，而且不能报错。
+        返回: None。异常: ValueError为已经登记过一个。
+        """
+        if self._spare is not None:
+            raise ValueError('Only one owner of spare data can be registered')
+        self._spare = owner
+
+    def hold_spare(self, held: bool) -> None:
+        """按行读信号表时，读一行之前先把剩下的内存全占上、读完马上退回多余的；这样的申请前后各调用一次，中间不让出数据。
+
+        参数: held (bool): 占之前写True，退回以后写False；退回以后仍放不下的，这时才让出。
+        返回: None。异常: 无。
+        """
+        self._spare_held = held
+        if not held and self.spare_ram_bytes and self.ram_bytes + self.spare_ram_bytes > self.memory_budget_bytes:
+            self._spare.give_up('memory')
+
+    def try_spare(self, ram: int = 0, spool: int = 0) -> bool:
+        """为可让出的数据申请额度；不够时不报错，也不动账本。
+
+        参数: ram (int): 要占的内存字节数；spool (int): 要写进暂存的字节数。
+        返回: bool，False为额度不够。异常: ValueError为非法金额。
+        """
+        self._amount(ram)
+        self._amount(spool)
+        if (self.ram_bytes + self.spare_ram_bytes + ram > self.memory_budget_bytes
+                or self.spool_quota_bytes is not None
+                and self.spool_bytes + self.spare_spool_bytes + spool > self.spool_quota_bytes):
+            return False
+        self.spare_ram_bytes += ram
+        self.spare_spool_bytes += spool
+        return True
+
+    def return_spare(self, ram: int = 0, spool: int = 0) -> None:
+        """交还可让出数据占的额度；文件已经删掉的暂存也交还。
+
+        参数: ram (int): 交还的内存字节数；spool (int): 交还的暂存字节数。
+        返回: None。异常: ValueError为非法金额，或比占着的多。
+        """
+        self._amount(ram)
+        self._amount(spool)
+        if ram > self.spare_ram_bytes or spool > self.spare_spool_bytes:
+            raise ValueError('Returned more spare memory or disk than was taken')
+        self.spare_ram_bytes -= ram
+        self.spare_spool_bytes -= spool
 
     def reserve_ram(self, amount: int) -> None:
-        """在分配前保守申请新层RAM，失败不修改账本。
+        """在分配前保守申请新层RAM，失败不修改账本。可让出的数据挡着时先让它让出。
 
         参数: amount为非负原生int bytes。返回: None。
         异常: ValueError为金额错误；BudgetExceededError为超限。
         """
         # 使用Python整数避免账本定宽溢出。
         self._amount(amount)
+        if self.spare_ram_bytes and not self._spare_held and self.ram_bytes + self.spare_ram_bytes + amount > self.memory_budget_bytes:
+            self._spare.give_up('memory')
         if self.ram_bytes + amount > self.memory_budget_bytes:
             # 前半句保留原始字节数供排查；后半句告诉用户改哪个配置项，不自动放宽或丢数据。
             raise BudgetExceededError(
@@ -147,13 +203,16 @@ class ResourceBudget:
         self.ram_bytes -= amount
 
     def reserve_spool(self, amount: int) -> None:
-        """写入前累计申请磁盘量，失败或部分写入也保守保留申请。
+        """写入前累计申请磁盘量，失败或部分写入也保守保留申请。可让出的数据挡着时先让它让出。
 
         参数: amount为非负原生int bytes。返回: None。
         异常: ValueError为金额错误；BudgetExceededError为累计超配额。
         """
         self._amount(amount)
-        if self.spool_quota_bytes is not None and self.spool_bytes + amount > self.spool_quota_bytes:
+        quota = self.spool_quota_bytes
+        if quota is not None and self.spare_spool_bytes and self.spool_bytes + self.spare_spool_bytes + amount > quota:
+            self._spare.give_up('disk')
+        if quota is not None and self.spool_bytes + amount > quota:
             raise BudgetExceededError('Temporary files on disk exceed spool_quota_bytes')
         self.spool_bytes += amount
 

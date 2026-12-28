@@ -89,7 +89,7 @@ TypeError: 原值不是原生标量，沿用normalize_reference的检查。
 
 返回类型：[ScalarValue](chronaxis.core.scalar.md#api-ScalarValue)。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:35`](../../../src/chronaxis/execution/raw_signal_groups.py#L35)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:35`](../../../src/chronaxis/execution/raw_signal_groups.py#L35)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_merged_update"></a>
 ## `_merged_update`
@@ -118,7 +118,7 @@ _merged_update(entry: tuple, positions: 'np.ndarray', column: object) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:55`](../../../src/chronaxis/execution/raw_signal_groups.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:55`](../../../src/chronaxis/execution/raw_signal_groups.py#L55)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_FrameIdentity"></a>
 ## `_FrameIdentity`
@@ -135,7 +135,7 @@ _FrameIdentity(identity)
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('channel', 'arbitration_id', 'is_extended_id', 'is_fd', 'is_remote_frame', 'is_error_frame')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:73`](../../../src/chronaxis/execution/raw_signal_groups.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:73`](../../../src/chronaxis/execution/raw_signal_groups.py#L73)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_FrameIdentity-__init__"></a>
 ### `_FrameIdentity.__init__`
@@ -160,7 +160,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:78`](../../../src/chronaxis/execution/raw_signal_groups.py#L78)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:78`](../../../src/chronaxis/execution/raw_signal_groups.py#L78)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups"></a>
 ## `RawSignalGroups`
@@ -168,11 +168,11 @@ None。
 保存当前同一时刻的必要更新；组交付后立即释放，消费方另行承担最新值状态。
 
 ```python
-RawSignalGroups(budget, definitions, session_id, consumer, *, backend='numpy', clock_only=())
+RawSignalGroups(budget, definitions, session_id, consumer, *, backend='numpy', clock_only=(), counted: 'tuple | None'=None)
 ```
 
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:84`](../../../src/chronaxis/execution/raw_signal_groups.py#L84)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:84`](../../../src/chronaxis/execution/raw_signal_groups.py#L84)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-__init__"></a>
 ### `RawSignalGroups.__init__`
@@ -180,7 +180,7 @@ RawSignalGroups(budget, definitions, session_id, consumer, *, backend='numpy', c
 建立所需帧/信号索引和固定来源引用，不打开原始文件。
 
 ```python
-RawSignalGroups.__init__(budget, definitions, session_id, consumer, *, backend='numpy', clock_only=())
+RawSignalGroups.__init__(budget, definitions, session_id, consumer, *, backend='numpy', clock_only=(), counted: 'tuple | None'=None)
 ```
 
 #### 参数
@@ -193,6 +193,7 @@ RawSignalGroups.__init__(budget, definitions, session_id, consumer, *, backend='
 |`consumer`|Callable[[[DecodedTimeGroup](chronaxis.execution.groups.md#api-DecodedTimeGroup)], None]|是|无|位置或关键字。同步接收一个完整同一时刻信号组；消费者保留组时须自行承担其内存费用。|
 |`backend`|str|否|'numpy'|仅关键字。计算实现：reference使用独立参考核，numpy使用数组核；两者遵守相同的业务和缺失数据规则。|
 |`clock_only`|tuple[str, ...]|否|()|仅关键字。仅作为时间驱动的信号别名集合；保留真实更新时刻，不解析或构造该信号的数值样本。|
+|`counted`|tuple &#124; None|否|None|仅关键字。计入分析预算的定义，None为全部（见RecordSourceCursor._counted）。|
 
 #### 返回说明
 
@@ -202,7 +203,7 @@ owner。
 
 配置、预算或取消；构造恢复句柄raw_groups_cleanup_owner。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:87`](../../../src/chronaxis/execution/raw_signal_groups.py#L87)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:87`](../../../src/chronaxis/execution/raw_signal_groups.py#L87)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-_require_open"></a>
 ### `RawSignalGroups._require_open`
@@ -228,7 +229,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:140`](../../../src/chronaxis/execution/raw_signal_groups.py#L140)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:141`](../../../src/chronaxis/execution/raw_signal_groups.py#L141)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-configure_metadata"></a>
 ### `RawSignalGroups.configure_metadata`
@@ -257,7 +258,7 @@ None。
 
 仅保存当前纯时钟字段的有限候选，费用包含在定义固定预算中。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:145`](../../../src/chronaxis/execution/raw_signal_groups.py#L145)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:146`](../../../src/chronaxis/execution/raw_signal_groups.py#L146)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-consume"></a>
 ### `RawSignalGroups.consume`
@@ -282,7 +283,7 @@ None。
 
 身份/时间回退、预算、归一化或消费者错误；失败后禁止finish。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:160`](../../../src/chronaxis/execution/raw_signal_groups.py#L160)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:161`](../../../src/chronaxis/execution/raw_signal_groups.py#L161)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-_layout_plan"></a>
 ### `RawSignalGroups._layout_plan`
@@ -312,7 +313,7 @@ None表示这种报文不产生样本；否则为tuple，每项是(定义, 来�
 
 投影的歧义报错、更新模型的身份校验错误和会话不符错误，文字与逐条入口相同。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:230`](../../../src/chronaxis/execution/raw_signal_groups.py#L230)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:231`](../../../src/chronaxis/execution/raw_signal_groups.py#L231)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-consume_columns"></a>
 ### `RawSignalGroups.consume_columns`
@@ -338,7 +339,7 @@ None。
 
 身份、时间缺失（'驱动表达式需要相关报文的实际时间'）、时间回退、预算、归一化或消费者错误；失败后禁止finish。做法：同一种报文的字段匹配只在首次出现时做一次；每个字段在本批内的值整列归一化成标量；随后按行生成样本，时间变化时交付上一组。归一化是逐值独立的，所以整列与逐条的取值、有效性和原因相同。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:277`](../../../src/chronaxis/execution/raw_signal_groups.py#L277)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:278`](../../../src/chronaxis/execution/raw_signal_groups.py#L278)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-column_updates"></a>
 ### `RawSignalGroups.column_updates`
@@ -367,7 +368,7 @@ RawSignalGroups.column_updates(chunk, projection)
 
 与consume_columns相同的身份、时间缺失、时间回退、预算错误；失败后禁止继续使用。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:357`](../../../src/chronaxis/execution/raw_signal_groups.py#L357)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:358`](../../../src/chronaxis/execution/raw_signal_groups.py#L358)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-_layout_scalars"></a>
 ### `RawSignalGroups._layout_scalars`
@@ -394,7 +395,7 @@ RawSignalGroups._layout_scalars(plan, columns, count)
 
 归一化的类型、数值或内存错误原样传播。纯时钟字段共用初始化时建立的无效占位；参考后端逐值调用参考归一化；其余走数组归一化。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:468`](../../../src/chronaxis/execution/raw_signal_groups.py#L468)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:469`](../../../src/chronaxis/execution/raw_signal_groups.py#L469)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-_flush"></a>
 ### `RawSignalGroups._flush`
@@ -420,7 +421,7 @@ None。
 
 消费/清理错误。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:498`](../../../src/chronaxis/execution/raw_signal_groups.py#L498)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:499`](../../../src/chronaxis/execution/raw_signal_groups.py#L499)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-finish"></a>
 ### `RawSignalGroups.finish`
@@ -446,7 +447,7 @@ None。
 
 消费/清理错误。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:511`](../../../src/chronaxis/execution/raw_signal_groups.py#L511)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:512`](../../../src/chronaxis/execution/raw_signal_groups.py#L512)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RawSignalGroups-close"></a>
 ### `RawSignalGroups.close`
@@ -472,4 +473,4 @@ None。
 
 释放失败可重试。
 
-源码：[`src/chronaxis/execution/raw_signal_groups.py:523`](../../../src/chronaxis/execution/raw_signal_groups.py#L523)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/raw_signal_groups.py:524`](../../../src/chronaxis/execution/raw_signal_groups.py#L524)（行号对应 Chronaxis 0.7.0 源码）。

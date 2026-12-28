@@ -13,6 +13,7 @@
 输出: SignalField——每个（通道、DBC里的报文定义）一个FrameTarget，各带自己的位版式（不同通道的DBC可以不同）。
 通道的规则:
     - 写了channel：DBC信号只看这个通道的DBC，通道没配DBC时报错；位段不看DBC。
+    - 字节串位置（bits写byte与byte_count，2至64个字节，CAN-TOOLS-04/B3）：与位段一样不查DBC，但不是一个数，见resolve_signal_field的as_bytes。
     - 没写channel：只有一个通道配了DBC时就是这个通道；几个通道配了DBC时，DBC信号指所有配了DBC、DBC里有这个报文的通道；
       位段这时要写channel（位段不查DBC，没有“DBC里有这个报文”可依）；一个DBC都没有时位段也要写channel。
 约束: 只读DBC定义，不读报文文件。位置换算全部借cantools的信号定义（位段由sources.bit_fields造同类的定义），不另写位号算法。
@@ -79,40 +80,61 @@ class SignalLayout:
     物理值＝原始码×factor＋offset；位号的写法与DBC文件相同（little_endian的起始位是最低位，big_endian的起始位是最高位）。
     signal是由这些参数得到的cantools信号定义（DBC信号即DBC里的那个定义；位段由BitField造），改写与解码都用它取位、放位，
     不参与比较。
+    字节串位置（is_bytes为True，CAN-TOOLS-04/B3）不是一个数：没有系数、偏移与cantools定义，这几项为None，字节按帧里的先后取用。
     """
 
     name: str  # DBC里的信号名；位段为定位文字，例如'bits:39|16@0+(0.1,-40)'。
     start_bit: int  # 起始位，写法与DBC文件相同。
-    length: int  # 位数。
+    length: int  # 位数；字节串为字节数×8，最多512。
     byte_order: str  # 'little_endian'（Intel）或'big_endian'（Motorola）。
     signed: bool  # 原始码是否按有符号数（补码）解释。
-    factor: 'int | float'  # 系数。
-    offset: 'int | float'  # 偏移。
+    factor: 'int | float | None'  # 系数；字节串为None。
+    offset: 'int | float | None'  # 偏移；字节串为None。
     minimum: 'int | float | None'  # DBC给的最小物理值；没给（或写[0|0]）时为None。位段为None。
     maximum: 'int | float | None'  # DBC给的最大物理值；没给时为None。位段为None。
-    choices: tuple  # 取值表((码, 可读文字), ...)，按DBC里的先后；没有取值表时为空。
+    choices: tuple  # 取值表((码, 可读文字), ...)，按DBC里的先后；没有取值表时为空。改写时可以换成配置里写的文字（choices）。
     is_float: bool  # True为IEEE浮点信号（32位单精度或64位双精度）。
     is_multiplexer: bool  # True为多路选择信号本身（决定一帧里带哪些信号）。
     branch: tuple  # MuxBranch元组，由近到远；不受多路复用影响的信号为空。
     unit: 'str | None'  # DBC里的单位；没有时为None。
-    bits: object = None  # 位段信号的sources.bit_fields.BitField；DBC信号为None。only_if由它判断。
-    signal: object = dataclass_field(default=None, compare=False, repr=False)  # cantools信号定义。
+    bits: object = None  # 位段信号的sources.bit_fields.BitField，字节串位置的ByteField；DBC信号为None。only_if由它判断。
+    signal: object = dataclass_field(default=None, compare=False, repr=False)  # cantools信号定义；字节串位置没有。
+    table: tuple = ()  # DBC自己的取值表，写法同choices；choices换成配置里写的文字时保留在这里，供认无效码。位段为空。
+    physical: 'SignalLayout | None' = None  # 值按原始码写（改写的values: raw，CAN-TOOLS-04/B4）时为原来的位版式，这时系数1、偏移0，没有单位、范围与取值表；否则为None。
+
+    @property
+    def texts_from_config(self) -> bool:
+        """choices里的文字是不是写在配置里的（不是DBC的取值表），报错时称呼不同。参数: 无。返回: bool。异常: 无。"""
+        return self.bits is not None or self.choices != self.table
 
     @property
     def only_if(self) -> tuple:
         """位段的only_if。参数: 无。返回: ((字节序号, 值), ...)；DBC信号与没写only_if的位段为空元组。异常: 无。"""
         return self.bits.only_if if self.bits is not None else ()
 
+    @property
+    def is_bytes(self) -> bool:
+        """是不是字节串位置（按帧里的先后取用的一串字节，不是一个数）。参数: 无。返回: bool。异常: 无。"""
+        from ..sources.bit_fields import ByteField
+        return isinstance(self.bits, ByteField)
+
+    def occupied(self) -> tuple:
+        """列出占用的每个字节及其中的位，借sources.bit_fields（与位段同一套位号）。
+
+        参数: 无。返回: ((字节序号, 最低位, 最高位), ...)，按帧里的字节先后。异常: 无。"""
+        from ..sources.bit_fields import BitField
+        return self.bits.occupied() if self.is_bytes else BitField(self.start_bit, self.length, self.byte_order).occupied()
+
     def place_text(self) -> str:
         """写一句给人核对的位置说明。
 
         参数: 无。
-        返回: 英文，例如'bytes 0-1, little_endian, unsigned'、'byte 4 bits 0-3, unsigned'、'bytes 0-3, float32'。
-        异常: 无。
-        做法: 占用的字节借sources.bit_fields.BitField.occupied（与位段同一套位号）；只在一个字节里时不写字节序。
+        返回: 英文，例如'bytes 0-1, little_endian, unsigned'、'byte 4 bits 0-3, unsigned'、'bytes 0-3, float32'；字节串为'bytes 4-15'。
+        异常: 无。只在一个字节里时不写字节序。
         """
-        from ..sources.bit_fields import BitField
-        parts = BitField(self.start_bit, self.length, self.byte_order).occupied()
+        if self.is_bytes:
+            return self.bits.place_text()
+        parts = self.occupied()
         if all(low == 0 and high == 7 for _, low, high in parts):
             place = f'byte {parts[0][0]}' if len(parts) == 1 else f'bytes {parts[0][0]}-{parts[-1][0]}'
         else:
@@ -237,13 +259,15 @@ def load_dbc_channels(value: object, base: Path, where: str) -> DbcChannels:
     return DbcChannels(tuple(sorted(files, key=lambda item: item.channel)), where)
 
 
-def resolve_signal_field(value: object, dbcs: DbcChannels, where: str) -> SignalField:
+def resolve_signal_field(value: object, dbcs: DbcChannels, where: str, as_bytes: 'bool | None' = False) -> SignalField:
     """查出一条field指到的帧与这个信号的位版式（CAN-TOOLS-03决定第2项）。
 
     参数:
         value (object): 配置里field的值：{channel, frame_id, signal}或{channel, frame_id, bits: {...}}，可加is_extended、is_fd。
         dbcs (DbcChannels): 来源里各通道的DBC（load_dbc_channels的结果）；没写dbc_by_channel时为空。
         where (str): field在配置里的位置，报错时用。
+        as_bytes (bool | None): bits指的一段怎样看待（CAN-TOOLS-04/B3）：False为只能是一个数（超过8个字节时报错）；None为不超过8个字节时是数，
+            超过时是字节串（解码导出，与值写成数的改写）；True为字节串，2至64个字节（值写成字节串的改写）。DBC信号不受影响。
     返回: SignalField。
     异常: PlanValidationError为写法不对（不是对象、不认识的键、缺frame_id、signal与bits都写或都没写、bits写法不对、
         通道或报文ID写法不对）、DBC信号所在的通道没配DBC、没写channel而无法确定通道、报文不在DBC里（列出DBC里的报文）、
@@ -252,14 +276,21 @@ def resolve_signal_field(value: object, dbcs: DbcChannels, where: str) -> Signal
     from .bit_signals import bit_locator
     from .channels import channel_index
     from ..legacy.records import normalize_frame_id
+    from ..sources.bit_fields import BitFieldError, ByteField
     # 键与分析配置信号的field相同；报文只认frame_id，不收报文名。
     if type(value) is not dict:
         raise PlanValidationError(where, 'must be an object, for example {frame_id: 0x1E5, signal: PackVoltage}')
     value = object_at(value, where, ('frame_id',), _FIELD_KEYS)
     if 'signal' not in value and 'bits' not in value:
         raise PlanValidationError(where, 'write signal (a signal name in the DBC) or bits (a position in the frame)', 'missing_field')
-    # bits的核对与分析配置的位段信号相同：与signal二选一、键与取值的检查、signal不能用位段的保留前缀。
-    value, bit_field = bit_locator(value, where)
+    # bits的核对与分析配置的位段信号相同：与signal二选一、键与取值的检查、signal不能用位段的保留前缀；字节串位置另核。
+    if 'bits' in value and 'signal' not in value and _taken_as_bytes(value['bits'], as_bytes):
+        try:
+            bit_field = ByteField.from_config(value['bits'])
+        except BitFieldError as error:
+            raise PlanValidationError(where + '.bits' + ('.' + error.key if error.key else ''), str(error), hint=error.hint) from error
+    else:
+        value, bit_field = bit_locator(value, where)
     try:
         frame_id = normalize_frame_id(value['frame_id'])
     except (TypeError, ValueError) as error:
@@ -281,11 +312,23 @@ def resolve_signal_field(value: object, dbcs: DbcChannels, where: str) -> Signal
     return SignalField(where, _dbc_targets(name, frame_id, flags, channel, dbcs, where))
 
 
-def _bit_target(bit_field: 'BitField', frame_id: int, flags: dict, channel: 'int | None', dbcs: DbcChannels,
-                where: str) -> FrameTarget:
-    """位段信号：不查DBC，得到一项FrameTarget。
+def _taken_as_bytes(bits: object, as_bytes: 'bool | None') -> bool:
+    """bits指的一段是不是当作字节串看待。
 
-    参数: bit_field (BitField): 核对过的位段参数；frame_id (int): 报文ID；flags (dict): 写了的is_extended、is_fd；
+    参数: bits (object): 配置里bits的值（还没核对）；as_bytes (bool | None): 见resolve_signal_field。
+    返回: bool；as_bytes为None时看byte_count是不是超过8。异常: 无（写法不对的留给后面核对）。
+    """
+    from ..sources.bit_fields import NUMBER_BYTES
+    if as_bytes is not None:
+        return as_bytes
+    return type(bits) is dict and 'byte' in bits and type(bits.get('byte_count')) is int and bits['byte_count'] > NUMBER_BYTES
+
+
+def _bit_target(bit_field: 'BitField | ByteField', frame_id: int, flags: dict, channel: 'int | None', dbcs: DbcChannels,
+                where: str) -> FrameTarget:
+    """位段信号与字节串位置：不查DBC，得到一项FrameTarget。
+
+    参数: bit_field (BitField | ByteField): 核对过的位段参数或一段字节；frame_id (int): 报文ID；flags (dict): 写了的is_extended、is_fd；
         channel (int | None): field里的通道（从1起），没写时为None；dbcs (DbcChannels): 各通道的DBC，只用来确定省略的通道；
         where (str): field的位置。
     返回: FrameTarget。
@@ -298,6 +341,11 @@ def _bit_target(bit_field: 'BitField', frame_id: int, flags: dict, channel: 'int
             raise PlanValidationError(where + '.channel', f'{reason}, so the channel of this bits position must be written', 'missing_field',
                                       hint='write channel in field, for example channel: 1; the first channel is 1')
         channel = dbcs.channels[0]
+    from ..sources.bit_fields import ByteField
+    if isinstance(bit_field, ByteField):
+        layout = SignalLayout(bit_field.name, bit_field.first * 8, bit_field.byte_count * 8, 'little_endian', False, None, None, None, None, (), False, False, (),
+                              None, bit_field)
+        return FrameTarget(channel, frame_id, flags.get('is_extended'), flags.get('is_fd'), None, None, layout)
     layout = SignalLayout(bit_field.name, bit_field.start_bit, bit_field.bit_count, bit_field.byte_order, bit_field.signed,
                           bit_field.factor, bit_field.offset, None, None, (), False, False, (), None, bit_field, bit_field.signal())
     return FrameTarget(channel, frame_id, flags.get('is_extended'), flags.get('is_fd'), None, None, layout)
@@ -427,7 +475,7 @@ def _layout(signal: 'cantools.database.can.Signal', message: 'cantools.database.
         current = parent
     return SignalLayout(signal.name, signal.start, signal.length, signal.byte_order, signal.is_signed, signal.scale, signal.offset,
                         signal.minimum, signal.maximum, choices, bool(signal.is_float), bool(signal.is_multiplexer), tuple(branch),
-                        signal.unit or None, None, signal)
+                        signal.unit or None, None, signal, choices)
 
 
 def field_from_locator(locator: 'LegacyCANField', dbcs: DbcChannels, where: str) -> SignalField:

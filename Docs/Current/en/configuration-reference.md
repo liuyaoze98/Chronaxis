@@ -34,9 +34,11 @@ See [Dotted paths and YAML](configuration-language.md#field-paths) and [Analyze 
 | `intervals` | [Calculation intervals](intervals.md) | Actual, fixed, or DBC periods. |
 | `presets` | [Presets](presets.md) | Ready-made combinations and their parameters. |
 | `execution` | [Execution](execution.md) | Backend, batching, and resource limits. |
-| `outputs` | [Outputs](exports.md), [Signal exports](signal-exports.md), [Raw CAN exports](can-exports.md) | Output formats and explicitly requested exports. |
+| `outputs` | [Outputs](exports.md), [Signal exports](signal-exports.md), [Raw CAN exports](can-exports.md) | Output formats and explicitly requested exports. All fields of `outputs.can_frames.edits` (editing frames by signal) are in [Editing frames by signal](frame-edit.md#edit-fields). |
 | `imports`, `overrides` | [Shared definitions](imports.md) | Reuse and override local definitions. |
 | `diagnostics`, `metadata` | [Execution](execution.md) | Optional diagnostics and run notes. |
+
+The configurations of the frame tools (conversion, decoding, comparison) are not analysis configurations; their fields are in [Converting CAN log files](frame-convert.md#convert-config), [Exporting decoded CAN frames to CSV](frame-decode.md#decode-fields) and [Comparing two CAN log files](frame-compare.md).
 
 For the complete machine-readable structure, see [Configuration schema](reference/configuration-schema.md). Schema words such as `properties`, `required`, and `oneOf` describe validation; they are not business configuration fields.
 

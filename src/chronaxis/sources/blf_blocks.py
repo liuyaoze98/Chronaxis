@@ -17,9 +17,13 @@ import logging
 import struct
 import zlib
 from decimal import Decimal
-from typing import BinaryIO, Iterator
+from functools import partial
+from typing import BinaryIO, Callable, Iterator
 
 import numpy as np
+
+from ..results.direct_frames import (EXTENDED_BIT, FD_SIZES, FLAG_BRS, FLAG_ESI, FLAG_REMOTE, FLAG_TX, FrameColumns, KIND_DATA, KIND_ERROR,
+                                     KIND_FD, KIND_REMOTE, gather_padded, record_view)
 
 # 以下结构与常量取自BLF格式本身，与python-can（can/io/blf.py）中的定义逐项相同。
 _OBJ_HEADER_BASE = struct.Struct('<4sHHLL')  # 标记"LOBJ"、头长度、头版本、对象长度、对象类型。
@@ -70,6 +74,148 @@ _PAYLOAD_LOOKUP = np.zeros(_CAN_FD_MESSAGE_64 + 1, dtype=np.int64)
 for _kind, _bytes in _PAYLOAD_BYTES.items():
     _PAYLOAD_LOOKUP[_kind] = _bytes
 _LOG = logging.getLogger('can.io.blf')  # 与python-can同一个记录器，未知对象头版本、未知压缩方式的告警去向不变。
+
+
+# CAN FD对象在对象头之后的固定字段，与上面两个同名结构逐项相同；类型100后面紧跟64个数据字节，类型101后面是长短不一的数据。
+_FD_FIELDS = np.dtype([('channel', '<u2'), ('flags', 'u1'), ('dlc', 'u1'), ('can_id', '<u4'), ('frame_length', '<u4'), ('bit_count', 'u1'),
+                       ('fd_flags', 'u1'), ('valid', 'u1'), ('reserved', 'V5')])
+_FD64_FIELDS = np.dtype([('channel', 'u1'), ('dlc', 'u1'), ('valid', 'u1'), ('tx_count', 'u1'), ('can_id', '<u4'), ('frame_length', '<u4'),
+                         ('fd_flags', '<u4'), ('times', '<u4', (4,)), ('bit_count', '<u2'), ('direction', 'u1'), ('ext_offset', 'u1'), ('crc', '<u4')])
+
+
+class _FDObjects:
+    """一批同类型、同头版本的CAN FD对象（类型100或101）的各字段，已按python-can的规则解释。
+
+    字段（长度都是对象个数）: kind为帧型（KIND_FD；对象里装的是经典帧、即没有EDL标志时为KIND_DATA或KIND_REMOTE）；channel为文件里写的
+        通道号；identifier为报文ID，最高位为扩展帧标志；flags为FLAG_*的组合；dlc为DLC编码；stored为对象里实际带的数据字节数，比DLC对应的少时后面补0；data_at为数据在对象里的位置；
+        regular为这一帧是否规整。规整指: 数据字节数与DLC相符、CAN FD帧不是远程帧、对象里的长度与位置没有越出对象。
+        不规整的帧只有regular这一列可用，由调用方逐帧处理。
+    """
+
+    __slots__ = ('kind', 'channel', 'identifier', 'flags', 'dlc', 'stored', 'data_at', 'regular')  # 只允许这些属性，含义见类说明。
+
+    def __init__(self, read: Callable, object_type: int, header: int, size: np.ndarray):
+        """取出各字段。
+
+        参数:
+            read: read(位置, numpy类型)，返回各对象里从该位置起的一条记录；位置从对象标记算起。
+            object_type: 100或101。
+            header: 按头版本定的对象头长（32或40）；调用方已核对各对象装得下这种类型的固定字段（类型100连同64个数据字节）。
+            size: 各对象的长度（int64）。
+        返回: None。异常: 无。
+        """
+        if object_type == _CAN_FD_MESSAGE:
+            fields = read(header, _FD_FIELDS)
+            valid = fields['valid'].astype(np.int64)
+            fast, sending = (fields['fd_flags'] & 0x1) != 0, (fields['flags'] & _DIR) != 0
+            remote, marks = (fields['flags'] & _REMOTE_FLAG) != 0, fields['fd_flags'] & (FLAG_BRS | FLAG_ESI)
+            self.data_at, inside, stored = header + _FD_FIELDS.itemsize, valid <= 64, valid
+        else:
+            fields = read(header, _FD64_FIELDS)
+            valid = fields['valid'].astype(np.int64)
+            fast, sending = (fields['fd_flags'] & 0x1000) != 0, fields['direction'] != 0
+            remote, marks = (fields['fd_flags'] & 0x10) != 0, (fields['fd_flags'] >> 12).astype(np.uint8) & (FLAG_BRS | FLAG_ESI)
+            self.data_at = header + _FD64_FIELDS.itemsize
+            # 数据到扩展区为止，没有扩展区时到对象末尾为止；对象里自己写的头长与头版本对不上、或扩展区在对象外面的，不按规整的算。
+            end = np.where(fields['ext_offset'] != 0, fields['ext_offset'].astype(np.int64), size)
+            inside = (read(4, '<u2') == header) & (end >= self.data_at) & (end <= size)
+            # 有效字节数比实际带的数据多时，python-can在后面补0；取数据时只取实际有的这些字节。
+            stored = np.minimum(valid, end - self.data_at)
+        code = fields['dlc']
+        self.kind = np.where(fast, KIND_FD, np.where(remote, KIND_REMOTE, KIND_DATA)).astype(np.uint8)
+        self.channel, self.dlc = fields['channel'].astype(np.uint32), code.copy()
+        self.identifier = fields['can_id'] & np.uint32(EXTENDED_BIT | 0x1FFFFFFF)
+        self.flags = (np.where(sending, FLAG_TX, 0) | np.where(fast, marks, np.where(remote, FLAG_REMOTE, 0))).astype(np.uint8)
+        self.regular = inside & np.where(fast, ~remote & (code <= 15) & (valid == FD_SIZES[np.minimum(code, 15)]),
+                                         (code <= 8) & (remote | (valid == code)))
+        # 装在这种对象里的经典远程帧不带数据（python-can同样丢掉它们）。
+        self.stored = np.where(~fast & remote, 0, stored)
+
+
+def place_field(data: bytes, starts: np.ndarray, offset: int, dtype: object) -> np.ndarray:
+    """位置不规则的一组对象里取一个字段。
+
+    参数: data为一块解压后的内容；starts为各对象的标记位置；offset为字段在对象里的位置；dtype为字段的numpy类型。
+    返回: 新数组，长度与starts相同。异常: 无；调用方保证字段不越界。
+    """
+    return record_view(data, dtype)[starts + offset]
+
+
+def frame_fields(data: bytes, read: Callable, object_type: int, header: int, starts: np.ndarray, sizes: np.ndarray, want_columns: bool = True) -> tuple:
+    """取出一组同类型、同头版本的报文对象的字段，按python-can的规则解释。
+
+    参数:
+        data: 一块解压后的内容。
+        read: read(位置, numpy类型)，返回各对象里从该位置起的一条记录；位置从对象标记算起。
+        object_type: 1、86、73、100或101。
+        header: 按头版本定的对象头长（32或40）；调用方已核对各对象装得下这种类型的固定字段。
+        starts: 各对象的标记位置（int64）。
+        sizes: 各对象的长度（int64）。
+        want_columns: 为False时不取字段，只给帧型与是否规整。
+    返回: (帧型uint8, FrameColumns或None, 是否规整bool)，长度都是对象个数。不规整的CAN FD对象（见_FDObjects）帧型写成KIND_FD，
+        它们和错误帧的字段没有意义，由调用方逐帧处理。
+    异常: 无。
+    """
+    count = len(starts)
+    if object_type == _CAN_ERROR_EXT_TYPE:
+        return np.full(count, KIND_ERROR, np.uint8), FrameColumns.empty(count) if want_columns else None, np.ones(count, bool)
+    if object_type in (_CAN_FD_MESSAGE, _CAN_FD_MESSAGE_64):
+        fields = _FDObjects(read, object_type, header, sizes)
+        regular = fields.regular
+        kinds = np.where(regular, fields.kind, KIND_FD).astype(np.uint8)
+        return kinds, FrameColumns(fields.channel, fields.identifier, fields.flags, fields.dlc,
+                                   gather_padded(data, starts + fields.data_at, np.where(regular, fields.stored, 0))) if want_columns else None, regular
+    flags = read(header + 2, np.uint8)
+    remote = (flags & _REMOTE_FLAG) != 0
+    kinds, columns = np.where(remote, KIND_REMOTE, KIND_DATA).astype(np.uint8), None
+    if want_columns:
+        # 远程帧对象里的数据字节不算数（python-can同样丢掉它们），只保留DLC。
+        marks = (np.where(flags & _DIR, FLAG_TX, 0) | np.where(remote, FLAG_REMOTE, 0)).astype(np.uint8)
+        columns = FrameColumns(read(header, '<u2').astype(np.uint32), read(header + 4, '<u4') & np.uint32(EXTENDED_BIT | 0x1FFFFFFF), marks,
+                               read(header + 3, np.uint8).copy(), read(header + 8, 'V8').copy().view(np.uint8).reshape(-1, 8))
+    return kinds, columns, np.ones(count, bool)
+
+
+def object_marks(data: bytes, size: int) -> 'tuple | None':
+    """在一整块里找出全部"LOBJ"标记，核对它们首尾相接，得到各对象的位置与长度。
+
+    参数: data为一块解压后的内容；size为它的长度，不小于8。
+    返回: (各完整对象的标记位置, 各对象长度, 最后一个完整对象的结束位置)，前两项为int64数组；一个完整对象都没有时为(空, 空, 0)；
+        内容不规整（标记落在别的对象内部、对象间隔超过4字节、最后一个对象后面找不到标记等）时为None，由调用方逐个对象往下走。
+    异常: 无。
+    依据: python-can每处理完一个对象，就从它的结束位置起在8字节内找下一个标记；每个完整对象之后4字节内都紧跟一个标记时，
+        逐个找到的就是这些标记，没有一个落在对象内部。
+    """
+    found = []
+    for shift in range(4):
+        words = np.frombuffer(data, '<u4', (size - shift) // 4, shift)
+        hits = np.flatnonzero(words == _SIGNATURE_WORD)
+        if hits.size:
+            found.append(hits * 4 + shift)
+    if not found:
+        return None
+    marks = found[0] if len(found) == 1 else np.sort(np.concatenate(found))
+    if marks[0] > 4:
+        return None
+    # 对象头16字节不全的标记只可能在块尾：python-can找到它后因字节不够而停下，等更多内容。
+    headed = int(np.searchsorted(marks, size - _OBJ_HEADER_BASE.size, 'right'))
+    sizes = record_view(data, '<u4')[marks[:headed] + 8].astype(np.int64)
+    ends = marks[:headed] + sizes
+    complete = ends <= size
+    # 完整对象从头连续排到第一个不完整的对象为止；之后的内容留到下一块。
+    total = headed if complete.all() else int(np.argmin(complete))
+    if total == 0:
+        return np.empty(0, np.int64), np.empty(0, np.int64), 0
+    sizes, ends = sizes[:total], ends[:total]
+    following = marks[1:total + 1]
+    gaps = following - ends[:following.size]
+    if int(sizes.min()) < _OBJ_HEADER_BASE.size or gaps.size and (int(gaps.min()) < 0 or int(gaps.max()) > 4):
+        return None
+    last_end = int(ends[-1])
+    if marks.size == total and last_end + 8 <= size:
+        # 最后一个完整对象之后还有至少8字节却没有标记：python-can在这里报错。
+        return None
+    return marks[:total], sizes, last_end
 
 
 def _dlc_to_length(dlc: int) -> int:
@@ -186,14 +332,15 @@ class BLFBlock:
         arbitration_id: 各帧的报文ID（int64，长度count），已去掉扩展帧标记位。
         classic: 这一块的帧全是头版本1的经典CAN帧时为(标志, DLC, 带扩展位的原报文ID)三个长度count的数组，否则为None；
             供“按列统计全部帧”的读法（`inspect`）使用——标志的0x80位是远程帧、0x01位是发送，原报文ID的最高位是扩展帧。
+            为None时可以用`columns()`取各帧的字段。
     不变量: 三列与`message(index)`建立的消息一一对应；对象创建后不再修改。
     """
 
-    __slots__ = ('count', 'seconds', 'channel', 'arbitration_id', 'classic', '_data', '_positions', '_messages', '_start', '_message_type')
+    __slots__ = ('count', 'seconds', 'channel', 'arbitration_id', 'classic', '_data', '_positions', '_messages', '_start', '_message_type', '_kinds')
 
     def __init__(self, seconds: np.ndarray, channel: np.ndarray, arbitration_id: np.ndarray, *, data: bytes | None = None,
                  positions: np.ndarray | None = None, messages: list | None = None, start: float = 0.0, message_type: type | None = None,
-                 classic: tuple | None = None):
+                 classic: tuple | None = None, kinds: tuple | None = None):
         """记下一块的三列与建立消息所需的内容。
 
         参数:
@@ -206,6 +353,7 @@ class BLFBlock:
             start: 文件头给出的起始时间（秒）。
             message_type: python-can的Message类。
             classic: 全是头版本1的经典CAN帧时的(标志, DLC, 原报文ID)，否则None。
+            kinds: 有别的帧时的(各帧的对象类型, 对象头长, 对象长度)；全是经典帧、或逐对象处理得到的块为None。
         返回: None。
         异常: 无。
         """
@@ -213,7 +361,7 @@ class BLFBlock:
         self.seconds, self.channel, self.arbitration_id = seconds, channel, arbitration_id
         self.classic = classic
         self._data, self._positions, self._messages = data, positions, messages
-        self._start, self._message_type = start, message_type
+        self._start, self._message_type, self._kinds = start, message_type, kinds
 
     def payloads(self, indexes: np.ndarray) -> np.ndarray:
         """取若干经典CAN帧的8个数据字节（只在classic不为None的块上可用）。
@@ -227,6 +375,40 @@ class BLFBlock:
             raise TypeError('This block is not made of classic CAN frames only')
         starts = self._positions[indexes] + 40
         return np.frombuffer(self._data, np.uint8)[starts[:, None] + np.arange(8)]
+
+    @property
+    def has_kinds(self) -> bool:
+        """这一块是否认出了各帧的对象类型（columns可以试着取字段）。参数: 无。返回: bool。异常: 无。"""
+        return self._kinds is not None
+
+    def columns(self, chosen: 'np.ndarray | None' = None) -> 'tuple | None':
+        """给出含CAN FD帧、错误帧或头版本2的一块里各帧的字段（classic为None的块使用）。
+
+        参数: chosen (np.ndarray | None): 只取这些帧（块内下标，升序，不为空）；None表示全部。
+        返回: (帧型uint8数组, FrameColumns)，按文件先后；错误帧只有帧型有意义（通道见channel）。这一块是逐对象处理得到的、
+            或要取的帧里有不规整的CAN FD帧时为None，由调用方逐帧处理。
+        异常: 无。
+        """
+        if self._kinds is None:
+            return None
+        (types, headers, sizes), positions = self._kinds, self._positions
+        if chosen is not None:
+            types, headers, sizes, positions = types[chosen], headers[chosen], sizes[chosen], positions[chosen]
+        places, kinds, columns = [], [], []
+        for object_type in _PAYLOAD_BYTES:
+            for header in (32, 40):
+                rows = np.flatnonzero((types == object_type) & (headers == header))
+                if not rows.size:
+                    continue
+                starts = positions[rows]
+                kind, part, regular = frame_fields(self._data, partial(place_field, self._data, starts), object_type, header, starts, sizes[rows])
+                if not regular.all():
+                    return None
+                places.append(rows)
+                kinds.append(kind)
+                columns.append(part)
+        order = np.argsort(np.concatenate(places))
+        return np.concatenate(kinds)[order], FrameColumns.concatenate(columns).take(order)
 
     def message(self, index: int):
         """建立第index帧的`can.Message`。参数: index为0到count-1的下标。返回: 消息。异常: IndexError为下标越界。"""
@@ -379,10 +561,11 @@ class BLFBlockScanner:
             can_id[special] = self._word(octets, payload + np.where(kinds == _CAN_ERROR_EXT_TYPE, 16, 4))
         self._tail = data[last_end:]
         # 夹着别的对象、但帧本身全是头版本1的经典帧时，同样给出原字段。
+        kinds = (types[frames], np.where(first_version[frames], 32, 40), sizes[frames]) if special.size else None
         classic = None if special.size else (fields['message_flags'][frames], fields['dlc'][frames], fields['can_id'][frames])
         return BLFBlock(self._frame_seconds(fields['timestamp'][frames], fields['flags'][frames]), channel[frames] - 1,
                         can_id[frames] & 0x1FFFFFFF, data=data, positions=marks[frames], start=self._start, message_type=self._message_type,
-                        classic=classic)
+                        classic=classic, kinds=kinds)
 
     def _runs(self, data: bytes, size: int):
         """沿对象逐段前进：一段里各对象长度相同、间隔相同，整段直接看成记录数组（不复制、不逐个解包）。
@@ -458,44 +641,17 @@ class BLFBlockScanner:
         返回: 与`_runs`相同的四项；内容不规整（标记落在别的对象内部、对象间隔超过4字节等）时为None。
         异常: 无。
         """
-        found = []
-        for shift in range(4):
-            words = np.frombuffer(data, '<u4', (size - shift) // 4, shift)
-            hits = np.flatnonzero(words == _SIGNATURE_WORD)
-            if hits.size:
-                found.append(hits * 4 + shift)
-        if not found:
+        found = object_marks(data, size)
+        if found is None:
             return None
-        marks = found[0] if len(found) == 1 else np.sort(np.concatenate(found))
-        if marks[0] > 4:
+        marks, sizes, last_end = found
+        if not marks.size:
+            return marks, sizes, {}, 0
+        if int(sizes.min()) < 32 or int(marks[-1]) + _HEAD.itemsize > size:
+            # 对象短得放不下对象头，或最后一个对象不足40字节且贴着块尾：极少见，交给逐对象处理。
             return None
         octets = np.frombuffer(data, np.uint8)
-        # 对象头16字节不全的标记只可能在块尾：python-can找到它后因字节不够而停下，等更多内容。
-        headed = int(np.searchsorted(marks, size - _OBJ_HEADER_BASE.size, 'right'))
-        sizes = self._word(octets, marks[:headed] + 8)
-        ends = marks[:headed] + sizes
-        complete = ends <= size
-        # 完整对象从头连续排到第一个不完整的对象为止；之后的内容留到下一块。
-        total = headed if complete.all() else int(np.argmin(complete))
-        if total == 0:
-            return np.empty(0, np.int64), np.empty(0, np.int64), {}, 0
-        sizes, ends = sizes[:total], ends[:total]
-        if int(sizes.min()) < 32:
-            return None
-        # 每个完整对象之后4字节内必须紧跟下一个标记：这样标记不会落在别的对象内部，python-can逐个找到的就是这些标记。
-        following = marks[1:total + 1]
-        gaps = following - ends[:following.size]
-        if gaps.size and (int(gaps.min()) < 0 or int(gaps.max()) > 4):
-            return None
-        last_end = int(ends[-1])
-        if marks.size == total and last_end + 8 <= size:
-            # 最后一个完整对象之后还有至少8字节却没有标记：python-can在这里报错。
-            return None
-        marks = marks[:total]
-        if int(marks[-1]) + _HEAD.itemsize > size:
-            # 最后一个对象不足40字节且贴着块尾：极少见，交给逐对象处理。
-            return None
-        return marks, sizes, octets[marks[:, None] + _HEAD_OFFSETS].view(_HEAD).reshape(total), last_end
+        return marks, sizes, octets[marks[:, None] + _HEAD_OFFSETS].view(_HEAD).reshape(marks.size), last_end
 
     def _frame_seconds(self, raw: np.ndarray, flags: np.ndarray) -> np.ndarray:
         """把一批对象头里的时间换成秒，结果与python-can逐个用十进制换算的逐位相同。

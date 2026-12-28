@@ -8,18 +8,11 @@
 约束: 只排版，不读写文件、不改变数值。
 """
 
-from .results.readable_text import count_text, display_width, label_lines, pad
+from .results.readable_text import display_width, label_lines, pad, table_words
 
 _WIDTH = len('output folder') + 2  # 各行标签对齐到同一列。
+_EDITS_SHOWN = 20  # 用了取值文件时，摘要里最多列出几条改写；其余只说还有几条。
 _PREVIEW = 'first rows of each table: add --format json, or open the result files'  # 文本里不列预览行时的提示。
-
-
-def _rows(count: int) -> str:
-    """行数写成“3 rows”。
-
-    参数: count (int): 结果表的行数。返回: str。异常: 无。
-    """
-    return f'{count_text(count)} row' + ('' if count == 1 else 's')
 
 
 def _value_rows(rows: list) -> list:
@@ -52,12 +45,11 @@ def _plain_value(value: object) -> str:
 def run_text(summary: dict, messages: list) -> str:
     """chronaxis run结束时的文本。
 
-    参数: summary (dict): 原来打印的JSON摘要（status、output、manifest、row_counts、files、可选exports、file_merge_notes、
+    参数: summary (dict): 原来打印的JSON摘要（status、output、manifest、可选html_report、row_counts、files、可选exports、file_merge_notes、
             dbc_invalid_messages、state_text_messages、time_condition_messages、可选frame_edits、preview_error等）；messages (list): 各规则与计算状态的说明
             （readable_format.outcome_messages），没有时为空列表。
     返回: 多行文本。异常: 无。
     """
-    tables = ', '.join(f'{name} {_rows(count)}' for name, count in summary.get('row_counts', {}).items())
     files = [item for item in summary.get('files', ()) if item != summary.get('manifest')]
     # time_condition_messages：规则条件里的时间比较与执行方式（TIME-COND-01）。
     notes = (list(summary.get('file_merge_notes', ())) + list(summary.get('dbc_invalid_messages', ()))
@@ -75,19 +67,27 @@ def run_text(summary: dict, messages: list) -> str:
         exports.append('... more exports in the export index file')
     # 原帧导出里的改写（CAN-TOOLS-03/C2）：每条一行说明、一行计数，提醒另起一行。
     # 打开校正时（C3）：改写下注明未校正的报文，另列各报文的校验码、计数器计数与原文件核对，不符的帧超过一半时另起醒目的WARNING。
-    edits, checks, warnings = [], [], []
+    edits, checks, warnings, edit_table = [], [], [], None
     if summary.get('frame_edits'):
-        from .can_convert import EDIT_NOTE, edit_words
+        from .can_convert import EDIT_NOTE, edit_details, edit_words, table_lines, tables_of
         from .results.frame_protection import FIX_NOTE, not_corrected_text, summary_lines
-        for item in summary['frame_edits']:
-            edits += [item['text'], '  ' + edit_words(item['frames'])] + (['  ' + item['note']] if item.get('note') else [])
+        # 取值文件一次可以有几百列：用了取值文件而改写很多时，屏幕只列前面的，运行清单里列全（与转换命令相同，CAN-TOOLS-04/D1）。
+        tables_used = tables_of(summary['frame_edits'])
+        listed = summary['frame_edits'][:_EDITS_SHOWN] if tables_used else summary['frame_edits']
+        for item in listed:
+            edits += [item['text'], '  ' + edit_words(item['frames'])] + ['  ' + line for line in edit_details(item['frames'])]
+            edits += ['  ' + item['note']] if item.get('note') else []
             if not_corrected_text(item):
                 edits.append('  ' + not_corrected_text(item))
+        if len(listed) < len(summary['frame_edits']):
+            edits.append(f"... {len(summary['frame_edits']) - len(listed)} more edits; the manifest lists them all")
+        edit_table = table_lines({'edit_tables': tables_used})
         checks, warnings = summary_lines(summary.get('frame_protection', ()))
         edits.append(FIX_NOTE if summary.get('frame_protection') else EDIT_NOTE)
     lines = label_lines([('status', summary.get('status')), ('output folder', summary.get('output')),
-                         ('manifest', summary.get('manifest')), ('tables', tables or 'no result tables'),
-                         ('result files', files), ('exports', exports), ('edits', edits), ('protection', checks), ('WARNING', warnings),
+                         ('manifest', summary.get('manifest')), ('html report', summary.get('html_report')),
+                         ('tables', table_words(summary.get('row_counts', {}))),
+                         ('result files', files), ('exports', exports), ('edit table', edit_table), ('edits', edits), ('protection', checks), ('WARNING', warnings),
                          ('outcome', list(messages)), ('note', notes),
                          ('preview', _PREVIEW if summary.get('preview') else None)], width=_WIDTH)
     return '\n'.join(lines)
@@ -141,7 +141,7 @@ def fast_batch_text(response: dict) -> str:
 def batch_text(summary: dict) -> str:
     """chronaxis batch run结束时的文本。
 
-    参数: summary (dict): 原来打印的JSON（status、counts、output、report、cleanup_pending、device_label、jobs、jobs_more）。
+    参数: summary (dict): 原来打印的JSON（status、counts、output、report、可选html_report、cleanup_pending、device_label、jobs、jobs_more）。
     返回: 多行文本。异常: 无。
     """
     counts = summary.get('counts', {})
@@ -149,7 +149,7 @@ def batch_text(summary: dict) -> str:
     shown = f"{len(jobs)} shown" + (', more in the report' if summary.get('jobs_more') else '')
     lines = label_lines([('status', summary.get('status')),
                          ('counts', ', '.join(f'{key} {value}' for key, value in counts.items())),
-                         ('output folder', summary.get('output')), ('report', summary.get('report')),
+                         ('output folder', summary.get('output')), ('report', summary.get('report')), ('html report', summary.get('html_report')),
                          ('cleanup', 'not finished, see the error above' if summary.get('cleanup_pending') else None),
                          ('jobs', shown)], width=_WIDTH)
     return '\n'.join(lines + _job_lines(jobs))

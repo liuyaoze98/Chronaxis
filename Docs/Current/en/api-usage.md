@@ -72,7 +72,7 @@ Close a cursor whether you exhaust it or stop early. Manage the result with `wit
 | `explain_analysis_plan(plan)` | Returns dependencies, interval choices, and resource declarations without running the task. |
 | `AnalysisRunner(...).run(plan, work_dir=None, *, process_count=None)` | Inherits or overrides the file-reading worker limit, reads inputs, calculates, and uses temporary storage; returns a result that must be closed. |
 | `AnalysisResult.write(output_dir)` | Publishes timestamped tables and a manifest to a reusable directory; returns an `OutputManifest`. |
-| `load_batch_plan(path)`, `run_batch(...)` | Load and execute independent tasks. Each child plan is loaded when its task starts. |
+| `load_batch_plan(path)`, `run_batch(...)` | Load and execute independent tasks. Each child plan is loaded when its task starts. [HTML reports](html-report.md) are written by default; `report=False` leaves them out. |
 | `build_preset(...)`, `resolve_preset_roles(...)` | Check preset roles and generate ordinary declarations. Usually, declare `presets` in configuration. |
 
 See the [Python API index](api.md) for precise signatures. The [developer reference](../reference/index.md) describes internal modules and private implementations in Chinese.

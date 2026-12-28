@@ -1597,7 +1597,7 @@
                   "move_to_follow"
                 ],
                 "default": "merge_by_time",
-                "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC没有日期、BLF与ASC混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
+                "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC或MF4没有日期、几种格式混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
               }
             },
             "required": [
@@ -1763,7 +1763,7 @@
                       "start": {
                         "type": "string",
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
                       }
                     }
                   },
@@ -1798,7 +1798,7 @@
                             "start": {
                               "type": "string",
                               "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
                             }
                           }
                         }
@@ -1837,7 +1837,7 @@
                       "start": {
                         "type": "string",
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
                       }
                     }
                   },
@@ -1872,7 +1872,7 @@
                             "start": {
                               "type": "string",
                               "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
                             }
                           }
                         }
@@ -1921,11 +1921,12 @@
                 "properties": {
                   "version": {
                     "enum": [
+                      "auto",
                       "vector-asc-v1",
                       "vector-asc-statistics-v1",
                       "sclicer-asc-v1"
                     ],
-                    "description": "选择ASC行布局。默认vector-asc-v1读取标准Vector ASC及可选的Length/BitCount/ID统计尾，字段顺序、数值和ID仍严格检查。vector-asc-statistics-v1保留显式标准统计入口；sclicer-asc-v1用于Sclicer的不同FD排列，不自动混猜。"
+                    "description": "选择ASC里CAN FD行的写法。不写或写auto时，程序按文件里的CAN FD行自动认出是标准写法还是Sclicer写法，没有CAN FD行时按标准写法。vector-asc-v1读取标准Vector ASC及可选的Length/BitCount/ID统计尾，字段顺序、数值和ID仍严格检查；vector-asc-statistics-v1保留显式标准统计入口；sclicer-asc-v1用于CAN FD行写成“时间 CANFD 通道 ID 方向 …”的文件。写了具体版本的严格按所写的读；同一个文件里不能混用两种写法。"
                   },
                   "encoding": {
                     "type": "string",
@@ -1972,7 +1973,7 @@
                   "move_to_follow"
                 ],
                 "default": "merge_by_time",
-                "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC没有日期、BLF与ASC混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
+                "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC或MF4没有日期、几种格式混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
               }
             },
             "required": [
@@ -3828,7 +3829,7 @@
                       },
                       "timezone": {
                         "type": "string",
-                        "description": "采集时间的固定时区，填写UTC或带符号小时分钟，例如+08:00。ASC日期行与BLF文件头都是不带时区的当地时间，absolute时必填；要保持0.1.0及以前BLF的结果填UTC。"
+                        "description": "采集时间的固定时区，填写UTC或带符号小时分钟，例如+08:00。ASC日期行与BLF文件头都是不带时区的当地时间，absolute时必填；全是MF4时可以不填。要保持0.1.0及以前BLF的结果填UTC。"
                       }
                     },
                     "required": [
@@ -3870,7 +3871,7 @@
                       "start": {
                         "type": "string",
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
                       }
                     }
                   },
@@ -3905,7 +3906,7 @@
                             "start": {
                               "type": "string",
                               "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
                             }
                           }
                         }
@@ -3944,7 +3945,7 @@
                       "start": {
                         "type": "string",
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
                       }
                     }
                   },
@@ -3979,7 +3980,7 @@
                             "start": {
                               "type": "string",
                               "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
-                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
                             }
                           }
                         }
@@ -4014,7 +4015,7 @@
                 "enum": [
                   "asc_or_blf"
                 ],
-                "description": "省略时按ASC/BLF扩展名识别，可在同一来源按原序混合；CSV与内存需显式选择。"
+                "description": "省略时按扩展名识别ASC、BLF与MF4（.mf4、.mdf），可以在同一来源里混合；CSV与内存需显式选择。"
               },
               "offsets": {
                 "type": "array",
@@ -4032,11 +4033,12 @@
                 "properties": {
                   "version": {
                     "enum": [
+                      "auto",
                       "vector-asc-v1",
                       "vector-asc-statistics-v1",
                       "sclicer-asc-v1"
                     ],
-                    "description": "选择ASC行布局。默认vector-asc-v1读取标准Vector ASC及可选的Length/BitCount/ID统计尾，字段顺序、数值和ID仍严格检查。vector-asc-statistics-v1保留显式标准统计入口；sclicer-asc-v1用于Sclicer的不同FD排列，不自动混猜。"
+                    "description": "选择ASC里CAN FD行的写法。不写或写auto时，程序按文件里的CAN FD行自动认出是标准写法还是Sclicer写法，没有CAN FD行时按标准写法。vector-asc-v1读取标准Vector ASC及可选的Length/BitCount/ID统计尾，字段顺序、数值和ID仍严格检查；vector-asc-statistics-v1保留显式标准统计入口；sclicer-asc-v1用于CAN FD行写成“时间 CANFD 通道 ID 方向 …”的文件。写了具体版本的严格按所写的读；同一个文件里不能混用两种写法。"
                   },
                   "encoding": {
                     "type": "string",
@@ -4092,7 +4094,7 @@
                   "move_to_follow"
                 ],
                 "default": "merge_by_time",
-                "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC没有日期、BLF与ASC混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
+                "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC或MF4没有日期、几种格式混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
               }
             },
             "oneOf": [
@@ -4118,7 +4120,652 @@
               }
             ],
             "additionalProperties": false,
-            "description": "自动选择ASC或BLF读取；格式特有参数由实际来源检查。"
+            "description": "自动选择ASC、BLF或MF4读取；格式特有参数由实际来源检查。"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+                "not": {
+                  "enum": [
+                    "abs",
+                    "isclose",
+                    "False",
+                    "None",
+                    "True",
+                    "and",
+                    "as",
+                    "assert",
+                    "async",
+                    "await",
+                    "break",
+                    "class",
+                    "continue",
+                    "def",
+                    "del",
+                    "elif",
+                    "else",
+                    "except",
+                    "finally",
+                    "for",
+                    "from",
+                    "global",
+                    "if",
+                    "import",
+                    "in",
+                    "is",
+                    "lambda",
+                    "nonlocal",
+                    "not",
+                    "or",
+                    "pass",
+                    "raise",
+                    "return",
+                    "try",
+                    "while",
+                    "with",
+                    "yield"
+                  ],
+                  "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+                },
+                "description": "来源在本计划内的名称；省略时按声明位置生成source_1、source_2等。后续source引用使用此名称，不用于猜测原字段或同步。"
+              },
+              "time": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "const": "s",
+                        "description": "数值所用单位。参与表达式和转换时核对单位；不能从字段名或文件名猜测。 固定值：\"s\"（秒）。"
+                      },
+                      "offset": {
+                        "type": "string",
+                        "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                        "description": "应用到来源时间的固定偏移，可正可负，必须带s/ms/us/ns单位；不是时区或日期。",
+                        "default": "0s"
+                      },
+                      "time_type": {
+                        "const": "relative",
+                        "description": "时间坐标类型：相对公共起点，或带时区依据的绝对时间。 固定值：\"relative\"（相对明确公共起点的时间）。"
+                      },
+                      "clock": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "description": "相对时间起点的共享名称；仅对确实共用起点的数据填写同一个值，省略不自动同步。"
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "const": "s",
+                        "description": "数值所用单位。参与表达式和转换时核对单位；不能从字段名或文件名猜测。 固定值：\"s\"（秒）。"
+                      },
+                      "offset": {
+                        "type": "string",
+                        "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                        "description": "应用到来源时间的固定偏移，可正可负，必须带s/ms/us/ns单位；不是时区或日期。",
+                        "default": "0s"
+                      },
+                      "time_type": {
+                        "const": "absolute",
+                        "description": "时间坐标类型：相对公共起点，或带时区依据的绝对时间。 固定值：\"absolute\"（有时区依据的绝对时间）。"
+                      },
+                      "timezone": {
+                        "type": "string",
+                        "description": "采集时间的固定时区，填写UTC或带符号小时分钟，例如+08:00。MF4文件头一般记的是UTC，可以不填，每天几点这类条件与导出的日期就按UTC算；文件头自己写了时区时用文件的，与这里填的不一致会报错；文件头写明记的是当地时刻而没有时区时必填。"
+                      }
+                    },
+                    "required": [
+                      "time_type"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "来源时间的类型、单位、时钟和偏移设置。time_type省略为relative，clock省略生成来源独立起点；只有有同步依据的多来源才填写共同clock。"
+              },
+              "path": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "文件、目录或通配符路径。"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "本项文件、目录或通配符路径。"
+                      },
+                      "offset": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+                      },
+                      "start": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                      }
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4096,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "文件、目录或通配符路径。"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "本项文件、目录或通配符路径。"
+                            },
+                            "offset": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+                            },
+                            "start": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                            }
+                          }
+                        }
+                      ],
+                      "description": "路径文字，或带自身offset的文件声明。"
+                    },
+                    "description": "保持声明顺序的路径列表；各目录匹配集合内部自然排序。"
+                  }
+                ],
+                "description": "输入文件、目录或通配符，支持单项及列表。path和paths不能同时填写。"
+              },
+              "paths": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "文件、目录或通配符路径。"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "本项文件、目录或通配符路径。"
+                      },
+                      "offset": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+                      },
+                      "start": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+                        "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                      }
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4096,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "文件、目录或通配符路径。"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "本项文件、目录或通配符路径。"
+                            },
+                            "offset": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+                            },
+                            "start": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+                              "description": "该文件记录开始的当地时刻，不带时区，替代文件里的ASC日期行或BLF、MF4文件头。用于日期行写错、文件头写错（例如下午时刻丢了PM）或文件没有日期的情况；导出与absolute分析都按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                            }
+                          }
+                        }
+                      ],
+                      "description": "路径文字，或带自身offset的文件声明。"
+                    },
+                    "description": "保持声明顺序的路径列表；各目录匹配集合内部自然排序。"
+                  }
+                ],
+                "description": "输入文件、目录或通配符，支持单项及列表。path和paths不能同时填写。"
+              },
+              "offsets": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                  "description": "固定时间偏移，只接受数值与s/ms/us/ns单位，不接受日期。"
+                },
+                "minItems": 1,
+                "maxItems": 4096,
+                "description": "按输入文件顺序提供的时间偏移，数量须匹配文件列表，不能借偏移默默重排文件。"
+              },
+              "dbc_by_channel": {
+                "type": "object",
+                "minProperties": 1,
+                "maxProperties": 1,
+                "patternProperties": {
+                  "^[1-9][0-9]*(?![\\s\\S])": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false,
+                "description": "唯一目标通道到DBC文件的显式映射；通道键使用从1开始、无前导零的正整数文本，DBC路径按声明文件定位。只导出或转换原始报文、不解码信号时可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样。"
+              },
+              "metadata": {
+                "type": "object",
+                "description": "附加说明对象；允许自定义JSON原生值，但不参与隐藏转换、模板执行或业务参数推断。"
+              },
+              "source_type": {
+                "const": "can_mdf",
+                "description": "数据来源类型，决定使用哪个读取器及其必需字段。 固定值：\"can_mdf\"（MF4文件里按总线记录保存的CAN报文）。"
+              },
+              "reader": {
+                "type": "object",
+                "properties": {
+                  "decode_policy": {
+                    "enum": [
+                      "strict",
+                      "partial",
+                      "legacy"
+                    ],
+                    "default": "strict",
+                    "description": "已选CAN报文的载荷长度检查政策，默认strict。strict：实际载荷与DBC长度相同，且DLC与字节数一致；partial：允许载荷短于DBC，但不能超过DBC长度或出现DLC与实际字节数不一致，实际解码仍沿现有实现；legacy：保留原实现的解码调用和长度处理。"
+                  },
+                  "input_check": {
+                    "type": "string",
+                    "enum": [
+                      "auto",
+                      "full"
+                    ],
+                    "default": "auto",
+                    "description": "auto按实际消费者检查时间顺序；ASC普通分析仅检查所需通道/ID，来源范围仍取同次全部记录的最早/最晚时间。full或原帧导出检查全部记录顺序；任何模式都不自动排序或修改时间。"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "description": "与本来源格式有关的读取、文本解析和解码选项；省略适用参数时采用已说明的默认值。"
+              },
+              "file_merge": {
+                "enum": [
+                  "strict_validation",
+                  "merge_by_time",
+                  "move_to_follow"
+                ],
+                "default": "merge_by_time",
+                "description": "同一来源的多个文件在时间上怎么接。merge_by_time（省略时按它处理）：所有文件的报文按记录时间先后排，时间不改；相邻文件交叠超过1秒时写警告。省略时，单个文件或各文件时间不能相互比较（有ASC或MF4没有日期、几种格式混用）时按先后读并写说明。一个分析里有多个来源、批量任务或decode_scope: all时不能按时间排，这时没写file_merge会报错，请写另外两种之一。strict_validation：按paths给出的先后一个接一个读，时间不改，后一个文件开头比前一个结尾早就报错（仅在任务要求检查的时间范围内）。move_to_follow：后一个文件整体平移，第一帧排在前一个文件最后一帧之后1微秒，之后按先后接续；平移量与警告写进运行清单与转换记录。都保留全部报文，不去重。该选择与进程数无关；单个文件时不起作用。"
+              }
+            },
+            "required": [
+              "source_type"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "path"
+                ],
+                "not": {
+                  "required": [
+                    "paths"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "paths"
+                ],
+                "not": {
+                  "required": [
+                    "path"
+                  ]
+                }
+              }
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+                "not": {
+                  "enum": [
+                    "abs",
+                    "isclose",
+                    "False",
+                    "None",
+                    "True",
+                    "and",
+                    "as",
+                    "assert",
+                    "async",
+                    "await",
+                    "break",
+                    "class",
+                    "continue",
+                    "def",
+                    "del",
+                    "elif",
+                    "else",
+                    "except",
+                    "finally",
+                    "for",
+                    "from",
+                    "global",
+                    "if",
+                    "import",
+                    "in",
+                    "is",
+                    "lambda",
+                    "nonlocal",
+                    "not",
+                    "or",
+                    "pass",
+                    "raise",
+                    "return",
+                    "try",
+                    "while",
+                    "with",
+                    "yield"
+                  ],
+                  "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+                },
+                "description": "来源在本计划内的名称；省略时按声明位置生成source_1、source_2等。后续source引用使用此名称，不用于猜测原字段或同步。"
+              },
+              "time": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "const": "s",
+                        "description": "数值所用单位。参与表达式和转换时核对单位；不能从字段名或文件名猜测。 固定值：\"s\"（秒）。"
+                      },
+                      "offset": {
+                        "type": "string",
+                        "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                        "description": "应用到来源时间的固定偏移，可正可负，必须带s/ms/us/ns单位；不是时区或日期。",
+                        "default": "0s"
+                      },
+                      "time_type": {
+                        "const": "relative",
+                        "description": "时间坐标类型：相对公共起点，或带时区依据的绝对时间。 固定值：\"relative\"（相对明确公共起点的时间）。"
+                      },
+                      "clock": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "description": "相对时间起点的共享名称；仅对确实共用起点的数据填写同一个值，省略不自动同步。"
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "unit": {
+                        "const": "s",
+                        "description": "数值所用单位。参与表达式和转换时核对单位；不能从字段名或文件名猜测。 固定值：\"s\"（秒）。"
+                      },
+                      "offset": {
+                        "type": "string",
+                        "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                        "description": "应用到来源时间的固定偏移，可正可负，必须带s/ms/us/ns单位；不是时区或日期。",
+                        "default": "0s"
+                      },
+                      "time_type": {
+                        "const": "absolute",
+                        "description": "时间坐标类型：相对公共起点，或带时区依据的绝对时间。 固定值：\"absolute\"（有时区依据的绝对时间）。"
+                      },
+                      "timezone": {
+                        "type": "string",
+                        "description": "采集时间的固定时区，填写UTC或带符号小时分钟，例如+08:00。MDF 4的文件头一般记的是UTC，可以不填；文件头自己写了时区时用文件的，与这里填的不一致会报错。MDF 2、3的文件头只有当地日期时间，要写这一项。"
+                      }
+                    },
+                    "required": [
+                      "time_type"
+                    ],
+                    "additionalProperties": false
+                  }
+                ],
+                "description": "来源时间的类型、单位、时钟和偏移设置。time_type省略为relative，clock省略生成来源独立起点；只有有同步依据的多来源才填写共同clock。"
+              },
+              "path": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "文件、目录或通配符路径。"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "本项文件、目录或通配符路径。"
+                      },
+                      "offset": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+                      },
+                      "start": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+                        "description": "该文件记录开始的当地时刻，不带时区，替代文件头里的开始时刻，用于文件头写错或没有日期的情况；absolute分析按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                      }
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4096,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "文件、目录或通配符路径。"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "本项文件、目录或通配符路径。"
+                            },
+                            "offset": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+                            },
+                            "start": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+                              "description": "该文件记录开始的当地时刻，不带时区，替代文件头里的开始时刻，用于文件头写错或没有日期的情况；absolute分析按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                            }
+                          }
+                        }
+                      ],
+                      "description": "路径文字，或带自身offset的文件声明。"
+                    },
+                    "description": "保持声明顺序的路径列表；各目录匹配集合内部自然排序。"
+                  }
+                ],
+                "description": "输入文件、目录或通配符，支持单项及列表。path和paths不能同时填写。"
+              },
+              "paths": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "文件、目录或通配符路径。"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "本项文件、目录或通配符路径。"
+                      },
+                      "offset": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+                      },
+                      "start": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+                        "description": "该文件记录开始的当地时刻，不带时区，替代文件头里的开始时刻，用于文件头写错或没有日期的情况；absolute分析按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                      }
+                    }
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 4096,
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "文件、目录或通配符路径。"
+                        },
+                        {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "本项文件、目录或通配符路径。"
+                            },
+                            "offset": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "该文件的带单位时间偏移，与来源总偏移相加。"
+                            },
+                            "start": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?$",
+                              "description": "该文件记录开始的当地时刻，不带时区，替代文件头里的开始时刻，用于文件头写错或没有日期的情况；absolute分析按它计算，relative分析时间不变。时区写在time.timezone。例如'2026-07-03 15:59:06.250'。"
+                            }
+                          }
+                        }
+                      ],
+                      "description": "路径文字，或带自身offset的文件声明。"
+                    },
+                    "description": "保持声明顺序的路径列表；各目录匹配集合内部自然排序。"
+                  }
+                ],
+                "description": "输入文件、目录或通配符，支持单项及列表。path和paths不能同时填写。"
+              },
+              "metadata": {
+                "type": "object",
+                "description": "附加说明对象；允许自定义JSON原生值，但不参与隐藏转换、模板执行或业务参数推断。"
+              },
+              "source_type": {
+                "const": "signal_mdf",
+                "description": "数据来源类型，决定使用哪个读取器及其必需字段。 固定值：\"signal_mdf\"（MDF 2、3、4文件里记录的测量信号，例如XCP、模拟量）。.mf4、.mdf、.dat都要写明这个类型才按测量信号读。"
+              }
+            },
+            "required": [
+              "source_type"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "path"
+                ],
+                "not": {
+                  "required": [
+                    "paths"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "paths"
+                ],
+                "not": {
+                  "required": [
+                    "path"
+                  ]
+                }
+              }
+            ],
+            "additionalProperties": false
           }
         ]
       },
@@ -4252,13 +4899,19 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 63,
-                            "description": "按字节写位置：从第几个字节开始，第一个字节是0。与start_bit二选一。"
+                            "description": "写位置：从第几个字节开始，第一个字节是0；单独写或配byte_count取整字节，配bit取这个字节里的几位。与start_bit二选一。"
                           },
                           "byte_count": {
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 8,
-                            "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写。"
+                            "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写，不与bit同写。"
+                          },
+                          "bit": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 7,
+                            "description": "取一个字节里的一位或连续几位：从这个字节的第几位开始，最低位是0，最高位是7；几位时加bit_count，向高位数，不能超出这个字节。只与byte一起写，不与byte_count同写。例如{\"byte\": 3, \"bit\": 5}是第3字节的第5位。"
                           },
                           "start_bit": {
                             "type": "integer",
@@ -4270,14 +4923,14 @@
                             "type": "integer",
                             "minimum": 1,
                             "maximum": 64,
-                            "description": "按位写位置：位数，1至64。只与start_bit一起写。"
+                            "description": "位数：配start_bit时1至64，必填；配bit时1至8，省略为1，bit加bit_count不能超过8。只与start_bit或bit一起写。"
                           },
                           "byte_order": {
                             "enum": [
                               "big_endian",
                               "little_endian"
                             ],
-                            "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。按位写时必填；按字节写且多于1个字节时必填；没有默认值。"
+                            "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。写start_bit时必填；按字节写且多于1个字节时必填；没有默认值。"
                           },
                           "signed": {
                             "type": "boolean",
@@ -4306,7 +4959,7 @@
                           }
                         },
                         "additionalProperties": false,
-                        "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
+                        "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count取整字节，或配bit取一个字节里的几位）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
                       },
                       "frame_id": {
                         "oneOf": [
@@ -4371,6 +5024,36 @@
                         }
                       }
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "group": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "pattern": "\\S"
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        ],
+                        "description": "通道所在的组：组名，或inspect列出的组号（从1开始）。通道名在几个组里都有时必填。"
+                      },
+                      "channel": {
+                        "type": "string",
+                        "minLength": 1,
+                        "pattern": "\\S",
+                        "description": "测量文件里的通道名，按原文写，区分大小写。"
+                      }
+                    },
+                    "required": [
+                      "channel"
+                    ],
+                    "additionalProperties": false,
+                    "description": "测量信号文件（signal_mdf）里的通道位置：写明是哪一组的哪个通道。"
                   }
                 ],
                 "description": "来源中的真实字段。信号表/内存使用原字段名；CAN使用定位对象：通道、报文ID，加DBC信号名signal，或用bits直接按字节和位取值。"
@@ -4588,45 +5271,7 @@
                       "minItems": 1,
                       "description": "枚举的[原编码,标签]二元数组；保留编码原生类型，不能用对象键把整数或布尔编码字符串化。"
                     }
-                  },
-                  "allOf": [
-                    {
-                      "if": {
-                        "properties": {
-                          "field": {
-                            "type": "string",
-                            "description": "已解析信号的列名没有DBC元数据：unit须由配置声明；dtype可省略，信号表按float64，内存按各行值的原生类型确定。"
-                          }
-                        },
-                        "required": [
-                          "field"
-                        ]
-                      },
-                      "then": {
-                        "required": [
-                          "choices"
-                        ]
-                      }
-                    }
-                  ]
-                }
-              },
-              {
-                "if": {
-                  "properties": {
-                    "field": {
-                      "type": "string",
-                      "description": "已解析信号的列名没有DBC元数据：unit须由配置声明；dtype可省略，信号表按float64，内存按各行值的原生类型确定。"
-                    }
-                  },
-                  "required": [
-                    "field"
-                  ]
-                },
-                "then": {
-                  "required": [
-                    "unit"
-                  ]
+                  }
                 }
               }
             ]
@@ -4967,13 +5612,19 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 63,
-                          "description": "按字节写位置：从第几个字节开始，第一个字节是0。与start_bit二选一。"
+                          "description": "写位置：从第几个字节开始，第一个字节是0；单独写或配byte_count取整字节，配bit取这个字节里的几位。与start_bit二选一。"
                         },
                         "byte_count": {
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 8,
-                          "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写。"
+                          "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写，不与bit同写。"
+                        },
+                        "bit": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7,
+                          "description": "取一个字节里的一位或连续几位：从这个字节的第几位开始，最低位是0，最高位是7；几位时加bit_count，向高位数，不能超出这个字节。只与byte一起写，不与byte_count同写。例如{\"byte\": 3, \"bit\": 5}是第3字节的第5位。"
                         },
                         "start_bit": {
                           "type": "integer",
@@ -4985,14 +5636,14 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 64,
-                          "description": "按位写位置：位数，1至64。只与start_bit一起写。"
+                          "description": "位数：配start_bit时1至64，必填；配bit时1至8，省略为1，bit加bit_count不能超过8。只与start_bit或bit一起写。"
                         },
                         "byte_order": {
                           "enum": [
                             "big_endian",
                             "little_endian"
                           ],
-                          "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。按位写时必填；按字节写且多于1个字节时必填；没有默认值。"
+                          "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。写start_bit时必填；按字节写且多于1个字节时必填；没有默认值。"
                         },
                         "signed": {
                           "type": "boolean",
@@ -5021,7 +5672,7 @@
                         }
                       },
                       "additionalProperties": false,
-                      "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
+                      "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count取整字节，或配bit取一个字节里的几位）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
                     },
                     "conversion": {
                       "type": "object",
@@ -8683,7 +9334,7 @@
               "sclicer-functions-v1",
               "can-text-v1"
             ],
-            "description": "消息读取/解码实现标识，可省略并由来源确定：既有BLF路径使用sclicer-functions-v1，ASC、原始CAN CSV及混合来源使用can-text-v1。显式值必须与实际来源一致。"
+            "description": "消息读取/解码实现标识，可省略并由来源确定：既有BLF路径使用sclicer-functions-v1，ASC、MF4、原始CAN CSV及混合来源使用can-text-v1。显式值必须与实际来源一致。"
           },
           "operation": {
             "const": "legacy_sum",
@@ -9254,6 +9905,252 @@
           "description": "可选的信号CSV导出。省略或null表示关闭；开启时必须明确选择信号及范围。",
           "default": null
         },
+        "signal_mf4": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "signals": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+                    "not": {
+                      "enum": [
+                        "abs",
+                        "isclose",
+                        "False",
+                        "None",
+                        "True",
+                        "and",
+                        "as",
+                        "assert",
+                        "async",
+                        "await",
+                        "break",
+                        "class",
+                        "continue",
+                        "def",
+                        "del",
+                        "elif",
+                        "else",
+                        "except",
+                        "finally",
+                        "for",
+                        "from",
+                        "global",
+                        "if",
+                        "import",
+                        "in",
+                        "is",
+                        "lambda",
+                        "nonlocal",
+                        "not",
+                        "or",
+                        "pass",
+                        "raise",
+                        "return",
+                        "try",
+                        "while",
+                        "with",
+                        "yield"
+                      ],
+                      "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+                    }
+                  },
+                  "minItems": 1,
+                  "maxItems": 4096,
+                  "uniqueItems": true,
+                  "description": "显式选择要导出的原信号别名列表；必须已在分析signals中声明，不默认导出全部信号。"
+                },
+                "scope": {
+                  "oneOf": [
+                    {
+                      "const": "session",
+                      "description": "分析或导出整个会话的可用范围。"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "window": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "所引用的规则或窗口名称，必须在同一配置中已经声明。"
+                        }
+                      },
+                      "required": [
+                        "window"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "明确选择整个会话、某条规则的事件范围或某个窗口的范围。"
+                },
+                "resampling": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "continuous": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+                            "not": {
+                              "enum": [
+                                "abs",
+                                "isclose",
+                                "False",
+                                "None",
+                                "True",
+                                "and",
+                                "as",
+                                "assert",
+                                "async",
+                                "await",
+                                "break",
+                                "class",
+                                "continue",
+                                "def",
+                                "del",
+                                "elif",
+                                "else",
+                                "except",
+                                "finally",
+                                "for",
+                                "from",
+                                "global",
+                                "if",
+                                "import",
+                                "in",
+                                "is",
+                                "lambda",
+                                "nonlocal",
+                                "not",
+                                "or",
+                                "pass",
+                                "raise",
+                                "return",
+                                "try",
+                                "while",
+                                "with",
+                                "yield"
+                              ],
+                              "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+                            }
+                          },
+                          "minItems": 1,
+                          "maxItems": 4096,
+                          "uniqueItems": true,
+                          "description": "明确允许线性重采样的数值信号子集。状态、计数或枚举不能仅因数值类型就被当成连续量。"
+                        },
+                        "max_gap": {
+                          "type": "string",
+                          "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                          "description": "允许插值或重建的最大实际样本间隔，必须带单位且为正；不是固定时间偏移。"
+                        },
+                        "period": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                              "description": "固定时间偏移，只接受数值与s/ms/us/ns单位，不接受日期。"
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "mode": {
+                                  "const": "dbc",
+                                  "description": "间隔来源：actual使用实际记录时间差，fixed使用显式value，dbc在运行时读取驱动报文周期；导出周期对象仅允许dbc。 固定值：\"dbc\"。"
+                                },
+                                "driver": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+                                  "not": {
+                                    "enum": [
+                                      "abs",
+                                      "isclose",
+                                      "False",
+                                      "None",
+                                      "True",
+                                      "and",
+                                      "as",
+                                      "assert",
+                                      "async",
+                                      "await",
+                                      "break",
+                                      "class",
+                                      "continue",
+                                      "def",
+                                      "del",
+                                      "elif",
+                                      "else",
+                                      "except",
+                                      "finally",
+                                      "for",
+                                      "from",
+                                      "global",
+                                      "if",
+                                      "import",
+                                      "in",
+                                      "is",
+                                      "lambda",
+                                      "nonlocal",
+                                      "not",
+                                      "or",
+                                      "pass",
+                                      "raise",
+                                      "return",
+                                      "try",
+                                      "while",
+                                      "with",
+                                      "yield"
+                                    ],
+                                    "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+                                  },
+                                  "description": "明确推进此计算或DBC周期选择的原信号名；仅在唯一可判断的声明中允许省略。"
+                                }
+                              },
+                              "required": [
+                                "mode"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ],
+                          "description": "导出网格周期。固定周期使用正时长文本，DBC周期使用mode: dbc对象；不从文件名猜周期。"
+                        },
+                        "start": {
+                          "type": "string",
+                          "pattern": "^\\s*[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                          "description": "重采样时间网格的起点，省略为0ns；不改变分析范围或原始报文时间。"
+                        }
+                      },
+                      "required": [
+                        "continuous",
+                        "period",
+                        "max_gap"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ],
+                  "description": "本次导出的独立重采样设置。省略或null保留原始采样；不能借导出网格改变计算间隔。"
+                }
+              },
+              "required": [
+                "signals"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "可选的信号MF4导出，与signal_csv分开写，可以只写其中一种或两种都写；选信号、范围与重采样的写法相同。写出signals.mf4，每个信号一组、各有自己的时间轴，存物理值。省略或null表示关闭。",
+          "default": null
+        },
         "can_frames": {
           "oneOf": [
             {
@@ -9313,9 +10210,10 @@
                   "enum": [
                     "asc",
                     "blf",
-                    "csv"
+                    "csv",
+                    "mf4"
                   ],
-                  "description": "CAN输出格式，asc、blf或csv；与结果表csv/jsonl选项分开。可选值：\"asc\"：ASC文本帧文件；\"blf\"：BLF二进制帧文件；\"csv\"：原始报文CSV文本，只写经典数据帧与远程帧，不能与重采样同用。"
+                  "description": "CAN输出格式，asc、blf、csv或mf4；与结果表csv/jsonl选项分开。可选值：\"asc\"：ASC文本帧文件；\"blf\"：BLF二进制帧文件；\"csv\"：原始报文CSV文本，只写经典数据帧与远程帧，不能与重采样同用；\"mf4\"：MDF 4.10二进制文件，按CAN总线记录写。"
                 },
                 "name": {
                   "type": "string",
@@ -9370,7 +10268,7 @@
                 "capture_date": {
                   "type": "string",
                   "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
-                  "description": "没有日期的来源写出时使用的当地采集日期，经过秒数从该日零点起算；从试验记录取得，不能把运行日期冒充采集日期。来源已带日期（ASC日期行、BLF文件头或start）时不能填写，要整体平移请用output_offset。"
+                  "description": "没有日期的来源写出时使用的当地采集日期，经过秒数从该日零点起算；从试验记录取得，不能把运行日期冒充采集日期。来源已带日期（ASC日期行、BLF或MF4文件头、start）时不能填写，要整体平移请用output_offset。"
                 },
                 "output_offset": {
                   "type": "string",
@@ -9620,13 +10518,19 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 63,
-                                "description": "按字节写位置：从第几个字节开始，第一个字节是0。与start_bit二选一。"
+                                "description": "写位置：从第几个字节开始，第一个字节是0；单独写或配byte_count取整字节，配bit取这个字节里的几位。与start_bit二选一。"
                               },
                               "byte_count": {
                                 "type": "integer",
                                 "minimum": 1,
-                                "maximum": 8,
-                                "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写。"
+                                "maximum": 64,
+                                "description": "按字节写位置：占几个字节，1至64；省略为1。只与byte一起写，不与bit同写。超过8个字节时不是一个数，值写成一串字节，不能写byte_order、signed、factor、offset。"
+                              },
+                              "bit": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 7,
+                                "description": "取一个字节里的一位或连续几位：从这个字节的第几位开始，最低位是0，最高位是7；几位时加bit_count，向高位数，不能超出这个字节。只与byte一起写，不与byte_count同写。例如{\"byte\": 3, \"bit\": 5}是第3字节的第5位。"
                               },
                               "start_bit": {
                                 "type": "integer",
@@ -9638,14 +10542,14 @@
                                 "type": "integer",
                                 "minimum": 1,
                                 "maximum": 64,
-                                "description": "按位写位置：位数，1至64。只与start_bit一起写。"
+                                "description": "位数：配start_bit时1至64，必填；配bit时1至8，省略为1，bit加bit_count不能超过8。只与start_bit或bit一起写。"
                               },
                               "byte_order": {
                                 "enum": [
                                   "big_endian",
                                   "little_endian"
                                 ],
-                                "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。按位写时必填；按字节写且多于1个字节时必填；没有默认值。"
+                                "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。写start_bit时必填；按字节写且多于1个字节时必填；没有默认值。"
                               },
                               "signed": {
                                 "type": "boolean",
@@ -9674,7 +10578,7 @@
                               }
                             },
                             "additionalProperties": false,
-                            "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
+                            "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count取整字节，或配bit取一个字节里的几位）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
                           },
                           "frame_id": {
                             "oneOf": [
@@ -9746,12 +10650,32 @@
                         "minLength": 1,
                         "description": "signals里定义的信号名，它的定位就是要改的位置；与field二选一。写入值按定位本身的换算（DBC或位段的系数、偏移）解释，不经过信号上的conversion，所以引用写有conversion的信号时报错。"
                       },
+                      "choices": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "integer"
+                            },
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": false
+                        },
+                        "description": "只与field的bits一起写：各原始码的文字：[[码, 文字], ...]，码是整数，码与文字都不能重复；写了以后value、points与取值文件的格子里可以写这些文字。写signal时用信号定义里的choices。"
+                      },
                       "value": {
                         "type": [
                           "number",
                           "string"
                         ],
-                        "description": "写入的物理值（单位按DBC或位段的换算），或取值表里的文字；物理值须恰好落在一个原始码上，超出DBC最小、最大值时报错。与raw二选一。"
+                        "description": "写入的物理值（单位按DBC或位段的换算），或取值表里的文字；物理值须恰好落在一个原始码上，超出DBC最小、最大值时报错。值就是原始码的地方（写了values: raw，或按位定位而没配系数、偏移）还可以写文字\"0x1068\"、\"0b101\"。与raw二选一。"
                       },
                       "raw": {
                         "type": [
@@ -9759,7 +10683,506 @@
                           "number",
                           "string"
                         ],
-                        "description": "直接写入的原始码：整数，或文字\"0x0FA0\"、\"0b101\"、\"-125\"；IEEE浮点信号写浮点数。只检查位数放得下。与value二选一。"
+                        "description": "直接写入的原始码：整数，或文字\"0x0FA0\"、\"0b101\"、\"-125\"，十六进制、二进制按位的样子读（有符号的信号上最高位是1的就是负数）；IEEE浮点信号写浮点数；按byte与byte_count定位、2至64个字节的位置还可以写一串字节，例如\"AA BB CC\"。只检查位数放得下。与value二选一。"
+                      },
+                      "points": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": [
+                                "number",
+                                "string"
+                              ]
+                            },
+                            {
+                              "type": [
+                                "number",
+                                "string",
+                                "null"
+                              ]
+                            }
+                          ],
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "items": false
+                        },
+                        "description": "取值表：[[时刻, 值], ...]，时刻从早到晚，写秒数、带单位的时长或日期时间，秒数从哪一刻算起见origin；值写物理值、状态文字、一串字节，或null（从这一刻起不改）；值就是原始码的地方还可以写文字\"0x1068\"、\"0b101\"。写出每一帧时按它的时刻取值，不增加帧。"
+                      },
+                      "table": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        ],
+                        "description": "取值文件：一个或几个CSV文件的路径，版式与chronaxis can decode写出的表相同；每个数值列各成一条改写。代替field、signal与值。"
+                      },
+                      "columns": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "description": "只取用取值文件里的这些数值列，写表头全文；省略为全部。只与table一起写。"
+                      },
+                      "signals": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "这一列表头里的名字。"
+                            },
+                            "channel": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "description": "用户配置CAN通道从1开始，1对应内部0；省略时继承来源唯一通道。"
+                            },
+                            "frame_id": {
+                              "oneOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 536870911
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^(?:[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)(?![\\s\\S])",
+                                  "minLength": 1
+                                }
+                              ],
+                              "description": "CAN报文ID；整数或字符串均可。0x前缀为十六进制，0b为二进制，无前缀为十进制；解析后须在0至536870911内，显式标准帧最多2047。"
+                            },
+                            "bits": {
+                              "type": "object",
+                              "properties": {
+                                "byte": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 63,
+                                  "description": "写位置：从第几个字节开始，第一个字节是0；单独写或配byte_count取整字节，配bit取这个字节里的几位。与start_bit二选一。"
+                                },
+                                "byte_count": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 64,
+                                  "description": "按字节写位置：占几个字节，1至64；省略为1。只与byte一起写，不与bit同写。超过8个字节时不是一个数，值写成一串字节，不能写byte_order、signed、factor、offset。"
+                                },
+                                "bit": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 7,
+                                  "description": "取一个字节里的一位或连续几位：从这个字节的第几位开始，最低位是0，最高位是7；几位时加bit_count，向高位数，不能超出这个字节。只与byte一起写，不与byte_count同写。例如{\"byte\": 3, \"bit\": 5}是第3字节的第5位。"
+                                },
+                                "start_bit": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 511,
+                                  "description": "按位写位置：起始位，含义与DBC文件相同。位号＝字节序号×8＋字节内的位号，字节内最低位是0；little_endian的起始位是最低位，big_endian的起始位是最高位。与byte二选一。"
+                                },
+                                "bit_count": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 64,
+                                  "description": "位数：配start_bit时1至64，必填；配bit时1至8，省略为1，bit加bit_count不能超过8。只与start_bit或bit一起写。"
+                                },
+                                "byte_order": {
+                                  "enum": [
+                                    "big_endian",
+                                    "little_endian"
+                                  ],
+                                  "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。写start_bit时必填；按字节写且多于1个字节时必填；没有默认值。"
+                                },
+                                "signed": {
+                                  "type": "boolean",
+                                  "description": "原始值是否按有符号数（补码）解释；省略为false。"
+                                },
+                                "factor": {
+                                  "type": "number",
+                                  "description": "物理值＝原始值×factor＋offset，只在解码时算一次；省略为1，不能为0。写整数时结果保持整数。"
+                                },
+                                "offset": {
+                                  "type": "number",
+                                  "description": "物理值＝原始值×factor＋offset；省略为0。"
+                                },
+                                "only_if": {
+                                  "type": "object",
+                                  "minProperties": 1,
+                                  "propertyNames": {
+                                    "pattern": "^(?:0|[1-9][0-9]?)(?![\\s\\S])"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 255
+                                  },
+                                  "description": "只有这些字节都等于给定值的帧才带这个信号，其他帧不更新它。键是字节序号（从0数，写成带引号的数字），值是0至255的整数，例如{\"1\": 98, \"2\": 241}；YAML里值可以写0x62。省略表示这个报文ID的每一帧都带。"
+                                }
+                              },
+                              "additionalProperties": false,
+                              "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count取整字节，或配bit取一个字节里的几位）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "minLength": 1,
+                              "description": "这一列的单位，只用于说明，不参与换算。"
+                            },
+                            "is_extended": {
+                              "type": "boolean",
+                              "description": "标准／扩展帧可选约束。省略时根据DBC和实际报文识别；只有歧义时要求补充。显式null无效。"
+                            },
+                            "is_fd": {
+                              "type": "boolean",
+                              "description": "CAN／CAN FD可选约束。省略时根据DBC和实际报文识别；只有歧义时要求补充。显式null无效。"
+                            },
+                            "choices": {
+                              "type": "array",
+                              "minItems": 1,
+                              "items": {
+                                "type": "array",
+                                "prefixItems": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                ],
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "items": false
+                              },
+                              "description": "各原始码的文字：[[码, 文字], ...]，码是整数，码与文字都不能重复；写了以后value、points与取值文件的格子里可以写这些文字。"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "frame_id",
+                            "bits"
+                          ],
+                          "additionalProperties": false,
+                          "description": "取值文件里一个按位定位的列在报文里的位置，写法与解码导出配置的signals相同，另可写choices。"
+                        },
+                        "description": "取值文件里按位定位的列各在报文的什么位置。只与table一起写。"
+                      },
+                      "wave": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "sine",
+                                "description": "波形的种类，决定还要写哪些参数。"
+                              },
+                              "offset": {
+                                "type": "number",
+                                "description": "中心值（物理值），省略为0。"
+                              },
+                              "amplitude": {
+                                "type": "number",
+                                "description": "振幅：值偏离中心值最多多少。"
+                              },
+                              "period": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                ],
+                                "description": "一个周期的时长：秒数，或带单位的时长（如2s、500ms），要大于0。"
+                              },
+                              "phase": {
+                                "type": "number",
+                                "description": "相位，单位是度，把波形往前提phase÷360个周期；省略为0。"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "amplitude",
+                              "period"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "pulse",
+                                "description": "波形的种类，决定还要写哪些参数。"
+                              },
+                              "low": {
+                                "type": "number",
+                                "description": "每个周期里最低的物理值。"
+                              },
+                              "high": {
+                                "type": "number",
+                                "description": "每个周期里最高的物理值。"
+                              },
+                              "period": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                ],
+                                "description": "一个周期的时长：秒数，或带单位的时长（如2s、500ms），要大于0。"
+                              },
+                              "duty": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "exclusiveMaximum": 1,
+                                "description": "每个周期里取high的部分占多少，大于0小于1；省略为0.5。"
+                              },
+                              "phase": {
+                                "type": "number",
+                                "description": "相位，单位是度，把波形往前提phase÷360个周期；省略为0。"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "low",
+                              "high",
+                              "period"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "saw",
+                                "description": "波形的种类，决定还要写哪些参数。"
+                              },
+                              "low": {
+                                "type": "number",
+                                "description": "每个周期里最低的物理值。"
+                              },
+                              "high": {
+                                "type": "number",
+                                "description": "每个周期里最高的物理值。"
+                              },
+                              "period": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                ],
+                                "description": "一个周期的时长：秒数，或带单位的时长（如2s、500ms），要大于0。"
+                              },
+                              "rise": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "每个周期里上升的部分占多少，0至1；省略为0.5（三角波），1只上升，0只下降。"
+                              },
+                              "phase": {
+                                "type": "number",
+                                "description": "相位，单位是度，把波形往前提phase÷360个周期；省略为0。"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "low",
+                              "high",
+                              "period"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "exp",
+                                "description": "波形的种类，决定还要写哪些参数。"
+                              },
+                              "from": {
+                                "type": "number",
+                                "description": "t为0时的物理值，从它开始变化。"
+                              },
+                              "to": {
+                                "type": "number",
+                                "description": "随时间趋近的物理值。"
+                              },
+                              "tau": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "minLength": 1
+                                  }
+                                ],
+                                "description": "时间常数：秒数，或带单位的时长，要大于0。"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "from",
+                              "to",
+                              "tau"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "noise",
+                                "description": "波形的种类，决定还要写哪些参数。"
+                              },
+                              "mean": {
+                                "type": "number",
+                                "description": "正态分布的均值（物理值）。"
+                              },
+                              "sigma": {
+                                "type": "number",
+                                "minimum": 0,
+                                "description": "正态分布的标准差，不小于0。"
+                              },
+                              "seed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "随机数的种子，不小于0的整数；省略时用这条改写在摘要里的序号（edit 1为1），几条省略种子的噪声因此互不相关。输入、配置与种子都相同时结果相同。"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "mean",
+                              "sigma"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "const": "noise",
+                                "description": "波形的种类，决定还要写哪些参数。"
+                              },
+                              "min": {
+                                "type": "number",
+                                "description": "均匀分布的最小值（物理值）。"
+                              },
+                              "max": {
+                                "type": "number",
+                                "description": "均匀分布的最大值（物理值）。"
+                              },
+                              "seed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "随机数的种子，不小于0的整数；省略时用这条改写在摘要里的序号（edit 1为1），几条省略种子的噪声因此互不相关。输入、配置与种子都相同时结果相同。"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "min",
+                              "max"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ],
+                        "description": "内置波形：type选正弦sine、方波pulse、锯齿saw、指数exp或噪声noise，其余是这种波形的参数。"
+                      },
+                      "from": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "值取自分析里的哪个信号或派生量（写signals或derived里的名字，可以来自别的来源）：每一帧用它在这一刻的值，单位能换算时换成这个位置的单位；这一刻没有有效值的帧不改。不能与value、raw、points、table、wave、origin、connect、outside、repeat、period同写。"
+                      },
+                      "values": {
+                        "enum": [
+                          "physical",
+                          "raw"
+                        ],
+                        "description": "这条改写里的数是什么：physical为物理值（省略时）；raw为原始码，只看位数放得下，不查DBC范围，也不能写取值表文字。写table时，表头末尾有raw的列总是原始码，不用写；没有的列由它决定。0.6.0按原始码导出的表没有这个标记，写回时必须写raw；漏写时不报错，码会被当成物理值写进报文。"
+                      },
+                      "apply": {
+                        "enum": [
+                          "set",
+                          "add",
+                          "multiply"
+                        ],
+                        "description": "怎样作用在帧里的值上：set替换（省略时）；add相加；multiply相乘。相加、相乘以前面几条改写之后的值为原值，原值无效或超出DBC范围的帧不改。raw、文字与字节串只能set。"
+                      },
+                      "connect": {
+                        "enum": [
+                          "previous",
+                          "linear",
+                          "smooth"
+                        ],
+                        "description": "取值表的点之间怎么连：previous保持到下一个点（省略时）；linear连直线；smooth连平滑曲线。"
+                      },
+                      "outside": {
+                        "enum": [
+                          "keep",
+                          "hold"
+                        ],
+                        "description": "取值表以外的时间怎么办：keep不改（省略时）；hold保持两端的值。"
+                      },
+                      "overflow": {
+                        "enum": [
+                          "error",
+                          "clamp"
+                        ],
+                        "description": "写出时算出的值这个信号放不下、超出DBC范围或落在无效码上时怎么办：error整次失败（省略时）；clamp取最近的允许的值。"
+                      },
+                      "origin": {
+                        "enum": [
+                          "file",
+                          "activity"
+                        ],
+                        "description": "取值表、波形的时刻从哪一刻算0：file为写出文件的日期行，与写出的ASC每行开头的秒数相同（省略时）；activity为when指的每次活动或片段的开始，每次都从头放一遍，必须同时写when。"
+                      },
+                      "repeat": {
+                        "anyOf": [
+                          {
+                            "const": "forever",
+                            "description": "一直重复，直到没有帧为止。"
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        ],
+                        "description": "取值表放几遍：正整数，或forever一直重复；省略为一遍。"
+                      },
+                      "period": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        ],
+                        "description": "取值表一遍的时长：秒数，或带单位的时长；省略为第一个点到最后一个点。只与repeat一起写。"
                       },
                       "when": {
                         "type": "object",
@@ -9782,9 +11205,9 @@
                       }
                     },
                     "additionalProperties": false,
-                    "description": "一条改写：写field或signal、value或raw，可写when。"
+                    "description": "一条改写：写field或signal指明位置，再写value、raw、points、wave、from中的一个；或只写table，由表头指明位置。可加when限定条件。"
                   },
-                  "description": "按信号改写报文原始值，按列出的先后应用；同一帧同一信号被几条命中时后面的为准，不同信号的位重叠时报错。只改目标信号所占的位，帧数、时间、ID、DLC与其余位都不变。不能与resampling同写。"
+                  "description": "按信号改写报文原始值，值可以固定，也可以随时间变化；按列出的先后应用。同一帧同一信号被几条命中时，apply为set的以后面的为准，add、multiply在前面的结果上继续算；不同信号的位重叠时报错。只改目标信号所占的位，帧数、时间、ID、DLC与其余位都不变。不能与resampling同写。"
                 },
                 "fix_counter_checksum": {
                   "type": "boolean",
@@ -9939,6 +11362,91 @@
           ],
           "description": "可选的CAN原帧/重建帧导出。省略或null表示关闭，开启不会替代分析结果表。",
           "default": null
+        },
+        "html_report": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "curves": {
+                  "type": "boolean",
+                  "description": "是否画信号曲线：每条规则最前面的若干事件各一张事件前后的图，事件时间线下面另画这些信号在整段时间上的曲线。省略为true；没有规则的配置没有曲线。其余结果不受影响。",
+                  "default": true
+                },
+                "extra_signals": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+                    "not": {
+                      "enum": [
+                        "abs",
+                        "isclose",
+                        "False",
+                        "None",
+                        "True",
+                        "and",
+                        "as",
+                        "assert",
+                        "async",
+                        "await",
+                        "break",
+                        "class",
+                        "continue",
+                        "def",
+                        "del",
+                        "elif",
+                        "else",
+                        "except",
+                        "finally",
+                        "for",
+                        "from",
+                        "global",
+                        "if",
+                        "import",
+                        "in",
+                        "is",
+                        "lambda",
+                        "nonlocal",
+                        "not",
+                        "or",
+                        "pass",
+                        "raise",
+                        "return",
+                        "try",
+                        "while",
+                        "with",
+                        "yield"
+                      ],
+                      "description": "禁止使用以下保留名称：\"abs\", \"isclose\", \"False\", \"None\", \"True\", \"and\", \"as\", \"assert\", \"async\", \"await\", \"break\", \"class\", \"continue\", \"def\", \"del\", \"elif\", \"else\", \"except\", \"finally\", \"for\", \"from\", \"global\", \"if\", \"import\", \"in\", \"is\", \"lambda\", \"nonlocal\", \"not\", \"or\", \"pass\", \"raise\", \"return\", \"try\", \"while\", \"with\", \"yield\"。"
+                    }
+                  },
+                  "maxItems": 4096,
+                  "uniqueItems": true,
+                  "description": "除规则条件用到的信号之外另外要画的信号名，例如[pack_voltage]。每个名字必须是signals里定义的信号；派生量和时序变换的结果不能画。省略为不加。",
+                  "default": []
+                },
+                "pre": {
+                  "type": "string",
+                  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                  "description": "每张事件图从事件开始之前多久画起：非负的时长，带单位。省略为5s。",
+                  "default": "5s"
+                },
+                "post": {
+                  "type": "string",
+                  "pattern": "^\\s*\\+?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?\\s*(?:ns|us|ms|s)\\s*$",
+                  "description": "每张事件图画到事件结束之后多久：非负的时长，带单位。省略为5s。",
+                  "default": "5s"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "boolean"
+            }
+          ],
+          "description": "是否另写一份HTML报告run_report_<时间后缀>.html，用浏览器打开：输入、设置、规则、事件时间线、结果表、数据质量，以及事件前后的信号曲线。省略为true；false不写报告。要调整曲线时不写true，改写成一段，含curves、extra_signals、pre、post。结果表、导出和其他文件不受影响。",
+          "default": true
         },
         "event_report": {
           "type": "boolean",
@@ -10426,11 +11934,98 @@
               "properties": {
                 "source_type": {
                   "enum": [
+                    "signal_mdf"
+                  ],
+                  "description": "数据来源类型，决定使用哪个读取器及其必需字段。可选值：\"signal_mdf\"：MDF 2、3、4文件里的测量信号。"
+                }
+              },
+              "required": [
+                "source_type"
+              ]
+            },
+            "description": "按声明顺序列出数据来源。连续文件放在同一来源的paths中；加载时可按声明枚举文件名，并按缺省信号信息读取DBC；不读取业务记录。"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "not": {
+          "required": [
+            "imports"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "signals": {
+            "items": {
+              "properties": {
+                "field": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "group": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "pattern": "\\S"
+                            },
+                            {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          ],
+                          "description": "通道所在的组：组名，或inspect列出的组号（从1开始）。通道名在几个组里都有时必填。"
+                        },
+                        "channel": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "\\S",
+                          "description": "测量文件里的通道名，按原文写，区分大小写。"
+                        }
+                      },
+                      "required": [
+                        "channel"
+                      ],
+                      "additionalProperties": false,
+                      "description": "测量信号文件（signal_mdf）里的通道位置：写明是哪一组的哪个通道。"
+                    }
+                  ],
+                  "description": "测量文件里的通道：只写通道名，或用group与channel写明是哪一组的哪个通道。"
+                }
+              },
+              "not": {
+                "required": [
+                  "signals"
+                ]
+              }
+            },
+            "description": "把来源的原始字段绑定为分析使用的简单信号名，明确类型、单位和有效期。"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "sources": {
+            "items": {
+              "properties": {
+                "source_type": {
+                  "enum": [
                     "can_blf",
                     "can_asc",
+                    "can_mdf",
                     "raw_can_csv"
                   ],
-                  "description": "数据来源类型，决定使用哪个读取器及其必需字段。可选值：\"can_blf\"：原始CAN二进制BLF；\"can_asc\"：原始CAN文本ASC；\"raw_can_csv\"：显式布局的原始CAN帧CSV。"
+                  "description": "数据来源类型，决定使用哪个读取器及其必需字段。可选值：\"can_blf\"：原始CAN二进制BLF；\"can_asc\"：原始CAN文本ASC；\"can_mdf\"：MF4文件里的CAN报文；\"raw_can_csv\"：显式布局的原始CAN帧CSV。"
                 }
               },
               "required": [
@@ -10474,13 +12069,19 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 63,
-                          "description": "按字节写位置：从第几个字节开始，第一个字节是0。与start_bit二选一。"
+                          "description": "写位置：从第几个字节开始，第一个字节是0；单独写或配byte_count取整字节，配bit取这个字节里的几位。与start_bit二选一。"
                         },
                         "byte_count": {
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 8,
-                          "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写。"
+                          "description": "按字节写位置：占几个字节，1至8；省略为1。只与byte一起写，不与bit同写。"
+                        },
+                        "bit": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7,
+                          "description": "取一个字节里的一位或连续几位：从这个字节的第几位开始，最低位是0，最高位是7；几位时加bit_count，向高位数，不能超出这个字节。只与byte一起写，不与byte_count同写。例如{\"byte\": 3, \"bit\": 5}是第3字节的第5位。"
                         },
                         "start_bit": {
                           "type": "integer",
@@ -10492,14 +12093,14 @@
                           "type": "integer",
                           "minimum": 1,
                           "maximum": 64,
-                          "description": "按位写位置：位数，1至64。只与start_bit一起写。"
+                          "description": "位数：配start_bit时1至64，必填；配bit时1至8，省略为1，bit加bit_count不能超过8。只与start_bit或bit一起写。"
                         },
                         "byte_order": {
                           "enum": [
                             "big_endian",
                             "little_endian"
                           ],
-                          "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。按位写时必填；按字节写且多于1个字节时必填；没有默认值。"
+                          "description": "字节序：big_endian高字节在前（Motorola），little_endian低字节在前（Intel）。写start_bit时必填；按字节写且多于1个字节时必填；没有默认值。"
                         },
                         "signed": {
                           "type": "boolean",
@@ -10528,7 +12129,7 @@
                         }
                       },
                       "additionalProperties": false,
-                      "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
+                      "description": "不查DBC，直接按字节和位从报文取值；与signal二选一。位置用byte（配byte_count取整字节，或配bit取一个字节里的几位）或start_bit（配bit_count）写一种。没有DBC周期，所属信号的valid_for与period至少写一个。"
                     },
                     "frame_id": {
                       "oneOf": [
@@ -10601,6 +12202,73 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "not": {
+          "properties": {
+            "sources": {
+              "contains": {
+                "properties": {
+                  "source_type": {
+                    "const": "signal_mdf",
+                    "description": "数据来源类型。固定值：\"signal_mdf\"（MDF 2、3、4文件里记录的测量信号）。"
+                  }
+                },
+                "required": [
+                  "source_type"
+                ]
+              },
+              "description": "按声明顺序列出数据来源；这里只看有没有测量信号来源。"
+            }
+          },
+          "required": [
+            "sources"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "signals": {
+            "items": {
+              "if": {
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "description": "已解析信号的列名没有DBC元数据：unit须由配置声明；dtype可省略，信号表按float64，内存按各行值的原生类型确定。"
+                  }
+                },
+                "required": [
+                  "field"
+                ]
+              },
+              "then": {
+                "required": [
+                  "unit"
+                ],
+                "if": {
+                  "properties": {
+                    "dtype": {
+                      "const": "enum",
+                      "description": "信号的类型，这里指状态量。固定值：\"enum\"（有固定几种状态）。"
+                    }
+                  },
+                  "required": [
+                    "dtype"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "choices"
+                  ]
+                }
+              }
+            },
+            "description": "把来源的原始字段绑定为分析使用的简单信号名，明确类型、单位和有效期。"
+          }
+        }
+      },
+      "$comment": "测量信号文件自己写着单位与状态文字，没写时从文件里取；信号表与内存没有可靠来源，unit必填，dtype为enum时choices必填。"
     }
   ],
   "anyOf": [

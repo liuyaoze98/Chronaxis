@@ -121,7 +121,7 @@ _reverse_table() -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_protection.py:48`](../../../src/chronaxis/results/frame_protection.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:48`](../../../src/chronaxis/results/frame_protection.py#L48)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_crc_table"></a>
 ## `_crc_table`
@@ -148,7 +148,7 @@ _crc_table(polynomial: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_protection.py:56`](../../../src/chronaxis/results/frame_protection.py#L56)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:56`](../../../src/chronaxis/results/frame_protection.py#L56)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-Checksum"></a>
 ## `Checksum`
@@ -173,7 +173,7 @@ class Checksum
 |`reflect`|bool|否|False|crc8的输入字节与结果是否按位反转。|
 |`span`|tuple &#124; None|否|None|bytes写的(起, 止)；None表示校验码所在字节以外的全部字节。|
 
-源码：[`src/chronaxis/results/frame_protection.py:73`](../../../src/chronaxis/results/frame_protection.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:73`](../../../src/chronaxis/results/frame_protection.py#L73)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-Checksum-compute"></a>
 ### `Checksum.compute`
@@ -202,7 +202,7 @@ uint8数组(N,)。调用方保证每帧都有校验码字节与bytes的末字节
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_protection.py:87`](../../../src/chronaxis/results/frame_protection.py#L87)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:87`](../../../src/chronaxis/results/frame_protection.py#L87)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-Checksum-text"></a>
 ### `Checksum.text`
@@ -229,7 +229,7 @@ Checksum.text(byte: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_protection.py:122`](../../../src/chronaxis/results/frame_protection.py#L122)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:122`](../../../src/chronaxis/results/frame_protection.py#L122)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionTarget"></a>
 ## `ProtectionTarget`
@@ -256,7 +256,7 @@ class ProtectionTarget
 |`checksum_byte`|int|是|无|校验码所在的字节。|
 |`length`|int|是|无|DBC里报文的字节数（bytes的范围不能超出它）。|
 
-源码：[`src/chronaxis/results/frame_protection.py:140`](../../../src/chronaxis/results/frame_protection.py#L140)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:140`](../../../src/chronaxis/results/frame_protection.py#L140)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionTarget-counter_mask"></a>
 ### `ProtectionTarget.counter_mask`
@@ -286,7 +286,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/frame_protection.py:157`](../../../src/chronaxis/results/frame_protection.py#L157)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:157`](../../../src/chronaxis/results/frame_protection.py#L157)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionTarget-checksum_mask"></a>
 ### `ProtectionTarget.checksum_mask`
@@ -316,7 +316,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/frame_protection.py:162`](../../../src/chronaxis/results/frame_protection.py#L162)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:162`](../../../src/chronaxis/results/frame_protection.py#L162)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionTarget-read"></a>
 ### `ProtectionTarget.read`
@@ -343,7 +343,7 @@ ProtectionTarget.read(payloads: 'np.ndarray') -> 'np.ndarray'
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_protection.py:166`](../../../src/chronaxis/results/frame_protection.py#L166)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:166`](../../../src/chronaxis/results/frame_protection.py#L166)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionTarget-write"></a>
 ### `ProtectionTarget.write`
@@ -372,7 +372,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_protection.py:183`](../../../src/chronaxis/results/frame_protection.py#L183)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:183`](../../../src/chronaxis/results/frame_protection.py#L183)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionTarget-wrap"></a>
 ### `ProtectionTarget.wrap`
@@ -399,7 +399,7 @@ ProtectionTarget.wrap(codes: 'np.ndarray') -> 'np.ndarray'
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_protection.py:200`](../../../src/chronaxis/results/frame_protection.py#L200)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:200`](../../../src/chronaxis/results/frame_protection.py#L200)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionTarget-text"></a>
 ### `ProtectionTarget.text`
@@ -427,7 +427,7 @@ ProtectionTarget.text() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_protection.py:204`](../../../src/chronaxis/results/frame_protection.py#L204)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:204`](../../../src/chronaxis/results/frame_protection.py#L204)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionItem"></a>
 ## `ProtectionItem`
@@ -449,7 +449,7 @@ class ProtectionItem
 |`targets`|tuple|是|无|ProtectionTarget元组，按通道、DBC里报文定义的先后。|
 |`counter_layout`|SignalLayout|是|无|计数器的位版式（说明用；各通道相同时取第一项的）。|
 
-源码：[`src/chronaxis/results/frame_protection.py:211`](../../../src/chronaxis/results/frame_protection.py#L211)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:211`](../../../src/chronaxis/results/frame_protection.py#L211)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionItem-message"></a>
 ### `ProtectionItem.message`
@@ -477,7 +477,7 @@ ProtectionItem.message() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_protection.py:221`](../../../src/chronaxis/results/frame_protection.py#L221)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:221`](../../../src/chronaxis/results/frame_protection.py#L221)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionItem-text"></a>
 ### `ProtectionItem.text`
@@ -504,7 +504,7 @@ ProtectionItem.text(number: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_protection.py:229`](../../../src/chronaxis/results/frame_protection.py#L229)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:229`](../../../src/chronaxis/results/frame_protection.py#L229)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionStats"></a>
 ## `ProtectionStats`
@@ -521,7 +521,7 @@ ProtectionStats() -> None
 |---|---|---|---|---|
 |`__slots__`|类属性|类成员，不作为构造参数填写|('frames', 'renumbered', 'recalculated', 'short', 'checked', 'mismatched', 'counted', 'gaps')|原计数器没有逐帧加1的处数（每个输出文件里相邻两帧之间）。|
 
-源码：[`src/chronaxis/results/frame_protection.py:243`](../../../src/chronaxis/results/frame_protection.py#L243)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:243`](../../../src/chronaxis/results/frame_protection.py#L243)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionStats-__init__"></a>
 ### `ProtectionStats.__init__`
@@ -549,7 +549,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_protection.py:255`](../../../src/chronaxis/results/frame_protection.py#L255)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:255`](../../../src/chronaxis/results/frame_protection.py#L255)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionStats-record"></a>
 ### `ProtectionStats.record`
@@ -577,7 +577,7 @@ dict（各计数）。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/frame_protection.py:260`](../../../src/chronaxis/results/frame_protection.py#L260)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:260`](../../../src/chronaxis/results/frame_protection.py#L260)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionSet"></a>
 ## `ProtectionSet`
@@ -591,7 +591,7 @@ ProtectionSet(items: tuple, uncovered: tuple=()) -> None
 ```
 
 
-源码：[`src/chronaxis/results/frame_protection.py:265`](../../../src/chronaxis/results/frame_protection.py#L265)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:265`](../../../src/chronaxis/results/frame_protection.py#L265)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionSet-__init__"></a>
 ### `ProtectionSet.__init__`
@@ -619,7 +619,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_protection.py:271`](../../../src/chronaxis/results/frame_protection.py#L271)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:271`](../../../src/chronaxis/results/frame_protection.py#L271)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionSet-fresh"></a>
 ### `ProtectionSet.fresh`
@@ -647,7 +647,7 @@ ProtectionSet。
 
 返回类型：[ProtectionSet](chronaxis.results.frame_protection.md#api-ProtectionSet)。
 
-源码：[`src/chronaxis/results/frame_protection.py:280`](../../../src/chronaxis/results/frame_protection.py#L280)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:280`](../../../src/chronaxis/results/frame_protection.py#L280)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionSet-apply"></a>
 ### `ProtectionSet.apply`
@@ -682,7 +682,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_protection.py:285`](../../../src/chronaxis/results/frame_protection.py#L285)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:285`](../../../src/chronaxis/results/frame_protection.py#L285)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionSet-_counter"></a>
 ### `ProtectionSet._counter`
@@ -718,7 +718,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_protection.py:320`](../../../src/chronaxis/results/frame_protection.py#L320)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:320`](../../../src/chronaxis/results/frame_protection.py#L320)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionSet-_checksum"></a>
 ### `ProtectionSet._checksum`
@@ -753,7 +753,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_protection.py:357`](../../../src/chronaxis/results/frame_protection.py#L357)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:357`](../../../src/chronaxis/results/frame_protection.py#L357)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ProtectionSet-records"></a>
 ### `ProtectionSet.records`
@@ -781,7 +781,7 @@ ProtectionSet.records() -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/frame_protection.py:380`](../../../src/chronaxis/results/frame_protection.py#L380)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:380`](../../../src/chronaxis/results/frame_protection.py#L380)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_plural"></a>
 ## `_plural`
@@ -809,7 +809,7 @@ _plural(count: int, word: str) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_protection.py:399`](../../../src/chronaxis/results/frame_protection.py#L399)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:399`](../../../src/chronaxis/results/frame_protection.py#L399)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-protection_words"></a>
 ## `protection_words`
@@ -836,7 +836,7 @@ protection_words(frames: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/frame_protection.py:405`](../../../src/chronaxis/results/frame_protection.py#L405)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:405`](../../../src/chronaxis/results/frame_protection.py#L405)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-protection_rows"></a>
 ## `protection_rows`
@@ -863,7 +863,7 @@ protection_rows(frames: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/frame_protection.py:421`](../../../src/chronaxis/results/frame_protection.py#L421)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:421`](../../../src/chronaxis/results/frame_protection.py#L421)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-not_corrected_text"></a>
 ## `not_corrected_text`
@@ -890,7 +890,7 @@ not_corrected_text(record: dict) -> 'str | None'
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/results/frame_protection.py:436`](../../../src/chronaxis/results/frame_protection.py#L436)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:436`](../../../src/chronaxis/results/frame_protection.py#L436)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-summary_lines"></a>
 ## `summary_lines`
@@ -917,7 +917,7 @@ summary_lines(records: list) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_protection.py:443`](../../../src/chronaxis/results/frame_protection.py#L443)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:443`](../../../src/chronaxis/results/frame_protection.py#L443)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-read_protection"></a>
 ## `read_protection`
@@ -949,7 +949,7 @@ PlanValidationError为开关为true却没写protection、开关不是true却写�
 
 返回类型：[ProtectionSet](chronaxis.results.frame_protection.md#api-ProtectionSet) &#124; None。
 
-源码：[`src/chronaxis/results/frame_protection.py:458`](../../../src/chronaxis/results/frame_protection.py#L458)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:458`](../../../src/chronaxis/results/frame_protection.py#L458)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-read_protection_items"></a>
 ## `read_protection_items`
@@ -978,7 +978,7 @@ PlanValidationError为不是非空列表、某项不是对象、缺键或有不�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_protection.py:487`](../../../src/chronaxis/results/frame_protection.py#L487)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:487`](../../../src/chronaxis/results/frame_protection.py#L487)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_moved"></a>
 ## `_moved`
@@ -1007,7 +1007,7 @@ _moved(error: PlanValidationError, path: str, key: str) -> PlanValidationError
 
 返回类型：[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)。
 
-源码：[`src/chronaxis/results/frame_protection.py:529`](../../../src/chronaxis/results/frame_protection.py#L529)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:529`](../../../src/chronaxis/results/frame_protection.py#L529)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_checksum"></a>
 ## `_checksum`
@@ -1035,7 +1035,7 @@ PlanValidationError为algorithm不认识；crc8缺polynomial、init、xor_out之
 
 返回类型：[Checksum](chronaxis.results.frame_protection.md#api-Checksum)。
 
-源码：[`src/chronaxis/results/frame_protection.py:541`](../../../src/chronaxis/results/frame_protection.py#L541)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:541`](../../../src/chronaxis/results/frame_protection.py#L541)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_byte_value"></a>
 ## `_byte_value`
@@ -1063,7 +1063,7 @@ PlanValidationError为写法不对或超出0至255。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/frame_protection.py:581`](../../../src/chronaxis/results/frame_protection.py#L581)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:581`](../../../src/chronaxis/results/frame_protection.py#L581)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_target"></a>
 ## `_target`
@@ -1094,7 +1094,7 @@ PlanValidationError为校验码不是单独占满一个字节的8位整数信号
 
 返回类型：[ProtectionTarget](chronaxis.results.frame_protection.md#api-ProtectionTarget)。
 
-源码：[`src/chronaxis/results/frame_protection.py:594`](../../../src/chronaxis/results/frame_protection.py#L594)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:594`](../../../src/chronaxis/results/frame_protection.py#L594)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_counter_range"></a>
 ## `_counter_range`
@@ -1122,7 +1122,7 @@ PlanValidationError为DBC的最小、最大值按系数与偏移换不成整数�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_protection.py:639`](../../../src/chronaxis/results/frame_protection.py#L639)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:639`](../../../src/chronaxis/results/frame_protection.py#L639)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_message_length"></a>
 ## `_message_length`
@@ -1150,7 +1150,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/frame_protection.py:663`](../../../src/chronaxis/results/frame_protection.py#L663)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:663`](../../../src/chronaxis/results/frame_protection.py#L663)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_edits_touch"></a>
 ## `_edits_touch`
@@ -1178,7 +1178,7 @@ PlanValidationError为某条改写在同一种帧上与计数器或校验码的�
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_protection.py:671`](../../../src/chronaxis/results/frame_protection.py#L671)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:671`](../../../src/chronaxis/results/frame_protection.py#L671)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_overlap"></a>
 ## `_overlap`
@@ -1206,7 +1206,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/results/frame_protection.py:692`](../../../src/chronaxis/results/frame_protection.py#L692)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:692`](../../../src/chronaxis/results/frame_protection.py#L692)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_uncovered"></a>
 ## `_uncovered`
@@ -1234,4 +1234,4 @@ _uncovered(edits: tuple, items: tuple) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_protection.py:700`](../../../src/chronaxis/results/frame_protection.py#L700)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_protection.py:700`](../../../src/chronaxis/results/frame_protection.py#L700)（行号对应 Chronaxis 0.7.0 源码）。

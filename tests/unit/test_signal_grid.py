@@ -35,11 +35,11 @@ class SignalGridTests(unittest.TestCase):
         self.root=Path('work/m3-input-home-20261023/signal-grid-tests')/uuid4().hex
         self.root.mkdir(parents=True)
 
-    def grid(self,records,*,backend='numpy',period=10,origin=0,gap=110,domain=None,policy='error'):
-        """耗尽有限样例网格。参数: records及网格/后端/策略覆盖。返回: GridRow列表。异常: 原网格错。
+    def grid(self,records,*,backend='numpy',period=10,origin=0,gap=110,domain=None,policy='error',include_end=False):
+        """耗尽有限样例网格。参数: records及网格/后端/策略覆盖；include_end为范围是否止于最后一条记录。返回: GridRow列表。异常: 原网格错。
         """
         owner=SignalGrid(SignalGridSpec(('voltage',),period,origin,gap),
-            (replace(self.definition,same_time_policy=policy),),domain or Interval(0,161),self.budget,backend=backend)
+            (replace(self.definition,same_time_policy=policy),),domain or Interval(0,161),self.budget,backend=backend,include_end=include_end)
         try:
             rows=[]
             for record in records:
@@ -62,6 +62,32 @@ class SignalGridTests(unittest.TestCase):
             self.assertEqual(indexed[130].reason,'missing_right')
             self.assertEqual((indexed[10].status,indexed[120].status),('observed','observed'))
             self.assertEqual(self.budget.ram_bytes,0)
+
+    def test_end_record_is_only_a_right_endpoint(self):
+        """范围止于最后一条记录时，恰在终点的更新只作最后一段的右端点（BUG-RESAMPLE-004）。参数: 无。返回: None。异常: 断言失败。
+        依据: 更新在10、50、100，值等于时刻；网格每10一点，范围[0,100)。用上终点的更新时60至90按直线得60、70、80、90；
+        终点的更新无效、同刻有两个不同的值、间隔上限小于50时，60至90没有可用的右端，原因各不相同；不用终点的更新时是缺右端。
+        100不在网格范围内，哪种情况都不输出；0早于第一次更新，10与50是真实更新。
+        """
+        first=[sample(10,10.0),sample(50,50.0,sequence=1)]
+        cases=(('normal',[sample(100,100.0,sequence=2)],110,True,''),
+            ('invalid',[sample(100,None,sequence=2,quality=Q.MISSING)],110,True,'invalid_neighbor'),
+            ('conflict',[sample(100,100.0,sequence=2),sample(100,90.0,sequence=3)],110,True,'same_time_conflict'),
+            ('gap',[sample(100,100.0,sequence=2)],49,True,'gap_too_large'),
+            ('excluded',[sample(100,100.0,sequence=2)],110,False,'missing_right'))
+        for backend in ('reference','numpy'):
+            for name,last,gap,include,reason in cases:
+                with self.subTest(backend=backend,case=name):
+                    rows=self.grid(first+last,backend=backend,gap=gap,domain=Interval(0,100),include_end=include)
+                    self.assertEqual([r.time_ns for r in rows],list(range(0,100,10)))
+                    self.assertEqual([(r.status,r.reason) for r in rows[:2]]+[rows[5].status],[('missing','missing_left'),('observed',''),'observed'])
+                    tail=[(r.time_ns,r.value,r.status,r.reason) for r in rows[6:]]
+                    if reason:
+                        self.assertEqual(tail,[(time,None,'missing',reason) for time in (60,70,80,90)])
+                    else:
+                        self.assertEqual(tail,[(time,float(time),'estimated','') for time in (60,70,80,90)])
+                        self.assertEqual((rows[9].left.time_ns,rows[9].right.time_ns),(50,100))
+                    self.assertEqual(self.budget.ram_bytes,0)
 
     def test_invalid_middle_update_blocks_both_neighbor_intervals(self):
         """不能越过60处无效更新拿10和120插值。参数: 无。返回: None。异常: 断言失败。

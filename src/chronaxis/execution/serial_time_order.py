@@ -18,6 +18,7 @@ from dataclasses import replace
 from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..results.errors import BudgetExceededError
 from ..sources.blf import BLFSpec
+from ..sources.mdf import MDFSpec, first_times
 from ..sources.models import freeze_metadata
 from ..sources.protocol import SourceReadError
 from .can_block_codec import decode_metadata, encode_metadata
@@ -30,15 +31,15 @@ def serial_time_order(inputs: tuple, file_merge: str, process_count: int) -> boo
     """判断一个来源是否改用单进程内存归并。
 
     参数:
-        inputs (tuple): 来源展开后的逐文件声明或路径；BLFSpec或以.blf结尾的路径视为BLF。
+        inputs (tuple): 来源展开后的逐文件声明或路径；BLFSpec、MDFSpec或以.blf结尾的路径才适用。
         file_merge (str): 来源的文件归并方式。
         process_count (int): 配置的读取进程上限。
-    返回: bool；按时间归并、实际读取进程为1且全部输入为BLF时为True。
+    返回: bool；按时间归并、实际读取进程为1且全部输入为BLF、MF4时为True。
     异常: 无。
     """
     if file_merge != 'time_order' or not inputs or min(process_count, len(inputs)) != 1:
         return False
-    return all(type(item) is BLFSpec or str(getattr(item, 'path', item)).lower().endswith('.blf') for item in inputs)
+    return all(type(item) in (BLFSpec, MDFSpec) or str(getattr(item, 'path', item)).lower().endswith('.blf') for item in inputs)
 
 
 class SerialTimeOrderDecodeRead:
@@ -49,7 +50,7 @@ class SerialTimeOrderDecodeRead:
         """保存冻结文件任务，不读输入。
 
         参数:
-            spec (CANTextSpec): 来源声明，inputs为全部BLF文件。
+            spec (CANTextSpec): 来源声明，inputs全部是BLF或MF4文件。
             budget (ResourceBudget): 共享账本。
             signals (tuple): 读取器需要的信号声明。
             process_count (int): 配置的读取进程上限；本类只在实际为1时使用，此处仅核对。
@@ -59,7 +60,7 @@ class SerialTimeOrderDecodeRead:
         返回: None。异常: 不适用的来源ValueError；预算错误附text_can_cleanup_owner。
         """
         if not serial_time_order(spec.inputs, spec.file_merge, process_count):
-            raise ValueError('Single-process in-memory merging is only for BLF-only time merging with one read process')
+            raise ValueError('Single-process in-memory merging is only for BLF and MF4 time merging with one read process')
         self.spec, self._budget, self.signals = spec, budget, signals
         self._options = dict(options, emit_frame_ids=emit_frame_ids)
         # 重采样导出借给读取器的DBC对象（FrameDBCContext）是运行期对象，不是声明：估算声明大小时不计入，
@@ -68,6 +69,7 @@ class SerialTimeOrderDecodeRead:
         self._held_cost = self._fixed_cost = self._slot_cost = self._metadata_cost = 0
         self._readers = []  # 每文件一个读取器；读到EOF并关闭后置None。
         self._facts = []  # 每文件已关闭读取器的(count, decode_calls, first_ns, last_ns)。
+        self.file_facts = []  # 每文件读完后的(帧数, 最早, 最晚)，见CANTextDecodeRead._file_fact；没读完时为None。
         self._heap = []
         self._metadata = None
         self._started = self._primed = self._closed = self._exhausted = False
@@ -172,6 +174,7 @@ class SerialTimeOrderDecodeRead:
                     raise self._wrapped(index, error) from None
                 self._readers.append(reader)
                 self._facts.append(None)
+                self.file_facts.append(None)
                 try:
                     # 与工作进程相同：元数据先转为可传输结构、编码再还原，保证冻结结果一致。
                     frozen = freeze_metadata(decode_metadata(encode_metadata(plain(reader.prepare_metadata()))))
@@ -204,6 +207,7 @@ class SerialTimeOrderDecodeRead:
             record = next(reader)
         except StopIteration:
             self._facts[index] = (reader.count, reader.decode_calls, reader.first_ns, reader.last_ns)
+            self.file_facts[index] = reader.file_facts[0]
             try:
                 reader.close()
             except BudgetExceededError:
@@ -245,6 +249,7 @@ class SerialTimeOrderDecodeRead:
                     chunk = builder.finish()
                 if eof:
                     self._facts[index] = (reader.count, reader.decode_calls, reader.first_ns, reader.last_ns)
+                    self.file_facts[index] = reader.file_facts[0]
                     reader.close()
                     self._readers[index] = None
             except BudgetExceededError:
@@ -277,7 +282,9 @@ class SerialTimeOrderDecodeRead:
             if self._merged is None:
                 self.prepare_metadata()
                 from .can_columns import merge_time_order
-                self._merged = merge_time_order([self._file_chunks(index) for index in range(len(self._readers))], hold=self._hold)
+                # MF4一段有几兆字节：归并走到哪个文件才打开哪个，内存只随同时交叠的文件数增加。
+                floors = first_times(self.spec.inputs) if all(type(item) is MDFSpec for item in self.spec.inputs) else None
+                self._merged = merge_time_order([self._file_chunks(index) for index in range(len(self._readers))], hold=self._hold, floors=floors)
             chunk = next(self._merged, None)
             if chunk is None:
                 self._exhausted = True

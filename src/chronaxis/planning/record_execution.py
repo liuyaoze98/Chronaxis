@@ -7,6 +7,8 @@
 from ..core.moments import MOMENTS, SAMPLE_MOMENTS
 from ..core.quantiles import SAMPLE_QUANTILES
 from ..core.counts_v4 import COUNT_OPERATIONS, OBJECT_COUNTS
+from ..sources.frame_kinds import CAN_SOURCES
+from .export_options import signal_outputs
 
 
 def is_event_duration(request):
@@ -30,9 +32,9 @@ def record_execution_errors(plan):
         definition = signal.definition
         source = sources.get(definition.source)
         if definition.valid_for_ns is None and (source is None or
-                source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv')):
+                source.source_type not in CAN_SOURCES):
             errors.append(definition.name + ': no DBC period to go by; write period or valid_for for this signal')
-    if not (plan.calculations or plan.message_calculations or plan.rules or plan.outputs.can_frames or plan.outputs.signal_csv) or any((item.scope != 'session' and not item.scope.startswith(('event:','segment:'))) or item.operation not in
+    if not (plan.calculations or plan.message_calculations or plan.rules or plan.outputs.can_frames or signal_outputs(plan.outputs)) or any((item.scope != 'session' and not item.scope.startswith(('event:','segment:'))) or item.operation not in
             ('integral', 'duration', 'min_time', 'max_time', 'time_weighted_mean','sample_minimum','sample_maximum','sample_mean','select', *COUNT_OPERATIONS, *MOMENTS, *SAMPLE_QUANTILES) and
             (plan.extensions is None or item.operation not in plan.extensions.reductions) for item in plan.calculations):
         errors.append('this config supports session integrals and time statistics')
@@ -68,8 +70,10 @@ def record_execution_errors(plan):
         choice=choices.get(window.window_id)
         if choice is not None and choice.driver is not None:
             names.add(choice.driver)
-    if plan.outputs.signal_csv is not None:
-        names.update(plan.outputs.signal_csv.spec.signals)
+    for _,output in signal_outputs(plan.outputs):
+        names.update(output.spec.signals)
+    for expression in plan.edit_values:
+        names.update(expression.dependencies)
     from .transforms import active_transforms, physical_dependencies
     transforms=active_transforms(plan,names)
     names.update(physical_dependencies(plan,names))
@@ -85,7 +89,7 @@ def record_execution_errors(plan):
             calculation.scope=='session' and calculation.operation not in OBJECT_COUNTS and (choices.get(calculation.calculation_id) is None or choices[calculation.calculation_id].driver is None)
             and not any(e.dependencies for e in (calculation.signal,calculation.condition) if e is not None) for calculation in plan.calculations):
         needed.update(source.name for source in plan.sources)
-    if not needed or any(item.source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv', 'memory', 'signal_csv')
+    if not needed or any(item.source_type not in CAN_SOURCES | {'memory', 'signal_csv', 'signal_mdf'}
                               for item in plan.sources if item.name in needed):
         errors.append('this config needs a declared, supported data source')
     return tuple(errors)

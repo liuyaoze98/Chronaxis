@@ -72,14 +72,16 @@ def _parser() -> argparse.ArgumentParser:
     fast_batch.add_argument('--total',action='store_true',help='Add up comparable metrics within one template')
     fast_batch.add_argument('--format', choices=('text','json'), default='text', help='Summary at the end: text by default, json for programs')
     # AI-PROG-01/B2：写配置前只读概览输入；不写文件，每次调用扫描一遍所给文件。
-    inspect = commands.add_parser('inspect', help='Overview of inputs without changing them: frame IDs, time ranges, DBC signal units and value ranges')
-    inspect.add_argument('inputs', nargs='+', help='ASC/BLF or decoded signal CSV files, folders or wildcards; several allowed. For several ASC/BLF files the joins between volumes are also listed')
+    inspect = commands.add_parser('inspect', help='Overview of inputs without changing them: frame IDs, time ranges, DBC signal units and value ranges, measured signals in MDF files')
+    inspect.add_argument('inputs', nargs='+', help='ASC/BLF/MF4, MDF measurement or decoded signal CSV files, folders or wildcards; several allowed. For several ASC/BLF/MF4 files the joins between volumes are also listed')
     inspect.add_argument('--dbc', action='append', help='DBC path (decodes all channels) or CHANNEL=DBC path; can repeat')
     inspect.add_argument('--encoding', default='utf-8-sig', help='CSV encoding, default utf-8-sig')
     inspect.add_argument('--delimiter', default=',', help='CSV delimiter, default comma')
     inspect.add_argument('--format', choices=('text', 'json'), default='text', help='text by default, json for programs')
+    # HTML-REPORT-01/D：不写--output时与原来完全一样，不写任何文件。
+    inspect.add_argument('--output', help='Optional folder for an HTML report of the overview, inspect_report_<time>.html, to open in a browser; created if missing')
     # FRAME-CONVERT-01：报文文件工具（转换格式、截取时间段、比对，不分析、不需要DBC；CAN-TOOLS-03的解码导出要DBC或位段）；参数定义在can_cli。
-    from .can_cli import add_can_commands
+    from .can_cli import NO_REPORT_HELP, add_can_commands
     add_can_commands(commands)
     guide = commands.add_parser('guide', help='Show the path of the AI guide')
     guide.add_argument('--language', choices=('zh', 'en'), default='zh', help='Guide language, default zh; writes no file')
@@ -106,7 +108,7 @@ def _parser() -> argparse.ArgumentParser:
     origins.add_argument('input', help='Analysis or batch config')
     origins.add_argument('--fields', action='store_true', help='List every field written in the configs; by default lists sources, signals and derived definitions')
     origins.add_argument('--format', choices=('text','json'), default='text', help='text by default, json for programs')
-    # 静态命令只接受配置和明确后端，不提供输出目录等会误导为已运行的选项。
+    # 静态命令只接受配置和明确后端；--output只写一份HTML报告（HTML-REPORT-01/D），帮助里写明是什么，免得误以为已经运行。
     for name, help_text in (('validate', 'Check the config, the bindings and whether it can run'),
                             ('explain', 'Show dependencies, backends and budgets')):
         check = commands.add_parser(name, help=help_text)
@@ -116,6 +118,8 @@ def _parser() -> argparse.ArgumentParser:
         check.add_argument('--process-count', type=int, default=None, help='Read and decode process limit for this run (overrides the config); a positive integer; the config value is used when left out')
         check.add_argument('--format', choices=('text','json'), default='text',
                            help='readable text by default, json for programs')
+        check.add_argument('--output', help=f'Optional folder for an HTML report of this {"check" if name == "validate" else "explanation"}, {name}_report_<time>.html, to open in a browser; '
+                                            'created if missing; nothing is run')
     # 结果目录可复用；文件由本次时间区分，数值与格式仍来自同一个计划。
     execute = commands.add_parser('run', help='Run an analysis plan and publish results with time-stamped file names')
     execute.add_argument('plan', help='Analysis plan in YAML or JSON')
@@ -127,6 +131,7 @@ def _parser() -> argparse.ArgumentParser:
     # EVENT-REPORT-01：只对本次运行打开事件报告，不改配置文件；配置里写outputs.event_report: true效果相同。
     execute.add_argument('--event-report', action='store_true',
                          help='Also write an event report text file for this run: counts, times, durations and the input file of each event')
+    execute.add_argument('--no-report', action='store_true', help=NO_REPORT_HELP)
     # CAN-TOOLS-01/D3：结束时默认打印文本摘要；json为原来的一行JSON（含各结果表前20行预览），给程序读。
     execute.add_argument('--format', choices=('text', 'json'), default='text',
                          help='Summary at the end: text by default (result files, row counts, exports and notes); json for programs, which also has the first 20 rows of each result table')
@@ -136,8 +141,39 @@ def _parser() -> argparse.ArgumentParser:
     batch_run.add_argument('plan', help='Batch YAML or JSON; job plan paths are relative to its folder')
     batch_run.add_argument('--output', required=True, help='Batch result folder; can be reused; each batch gets its own time stamp')
     batch_run.add_argument('--process-count', type=int, default=None, help='Optional number of jobs run at the same time; a positive integer')
+    batch_run.add_argument('--no-report', action='store_true', help='Do not write the HTML reports of the batch and of its jobs')
     batch_run.add_argument('--format', choices=('text', 'json'), default='text', help='Summary at the end: text by default, json for programs')
     return parser
+
+
+def _run_inspect(arguments: argparse.Namespace, given: 'list[str]') -> int:
+    """执行chronaxis inspect：概览输入，写了--output时另写一份HTML报告（HTML-REPORT-01/D1）。
+
+    参数:
+        arguments (argparse.Namespace): 解析后的命令参数。
+        given (list[str]): 命令名之后的全部参数，写进报告的命令行。
+    返回: 0为全部文件读出，1为有文件读不出（其余文件照常概览，报告照写）。
+    异常: ValueError为--dbc写法不对；OSError为建不了文件夹或写不出报告；由main统一报错。
+    """
+    from .input_overview import overview, overview_text, parse_dbc_options
+    dbc = parse_dbc_options(arguments.dbc)
+    options = dict(dbc=dbc, encoding=arguments.encoding, delimiter=arguments.delimiter)
+    if arguments.output is None:
+        report = overview(arguments.inputs, **options)
+        print(json.dumps(report, ensure_ascii=False, allow_nan=False) if arguments.format == 'json' else overview_text(report))
+    else:
+        # 报告的代码只在写了--output时加载；文件夹在读输入之前建好，建不了时马上报错，不等读完。
+        from functools import partial
+        from .report.common import TaskClock, command_line, show_and_write
+        from .report.inspect_page import write_inspect_report
+        clock, folder = TaskClock(), Path(arguments.output).absolute()
+        folder.mkdir(parents=True, exist_ok=True)
+        report = overview(arguments.inputs, **options)
+        with command_line(given):
+            show_and_write(report, None if arguments.format == 'json' else overview_text(report),
+                           partial(write_inspect_report, folder, report, clock=clock, inputs=arguments.inputs, **options))
+    # 逐文件记录读取失败并继续其他文件；任一文件失败时退出码为1。
+    return 1 if any('error' in item for item in report['files']) else 0
 
 
 def main(argv=None) -> int:
@@ -170,13 +206,7 @@ def main(argv=None) -> int:
             print(manual_path(arguments.language))
             return 0
         if arguments.command == 'inspect':
-            # 逐文件记录读取失败并继续其他文件；任一文件失败时退出码为1。
-            from .input_overview import overview, overview_text, parse_dbc_options
-            report = overview(arguments.inputs, dbc=parse_dbc_options(arguments.dbc),
-                              encoding=arguments.encoding, delimiter=arguments.delimiter)
-            print(json.dumps(report, ensure_ascii=False, allow_nan=False) if arguments.format == 'json'
-                  else overview_text(report))
-            return 1 if any('error' in item for item in report['files']) else 0
+            return _run_inspect(arguments, given)
         if arguments.command == 'fast':
             from .fast.cli import execute
             return execute(arguments)
@@ -185,14 +215,16 @@ def main(argv=None) -> int:
             return run_configuration_cli(arguments)
         if arguments.command == 'batch':
             from .batch.cli import run_batch_cli
-            return run_batch_cli(arguments)
+            return run_batch_cli(arguments, given)
         if arguments.command == 'can':
             # 报文文件转换：配置错误2、文件或转换失败1，失败时只删除本次自己的文件。
             from .can_cli import run_can_cli
-            return run_can_cli(arguments)
+            return run_can_cli(arguments, given)
         # 帮助和参数错误先由argparse结束；只有实际计划命令才加载计划依赖。
-        from .analysis_cli import run_static, run_analysis
-        return run_analysis(arguments) if arguments.command == 'run' else run_static(arguments)
+        from .analysis_cli import run_analysis, run_static, run_static_report
+        if arguments.command == 'run':
+            return run_analysis(arguments, given)
+        return run_static(arguments) if arguments.output is None else run_static_report(arguments, given)
     except KeyboardInterrupt:
         # 发布器已尝试最小收尾并保恢复owner；CLI退出后系统还会关闭进程持有的FD。
         if arguments.command == 'run':
@@ -215,6 +247,9 @@ def main(argv=None) -> int:
         print(operation + ' feature not available: ' + str(error), file=sys.stderr)
         return 1
     except OSError as error:
+        # 只看不算的三个命令自己读不到文件时另有报错，走到这里的只有建文件夹与写HTML报告。
+        if arguments.command in ('inspect', 'validate', 'explain') and getattr(arguments, 'output', None) is not None:
+            operation = 'Report'
         print(operation + ' file operation failed: ' + str(error), file=sys.stderr)
         return 1
     except ValueError as error:
@@ -223,17 +258,10 @@ def main(argv=None) -> int:
             from .planning.checks import PlanValidationError
             if not isinstance(error, PlanValidationError):
                 raise
-        # 共享语法加载增加一层配置错误，仍沿有限原异常链区分真实文件失败。
-        from .analysis_cli import _cause_chain
-        file_error = any(isinstance(cause,OSError) for issue in getattr(error, 'diagnostics', (error,))
-                         for cause in _cause_chain(issue))
-        if arguments.command in ('validate','explain') and arguments.format=='json':
-            from .planning.checks import PlanValidationError
-            if isinstance(error,PlanValidationError):
-                payload = dict(valid=False, errors=[item.to_dict() for item in error.diagnostics])
-                if error.blocked_checks:
-                    payload['blocked_checks'] = error.blocked_checks
-                print(json.dumps(payload,ensure_ascii=False,allow_nan=False))
-                return 1 if file_error else 2
-        print(operation + (' file operation failed: ' if file_error else ' configuration error: ') + str(error), file=sys.stderr)
-        return 1 if file_error else 2
+        from .analysis_cli import configuration_failure
+        code, document, text = configuration_failure(error, operation)
+        if arguments.command in ('validate','explain') and arguments.format=='json' and document is not None:
+            print(json.dumps(document,ensure_ascii=False,allow_nan=False))
+        else:
+            print(text, file=sys.stderr)
+        return code

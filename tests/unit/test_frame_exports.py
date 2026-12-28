@@ -80,6 +80,41 @@ class FrameExportTests(unittest.TestCase):
         self.assertIn('is_rx',index[1]['format_limits'])
         self.assertEqual(json.loads((published_file(path,'manifest.json')).read_text(encoding='utf-8'))['format_limited_frames'],1)
 
+    def test_asc_error_frame_line_is_the_layout_canoe_reads(self):
+        """错误帧一行按CANoe认的写法写出（BUG-ASC-007）：时间右对齐11列、通道后两个空格；CAN FD通道上的错误帧也写成这一种。
+
+        手算：0.5秒、通道1（内部通道号0）写成“   0.500000 1  ErrorFrame”，与用户2026-12-28在CANoe里确认能认出的那一行逐字节相同；
+        2秒又1纳秒不是整微秒，时间写9位小数，正好11个字符，不再补空格；123.25秒、通道12写成“ 123.250000 12  ErrorFrame”；
+        125秒是CAN FD通道上发送方向的错误帧，写成同样的一行，索引里记下is_fd与is_rx两项写不进去。本程序与python-can读回都是错误帧。
+        参数: 无。返回: None。异常: 断言失败。
+        """
+        import can
+        records=[raw(500_000_000,0,data=b'',identifier=0,is_error_frame=True),
+                 raw(2*10**9+1,1,data=b'',identifier=0,is_error_frame=True),
+                 raw(123_250_000_000,2,data=b'',identifier=0,is_error_frame=True,channel=11),
+                 raw(125*10**9,3,data=b'',identifier=0,is_error_frame=True,is_fd=True,is_rx=False)]
+        path=self.export(records,interval=Interval(0,200*10**9))
+        lines=published_file(path,'frames.asc').read_bytes().split(b'\r\n')
+        self.assertEqual([line for line in lines if b'ErrorFrame' in line],
+                         [b'   0.500000 1  ErrorFrame',b'2.000000001 1  ErrorFrame',b' 123.250000 12  ErrorFrame',b' 125.000000 1  ErrorFrame'])
+        # 旧的两种写法（不补空格的经典行、CAN FD通道上的简写）不再出现。
+        self.assertFalse(any(b'CANFD' in line or b' 1 ErrorFrame' in line for line in lines))
+        with ASCRead(ASCSpec(published_file(path,'frames.asc')),self.budget) as reader:
+            actual=tuple(reader)
+        self.assertEqual([(r.time_ns,r.frame.is_error_frame,r.frame.channel,r.frame.is_fd,r.frame.is_rx) for r in actual],
+                         [(500_000_000,True,0,False,True),(2*10**9+1,True,0,False,True),(123_250_000_000,True,11,False,True),(125*10**9,True,0,False,True)])
+        reader=can.ASCReader(published_file(path,'frames.asc'))
+        try:
+            rows=list(reader)
+        finally:
+            reader.stop()
+        self.assertEqual([(row.is_error_frame,row.channel) for row in rows],[(True,0),(True,0),(True,11),(True,0)])
+        index=[json.loads(line) for line in (published_file(path,'frames.jsonl')).read_text(encoding='utf-8').splitlines()]
+        self.assertEqual([item['format_limits'] for item in index],[[],[],[],['is_fd','is_rx']])
+        self.assertEqual((index[3]['frame']['is_fd'],index[3]['frame']['is_rx']),(True,False))
+        self.assertEqual(json.loads((published_file(path,'manifest.json')).read_text(encoding='utf-8'))['format_limited_frames'],1)
+        self.assertEqual(self.budget.ram_bytes,0)
+
     def test_half_open_overlapping_and_empty_ranges(self):
         """每个片段内原帧只写一次，重叠片段各自保记录。参数: 无。返回: None。异常: 断言失败。
         """

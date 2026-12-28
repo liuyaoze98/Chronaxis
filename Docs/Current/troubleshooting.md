@@ -74,7 +74,8 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 配置校验通过但run提示文件/列不存在 | 静态检查没有读取业务文件；相对路径以声明文件目录为起点 | 用config origins查看声明位置；核对path、time_column、field的实际拼写。 |
 | 连续文件时间回退，或交叠超过1秒的警告 | paths顺序错误，文件不属于同一次记录，或写了`file_merge: strict_validation`而分卷交界交叠 | 只有连续试验才放在同一来源。默认`file_merge: merge_by_time`按时间排，不会因交叠报错，ASC各卷从0重新计时也会自动对齐；分卷日期只记到整秒、交界处数值来回跳时改用`move_to_follow`，或用[逐文件start](inputs.md#file-start)写准确开始时刻。交叠超过1秒时先核对文件顺序和来源；两份文件几乎整段重叠时多半是同时录制的不同通道，见[合并分通道录制的文件](frame-convert.md#convert-channels)。不能任意增加时间掩盖回退。 |
 | BLF按absolute读取时要求time.timezone | BLF文件头是不带时区的当地时间 | 写记录设备所在的时区，例如+08:00；要保持0.1.0及以前的结果写UTC。文件头无效时写[逐文件start](inputs.md#file-start)。 |
-| 导出报`capture_date cannot be written`（不能再填capture_date） | 来源已带日期（ASC日期行、BLF文件头或start） | 删去capture_date；需要整体平移写output_offset，见[导出的日期和时间](can-exports.md#export-time)。 |
+| 导出报`capture_date cannot be written`（不能再填capture_date） | 来源已带日期（ASC日期行，BLF、MF4文件头，或start） | 删去capture_date；需要整体平移写output_offset，见[导出的日期和时间](can-exports.md#export-time)。 |
+| 读MDF、MF4时报错 | 装的是测量信号却按报文读，通道名写错，或文件用了不支持的写法 | 按[MDF的常见报错](mdf-files.md#mdf-errors)处理。 |
 | 导出的BLF时间差了几个小时 | 原来用0.1.0及以前版本把文件头写成了UTC，或读取时把文件头时区声明错了 | 当前版本按原记录的当地时间写文件头；读取时把time.timezone写成记录设备所在的时区。 |
 | 两来源不能联合计算 | time.time_type/time.clock/单位或偏移不能证明同一时刻 | 使用真实同步依据设置共同时间基准，见[时间同步](inputs.md)。 |
 | CAN报文不能解码 | 通道、标准/扩展帧、FD标志、ID或DBC定义不相符 | 核对field中的channel、frame_id、signal和DBC映射；帧型通常自动识别，提示歧义时才补充is_extended或is_fd。再检查实际帧长度。 |
@@ -85,6 +86,9 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 解码导出CSV里某些报文没有出现 | 报文不在这个通道的DBC里、通道没配DBC，或没写进`messages`、`signals` | 看摘要里的`not in the DBC`、`no DBC`、`not chosen`三行，按[屏幕摘要](frame-decode.md#decode-summary)补DBC或改选。 |
 | 改写后的报文被接收方判为校验错误 | 没有打开校正，改过的帧计数器、校验码保持原值；或`protection`写的算法、字节不对 | 打开`fix_counter_checksum`并写`protection`；看摘要里`source file`一行的原文件核对，多于一半不符时算法或字节写错了，见[改写后校正计数器与校验码](frame-edit.md#edit-fix)。 |
 | 打开校正后没被改写的帧也变了 | 原文件计数器接不上（丢帧，或几个分卷按时间排时在重叠处交错），接不上处以后的帧被重排 | 摘要写出重排了几帧；分卷改写时来源写`file_merge: move_to_follow`，不想动计数器时关掉校正。 |
+| 按取值表或取值文件改写，一帧也没改到，摘要写`outside the table` | 表的时刻与报文对不上。常见的是原始报文CSV：0秒是当天0点，而表从0秒写起；或几个分卷截取导出的表写回整份记录 | 用`chronaxis can decode`导出要改的信号，照它的`seconds`一列写时刻，见[时刻怎么写](frame-edit.md#edit-time)、[几个文件与time列](frame-edit.md#edit-table-files)。 |
+| 用取值文件写回后，信号的值大了或小了几十倍 | 表里是原始码，表头末尾却没有`raw`（0.6.0按原始码导出的表，或改表时删掉了），改写里又没有写`values: raw`，原始码被当成物理值 | 重新导出一份再改，或在这条改写里写`values: raw`；看摘要的`values written`，写对时是`code …`，见[用原始码写DBC信号](frame-edit.md#edit-values-raw)。 |
+| 取值表里写了很多点，写出的值却没有变化那么快 | 改写不增加帧，两帧之间的点落不到任何一帧上，摘要写`unused points` | 改写改变不了报文的周期；见[哪些帧会被改](frame-edit.md#edit-hit)。 |
 | 分析配置里按规则改写，一帧也没改到 | 规则是边沿类的时刻型事件，只改恰在那一刻的帧；或规则一次活动也没有 | 看摘要里那条改写下的提醒；要改事件前后几秒的帧，用窗口和`when: {window: 名}`，见[when的起止](frame-edit.md#edit-when-span)。 |
 
 <a id="time-condition-errors"></a>
@@ -106,7 +110,7 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | `has no time zone, and source … sets none` | 绝对时间的信号表、内存来源上，日期时间常量没写时区，来源也没写`time.timezone` | 在常量后写时区，例如`"2026-07-03 15:59:13+08:00"`，或给来源写`time.timezone`。 |
 | `time_of_day needs the local time of day, but source … sets no time zone` | 绝对时间的信号表、内存来源没写`time.timezone`，只知道UTC时刻 | 给来源写`time.timezone`，例如`"+08:00"`。 |
 | `time_of_day needs a fixed time zone` | 来源的`time.timezone`是地区名，偏移随季节变化 | 改成固定偏移，例如`"+08:00"`。 |
-| `counts seconds within an ASC or BLF file, but source … is a signal table` | 信号表、内存来源上写了`"文件名@秒数"`或只写秒数 | 写日期时间，或改用`elapsed`。 |
+| `counts seconds within an ASC, BLF or MF4 file, but source … is a signal table` | 信号表、内存来源上写了`"文件名@秒数"`或只写秒数 | 写日期时间，或改用`elapsed`。 |
 | 运行时报`has no date (no ASC date line)` | ASC没有日期行，不能写带日期的日期时间 | 改写`"文件名@秒数"`或`elapsed`。 |
 | `write time_source to say whose recorded time they follow` | 条件里的信号来自几个来源，或条件里只有时间而配置有几个来源 | 在规则上写`time_source: 来源名`。 |
 | `time_source is only used when a condition of this rule compares time` | 规则条件里没有时间，却写了`time_source` | 删掉`time_source`。 |
@@ -125,7 +129,7 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 没有事件 | 条件未持续够久、没有已知边沿、有效期不足或阈值/单位错误 | 检查规则类型和minimum_duration/emit_initial；用小段可手算数据复现。 |
 | `transition`规则没有事件，但数据里看得到从A到B | 中间隔着别的值（哪怕一帧）；两帧之间超过了信号的有效期，信号先过期了；或者起始、目标状态没有保持够`from_minimum_duration`、`to_minimum_duration` | 导出这个信号（`outputs.signal_csv`）逐帧看跳转前后的取值与间隔；有效期太短就把`valid_for`调大；不要求保持时去掉两个时长。只想找“变成B”而不管之前是什么，用`rising_edge`。 |
 | `to_no_data`规则没有事件，但报文确实断过 | 断的时间没有超过信号的有效期；断在记录末尾（记录结束不算掉线）；或者断之前不处于`from_condition`的状态 | `chronaxis explain`看这个信号的有效期；掉线时刻是“最后一帧加有效期”，记录要持续到这之后才能判定。 |
-| 事件报告里文件一栏是`not available for this source type` | 来源是信号CSV、原始报文CSV或内存，这一版不做文件定位 | 报告的其余内容照常可用；要定位到文件，请用ASC或BLF来源。 |
+| 事件报告里文件一栏是`not available for this source type` | 来源是信号CSV、MDF里的测量信号、原始报文CSV或内存，这一版不做文件定位 | 报告的其余内容照常可用；要定位到文件，请用ASC、BLF或MF4报文来源。 |
 | 请求配对indeterminate | 等待期间条件未知，或观测提前结束 | 核对响应来源覆盖与valid_for，不能直接报告设备无响应。 |
 | 覆盖字段缺失 | minimum_coverage省略或为0，或操作不属于相关时间统计 | 查看实际行模型；公开摘要不提供三个数值覆盖率。 |
 | ContributionsUnavailableError | 运行时未保存逐消息贡献 | 确有需要时设outputs.contributions: full并重新运行。 |
@@ -142,6 +146,8 @@ KeyboardInterrupt/SystemExit表示取消，不应作为成功返回。异常链�
 | 平台能力不足导致运行或发布失败 | 查看原异常链，再对照[安装说明的Linux平台条件](installation.md#linux-platform)核对。静态校验遇到无法确认的能力时只给出warnings，不改变配置有效性；实际启动及发布时仍会检查。发布时的EINVAL也可能来自无效的路径组合，不能仅凭它认定文件系统不支持。 |
 | metadata.device_label校验失败 | 省略该字段即可使用pending；需要记录设备时填写非空文本，如lab-pc或试验台一号。空值、全空白及非字符串无效，见[导出说明](exports.md)。 |
 | 暂存格式损坏或读取OSError | 停止使用该结果，保留异常及必要现场，检查文件访问和磁盘；不要吞掉异常当作空表。 |
+| HTML报告里没有曲线 | 先看报告的`Notes`：内存预算或暂存额度不够时不画，并写明是哪一项；配置没有规则、规则条件里没有信号、写了`curves: false`时本来就没有。见[事件曲线](html-report.md#report-charts)。 |
+| 不想要HTML报告 | 命令行加`--no-report`，或在分析配置里写`outputs.html_report: false`；其余输出不变。见[不想要报告](html-report.md#report-off)。 |
 | 批量返回报告但部分任务失败 | 查看CLI返回report路径中的每个任务的状态、错误与输出路径；修正失败项后独立重跑，同目录重跑会生成另一批时间文件名。 |
 
 需要保留现场时，在下一次复现配置中设置`diagnostics.retain_work: true`；需要输入位置时再单独开启trace。记录配置、命令、错误链、运行清单和可共享的最小合成输入，以便重现。

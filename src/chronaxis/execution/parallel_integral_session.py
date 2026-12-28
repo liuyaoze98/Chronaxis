@@ -19,6 +19,7 @@ from ..results.errors import AnalysisError, ResultClosedError
 from ..sources.can_spec import can_field_from_key
 from .history import _metadata_bytes
 from .same_frame_integrals import direct_integral_inputs
+from ..sources.frame_kinds import CAN_LOG_SOURCES
 
 if TYPE_CHECKING:
     from ..core.binding import SignalDefinition
@@ -53,7 +54,7 @@ def parallel_integral_inputs(plan: AnalysisPlan) -> tuple[SignalDefinition, ...]
     if not boundary_supported(definitions):
         return None
     source = plan.sources[0]
-    if source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf'):
+    if source.source_type not in CAN_LOG_SOURCES:
         return None
     if getattr(source.config, 'decode_scope', 'requested') != 'requested':
         return None
@@ -148,6 +149,7 @@ class ParallelIntegralSession:
         self.metadata = None
         self.frame_format_notices = ()
         self.observed_start = self.observed_end = None
+        self.file_facts = ()  # 各输入文件的(帧数, 最早, 最晚)，读完后才有（HTML-REPORT-01/C3）。
         self._raw = True
         self._closed = self._finished = self._prepared = self._started = False
         self.timings = dict(parent_cpu_seconds=0.0, parent_boundary_reduce_seconds=0.0,
@@ -186,6 +188,7 @@ class ParallelIntegralSession:
         config, options = parallel_integral_source(source, self._definitions,
                                                    self._requirements.for_source(source.name),
                                                    plan.intervals.resolved)
+        self._time_scope = options.get('blf_time_scope', 'source')
         specs = tuple(CalculationDefinition(request.calculation_id, request.operation,
                       plan.dataset.domain or Interval(0, 0), request.partial_policy,
                       request.unit, minimum_coverage=request.minimum_coverage,
@@ -270,6 +273,7 @@ class ParallelIntegralSession:
         cpu = process_time()
         sequence_offset = 0
         from .file_integral_terms import FileIntegralHead
+        from .parallel_can_decode import file_times
         seen = None
         try:
             for index in range(len(self._pool.spec.inputs)):
@@ -290,6 +294,7 @@ class ParallelIntegralSession:
                 sequence_offset += self._pool.file_facts[index]['count']
             # iter_file 的最后终态证明读取器已关闭；进程资源也在交付结果前关闭。
             self._update_bounds()
+            self.file_facts = file_times((self._pool.file_facts[index] for index in range(len(self._pool.spec.inputs))), self._time_scope)
             started = perf_counter()
             self._parent.finish(self.observed_end)
             results = tuple(calculation.finish() for calculation in self._calculations)

@@ -15,7 +15,7 @@ Import this object from `chronaxis`. This page covers directly public members an
 Summarize results in original job order. Each job's numerical tables remain in its own directory; this report does not combine values across different analysis definitions.
 
 ```python
-BatchReport(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJobResult, ...], process_count: int, fail_fast: bool, cancel_requested: bool, device_label: str, worker_process_count: int = 0, infrastructure_error: str | None = None, report_path: pathlib.Path | None = None, _publication: object = None) -> None
+BatchReport(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJobResult, ...], process_count: int, fail_fast: bool, cancel_requested: bool, device_label: str, worker_process_count: int = 0, infrastructure_error: str | None = None, report_path: pathlib.Path | None = None, html_report: pathlib.Path | None = None, _started: tuple | None = None, _publication: object = None) -> None
 ```
 
 | Name | Type | Required | Default | Purpose, choices, and effect |
@@ -30,6 +30,8 @@ BatchReport(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJo
 |`infrastructure_error`|str &#124; None|No|None|Scheduler/report-infrastructure error. None means no such error was recorded, not that all jobs succeeded. Inspect each job's status and diagnostics.|
 |`report_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|No|None|Actual timestamped report path after `run_batch` publishes it. None when `BatchRunner.run` has only run jobs and has not written a report.|
 |`_publication`|object|No|None|Internal reservation for batch names and cleanup. Callers should not supply this field.|
+|`html_report`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|No|None|The HTML report of the batch, batch_report_<time>.html, with the same time suffix as report_path; None when none was written. It is not part of to_dict.|
+|`_started`|tuple &#124; None|No|None|The (time, monotonic clock reading) at which the batch started, used to write the HTML report.|
 
 <a id="api-BatchReport-status"></a>
 ### `BatchReport.status`
@@ -62,7 +64,7 @@ No explicit parameters. Returns None, not additional calculation values. Raises 
 
 ## Source locations
 
-- [`src/chronaxis/batch/models.py:181`](../../../../src/chronaxis/batch/models.py#L181) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/batch/models.py:196`](../../../../src/chronaxis/batch/models.py#L196) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/batch/models.py:202`](../../../../src/chronaxis/batch/models.py#L202) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/batch/models.py:213`](../../../../src/chronaxis/batch/models.py#L213) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/batch/models.py:182`](../../../../src/chronaxis/batch/models.py#L182) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/batch/models.py:199`](../../../../src/chronaxis/batch/models.py#L199) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/batch/models.py:205`](../../../../src/chronaxis/batch/models.py#L205) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/batch/models.py:216`](../../../../src/chronaxis/batch/models.py#L216) — line number in the Chronaxis 0.7.0 source.

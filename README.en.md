@@ -21,24 +21,26 @@ The project originated from automotive and battery test analysis. Its intended a
 - Calculate integrals, durations, and statistics over selected intervals, or compare values before and after events.
 - Analyze consecutive log files as one recording; run independent tests separately and summarize their results.
 - Export readable result tables and, when requested, raw message segments around events.
-- Work on frame files directly, without an analysis configuration: convert formats, cut out time ranges, filter, merge and cut into pieces, compare two files frame by frame, decode with a DBC and export to CSV, or edit frames by signal.
+- Write an HTML report at the end of every task that opens directly in a browser; the report of an analysis has an event timeline and the signal curves around each event.
+- Work on frame files directly, without an analysis configuration: convert formats, cut out time ranges, filter, merge and cut into pieces, compare two files frame by frame, decode with a DBC and export to CSV or MF4, or edit frames by signal (a fixed value, or values that change over time from a table of points, a table file or a wave).
 - Run YAML/JSON configurations or integrate through the Python API.
 
 | Input | How it is used |
 |---|---|
-| BLF, ASC, raw-message CSV | Decode signals with the corresponding DBC; raw-message CSV also requires column and format declarations |
+| BLF, ASC, MF4, raw-message CSV | Decode signals with the corresponding DBC; raw-message CSV also requires column and format declarations |
+| MDF and MF4 signals recorded by measurement programs | Write the channel names; no DBC required |
 | Decoded-signal CSV | Configure time and signal columns; no DBC required |
 | In-memory data | Pass signal values and timestamps already held by your program through the Python API |
 
 ## Installation and environment
 
-This source tree and its documentation correspond to **0.6.0**. Use **Python 3.12 to 3.15** (3.14 and 3.15 tested on Windows only). The commands below use Windows; Linux process and filesystem requirements are described in the [installation guide](Docs/Current/en/installation.md). Interfaces and configuration may still change during 0.x; see the [version policy](Docs/Release/versioning.md) and read the [release notes](Docs/Release/release-notes-0.6.0.en.md) before upgrading.
+This source tree and its documentation correspond to **0.7.0**. Use **Python 3.12 to 3.15** (3.14 and 3.15 tested on Windows only). The commands below use Windows; Linux process and filesystem requirements are described in the [installation guide](Docs/Current/en/installation.md). Interfaces and configuration may still change during 0.x; see the [version policy](Docs/Release/versioning.md) and read the [release notes](Docs/Release/release-notes-0.7.0.en.md) before upgrading.
 
 Create an isolated environment and install this version from PyPI:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "chronaxis==0.6.0"
+.\.venv\Scripts\python.exe -m pip install "chronaxis==0.7.0"
 .\.venv\Scripts\python.exe -m chronaxis --help
 ```
 
@@ -47,7 +49,7 @@ To install from the matching source tree, use `python -m pip install .` in the d
 If you have a wheel for this version, use its actual file path in this installation command instead:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.6.0-py3-none-any.whl"
+.\.venv\Scripts\python.exe -m pip install ".\chronaxis-0.7.0-py3-none-any.whl"
 ```
 
 Installation automatically includes the dependencies needed for CAN reading, DBC decoding, and other features. For offline installation, prepare the dependency packages in advance; see the [installation guide](Docs/Current/en/installation.md).
@@ -129,6 +131,7 @@ Append these commands to `python -m chronaxis`; add `--help` for their arguments
 - [Source AI guide](Docs/AI/en/README.md): read directly and find task examples, APIs, and fields without exporting first.
 - [Independent batch tasks](Docs/Current/en/batch.md) and [results](Docs/Current/en/results.md).
 - Frame tools: [converting CAN log files](Docs/Current/en/frame-convert.md), [comparing two CAN log files frame by frame](Docs/Current/en/frame-compare.md), [exporting decoded frames to CSV](Docs/Current/en/frame-decode.md) and [editing frames by signal](Docs/Current/en/frame-edit.md).
+- [Reading and writing MDF and MF4 files](Docs/Current/en/mdf-files.md) and the [HTML report](Docs/Current/en/html-report.md).
 - [Version policy](Docs/Release/versioning.md), [distribution scope](Docs/Release/distribution.md), and [third-party notices](Docs/Release/third-party.md).
 
 ## Feedback and contributing

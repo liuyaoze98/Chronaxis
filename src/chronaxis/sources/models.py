@@ -321,6 +321,14 @@ class ReadRequest:
             raise ValueError('batch_rows must be a positive integer')
 
 
+def distinct_refs(refs: tuple) -> tuple:
+    """一列样本的来源引用里需要核对的那些：整列共用同一个对象时只有一个，不必逐个样本看。
+
+    参数: refs (tuple): 逐样本的来源引用。返回: 只含一个引用的元组，或原来的元组。异常: 无。
+    """
+    return refs[:1] if refs and refs[0] is refs[-1] and refs.count(refs[0]) == len(refs) else refs
+
+
 @dataclass(frozen=True)
 class SignalSeries:
     """保存一批中的单个信号列及每个样本的来源身份。
@@ -382,7 +390,7 @@ class SignalSeries:
             # 保留相同时间不同序号，拒绝重复同一观测身份。
             raise ValueError('series sequence is negative or repeated')
         # 原定位每行等长，批次归属另外在SignalBatch检查。
-        if not isinstance(self.source_ref, tuple) or len(self.source_ref) != len(self.time_ns) or any(not isinstance(ref, SourceRef) for ref in self.source_ref):
+        if not isinstance(self.source_ref, tuple) or len(self.source_ref) != len(self.time_ns) or any(not isinstance(ref, SourceRef) for ref in distinct_refs(self.source_ref)):
             # 少一个来源位置也不能假设复用第一条。
             raise ValueError('source_ref must be a typed tuple of the same length')
         # 原诊断可省略，但存在时必须严格等长且不可变。
@@ -468,7 +476,7 @@ class SignalBatch:
                 # 不能用键映射把其他信号冒充当前列。
                 raise ValueError('batch column types or names conflict')
             # 每个样本来源引用都属于本batch会话和来源。
-            if any(ref.session_id != self.session_id or ref.source_name != self.source for ref in column.source_ref):
+            if any(ref.session_id != self.session_id or ref.source_name != self.source for ref in distinct_refs(column.source_ref)):
                 # 即使值相同也不能丢失真实归属。
                 raise ValueError('batch samples have conflicting sources or sessions')
         # unknown端点和watermark独立保留None。

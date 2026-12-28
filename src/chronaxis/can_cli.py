@@ -9,7 +9,8 @@ convert的规则见can_convert模块说明；这里只负责把命令行参数�
 import json
 import sys
 
-CONVERT_HELP = ('Convert frame files to ASC, BLF or frame CSV, and cut time ranges; no analysis. A conversion config file can also '
+NO_REPORT_HELP = 'Do not write the HTML report'  # 几个命令共用；报告默认写（HTML-REPORT-01）。
+CONVERT_HELP = ('Convert frame files to ASC, BLF, MF4 or frame CSV, and cut time ranges; no analysis. A conversion config file can also '
                 'edit signal values (outputs.can_frames.edits); only that needs a DBC')
 CONVERT_EPILOG = '''Output file name (--name, required):
   Without extension; the extension for the format is added. When several files are written, use placeholders:
@@ -26,7 +27,7 @@ Cutting time ranges (--range, can repeat, one range each):
   for example "04:02:30~".
   Write times the way the file records them:
     ASC, BLF (with a date): date and time, for example "2026-07-03 04:02:30.5"
-    Seconds stored in the ASC or BLF frames: FILE@SECONDS, for example can_2.asc@8.5~38.5 (when the end has
+    Seconds stored in the ASC, BLF or MF4 frames: FILE@SECONDS, for example can_2.asc@8.5~38.5 (when the end has
       no file name, the start file is used; with only one input file you can write just 8.5~38.5;
       across volumes write the file at both ends: can_2.asc@190~can_3.asc@10)
     Raw frame CSV (with a conversion config file): a date and time if the time column has a date,
@@ -73,7 +74,9 @@ Files recorded at the same time on different channels (--channel-map, --time-shi
 
 What is printed at the end:
   Text by default: the files written and their frame counts, the date and time of the first and last
-  frames, the conversion record (conversion_record_<time>.txt), the file order and the filter.
+  frames, the conversion record (conversion_record_<time>.txt), the HTML report
+  (conversion_report_<time>.html, to open in a browser), the file order and the filter.
+  With --no-report the HTML report is not written.
   With --json, one JSON line is printed for programs; its details hold the whole conversion record
   (times in integer nanoseconds).
 
@@ -116,6 +119,8 @@ What is written:
   With --output the report comparison_<time>.txt is written: the result, the files of both sides, what was
   compared, the messages with differences and the first 1,000 differences (time, file and frame number on
   each side, channel, ID and what differs). --differences-csv also writes differences_<time>.csv with all of them.
+  comparison_<time>.html is a page with the same result to open in a browser, with a chart of when the differences are
+  and the first 200 of them; it is not written with --no-report.
 
 Exit code: 0 the two sides are the same, 3 they differ, 1 a file could not be read or written, 2 a setting is wrong.
 
@@ -127,9 +132,9 @@ Examples:
   chronaxis can compare compare.yaml --output C:/out'''
 
 
-DECODE_HELP = 'Decode frame files with a DBC (or bits positions) and write the signal values to one CSV; needs a decode config file'
+DECODE_HELP = 'Decode frame files with a DBC (or bits positions) and write the signal values to one CSV or MF4 file; needs a decode config file'
 DECODE_EPILOG = '''The decode config file:
-  It is written like a conversion config, with outputs.decoded_csv instead of outputs.can_frames:
+  It is written like a conversion config, with outputs.decoded_csv or outputs.decoded_mf4 instead of outputs.can_frames:
     sources:
       - paths: A.blf                      # input files, folders or wildcards
         dbc_by_channel: {"1": car.dbc}    # the DBC of each channel
@@ -143,7 +148,9 @@ DECODE_EPILOG = '''The decode config file:
              bits: {byte: 4, byte_count: 2, byte_order: big_endian, factor: 0.1, offset: -40}}
         values: physical                  # physical (default), choices (value-table text) or raw (codes)
         datetime: false                   # true adds a date-and-time column for each signal
-  ranges (at most one), filter (in decoded_csv), file_merge, channel_map and time_shift are written like in a
+  decoded_mf4 is written the same way, without values and datetime: the MF4 file holds the raw codes with their conversion,
+  unit and value table, and the start date.
+  ranges (at most one), filter (next to name), file_merge, channel_map and time_shift are written like in a
   conversion config. A config writes one kind of output: frame files (chronaxis can convert) or decoded values.
 
 What is written into the result folder:
@@ -152,10 +159,13 @@ What is written into the result folder:
                   (1048576 rows, 16384 columns) the table is split into NAME_p1.csv, ... by time and NAME_g1.csv, ...
                   by signals.
   NAME_signals.csv  one row per signal: unit, factor, offset, range, value table, value count and file
+  NAME.mf4        with decoded_mf4, instead of the CSV files: one group per message, for example CAN1.BMS_Status, whose
+                  signals share one time channel; the signals of each multiplexer page have their own group
   decode_record_<time>.txt   what was read, decoded and skipped
+  decode_report_<time>.html  the same as a page to open in a browser; not written with --no-report
   Existing files are not overwritten.
 
-The command line takes only the config file, --output, --process-count and --json.
+The command line takes only the config file, --output, --process-count, --json and --no-report.
 
 Example:
   chronaxis can decode decode.yaml --output results'''
@@ -178,11 +188,11 @@ def add_can_commands(commands: 'argparse._SubParsersAction') -> None:
     actions = can.add_subparsers(dest='can_command', required=True)
     convert = actions.add_parser('convert', help=CONVERT_HELP, description=CONVERT_HELP, epilog=CONVERT_EPILOG,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    convert.add_argument('inputs', nargs='+', help='Input: ASC or BLF files, folders or wildcards (can be mixed), or one conversion config file (.yaml/.yml/.json)')
+    convert.add_argument('inputs', nargs='+', help='Input: ASC, BLF or MF4 files, folders or wildcards (can be mixed), or one conversion config file (.yaml/.yml/.json)')
     convert.add_argument('--output', required=True, help='Result folder, created if missing; files are written straight into it and existing files are not overwritten')
     convert.add_argument('--name', default=None, help='Output file name (required, without extension); the placeholders {source} and {range} are explained below')
-    convert.add_argument('--format', choices=('asc', 'blf', 'csv'), default=None,
-                         help='Output format; when left out, all-ASC input writes ASC and all-BLF input writes BLF; required for mixed input')
+    convert.add_argument('--format', choices=('asc', 'blf', 'csv', 'mf4'), default=None,
+                         help='Output format; when left out, all-ASC input writes ASC, all-BLF input writes BLF and all-MF4 input writes MF4; required for mixed input')
     convert.add_argument('--merge', action='store_true', help='Merge into one file; when left out each source file gets its own file')
     # 文件在时间上怎么接（VOLUME-JOIN-01）；说明用英文（用户2026-12-15要求新写的提示用英文）。
     convert.add_argument('--file-merge', choices=('strict_validation', 'merge_by_time', 'move_to_follow'), default=None,
@@ -209,6 +219,7 @@ def add_can_commands(commands: 'argparse._SubParsersAction') -> None:
     convert.add_argument('--process-count', type=int, default=None, help='Maximum processes for reading ASC; a positive integer; 1 or the config value when left out')
     # 结束时终端默认打印给人看的文本；--json改为打印一行JSON给程序读（--format已用于输出文件格式）。
     convert.add_argument('--json', action='store_true', help='Print one JSON line at the end (with the whole conversion record) for programs; prints text when left out')
+    convert.add_argument('--no-report', action='store_true', help=NO_REPORT_HELP)
     # CAN-TOOLS-02/B1：两份报文文件逐帧比对。
     compare = actions.add_parser('compare', help=COMPARE_HELP, description=COMPARE_HELP, epilog=COMPARE_EPILOG,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -237,6 +248,7 @@ def add_can_commands(commands: 'argparse._SubParsersAction') -> None:
     compare.add_argument('--differences-csv', action='store_true', dest='differences_csv',
                          help='Also write all differences to differences_<time>.csv (needs --output)')
     compare.add_argument('--process-count', type=int, default=None, help='Maximum processes for reading ASC; a positive integer; 1 when left out')
+    compare.add_argument('--no-report', action='store_true', help=NO_REPORT_HELP)
     compare.add_argument('--json', action='store_true', help='Print one JSON line at the end for programs; prints text when left out')
     # CAN-TOOLS-03/B1：解码后的值导出为CSV，只收配置文件。
     decode = actions.add_parser('decode', help=DECODE_HELP, description=DECODE_HELP, epilog=DECODE_EPILOG,
@@ -245,35 +257,54 @@ def add_can_commands(commands: 'argparse._SubParsersAction') -> None:
     decode.add_argument('--output', required=True, help='Result folder, created if missing; existing files are not overwritten')
     decode.add_argument('--process-count', type=int, default=None, help='Maximum processes for reading ASC; a positive integer; 1 or the config value when left out')
     decode.add_argument('--json', action='store_true', help='Print one JSON line at the end (with the whole decode record) for programs; prints text when left out')
+    decode.add_argument('--no-report', action='store_true', help=NO_REPORT_HELP)
     # 转换命令的选项不显示在帮助里，只为写错时给出清楚的报错（_run_decode）。
     for option, action in _CONVERT_ONLY:
         decode.add_argument(option, dest='convert_' + option[2:].replace('-', '_'), action=action or 'store', default=None, help=argparse.SUPPRESS)
 
 
-def run_can_cli(arguments: 'argparse.Namespace') -> int:
+def with_command(given: 'list | None', report: bool, config: 'str | None' = None) -> 'AbstractContextManager':
+    """运行一个任务时包在外面：要写报告时让报告知道命令行参数（HTML-REPORT-01）。
+
+    参数: given (list | None): 命令行原来的参数；不知道时为None。
+        report (bool): 这次写不写报告；不写时不加载报告的代码。
+        config (str | None): 配置文件，照用户的写法；写报告的代码自己知道配置文件时为None。
+    返回: 上下文管理器。异常: 无。
+    """
+    from contextlib import nullcontext
+    if not report:
+        return nullcontext()
+    from .report.common import command_line
+    return command_line(given, config)
+
+
+def run_can_cli(arguments: 'argparse.Namespace', given: 'list | None' = None) -> int:
     """执行`chronaxis can`的子命令。
 
-    参数: arguments (argparse.Namespace): 解析后的参数（can_command为'convert'）。
+    参数: arguments (argparse.Namespace): 解析后的参数（can_command为'convert'、'compare'或'decode'）；
+        given (list | None): 命令行原来的参数，写进HTML报告；None时报告里不写命令行。
     返回: 0成功；2为配置或参数错误；1为读写或转换失败（只删除本次自己的文件）。
     异常: 取消（KeyboardInterrupt）原样传出，由cli.main给出130；内存不足与程序内部错误原样传出，不伪装成普通失败。
-    副作用: 在--output里写报文文件与转换记录；成功时打印概况：默认为文本（写出的各文件与帧数、首末帧时间、转换记录、
-        文件衔接方式与说明），--json时为一行JSON（status、output、files、record、file_merge、可选file_merge_notes，
-        以及details为转换记录的全部内容）。
+    副作用: 在--output里写报文文件、HTML报告（--no-report时不写）与转换记录；成功时打印概况：默认为文本（写出的各文件与帧数、首末帧时间、
+        转换记录、报告、文件衔接方式与说明），--json时为一行JSON（status、output、files、record、写了报告时的html_report、file_merge、
+        可选file_merge_notes，以及details为转换记录的全部内容）。
     """
     from .planning.checks import PlanValidationError
     if arguments.can_command == 'compare':
-        return _run_compare(arguments)
+        return _run_compare(arguments, given)
     if arguments.can_command == 'decode':
-        return _run_decode(arguments)
+        return _run_decode(arguments, given)
     from .can_convert import convert_can_files
+    report = not arguments.no_report
     try:
-        result = convert_can_files(arguments.inputs if len(arguments.inputs) > 1 else arguments.inputs[0], arguments.output,
-                                   name=arguments.name, format=arguments.format, merge=arguments.merge,
-                                   file_merge=arguments.file_merge,
-                                   ranges=arguments.ranges, ids=arguments.ids, exclude_ids=arguments.exclude_ids,
-                                   channels=arguments.channels, channel_map=arguments.channel_map,
-                                   time_shift=arguments.time_shift, piece_duration=arguments.piece_duration,
-                                   piece_frames=arguments.piece_frames, process_count=arguments.process_count)
+        with with_command(given, report):
+            result = convert_can_files(arguments.inputs if len(arguments.inputs) > 1 else arguments.inputs[0], arguments.output,
+                                       name=arguments.name, format=arguments.format, merge=arguments.merge,
+                                       file_merge=arguments.file_merge,
+                                       ranges=arguments.ranges, ids=arguments.ids, exclude_ids=arguments.exclude_ids,
+                                       channels=arguments.channels, channel_map=arguments.channel_map,
+                                       time_shift=arguments.time_shift, piece_duration=arguments.piece_duration,
+                                       piece_frames=arguments.piece_frames, process_count=arguments.process_count, report=report)
     except PlanValidationError as error:
         # 读不到输入文件或配置文件时也会包成配置错误；原因链里有OSError时按文件错误给1。
         from .analysis_cli import _cause_chain
@@ -286,32 +317,37 @@ def run_can_cli(arguments: 'argparse.Namespace') -> int:
     if arguments.json:
         summary = dict(status='completed', output=str(result.record.parent), files=[str(path) for path in result.files],
                        record=str(result.record), file_merge=result.file_merge)
+        if result.html_report is not None:
+            summary['html_report'] = str(result.html_report)
         if result.notes:
             summary['file_merge_notes'] = list(result.notes)
         summary['details'] = result.details
         print(json.dumps(summary, ensure_ascii=False))
     else:
-        print(summary_text(result.details, result.record))
+        print(summary_text(result.details, result.record, result.html_report))
     return 0
 
 
-def _run_compare(arguments: 'argparse.Namespace') -> int:
+def _run_compare(arguments: 'argparse.Namespace', command: 'list | None' = None) -> int:
     """执行`chronaxis can compare`（CAN-TOOLS-02）。
 
-    参数: arguments (argparse.Namespace): 解析后的参数。
+    参数: arguments (argparse.Namespace): 解析后的参数；command (list | None): 命令行原来的参数，写进HTML报告；None时不写。
     返回: 0为两边相同；3为有差异；2为配置或参数错误；1为读写或比对失败（只删除本次自己的文件）。
     异常: 取消与内存不足、程序内部错误原样传出（由cli.main处理）。
-    副作用: 给了--output时写比对报告（与要求的全部差异表）；打印结论：默认为文本，--json时为一行JSON。
+    副作用: 给了--output时写比对报告（文本与HTML各一份，--no-report时没有HTML）与要求的全部差异表；打印结论：默认为文本，--json时为一行JSON。
     """
     from .can_compare import compare_can_files, json_summary, summary_text
     from .planning.checks import PlanValidationError
+    # 没有--output时没有地方放报告，与现在一样只在屏幕上给结论。
+    report = not arguments.no_report and arguments.output is not None
     try:
-        result = compare_can_files(arguments.a, arguments.b, arguments.output, time_tolerance=arguments.time_tolerance,
-                                   time_window=arguments.time_window, ignore=arguments.ignore, ids=arguments.ids,
-                                   exclude_ids=arguments.exclude_ids, channels=arguments.channels, range=arguments.range,
-                                   file_merge=arguments.file_merge, channel_map=arguments.channel_map,
-                                   time_shift=arguments.time_shift, differences_csv=arguments.differences_csv,
-                                   process_count=arguments.process_count)
+        with with_command(command, report):
+            result = compare_can_files(arguments.a, arguments.b, arguments.output, time_tolerance=arguments.time_tolerance,
+                                       time_window=arguments.time_window, ignore=arguments.ignore, ids=arguments.ids,
+                                       exclude_ids=arguments.exclude_ids, channels=arguments.channels, range=arguments.range,
+                                       file_merge=arguments.file_merge, channel_map=arguments.channel_map,
+                                       time_shift=arguments.time_shift, differences_csv=arguments.differences_csv,
+                                       process_count=arguments.process_count, report=report)
     except PlanValidationError as error:
         from .analysis_cli import _cause_chain
         file_error = any(isinstance(cause, OSError) for issue in error.diagnostics for cause in _cause_chain(issue))
@@ -320,28 +356,31 @@ def _run_compare(arguments: 'argparse.Namespace') -> int:
     except (OSError, ValueError) as error:
         print('Comparison failed (this run\'s files were deleted): ' + str(error), file=sys.stderr)
         return 1
-    print(json_summary(result) if arguments.json else summary_text(result.details, result.report, result.differences))
+    print(json_summary(result) if arguments.json else summary_text(result.details, result.report, result.differences, result.html_report))
     return 0 if result.identical else 3
 
 
-def _run_decode(arguments: 'argparse.Namespace') -> int:
+def _run_decode(arguments: 'argparse.Namespace', command: 'list | None' = None) -> int:
     """执行`chronaxis can decode`（CAN-TOOLS-03/B1）。
 
-    参数: arguments (argparse.Namespace): 解析后的参数。
+    参数: arguments (argparse.Namespace): 解析后的参数；command (list | None): 命令行原来的参数，写进HTML报告；None时不写。
     返回: 0成功；2为配置或参数错误；1为读写或解码失败（只删除本次自己的文件）。
     异常: 取消与内存不足、程序内部错误原样传出（由cli.main处理）。
-    副作用: 在--output里写数值表、<name>_signals.csv与记录；打印概况：默认为文本，--json时为一行JSON（含记录的全部内容）。
+    副作用: 在--output里写数值表、<name>_signals.csv、HTML报告（--no-report时不写）与记录；打印概况：默认为文本，--json时为一行JSON（含记录的全部内容）。
     """
     from .can_decode import decode_can_files
     from .planning.checks import PlanValidationError
     given = [option for option, _ in _CONVERT_ONLY if getattr(arguments, 'convert_' + option[2:].replace('-', '_')) not in (None, False)]
     if given or len(arguments.config) != 1:
         what = (', '.join(given) + ' cannot be given here; ') if given else 'give exactly one config file; '
-        print('Decode configuration error: chronaxis can decode takes only a decode config file, --output, --process-count and --json; '
+        print('Decode configuration error: chronaxis can decode takes only a decode config file, --output, --process-count and --json, '
+              'and --no-report to write no HTML report; '
               + what + 'write the other settings (ranges, filter, file_merge, channel_map, time_shift, name) in the config file', file=sys.stderr)
         return 2
+    report = not arguments.no_report
     try:
-        result = decode_can_files(arguments.config[0], arguments.output, process_count=arguments.process_count)
+        with with_command(command, report):
+            result = decode_can_files(arguments.config[0], arguments.output, process_count=arguments.process_count, report=report)
     except PlanValidationError as error:
         from .analysis_cli import _cause_chain
         file_error = any(isinstance(cause, OSError) for issue in error.diagnostics for cause in _cause_chain(issue))
@@ -351,7 +390,7 @@ def _run_decode(arguments: 'argparse.Namespace') -> int:
         print('Decode failed (this run\'s files in the result folder were deleted; existing files are unchanged): ' + str(error), file=sys.stderr)
         return 1
     from .can_decode import decode_summary_text, json_summary
-    print(json_summary(result) if arguments.json else decode_summary_text(result.details, result.record))
+    print(json_summary(result) if arguments.json else decode_summary_text(result.details, result.record, result.html_report))
     return 0
 
 
@@ -359,15 +398,16 @@ _WIDTH = len('output folder') + 2  # 转换摘要里各行标签对齐到同一�
 _SHOWN = 20  # 转换摘要里最多列出的输出文件数；更多的只说还有几个（全部在转换记录里）。
 
 
-def summary_text(details: dict, record: 'Path') -> str:
+def summary_text(details: dict, record: 'Path', report: 'Path | None' = None) -> str:
     """转换结束时打印的文本（CAN-TOOLS-01/D2）。
 
-    参数: details (dict): ConvertResult.details；record (Path): 转换记录文件。
+    参数: details (dict): ConvertResult.details；record (Path): 转换记录文件；report (Path | None): HTML报告，没有写时为None，不显示这一行。
     返回: 多行文本，例如:
         converted      10 source files -> 1 BLF file
         output folder  C:/out
           通道1报文.blf  183,999 frames  2026-07-03 03:59:06.001 ~ 04:29:45.437
         record         C:/out/conversion_record_20261215_211300_000000.txt
+        html report    C:/out/conversion_report_20261215_211300_000000.html
         file order     merge_by_time (frames sorted by recorded time)
     异常: 无。每个输出文件一行：文件名、帧数、首末帧时间（同一天时终点只写时刻）；其余每行一项。
     """
@@ -392,7 +432,7 @@ def summary_text(details: dict, record: 'Path') -> str:
         lines.append(f"  {pad(item['file'], name_width)}  {count_text(item['frames']).rjust(frame_width)} {frames}  {span}".rstrip())
     if len(outputs) > _SHOWN:
         lines.append(f'  ... {len(outputs) - _SHOWN} more files; the record lists them all')
-    lines += label_lines([('record', str(record)),
+    lines += label_lines([('record', str(record)), ('html report', None if report is None else str(report)),
                           ('file order', MERGE_WORDS.get(details['file_merge'], details['file_merge'])),
                           ('note', list(details['file_merge_notes'])),
                           ('filter', filter_words(details['filter']) if 'filter' in details else None),
@@ -401,20 +441,24 @@ def summary_text(details: dict, record: 'Path') -> str:
                           ('pieces', piece_words(details))], width=_WIDTH)
     if 'edits' in details:
         # 按信号改写（CAN-TOOLS-03/C1）：每条一行说明、一行计数，最后提醒计数器与校验码没有重算（或打开校正时的说明）。
-        from .can_convert import edit_words
+        from .can_convert import edit_details, edit_words, table_lines
         from .results.frame_protection import not_corrected_text, summary_lines
         from .results.readable_text import time_text
         dated = bool(outputs) and outputs[0]['time_basis'] in ('recorded', 'capture_date')
         rows = []
-        for item in details['edits']:
+        # 取值文件一次可以有几百列：用了取值文件而改写超过20条时，屏幕只列前20条，转换记录里列全。
+        shown = details['edits'][:_SHOWN] if 'edit_tables' in details else details['edits']
+        for item in shown:
             frames = item['frames']
             span = (f", first {time_text(frames['first_ns'], dated)}, last {time_text(frames['last_ns'], dated)}"
                     if frames['first_ns'] is not None else '')
-            rows += [item['text'], '  ' + edit_words(frames) + span]
+            rows += [item['text'], '  ' + edit_words(frames) + span] + ['  ' + line for line in edit_details(frames)]
             # 打开校正而这条改写的报文没写在protection里（Q10）：注明未校正。
             if not_corrected_text(item):
                 rows.append('  ' + not_corrected_text(item))
         # 打开校正时（C3）：各报文的校验码、计数器计数与原文件的核对；原文件里不符的帧超过一半时另起醒目的WARNING。
         checks, warnings = summary_lines(details.get('protection', ()))
-        lines += label_lines([('edits', rows), ('protection', checks), ('WARNING', warnings), ('note', details['edit_note'])], width=_WIDTH)
+        if len(shown) < len(details['edits']):
+            rows.append(f"... {len(details['edits']) - len(shown)} more edits; the record lists them all")
+        lines += label_lines([('edit table', table_lines(details)), ('edits', rows), ('protection', checks), ('WARNING', warnings), ('note', details['edit_note'])], width=_WIDTH)
     return '\n'.join(lines)

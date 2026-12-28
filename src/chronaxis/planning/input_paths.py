@@ -9,12 +9,13 @@ from glob import iglob
 from pathlib import Path
 import re
 
+from ..sources.frame_kinds import LOG_SUFFIXES, MDF_SUFFIXES
 from .checks import PlanValidationError, absolute_path, array_at, coordinate_at, local_datetime_at, object_at, text_at
 
 # 明确后缀的文件只做词法定位，保持现有静态配置不访问业务文件的行为。
-FILE_SUFFIXES = frozenset(('.asc', '.blf', '.csv', '.txt'))
-SOURCE_SUFFIXES = {'can_blf': {'.blf'}, 'can_asc': {'.asc'},
-                   'raw_can_csv': {'.csv', '.txt'}, 'signal_csv': {'.csv', '.txt'}}
+FILE_SUFFIXES = LOG_SUFFIXES | {'.csv', '.txt', '.dat'}
+SOURCE_SUFFIXES = {'can_blf': {'.blf'}, 'can_asc': {'.asc'}, 'can_mdf': MDF_SUFFIXES | {'.dat'},  # MDF文件也常叫.dat，写明来源种类才读。
+                   'raw_can_csv': {'.csv', '.txt'}, 'signal_csv': {'.csv', '.txt'}, 'signal_mdf': MDF_SUFFIXES | {'.dat'}}
 MAX_INPUT_FILES = 4096
 
 
@@ -51,7 +52,7 @@ def expand_source_files(raw, base, where, *, with_starts=False):
     entries = [value] if type(value) in (str, dict) else array_at(value, where + '.' + key)
     if not entries:
         raise PlanValidationError(where + '.' + key, 'needs at least one input file or folder')
-    allowed = SOURCE_SUFFIXES.get(raw.get('source_type'), {'.asc', '.blf'})
+    allowed = SOURCE_SUFFIXES.get(raw.get('source_type'), LOG_SUFFIXES)
     result, shifts, has_shifts, starts, has_starts = [], [], False, [], False
     # 只写了一个路径（不是列表）时，报错位置就是这个字段本身，不加[0]，报错里的当前值才能对上（WIN-PATH-01）。
     single = type(value) in (str, dict)
@@ -69,7 +70,7 @@ def expand_source_files(raw, base, where, *, with_starts=False):
             # start是该文件记录开始的当地时刻，只替代ASC日期行或BLF文件头；CSV有自己的时间列。
             if 'start' in item:
                 if not with_starts or raw.get('source_type') in ('signal_csv', 'raw_can_csv'):
-                    raise PlanValidationError(location + '.start', 'start only applies to ASC/BLF files in the source')
+                    raise PlanValidationError(location + '.start', 'start only applies to ASC, BLF and MF4 files in the source')
                 start = local_datetime_at(item['start'], location + '.start')
                 has_starts = True
         else:

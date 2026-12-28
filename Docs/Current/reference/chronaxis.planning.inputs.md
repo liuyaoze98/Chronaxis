@@ -14,7 +14,7 @@ CAN支持既有单BLF profile与新ASC/原始CSV静态规格，完整原定位�
 
 ## 相关类型
 
-[CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)、[DBCDefaults](chronaxis.planning.dbc_defaults.md#api-DBCDefaults)、[LegacyCANSpec](chronaxis.sources.can_spec.md#api-LegacyCANSpec)、[MemoryRow](chronaxis.core.models.md#api-MemoryRow)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)、[SignalCSVSpec](chronaxis.sources.csv_spec.md#api-SignalCSVSpec)、[SignalDType](chronaxis.core.types.md#api-SignalDType)、[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)、[SignalPlan](chronaxis.planning.models.md#api-SignalPlan)、[SourcePlan](chronaxis.planning.models.md#api-SourcePlan)、[SourceSpec](chronaxis.core.models.md#api-SourceSpec)、[TimeType](chronaxis.core.types.md#api-TimeType)、[TimebaseSpec](chronaxis.core.models.md#api-TimebaseSpec)
+[CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)、[DBCDefaults](chronaxis.planning.dbc_defaults.md#api-DBCDefaults)、[LegacyCANSpec](chronaxis.sources.can_spec.md#api-LegacyCANSpec)、[MDFDefaults](chronaxis.planning.mdf_defaults.md#api-MDFDefaults)、[MDFSignalSpec](chronaxis.sources.mdf_spec.md#api-MDFSignalSpec)、[MemoryRow](chronaxis.core.models.md#api-MemoryRow)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)、[SignalCSVSpec](chronaxis.sources.csv_spec.md#api-SignalCSVSpec)、[SignalDType](chronaxis.core.types.md#api-SignalDType)、[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)、[SignalPlan](chronaxis.planning.models.md#api-SignalPlan)、[SourcePlan](chronaxis.planning.models.md#api-SourcePlan)、[SourceSpec](chronaxis.core.models.md#api-SourceSpec)、[TimeType](chronaxis.core.types.md#api-TimeType)、[TimebaseSpec](chronaxis.core.models.md#api-TimebaseSpec)
 
 ## 对象导航
 
@@ -24,6 +24,7 @@ CAN支持既有单BLF profile与新ASC/原始CSV静态规格，完整原定位�
 |[`parse_sources`](#api-parse_sources)|按声明顺序解析内存、已解码CSV或原始CAN规格，不读取分析文件。|
 |[`_bit_channel`](#api-_bit_channel)|没有dbc_by_channel的文本CAN来源，从位段信号取得要解码的通道（BIT-SIGNAL-01）。|
 |[`parse_signals`](#api-parse_signals)|检查原字段到简单别名的转换与有效期声明。|
+|[`_parse_signals`](#api-_parse_signals)|parse_signals的正文。|
 |[`require_dbc`](#api-require_dbc)|用到CAN来源的DBC前核对它写了dbc_by_channel（FRAME-CONVERT-01：只导出、转换原帧时DBC可以省略）。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -37,6 +38,7 @@ from ..core.models import MemoryRow, SourceSpec, TimebaseSpec
 from ..core.types import SignalDType, TimeType
 from ..sources.csv_spec import SignalCSVSpec
 from ..sources.can_spec import LegacyCANSpec
+from ..sources.mdf_spec import MDFSignalSpec
 from ..sources.text_can_spec import CANTextSpec
 from ..legacy.records import PROFILE_ID, field_from_dict
 from .diagnostic_collection import usable_node, collect_node_error
@@ -46,7 +48,9 @@ from .signal_validity import declared_valid_for
 from .input_defaults import source_defaults, source_reference
 from .input_paths import expand_source_files
 from .dbc_defaults import DBCDefaults
+from .mdf_defaults import MDFDefaults, mdf_field
 from .bit_signals import bit_locator
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 ```
 
 </details>
@@ -83,7 +87,7 @@ PlanValidationError: 内存字段含文字，或真假值与数字混在同一�
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/inputs.py:40`](../../../src/chronaxis/planning/inputs.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:43`](../../../src/chronaxis/planning/inputs.py#L43)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_sources"></a>
 ## `parse_sources`
@@ -116,7 +120,7 @@ PlanValidationError: 字段、格式、名称、时序、时间基准或来源�
 
 返回类型：tuple[[SourcePlan](chronaxis.planning.models.md#api-SourcePlan), ...]。
 
-源码：[`src/chronaxis/planning/inputs.py:90`](../../../src/chronaxis/planning/inputs.py#L90)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:93`](../../../src/chronaxis/planning/inputs.py#L93)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_bit_channel"></a>
 ## `_bit_channel`
@@ -145,7 +149,7 @@ PlanValidationError为通道写法不合法，或同一来源的位段信号写�
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/planning/inputs.py:296`](../../../src/chronaxis/planning/inputs.py#L296)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:300`](../../../src/chronaxis/planning/inputs.py#L300)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_signals"></a>
 ## `parse_signals`
@@ -180,7 +184,41 @@ PlanValidationError: 结构、来源、字段、类型、单位、有效期或�
 
 返回类型：tuple[[SignalPlan](chronaxis.planning.models.md#api-SignalPlan), ...]。
 
-源码：[`src/chronaxis/planning/inputs.py:315`](../../../src/chronaxis/planning/inputs.py#L315)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:319`](../../../src/chronaxis/planning/inputs.py#L319)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_parse_signals"></a>
+## `_parse_signals`
+
+parse_signals的正文。
+
+```python
+_parse_signals(value: list, sources: tuple, source_map: dict, defaults: DBCDefaults, measured: MDFDefaults, config_version: int, enum_codes: object, state_text: object) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`value`|list|是|无|位置或关键字。signals的内容；sources (tuple): 全部来源；config_version (int): 配置版本；enum_codes (object): 被enum_code明确引用的状态信号名；|
+|`sources`|tuple|是|无|位置或关键字。sources (tuple): 全部来源|
+|`source_map`|dict|是|无|位置或关键字。来源名→来源；defaults (DBCDefaults): 本次编译共用的DBC；measured (MDFDefaults): 本次编译共用的测量文件；|
+|`defaults`|[DBCDefaults](chronaxis.planning.dbc_defaults.md#api-DBCDefaults)|是|无|位置或关键字。defaults (DBCDefaults): 本次编译共用的DBC|
+|`measured`|[MDFDefaults](chronaxis.planning.mdf_defaults.md#api-MDFDefaults)|是|无|位置或关键字。measured (MDFDefaults): 本次编译共用的测量文件|
+|`config_version`|int|是|无|位置或关键字。config_version (int): 配置版本|
+|`enum_codes`|object|是|无|位置或关键字。enum_codes (object): 被enum_code明确引用的状态信号名|
+|`state_text`|object|是|无|位置或关键字。与状态文字比较的信号名；后五项的细节见parse_signals。|
+
+### 返回说明
+
+SignalPlan元组。
+
+### 异常说明
+
+PlanValidationError。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/planning/inputs.py:348`](../../../src/chronaxis/planning/inputs.py#L348)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-require_dbc"></a>
 ## `require_dbc`
@@ -209,4 +247,4 @@ PlanValidationError，位置为$.sources[序号].dbc_by_channel，说明是哪�
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/inputs.py:519`](../../../src/chronaxis/planning/inputs.py#L519)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/inputs.py:540`](../../../src/chronaxis/planning/inputs.py#L540)（行号对应 Chronaxis 0.7.0 源码）。

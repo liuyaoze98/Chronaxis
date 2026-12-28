@@ -1,6 +1,6 @@
 # Converting CAN Log Files
 
-`chronaxis can convert` converts ASC and BLF files into ASC, BLF or frame CSV files. On the way it can cut out one or more time ranges, keep only some message IDs and channels, and merge files that were recorded on separate channels into one. It does no analysis and decodes no signals, so it **does not need a DBC**; only [editing frames by signal](frame-edit.md) needs one. Conversion does not change the ID, data or channel of a frame (unless you write [`--channel-map`](#convert-channels) or [edit by signal](frame-edit.md)), nor the recorded date and time of any frame (unless you write [`--file-merge move_to_follow`](#convert-file-merge) or [`--time-shift`](#convert-channels)); how the times are written in the output follows the rules in [Written times and the date line](#convert-times).
+`chronaxis can convert` converts ASC, BLF and MF4 files into ASC, BLF, MF4 or frame CSV files. On the way it can cut out one or more time ranges, keep only some message IDs and channels, and merge files that were recorded on separate channels into one. It does no analysis and decodes no signals, so it **does not need a DBC**; only [editing frames by signal](frame-edit.md) needs one. Conversion does not change the ID, data or channel of a frame (unless you write [`--channel-map`](#convert-channels) or [edit by signal](frame-edit.md)), nor the recorded date and time of any frame (unless you write [`--file-merge move_to_follow`](#convert-file-merge) or [`--time-shift`](#convert-channels)); how the times are written in the output follows the rules in [Written times and the date line](#convert-times).
 
 Typical uses:
 
@@ -24,10 +24,10 @@ chronaxis can convert INPUT... --output RESULT-FOLDER --name OUTPUT-NAME [other 
 
 |Option|Required|When omitted|What it does|Effect on frame times|Details|
 |---|---|---|---|---|---|
-|INPUT...|yes|—|ASC and BLF files, folders or wildcards, several allowed; or one conversion configuration file|—|[Input files](#convert-input)|
+|INPUT...|yes|—|ASC, BLF and MF4 files, folders or wildcards, several allowed; or one conversion configuration file|—|[Input files](#convert-input)|
 |`--output FOLDER`|yes|—|The result folder, created if missing; existing files are never overwritten|—|[Result folder](#convert-output)|
 |`--name NAME`|yes|—|Output file name without extension; may use the placeholders `{source}`, `{range}` and `{piece}`|—|[Output file names](#convert-name)|
-|`--format asc\|blf\|csv`|when ASC and BLF are mixed in the input|ASC for all-ASC input, BLF for all-BLF input|Output format|CSV keeps only microseconds and has no date line|[Output format](#convert-format)|
+|`--format asc\|blf\|csv\|mf4`|when formats are mixed in the input|ASC for all-ASC input, BLF for all-BLF input, MF4 for all-MF4 input|Output format|CSV keeps only microseconds and has no date line|[Output format](#convert-format)|
 |`--merge`|no|one file per source file|Writes all frames into one file|—|[One file per source or a single file](#convert-merge)|
 |`--range [NAME=]START~END`|no|all frames are converted|Cuts a time range; may be repeated|the date line comes from the first frame written in each range|[Cutting time ranges](#convert-range)|
 |`--piece-duration TIME`|no|no pieces|Cuts the output into pieces of at most this long, for example `600s`; use this or `--piece-frames`|all pieces share one date line and their times run on|[Cutting a large file into pieces](#convert-pieces)|
@@ -67,10 +67,10 @@ writes only the frames with ID `0x1E5`, into `id_1E5.asc`.
 The inputs follow `can convert` and can be:
 
 - one or more files: `data/can/convert/vol1.asc data/can/convert/vol2.asc`;
-- a folder: all ASC and BLF files in it are read;
+- a folder: all ASC, BLF and MF4 (`.mf4`, `.mdf`) files in it are read;
 - a wildcard: `data/can/convert/vol*.asc`.
 
-The forms can be mixed, and so can ASC and BLF (then `--format` is required). Folders and wildcards are sorted by natural file name order (`vol2` before `vol10`); with `--file-merge strict_validation` this order is the reading order.
+The forms can be mixed, and so can the formats (then `--format` is required). Folders and wildcards are sorted by natural file name order (`vol2` before `vol10`); with `--file-merge strict_validation` this order is the reading order.
 
 With a single input file `--name` needs no placeholder, for example:
 
@@ -85,12 +85,13 @@ Raw CAN CSV needs a column mapping, which the command line cannot express, so it
 <a id="convert-format"></a>
 ## Output format (--format)
 
-Without `--format`, all-ASC input is written as ASC and all-BLF input as BLF; when both are present `--format` is required, otherwise the program reports `The input mixes ASC and BLF; write --format asc, blf or csv`.
+Without `--format`, all-ASC input is written as ASC, all-BLF input as BLF and all-MF4 input as MF4; with several formats `--format` is required, otherwise the program reports `The input files have different formats; write --format asc, blf, csv or mf4`.
 
 |Output format|How it is written|
 |---|---|
-|`asc`|Vector ASC with a date line in the header. When the source is ASC too, each frame line is copied from the original file and only the time at the start of the line changes (the original column widths, spaces and trailing content stay); when the source is BLF the program writes its own layout. Times keep nanoseconds: 6 decimals for whole microseconds, otherwise 9|
+|`asc`|Vector ASC with a date line in the header. When the source is ASC too, each frame line is copied from the original file and only the time at the start of the line changes (the original column widths, spaces and trailing content stay); when the source is BLF or MF4 the program writes its own layout. Times keep nanoseconds: 6 decimals for whole microseconds, otherwise 9|
 |`blf`|BLF. When the source is BLF too, the original frame object types are kept; times to nanoseconds|
+|`mf4`|MDF 4.1, which measurement programs can open; times to nanoseconds. For frames of different kinds at the same time, the time zone in the header and other details see [Converting to MF4](mdf-files.md#mdf-convert)|
 |`csv`|Frame CSV, GBK encoded, with the header `序号,通道,传输方向,时间戳,ID,帧格式,帧类型,长度,数据,` (row number, channel, direction, timestamp, ID, frame format, frame type, length, data). The timestamp is the time of day as "hours:minutes:seconds.milliseconds.microseconds"; anything below 1 microsecond is dropped and there is no date. Only classic data frames and remote frames are written; error frames or CAN FD frames stop the conversion with an error|
 
 For example, writing `vol1.asc` as CSV:
@@ -140,7 +141,8 @@ output folder  <result-folder>
   vol1_out.asc  7 frames  2026-07-03 15:59:06.000 ~ 15:59:14.000
   vol2_out.asc  8 frames  2026-07-03 15:59:16.000 ~ 15:59:24.000
   vol3_out.asc  7 frames  2026-07-03 15:59:26.000 ~ 15:59:34.000
-record         <result-folder>\conversion_record_20261217_155118_047455.txt
+record         <result-folder>\conversion_record_20261228_091130_702603.txt
+html report    <result-folder>\conversion_report_20261228_091130_702603.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 ```
@@ -157,7 +159,8 @@ chronaxis can convert data/can/convert/vol*.asc --merge --name all --output resu
 converted      3 source files -> 1 ASC file
 output folder  <result-folder>
   all.asc  22 frames  2026-07-03 15:59:06.000 ~ 15:59:34.000
-record         <result-folder>\conversion_record_20261217_155119_195427.txt
+record         <result-folder>\conversion_record_20261228_091132_097785.txt
+html report    <result-folder>\conversion_report_20261228_091132_097785.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 ```
@@ -166,12 +169,14 @@ Both ways write exactly the same frames with the same date line (see [Written ti
 
 `--merge` and `--file-merge` are different things: `--merge` decides how many files are written, `--file-merge` decides how the source files are joined in time; you can write both.
 
+The `html report` line is the [HTML report](html-report.md) of this conversion: the same content as the conversion record, laid out as a page for a browser; `--no-report` leaves it out.
+
 The `note` line in the terminal is an explanation, not an error: these three ASC volumes each count from their own date line, and the program put them on one time axis by their dates; see [Joining files in time](#convert-file-merge).
 
 <a id="convert-name"></a>
 ## Output file names (--name)
 
-`--name` is required; the program never invents a name. Give a file name without an extension; the program adds `.asc`, `.blf` or `.csv` for the output format. You may write the extension if it matches the output format: for ASC output `all.asc` works too, `all.blf` is an error.
+`--name` is required; the program never invents a name. Give a file name without an extension; the program adds `.asc`, `.blf`, `.mf4` or `.csv` for the output format. You may write the extension if it matches the output format: for ASC output `all.asc` works too, `all.blf` is an error.
 
 When one conversion writes several files, placeholders keep the names apart:
 
@@ -264,7 +269,7 @@ Each `--range` cuts one range and may be repeated:
 chronaxis can convert data/can/convert/vol*.asc --range "2026-07-03 15:59:18~2026-07-03 15:59:28" --merge --name cut --output result-folder
 ```
 
-A range is `start~end`: the start is included, the end is not. Leave one side empty for no limit, e.g. `"2026-07-03 15:59:18~"` to the end. The cut files write times by the rules in [Written times and the date line](#convert-times): the first frame of the example is in `vol2.asc`, so the date line of `vol2.asc` is used.
+A range is `start~end`: the start is included, the end is not. Whether a frame is in the range is judged by the exact time recorded in the file: a frame exactly at the start is written and a frame exactly at the end is not, the same for ASC, BLF and MF4, so two ranges that meet neither lose a frame nor write one twice. Leave one side empty for no limit: `"2026-07-03 15:59:18~"` runs to the end, and `"~2026-07-03 15:59:18"` starts at the first frame, see [Only an end](#convert-range-end). The cut files write times by the rules in [Written times and the date line](#convert-times): the first frame of the example is in `vol2.asc`, so the date line of `vol2.asc` is used.
 
 ### How to write times
 
@@ -272,13 +277,13 @@ Write times the way the file records them:
 
 |Time recorded in the file|Write|Example|
 |---|---|---|
-|ASC date line, BLF header (with date)|date and time, the date is required|`2026-07-03 15:59:18.5`|
-|seconds carried by ASC and BLF frames|`file@seconds`|`vol2.asc@2.5`|
+|ASC date line, BLF or MF4 header (with date)|date and time, the date is required|`2026-07-03 15:59:18.5`|
+|seconds carried by ASC, BLF and MF4 frames|`file@seconds`|`vol2.asc@2.5`|
 |raw CAN CSV with date-time column|date and time|`2026-07-03 15:59:18.5+08:00`|
 |raw CAN CSV with time-of-day column|time of day only|`15:59:18.5`|
 |raw CAN CSV with numeric timestamps|the number as in the file|`1783065558.5`|
 
-**Frame seconds** are the seconds at the start of each ASC line, or the seconds of a BLF frame after the file's header start time; they are not seconds since 1970. Every volume starts at 0, so with several input files write `file@seconds`:
+**Frame seconds** are the seconds at the start of each ASC line, or the seconds of a BLF or MF4 frame after the file's header start time; they are not seconds since 1970. Every volume starts at 0, so with several input files write `file@seconds`:
 
 - An end without a file name uses the start's file: `vol2.asc@2~6` is 2 to 6 s of the second volume.
 - Across volumes write the file on both sides: `vol2.asc@6~vol3.asc@2`.
@@ -294,12 +299,40 @@ chronaxis can convert data/can/convert/vol*.asc --range vol2.asc@2~6 --name "{so
 converted      3 source files -> 1 ASC file
 output folder  <result-folder>
   vol2_2to6.asc  4 frames  2026-07-03 15:59:18.000 ~ 15:59:21.000
-record         <result-folder>\conversion_record_20261217_155122_630364.txt
+record         <result-folder>\conversion_record_20261228_091136_401523.txt
+html report    <result-folder>\conversion_report_20261228_091136_401523.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 ```
 
 The date-time column of raw CAN CSV is recorded in UTC; add a time zone to the cut times (or declare `time.timezone` on the source in the conversion configuration).
+
+<a id="convert-range-end"></a>
+### Only an end
+
+When the start is empty, the cut runs from the first frame to the end time. This example takes the first 4 seconds of `vol1.asc`:
+
+<!-- convert-run -->
+```powershell
+chronaxis can convert data/can/convert/vol1.asc --range "~vol1.asc@4" --name head --output result-folder
+```
+
+<!-- convert-output -->
+```text
+converted      1 source file -> 1 ASC file
+output folder  <result-folder>
+  head.asc  3 frames  2026-07-03 15:59:06.000 ~ 15:59:08.000
+record         <result-folder>\conversion_record_20261228_091137_785689.txt
+html report    <result-folder>\conversion_report_20261228_091137_785689.html
+file order     merge_by_time (frames sorted by recorded time)
+```
+
+`vol1.asc` has frames at 0, 1, 2, 4 s and so on. The three frames at 0, 1 and 2 s are written; the frame exactly at 4 s is at the end and is not. The end can also be a date and time: `--range "~2026-07-03 15:59:10"` gives the same result. In a conversion configuration, this item of `ranges` has only `end`:
+
+```yaml
+ranges:                          # time ranges to cut
+  - end: vol1.asc@4              # only an end: from the first frame up to 4 s (not included)
+```
 
 ### 12-hour and 24-hour clocks
 
@@ -322,7 +355,8 @@ converted      3 source files -> 2 ASC files
 output folder  <result-folder>
   vol1_first.asc   3 frames  2026-07-03 15:59:10.000 ~ 15:59:12.000
   vol3_second.asc  3 frames  2026-07-03 15:59:26.000 ~ 15:59:28.000
-record         <result-folder>\conversion_record_20261217_155123_776409.txt
+record         <result-folder>\conversion_record_20261228_091139_176170.txt
+html report    <result-folder>\conversion_report_20261228_091139_176170.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 ```
@@ -351,7 +385,8 @@ output folder  <result-folder>
   part_1.asc  7 frames  2026-07-03 15:59:06.000 ~ 15:59:14.000
   part_2.asc  8 frames  2026-07-03 15:59:16.000 ~ 15:59:24.000
   part_3.asc  7 frames  2026-07-03 15:59:26.000 ~ 15:59:34.000
-record         <result-folder>\conversion_record_20261218_151352_896432.txt
+record         <result-folder>\conversion_record_20261228_091140_582178.txt
+html report    <result-folder>\conversion_report_20261228_091140_582178.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 pieces         every 10 s
@@ -359,7 +394,7 @@ pieces         every 10 s
 
 How the pieces are cut:
 
-- **By duration**: the first piece starts at the start point, and every duration a new piece begins. The start point is the start of the cut range (when `--range` is given with a start), otherwise the first frame of this output. A piece includes its start and excludes its end, so a frame exactly on a boundary goes to the next piece. The example starts at 15:59:06, so the frame at 15:59:16 is in the second piece.
+- **By duration**: the first piece starts at the start point, and every duration a new piece begins. The start point is the start of the cut range (when `--range` is given with a start), otherwise the first frame of this output. A piece includes its start and excludes its end, judged by the exact recorded times, so a frame exactly on a boundary goes to the next piece. The example starts at 15:59:06, so the frame at 15:59:16 is in the second piece.
 - **By frame count**: a new piece begins after every N frames in the written order. Several frames at the same time may land in two pieces.
 - **Everything else first**: cutting ranges, filtering by ID and channel, changing channels and moving times, and joining by `--file-merge` all happen before the cut; only written frames are counted.
 - **No files for empty stretches**: when the recording stops for a long time and a whole duration has no frame, no empty file is written, and the numbers do not skip. The start and end of each piece are in the conversion record.
@@ -382,7 +417,8 @@ output folder  <result-folder>
   vol2_2.asc  3 frames  2026-07-03 15:59:21.000 ~ 15:59:24.000
   vol3_1.asc  5 frames  2026-07-03 15:59:26.000 ~ 15:59:31.000
   vol3_2.asc  2 frames  2026-07-03 15:59:32.000 ~ 15:59:34.000
-record         <result-folder>\conversion_record_20261218_151354_307659.txt
+record         <result-folder>\conversion_record_20261228_091141_974402.txt
+html report    <result-folder>\conversion_report_20261228_091141_974402.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 pieces         every 5 frames
@@ -418,7 +454,8 @@ chronaxis can convert data/can/convert/vol*.asc --id 0x100-0x2FF --exclude-id 0x
 converted      3 source files -> 1 ASC file
 output folder  <result-folder>
   ch1.asc  15 frames  2026-07-03 15:59:06.000 ~ 15:59:34.000
-record         <result-folder>\conversion_record_20261217_155124_914365.txt
+record         <result-folder>\conversion_record_20261228_091143_376858.txt
+html report    <result-folder>\conversion_report_20261228_091143_376858.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 filter         IDs 0x100-0x2FF; excluded IDs 0x200; channels 1
@@ -458,7 +495,7 @@ With several input files, `--file-merge` decides how they are joined in time. Th
 |`strict_validation`|reads the files one after another in the given order; stops with an error when a file starts before the previous one ends|unchanged|
 |`move_to_follow`|the first file stays; from the second file on, each later file is moved as a whole so that its first frame comes 1 microsecond after the last frame of the previous file, file by file|the frame times of later files are moved|
 
-Without `--file-merge` the program uses `merge_by_time`, except in two cases where the times of the files cannot be compared; then it reads them in the given order (like `strict_validation`, still stopping when time goes back) and writes a note: an ASC file has no date line, or BLF and ASC are mixed in one conversion.
+Without `--file-merge` the program uses `merge_by_time`, except in two cases where the times of the files cannot be compared; then it reads them in the given order (like `strict_validation`, still stopping when time goes back) and writes a note: an ASC or MF4 file has no date, or formats are mixed in one conversion.
 
 When several ASC volumes each count from their own date line, the terminal and the `note` of the conversion record say so (see the example in [One file per source or a single file](#convert-merge)): the program put the volumes on one time axis by their dates. Timeline diagrams of the values and when to choose each are in [Choose the file ordering](continuous-files.md#file-merge).
 
@@ -474,7 +511,8 @@ chronaxis can convert data/can/convert/vol*.asc --file-merge move_to_follow --me
 converted      3 source files -> 1 ASC file
 output folder  <result-folder>
   follow.asc  22 frames  2026-07-03 15:59:06.000 ~ 15:59:30.000002
-record         <result-folder>\conversion_record_20261217_155127_213907.txt
+record         <result-folder>\conversion_record_20261228_091146_185625.txt
+html report    <result-folder>\conversion_report_20261228_091146_185625.html
 file order     move_to_follow (each file moved to follow the one before)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
                move_to_follow: vol2.asc moved by -1.999999 s
@@ -556,7 +594,8 @@ chronaxis can convert data/can/convert/logger*.blf --merge --channel-map loggerB
 converted      2 source files -> 1 BLF file
 output folder  <result-folder>
   two_loggers.blf  10 frames  2026-07-03 15:59:06.000 ~ 15:59:10.200
-record         <result-folder>\conversion_record_20261217_155129_507882.txt
+record         <result-folder>\conversion_record_20261228_091148_899553.txt
+html report    <result-folder>\conversion_report_20261228_091148_899553.html
 file order     merge_by_time (frames sorted by recorded time)
 note           loggerA.blf and loggerB.blf were recorded at the same time on different channels (loggerA.blf: 1; loggerB.blf: 2), so their frames were sorted by time.
 channel map    loggerB.blf: all frames -> channel 2
@@ -583,7 +622,8 @@ chronaxis can convert data/can/convert/logger*.blf --merge --name same_channel -
 converted      2 source files -> 1 BLF file
 output folder  <result-folder>
   same_channel.blf  10 frames  2026-07-03 15:59:06.000 ~ 15:59:10.200
-record         <result-folder>\conversion_record_20261217_155130_783529.txt
+record         <result-folder>\conversion_record_20261228_091150_436577.txt
+html report    <result-folder>\conversion_report_20261228_091150_436577.html
 file order     merge_by_time (frames sorted by recorded time)
 note           Warning: loggerA.blf and loggerB.blf overlap by 3.8 s and both have frames on channel 1. If they come from different buses, give one of them another channel (for example --channel-map loggerB.blf=2, or channel_map: 2 on its file item in a conversion file). If they are parts of one recording, check the file order.
 ```
@@ -614,7 +654,8 @@ chronaxis can convert data/can/convert/logger*.blf --merge --channel-map loggerB
 converted      2 source files -> 1 BLF file
 output folder  <result-folder>
   aligned.blf  10 frames  2026-07-03 15:59:06.000 ~ 15:59:10.000
-record         <result-folder>\conversion_record_20261217_155132_223942.txt
+record         <result-folder>\conversion_record_20261228_091152_171113.txt
+html report    <result-folder>\conversion_report_20261228_091152_171113.html
 file order     merge_by_time (frames sorted by recorded time)
 note           loggerA.blf and loggerB.blf were recorded at the same time on different channels (loggerA.blf: 1; loggerB.blf: 2), so their frames were sorted by time.
 channel map    loggerB.blf: all frames -> channel 2
@@ -646,7 +687,8 @@ output folder  <result-folder>
   vol1_ch2.asc  2 frames  2026-07-03 15:59:07.000 ~ 15:59:11.000
   vol2_ch2.asc  2 frames  2026-07-03 15:59:17.000 ~ 15:59:21.000
   vol3_ch2.asc  2 frames  2026-07-03 15:59:27.000 ~ 15:59:31.000
-record         <result-folder>\conversion_record_20261217_155133_371905.txt
+record         <result-folder>\conversion_record_20261228_091153_584260.txt
+html report    <result-folder>\conversion_report_20261228_091153_584260.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 filter         channels 2
@@ -745,7 +787,8 @@ converted      3 source files -> 2 ASC files
 output folder  <result-folder>
   vol2_ch1.asc  5 frames  2026-07-03 15:59:18.000 ~ 15:59:24.000
   vol3_ch1.asc  2 frames  2026-07-03 15:59:26.000 ~ 15:59:28.000
-record         <result-folder>\conversion_record_20261217_155134_562554.txt
+record         <result-folder>\conversion_record_20261228_091155_106634.txt
+html report    <result-folder>\conversion_report_20261228_091155_106634.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 filter         channels 1
@@ -757,15 +800,16 @@ filter         channels 1
 |sources[].paths[].channel_map|integer or object|no|no mapping|Channel mapping of this file item (for a folder or wildcard, of each file in it): an integer puts all frames on that channel (the file may have only one channel); an object maps each channel, keys being the old channel as text and values the new channel, for example `{"1": 3, "2": 4}`. New channels are 1 to 255; same meaning as `--channel-map`.|
 |sources[].paths[].time_shift|string|no|no shift|Time shift of this file item, with a unit, for example `-0.35s` or `+200ms`; same meaning as `--time-shift`. For BLF-only input without per-file `offset` or `start`, the program adds `offsets` that are all 0 s so that the files are read with per-file settings; no time changes.|
 |outputs.can_frames.name|string|yes|none|Output file name; see [Output file names](#convert-name).|
-|outputs.can_frames.format|string|no|`asc` for all-ASC input, `blf` for all-BLF input|`asc`, `blf` or `csv`; see [Output format](#convert-format).|
+|outputs.can_frames.format|string|no|`asc` for all-ASC input, `blf` for all-BLF input, `mf4` for all-MF4 input|`asc`, `blf`, `mf4` or `csv`; see [Output format](#convert-format).|
 |outputs.can_frames.split|boolean|no|`true`|`true` writes one file per source file; `false` combines them (like `--merge`).|
 |outputs.can_frames.output_offset, source_time_reference, capture_date, timezone|—|no|as in analysis configurations|How and with which date times are written; see [CAN frame export](can-exports.md).|
 |outputs.can_frames.filter|object|no|all frames are written|Writes only some frames: lists `ids`, `exclude_ids` and `channels`, at least one, with the same meaning as `--id`, `--exclude-id` and `--channel`; see [Filtering by message ID and channel](#convert-filter). IDs are integers (`485`) or text (`"0x1E5"`, `"0x100-0x1FF"`); channels are integers from 1.|
-|outputs.can_frames.edits|list|no|no edits|Edit frames by signal; see [Editing frames by signal](frame-edit.md).|
+|outputs.can_frames.edits|list|no|no edits|Edit frames by signal: a fixed value, or values that change over time from a table of points, a table file or a built-in wave, also added to or multiplied with the original value; for all fields see [Editing frames by signal](frame-edit.md#edit-fields).|
 |outputs.can_frames.fix_counter_checksum, protection|Boolean, list|no|no correction|Correct counters and checksums after editing; see [Correcting counters and checksums after editing](frame-edit.md#edit-fix).|
 |outputs.can_frames.pieces|object|no|no pieces|Cuts the output into pieces: one of `duration` (a duration with a unit, for example `600s`) and `frames` (a positive whole number), meaning the same as `--piece-duration` and `--piece-frames`; `name` needs `{piece}`; see [Cutting a large file into pieces](#convert-pieces).|
 |ranges|list|no|none|Items `{name, start, end}` written like `--range`; every item needs `name` when there are several; omit a side for no limit. Quote long timestamps as text so no decimals are lost.|
 |execution.process_count|positive integer|no|1|Maximum number of processes for reading ASC; `--process-count` on the command line takes precedence.|
+|execution.memory_budget_bytes|positive integer|no|1073741824 (1 GiB)|Memory budget of this conversion in bytes, with the same meaning as in an [analysis configuration](execution.md). Write it only when an error says that the memory budget is too small, for example because a table file for editing has very many points. It can only be written in the configuration; there is no command-line option.|
 
 Channel mappings and time shifts go into the file items of `paths`, like `offset` and `start`:
 
@@ -790,7 +834,7 @@ A conversion configuration has no `config_version` or `dataset`; analysis conten
 <a id="convert-edit-fix"></a>
 ## Editing frames by signal (edits)
 
-Write `outputs.can_frames.edits` in a conversion configuration to change the raw value of a signal in the frames while converting, for example to make test data with an abnormal voltage or a speed of 0; `fix_counter_checksum` and `protection` correct counters and checksums after the edit. Edits are written only in configuration files; the command line has no option for them. How to write them, the examples, which frames are edited and the rules of the correction are in the chapter [Editing frames by signal](frame-edit.md).
+Write `outputs.can_frames.edits` in a conversion configuration to change the value of a signal in the frames while converting: a fixed number, or values that change over time from a table of points, a table file or a wave, for example to make test data with a voltage that follows a curve or a speed with noise; `fix_counter_checksum` and `protection` correct counters and checksums after the edit. Edits are written only in configuration files; the command line has no option for them. How to write them, the examples, which frames are edited and the rules of the correction are in the chapter [Editing frames by signal](frame-edit.md).
 
 ## Converting from Python
 
@@ -816,7 +860,7 @@ The parameters of `convert_can_files` match the command line one to one:
 |`inputs`|INPUT...|a list of paths, or the path of one conversion configuration file|
 |`output`|`--output`|the result folder|
 |`name`|`--name`|keyword only, required|
-|`format`|`--format`|`'asc'`, `'blf'`, `'csv'`; `None` decides by the input|
+|`format`|`--format`|`'asc'`, `'blf'`, `'csv'`, `'mf4'`; `None` decides by the input|
 |`merge`|`--merge`|`True` or `False` (default)|
 |`file_merge`|`--file-merge`|`'merge_by_time'`, `'strict_validation'`, `'move_to_follow'`; `None` means not given|
 |`ranges`|`--range`|a list whose items are `--range` texts or dictionaries with `name`, `start` and `end`|
@@ -850,13 +894,13 @@ All parameters except `inputs` and `output` are keyword-only. In the result, `fi
 
 |Error text|Cause|Fix|
 |---|---|---|
-|`The input mixes ASC and BLF; write --format asc, blf or csv`|both formats in the input|write `--format asc`, `blf` or `csv`|
+|`The input files have different formats; write --format asc, blf, csv or mf4`|several formats in the input|write `--format asc`, `blf`, `mf4` or `csv`|
 
 **Cutting time ranges**
 
 |Error text|Cause|Fix|
 |---|---|---|
-|`has only a time of day`|ASC and BLF record dates and times|add the date, or write `file@seconds`|
+|`has only a time of day`|ASC, BLF and MF4 record dates and times|add the date, or write `file@seconds`|
 |`is seconds stored in the frames; with several input files write "FILE@SECONDS"`|only seconds written with several inputs|write `vol2.asc@2`|
 |`No frames in these ranges`|no frames in the range, often a 12-hour/24-hour mix-up|use the first and last recorded times listed in the error|
 |`When cutting several ranges, name each one`|a range without `name=` among several|write `name=start~end` for each and use `{range}` in `--name`|

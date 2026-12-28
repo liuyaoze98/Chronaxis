@@ -78,6 +78,8 @@ python -m chronaxis batch run batch-extended.yaml --output batch-output --proces
 
 `--process-count`可省略：先用批量文件中的process_count；文件也没填时使用1。批量CLI没有`--backend`选项，需在批量配置中填写backend；单任务run才有`--backend`。输出目录可以重复使用；任务子目录和批量报告使用本批时间后缀，不覆盖已有结果。
 
+默认另写一份给人看的批量[HTML报告](html-report.md)`batch_report_<时间后缀>.html`：完成、失败、取消各几个，每个任务的状态、耗时、结果目录和报错原文；每个完成的任务在自己的`output`目录里也有一份`run_report_<时间后缀>.html`。加`--no-report`两层都不写；只想关掉某一个任务的，在它的分析配置里写`outputs.html_report: false`。Python里`run_batch(plan, "batch-output", report=False)`与`--no-report`相同。
+
 ```python
 from chronaxis import load_batch_plan, run_batch
 
@@ -101,7 +103,7 @@ Windows使用spawn启动子进程，会重新导入脚本。`if __name__ == "__m
 
 API参数或CLI的`--process-count`优先于批量文件，再其次是默认值1；覆盖不改写原文件。`BatchPlan(..., process_count=4)`和`BatchRunner(process_count=4)`也使用同一含义。普通分析另用`execution.process_count`和AnalysisRunner的同名覆盖，并行读取同一会话的文件；主进程连续计算。两类进程数不能混用，见[连续多进程](continuous-files.md)。
 
-实际启动数最多为`min(process_count, 任务数)`；空批次或开始前取消不启动。配置4但只有两个任务时启动两个分析工作进程。该数量不包含调度主进程。任务内的ASC/BLF接续读取在该分析工作进程内执行，不再额外建立纯BLF读取子进程；请求BLF导出等功能仍可能启动其他工作进程，所以操作系统总进程数不能直接等同于任务工作进程数。工作进程完成任务后复用，但不会沿用上一任务的信号或事件状态。
+实际启动数最多为`min(process_count, 任务数)`；空批次或开始前取消不启动。配置4但只有两个任务时启动两个分析工作进程。该数量不包含调度主进程。任务内的ASC、BLF、MF4接续读取在该分析工作进程内执行，不再额外建立纯BLF读取子进程；请求BLF导出等功能仍可能启动其他工作进程，所以操作系统总进程数不能直接等同于任务工作进程数。工作进程完成任务后复用，但不会沿用上一任务的信号或事件状态。
 
 报告中`process_count`保存本次生效的上限，`worker_process_count`保存实际启动数，`jobs[].worker_pid`保存执行该任务的进程PID，未启动项为null。已复用的工作进程可能出现在多个任务中。汇总按声明顺序排列，不按完成时间重排。
 
@@ -120,6 +122,7 @@ Python调用不自动读取这个环境变量，应按需要传`run_batch(plan, 
 |batch-output/job_1_<本批时间后缀>/work/|计算期间的暂存文件和诊断信息。|
 |batch-output/job_1_<本批时间后缀>/output/|该任务正式写出的分析结果。|
 |batch-output/batch_report_<时间后缀>.json|整批报告，按jobs中的顺序列出每个任务是否完成、失败或取消，以及错误和已有文件位置。|
+|batch-output/batch_report_<时间后缀>.html|同一批的[HTML报告](html-report.md)，与上面的JSON同一个时间后缀，用浏览器打开；默认写，程序仍读JSON。|
 
 报告的output_dir字段仅在正式结果已写出时填写。若文件已写出，但随后关闭资源失败，任务仍标为failed，同时保留结果路径，方便检查已写出的内容。
 

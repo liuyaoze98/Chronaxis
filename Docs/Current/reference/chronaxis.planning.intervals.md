@@ -42,6 +42,7 @@ from ..core.validation import require_identifier
 from ..sources.can_spec import can_field_from_key
 from .checks import PlanValidationError, duration_at, model_at, object_at
 from .sequences import sequence_dependencies
+from ..sources.frame_kinds import CAN_SOURCES
 ```
 
 </details>
@@ -66,7 +67,7 @@ class IntervalChoice
 |`step_ns`|int &#124; None|否|None|仅fixed使用的正纳秒数；DBC在这里不提前填值。|
 |`driver`|str &#124; None|否|None|推进累计的原信号别名；不存另一列时间。|
 
-源码：[`src/chronaxis/planning/intervals.py:19`](../../../src/chronaxis/planning/intervals.py#L19)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:20`](../../../src/chronaxis/planning/intervals.py#L20)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-IntervalChoice-__post_init__"></a>
 ### `IntervalChoice.__post_init__`
@@ -96,7 +97,7 @@ TypeError/ValueError为模式、纳秒范围或信号名错误。
 
 无。
 
-源码：[`src/chronaxis/planning/intervals.py:30`](../../../src/chronaxis/planning/intervals.py#L30)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:31`](../../../src/chronaxis/planning/intervals.py#L31)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-IntervalPlan"></a>
 ## `IntervalPlan`
@@ -118,7 +119,7 @@ class IntervalPlan
 |`overrides`|tuple[tuple[str, [IntervalChoice](chronaxis.planning.intervals.md#api-IntervalChoice)], ...]|否|()|按稳定节点ID的显式选择。|
 |`resolved`|tuple[tuple[str, [IntervalChoice](chronaxis.planning.intervals.md#api-IntervalChoice)], ...]|否|()|当前消费者的唯一有效选择。|
 
-源码：[`src/chronaxis/planning/intervals.py:49`](../../../src/chronaxis/planning/intervals.py#L49)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:50`](../../../src/chronaxis/planning/intervals.py#L50)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-IntervalPlan-__post_init__"></a>
 ### `IntervalPlan.__post_init__`
@@ -148,7 +149,7 @@ TypeError/ValueError为非冻结选择、节点重复或非法名称。
 
 无。
 
-源码：[`src/chronaxis/planning/intervals.py:60`](../../../src/chronaxis/planning/intervals.py#L60)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:61`](../../../src/chronaxis/planning/intervals.py#L61)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DiagnosticPlan"></a>
 ## `DiagnosticPlan`
@@ -170,7 +171,7 @@ class DiagnosticPlan
 |`integrity`|bool|否|False|请求额外完整性诊断，不代替必要输入检查。|
 |`retain_work`|bool|否|False|请求保留本次自有现场，不授权保留无关用户数据。|
 
-源码：[`src/chronaxis/planning/intervals.py:82`](../../../src/chronaxis/planning/intervals.py#L82)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:83`](../../../src/chronaxis/planning/intervals.py#L83)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DiagnosticPlan-__post_init__"></a>
 ### `DiagnosticPlan.__post_init__`
@@ -200,7 +201,7 @@ TypeError为任一值不是原生bool。
 
 无。
 
-源码：[`src/chronaxis/planning/intervals.py:93`](../../../src/chronaxis/planning/intervals.py#L93)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:94`](../../../src/chronaxis/planning/intervals.py#L94)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_diagnostics"></a>
 ## `parse_diagnostics`
@@ -231,7 +232,7 @@ PlanValidationError为未知键或非bool。
 
 返回类型：[DiagnosticPlan](chronaxis.planning.intervals.md#api-DiagnosticPlan)。
 
-源码：[`src/chronaxis/planning/intervals.py:102`](../../../src/chronaxis/planning/intervals.py#L102)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:103`](../../../src/chronaxis/planning/intervals.py#L103)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_choice"></a>
 ## `_choice`
@@ -263,7 +264,7 @@ PlanValidationError为缺项、矛盾、单位或类型错误。
 
 返回类型：[IntervalChoice](chronaxis.planning.intervals.md#api-IntervalChoice)。
 
-源码：[`src/chronaxis/planning/intervals.py:111`](../../../src/chronaxis/planning/intervals.py#L111)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:112`](../../../src/chronaxis/planning/intervals.py#L112)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_consumers"></a>
 ## `_consumers`
@@ -295,7 +296,7 @@ tuple，每项为节点ID及原信号别名tuple，无消费者为空。
 
 无。
 
-源码：[`src/chronaxis/planning/intervals.py:125`](../../../src/chronaxis/planning/intervals.py#L125)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:126`](../../../src/chronaxis/planning/intervals.py#L126)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_driver_key"></a>
 ## `_driver_key`
@@ -327,7 +328,7 @@ tuple物理更新身份。
 
 无。
 
-源码：[`src/chronaxis/planning/intervals.py:160`](../../../src/chronaxis/planning/intervals.py#L160)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:161`](../../../src/chronaxis/planning/intervals.py#L161)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_resolve"></a>
 ## `_resolve`
@@ -359,7 +360,7 @@ PlanValidationError为歧义、未知驱动、时基不符或DBC不适用。
 
 无。
 
-源码：[`src/chronaxis/planning/intervals.py:175`](../../../src/chronaxis/planning/intervals.py#L175)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:176`](../../../src/chronaxis/planning/intervals.py#L176)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_require_bit_period"></a>
 ## `_require_bit_period`
@@ -387,7 +388,7 @@ PlanValidationError为位段信号没有声明period——它没有DBC报文定�
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/intervals.py:205`](../../../src/chronaxis/planning/intervals.py#L205)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:206`](../../../src/chronaxis/planning/intervals.py#L206)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-resolve_intervals"></a>
 ## `resolve_intervals`
@@ -423,7 +424,7 @@ TypeError/ValueError及PlanValidationError为非法声明或不明确驱动。
 
 返回类型：[IntervalPlan](chronaxis.planning.intervals.md#api-IntervalPlan)。
 
-源码：[`src/chronaxis/planning/intervals.py:219`](../../../src/chronaxis/planning/intervals.py#L219)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:220`](../../../src/chronaxis/planning/intervals.py#L220)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_intervals"></a>
 ## `parse_intervals`
@@ -455,7 +456,7 @@ PlanValidationError为结构、取值或引用错误。
 
 返回类型：[IntervalPlan](chronaxis.planning.intervals.md#api-IntervalPlan)。
 
-源码：[`src/chronaxis/planning/intervals.py:254`](../../../src/chronaxis/planning/intervals.py#L254)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:255`](../../../src/chronaxis/planning/intervals.py#L255)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-require_interval_declarations"></a>
 ## `require_interval_declarations`
@@ -484,4 +485,4 @@ TypeError/ValueError为版本、新类型或解析结果不一致；引用错误
 
 无，不重编译表达式。
 
-源码：[`src/chronaxis/planning/intervals.py:269`](../../../src/chronaxis/planning/intervals.py#L269)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/intervals.py:270`](../../../src/chronaxis/planning/intervals.py#L270)（行号对应 Chronaxis 0.7.0 源码）。

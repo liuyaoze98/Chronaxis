@@ -1,0 +1,68 @@
+{
+  "status": "completed",
+  "table_format": "readable_csv",
+  "row_counts": {
+    "events": 2
+  },
+  "device_label": "school",
+  "analysis_outcome": {
+    "rules": [
+      {
+        "rule_id": "charging",
+        "status": "events_found",
+        "event_count": 2,
+        "has_unknown": false,
+        "unobserved_signals": []
+      }
+    ],
+    "calculations": {
+      "complete": 0,
+      "partial": 0,
+      "indeterminate": 0,
+      "no_observation": 0
+    }
+  },
+  "presentation": {
+    "version": 1,
+    "time_unit": "s",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
+    "common_identity": {
+      "dataset_id": "edit_each_charge",
+      "entity_id": "edit_each_charge",
+      "session_id": "edit_each_charge"
+    }
+  },
+  "result_messages": [
+    "charging: events found (2)"
+  ],
+  "files": [
+    {
+      "path": "event_results.csv",
+      "bytes": 113,
+      "sha256": "78bd1194f23b367d67dd7d624bf571ffd8aaad993b5e808081c0b9e34a1f444c",
+      "rows": 2
+    },
+    {
+      "path": "exports/export-00000000/manifest.json",
+      "bytes": 700,
+      "sha256": "6a7a36bdccb5a04152b70595929075a879cd9381547b0ca0379d7dbcf30d77eb",
+      "frames": 17,
+      "generated": 0,
+      "passthrough": 17,
+      "skipped_grid_points": 0,
+      "format": "asc",
+      "status": "completed"
+    },
+    {
+      "path": "exports/export-00000000/vehicle_charge_curve.asc",
+      "bytes": 1271,
+      "sha256": "8088abc0ac5d53e9607dec38421606cac08c50a85c319e9167ad0f06574fd88a"
+    },
+    {
+      "path": "exports.jsonl",
+      "bytes": 275,
+      "sha256": "f253c666364e98a2a4b60b318f52c4f8226e3637b1728cd80c3620079ff96a4a"
+    }
+  ]
+}

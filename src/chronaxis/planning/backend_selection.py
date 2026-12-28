@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from ..sources.frame_kinds import CAN_SOURCES
+
 if TYPE_CHECKING:
     from ..core.expression import StaticExpression
     from .plan import AnalysisPlan
@@ -19,7 +21,6 @@ if TYPE_CHECKING:
 BACKENDS = ('reference', 'numpy', 'auto')
 _SIMPLE = frozenset(('name', 'const', 'add', 'sub', 'mul', 'div', 'neg', 'abs',
                      'unit_convert', 'to_float'))
-_RAW = frozenset(('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv'))
 # 已完成对照验证的流式类别：极值、计数、选择和采用误差补偿求和的面积类统计。
 # 此集合用于静态选择，不替代新增表达式、数据边界或算子组合的结果核验。
 # 样本均值、方差、标准差和分位数的块内求和方式不同，结果可能差最后几位，继续沿用 NumPy。
@@ -95,7 +96,7 @@ def select_backend(plan: AnalysisPlan) -> BackendSelection:
     source = next((item for item in plan.sources if item.name in sources), None)
     if source is None:
         return _streaming_selection(plan, conservative)
-    if source.source_type in _RAW and len(definitions) <= 2:
+    if source.source_type in CAN_SOURCES and len(definitions) <= 2:
         from ..sources.can_spec import can_field_from_key
         fields = tuple(can_field_from_key(item.field) for item in definitions)
         if len({(f.channel, f.frame_id, f.is_extended, f.is_fd) for f in fields}) == 1:

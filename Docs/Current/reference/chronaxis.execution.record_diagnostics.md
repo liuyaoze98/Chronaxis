@@ -30,6 +30,7 @@ from ..results.input_diagnostics import InputDiagnostic
 from ..results.budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..results.errors import ResultClosedError
 from .history import _metadata_bytes
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 ```
 
 </details>
@@ -44,7 +45,7 @@ RecordDiagnostics(plan, requirements, budget, consumer)
 ```
 
 
-源码：[`src/chronaxis/execution/record_diagnostics.py:16`](../../../src/chronaxis/execution/record_diagnostics.py#L16)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_diagnostics.py:17`](../../../src/chronaxis/execution/record_diagnostics.py#L17)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordDiagnostics-__init__"></a>
 ### `RecordDiagnostics.__init__`
@@ -72,7 +73,7 @@ owner。
 
 预算错误。
 
-源码：[`src/chronaxis/execution/record_diagnostics.py:18`](../../../src/chronaxis/execution/record_diagnostics.py#L18)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_diagnostics.py:19`](../../../src/chronaxis/execution/record_diagnostics.py#L19)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordDiagnostics-consume"></a>
 ### `RecordDiagnostics.consume`
@@ -103,7 +104,7 @@ None。
 
 编码/预算/取消。
 
-源码：[`src/chronaxis/execution/record_diagnostics.py:43`](../../../src/chronaxis/execution/record_diagnostics.py#L43)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_diagnostics.py:44`](../../../src/chronaxis/execution/record_diagnostics.py#L44)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordDiagnostics-summaries"></a>
 ### `RecordDiagnostics.summaries`
@@ -128,7 +129,7 @@ InputDiagnostic tuple。
 
 不完整来源。
 
-源码：[`src/chronaxis/execution/record_diagnostics.py:65`](../../../src/chronaxis/execution/record_diagnostics.py#L65)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_diagnostics.py:66`](../../../src/chronaxis/execution/record_diagnostics.py#L66)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordDiagnostics-close"></a>
 ### `RecordDiagnostics.close`
@@ -154,4 +155,4 @@ None。
 
 预算释放错误。
 
-源码：[`src/chronaxis/execution/record_diagnostics.py:81`](../../../src/chronaxis/execution/record_diagnostics.py#L81)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_diagnostics.py:82`](../../../src/chronaxis/execution/record_diagnostics.py#L82)（行号对应 Chronaxis 0.7.0 源码）。

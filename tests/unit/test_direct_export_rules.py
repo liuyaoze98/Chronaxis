@@ -248,7 +248,8 @@ class DirectExportRuleTests(unittest.TestCase):
         before, after = (old / name).read_bytes().split(b'\r\n'), (new / name).read_bytes().split(b'\r\n')
         self.assertEqual(len(after), len(before), label)
         for one, two in zip(before, after):
-            if one[:1].isdigit():
+            # 程序写出的错误帧行与CAN FD行时间右对齐、行首有空格（BUG-ASC-005、BUG-ASC-007），所以去掉行首空格再认是不是报文行。
+            if one.lstrip()[:1].isdigit():
                 self.assertEqual(two.split()[0], one.split()[0], label)
             else:
                 self.assertEqual(two, one, label)

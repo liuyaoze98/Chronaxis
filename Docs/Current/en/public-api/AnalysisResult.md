@@ -29,7 +29,7 @@ Return to the [public API index](../api.md). Linked parameter types lead to thei
 Result of one successful analysis, normally returned by AnalysisRunner.run. Read rows through iter_*, publish through write, and release resources through close or with. Constructor arguments transfer internal staging ownership; ordinary application callers should not construct this object manually.
 
 ```python
-AnalysisResult(spool: chronaxis.results.spool.ResultSpool, metadata: chronaxis.results.manifest.RunMetadata, table_format: str = 'csv', *, artifact_exports=None, owned_work=None)
+AnalysisResult(spool: chronaxis.results.spool.ResultSpool, metadata: chronaxis.results.manifest.RunMetadata, table_format: str = 'csv', *, artifact_exports=None, owned_work=None, report_facts: 'RunFacts | None' = None)
 ```
 
 <a id="api-AnalysisResult-__init__"></a>
@@ -38,7 +38,7 @@ AnalysisResult(spool: chronaxis.results.spool.ResultSpool, metadata: chronaxis.r
 Takes ownership of finalized staging and records analysis_complete: computation is finished and results can be read. write separately publishes timestamped files in the final output directory.
 
 ```python
-AnalysisResult.__init__(spool: ResultSpool, metadata: RunMetadata, table_format: str='csv', *, artifact_exports=None, owned_work=None)
+AnalysisResult.__init__(spool: ResultSpool, metadata: RunMetadata, table_format: str='csv', *, artifact_exports=None, owned_work=None, report_facts: 'RunFacts | None'=None)
 ```
 
 #### Parameters
@@ -50,6 +50,7 @@ AnalysisResult.__init__(spool: ResultSpool, metadata: RunMetadata, table_format:
 |`table_format`|str|No|'csv'|Positional or keyword. "readable_csv" writes readable tables; "csv" preserves exchange CSV fields; "jsonl" writes complete JSON records per line. This low-level constructor defaults to csv; AnalysisRunner follows the plan default readable_csv.|
 |`artifact_exports`|[ArtifactExportStore](../../reference/chronaxis.results.artifact_exports.md#api-ArtifactExportStore) &#124; None|No|None|Keyword-only. Optional store for signal-table and frame export files. The result owns closure after successful transfer.|
 |`owned_work`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), tuple] &#124; None|No|None|Keyword-only. Private root path and creation-time directory identity; must be the spool's direct parent. None transfers only the spool directory.|
+|`report_facts`|RunFacts &#124; None|No|None|Keyword only. Facts from the plan and from reading that the HTML report needs (HTML-REPORT-01); None means write() writes no report.|
 
 #### Returns
 
@@ -426,19 +427,19 @@ On a normal with exit, close failures propagate. If the block already raised an 
 
 ## Source locations
 
-- [`src/chronaxis/results/result.py:203`](../../../../src/chronaxis/results/result.py#L203) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:213`](../../../../src/chronaxis/results/result.py#L213) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:335`](../../../../src/chronaxis/results/result.py#L335) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:360`](../../../../src/chronaxis/results/result.py#L360) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:368`](../../../../src/chronaxis/results/result.py#L368) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:376`](../../../../src/chronaxis/results/result.py#L376) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:384`](../../../../src/chronaxis/results/result.py#L384) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:393`](../../../../src/chronaxis/results/result.py#L393) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:405`](../../../../src/chronaxis/results/result.py#L405) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:409`](../../../../src/chronaxis/results/result.py#L409) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:414`](../../../../src/chronaxis/results/result.py#L414) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:424`](../../../../src/chronaxis/results/result.py#L424) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:550`](../../../../src/chronaxis/results/result.py#L550) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:710`](../../../../src/chronaxis/results/result.py#L710) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:761`](../../../../src/chronaxis/results/result.py#L761) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/result.py:769`](../../../../src/chronaxis/results/result.py#L769) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/results/result.py:203`](../../../../src/chronaxis/results/result.py#L203) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:213`](../../../../src/chronaxis/results/result.py#L213) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:337`](../../../../src/chronaxis/results/result.py#L337) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:362`](../../../../src/chronaxis/results/result.py#L362) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:370`](../../../../src/chronaxis/results/result.py#L370) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:378`](../../../../src/chronaxis/results/result.py#L378) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:386`](../../../../src/chronaxis/results/result.py#L386) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:395`](../../../../src/chronaxis/results/result.py#L395) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:407`](../../../../src/chronaxis/results/result.py#L407) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:411`](../../../../src/chronaxis/results/result.py#L411) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:416`](../../../../src/chronaxis/results/result.py#L416) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:426`](../../../../src/chronaxis/results/result.py#L426) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:577`](../../../../src/chronaxis/results/result.py#L577) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:756`](../../../../src/chronaxis/results/result.py#L756) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:810`](../../../../src/chronaxis/results/result.py#L810) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/result.py:818`](../../../../src/chronaxis/results/result.py#L818) — line number in the Chronaxis 0.7.0 source.

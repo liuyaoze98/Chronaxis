@@ -1,6 +1,6 @@
 # 两份报文文件逐帧比对
 
-`chronaxis can compare`比较两份（或两组）ASC、BLF报文文件是否一帧不差，并列出哪里不同：少了哪些帧、多了哪些帧、哪些帧的数据不同、哪些帧的时间不同，各在哪个文件的第几帧。它不做分析、不解码信号，所以**不需要DBC**。
+`chronaxis can compare`比较两份（或两组）ASC、BLF、MF4报文文件是否一帧不差，并列出哪里不同：少了哪些帧、多了哪些帧、哪些帧的数据不同、哪些帧的时间不同，各在哪个文件的第几帧。它不做分析、不解码信号，所以**不需要DBC**。
 
 常见用途：
 
@@ -60,11 +60,11 @@ same               22 frame pairs
 <a id="compare-input"></a>
 ## 两边的输入
 
-A边、B边各写一个文件、一个目录或一个通配符，路径写法与[转换命令的输入](frame-convert.md#convert-input)相同。一边有几个文件时（例如几个分卷），这几个文件先按`--file-merge`接成一路（默认`merge_by_time`，所有报文按记录时间排），再与另一边比。所以“几个分卷对一个合成文件”“十个BLF对十个ASC”都可以直接比；两边的格式也可以不同（ASC对BLF）。
+A边、B边各写一个文件、一个目录或一个通配符，路径写法与[转换命令的输入](frame-convert.md#convert-input)相同。一边有几个文件时（例如几个分卷），这几个文件先按`--file-merge`接成一路（默认`merge_by_time`，所有报文按记录时间排），再与另一边比。所以“几个分卷对一个合成文件”“十个BLF对十个ASC”都可以直接比；两边的格式也可以不同（例如ASC对BLF、BLF对MF4）。
 
 - 一边要列几个不在同一目录、也不能用一个通配符写出的文件时，用[比对配置文件](#compare-config)。
 - 原始报文CSV要写列的对应，同样用比对配置文件。
-- 比较的是**文件里记录的时间**：有日期行的ASC、BLF按日期时间比，两边写法不同（ASC对BLF）也一样。一边有日期、另一边没有（ASC没有日期行）时，时间没法比，会报设置错误；这时用`--ignore time`只比内容，或在比对配置文件里给没有日期的文件写`start`（见[用配置文件比对](#compare-config)）。
+- 比较的是**文件里记录的时间**：有日期的ASC、BLF、MF4按日期时间比，两边写法不同（ASC对BLF）也一样。一边有日期、另一边没有（ASC没有日期行）时，时间没法比，会报设置错误；这时用`--ignore time`只比内容，或在比对配置文件里给没有日期的文件写`start`（见[用配置文件比对](#compare-config)）。
 
 <a id="compare-rules"></a>
 ## 怎样算同一帧
@@ -128,6 +128,8 @@ different time     1
 ## 结论、报告与退出码
 
 不写`--output`时，只在屏幕上给结论、两边的文件、各类计数与前20处差异，不写任何文件。写了`--output`时，另在结果目录写一份比对报告`comparison_<时间后缀>.txt`（纯文本），内容依次是：生成时间与输入、结论、比较口径、两边的文件、各类计数、按报文的统计（只列有差异的报文），以及前1000处差异。再加`--differences-csv`时，另写`differences_<时间后缀>.csv`，每处差异一行、不设上限。结果目录里已有的文件不会被覆盖。
+
+同一个目录里默认还有一份`comparison_<时间后缀>.html`：同样的内容排成一页用浏览器看的[HTML报告](html-report.md)，另有一张差异出现在什么时刻的图，差异明细列前200处；加`--no-report`不写。
 
 <!-- convert-run exit 3 -->
 ```powershell
@@ -281,7 +283,7 @@ same               22 frame pairs
 <a id="compare-part"></a>
 ## 只比一部分
 
-`--id`、`--exclude-id`、`--channel`只比这些报文ID或通道，写法与[转换命令的筛选](frame-convert.md#convert-filter)相同；`--range 起点~终点`只比这段时间，写法与[截取时间段](frame-convert.md#convert-range)相同，只能写一段、不起名，“文件名@秒数”可以写任一边的文件。
+`--id`、`--exclude-id`、`--channel`只比这些报文ID或通道，写法与[转换命令的筛选](frame-convert.md#convert-filter)相同；`--range 起点~终点`只比这段时间，包含起点、不含终点，两边都按文件里记录的精确时刻判断，一边是ASC、一边是BLF时也用同一个时刻比；写法与[截取时间段](frame-convert.md#convert-range)相同，只能写一段、不起名，“文件名@秒数”可以写任一边的文件。
 
 <!-- convert-run -->
 ```powershell

@@ -42,9 +42,10 @@ def fields_for(schemas, doc, pointer, node, path, required, conditions=(), visit
         yield from fields_for(schemas,doc,pointer+"/properties/"+escape(key),child,child_path,
                               key in node.get("required",()),guards,seen)
     # 列表、字典自定义键及条件分支可在同一逻辑路径给出不同约束；保留全部结果。
-    for key in ("items","additionalProperties"):
+    # contains与items一样说的是列表的元素（MF4-01的规范用它判断有没有测量信号来源）。
+    for key in ("items","contains","additionalProperties"):
         if isinstance(node.get(key), dict):
-            yield from fields_for(schemas,doc,pointer+"/"+key,node[key],path if key=="items" else path+".*",
+            yield from fields_for(schemas,doc,pointer+"/"+key,node[key],path+".*" if key=="additionalProperties" else path,
                                   None,guards,seen)
     for key, child in node.get("patternProperties",{}).items():
         yield from fields_for(schemas,doc,pointer+"/patternProperties/"+escape(key),child,path+".*",None,guards,seen)

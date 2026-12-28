@@ -803,12 +803,12 @@ def column_session_reason(session):
     # 窗口在读取结束后由全部事件生成片段，片段范围的计算查事件历史；汇总随每一行结果的写出而累计。
     # 事件时长或窗口按固定间隔、DBC周期推进时用的驱动时刻索引由本模块整列写入（见_run与_PacedIndexes）；
     # 报警时长按固定间隔或DBC周期累计的规则，在逐点重放里照原循环的位置登记驱动报文的到达。
-    # 导出里只有“另写整个会话的信号CSV”这一种、来源按列块读取、选中的信号都在状态里时，样本由按列驱动按原先后交给导出对象
-    # （PERF-ROUND3-01/G4）；导出原始报文、按片段写信号CSV、信号表与内存来源的导出仍逐组处理。
+    # 导出里只有“另写整个会话的信号”（signal_csv、signal_mf4）、来源按列块读取、选中的信号都在状态里时，样本由按列驱动按原先后交给导出对象
+    # （PERF-ROUND3-01/G4）；导出原始报文、按片段写信号、信号表与内存来源的导出仍逐组处理。
+    # 报告里曲线的取数（session._curves，HTML-REPORT-01/E2）同样整列接收，所以不列在下面、也不影响走哪条路径。
     exports = session._exports
-    export_by_columns = (exports is not None and exports._option is None and exports._signal is not None
-                         and exports._signal._history is None and cursor.column_blocks
-                         and all(name in session._state.definitions for name in exports._signal._names))
+    export_by_columns = (exports is not None and exports._option is None and cursor.column_blocks
+                         and all(item._history is None and all(name in session._state.definitions for name in item._names) for item in exports.signals))
     for label, present in (('message_calculations', session._messages),
                            ('transforms', session._transform_stages),
                            ('direct', session._direct_binding is not None),
@@ -824,7 +824,8 @@ def column_session_reason(session):
     # 归组交付的每个信号都要在状态中，否则“哪些时刻算一组”与原循环不同。
     listed = ([item[0].name for items in groups._fields.values() for item in items] if cursor.column_blocks
               else groups._refs)
-    if any(name not in session._state.definitions for name in listed):
+    # 只为报告的曲线多读的信号（cursor.side_names）除外：接收时就把它们的行去掉，不进时间组。
+    if any(name not in session._state.definitions and name not in cursor.side_names for name in listed):
         return 'unlisted_signal'
     # 驱动时刻索引的每个驱动都要在状态中：它“在哪些组有更新”取自最近更新表。
     if session._time_indexes is not None and any(name not in session._state.definitions
@@ -851,6 +852,12 @@ def column_session_reason(session):
                        or not _column_compilable(expression._static.root) for expression in owner._expressions)):
             return 'rules'
         live = True
+    if session._edit_values is not None:
+        # 改写报文时from用到的名字（CAN-TOOLS-04/D2）：能整列求值的，值按列记进历史；其余仍逐组处理。
+        for track in session._edit_values.live:
+            live = True
+            if track.expression._has_where or not _column_compilable(track.expression._static.root):
+                return 'edit_values'
     if session._scope_calculations is not None:
         for value, condition, _, _, _, constant in session._scope_calculations._streams.values():
             if constant:
@@ -860,7 +867,8 @@ def column_session_reason(session):
             for expression in (value, condition):
                 if expression is not None and (expression._has_where or not _column_compilable(expression._static.root)):
                     return 'scope_calculations'
-    return None if live else 'no_calculation'
+    # 只导出信号、没有计算的计划同样按列处理。
+    return None if live or export_by_columns else 'no_calculation'
 
 
 def integrals_by_columns(plan: 'AnalysisPlan') -> bool:
@@ -929,13 +937,17 @@ class ColumnSession:
         self._latest = {}
         self._pending = []
         self._held = None
-        # 另写信号CSV（PERF-ROUND3-01/G4）：导出对象、选中的信号名，以及已收到、还没交给导出对象的各段更新。
-        self._signal_export = None
-        self._export_names = frozenset()
+        # 另写信号（PERF-ROUND3-01/G4，MF4-01/D2）：各导出对象、它们选中的信号名，以及已收到、还没交给导出对象的各段更新。
+        self._signal_exports = () if session._exports is None else tuple(session._exports.signals)
+        self._export_names = frozenset(name for item in self._signal_exports for name in item._names)
+        # 报告里曲线的取数（HTML-REPORT-01/E2），不画时为None；每批收到就交，不用等到处理。
+        self._curves = session._curves
+        self._curve_names = frozenset() if self._curves is None else frozenset(self._curves.names)
+        # 只为曲线多读的信号：各自的归一化。它们不在状态里，它们的行不参与时间组。
+        self._side = {item.name: _Normalizer(item, self._backend) for item in session._cursors[0]._definitions
+                      if item.name in session._cursors[0].side_names}
         self._export_rows = []
-        if session._exports is not None and session._exports._signal is not None:
-            self._signal_export = session._exports._signal
-            self._export_names = frozenset(self._signal_export._names)
+        if self._signal_exports:
             self._groups.want_ranks = True
         self._previous_time = None
         self._group_count = 0
@@ -959,6 +971,13 @@ class ColumnSession:
                     self._streams.append((key, history, self._histories[-1][1]))
                     # 指定了驱动信号的流（固定间隔或DBC周期）只在驱动报文处有点，可能比事件稀疏。
                     sparse |= value._driver is not None
+        # 改写报文时from用到的名字（CAN-TOOLS-04/D2）：(历史, 整列程序)。只在用到的信号有更新的组求值，写入次序不影响别的结果。
+        self._taken, self._edit_values = [], session._edit_values
+        for track in () if session._edit_values is None else session._edit_values.live:
+            root = track.expression._static.root
+            run = self._compile(root)
+            self._taken.append((track.history, dict(run=run, dtype=root.dtype, driver=None, names=tuple(track.expression._static.dependencies), logical=False,
+                                                    boxed=isinstance(run, _Leaf) and run.boxed, last=None)))
         # 规则：条件表达式的整列程序，以及跨批保留的“最后一个条件点之后”的状态。
         self._rules = []
         for owner in session._rules:
@@ -1063,6 +1082,8 @@ class ColumnSession:
         self._require_open()
         try:
             times, sequences, updates = self._groups.column_updates(chunk, projection)
+            if self._side:
+                times, sequences, updates = self._take_side(times, sequences, updates)
             if len(times):
                 piece = (times, sequences, [
                     (definition, ref, mode, positions,
@@ -1071,7 +1092,10 @@ class ColumnSession:
                     if definition.name in self._normalizers])
                 _reserve_owned_ram(self, self._piece_cost(piece), '_work_cost')
                 self._pending.append(piece)
-                if self._signal_export is not None:
+                if self._curves is not None:
+                    self._curves.observe_columns([(item[0].name, times[item[3]], item[4][0], item[4][2])
+                                                  for item in piece[2] if item[0].name in self._curve_names and len(item[3])])
+                if self._export_names:
                     # 要导出的信号：留下这一段的更新和各次更新在所属报文里的次序，等本轮读取返回后按原先后交给导出对象
                     # （那时来源的起点时间已经登记，导出范围的起点与逐组处理时相同）。数组与上面那一段共用，不另记费用。
                     ranks = self._groups.update_ranks
@@ -1083,6 +1107,30 @@ class ColumnSession:
             raise
         finally:
             chunk = updates = None
+
+    def _take_side(self, times: 'np.ndarray', sequences: 'np.ndarray', updates: list) -> tuple:
+        """把只为曲线多读的信号的更新交给曲线，再去掉只有它们的行（HTML-REPORT-01/E2）。
+
+        参数:
+            times (np.ndarray): 这一批各行的时刻（分析时间的纳秒），RawSignalGroups.column_updates返回的第一项。
+            sequences (np.ndarray): 各行在来源里的先后序号，与times等长，返回的第二项。
+            updates (list): 各信号的更新，返回的第三项；每项是(定义, 来源引用, 取值方式, 所在的行, 取值列)。
+        返回: 去掉以后的同样三项；分析拿到的行因此与不画曲线时完全相同。异常: 归一化的类型错误。
+        """
+        kept, used = [], np.zeros(len(times), dtype=bool)
+        for item in updates:
+            definition, _, mode, positions, column = item
+            normalizer = self._side.get(definition.name)
+            if normalizer is None:
+                used[positions] = True
+                kept.append(item)
+            elif len(positions):
+                valid, _, values = normalizer.columns(mode, column, len(positions))
+                self._curves.observe_columns([(definition.name, times[positions], valid, values)])
+        if used.all():
+            return times, sequences, kept
+        rows = np.cumsum(used) - 1
+        return times[used], sequences[used], [(definition, ref, mode, rows[positions], column) for definition, ref, mode, positions, column in kept]
 
     def receive_series(self, batch):
         """接收信号表或内存来源交来的一批信号列，把已经完整的时间组整理成一段更新暂存。
@@ -1102,6 +1150,10 @@ class ColumnSession:
                 if not count:
                     continue
                 times = np.asarray(column.time_ns, dtype=np.int64)
+                if column.name in self._curve_names:
+                    self._curves.observe_columns([(column.name, times, column.valid, column.values)])
+                    if column.name in self._side:
+                        continue  # 只为曲线多读的信号，分析不知道它。
                 if self._series_last is not None and int(times[0]) <= self._series_last:
                     raise ValueError('A source returned an older sample after a same-time group was delivered')
                 _reserve_owned_ram(self, 512 + 48 * count, '_series_cost')
@@ -1133,7 +1185,15 @@ class ColumnSession:
         """
         rows, self._export_rows = self._export_rows, []
         clocks = self._groups._clock_values
+        for export in self._signal_exports:
+            if export.by_columns:
+                export.observe_columns(self._whole_columns(rows, export._names))
+        others = [export for export in self._signal_exports if not export.by_columns]
+        wanted = frozenset(name for export in others for name in export._names)
         for times, sequences, chosen in rows:
+            chosen = [pair for pair in chosen if pair[0][0].name in wanted]
+            if not chosen:
+                continue
             prepared, positions, ranks, owners, ordinals = [], [], [], [], []
             for owner, ((definition, ref, mode, where, columns), rank) in enumerate(chosen):
                 valid, quality, values = columns
@@ -1160,7 +1220,18 @@ class ColumnSession:
                     scalar = _scalar_from_validated_fields(None, definition.dtype, False, _QUALITY_BY_MASK[quality[ordinal]], labels)
                 samples.append(_record_from_validated_fields(definition.name, moments[ordinal], numbers[ordinal], scalar,
                                                              definition.unit, ref, code if enum else None))
-            self._signal_export.observe_samples(samples)
+            for export in others:
+                export.observe_samples([item for item in samples if item.name in export._names])
+
+    @staticmethod
+    def _whole_columns(rows: list, names: 'Collection') -> list:
+        """从收到的各段更新里挑出一些信号，做成整列交接用的各项；不看各信号之间的先后。
+
+        参数: rows (list): _export_rows里的各段(时间, 序号, [(更新, 次序), ...])；names (Collection): 要哪些信号。
+        返回: (信号名, 时间, 是否有效, 取值)的list，按到达先后；“时钟”信号没有取值，都是无效。异常: 无。
+        """
+        return [(item[0].name, times[item[3]], np.zeros(len(item[3]), bool) if item[2] == 'clock' else item[4][0], item[4][2])
+                for times, _, chosen in rows for item, _ in chosen if item[0].name in names and len(item[3])]
 
     def _series_release(self, watermark, keep_last):
         """把等待中的样本里可以放行的部分整理成一段更新，放进暂存。
@@ -1255,6 +1326,8 @@ class ColumnSession:
             if final:
                 # 最后一批没有新的时间组时，规则的收尾仍要进行。
                 self._install()
+                if self._edit_values is not None:
+                    self._edit_values.observe_ends(self._source_ends)
                 if self._replay:
                     self._advance_replay(None, np.zeros(0, dtype=np.int64), self._source_ends.get(self._source),
                                          True, None, None, None)
@@ -1349,7 +1422,7 @@ class ColumnSession:
         index_of_group = np.cumsum(used) - 1
         group_times = times[starts][used]
         total = len(group_times)
-        _reserve_owned_ram(self, 65536 + 64 * total * (len(self._state.definitions) + 2 * len(self._programs) + 4),
+        _reserve_owned_ram(self, 65536 + 64 * total * (len(self._state.definitions) + 2 * (len(self._programs) + len(self._taken)) + 4),
                            '_work_cost')
         previous_times = np.empty(total, dtype=np.int64)
         previous_times[1:] = group_times[:-1]
@@ -1426,6 +1499,13 @@ class ColumnSession:
             self._append_history(history, results[value_key],
                                  None if condition_key is None else results[condition_key],
                                  updated(self._programs[value_key]['names']) if history._sample_updates else None)
+        for history, program in self._taken:
+            rows = np.flatnonzero(updated(program['names']))
+            if len(rows):
+                # 这里不给来源的末端：只有历史的最后一条可能受它影响，读取结束时由observe_ends一并截断。
+                moments = group_times[rows]
+                result = self._evaluate(program, self._rows_of(latest, rows), moments, moments, np.ones(len(rows), dtype=bool), None)
+                self._append_history(history, result, None, None)
         self._previous_time = int(group_times[-1])
         self._group_count += total
         if self._scope is not None and not self._ordered and not self._replay:

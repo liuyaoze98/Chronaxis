@@ -321,7 +321,7 @@ class BLFRead:
         参数: 无。
         返回: (块, 挑中帧的下标数组)；现在不能整批处理时为None，调用方照常逐帧next。
         异常: 读下一块时与逐帧读取相同的错误。
-        不能整批处理的情形: 不是整块扫描的读法；当前块已经逐帧取过一部分；块里的帧不全是头版本1的经典CAN帧；
+        不能整批处理的情形: 不是整块扫描的读法；当前块已经逐帧取过一部分；块里的对象长短交错得不规整、只能逐对象往下走；
             本文件还没有顺序比较点（每个文件的第一块）；这一块的时间不是全程不降、或早于上一块的结尾、或可能换算越界；
             读法不看时间、或要保留记录时间。这些情形逐帧处理会有额外的判断或报错，保持原样。
             单个BLF文件的串行读法（binary_time）在整块扫描时与其他读法用同一套时间换算，同样可以整批处理。
@@ -362,7 +362,7 @@ class BLFRead:
         chosen = np.array(self._chosen, dtype=np.intp)
         seconds = block.seconds
         picked = seconds[chosen]
-        usable = block.classic is not None and self._order_f is not None
+        usable = (block.classic is not None or block.has_kinds) and self._order_f is not None
         if usable and self._time_scope == 'source':
             # 全部帧都参与首末统计：整块不降、不越界，且不早于比较点（核全部帧的顺序时比较点是上一块的最后一帧，
             # 只核目标帧时是上一个目标帧）。

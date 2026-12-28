@@ -87,7 +87,7 @@ class BLFSpec
 |`file_offset_ns`|int|否|0|offset_ns中逐文件的部分；没有日期的文件导出时用它接续。|
 |`start_ns`|int &#124; None|否|None|显式记录开始时刻（不带时区的当地时间纳秒），替代文件头日期。|
 
-源码：[`src/chronaxis/sources/blf.py:38`](../../../src/chronaxis/sources/blf.py#L38)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:38`](../../../src/chronaxis/sources/blf.py#L38)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFSpec-__post_init__"></a>
 ### `BLFSpec.__post_init__`
@@ -101,7 +101,7 @@ BLFSpec.__post_init__()
 参数：无显式参数。
 
 
-源码：[`src/chronaxis/sources/blf.py:46`](../../../src/chronaxis/sources/blf.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:46`](../../../src/chronaxis/sources/blf.py#L46)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead"></a>
 ## `BLFRead`
@@ -113,7 +113,7 @@ BLFRead(spec, budget, *, check_cancel=None, retain_original=False, retain_source
 ```
 
 
-源码：[`src/chronaxis/sources/blf.py:59`](../../../src/chronaxis/sources/blf.py#L59)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:59`](../../../src/chronaxis/sources/blf.py#L59)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-__init__"></a>
 ### `BLFRead.__init__`
@@ -151,7 +151,7 @@ BLFRead.__init__(spec, budget, *, check_cancel=None, retain_original=False, reta
 
 配置、文件头、预算或取消原错；失败不泄漏自有文件。
 
-源码：[`src/chronaxis/sources/blf.py:62`](../../../src/chronaxis/sources/blf.py#L62)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:62`](../../../src/chronaxis/sources/blf.py#L62)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-_start_blocks"></a>
 ### `BLFRead._start_blocks`
@@ -181,7 +181,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/blf.py:139`](../../../src/chronaxis/sources/blf.py#L139)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:139`](../../../src/chronaxis/sources/blf.py#L139)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-_next_selected"></a>
 ### `BLFRead._next_selected`
@@ -207,7 +207,7 @@ BLFRead._next_selected()
 
 StopIteration为文件读完；其余与逐帧读取同一文件时相同。
 
-源码：[`src/chronaxis/sources/blf.py:167`](../../../src/chronaxis/sources/blf.py#L167)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:167`](../../../src/chronaxis/sources/blf.py#L167)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-_skip"></a>
 ### `BLFRead._skip`
@@ -236,7 +236,7 @@ CANTextError为时间回退；换算越界等错误与逐帧读取相同。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/blf.py:204`](../../../src/chronaxis/sources/blf.py#L204)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:204`](../../../src/chronaxis/sources/blf.py#L204)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-_span"></a>
 ### `BLFRead._span`
@@ -263,7 +263,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/blf.py:266`](../../../src/chronaxis/sources/blf.py#L266)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:266`](../../../src/chronaxis/sources/blf.py#L266)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-_skipped_frame"></a>
 ### `BLFRead._skipped_frame`
@@ -291,7 +291,7 @@ CANTextError为时间回退；换算越界与非有限时间按原样报出。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/blf.py:276`](../../../src/chronaxis/sources/blf.py#L276)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:276`](../../../src/chronaxis/sources/blf.py#L276)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-selected_block"></a>
 ### `BLFRead.selected_block`
@@ -315,9 +315,9 @@ BLFRead.selected_block()
 
 #### 异常说明
 
-读下一块时与逐帧读取相同的错误。不能整批处理的情形: 不是整块扫描的读法；当前块已经逐帧取过一部分；块里的帧不全是头版本1的经典CAN帧；本文件还没有顺序比较点（每个文件的第一块）；这一块的时间不是全程不降、或早于上一块的结尾、或可能换算越界；读法不看时间、或要保留记录时间。这些情形逐帧处理会有额外的判断或报错，保持原样。单个BLF文件的串行读法（binary_time）在整块扫描时与其他读法用同一套时间换算，同样可以整批处理。文件读完时也返回None：调用方接着next会得到文件结束。
+读下一块时与逐帧读取相同的错误。不能整批处理的情形: 不是整块扫描的读法；当前块已经逐帧取过一部分；块里的对象长短交错得不规整、只能逐对象往下走；本文件还没有顺序比较点（每个文件的第一块）；这一块的时间不是全程不降、或早于上一块的结尾、或可能换算越界；读法不看时间、或要保留记录时间。这些情形逐帧处理会有额外的判断或报错，保持原样。单个BLF文件的串行读法（binary_time）在整块扫描时与其他读法用同一套时间换算，同样可以整批处理。文件读完时也返回None：调用方接着next会得到文件结束。
 
-源码：[`src/chronaxis/sources/blf.py:318`](../../../src/chronaxis/sources/blf.py#L318)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:318`](../../../src/chronaxis/sources/blf.py#L318)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-block_done"></a>
 ### `BLFRead.block_done`
@@ -347,7 +347,7 @@ bool；不是整块扫描时为False。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/sources/blf.py:381`](../../../src/chronaxis/sources/blf.py#L381)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:381`](../../../src/chronaxis/sources/blf.py#L381)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-leave_block"></a>
 ### `BLFRead.leave_block`
@@ -375,7 +375,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/blf.py:385`](../../../src/chronaxis/sources/blf.py#L385)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:385`](../../../src/chronaxis/sources/blf.py#L385)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-take_block"></a>
 ### `BLFRead.take_block`
@@ -403,7 +403,7 @@ ValueError为没有先调用selected_block，或中间已逐帧取过。分析�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/blf.py:389`](../../../src/chronaxis/sources/blf.py#L389)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:389`](../../../src/chronaxis/sources/blf.py#L389)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-frame_blocks"></a>
 ### `BLFRead.frame_blocks`
@@ -428,7 +428,7 @@ BLFBlock的迭代器；不能按块读时为None（读取器不是python-can自�
 
 预算错误。各块的帧合起来就是逐帧读取会交出的全部帧，先后相同；调用本方法后不要再逐帧迭代本对象。分析时间与记录时间由调用方用time_shift_ns、export_delta、anchor_ns按同样的算式得到。
 
-源码：[`src/chronaxis/sources/blf.py:428`](../../../src/chronaxis/sources/blf.py#L428)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:428`](../../../src/chronaxis/sources/blf.py#L428)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-export_delta"></a>
 ### `BLFRead.export_delta`
@@ -458,7 +458,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/sources/blf.py:454`](../../../src/chronaxis/sources/blf.py#L454)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:454`](../../../src/chronaxis/sources/blf.py#L454)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-_configure_clock"></a>
 ### `BLFRead._configure_clock`
@@ -486,7 +486,7 @@ CANTextError为absolute读取但文件头没有有效日期且未写start；int6
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/blf.py:458`](../../../src/chronaxis/sources/blf.py#L458)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:458`](../../../src/chronaxis/sources/blf.py#L458)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-_boundary_error"></a>
 ### `BLFRead._boundary_error`
@@ -516,7 +516,7 @@ CANTextError。
 
 返回类型：[CANTextError](chronaxis.sources.raw_can.md#api-CANTextError)。
 
-源码：[`src/chronaxis/sources/blf.py:494`](../../../src/chronaxis/sources/blf.py#L494)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:494`](../../../src/chronaxis/sources/blf.py#L494)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-closed"></a>
 ### `BLFRead.closed`
@@ -532,7 +532,7 @@ BLFRead.closed
 读取属性，不使用调用括号。
 
 
-源码：[`src/chronaxis/sources/blf.py:506`](../../../src/chronaxis/sources/blf.py#L506)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:506`](../../../src/chronaxis/sources/blf.py#L506)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-_mapped"></a>
 ### `BLFRead._mapped`
@@ -559,7 +559,7 @@ int，精确舍入后加分析平移的纳秒，必在int64范围内。
 
 返回类型：int。
 
-源码：[`src/chronaxis/sources/blf.py:510`](../../../src/chronaxis/sources/blf.py#L510)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:510`](../../../src/chronaxis/sources/blf.py#L510)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-first_ns"></a>
 ### `BLFRead.first_ns`
@@ -587,7 +587,7 @@ int或None。
 
 无。
 
-源码：[`src/chronaxis/sources/blf.py:521`](../../../src/chronaxis/sources/blf.py#L521)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:521`](../../../src/chronaxis/sources/blf.py#L521)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-last_ns"></a>
 ### `BLFRead.last_ns`
@@ -615,7 +615,7 @@ int或None。
 
 无。
 
-源码：[`src/chronaxis/sources/blf.py:530`](../../../src/chronaxis/sources/blf.py#L530)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:530`](../../../src/chronaxis/sources/blf.py#L530)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-last_order_ns"></a>
 ### `BLFRead.last_order_ns`
@@ -643,7 +643,7 @@ int或None。
 
 无。
 
-源码：[`src/chronaxis/sources/blf.py:539`](../../../src/chronaxis/sources/blf.py#L539)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:539`](../../../src/chronaxis/sources/blf.py#L539)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-__iter__"></a>
 ### `BLFRead.__iter__`
@@ -657,7 +657,7 @@ BLFRead.__iter__()
 参数：无显式参数。
 
 
-源码：[`src/chronaxis/sources/blf.py:546`](../../../src/chronaxis/sources/blf.py#L546)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:546`](../../../src/chronaxis/sources/blf.py#L546)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-__next__"></a>
 ### `BLFRead.__next__`
@@ -671,7 +671,7 @@ BLFRead.__next__()
 参数：无显式参数。
 
 
-源码：[`src/chronaxis/sources/blf.py:550`](../../../src/chronaxis/sources/blf.py#L550)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:550`](../../../src/chronaxis/sources/blf.py#L550)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFRead-close"></a>
 ### `BLFRead.close`
@@ -685,7 +685,7 @@ BLFRead.close()
 参数：无显式参数。
 
 
-源码：[`src/chronaxis/sources/blf.py:658`](../../../src/chronaxis/sources/blf.py#L658)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:658`](../../../src/chronaxis/sources/blf.py#L658)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_UntimedBLFRecord"></a>
 ## `_UntimedBLFRecord`
@@ -715,4 +715,4 @@ class _UntimedBLFRecord
 
 工厂以真实解析输入构造。生命周期仅覆盖同次解码和有界传输；不作为公开RawCANRecord或时间线样本。
 
-源码：[`src/chronaxis/sources/blf.py:675`](../../../src/chronaxis/sources/blf.py#L675)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf.py:675`](../../../src/chronaxis/sources/blf.py#L675)（行号对应 Chronaxis 0.7.0 源码）。

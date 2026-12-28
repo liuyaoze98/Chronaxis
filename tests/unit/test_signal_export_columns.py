@@ -65,7 +65,8 @@ class SignalExportColumnTests(unittest.TestCase):
         export = dict(signals=signals)
         if resampling is not None:
             export['resampling'] = resampling
-        raw['outputs'] = dict(signal_csv=export)
+        # 各文件要逐字节对照；HTML报告（默认写，HTML-REPORT-01/C1）写着生成时间与耗时，这里关掉。
+        raw['outputs'] = dict(signal_csv=export, html_report=False)
         return raw
 
     def publish(self, raw: dict, *, columns: bool) -> tuple:
@@ -94,24 +95,25 @@ class SignalExportColumnTests(unittest.TestCase):
                 files[re.sub(r'_\d{8}_\d{6}(_\d+)?', '', path.name)] = path.read_bytes()
         return files, calls[0]
 
-    def compare(self, raw: dict, *, used: bool = True) -> dict:
-        """两种做法发布的文件逐字相同。参数: raw为配置；used为按列路径是否应当供数。返回: 逐组处理发布的文件。异常: 断言失败。"""
+    def compare(self, raw: dict) -> dict:
+        """两种做法发布的文件逐字相同。参数: raw为配置。返回: 逐组处理发布的文件。异常: 断言失败。"""
         seen, calls = self.publish(raw, columns=True)
         kept, none = self.publish(raw, columns=False)
         self.assertEqual(none, 0)
         self.assertEqual(sorted(seen), sorted(kept))
         for name in kept:
             self.assertEqual(seen[name], kept[name], name)
-        self.assertEqual(calls > 0, used)
+        self.assertGreater(calls, 0)
         return kept
 
     def test_hand_computed(self):
-        """手算：三帧，电压字节50（×2=100伏）、电流10、20、30安；统计范围半开，最后一帧的时刻是末端，不写。"""
+        """手算：三帧，电压字节50（×2=100伏）、电流10、20、30安；导出到最后一帧为止，三帧的取值都写出（SIGNAL-END-01）。"""
         files = [self.h.source_file('blf', tuple((0.5 * index, 256, bytes((50, 10 * (index + 1)))) for index in range(3)))]
         kept = self.compare(self.config(files, signals=['voltage', 'current']))
         lines = kept['original.csv'].decode('utf-8').splitlines()
         self.assertEqual(lines[0], 'time_ns,signal,value,unit,quality')
-        self.assertEqual(lines[1:], ['0,voltage,100.0,V,0', '0,current,10.0,A,0', '500000000,voltage,100.0,V,0', '500000000,current,20.0,A,0'])
+        self.assertEqual(lines[1:], ['0,voltage,100.0,V,0', '0,current,10.0,A,0', '500000000,voltage,100.0,V,0', '500000000,current,20.0,A,0',
+                                     '1000000000,voltage,100.0,V,0', '1000000000,current,30.0,A,0'])
 
     def test_files_match(self):
         """两个信号或一个、带与不带重采样、有无分析范围、一个与两个文件、1与2个读取进程：发布的文件逐字相同。"""
@@ -126,14 +128,15 @@ class SignalExportColumnTests(unittest.TestCase):
                         self.assertIn('exports.jsonl', kept)
                         self.assertTrue(any(name.endswith('.csv') and name not in ('session_results.csv', 'event_results.csv') for name in kept))
 
-    def test_export_only_signal_keeps_group_loop(self):
-        """导出的信号不参与任何计算时保持逐组处理（按列路径没有它的归一化结果），发布的文件照常。"""
+    def test_export_only_signals(self):
+        """导出的信号有的不参与计算，或整份配置只导出、不计算：也按列供数，发布的文件与逐组处理相同（MF4-01/D2起；以前走逐组处理）。"""
         files = [self.h.source_file('blf', self.frames(600))]
-        raw = self.config(files, signals=['voltage', 'current'])
-        raw['calculations'] = [dict(name='current_max', operation='sample_maximum', expr='current', scope='session')]
-        raw['rules'] = []
-        kept = self.compare(raw, used=False)
-        self.assertIn('original.csv', kept)
+        for calculations in ([dict(name='current_max', operation='sample_maximum', expr='current', scope='session')], []):
+            for resampling in (None, dict(period='50ms', max_gap='500ms', continuous=['voltage'])):
+                raw = self.config(files, signals=['voltage', 'current'], resampling=resampling)
+                raw['calculations'], raw['rules'] = calculations, []
+                with self.subTest(calculations=len(calculations), grid=resampling is not None):
+                    self.assertTrue(any(name.endswith('.csv') for name in self.compare(raw)))
 
 
 if __name__ == '__main__':

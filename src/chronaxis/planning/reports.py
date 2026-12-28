@@ -29,8 +29,10 @@ from .export_options import require_export_options,SignalCSVOutput,CANFramesOutp
 from ..core.models import SourceSpec
 from ..sources.csv_spec import SignalCSVSpec
 from ..sources.can_spec import LegacyCANSpec, can_field_from_key
+from ..sources.mdf_spec import MDFSignalSpec
 from ..sources.text_can_spec import CANTextSpec
 from ..legacy.records import PROFILE_ID
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 
 # 静态校验和explain共用同一真实能力表，显式后端覆盖由调用方的有效plan view传入。
 _BACKENDS = BACKENDS
@@ -148,8 +150,8 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
     if plan.execution.backend not in _BACKENDS:
         errors.append(f'unsupported backend: {plan.execution.backend}')
     # 类型与kind须同时对应实际reader路径，legacy/profile不会借memory配置冒充支持。
-    source_types = {'memory': SourceSpec, 'signal_csv': SignalCSVSpec, 'can_blf': LegacyCANSpec,
-                    'can_asc':CANTextSpec,'asc_or_blf':CANTextSpec,'raw_can_csv':CANTextSpec}
+    source_types = {'memory': SourceSpec, 'signal_csv': SignalCSVSpec, 'signal_mdf': MDFSignalSpec, 'can_blf': LegacyCANSpec,
+                    'can_asc':CANTextSpec,'asc_or_blf':CANTextSpec,'can_mdf':CANTextSpec,'raw_can_csv':CANTextSpec}
     if len({source.name for source in plan.sources}) != len(plan.sources):
         errors.append('source names must be unique')
     for source in plan.sources:
@@ -160,7 +162,7 @@ def _static_errors(plan: AnalysisPlan) -> tuple[str, ...]:
             # typed替换也不能跳过本profile的时间/名称能力限制；不重新读取或解析DBC。
             if not _can_source_available(source):
                 errors.append(f'{source.name}: CAN only supports the fixed single-BLF profile with original seconds; a time zone is only set with absolute')
-        elif source.source_type in ('can_asc','asc_or_blf','raw_can_csv') and (source.config.source_type!=source.source_type or source.config.name!=source.name):
+        elif source.source_type in CAN_TEXT_SOURCES and (source.config.source_type!=source.source_type or source.config.name!=source.name):
             errors.append(f'{source.name}: text CAN kind or name does not match the declaration')
     source_map = {source.name: source for source in plan.sources}
     for signal in plan.signals:
@@ -263,6 +265,7 @@ def _extension_backend_errors(plan):
     expressions = [expr for rule in plan.rules for expr in rule.expressions]
     expressions.extend(expr for item in plan.calculations for expr in (item.condition, item.signal) if expr is not None)
     expressions.extend(item.expr for item in plan.message_calculations)
+    expressions.extend(plan.edit_values)
     names = {alias for expr in expressions for alias in expr.dependencies}
     active = active_transforms(plan, names)
     expressions.extend(item.expression for item in active)
@@ -405,7 +408,7 @@ def frame_edit_messages(plan: AnalysisPlan) -> list:
     """列出原帧导出里的每条改写（CAN-TOOLS-03/C2），validate、explain与run的摘要共用。
 
     参数: plan (AnalysisPlan): 已构建的计划。
-    返回: 英文说明列表：每条改写一行（信号、所在报文与位、写入的物理值与原始码、when）；打开校正时再每个报文一行（计数器、校验码与算法）
+    返回: 英文说明列表：每条改写一行（信号、所在报文与位、写入的物理值与原始码或取值来源、when），用了取值文件时最多列20条；打开校正时再每个报文一行（计数器、校验码与算法）
         及未校正的报文；最后一行说明计数器与校验码；没有改写时为空列表。
     异常: 无；不读取文件。
     """
@@ -414,7 +417,11 @@ def frame_edit_messages(plan: AnalysisPlan) -> list:
     # validate也收到类型不对的计划（例如测试里换进去的未支持值）：不是原帧输出对象时没有改写可列，不在这里报错。
     if type(option) is not CANFramesOutput or not option.edits:
         return []
-    lines = [item.text(number) for number, item in enumerate(option.edits, 1)]
+    # 取值文件一次可以有几百列，只列前20条（与转换命令的摘要相同，CAN-TOOLS-04/D1）。
+    shown = option.edits[:20] if any(item.table is not None for item in option.edits) else option.edits
+    lines = [item.text(number) for number, item in enumerate(shown, 1)]
+    if len(shown) < len(option.edits):
+        lines.append(f'... {len(option.edits) - len(shown)} more edits')
     from ..can_convert import EDIT_NOTE
     from ..results.frame_protection import FIX_NOTE
     protection = option.protection
@@ -424,7 +431,8 @@ def frame_edit_messages(plan: AnalysisPlan) -> list:
         if protection.uncovered:
             lines.append('not corrected (not in protection): ' + ', '.join(protection.uncovered))
     note = EDIT_NOTE if protection is None else FIX_NOTE
-    lines.append('Frame edits: ' + note + '; conditions (when) are worked out from the original values')
+    lines.append('Frame edits: ' + note + '; conditions (when)' + (' and values taken with from' if any(item.taken is not None for item in option.edits) else '')
+                 + ' are worked out from the original values')
     return lines
 
 
@@ -499,8 +507,8 @@ def validate_analysis_plan(plan: AnalysisPlan) -> ValidationReport:
         # 时间按信号表、内存来源换算而那个来源不会被读取（TIME-COND-01）：elapsed的零点无从得知，检查配置时就报出。
         errors += time_source_errors(plan, requirements)
     # 状态来自当前实际接线，没有导入旧reader。
-    capabilities = {'configuration_static': 'implemented', 'memory': 'implemented', 'signal_csv': 'implemented',
-                    'can_blf': 'implemented', PROFILE_ID: 'implemented', 'can_asc': 'implemented','asc_or_blf':'implemented','raw_can_csv':'implemented',
+    capabilities = {'configuration_static': 'implemented', 'memory': 'implemented', 'signal_csv': 'implemented', 'signal_mdf': 'implemented',
+                    'can_blf': 'implemented', PROFILE_ID: 'implemented', 'can_asc': 'implemented','asc_or_blf':'implemented','can_mdf':'implemented','raw_can_csv':'implemented',
                     'runner': 'implemented', 'bounded_result_publish': 'implemented',
                     'legacy_profiles': 'partial' if any(item.source_type == 'can_blf' for item in plan.sources) else 'unavailable',
                     'preset_expansion': 'implemented', 'legacy_sum': 'unavailable',
@@ -728,10 +736,10 @@ def explain_analysis_plan(plan: AnalysisPlan) -> ExplainReport:
             nodes.append(ExplainNode(calculation.calculation_id, 'message_calculation:legacy_sum',
                 dependencies, calculation.unit, backend if available else 'unavailable'))
     # 普通样本才有TTL/pre历史；逐消息字段与未引用声明不产生此项需求。
-    for name,expected in (('signal_csv',SignalCSVOutput),('can_frames',CANFramesOutput)):
+    for name,expected in (('signal_csv',SignalCSVOutput),('signal_mf4',SignalCSVOutput),('can_frames',CANFramesOutput)):
         option=getattr(plan.outputs,name)
         if type(option) is expected:
-            dependencies=option.spec.signals if name=='signal_csv' else (option.source,)
+            dependencies=(option.source,) if name=='can_frames' else option.spec.signals
             if option.window is not None:
                 dependencies=(*dependencies,option.window)
             nodes.append(ExplainNode('outputs.'+name,'output:'+name,dependencies,None,

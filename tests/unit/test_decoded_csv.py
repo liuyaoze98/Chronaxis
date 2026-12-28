@@ -158,9 +158,9 @@ class DecodedCsvTests(unittest.TestCase):
         self.assertEqual(frames['unknown_page'], [{'message': 'MuxMsg', 'frames': 1}])
         self.assertEqual(result.details['tables'][0]['rows'], 7)
         self.assertEqual(result.details['tables'][0]['columns'], 28)
-        # 暂存文件夹已删掉，结果目录里只有这三个文件。
+        # 暂存文件夹已删掉，结果目录里只有这四个文件（HTML-REPORT-01起默认另写报告）。
         self.assertEqual(sorted(item.name for item in result.record.parent.iterdir()),
-                         sorted(['all.csv', 'all_signals.csv', result.record.name]))
+                         sorted(['all.csv', 'all_signals.csv', result.record.name, result.html_report.name]))
         self.assertEqual(result.signals.name, 'all_signals.csv')
 
     def test_t2_t3_values(self):
@@ -173,7 +173,10 @@ class DecodedCsvTests(unittest.TestCase):
                    PackCurrent=[(t, '-125') for t in (0, 1, 2, 3, 3.5)], Temp=[(t, '65') for t in (0, 1, 2, 3)],
                    VehSpd=[(t, str(3525 + 5 * n)) for n, (t, _) in enumerate(T1['VehSpd'])],
                    Torque=[(t, '-200') for t, _ in T1['Torque']], ValueB=[(1.1, '100')])
-        self.assert_t1_values(series(self.run_decode({'name': 'all', 'values': 'raw'}).tables[0]), raw)
+        # 按原始码写时每个数值列的表头末尾带raw标记（CAN-TOOLS-04/F1），去掉标记以后与物理值的表头相同。
+        found = series(self.run_decode({'name': 'all', 'values': 'raw'}).tables[0])
+        self.assertTrue(all(name.endswith(',raw)') for name in found))
+        self.assert_t1_values({name.replace(',raw)', ')'): items for name, items in found.items()}, raw)
 
     def test_t4_datetime(self):
         """T4 datetime: true——42列，每个信号依次seconds、time、数值；PackVoltage第一个time是2026-07-03 15:59:06.000000，

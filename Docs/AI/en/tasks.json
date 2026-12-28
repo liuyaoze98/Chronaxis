@@ -215,6 +215,27 @@
       "verify": "python -m chronaxis validate ../../Current/examples/input-csv-minimal.yaml --format json\npython -m chronaxis run ../../Current/examples/input-csv-minimal.yaml --output result-csv"
     },
     {
+      "id": "MDF_SIGNALS",
+      "intent": "Analyze MDF or MF4 signals recorded by a measurement program (not CAN frames; no DBC needed)",
+      "example": "../../Current/examples/input-mdf-minimal.yaml",
+      "requires": "The file, the channel names to use (with the group name or number when several groups share a name), and how long each value may be used (valid_for, from the sampling interval). Ask the user to run chronaxis inspect for channel names, units, sampling intervals and state texts; do not guess them.",
+      "applicable": "The source has source_type: signal_mdf and the field of each signal is a channel name; unit, type and state texts may be left out and come from the file. MDF 2, 3 and 4 all work.",
+      "not_applicable": "When inspect shows CAN frames (data frames), do not use this card: leave source_type out and write the DBC, message ID and signal name as for BLF and ASC; see task CAN.",
+      "check": "After a successful run, locate session_results through the outputs of the completion manifest: distance (m) is about 31.9479 and distance status is partial (no speed in the first 0.25 s, 92.85% covered). event_results has one charging event: Start (s)=1783094347, End (s)=1783094348, Status=ended. Times are seconds since midnight local time on 1970-01-01; 1783094346 is the recording start 2026-07-03 15:59:06.",
+      "fields": [
+        "sources",
+        "signals",
+        "rules",
+        "calculations"
+      ],
+      "templates": [],
+      "api": [
+        "load_analysis_plan",
+        "AnalysisRunner"
+      ],
+      "verify": "python -m chronaxis validate ../../Current/examples/input-mdf-minimal.yaml --format json\npython -m chronaxis run ../../Current/examples/input-mdf-minimal.yaml --output result-mdf-signals"
+    },
+    {
       "id": "CHARGE",
       "intent": "Charging activities, electric charge, and charging energy",
       "example": "../../Current/examples/preset-charge-energy.yaml",
@@ -404,6 +425,25 @@
         "AnalysisRunner"
       ],
       "verify": "python -m chronaxis validate ../../Current/examples/export-can-minimal.yaml --format json\npython -m chronaxis run ../../Current/examples/export-can-minimal.yaml --output result-export"
+    },
+    {
+      "id": "EDIT_FRAMES",
+      "intent": "Edit signal values in the frames: a fixed value, a value table, a table file, a wave or another signal; only while a condition holds if wanted",
+      "example": "../../Current/examples/can-edit-activity.yaml",
+      "requires": "Frame ID and DBC signal name (or bytes and bits) to edit, the values and their times, and the condition; to keep checksums correct also the counter and checksum signals and the algorithm. To edit a whole file or some time ranges without a condition, use a conversion config with chronaxis can convert; values are written the same way.",
+      "check": "After run succeeds, read the edits and protection parts of the printed summary: edits shows 8 frames hit, 8 changed and values written 380 V to 420 V; protection shows checksum recalculated in 8 frames, counter renumbered in 0 frames, and 0 of 16 checksums do not match for the source file. run.frame_edits and run.frame_protection in the manifest hold the same content. The event table event_results has two activities: Start (s)=1, End (s)=3 and Start (s)=5, End (s)=7. In the written file vehicle_charge_curve.asc, bytes 0 and 1 of 0x1E5 at 1, 1.5, 2, 2.5 s and at 5, 5.5, 6, 6.5 s are D8 0E, A0 0F, 68 10, 68 10, which are 380, 400, 420 and 420 V; all other frames are unchanged.",
+      "fields": [
+        "outputs",
+        "rules",
+        "execution"
+      ],
+      "templates": [],
+      "api": [
+        "load_analysis_plan",
+        "AnalysisRunner",
+        "convert_can_files"
+      ],
+      "verify": "python -m chronaxis validate ../../Current/examples/can-edit-activity.yaml --format json\npython -m chronaxis run ../../Current/examples/can-edit-activity.yaml --output result-edit-frames"
     },
     {
       "id": "PYTHON",

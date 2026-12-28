@@ -6,9 +6,11 @@
 
 import os
 from collections import deque
+from ..planning.export_options import signal_outputs
 from ..results.errors import AnalysisError, ResultClosedError
 from ..results.spool import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..sources.can_spec import can_field_from_key
+from ..sources.mdf_signal import MDFSignalAdapter
 from ..sources.models import ReadRequest
 from .history import _metadata_bytes
 from .raw_signal_groups import RawSignalGroups
@@ -17,6 +19,7 @@ from .text_can_reader import BudgetedTextCANSourceAdapter
 from .memory_reader import BudgetedMemorySourceAdapter
 from .csv_reader import BudgetedSignalCSVSourceAdapter
 from .frame_capture import FrameDBCContext
+from ..sources.frame_kinds import CAN_SOURCES
 
 
 # 原始报文来源是否按列块读取并按块归组（PERF-COL-01）。为False时全部走逐条路径，供同一份代码上的
@@ -40,7 +43,7 @@ class RecordSourceCursor:
 
     def __init__(self, plan, source, definitions, values, clocks, budget, work_dir, *,
                  group_names=None, message_consumer=None, message_keys=(), observe_bounds=False, retain_frames=False, requirements=None,
-                 message_columns: 'Callable | None' = None):
+                 message_columns: 'Callable | None' = None, side_names: frozenset = frozenset()):
         """建立所需来源，原始报文只初始化一次DBC，不读首帧。
 
         参数: 原计划/来源、该来源定义、数值和驱动别名集合、预算、专用新路径。
@@ -48,20 +51,23 @@ class RecordSourceCursor:
             observe_bounds为无信号常量计算收集实际范围；group_names只含时序计算依赖；message_consumer/keys为实际逐消息消费者及定位。
             message_columns为逐消息计算的按列接收者callable(列块, 报文投影)；给出且本来源没有别的消费者时，
             读取按列块交付，不逐条建更新对象（PERF-ROUND3-01）。
+            side_names (frozenset): definitions里只为报告的曲线多读的信号名（HTML-REPORT-01/E2）；它们不影响来源的观测范围与读取提示。
         返回: 游标owner。异常: 原构造错误，恢复入口record_source_cleanup_owner。
         """
         self._budget = budget
         self.source_name = source.name
         self.frame_format_notices = ()
         self.worker_process_count = 0  # 本来源实际启动的文件工作进程数，非CAN或串行读取为0。
+        self.file_facts = ()  # 各输入文件的(帧数, 最早, 最晚)，读完后才有；不是报文文件的来源没有（HTML-REPORT-01/C3）。
         self._definitions = definitions
+        self.side_names = side_names
         self._held_cost = self._fixed_cost = self._queue_cost = 0
         self._adapter = self._read = self._groups = self._pending = None
         self._queue = self._current = self.metadata = None
         self._current_cost = 0
         self._closed = self._closing = self._failed = self._finished = self._saw_eof = False
         self._reading_started = False
-        self._raw = source.source_type in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv')
+        self._raw = source.source_type in CAN_SOURCES
         self._message_consumer = message_consumer
         self._observe_bounds=observe_bounds
         self._retain_frames=retain_frames
@@ -81,13 +87,14 @@ class RecordSourceCursor:
                             if observe_bounds and source.source_type=="memory" and source.config.rows else None)
         self.observed_start = self.observed_end = None
         try:
-            _reserve_owned_ram(self, 131072 + 32*_metadata_bytes(definitions), '_fixed_cost')
+            # 只为曲线多读的信号的声明由取数对象登记（curve_capture），不占分析的预算。
+            _reserve_owned_ram(self, 131072 + 32*_metadata_bytes(self._counted(definitions)), '_fixed_cost')
             self._queue = deque()
             grouped = definitions if group_names is None else tuple(item for item in definitions if item.name in group_names)
             if grouped:
                 self._groups = self._new(RawSignalGroups if self._raw else BatchSignalGroups,
                     'raw_groups_cleanup_owner' if self._raw else 'batch_groups_cleanup_owner',
-                    budget, grouped, plan.dataset.session_id, self._enqueue,
+                    budget, grouped, plan.dataset.session_id, self._enqueue, counted=self._counted(grouped),
                     **({'backend': plan.execution.backend,
                         'clock_only':tuple(item.name for item in grouped if item.name in clocks-values)} if self._raw else {}))
                 # 非原始报文来源只有归组这一个消费者，信号批可以整批交给按列驱动。
@@ -104,8 +111,7 @@ class RecordSourceCursor:
                     if choice.mode == 'dbc' and choice.driver in selected))
                 cycles = tuple(dict.fromkeys((*cycles, *(can_field_from_key(item.field)
                     for item in definitions if item.valid_for_ns is None))))
-                output=plan.outputs.signal_csv
-                if output is not None and output.period_driver in selected:
+                for output in (item for _,item in signal_outputs(plan.outputs) if item.period_driver in selected):
                     cycles=tuple(dict.fromkeys((*cycles,can_field_from_key(selected[output.period_driver].field))))
                 fields = tuple(dict.fromkeys(can_field_from_key(item.field) for item in definitions if item.name in clocks))
                 keys = tuple(dict.fromkeys((*message_keys,
@@ -166,8 +172,10 @@ class RecordSourceCursor:
                     # 为auto时用不到的行只读报文ID，其中的写法错误与时间回退不再报出（PERF-ROUND3-01/G4）。
                     # 含BLF文件的asc_or_blf来源单进程按先后读时同样只交出要用到的报文（VOLUME-JOIN-01）：BLF读取器对其余帧
                     # 只用读取库给出的秒数更新来源首末与先后，不再逐帧精确换算时间、建完整记录；与按时间排、多进程读取用同一读取设置。
+                    # MF4相同：用不到的帧只计数，不建记录。
                     from ..sources.blf import BLFSpec
-                    serial_blf = source.source_type == 'asc_or_blf' and any(type(item) is BLFSpec for item in files)
+                    from ..sources.mdf_spec import MDFSpec
+                    serial_blf = any(type(item) in (BLFSpec, MDFSpec) for item in files)
                     if ((parallel or serial_blf or source.source_type == 'raw_can_csv' and 'selected_ids' not in options)
                             and not retain_frames and requirements is not None):
                         options['emit_frame_ids']=requirements.decode_frame_ids
@@ -176,8 +184,9 @@ class RecordSourceCursor:
                 adapter_definitions = tuple(item for item in definitions if item.name in values)
                 names = ()
             else:
-                factory, recovery = ((BudgetedMemorySourceAdapter, 'memory_source_cleanup_owner')
-                    if source.source_type == 'memory' else (BudgetedSignalCSVSourceAdapter, 'csv_source_cleanup_owner'))
+                factory, recovery = {'memory': (BudgetedMemorySourceAdapter, 'memory_source_cleanup_owner'),
+                    'signal_csv': (BudgetedSignalCSVSourceAdapter, 'csv_source_cleanup_owner'),
+                    'signal_mdf': (MDFSignalAdapter, 'mdf_source_cleanup_owner')}[source.source_type]
                 adapter_definitions = definitions
                 names = tuple(item.name for item in definitions)
                 options.update(clock_only=tuple(item.name for item in definitions if item.name in clocks-values),
@@ -353,6 +362,7 @@ class RecordSourceCursor:
                     self.observed_start, self.observed_end = observed.first_ns, observed.last_ns
                     # 读取器关闭前取下实际启动数，供运行清单汇总。
                     self.worker_process_count = getattr(self._read, 'worker_process_count', 0)
+                    self.file_facts = getattr(self._read, 'file_facts', ())
                     self._retain_frame_notices()
                 if self._retain_frames:
                     self._read.take_raw_store(self,'_raw_store')
@@ -370,13 +380,16 @@ class RecordSourceCursor:
                 self.observed_start,self.observed_end = self._read.observed_bounds
             if not self._raw:
                 for column in batch.series.values():
-                    if len(column.time_ns):
+                    # 只为曲线多读的信号不算数，否则分析的时间范围会因为画曲线而变长。
+                    if len(column.time_ns) and column.name not in self.side_names:
                         first,last = int(column.time_ns[0]),int(column.time_ns[-1])
                         self.observed_start = first if self.observed_start is None else min(first,self.observed_start)
                         self.observed_end = last if self.observed_end is None else max(last,self.observed_end)
-                if batch.observed_end_ns is not None:
+                # 测量信号文件交来的末端、首端是全部读到的信号的，多读了信号时改用上面逐列得到的；其余来源的末端是整个来源的最后一行，与读哪些信号无关。
+                measured = self.side_names and self.source_kind == 'signal_mdf'
+                if batch.observed_end_ns is not None and not measured:
                     self.observed_end = int(batch.observed_end_ns)
-                if self._observe_bounds:
+                if self._observe_bounds and not measured:
                     self.observed_start=(self._memory_first if self._memory_first is not None else
                         getattr(self._read,'observed_start',self.observed_start))
                 if self._series_sink is not None:
@@ -407,9 +420,11 @@ class RecordSourceCursor:
         automatic = {} if projection is None else projection.compatibility_fields
         if not notices and not automatic:
             return
-        _reserve_owned_ram(self, 8192 + 32 * _metadata_bytes((notices, self._definitions)), '_fixed_cost')
+        _reserve_owned_ram(self, 8192 + 32 * _metadata_bytes((notices, self._counted(self._definitions))), '_fixed_cost')
         result = []
         for definition in self._definitions:
+            if definition.name in self.side_names:
+                continue
             field = can_field_from_key(definition.field)
             recorded = False
             for fact in notices:
@@ -427,6 +442,10 @@ class RecordSourceCursor:
                 result.append(CANFrameFormatNotice(definition.name, field.channel, field.signal,
                     field.frame_id, automatic[field], True, False, 'dbc_fd_classic_selector'))
         self.frame_format_notices = tuple(result)
+
+    def _counted(self, definitions: tuple) -> tuple:
+        """一组信号声明里计入分析预算的那些。参数: definitions (tuple): 信号声明。返回: 除去只为曲线多读的信号的tuple。异常: 无。"""
+        return tuple(item for item in definitions if item.name not in self.side_names) if self.side_names else definitions
 
     @staticmethod
     def _require_closed(owner):

@@ -492,6 +492,7 @@ class _ObservationPhysicalLines(_PhysicalLines):
             raise BudgetExceededError('CSV lines and quoted records are larger than the remaining RAM estimate')
         amount = 8192 + (capacity + 1) * 16
         first_line = not self.resources._reading_cost
+        budget.hold_spare(True)
         self.resources._add('reading', amount)
         try:
             text = self.handle.readline(capacity + 1)
@@ -507,6 +508,7 @@ class _ObservationPhysicalLines(_PhysicalLines):
             self.resources._add('reading', retained - amount)
         else:
             self.resources._release_amount('reading', amount - retained)
+        budget.hold_spare(False)
         if len(text) > capacity:
             raise BudgetExceededError('A CSV line is longer than the remaining RAM allows; the line was not read in part')
         if not text:

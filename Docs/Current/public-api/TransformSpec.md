@@ -47,4 +47,4 @@ TransformSpec.require_backend(backend)
 
 [完整宿主示例](../host-extensions.md)
 
-源码：[`src/chronaxis/extensions.py:118`](../../../src/chronaxis/extensions.py#L118)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/extensions.py:118`](../../../src/chronaxis/extensions.py#L118)（行号对应 Chronaxis 0.7.0 源码）。

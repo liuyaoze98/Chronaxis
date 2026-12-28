@@ -3,8 +3,8 @@
 直接导出的ASC部分：按块找出每一帧、原位改写行首时间、把帧字段整批写成文本行（FIX-EXPORT-01）。
 
 读（ASCFileScanner）：文件按块读入，一块里用数组运算找出每一行、每个字段的位置。符合“时间 通道 ID 方向 d DLC 数据…”
-的经典数据行整批核对并读出时间；其余的行（文件头、注释、状态事件、远程帧、错误帧、CAN FD行、含制表符或非ASCII字符的行）
-逐行交给原有读取器ASCRead的逐行解释函数，由它决定是文件头、不产生帧的计时行、还是一帧，或者报错。
+的经典数据行与符合“时间 CANFD 通道 方向 ID [名称] BRS ESI DLC 字节数 数据… [8个附加字段]”的CAN FD数据行（MF4-01/E1）整批核对并读出时间；
+其余的行（文件头、注释、状态事件、远程帧、错误帧、含制表符或非ASCII字符的行）逐行交给原有读取器ASCRead的逐行解释函数，由它决定是文件头、不产生帧的计时行、还是一帧，或者报错。
 因此哪些行算一帧、日期参照怎样确定，都与原读取器相同；整批核对只接受原读取器快速路径同样会接受的写法，
 拿不准的一律交给它。原读取器报错、文件不是“base hex timestamps absolute”、中途出现新的触发块时，
 抛DirectExportUnsupported，由调用方改走原有路径。文件内时间回退直接按原读取器的文字报错。
@@ -17,7 +17,7 @@
 处理器缓存里，分给几个进程才有明显收益；线程受全局锁限制，没有这个效果。
 按记录读（FIX-EXPORT-03）：整批处理只认“base hex timestamps absolute”、默认解析版本、单个触发块、不超过9位小数的时间；
 其余写法（base dec、相对时间、其他解析版本或编码）构造ASCFileScanner时抛ASCLayoutUnsupported，调用方改用ASCRecordScanner：
-用原读取器ASCRead逐条读出记录，每几千条拼成一批（经典数据帧与远程帧拆成字段，错误帧、CAN FD帧保留原帧），仍由直接导出整批写出。
+用原读取器ASCRead逐条读出记录，每几千条拼成一批（写法规整的帧拆成字段，错误帧等保留原帧），仍由直接导出整批写出。
 读到中途才遇到的这类写法（另有Begin Triggerblock、超过9位小数的时间等），ASCFileScanner从出问题那一块的第一行起改为按记录读，
 之前交出的帧不重复。按记录读的帧一律由字段生成行，不保留原行；读取器报的数据错误原样传出。直接导出假定一个文件内
 “分析时间减文件内时间”“导出时钟减文件内时间”是常数、日期参照不变，按记录读时逐条核对，不满足就抛DirectExportUnsupported退回逐帧路径
@@ -41,8 +41,14 @@
 |[`_ASCBlock`](#api-_ASCBlock)|一块ASC文本整批处理后的结果。|
 |[`_number`](#api-_number)|读出一批十进制数字段。|
 |[`_word`](#api-_word)|判断一批字段是否恰好是给定文字。|
-|[`scan_asc_block`](#api-scan_asc_block)|整批处理一块ASC文本：分行、分字段，核对经典数据行并读出时间。|
-|[`scan_asc_block.token`](#api-scan_asc_block-token)|取每个候选行的第offset个字段。|
+|[`_stamps`](#api-_stamps)|读出一批行首的时间：整数位、可选的小数点与小数位。|
+|[`_identifiers`](#api-_identifiers)|读出一批十六进制报文ID，末尾的x或X表示扩展帧。|
+|[`_directions`](#api-_directions)|读出一批方向字段：Rx、Tx、rx、tx、RX、TX。|
+|[`_fd_lines`](#api-_fd_lines)|核对一批“时间 CANFD 通道 方向 ID [名称] BRS ESI DLC 字节数 数据… [8个附加字段]”的行并读出各字段（MF4-01/E1）。|
+|[`_fd_lines.token`](#api-_fd_lines-token)|取每一行的第offset个字段。|
+|[`scan_asc_block`](#api-scan_asc_block)|整批处理一块ASC文本：分行、分字段，核对经典数据行与CAN FD数据行并读出时间。|
+|[`_classic_lines`](#api-_classic_lines)|核对一批“时间 通道 ID 方向 d DLC 数据…”的行，给出通过的那些行（条件见scan_asc_block）。|
+|[`_classic_lines.token`](#api-_classic_lines-token)|取每个候选行的第offset个字段。|
 |[`scan_asc_span`](#api-scan_asc_span)|在工作进程里读出文件的一段并整批处理；供进程池调用。|
 |[`ASCFileScanner`](#api-ASCFileScanner)|按块读一个ASC文件，交出一批一批的帧；并给出本文件的时间常数。|
 |[`ASCFileScanner.__init__`](#api-ASCFileScanner-__init__)|核对声明并读到第一帧。|
@@ -76,6 +82,12 @@
 |[`_rewrite_asc_channels`](#api-_rewrite_asc_channels)|把各行里的通道数字改成新值，其余字节不动（CHANNEL-MERGE-01）。|
 |[`_SpecialRecord`](#api-_SpecialRecord)|把一帧原帧包成原有行写法需要的样子。frame为LegacyRawFrame；remote_dlc_known恒为True（特殊帧不是缺DLC的远程帧）。|
 |[`_SpecialRecord.__init__`](#api-_SpecialRecord-__init__)|保存原帧。|
+|[`_table_time`](#api-_table_time)|把各行的时间写进表的第0—21列（第21列是空格）。|
+|[`_table_channel`](#api-_table_channel)|把各行的通道（最多5位）写进表的第at列起的5列，后面一列是空格。|
+|[`_table_identifier`](#api-_table_identifier)|把各行的ID（最多8位小写十六进制）写进表的第at列起的8列，再后一列写扩展帧的x，然后一列是空格。|
+|[`_table_payload`](#api-_table_payload)|把各行的数据字节写进表的第at列起：每个字节三列（空格与两位小写十六进制），只保留前size个字节；最后两列写回车换行。|
+|[`_classic_text`](#api-_classic_text)|把一批经典数据帧写成文本行。|
+|[`_fd_text`](#api-_fd_text)|把一批CAN FD数据帧写成文本行（MF4-01/E1）。|
 |[`build_asc_lines`](#api-build_asc_lines)|把一批帧整批写成ASC文本行，写法与原有导出逐字节相同。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -83,11 +95,11 @@
 ```python
 from collections import deque
 from concurrent.futures import BrokenExecutor
-from ..sources.asc import ASCRead, ASCSpec, MAX_ASC_LINE_CHARS
+from ..sources.asc import ASCRead, ASCSpec, MAX_ASC_LINE_CHARS, resolved_asc_spec
 from ..sources.raw_can import CANTextError
 from .budget import _release_owned_ram, _reserve_owned_ram
 from .frame_exports import _asc_line
-from .direct_frames import DirectExportUnsupported, EXTENDED_BIT, FLAG_REMOTE, FLAG_REMOTE_NO_DLC, FLAG_TX, FrameBatch, FrameColumns, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE, POW10, asc_time_width, decimal_digits, gather_rows, write_asc_times
+from .direct_frames import DirectExportUnsupported, EXTENDED_BIT, FD_SIZES, FLAG_BRS, FLAG_ESI, FLAG_REMOTE_NO_DLC, FLAG_TX, FrameBatch, FrameColumns, KIND_DATA, KIND_FD, KIND_REMOTE, POW10, asc_time_width, decimal_digits, frame_rows, gather_padded, gather_rows, record_view, woven_bytes, write_asc_times
 ```
 
 </details>
@@ -107,7 +119,7 @@ class ASCLayoutUnsupported(DirectExportUnsupported)
 继承关系：[DirectExportUnsupported](chronaxis.results.direct_frames.md#api-DirectExportUnsupported)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/results/direct_asc.py:71`](../../../src/chronaxis/results/direct_asc.py#L71)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:80`](../../../src/chronaxis/results/direct_asc.py#L80)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_records_batch"></a>
 ## `_records_batch`
@@ -131,11 +143,11 @@ FrameBatch，带帧字段与各帧的物理行号，不带原行的字节。
 
 ### 异常说明
 
-无。做法与ASCFileScanner._finish对逐行解释出的帧相同：经典数据帧与远程帧拆成字段列（没写DLC的远程帧另记标志），错误帧、CAN FD帧与没有收发方向的帧放进special保留原帧。文件内时间取分析时间减key_base。
+无。做法与ASCFileScanner._finish对逐行解释出的帧相同（frame_rows）。文件内时间取分析时间减key_base。
 
 返回类型：[FrameBatch](chronaxis.results.direct_frames.md#api-FrameBatch)。
 
-源码：[`src/chronaxis/results/direct_asc.py:79`](../../../src/chronaxis/results/direct_asc.py#L79)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:88`](../../../src/chronaxis/results/direct_asc.py#L88)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_record_batches"></a>
 ## `_record_batches`
@@ -161,7 +173,7 @@ _record_batches(owner: 'ASCFileScanner | ASCRecordScanner', first_line: int)
 
 读取器的异常（数据错误、时间回退，文字同原读取器）；DirectExportUnsupported为某条记录的“导出时钟减分析时间”或日期参照与本文件的常数不同（直接导出不处理，交逐帧路径）；预算错误。
 
-源码：[`src/chronaxis/results/direct_asc.py:123`](../../../src/chronaxis/results/direct_asc.py#L123)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:101`](../../../src/chronaxis/results/direct_asc.py#L101)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_ASCBlock"></a>
 ## `_ASCBlock`
@@ -169,7 +181,7 @@ _record_batches(owner: 'ASCFileScanner | ASCRecordScanner', first_line: int)
 一块ASC文本整批处理后的结果。
 
 buffer为这一块的字节（只读uint8）；line_start、line_end为每行第一个字节与换行符的位置；
-fast_index为整批核对通过的经典数据行的行号（块内，从0开始），fast_stamp、fast_field、columns与它逐个对应；
+fast_index为整批核对通过的数据行的行号（块内，从0开始，升序），fast_kind（帧型）、fast_stamp、fast_field、columns与它逐个对应；
 slow_index为需要逐行解释的行号（非空白且没有通过整批核对的行）。
 
 ```python
@@ -180,9 +192,9 @@ class _ASCBlock
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('buffer', 'line_start', 'line_end', 'fast_index', 'fast_stamp', 'fast_field', 'columns', 'slow_index')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
+|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('buffer', 'line_start', 'line_end', 'fast_index', 'fast_kind', 'fast_stamp', 'fast_field', 'columns', 'slow_index')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_asc.py:153`](../../../src/chronaxis/results/direct_asc.py#L153)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:131`](../../../src/chronaxis/results/direct_asc.py#L131)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_number"></a>
 ## `_number`
@@ -210,7 +222,7 @@ _number(buffer, start, length, limit_digits)
 
 无。位数超限的值没有意义，只看第二项。
 
-源码：[`src/chronaxis/results/direct_asc.py:164`](../../../src/chronaxis/results/direct_asc.py#L164)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:142`](../../../src/chronaxis/results/direct_asc.py#L142)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_word"></a>
 ## `_word`
@@ -238,12 +250,156 @@ bool数组。
 
 无。
 
-源码：[`src/chronaxis/results/direct_asc.py:178`](../../../src/chronaxis/results/direct_asc.py#L178)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:156`](../../../src/chronaxis/results/direct_asc.py#L156)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_stamps"></a>
+## `_stamps`
+
+读出一批行首的时间：整数位、可选的小数点与小数位。
+
+```python
+_stamps(buffer: np.ndarray, begin: np.ndarray, length: np.ndarray) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`buffer`|np.ndarray|是|无|位置或关键字。buffer为块字节|
+|`begin`|np.ndarray|是|无|位置或关键字。begin为各时间字段的起点（int64，不为空）|
+|`length`|np.ndarray|是|无|位置或关键字。length为各时间字段的长度（int64）。|
+
+### 返回说明
+
+(int64纳秒数组, 写法是否可以整批处理的bool数组)。
+
+### 异常说明
+
+无。可以整批处理指不超过10位整数（不超过9223372035秒）、不超过9位小数的十进制数；不满足的那些行，值没有意义。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/direct_asc.py:165`](../../../src/chronaxis/results/direct_asc.py#L165)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_identifiers"></a>
+## `_identifiers`
+
+读出一批十六进制报文ID，末尾的x或X表示扩展帧。
+
+```python
+_identifiers(buffer: np.ndarray, begin: np.ndarray, length: np.ndarray) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`buffer`|np.ndarray|是|无|位置或关键字。buffer为块字节|
+|`begin`|np.ndarray|是|无|位置或关键字。begin为各字段的起点（int64）|
+|`length`|np.ndarray|是|无|位置或关键字。length为各字段的长度（int64）。|
+
+### 返回说明
+
+(ID int64数组, 是否扩展帧bool数组, 是否写法正确且不超出11位或29位的bool数组)。
+
+### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/direct_asc.py:194`](../../../src/chronaxis/results/direct_asc.py#L194)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_directions"></a>
+## `_directions`
+
+读出一批方向字段：Rx、Tx、rx、tx、RX、TX。
+
+```python
+_directions(buffer: np.ndarray, begin: np.ndarray, length: np.ndarray) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`buffer`|np.ndarray|是|无|位置或关键字。buffer为块字节|
+|`begin`|np.ndarray|是|无|位置或关键字。begin为各字段的起点（int64）|
+|`length`|np.ndarray|是|无|位置或关键字。length为各字段的长度（int64）。|
+
+### 返回说明
+
+(是否发送bool数组, 是否写法正确bool数组)。
+
+### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/direct_asc.py:211`](../../../src/chronaxis/results/direct_asc.py#L211)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_fd_lines"></a>
+## `_fd_lines`
+
+核对一批“时间 CANFD 通道 方向 ID [名称] BRS ESI DLC 字节数 数据… [8个附加字段]”的行并读出各字段（MF4-01/E1）。
+
+```python
+_fd_lines(buffer: np.ndarray, token_start: np.ndarray, token_end: np.ndarray, base: np.ndarray, fields: np.ndarray, want_columns: bool) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`buffer`|np.ndarray|是|无|位置或关键字。buffer为块字节|
+|`token_start`|np.ndarray|是|无|位置或关键字。token_start为全块各字段的起点|
+|`token_end`|np.ndarray|是|无|位置或关键字。token_end为全块各字段的终点|
+|`base`|np.ndarray|是|无|位置或关键字。base为这些行第一个字段的序号|
+|`fields`|np.ndarray|是|无|位置或关键字。fields为各行的字段数（不少于6）|
+|`want_columns`|bool|是|无|位置或关键字。want_columns为True时同时给出字段列。|
+
+### 返回说明
+
+(int64纳秒时间, 时间字段末尾的位置, 是否整批核对通过的bool数组, FrameColumns或None)；前两项与字段列里没有通过的行没有意义。
+
+### 异常说明
+
+无。接受的写法与原读取器相同或更严：通道1至65536；ID后面可以有一个名称（不是0也不是1的任何文字）；BRS、ESI为0或1；DLC为一位十六进制，字节数与它对应；每个数据字节两位十六进制，字节之间恰好一个空格；行尾没有别的字段，或恰好8个数，前两个十进制、其余十六进制，都不超过64位。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/direct_asc.py:220`](../../../src/chronaxis/results/direct_asc.py#L220)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_fd_lines-token"></a>
+### `_fd_lines.token`
+
+取每一行的第offset个字段。
+
+```python
+_fd_lines.token(offset: 'int | np.ndarray')
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`offset`|int &#124; np.ndarray|是|无|位置或关键字。offset为字段序号，可为数组。|
+
+#### 返回说明
+
+(起点, 长度)，没有该字段时长度为0。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/results/direct_asc.py:232`](../../../src/chronaxis/results/direct_asc.py#L232)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_asc_block"></a>
 ## `scan_asc_block`
 
-整批处理一块ASC文本：分行、分字段，核对经典数据行并读出时间。
+整批处理一块ASC文本：分行、分字段，核对经典数据行与CAN FD数据行并读出时间。
 
 ```python
 scan_asc_block(raw, want_columns)
@@ -262,24 +418,58 @@ _ASCBlock。
 
 ### 异常说明
 
-无；任何不完全符合的行都只是归入slow_index，由调用方逐行解释。整批核对通过的条件与原读取器的快速路径相同或更严：整行只有可见ASCII字符与空格；时间为不超过10位整数（不超过9223372035秒）、不超过9位小数的十进制数；通道1至65536；ID为不超过8位十六进制，可带x表示扩展帧，且不超出11位或29位；方向为Rx/Tx/rx/tx/RX/TX；类型为d；DLC为一位十六进制，数据字节数为min(DLC, 8)，每个两位十六进制；行尾没有别的字段，或是完整的统计尾“Length = n BitCount = n ID = n”（n为十进制，最后一个等于报文ID）。本函数不依赖任何共享状态，可以在线程里对不同的块同时调用。
+无；任何不完全符合的行都只是归入slow_index，由调用方逐行解释。CAN FD行的条件见_fd_lines；经典数据行整批核对通过的条件与原读取器的快速路径相同或更严：整行只有可见ASCII字符与空格；时间为不超过10位整数（不超过9223372035秒）、不超过9位小数的十进制数；通道1至65536；ID为不超过8位十六进制，可带x表示扩展帧，且不超出11位或29位；方向为Rx/Tx/rx/tx/RX/TX；类型为d；DLC为一位十六进制，数据字节数为min(DLC, 8)，每个两位十六进制；行尾没有别的字段，或是完整的统计尾“Length = n BitCount = n ID = n”（n为十进制，最后一个等于报文ID）。本函数不依赖任何共享状态，可以在线程里对不同的块同时调用。
 
-源码：[`src/chronaxis/results/direct_asc.py:187`](../../../src/chronaxis/results/direct_asc.py#L187)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:298`](../../../src/chronaxis/results/direct_asc.py#L298)（行号对应 Chronaxis 0.7.0 源码）。
 
-<a id="api-scan_asc_block-token"></a>
-### `scan_asc_block.token`
+<a id="api-_classic_lines"></a>
+## `_classic_lines`
+
+核对一批“时间 通道 ID 方向 d DLC 数据…”的行，给出通过的那些行（条件见scan_asc_block）。
+
+```python
+_classic_lines(buffer: np.ndarray, token_start: np.ndarray, token_end: np.ndarray, line_start: np.ndarray, rows: np.ndarray, base: np.ndarray, fields: np.ndarray, want_columns: bool) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`buffer`|np.ndarray|是|无|位置或关键字。buffer为块字节|
+|`token_start`|np.ndarray|是|无|位置或关键字。token_start为全块各字段的起点|
+|`token_end`|np.ndarray|是|无|位置或关键字。token_end为全块各字段的终点|
+|`line_start`|np.ndarray|是|无|位置或关键字。line_start为全块各行的起点|
+|`rows`|np.ndarray|是|无|位置或关键字。rows为候选行的行号|
+|`base`|np.ndarray|是|无|位置或关键字。base为这些行第一个字段的序号|
+|`fields`|np.ndarray|是|无|位置或关键字。fields为各行的字段数（不少于6）|
+|`want_columns`|bool|是|无|位置或关键字。want_columns为True时同时给出字段列。|
+
+### 返回说明
+
+(通过的行号, 帧型uint8数组, int64纳秒时间, 行首到时间文字末尾的字节数, FrameColumns或None)。
+
+### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/direct_asc.py:364`](../../../src/chronaxis/results/direct_asc.py#L364)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_classic_lines-token"></a>
+### `_classic_lines.token`
 
 取每个候选行的第offset个字段。
 
 ```python
-scan_asc_block.token(offset)
+_classic_lines.token(offset: 'int | np.ndarray')
 ```
 
 #### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`offset`|int &#124; numpy.ndarray|是|无|位置或关键字。字段在行内的序号，从0开始；可以给数组，为每个候选行取不同序号的字段。|
+|`offset`|int &#124; np.ndarray|是|无|位置或关键字。offset为字段序号，可为数组。|
 
 #### 返回说明
 
@@ -289,7 +479,7 @@ scan_asc_block.token(offset)
 
 无。
 
-源码：[`src/chronaxis/results/direct_asc.py:230`](../../../src/chronaxis/results/direct_asc.py#L230)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:374`](../../../src/chronaxis/results/direct_asc.py#L374)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_asc_span"></a>
 ## `scan_asc_span`
@@ -320,7 +510,7 @@ OSError为读不到这么多字节（文件在读取期间变短）。每个工�
 
 返回类型：[_ASCBlock](chronaxis.results.direct_asc.md#api-_ASCBlock)。
 
-源码：[`src/chronaxis/results/direct_asc.py:329`](../../../src/chronaxis/results/direct_asc.py#L329)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:430`](../../../src/chronaxis/results/direct_asc.py#L430)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner"></a>
 ## `ASCFileScanner`
@@ -337,7 +527,7 @@ ASCFileScanner(spec, budget, *, want_columns=False, block_bytes=ASC_BLOCK_BYTES,
 ```
 
 
-源码：[`src/chronaxis/results/direct_asc.py:353`](../../../src/chronaxis/results/direct_asc.py#L353)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:454`](../../../src/chronaxis/results/direct_asc.py#L454)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-__init__"></a>
 ### `ASCFileScanner.__init__`
@@ -369,7 +559,7 @@ None。
 
 ASCLayoutUnsupported为编码、解析版本或头部写法不在整批处理范围内（调用方改用ASCRecordScanner）；DirectExportUnsupported为首帧不在直接导出范围内（含原读取器报错）；TypeError为spec类型不对；ValueError为给了进程池却没有给进程数；OSError为打不开文件。
 
-源码：[`src/chronaxis/results/direct_asc.py:362`](../../../src/chronaxis/results/direct_asc.py#L362)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:463`](../../../src/chronaxis/results/direct_asc.py#L463)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_reader"></a>
 ### `ASCFileScanner._reader`
@@ -395,7 +585,7 @@ ASCRead。
 
 原构造错误。只借用它的逐行解释与日期参照规则。
 
-源码：[`src/chronaxis/results/direct_asc.py:405`](../../../src/chronaxis/results/direct_asc.py#L405)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:508`](../../../src/chronaxis/results/direct_asc.py#L508)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_adopt"></a>
 ### `ASCFileScanner._adopt`
@@ -420,7 +610,7 @@ None。
 
 ASCLayoutUnsupported为文件不是十六进制、绝对时间的写法。
 
-源码：[`src/chronaxis/results/direct_asc.py:409`](../../../src/chronaxis/results/direct_asc.py#L409)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:512`](../../../src/chronaxis/results/direct_asc.py#L512)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-analysis_ns"></a>
 ### `ASCFileScanner.analysis_ns`
@@ -445,7 +635,7 @@ int64数组。
 
 无。ASC的分析时间是精确整数。
 
-源码：[`src/chronaxis/results/direct_asc.py:418`](../../../src/chronaxis/results/direct_asc.py#L418)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:521`](../../../src/chronaxis/results/direct_asc.py#L521)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-rebuild_delta"></a>
 ### `ASCFileScanner.rebuild_delta`
@@ -472,7 +662,7 @@ int纳秒。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_asc.py:422`](../../../src/chronaxis/results/direct_asc.py#L422)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:525`](../../../src/chronaxis/results/direct_asc.py#L525)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_blocks"></a>
 ### `ASCFileScanner._blocks`
@@ -497,7 +687,7 @@ ASCFileScanner._blocks(stream)
 
 DirectExportUnsupported为一行超过长度上限；取消回调的异常原样传出。
 
-源码：[`src/chronaxis/results/direct_asc.py:427`](../../../src/chronaxis/results/direct_asc.py#L427)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:530`](../../../src/chronaxis/results/direct_asc.py#L530)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_probe"></a>
 ### `ASCFileScanner._probe`
@@ -524,7 +714,7 @@ ASCFileScanner._probe(stream: 'BinaryIO', middle: int, high: int)
 
 OSError为读文件失败。计时行指行首是十进制时间的行（帧与带时间的事件都算）；文件头、注释等不带时间的行跳过。
 
-源码：[`src/chronaxis/results/direct_asc.py:453`](../../../src/chronaxis/results/direct_asc.py#L453)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:556`](../../../src/chronaxis/results/direct_asc.py#L556)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_locate"></a>
 ### `ASCFileScanner._locate`
@@ -554,7 +744,7 @@ OSError为读文件失败。前提是文件内时间不减。收窄到SEEK_WINDO
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_asc.py:481`](../../../src/chronaxis/results/direct_asc.py#L481)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:584`](../../../src/chronaxis/results/direct_asc.py#L584)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_range_blocks"></a>
 ### `ASCFileScanner._range_blocks`
@@ -582,7 +772,7 @@ ASCFileScanner._range_blocks(stream: 'BinaryIO', ranges: 'Sequence[tuple[int, in
 
 DirectExportUnsupported为一行超过长度上限；OSError为读文件失败；取消回调的异常原样传出。做法: 日期参照确定之前按HEAD_BYTES顺序读；之后每读一块前看已处理到的时间——已过当前范围的终点就换下一个范围（没有了就结束），还没到当前范围的起点且值得跳就二分定位过去。已处理到的时间由_finish更新，提前读入几块时它滞后几块，只会多读，不会少读。
 
-源码：[`src/chronaxis/results/direct_asc.py:498`](../../../src/chronaxis/results/direct_asc.py#L498)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:601`](../../../src/chronaxis/results/direct_asc.py#L601)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-tail_key"></a>
 ### `ASCFileScanner.tail_key`
@@ -608,7 +798,7 @@ int纳秒；没有任何帧的文件为None。
 
 同batches()。结果只算一次。末尾这一段里没有帧（例如文件以大段注释结束）时把这一段放大再读，直到读到帧为止。
 
-源码：[`src/chronaxis/results/direct_asc.py:553`](../../../src/chronaxis/results/direct_asc.py#L553)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:656`](../../../src/chronaxis/results/direct_asc.py#L656)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-batches"></a>
 ### `ASCFileScanner.batches`
@@ -633,7 +823,7 @@ ASCFileScanner.batches(ranges: 'Sequence[tuple[int, int]] | None'=None)
 
 DirectExportUnsupported为出现直接导出不处理的内容；CANTextError为文件内时间回退；OSError为读文件失败；取消回调的异常原样传出。有线程池时提前读入几块并同时做整批处理；需要逐行解释的行与时间先后的核对仍在本线程按文件先后做。处理期间按块大小的若干倍预约内存，生成器结束或被关闭时归还。按范围读时被跳过的字节不检查，见模块说明。
 
-源码：[`src/chronaxis/results/direct_asc.py:579`](../../../src/chronaxis/results/direct_asc.py#L579)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:682`](../../../src/chronaxis/results/direct_asc.py#L682)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_scan"></a>
 ### `ASCFileScanner._scan`
@@ -659,7 +849,7 @@ ASCFileScanner._scan(ranges: 'Sequence[tuple[int, int]] | None', tail_from: 'int
 
 同batches()。
 
-源码：[`src/chronaxis/results/direct_asc.py:591`](../../../src/chronaxis/results/direct_asc.py#L591)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:694`](../../../src/chronaxis/results/direct_asc.py#L694)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_block_batches"></a>
 ### `ASCFileScanner._block_batches`
@@ -689,7 +879,7 @@ ASCFileScanner._block_batches(blocks: 'Iterator[tuple[int, bytes, bool]]', reade
 
 同batches()；ASCLayoutUnsupported为某一块里有整批处理不认的写法。
 
-源码：[`src/chronaxis/results/direct_asc.py:621`](../../../src/chronaxis/results/direct_asc.py#L621)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:724`](../../../src/chronaxis/results/direct_asc.py#L724)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_resume_line"></a>
 ### `ASCFileScanner._resume_line`
@@ -716,7 +906,7 @@ OSError为读文件失败。跳过的字节段里的行要另外数上（只在�
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_asc.py:644`](../../../src/chronaxis/results/direct_asc.py#L644)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:747`](../../../src/chronaxis/results/direct_asc.py#L747)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_take"></a>
 ### `ASCFileScanner._take`
@@ -745,7 +935,7 @@ DirectExportUnsupported为工作进程异常结束或读到的字节与本进程
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_asc.py:657`](../../../src/chronaxis/results/direct_asc.py#L657)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:760`](../../../src/chronaxis/results/direct_asc.py#L760)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-frame_line"></a>
 ### `ASCFileScanner.frame_line`
@@ -774,7 +964,7 @@ OSError为读文件失败。做法: 这一行行首在文件里的字节位置�
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_asc.py:674`](../../../src/chronaxis/results/direct_asc.py#L674)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:777`](../../../src/chronaxis/results/direct_asc.py#L777)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_explain"></a>
 ### `ASCFileScanner._explain`
@@ -802,7 +992,7 @@ ASCFileScanner._explain(reader, state, text, number)
 
 DirectExportUnsupported为原读取器报错、文件写法不在范围内或日期参照与构造时不同。
 
-源码：[`src/chronaxis/results/direct_asc.py:695`](../../../src/chronaxis/results/direct_asc.py#L695)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:798`](../../../src/chronaxis/results/direct_asc.py#L798)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_finish"></a>
 ### `ASCFileScanner._finish`
@@ -832,7 +1022,7 @@ FrameBatch。
 
 返回类型：[FrameBatch](chronaxis.results.direct_frames.md#api-FrameBatch)。
 
-源码：[`src/chronaxis/results/direct_asc.py:717`](../../../src/chronaxis/results/direct_asc.py#L717)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:820`](../../../src/chronaxis/results/direct_asc.py#L820)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_finish-decode"></a>
 ### `ASCFileScanner._finish.decode`
@@ -857,7 +1047,7 @@ ASCFileScanner._finish.decode(index)
 
 DirectExportUnsupported为编码错误。
 
-源码：[`src/chronaxis/results/direct_asc.py:734`](../../../src/chronaxis/results/direct_asc.py#L734)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:837`](../../../src/chronaxis/results/direct_asc.py#L837)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCFileScanner-_finish-resolve_with_fast"></a>
 ### `ASCFileScanner._finish.resolve_with_fast`
@@ -883,7 +1073,7 @@ None。
 
 DirectExportUnsupported为原读取器报错或看过之后仍没有确定参照。
 
-源码：[`src/chronaxis/results/direct_asc.py:745`](../../../src/chronaxis/results/direct_asc.py#L745)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:848`](../../../src/chronaxis/results/direct_asc.py#L848)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCRecordScanner"></a>
 ## `ASCRecordScanner`
@@ -901,7 +1091,7 @@ ASCRecordScanner(spec: ASCSpec, budget: 'ResourceBudget', *, check_cancel: 'Call
 ```
 
 
-源码：[`src/chronaxis/results/direct_asc.py:852`](../../../src/chronaxis/results/direct_asc.py#L852)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:927`](../../../src/chronaxis/results/direct_asc.py#L927)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCRecordScanner-__init__"></a>
 ### `ASCRecordScanner.__init__`
@@ -930,7 +1120,7 @@ TypeError为spec类型不对；DirectExportUnsupported为第一帧读不出（�
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/direct_asc.py:862`](../../../src/chronaxis/results/direct_asc.py#L862)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:937`](../../../src/chronaxis/results/direct_asc.py#L937)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCRecordScanner-analysis_ns"></a>
 ### `ASCRecordScanner.analysis_ns`
@@ -957,7 +1147,7 @@ int64数组。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_asc.py:894`](../../../src/chronaxis/results/direct_asc.py#L894)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:969`](../../../src/chronaxis/results/direct_asc.py#L969)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCRecordScanner-rebuild_delta"></a>
 ### `ASCRecordScanner.rebuild_delta`
@@ -984,7 +1174,7 @@ int纳秒。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_asc.py:898`](../../../src/chronaxis/results/direct_asc.py#L898)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:973`](../../../src/chronaxis/results/direct_asc.py#L973)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCRecordScanner-batches"></a>
 ### `ASCRecordScanner.batches`
@@ -1010,7 +1200,7 @@ ASCRecordScanner.batches()
 
 原读取器的异常（数据错误、时间回退，文字同原读取器）；DirectExportUnsupported为某条记录的时间换算或日期参照与本文件的常数不同；预算错误。
 
-源码：[`src/chronaxis/results/direct_asc.py:902`](../../../src/chronaxis/results/direct_asc.py#L902)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:977`](../../../src/chronaxis/results/direct_asc.py#L977)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ASCRecordScanner-frame_line"></a>
 ### `ASCRecordScanner.frame_line`
@@ -1039,7 +1229,7 @@ int（从1开始）。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/direct_asc.py:910`](../../../src/chronaxis/results/direct_asc.py#L910)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:985`](../../../src/chronaxis/results/direct_asc.py#L985)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-rewrite_asc_lines"></a>
 ## `rewrite_asc_lines`
@@ -1069,7 +1259,7 @@ rewrite_asc_lines(buffer, start, length, field, line_ns, channel=None)
 
 DirectExportUnsupported为给了channel、却在某行时间后面找不到通道数字。新时间右对齐写在原时间字段里（行首的空格也算字段）；写不下时在行首加宽。行尾不是CR+LF的行补上CR，使输出行尾统一。给了channel时再改通道数字（见_rewrite_asc_channels）。行的其余字节原样保留。
 
-源码：[`src/chronaxis/results/direct_asc.py:916`](../../../src/chronaxis/results/direct_asc.py#L916)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:991`](../../../src/chronaxis/results/direct_asc.py#L991)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_skip_blank"></a>
 ## `_skip_blank`
@@ -1098,7 +1288,7 @@ _skip_blank(rows: 'np.ndarray', at: 'np.ndarray', end: 'np.ndarray') -> 'np.ndar
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/direct_asc.py:952`](../../../src/chronaxis/results/direct_asc.py#L952)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:1027`](../../../src/chronaxis/results/direct_asc.py#L1027)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_rewrite_asc_channels"></a>
 ## `_rewrite_asc_channels`
@@ -1129,7 +1319,7 @@ DirectExportUnsupported为某行时间后面找不到通道数字。通道的位
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/direct_asc.py:971`](../../../src/chronaxis/results/direct_asc.py#L971)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:1046`](../../../src/chronaxis/results/direct_asc.py#L1046)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_SpecialRecord"></a>
 ## `_SpecialRecord`
@@ -1146,7 +1336,7 @@ _SpecialRecord(frame)
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('frame', 'remote_dlc_known')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/direct_asc.py:1022`](../../../src/chronaxis/results/direct_asc.py#L1022)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:1097`](../../../src/chronaxis/results/direct_asc.py#L1097)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_SpecialRecord-__init__"></a>
 ### `_SpecialRecord.__init__`
@@ -1171,7 +1361,186 @@ None。
 
 无。
 
-源码：[`src/chronaxis/results/direct_asc.py:1027`](../../../src/chronaxis/results/direct_asc.py#L1027)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:1102`](../../../src/chronaxis/results/direct_asc.py#L1102)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_table_time"></a>
+## `_table_time`
+
+把各行的时间写进表的第0—21列（第21列是空格）。
+
+```python
+_table_time(table: np.ndarray, keep: np.ndarray, seconds: np.ndarray, nanos: np.ndarray) -> None
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`table`|np.ndarray|是|无|位置或关键字。table为字符表|
+|`keep`|np.ndarray|是|无|位置或关键字。keep为要保留的格子|
+|`seconds`|np.ndarray|是|无|位置或关键字。seconds为时间的整数秒部分（int64，非负）|
+|`nanos`|np.ndarray|是|无|位置或关键字。nanos为纳秒部分（int64，非负）。|
+
+### 返回说明
+
+None。
+
+### 异常说明
+
+无。十进制数字三位一组查表写入，比逐位做除法快；每组先取商和余数，再查出三个字符。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/direct_asc.py:1107`](../../../src/chronaxis/results/direct_asc.py#L1107)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_table_channel"></a>
+## `_table_channel`
+
+把各行的通道（最多5位）写进表的第at列起的5列，后面一列是空格。
+
+```python
+_table_channel(table: np.ndarray, keep: np.ndarray, at: int, channel: np.ndarray) -> None
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`table`|np.ndarray|是|无|位置或关键字。table为字符表|
+|`keep`|np.ndarray|是|无|位置或关键字。keep为要保留的格子|
+|`at`|int|是|无|位置或关键字。at为起始列|
+|`channel`|np.ndarray|是|无|位置或关键字。channel为通道（uint32，1至65536）。|
+
+### 返回说明
+
+None。
+
+### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/direct_asc.py:1129`](../../../src/chronaxis/results/direct_asc.py#L1129)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_table_identifier"></a>
+## `_table_identifier`
+
+把各行的ID（最多8位小写十六进制）写进表的第at列起的8列，再后一列写扩展帧的x，然后一列是空格。
+
+```python
+_table_identifier(table: np.ndarray, keep: np.ndarray, at: int, value: np.ndarray) -> None
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`table`|np.ndarray|是|无|位置或关键字。table为字符表|
+|`keep`|np.ndarray|是|无|位置或关键字。keep为要保留的格子|
+|`at`|int|是|无|位置或关键字。at为起始列|
+|`value`|np.ndarray|是|无|位置或关键字。value为identifier列（最高位为扩展标志，uint32）。|
+
+### 返回说明
+
+None。
+
+### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/direct_asc.py:1139`](../../../src/chronaxis/results/direct_asc.py#L1139)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_table_payload"></a>
+## `_table_payload`
+
+把各行的数据字节写进表的第at列起：每个字节三列（空格与两位小写十六进制），只保留前size个字节；最后两列写回车换行。
+
+```python
+_table_payload(table: np.ndarray, keep: np.ndarray, at: int, data: np.ndarray, size: np.ndarray) -> None
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`table`|np.ndarray|是|无|位置或关键字。table为字符表，宽度为at加3倍data宽度再加2|
+|`keep`|np.ndarray|是|无|位置或关键字。keep为要保留的格子|
+|`at`|int|是|无|位置或关键字。table为字符表，宽度为at加3倍data宽度再加2；at为起始列|
+|`data`|np.ndarray|是|无|位置或关键字。table为字符表，宽度为at加3倍data宽度再加2；data为数据字节矩阵|
+|`size`|np.ndarray|是|无|位置或关键字。size为各行字节数。|
+
+### 返回说明
+
+None。
+
+### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/direct_asc.py:1153`](../../../src/chronaxis/results/direct_asc.py#L1153)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_classic_text"></a>
+## `_classic_text`
+
+把一批经典数据帧写成文本行。
+
+```python
+_classic_text(columns: FrameColumns, seconds: np.ndarray, nanos: np.ndarray) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`columns`|[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)|是|无|位置或关键字。columns为这些帧的字段列（已核对范围）|
+|`seconds`|np.ndarray|是|无|位置或关键字。seconds为各行时间的整数秒部分|
+|`nanos`|np.ndarray|是|无|位置或关键字。nanos为纳秒部分。|
+
+### 返回说明
+
+(uint8数组，各行首尾相接；各行字节数int64数组)。
+
+### 异常说明
+
+无。先按最宽的排法放进固定70列的表，再把用不到的格子去掉。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/direct_asc.py:1166`](../../../src/chronaxis/results/direct_asc.py#L1166)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_fd_text"></a>
+## `_fd_text`
+
+把一批CAN FD数据帧写成文本行（MF4-01/E1）。
+
+```python
+_fd_text(columns: FrameColumns, seconds: np.ndarray, nanos: np.ndarray) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`columns`|[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)|是|无|位置或关键字。columns为这些帧的字段列（写法规整、已核对范围）|
+|`seconds`|np.ndarray|是|无|位置或关键字。seconds为各行时间的整数秒部分|
+|`nanos`|np.ndarray|是|无|位置或关键字。nanos为纳秒部分。|
+
+### 返回说明
+
+(uint8数组，各行首尾相接；各行字节数int64数组)。
+
+### 异常说明
+
+无。做法与_classic_text相同，表的宽度按最长的一帧。行的写法（BUG-ASC-005）: CANoe按固定列宽读CANFD行，所以这里几个字段要右对齐、前面补空格——时间11列、通道3列、ID（连同扩展帧的x）8列、字节数2列；方向后面3个空格，ID后面是两个空格加名称一栏32个空格；数据字节后面是8个附加字段（见_FD_TAIL），其中Flags为0x1000（CAN FD帧）加0x2000（BRS）、0x4000（ESI），其余的量程序不知道，按规范写0。写出的行与frame_exports._asc_line逐字节相同。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/direct_asc.py:1185`](../../../src/chronaxis/results/direct_asc.py#L1185)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-build_asc_lines"></a>
 ## `build_asc_lines`
@@ -1196,6 +1565,6 @@ build_asc_lines(columns, kind, line_ns)
 
 ### 异常说明
 
-DirectExportUnsupported为出现原有导出会拒绝的帧（标准帧ID超出11位、DLC或通道超出范围、没有原帧可用的特殊帧等），由原有路径处理或报出原错误。行格式: “时间 通道 ID[x] Rx|Tx d DLC 数据…”，十六进制小写、字段间一个空格；远程帧为“时间 通道 ID[x] Rx|Tx r [DLC]”。做法: 经典数据帧先按最宽的排法放进固定70列的表，再把用不到的列去掉。远程帧、错误帧、CAN FD帧很少，逐行生成（后两种用原有导出的行写法）后插回原位置。
+DirectExportUnsupported为出现原有导出会拒绝的帧（标准帧ID超出11位、DLC或通道超出范围、没有原帧可用的特殊帧等），由原有路径处理或报出原错误。行格式: “时间 通道 ID[x] Rx|Tx d DLC 数据…”，十六进制小写、字段间一个空格；远程帧为“时间 通道 ID[x] Rx|Tx r [DLC]”；CAN FD帧按CANoe的列宽写，并带8个附加字段（BUG-ASC-005，见_fd_text）：“时间 CANFD 通道 Rx|Tx ID BRS ESI DLC 字节数 数据… 0 0 Flags 0 0 0 0 0”，其中时间右对齐11列、通道3列、ID连同扩展帧的x共8列、字节数2列，方向后面3个空格，ID后面两个空格加名称一栏32个空格。做法: 经典数据帧、写法规整的CAN FD帧各自整批生成（_classic_text、_fd_text）；远程帧、错误帧与写法不规整的CAN FD帧很少，逐行生成（后两种用原有导出的行写法），最后按帧的先后编成一串。
 
-源码：[`src/chronaxis/results/direct_asc.py:1032`](../../../src/chronaxis/results/direct_asc.py#L1032)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/direct_asc.py:1238`](../../../src/chronaxis/results/direct_asc.py#L1238)（行号对应 Chronaxis 0.7.0 源码）。

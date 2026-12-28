@@ -14,6 +14,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
+from time import perf_counter_ns
 from uuid import uuid4
 from ..planning.plan import AnalysisPlan
 from ..planning.legacy_execution import require_can_decode_scope
@@ -61,6 +62,7 @@ class RunSession:
         self._constructing = None
         self._artifact_exports = None
         self._path = self._run_id = self._started_at = None
+        self._report_facts = None  # HTML报告要用的事实；不写报告时一直为None。
         self._path_identity = None
         self._owns_path = False
         self._retain_work = plan.diagnostics.retain_work
@@ -75,7 +77,7 @@ class RunSession:
             # 原计划共享同一套绑定；按对象身份收一次声明费用，不按计算项重复展开。
             # 新需求集合/定位索引另按声明个数付费，不用共享树大小乘放大系数。
             declarations = (plan.bindings, plan.rules, plan.windows, plan.calculations,
-                            plan.message_calculations, plan.intervals, plan.derived)
+                            plan.message_calculations, plan.intervals, plan.derived, plan.edit_values)
             index_count = (len(plan.signals) + len(plan.sources) + len(plan.rules)
                            + len(plan.windows) + len(plan.calculations) + len(plan.message_calculations))
             _reserve_owned_ram(self, 65536 + static_metadata_bytes(declarations)
@@ -95,6 +97,7 @@ class RunSession:
             self._owns_path = True
             self._run_id = uuid4().hex
             self._started_at = datetime.now(timezone.utc).isoformat()
+            self._began_ns = perf_counter_ns()  # 与上一行同一刻，HTML报告算耗时用；系统时间中途可能被校准，不能相减。
         except BaseException as exc:
             # 本构造只有自有有限费用与新根；关闭不删除文件，也不向未取得的目录写诊断。
             self._failed = True
@@ -218,7 +221,7 @@ class RunSession:
             result_options = ({'owned_work': (self._path, self._path_identity)})
             self._construct('_result', AnalysisResult, self._spool, self._metadata,
                 table_format=self._plan.outputs.tables, artifact_exports=self._artifact_exports,
-                **result_options)
+                report_facts=self._report_facts, **result_options)
             self._owns_path = False
             # 构造成功时实际result已拥有同一导出仓；在父槽可达后才撤会话责任。
             self._artifact_exports = None
@@ -271,6 +274,10 @@ class RunSession:
         for exports in (self._record_calculations._exports, self._record_calculations._direct_exports):
             if exports is not None:
                 exports.take_exports(self)
+        if plan.outputs.html_report:
+            # 报告的代码只在要写报告时加载；事实在关闭输入之前取，不读文件。
+            from ..report.run_facts import collect_facts
+            self._report_facts = collect_facts(plan, self._began_ns, *self._record_calculations.report_inputs())
         diagnostic_inputs=(() if self._record_calculations._diagnostics is None else
             self._record_calculations._diagnostics.summaries(self._record_calculations._cursors))
         frame_notices = tuple((cursor.source_name, notice) for cursor in self._record_calculations._cursors
@@ -380,7 +387,7 @@ class RunSession:
         参数: 无。返回: None。异常: 无；不修改调用方计划或已经移交的结果。
         """
         self._requirements = None
-        self._plan = self._metadata = self._run_id = self._started_at = None
+        self._plan = self._metadata = self._run_id = self._started_at = self._report_facts = None
 
     def _release_costs(self):
         """逐笔释放本owner真实槽，覆盖释放前后取消。参数: 无。返回: None。异常: 原预算错误。

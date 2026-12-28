@@ -4,7 +4,7 @@
 
 Root `outputs` selects result table formats, per-message contributions, and additional data exports. `AnalysisRunner.run()` performs the analysis and prepares staged output; `result.write(output_directory)` publishes it. CLI `run` performs both steps.
 
-Analysis tables describe what happened and the calculated values. Signal CSV files contain timestamps and values. ASC, BLF or frame CSV files contain CAN message bytes. These outputs serve different purposes and can be requested together. Input and output formats need not match: ASC input can be exported as BLF.
+Analysis tables describe what happened and the calculated values. Signal CSV and signal MF4 files contain timestamps and values. ASC, BLF, MF4 or frame CSV files contain CAN message bytes. These outputs serve different purposes and can be requested together. Input and output formats need not match: ASC input can be exported as BLF.
 
 **Resampling** produces values at regularly spaced times you specify. For example, if voltage is 10 V at 10 ms and 120 V at 120 ms, an output every 100 ms can estimate 100 V at 100 ms along the straight line between those observations. The output marks that value `estimated`; it is not an actual sample at 100 ms. Because it uses the later 120 ms observation, this is an offline operation. Rules and integration still use the original data, not these estimates.
 
@@ -29,7 +29,7 @@ Choose your output directory freely. Existing result directories can be reused: 
 | `signal_csv` | Object or `null` | No | `null`, disabled | Enable selected original-signal export, optionally with resampling. See [Signal exports](signal-exports.md). |
 | `can_frames` | Object or `null` | No | `null`, disabled | Enable frame export from one CAN source, choosing format and optional reconstruction; at least `format` and the output file name `name` are required. See [CAN exports](can-exports.md). |
 
-BLF, ASC, and raw-message CSV frame exports all use `outputs.can_frames`.
+BLF, ASC, MF4, and raw-message CSV frame exports all use `outputs.can_frames`.
 
 <a id="export-scope"></a>
 <a id="导出范围"></a>
@@ -37,19 +37,20 @@ BLF, ASC, and raw-message CSV frame exports all use `outputs.can_frames`.
 
 | `scope` value | Effect | Supported exports |
 |---|---|---|
-| Omitted or `session` | Export the session range; CAN original frames are exported up to and including the last record, unless an explicit `dataset.domain` ends no later than it. | Signal CSV and CAN frames |
+| Omitted or `session` | Export the session range, up to and including the last record: signal updates and original CAN frames at that instant are written, unless an explicit `dataset.domain` ends no later than it. | Signal CSV and CAN frames |
 | `{window: context}` | Export segments from the window named `context`. | Signal CSV and CAN frames |
 | `{windows: all}` | Export segments from every window. | CAN frames only |
 
 Window names come from `windows[].name`. Set the choice in `outputs.signal_csv.scope` or `outputs.can_frames.scope`; do not add a separate `window` field. `null` is not a valid scope. Signal export may omit scope for the session range. Specify one named window only when selecting window-based export; signal export does not accept `windows: all`.
 
-Each export chooses its own scope independently. Ranges include the start and exclude the end: a 1–2 second segment includes 1 second but not 2 seconds. Interpolation does not borrow samples from outside the requested range to fill endpoints.
+Each export chooses its own scope independently. Ranges include the start and exclude the end: a 1–2 second segment includes 1 second but not 2 seconds. Interpolation does not borrow samples from outside the requested range to fill endpoints. There is one exception: when a session export ends at the last record, the records at that instant are written as usual and are also used as the right-hand endpoint for interpolation; resampling grid points still exclude that instant.
 
 <a id="选择导出类型"></a>
 ## Choose an export type
 
 - [Signal CSV and resampling](signal-exports.md): export physical-value updates or regularly spaced values.
-- [CAN frames and resampling](can-exports.md): export original frames as ASC, BLF or CSV, or reconstruct selected fields.
+- [CAN frames and resampling](can-exports.md): export original frames as ASC, BLF, MF4 or CSV, or reconstruct selected fields.
+- [Writing the signals of an analysis to MF4](mdf-files.md#mdf-export): fields and an example of `outputs.signal_mf4`.
 
 <a id="输出文件位置"></a>
 ## Find the output files

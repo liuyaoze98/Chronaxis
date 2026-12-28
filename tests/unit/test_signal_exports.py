@@ -104,6 +104,28 @@ class SignalExportTests(unittest.TestCase):
         self.assertEqual(seen,[0,1,2,3,'closed'])
         self.assertEqual(self.rows(self.run_export([],interval=Interval(2,2),target='empty')),[])
 
+    def test_observed_end_at_the_last_record_keeps_its_update(self):
+        """读完后把范围收到最后一条记录时，恰在这一刻的更新照常写出；范围按写明的终点收紧时仍不含终点（SIGNAL-END-01）。
+        参数: 无。返回: None。异常: 断言失败。
+        依据: 电压在10、50、100各有一次更新，范围起初到200，读完后收到100。告知“止于最后一条记录”时三条都写出，否则只写前两条；
+        清单的end_inclusive记下是哪一种。"""
+        import json
+        from chronaxis.results.signal_exports import SignalCSVWriter
+        for include,times in ((True,['10','50','100']),(False,['10','50'])):
+            owner=SignalCSVWriter(self.spec,Interval(0,200),self.root/f'end-{include}',self.budget,device_label='home',timestamped=True)
+            try:
+                for record in (sample(10,10.0),sample(50,50.0,sequence=1)):
+                    owner.push(record)
+                owner.observed_end(100,include)
+                owner.push(sample(100,100.0,sequence=2))
+                path=owner.complete()
+            finally:
+                owner.close()
+            self.assertEqual([r['time_ns'] for r in self.rows(path)],times)
+            manifest=json.loads(published_file(path,'manifest.json').read_text(encoding='utf-8'))
+            self.assertEqual((manifest['rows'],manifest['range_ns'],manifest['end_inclusive']),(len(times),[0,100],include))
+            self.assertEqual(self.budget.ram_bytes,0)
+
     def test_unknown_or_unselected_signal_does_not_create_rows(self):
         """只消费所选列但不补没有观测的信号。参数: 无。返回: None。异常: 断言失败。
         """

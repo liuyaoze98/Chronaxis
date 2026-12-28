@@ -89,7 +89,7 @@ _BlockValueError(row: int, cause: Exception) -> None
 继承关系：Exception。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/signal_csv.py:65`](../../../src/chronaxis/sources/signal_csv.py#L65)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:65`](../../../src/chronaxis/sources/signal_csv.py#L65)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_BlockValueError-__init__"></a>
 ### `_BlockValueError.__init__`
@@ -117,7 +117,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:68`](../../../src/chronaxis/sources/signal_csv.py#L68)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:68`](../../../src/chronaxis/sources/signal_csv.py#L68)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock"></a>
 ## `_RowBlock`
@@ -135,7 +135,7 @@ _RowBlock(owner: 'SignalCSVSourceAdapter', selected: tuple, request: ReadRequest
 ```
 
 
-源码：[`src/chronaxis/sources/signal_csv.py:74`](../../../src/chronaxis/sources/signal_csv.py#L74)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:74`](../../../src/chronaxis/sources/signal_csv.py#L74)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-__init__"></a>
 ### `_RowBlock.__init__`
@@ -164,7 +164,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:84`](../../../src/chronaxis/sources/signal_csv.py#L84)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:84`](../../../src/chronaxis/sources/signal_csv.py#L84)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-bind"></a>
 ### `_RowBlock.bind`
@@ -191,7 +191,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:111`](../../../src/chronaxis/sources/signal_csv.py#L111)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:111`](../../../src/chronaxis/sources/signal_csv.py#L111)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-time_ns"></a>
 ### `_RowBlock.time_ns`
@@ -218,7 +218,7 @@ convert_time与checked_add_ns的原错误（文本不合法、超出范围）。
 
 返回类型：int。
 
-源码：[`src/chronaxis/sources/signal_csv.py:121`](../../../src/chronaxis/sources/signal_csv.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:121`](../../../src/chronaxis/sources/signal_csv.py#L121)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-cost"></a>
 ### `_RowBlock.cost`
@@ -246,7 +246,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/sources/signal_csv.py:140`](../../../src/chronaxis/sources/signal_csv.py#L140)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:140`](../../../src/chronaxis/sources/signal_csv.py#L140)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-append"></a>
 ### `_RowBlock.append`
@@ -276,7 +276,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:144`](../../../src/chronaxis/sources/signal_csv.py#L144)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:144`](../../../src/chronaxis/sources/signal_csv.py#L144)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-clear"></a>
 ### `_RowBlock.clear`
@@ -303,7 +303,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:151`](../../../src/chronaxis/sources/signal_csv.py#L151)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:151`](../../../src/chronaxis/sources/signal_csv.py#L151)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-first_error"></a>
 ### `_RowBlock.first_error`
@@ -327,7 +327,7 @@ _RowBlock.first_error() -> '_BlockValueError | None'
 
 返回类型：[_BlockValueError](chronaxis.sources.signal_csv.md#api-_BlockValueError) &#124; None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:156`](../../../src/chronaxis/sources/signal_csv.py#L156)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:156`](../../../src/chronaxis/sources/signal_csv.py#L156)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-columns"></a>
 ### `_RowBlock.columns`
@@ -355,7 +355,7 @@ _BlockValueError为某个单元格解析失败——带按“先行后列”最�
 
 返回类型：dict。
 
-源码：[`src/chronaxis/sources/signal_csv.py:164`](../../../src/chronaxis/sources/signal_csv.py#L164)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:164`](../../../src/chronaxis/sources/signal_csv.py#L164)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-_column"></a>
 ### `_RowBlock._column`
@@ -383,7 +383,7 @@ _BlockValueError为某个单元格解析失败。做法: 缺失标记先挑出�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/signal_csv.py:184`](../../../src/chronaxis/sources/signal_csv.py#L184)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:184`](../../../src/chronaxis/sources/signal_csv.py#L184)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-_slow"></a>
 ### `_RowBlock._slow`
@@ -411,7 +411,7 @@ _BlockValueError。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/signal_csv.py:232`](../../../src/chronaxis/sources/signal_csv.py#L232)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:232`](../../../src/chronaxis/sources/signal_csv.py#L232)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RowBlock-batch"></a>
 ### `_RowBlock.batch`
@@ -440,7 +440,7 @@ _BlockValueError为取值解析失败；SignalSeries与SignalBatch的校验错�
 
 返回类型：[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)。
 
-源码：[`src/chronaxis/sources/signal_csv.py:250`](../../../src/chronaxis/sources/signal_csv.py#L250)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:250`](../../../src/chronaxis/sources/signal_csv.py#L250)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-choice_text"></a>
 ## `choice_text`
@@ -467,7 +467,7 @@ str。布尔使用'true'或'false'，整数使用十进制文本，字符串保�
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/signal_csv.py:276`](../../../src/chronaxis/sources/signal_csv.py#L276)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:276`](../../../src/chronaxis/sources/signal_csv.py#L276)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter"></a>
 ## `SignalCSVSourceAdapter`
@@ -484,7 +484,7 @@ SignalCSVSourceAdapter(spec: SignalCSVSpec, session_id: str, signals: tuple[Sign
 ```
 
 
-源码：[`src/chronaxis/sources/signal_csv.py:294`](../../../src/chronaxis/sources/signal_csv.py#L294)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:294`](../../../src/chronaxis/sources/signal_csv.py#L294)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-__init__"></a>
 ### `SignalCSVSourceAdapter.__init__`
@@ -526,7 +526,7 @@ ValueError: 会话、信号归属、别名冲突，或原码文本与缺失标�
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:303`](../../../src/chronaxis/sources/signal_csv.py#L303)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:303`](../../../src/chronaxis/sources/signal_csv.py#L303)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_ensure_open"></a>
 ### `SignalCSVSourceAdapter._ensure_open`
@@ -554,7 +554,7 @@ SourceClosedError包含当前来源名。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:359`](../../../src/chronaxis/sources/signal_csv.py#L359)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:359`](../../../src/chronaxis/sources/signal_csv.py#L359)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-describe"></a>
 ### `SignalCSVSourceAdapter.describe`
@@ -584,7 +584,7 @@ TypeError或ValueError: 字段元数据或描述模型结构错误。
 
 返回类型：[SourceDescription](chronaxis.sources.models.md#api-SourceDescription)。
 
-源码：[`src/chronaxis/sources/signal_csv.py:371`](../../../src/chronaxis/sources/signal_csv.py#L371)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:371`](../../../src/chronaxis/sources/signal_csv.py#L371)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-iter_batches"></a>
 ### `SignalCSVSourceAdapter.iter_batches`
@@ -619,7 +619,7 @@ SourceReadError: 实际迭代时失败，附来源、文件、物理行及原异
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/signal_csv.py:396`](../../../src/chronaxis/sources/signal_csv.py#L396)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:396`](../../../src/chronaxis/sources/signal_csv.py#L396)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_request_batches"></a>
 ### `SignalCSVSourceAdapter._request_batches`
@@ -652,7 +652,7 @@ SignalCSVSourceAdapter._request_batches(request: ReadRequest, observation_sink=N
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/signal_csv.py:413`](../../../src/chronaxis/sources/signal_csv.py#L413)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:413`](../../../src/chronaxis/sources/signal_csv.py#L413)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_request_batches-iterate"></a>
 ### `SignalCSVSourceAdapter._request_batches.iterate`
@@ -680,7 +680,7 @@ SignalCSVSourceAdapter._request_batches.iterate() -> Iterator[SignalBatch]
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/signal_csv.py:432`](../../../src/chronaxis/sources/signal_csv.py#L432)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:432`](../../../src/chronaxis/sources/signal_csv.py#L432)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_parse_value"></a>
 ### `SignalCSVSourceAdapter._parse_value`
@@ -712,7 +712,7 @@ ValueError: 布尔文本不合法、数值语法错误、解析资源超限、�
 
 返回类型：int &#124; float &#124; bool &#124; str &#124; None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:466`](../../../src/chronaxis/sources/signal_csv.py#L466)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:466`](../../../src/chronaxis/sources/signal_csv.py#L466)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_close_handle"></a>
 ### `SignalCSVSourceAdapter._close_handle`
@@ -740,7 +740,7 @@ None。无论关闭成功与否都移除本句柄登记，不删除文件。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:538`](../../../src/chronaxis/sources/signal_csv.py#L538)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:538`](../../../src/chronaxis/sources/signal_csv.py#L538)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_read_resources"></a>
 ### `SignalCSVSourceAdapter._read_resources`
@@ -765,7 +765,7 @@ SignalCSVSourceAdapter._read_resources(request: ReadRequest)
 
 执行层子类可在申请预算失败时抛错；不涉及旧报文reader或DBC。
 
-源码：[`src/chronaxis/sources/signal_csv.py:565`](../../../src/chronaxis/sources/signal_csv.py#L565)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:565`](../../../src/chronaxis/sources/signal_csv.py#L565)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_iterate"></a>
 ### `SignalCSVSourceAdapter._iterate`
@@ -799,7 +799,7 @@ SourceReadError: 文件、表头、行、时间、数值或协议校验失败；
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/signal_csv.py:574`](../../../src/chronaxis/sources/signal_csv.py#L574)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:574`](../../../src/chronaxis/sources/signal_csv.py#L574)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_block_setup"></a>
 ### `SignalCSVSourceAdapter._block_setup`
@@ -828,7 +828,7 @@ _RowBlock，或None表示保持逐单元格读取。
 
 返回类型：[_RowBlock](chronaxis.sources.signal_csv.md#api-_RowBlock) &#124; None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:834`](../../../src/chronaxis/sources/signal_csv.py#L834)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:834`](../../../src/chronaxis/sources/signal_csv.py#L834)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-_make_batch"></a>
 ### `SignalCSVSourceAdapter._make_batch`
@@ -862,7 +862,7 @@ TypeError、ValueError或OverflowError: 数值、时间或列结构校验失败�
 
 返回类型：[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)。
 
-源码：[`src/chronaxis/sources/signal_csv.py:859`](../../../src/chronaxis/sources/signal_csv.py#L859)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:859`](../../../src/chronaxis/sources/signal_csv.py#L859)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalCSVSourceAdapter-close"></a>
 ### `SignalCSVSourceAdapter.close`
@@ -894,7 +894,7 @@ SourceReadError: 至少一次清理失败，原异常链保存首错，其他失
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/signal_csv.py:883`](../../../src/chronaxis/sources/signal_csv.py#L883)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/signal_csv.py:883`](../../../src/chronaxis/sources/signal_csv.py#L883)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 

@@ -11,6 +11,7 @@ from ..results.input_diagnostics import InputDiagnostic
 from ..results.budget import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
 from ..results.errors import ResultClosedError
 from .history import _metadata_bytes
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 
 
 class RecordDiagnostics:
@@ -31,8 +32,8 @@ class RecordDiagnostics:
                 if source.name not in names:continue
                 config=source.config
                 paths=(config.input_paths if source.source_type=='can_blf' else
-                    (item.path for item in config.inputs) if source.source_type in ('can_asc','asc_or_blf','raw_can_csv') else
-                    config.paths if source.source_type=='signal_csv' else ())
+                    (item.path for item in config.inputs) if source.source_type in CAN_TEXT_SOURCES else
+                    config.paths if source.source_type in ('signal_csv','signal_mdf') else ())
                 extra+=sum(4096+256*len(str(path)) for path in paths)
             _reserve_owned_ram(self,extra,'_fixed_cost')
             self._counts=dict.fromkeys(names,0)
@@ -69,8 +70,8 @@ class RecordDiagnostics:
             source=next(s for s in self._plan.sources if s.name==cursor.source_name)
             config=source.config
             paths=(tuple(str(p) for p in config.input_paths) if source.source_type=='can_blf' else
-                tuple(str(i.path) for i in config.inputs) if source.source_type in ('can_asc','asc_or_blf','raw_can_csv') else
-                tuple(str(path) for path in config.paths) if source.source_type=='signal_csv' else ())
+                tuple(str(i.path) for i in config.inputs) if source.source_type in CAN_TEXT_SOURCES else
+                tuple(str(path) for path in config.paths) if source.source_type in ('signal_csv','signal_mdf') else ())
             req=self._requirements.for_source(source.name)
             result.append(InputDiagnostic(source.name,source.source_type,paths,req.required_aliases,
                 tuple((name,self._plan.bindings.resolve(name).field) for name in req.required_aliases),

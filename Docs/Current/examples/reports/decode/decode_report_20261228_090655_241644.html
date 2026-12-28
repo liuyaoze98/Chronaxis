@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-dK+X34f44BMipMLw4L+h4M1gZ1oKfyMivZl42+QC14k='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronaxis decode report</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1400px; padding: 24px 28px 48px; background: #ffffff; color: #1c1c1c;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+h2 { margin: 0 0 10px; padding-bottom: 4px; border-bottom: 1px solid #d9d9d9; font-size: 18px; }
+h3 { margin: 14px 0 6px; font-size: 14px; }
+h4 { margin: 18px 0 2px; font-size: 13px; }
+.when { margin: 0 0 6px; font-size: 13px; color: #555555; overflow-wrap: anywhere; }
+a { color: #1a5fb4; }
+header, section { margin-bottom: 28px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 28px; padding: 8px 12px;
+  border: 1px solid #d9d9d9; border-radius: 6px; background: #f6f7f9; }
+.result { margin: 0 0 12px; font-size: 16px; }
+.state { display: inline-block; padding: 1px 8px; border: 1px solid; border-radius: 4px; overflow-wrap: anywhere; }
+.good { color: #0b6424; background: #e7f5ea; }
+.bad { color: #a01414; background: #fdecec; }
+.warning { color: #704c00; background: #fff5d9; }
+.neutral { color: #3a3a3a; background: #f0f0f0; }
+.facts { border-collapse: collapse; }
+.facts th { padding: 2px 18px 2px 0; text-align: left; vertical-align: top; font-weight: 600; white-space: nowrap; color: #555555; }
+.facts td { padding: 2px 0; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.scroll + .facts, .facts + .scroll, .facts + .facts, .notes + .scroll, .scroll + .scroll, .scroll + .notes, .facts + .notes { margin-top: 10px; }
+.scroll { max-height: 80vh; overflow: auto; border: 1px solid #d9d9d9; border-radius: 6px; }
+.data { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.data th { position: sticky; top: 0; padding: 6px 10px; border-bottom: 1px solid #bdbdbd; background: #f0f2f5; text-align: left; vertical-align: bottom; }
+.data td { max-width: 480px; padding: 4px 10px; border-bottom: 1px solid #ececec; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.data .n { text-align: right; }
+.data td.n { font-family: ui-monospace, Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace; font-variant-numeric: tabular-nums; }
+.more { margin: 6px 0 0; color: #555555; }
+.notes { margin: 0; padding-left: 20px; }
+.notes li { overflow-wrap: anywhere; white-space: pre-wrap; }
+figure { margin: 0 0 14px; }
+figcaption { margin-top: 4px; color: #555555; overflow-wrap: anywhere; }
+svg { display: block; max-width: 100%; height: auto; }
+@media print {
+  @page { margin: 12mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { max-width: none; padding: 0; font-size: 11px; }
+  nav { display: none; }
+  section, figure, tr, .facts, .notes li { break-inside: avoid; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  .scroll { max-height: none; overflow: visible; border: 0; }
+  .data { width: 100%; font-size: 10px; }
+  .data th { position: static; }
+  .data thead { display: table-header-group; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Chronaxis decode report</h1>
+<p class="result"><span class="state good">decoded: 22 frames read, 18 decoded -&gt; 14 signals in 1 CSV file</span></p>
+<table class="facts">
+<tr><th scope="row">created</th><td>2026-12-28 09:06:55 +08:00</td></tr>
+<tr><th scope="row">version</th><td>0.7.0</td></tr>
+</table>
+</header>
+<nav aria-label="Contents">
+<a href="#run">Run</a>
+<a href="#inputs">Input files</a>
+<a href="#settings">Settings</a>
+<a href="#frames">Frames</a>
+<a href="#signals">Signals</a>
+<a href="#outputs">Output files</a>
+<a href="#record">Run record</a>
+</nav>
+<main>
+<section id="run">
+<h2>Run</h2>
+<table class="facts">
+<tr><th scope="row">config file</th><td>C:\Chronaxis-Work\report-samples\examples\data\can\signals\decode.yaml</td></tr>
+<tr><th scope="row">command</th><td>chronaxis can decode data/can/signals/decode.yaml --output report-decode</td></tr>
+<tr><th scope="row">started</th><td>2026-12-28 09:06:54 +08:00</td></tr>
+<tr><th scope="row">finished</th><td>2026-12-28 09:06:55 +08:00</td></tr>
+<tr><th scope="row">elapsed</th><td>0.60 s</td></tr>
+<tr><th scope="row">processes</th><td>1</td></tr>
+</table>
+</section>
+<section id="inputs">
+<h2>Input files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">no.</th><th scope="col">file</th><th scope="col">format</th><th scope="col" class="n">size</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\signals\vehicle.asc</td><td>ASC</td><td class="n">1.6 kB</td></tr>
+</tbody>
+</table></div>
+<table class="facts">
+<tr><th scope="row">DBC files</th><td>channel 1: C:\Chronaxis-Work\report-samples\examples\data\can\signals\vehicle.dbc</td></tr>
+</table>
+</section>
+<section id="settings">
+<h2>Settings</h2>
+<table class="facts">
+<tr><th scope="row">input</th><td>data/can/signals/decode.yaml</td></tr>
+<tr><th scope="row">output folder</th><td>C:\Chronaxis-Work\report-samples\examples\report-decode</td></tr>
+<tr><th scope="row">values</th><td>physical</td></tr>
+<tr><th scope="row">file order</th><td>merge_by_time (frames sorted by recorded time)</td></tr>
+<tr><th scope="row">date line</th><td>2026-07-03 15:59:06.000</td></tr>
+</table>
+</section>
+<section id="frames">
+<h2>Frames</h2>
+<table class="facts">
+<tr><th scope="row">frames read</th><td>22</td></tr>
+<tr><th scope="row">decoded</th><td>18</td></tr>
+<tr><th scope="row">not in the DBC</th><td>3 frames of messages not in the DBC</td></tr>
+<tr><th scope="row">short frames</th><td>1 frame shorter than the DBC; the signals in the bytes that are there were taken</td></tr>
+<tr><th scope="row">mux pages</th><td>1 frame with a multiplexer page not in the DBC; the multiplexer was taken, the signals of the other pages have no value in these frames</td></tr>
+<tr><th scope="row">no DBC</th><td>1 frame on channels without a DBC</td></tr>
+</table>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">why</th><th scope="col">message</th><th scope="col" class="n">frames</th></tr></thead>
+<tbody>
+<tr><td>not in the DBC</td><td>0x700 on channel 1</td><td class="n">1</td></tr>
+<tr><td>not in the DBC</td><td>0x7E8 on channel 1</td><td class="n">2</td></tr>
+<tr><td>shorter than the DBC</td><td>BMS_Status</td><td class="n">1</td></tr>
+<tr><td>multiplexer page not in the DBC</td><td>MuxMsg</td><td class="n">1</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="signals">
+<h2>Signals</h2>
+<table class="facts">
+<tr><th scope="row">signals</th><td>14 (0 without values)</td></tr>
+<tr><th scope="row">signal list</th><td><a href="vehicle_signals.csv">vehicle_signals.csv</a></td></tr>
+<tr><th scope="row">temporary</th><td>1,008 bytes used while decoding, deleted</td></tr>
+</table>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">signal</th><th scope="col">message</th><th scope="col">ID</th><th scope="col" class="n">channel</th><th scope="col">DBC</th><th scope="col">unit</th><th scope="col" class="n">values</th></tr></thead>
+<tbody>
+<tr><td>PackVoltage</td><td>BMS_Status</td><td>0x1E5</td><td class="n">1</td><td>vehicle.dbc</td><td>V</td><td class="n">5</td></tr>
+<tr><td>PackCurrent</td><td>BMS_Status</td><td>0x1E5</td><td class="n">1</td><td>vehicle.dbc</td><td>A</td><td class="n">5</td></tr>
+<tr><td>Mode</td><td>BMS_Status</td><td>0x1E5</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">4</td></tr>
+<tr><td>Temp</td><td>BMS_Status</td><td>0x1E5</td><td class="n">1</td><td>vehicle.dbc</td><td>degC</td><td class="n">4</td></tr>
+<tr><td>BMS_Counter</td><td>BMS_Status</td><td>0x1E5</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">4</td></tr>
+<tr><td>BMS_Checksum</td><td>BMS_Status</td><td>0x1E5</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">4</td></tr>
+<tr><td>VehSpd</td><td>VCU1</td><td>0x2AE</td><td class="n">1</td><td>vehicle.dbc</td><td>km/h</td><td class="n">7</td></tr>
+<tr><td>Torque</td><td>VCU1</td><td>0x2AE</td><td class="n">1</td><td>vehicle.dbc</td><td>Nm</td><td class="n">7</td></tr>
+<tr><td>VCU_Counter</td><td>VCU1</td><td>0x2AE</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">7</td></tr>
+<tr><td>VCU_Checksum</td><td>VCU1</td><td>0x2AE</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">7</td></tr>
+<tr><td>Page</td><td>MuxMsg</td><td>0x3E8</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">4</td></tr>
+<tr><td>ValueA</td><td>MuxMsg</td><td>0x3E8</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">2</td></tr>
+<tr><td>ValueB</td><td>MuxMsg</td><td>0x3E8</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">1</td></tr>
+<tr><td>F32</td><td>FloatMsg</td><td>0x3E9</td><td class="n">1</td><td>vehicle.dbc</td><td></td><td class="n">2</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="outputs">
+<h2>Output files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col" class="n">size</th><th scope="col" class="n">contents</th><th scope="col">from</th><th scope="col">to</th><th scope="col">columns</th><th scope="col">bytes</th></tr></thead>
+<tbody>
+<tr><td><a href="vehicle.csv">vehicle.csv</a></td><td class="n">1.5 kB</td><td class="n">7 rows</td><td>2026-07-03 15:59:06.000</td><td>2026-07-03 15:59:09.500</td><td>28</td><td>1,472</td></tr>
+<tr><td><a href="vehicle_signals.csv">vehicle_signals.csv</a></td><td class="n">1.6 kB</td><td class="n">14 rows</td><td></td><td></td><td></td><td>1,550</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="record">
+<h2>Run record</h2>
+<ul class="notes">
+<li><a href="decode_record_20261228_090655_241644.txt">decode_record_20261228_090655_241644.txt</a></li>
+</ul>
+</section>
+</main>
+</body>
+</html>

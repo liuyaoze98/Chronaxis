@@ -1,0 +1,30 @@
+Chronaxis decode record
+created         2026-12-28 09:06:55 +08:00
+
+input           data/can/signals/decode.yaml
+source files    1
+  1  C:\Chronaxis-Work\report-samples\examples\data\can\signals\vehicle.asc
+dbc             channel 1: C:\Chronaxis-Work\report-samples\examples\data\can\signals\vehicle.dbc
+
+output folder   C:\Chronaxis-Work\report-samples\examples\report-decode
+values          physical
+file order      merge_by_time (frames sorted by recorded time)
+date line       2026-07-03 15:59:06.000
+
+frames read     22
+decoded         18
+not in the DBC  3 frames of messages not in the DBC (0x700 on channel 1: 1, 0x7E8 on channel 1: 2)
+no DBC          1 frame on channels without a DBC
+short frames    1 frame shorter than the DBC; the signals in the bytes that are there were taken (BMS_Status: 1)
+mux pages       1 frame with a multiplexer page not in the DBC; the multiplexer was taken, the signals of the other pages have no value in these frames (MuxMsg: 1)
+
+signals         14 (0 without values)
+signal list     vehicle_signals.csv
+tables          1
+temporary       1,008 bytes
+  vehicle.csv
+    rows        7
+    columns     28
+    size        1,472 bytes
+    from        2026-07-03 15:59:06.000
+    to          2026-07-03 15:59:09.500

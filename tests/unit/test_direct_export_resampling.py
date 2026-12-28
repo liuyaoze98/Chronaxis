@@ -171,6 +171,46 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
                         if (kind, period) != ('blf', '0.3s'):
                             self.assertGreater(generated, 0)
 
+    def ending(self, kind: str, count: int) -> list:
+        """写一份只有样例前count帧的来源文件。参数: kind为'asc'、'blf'或'csv'；count为帧数。返回: 只含一个路径字符串的列表。异常: I/O错误。"""
+        name = f'end{count}.{kind}'
+        if kind == 'asc':
+            return [self.asc(name, self.asc_rows(0)[:count], '03:59:06.250')]
+        if kind == 'csv':
+            path = self.root / name
+            path.write_text('\n'.join([csv_fixture.HEAD] + csv_fixture.rows(0, 0.0)[:count]) + '\n', encoding='utf-8')
+            return [str(path)]
+        with self.can.BLFReader(self.blf('whole.blf', 0, flow.BLF_START)) as reader, self.can.BLFWriter(str(self.root / name)) as writer:
+            for message in list(reader)[:count]:
+                writer.on_message_received(message)
+        return [str(self.root / name)]
+
+    def test_session_ending_with_a_rebuilt_frame(self):
+        """整个记录的最后一帧就是被重建的报文时，最后一段照常生成，两条路径相同（BUG-RESAMPLE-004）。参数: 无。返回: None。异常: 断言失败。
+
+        依据: ASC、BLF只留样例的前7帧，0x100报文在0、1、2、3秒，3秒那帧是最后一帧。网格0.5秒：ASC从0到2.5秒共6点（3秒是终点，不在网格范围内）；
+        BLF的分析时间从…100.25秒起到…103.25秒止，100.5至103.0秒也是6点。其余3帧原样保留。CSV样例每0.125秒一帧、每4帧一条0x100，留前9帧：
+        0x100在0、0.5、1秒，网格0.25秒从0到0.75秒共4点，其余6帧原样保留。ASC只留前6帧时最后一帧是0.5秒、2.5秒那种未知报文，
+        取最近邻、网格0.25秒、最远0.75秒：从0到1.25秒6点、1.75到2.25秒3点。
+        """
+        for kind in ('asc', 'blf', 'csv'):
+            for target in ('asc', 'blf'):
+                with self.subTest(kind=kind, target=target):
+                    paths = self.ending(kind, 9 if kind == 'csv' else 7)
+                    raw = self.resampled(paths, target, period='0.25s' if kind == 'csv' else '0.5s')
+                    if kind == 'csv':
+                        raw['sources'] = [dict(source_type='raw_can_csv', paths=paths, dbc_by_channel={'1': str(self.dbc)}, time=dict(unit='s'),
+                                               reader=dict(time_format='numeric', channel_origin=1, layout=dict(fields=deepcopy(csv_fixture.FIELDS))))]
+                        if target == 'blf':
+                            raw['outputs']['can_frames']['capture_date'] = '2026-07-03'
+                    old, new = self.compare(raw, kept=kind == target)
+                    self.assertEqual([row[:3] for row in self.counts(new)], [(10, 4, 6) if kind == 'csv' else (9, 6, 3)])
+                    self.assertEqual(self.counts(old), self.counts(new))
+        with self.subTest(case='nearest'):
+            old, new = self.compare(self.nearest(self.ending('asc', 6), 'asc', messages=False, calculations=None), kept=True, workers=False)
+            self.assertEqual(self.counts(new)[0][1], 9)
+            self.assertEqual(self.counts(old), self.counts(new))
+
     def test_explicit_domain_and_export_only(self):
         """显式分析范围（从第一份文件中间到第二份文件中间）与只导出不分析。参数: 无。返回: None。异常: 断言失败。"""
         for kind in ('asc', 'blf'):
@@ -405,10 +445,13 @@ class DirectResamplingFlowTests(flow.DirectExportFlowTests):
                     self.direct_failure(raw, kept=True, text=UNKNOWN_TEXT)
                 else:
                     self.compare(raw, kept=True)
-        # 恰在最后一帧的时刻（整会话写到最后一条记录）：逐帧路径不核对它，也不写出它。
+        # 恰在最后一帧的时刻（整会话写到最后一条记录）：它也在导出范围内，要作最后一段的右端点，核对与别处相同（BUG-RESAMPLE-004）；
+        # 范围止于4秒（不含终点）时不在范围内，照常导出。
         last = self.asc('last.asc', self.asc_rows(0) + ['   4.000000 1  100x            Rx   d 2 05 01'], '03:59:06.250')
         with self.subTest(case='at_end'):
-            old, new = self.compare(self.resampled([last], 'asc', calculations=None, rule=rule), kept=True, workers=False)
+            raw = self.resampled([last], 'asc', calculations=None, rule=rule)
+            self.direct_failure(raw, kept=True, text=UNKNOWN_TEXT)
+            old, new = self.compare(self.domain(raw, '0s', '4s'), kept=True, workers=False)
             self.assertEqual(self.counts(new), self.counts(old))
         # 两条规则都点名扩展帧0x100，都没有它的定义：来源里没有标准帧0x100（否则读取时就报两条有定义的规则）。
         plain = [line.replace(' 100 ', ' 101 ') for line in self.asc_rows(0)]

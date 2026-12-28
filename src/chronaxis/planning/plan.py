@@ -123,6 +123,7 @@ class AnalysisPlan:
     diagnostics: 'DiagnosticPlan | None' = None  # 分别声明追溯、完整性检查与现场留存。
     aggregations: tuple[AggregationPlan, ...] = ()  # 仅配置后消费必要结果及总体证据。
     transforms: tuple[TemporalTransformPlan, ...] = ()  # 依赖在前的离散分析序列。
+    edit_values: tuple[StaticExpression, ...] = ()  # 改写报文时from用到的信号与派生量，不重复，按第一次用到的先后；分析读取时记下它们的值（CAN-TOOLS-04/D2）。
 
     def __post_init__(self):
         """拒绝直接构造或replace得到的旧版本计划，不只检查字典入口。"""
@@ -363,16 +364,20 @@ class AnalysisPlan:
         outputs = None
         with collection.stage('$.outputs', requires=bindings is not None, check=True) as ready:
             if ready:
-                raw_outputs = object_at(root.get('outputs', {}), '$.outputs', (), ('tables', 'manifest', 'contributions','signal_csv','can_frames','event_report'))
+                raw_outputs = object_at(root.get('outputs', {}), '$.outputs', (), ('tables', 'manifest', 'contributions','signal_csv','signal_mf4','can_frames','event_report','html_report'))
                 # 结果表只接受CSV或JSONL，清单只接受JSON。
                 outputs = OutputPlan(choice_at(raw_outputs.get('tables', 'readable_csv'), ('readable_csv', 'csv', 'jsonl'), '$.outputs.tables'), choice_at(raw_outputs.get('manifest', 'json'), ('json',), '$.outputs.manifest'),
                     choice_at(raw_outputs.get('contributions', 'none'), ('none', 'full'), '$.outputs.contributions'))
                 # 新导出默认关闭；解析只核引用和时间政策，不创建原始读取器或加载DBC。
                 from dataclasses import replace
-                from .export_options import parse_signal_output,parse_frame_output
+                from .export_options import parse_signal_output,parse_frame_output,parse_report_output
+                html_report, report_options = parse_report_output(raw_outputs.get('html_report', True), signals, definitions, transforms)
                 outputs=replace(outputs,signal_csv=parse_signal_output(raw_outputs.get('signal_csv'),signals,windows,sources=sources),
-                    can_frames=parse_frame_output(raw_outputs.get('can_frames'),sources,windows,signals=signals,rules=rules),
-                    event_report=choice_at(raw_outputs.get('event_report', False), (False, True), '$.outputs.event_report'))
+                    signal_mf4=parse_signal_output(raw_outputs.get('signal_mf4'),signals,windows,sources=sources,name='signal_mf4'),
+                    can_frames=parse_frame_output(raw_outputs.get('can_frames'),sources,windows,signals=signals,rules=rules,base=base,
+                        memory_budget_bytes=None if execution is None else execution.memory_budget_bytes,bindings=bindings,derived=definitions),
+                    event_report=choice_at(raw_outputs.get('event_report', False), (False, True), '$.outputs.event_report'),
+                    html_report=html_report, report_options=report_options)
                 # 事件报告里的编号取自可读事件表的Event no.；供程序读的csv、jsonl表没有这个编号。
                 if outputs.event_report and outputs.tables != 'readable_csv':
                     raise PlanValidationError('$.outputs.event_report', 'the event report is written together with the readable result tables only',
@@ -394,15 +399,18 @@ class AnalysisPlan:
         collection.finish()
         from dataclasses import replace
         # 对配置副本和来源定位声明计算哈希，不读取文件内容。
-        identity_parts = {'plan_version': 'config4-static-v1', 'config': frozen, 'sources': [item.input_identity for item in sources]}
+        identity_parts = {'plan_version': 'config4-static-v1', 'config': _identity_config(frozen), 'sources': [item.input_identity for item in sources]}
         if extensions is not None:
             identity_parts['extensions'] = extensions.identity
         identity = sha256(canonical(identity_parts).encode('utf-8')).hexdigest()
+        # 改写里from用到的名字单独列在计划里：原帧导出从分析计划里分出去以后（execution.record_exports.split_frame_export），分析仍要记下它们的值。
+        edits = outputs.can_frames.edits if outputs.can_frames is not None else ()
+        edit_values = tuple({item.taken.name: item.taken.expression for item in edits if item.taken is not None}.values())
         # 返回完整计划；原配置和附加元数据均保存为独立的只读副本。
         plan = cls(version, dataset, sources, signals, tuple(derived), rules, windows, calculations, presets, preset_bindings, execution, outputs,
                    bindings, expressions, metadata, frozen, base, identity,
                    message_calculations=message_calculations, sequences=sequences, aggregations=aggregations,
-                   transforms=transforms)
+                   transforms=transforms, edit_values=edit_values)
         # 在全部消费者已确定后解析有限间隔选择，DBC实际周期留运行初始化。
         from .intervals import parse_intervals, parse_diagnostics
         plan = replace(plan, intervals=parse_intervals(root.get('intervals', {}), plan),
@@ -412,6 +420,18 @@ class AnalysisPlan:
         require_can_decode_scope(plan)
         return plan
 
+
+
+def _identity_config(config: 'Mapping') -> dict:
+    """算计划身份时用的配置：去掉outputs.html_report，写不写报告、报告怎样画都不改变计算，也就不改变计划身份（HTML-REPORT-01/E2）。
+
+    参数: config (Mapping): 规范化以后的完整配置，不修改。返回: dict；outputs里只写了html_report时整段outputs也去掉，与没写时相同。异常: 无。
+    """
+    outputs = config.get('outputs', {})
+    if 'html_report' not in outputs:
+        return config
+    rest = {key: value for key, value in outputs.items() if key != 'html_report'}
+    return {key: rest if key == 'outputs' else value for key, value in config.items() if key != 'outputs' or rest}
 
 
 def load_analysis_plan(path: Path | str, *, extensions=None) -> AnalysisPlan:

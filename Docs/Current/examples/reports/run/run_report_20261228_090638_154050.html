@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-dK+X34f44BMipMLw4L+h4M1gZ1oKfyMivZl42+QC14k='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronaxis analysis report</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1400px; padding: 24px 28px 48px; background: #ffffff; color: #1c1c1c;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+h2 { margin: 0 0 10px; padding-bottom: 4px; border-bottom: 1px solid #d9d9d9; font-size: 18px; }
+h3 { margin: 14px 0 6px; font-size: 14px; }
+h4 { margin: 18px 0 2px; font-size: 13px; }
+.when { margin: 0 0 6px; font-size: 13px; color: #555555; overflow-wrap: anywhere; }
+a { color: #1a5fb4; }
+header, section { margin-bottom: 28px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 28px; padding: 8px 12px;
+  border: 1px solid #d9d9d9; border-radius: 6px; background: #f6f7f9; }
+.result { margin: 0 0 12px; font-size: 16px; }
+.state { display: inline-block; padding: 1px 8px; border: 1px solid; border-radius: 4px; overflow-wrap: anywhere; }
+.good { color: #0b6424; background: #e7f5ea; }
+.bad { color: #a01414; background: #fdecec; }
+.warning { color: #704c00; background: #fff5d9; }
+.neutral { color: #3a3a3a; background: #f0f0f0; }
+.facts { border-collapse: collapse; }
+.facts th { padding: 2px 18px 2px 0; text-align: left; vertical-align: top; font-weight: 600; white-space: nowrap; color: #555555; }
+.facts td { padding: 2px 0; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.scroll + .facts, .facts + .scroll, .facts + .facts, .notes + .scroll, .scroll + .scroll, .scroll + .notes, .facts + .notes { margin-top: 10px; }
+.scroll { max-height: 80vh; overflow: auto; border: 1px solid #d9d9d9; border-radius: 6px; }
+.data { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.data th { position: sticky; top: 0; padding: 6px 10px; border-bottom: 1px solid #bdbdbd; background: #f0f2f5; text-align: left; vertical-align: bottom; }
+.data td { max-width: 480px; padding: 4px 10px; border-bottom: 1px solid #ececec; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.data .n { text-align: right; }
+.data td.n { font-family: ui-monospace, Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace; font-variant-numeric: tabular-nums; }
+.more { margin: 6px 0 0; color: #555555; }
+.notes { margin: 0; padding-left: 20px; }
+.notes li { overflow-wrap: anywhere; white-space: pre-wrap; }
+figure { margin: 0 0 14px; }
+figcaption { margin-top: 4px; color: #555555; overflow-wrap: anywhere; }
+svg { display: block; max-width: 100%; height: auto; }
+@media print {
+  @page { margin: 12mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { max-width: none; padding: 0; font-size: 11px; }
+  nav { display: none; }
+  section, figure, tr, .facts, .notes li { break-inside: avoid; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  .scroll { max-height: none; overflow: visible; border: 0; }
+  .data { width: 100%; font-size: 10px; }
+  .data th { position: static; }
+  .data thead { display: table-header-group; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Chronaxis analysis report</h1>
+<p class="result"><span class="state good">completed: events 4 rows, segments 1 row, calculations 1 row, aggregations 1 row</span></p>
+<table class="facts">
+<tr><th scope="row">created</th><td>2026-12-28 09:06:38 +08:00</td></tr>
+<tr><th scope="row">version</th><td>0.7.0</td></tr>
+</table>
+</header>
+<nav aria-label="Contents">
+<a href="#run">Run</a>
+<a href="#inputs">Input files</a>
+<a href="#settings">Settings</a>
+<a href="#signals">Signals</a>
+<a href="#definitions">Definitions</a>
+<a href="#rules">Rules</a>
+<a href="#timeline">Event timeline</a>
+<a href="#results">Results</a>
+<a href="#quality">Data quality</a>
+<a href="#charts">Event charts</a>
+<a href="#outputs">Output files</a>
+<a href="#notes">Notes</a>
+<a href="#record">Run record</a>
+</nav>
+<main>
+<section id="run">
+<h2>Run</h2>
+<table class="facts">
+<tr><th scope="row">config file</th><td>C:\Chronaxis-Work\report-samples\examples\power-statistics.yaml</td></tr>
+<tr><th scope="row">command</th><td>chronaxis run power-statistics.yaml --output report-run</td></tr>
+<tr><th scope="row">started</th><td>2026-12-28 09:06:37 +08:00</td></tr>
+<tr><th scope="row">finished</th><td>2026-12-28 09:06:38 +08:00</td></tr>
+<tr><th scope="row">elapsed</th><td>0.51 s</td></tr>
+<tr><th scope="row">processes</th><td>4</td></tr>
+<tr><th scope="row">backend</th><td>numpy</td></tr>
+</table>
+</section>
+<section id="inputs">
+<h2>Input files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">no.</th><th scope="col">file</th><th scope="col">format</th><th scope="col" class="n">size</th><th scope="col" class="n">frames</th><th scope="col">first frame</th><th scope="col">last frame</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\power-statistics.asc</td><td>ASC</td><td class="n">242 bytes</td><td class="n">6</td><td>0 s</td><td>9 s</td></tr>
+</tbody>
+</table></div>
+<table class="facts">
+<tr><th scope="row">DBC files</th><td>C:\Chronaxis-Work\report-samples\examples\data\can\teaching.dbc</td></tr>
+</table>
+</section>
+<section id="settings">
+<h2>Settings</h2>
+<table class="facts">
+<tr><th scope="row">dataset</th><td>power_bench</td></tr>
+<tr><th scope="row">time range</th><td>[0s, 9s), start included, end not included</td></tr>
+<tr><th scope="row">source source_1</th><td>CAN text ASC<br>channel 1, DBC C:\Chronaxis-Work\report-samples\examples\data\can\teaching.dbc</td></tr>
+<tr><th scope="row">result tables</th><td>readable_csv</td></tr>
+<tr><th scope="row">worker processes started</th><td>0</td></tr>
+<tr><th scope="row">output folder</th><td>C:\Chronaxis-Work\report-samples\examples\report-run</td></tr>
+</table>
+</section>
+<section id="signals">
+<h2>Signals</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">signal</th><th scope="col">read from</th><th scope="col">unit</th><th scope="col">expires after</th></tr></thead>
+<tbody>
+<tr><td>power</td><td>channel 1, frame 0x100 (256), signal Power</td><td>W</td><td>4s</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="definitions">
+<h2>Definitions</h2>
+<h3>Calculations</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">what it is</th></tr></thead>
+<tbody>
+<tr><td>readings</td><td>number of valid samples; the whole session; signal power; result unit 1; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>starts</td><td>number of point events of rule load_start; the whole session; signal no single signal; result unit 1; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>loads</td><td>number of activities of rule loaded; the whole session; signal no single signal; result unit 1; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>cycles</td><td>number of final segments of window test_cycle; the whole session; signal no single signal; result unit 1; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>reading_variance</td><td>variance of valid samples, ddof=1 (set in config); the whole session; signal power; result unit W^2; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>reading_spread</td><td>standard deviation of valid samples, ddof=0 (default); the whole session; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>reading_rms</td><td>root mean square of valid samples; the whole session; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>held_variance</td><td>variance over valid time (weighted by valid duration), ddof=0 (default); the whole session; signal power; result unit W^2; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>held_spread</td><td>standard deviation over valid time (weighted by valid duration), ddof=0 (default); the whole session; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>held_rms</td><td>root mean square over valid time (weighted by valid duration); the whole session; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>reading_p95</td><td>quantile of valid samples (linear interpolation), q=0.95; the whole session; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>reading_median</td><td>median of valid samples; the whole session; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>load_mean</td><td>time-weighted mean (weighted by valid duration); each event loaded; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+</tbody>
+</table></div>
+<h3>Windows</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">what it is</th></tr></thead>
+<tbody>
+<tr><td>test_cycle</td><td>from event loaded, before 0ns, after 0ns, merge by exit delay, exit delay 1500ms</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="rules">
+<h2>Rules</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">rule</th><th scope="col">what it looks for</th><th scope="col">result</th><th scope="col" class="n">count</th><th scope="col" class="n">total (s)</th><th scope="col" class="n">shortest (s)</th><th scope="col" class="n">longest (s)</th></tr></thead>
+<tbody>
+<tr><td>load_start</td><td>rising edge (false to true)<br>condition power &gt; 0<br>trigger on the first known condition=off (default)</td><td>events found</td><td class="n">2</td><td class="n"></td><td class="n"></td><td class="n"></td></tr>
+<tr><td>loaded</td><td>condition held<br>condition power &gt; 0<br>held for at least 0ns<br>statistics start at the first true time</td><td>events found</td><td class="n">2</td><td class="n">5</td><td class="n">2</td><td class="n">3</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="timeline">
+<h2>Event timeline</h2>
+<figure>
+<svg viewBox="0 0 1260 110" width="1260" height="110" role="img" aria-label="Events of each rule over time">
+<g font-size="12" fill="#1c1c1c">
+<text x="0" y="16">load_start</text>
+<text x="0" y="40">loaded</text>
+<text x="0" y="64">input files</text>
+</g>
+<g transform="translate(200 0)">
+<g stroke="#e2e4e8">
+<line x1="0.00" y1="0" x2="0.00" y2="72"/>
+<line x1="55.56" y1="0" x2="55.56" y2="72"/>
+<line x1="111.11" y1="0" x2="111.11" y2="72"/>
+<line x1="166.67" y1="0" x2="166.67" y2="72"/>
+<line x1="222.22" y1="0" x2="222.22" y2="72"/>
+<line x1="277.78" y1="0" x2="277.78" y2="72"/>
+<line x1="333.33" y1="0" x2="333.33" y2="72"/>
+<line x1="388.89" y1="0" x2="388.89" y2="72"/>
+<line x1="444.44" y1="0" x2="444.44" y2="72"/>
+<line x1="500.00" y1="0" x2="500.00" y2="72"/>
+<line x1="555.56" y1="0" x2="555.56" y2="72"/>
+<line x1="611.11" y1="0" x2="611.11" y2="72"/>
+<line x1="666.67" y1="0" x2="666.67" y2="72"/>
+<line x1="722.22" y1="0" x2="722.22" y2="72"/>
+<line x1="777.78" y1="0" x2="777.78" y2="72"/>
+<line x1="833.33" y1="0" x2="833.33" y2="72"/>
+<line x1="888.89" y1="0" x2="888.89" y2="72"/>
+<line x1="944.44" y1="0" x2="944.44" y2="72"/>
+<line x1="1000.00" y1="0" x2="1000.00" y2="72"/>
+<line x1="0" y1="0" x2="1000" y2="0"/>
+<line x1="0" y1="24" x2="1000" y2="24"/>
+<line x1="0" y1="48" x2="1000" y2="48"/>
+</g>
+<g fill="#257de0" stroke="none">
+</g>
+<g stroke="#257de0" stroke-width="1.5">
+<line x1="111.11" y1="2" x2="111.11" y2="22"/>
+<line x1="555.56" y1="2" x2="555.56" y2="22"/>
+</g>
+<g fill="#257de0" stroke="none">
+<rect x="111.11" y="29" width="333.33" height="14"/>
+<rect x="555.56" y="29" width="222.22" height="14"/>
+</g>
+<g stroke="#257de0" stroke-width="1.5">
+</g>
+<g fill="#8a94a3" stroke="none">
+<rect x="0.00" y="53" width="1000.00" height="14"/>
+</g>
+<g stroke="#8a94a3" stroke-width="1.5">
+</g>
+<line x1="0" y1="72" x2="1000" y2="72" stroke="#7c828c"/>
+<g font-size="11" fill="#4a4f57" text-anchor="middle">
+<text x="0.00" y="87">0.0 s</text>
+<text x="55.56" y="87">0.5 s</text>
+<text x="111.11" y="87">1.0 s</text>
+<text x="166.67" y="87">1.5 s</text>
+<text x="222.22" y="87">2.0 s</text>
+<text x="277.78" y="87">2.5 s</text>
+<text x="333.33" y="87">3.0 s</text>
+<text x="388.89" y="87">3.5 s</text>
+<text x="444.44" y="87">4.0 s</text>
+<text x="500.00" y="87">4.5 s</text>
+<text x="555.56" y="87">5.0 s</text>
+<text x="611.11" y="87">5.5 s</text>
+<text x="666.67" y="87">6.0 s</text>
+<text x="722.22" y="87">6.5 s</text>
+<text x="777.78" y="87">7.0 s</text>
+<text x="833.33" y="87">7.5 s</text>
+<text x="888.89" y="87">8.0 s</text>
+<text x="944.44" y="87">8.5 s</text>
+<text x="1000.00" y="87">9.0 s</text>
+</g>
+</g>
+</svg>
+<figcaption>Seconds on the analysis time axis, the same as in the result tables. A line is an event with a single time. Gray blocks show the time that each input file covers.</figcaption>
+</figure>
+<figure>
+<svg viewBox="0 0 1260 166" width="1260" height="166" role="img" aria-label="Signals over the whole time range">
+<g transform="translate(200 0)">
+<path d="M0.00 0v128M55.56 0v128M111.11 0v128M166.67 0v128M222.22 0v128M277.78 0v128M333.33 0v128M388.89 0v128M444.44 0v128M500.00 0v128M555.56 0v128M611.11 0v128M666.67 0v128M722.22 0v128M777.78 0v128M833.33 0v128M888.89 0v128M944.44 0v128M1000.00 0v128" stroke="#e2e4e8"/>
+<path d="M0 10h16" stroke="#257de0" stroke-width="2"/><text x="22" y="14" font-size="12" fill="#1c1c1c">power (W)</text>
+<path d="M0 114.6h1000M0 92.3h1000M0 70.0h1000M0 47.7h1000M0 25.4h1000M0 120h1000" stroke="#e2e4e8"/>
+<g font-size="11" fill="#4a4f57" text-anchor="end"><text x="-8" y="118.6">0</text><text x="-8" y="96.3">5</text><text x="-8" y="74.0">10</text><text x="-8" y="51.7">15</text><text x="-8" y="29.4">20</text></g>
+<g transform="translate(0 20) scale(.1)" fill="none" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
+<path stroke="#257de0" d="M0 946h1111v-446h3333v446h1112v-892h2222v892h2222"/>
+<path stroke="#257de0" stroke-width="12" stroke-dasharray="60 45" stroke-linecap="butt" d="M0 946h10000"/>
+</g>
+<text x="1006" y="118.6" font-size="11" fill="#1c1c1c">0</text>
+<line x1="0" y1="128" x2="1000" y2="128" stroke="#7c828c"/>
+<g font-size="11" fill="#4a4f57" text-anchor="middle">
+<text x="0.00" y="143">0.0 s</text>
+<text x="55.56" y="143">0.5 s</text>
+<text x="111.11" y="143">1.0 s</text>
+<text x="166.67" y="143">1.5 s</text>
+<text x="222.22" y="143">2.0 s</text>
+<text x="277.78" y="143">2.5 s</text>
+<text x="333.33" y="143">3.0 s</text>
+<text x="388.89" y="143">3.5 s</text>
+<text x="444.44" y="143">4.0 s</text>
+<text x="500.00" y="143">4.5 s</text>
+<text x="555.56" y="143">5.0 s</text>
+<text x="611.11" y="143">5.5 s</text>
+<text x="666.67" y="143">6.0 s</text>
+<text x="722.22" y="143">6.5 s</text>
+<text x="777.78" y="143">7.0 s</text>
+<text x="833.33" y="143">7.5 s</text>
+<text x="888.89" y="143">8.0 s</text>
+<text x="944.44" y="143">8.5 s</text>
+<text x="1000.00" y="143">9.0 s</text>
+</g>
+</g>
+</svg>
+<figcaption>The signals of the event charts over the whole time range. A dashed line is a value that a rule compares the signal with.</figcaption>
+</figure>
+</section>
+<section id="results">
+<h2>Results</h2>
+<h3>Session results</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">cycles (1)</th><th scope="col">cycles status</th><th scope="col">cycles note</th><th scope="col" class="n">held_rms (W)</th><th scope="col">held_rms status</th><th scope="col">held_rms note</th><th scope="col" class="n">held_spread (W)</th><th scope="col">held_spread status</th><th scope="col">held_spread note</th><th scope="col" class="n">held_variance (W^2)</th><th scope="col">held_variance status</th><th scope="col">held_variance note</th><th scope="col" class="n">loads (1)</th><th scope="col">loads status</th><th scope="col">loads note</th><th scope="col" class="n">reading_median (W)</th><th scope="col">reading_median status</th><th scope="col">reading_median note</th><th scope="col" class="n">reading_p95 (W)</th><th scope="col">reading_p95 status</th><th scope="col">reading_p95 note</th><th scope="col" class="n">reading_rms (W)</th><th scope="col">reading_rms status</th><th scope="col">reading_rms note</th><th scope="col" class="n">reading_spread (W)</th><th scope="col">reading_spread status</th><th scope="col">reading_spread note</th><th scope="col" class="n">reading_variance (W^2)</th><th scope="col">reading_variance status</th><th scope="col">reading_variance note</th><th scope="col" class="n">readings (1)</th><th scope="col">readings status</th><th scope="col">readings note</th><th scope="col" class="n">starts (1)</th><th scope="col">starts status</th><th scope="col">starts note</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>complete</td><td></td><td class="n">11.055415967851332</td><td>complete</td><td></td><td class="n">7.85674201318386</td><td>complete</td><td></td><td class="n">61.72839506172837</td><td>complete</td><td></td><td class="n">2</td><td>complete</td><td></td><td class="n">0.0</td><td>complete</td><td></td><td class="n">18.0</td><td>complete</td><td></td><td class="n">10.0</td><td>complete</td><td></td><td class="n">8.000000000000002</td><td>complete</td><td></td><td class="n">80.00000000000004</td><td>complete</td><td></td><td class="n">5</td><td>complete</td><td></td><td class="n">2</td><td>complete</td><td></td></tr>
+</tbody>
+</table></div>
+<h3>Events</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">Event no.</th><th scope="col">Rule</th><th scope="col" class="n">Start (s)</th><th scope="col" class="n">Confirmed (s)</th><th scope="col" class="n">End (s)</th><th scope="col">Status</th><th scope="col">Note</th><th scope="col" class="n">load_mean (W)</th><th scope="col">load_mean status</th><th scope="col">load_mean note</th><th scope="col" class="n">Statistics start (s)</th></tr></thead>
+<tbody>
+<tr><td class="n"><a href="#event-1">1</a></td><td>load_start</td><td class="n">1</td><td class="n">1</td><td class="n"></td><td>instant</td><td></td><td class="n"></td><td>not applicable</td><td></td><td class="n"></td></tr>
+<tr><td class="n"><a href="#event-2">2</a></td><td>load_start</td><td class="n">5</td><td class="n">5</td><td class="n"></td><td>instant</td><td></td><td class="n"></td><td>not applicable</td><td></td><td class="n"></td></tr>
+<tr><td class="n"><a href="#event-3">3</a></td><td>loaded</td><td class="n">1</td><td class="n">1</td><td class="n">4</td><td>ended</td><td></td><td class="n">10.0</td><td>complete</td><td></td><td class="n">1</td></tr>
+<tr><td class="n"><a href="#event-4">4</a></td><td>loaded</td><td class="n">5</td><td class="n">5</td><td class="n">7</td><td>ended</td><td></td><td class="n">20.0</td><td>complete</td><td></td><td class="n">5</td></tr>
+</tbody>
+</table></div>
+<p class="more note">An event number with a link leads to a chart of that event. The first 50 events of each rule have one.</p>
+<h3>Windows</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">Window no.</th><th scope="col">Window</th><th scope="col" class="n">Start (s)</th><th scope="col" class="n">End (s)</th><th scope="col">Status</th><th scope="col" class="n">Event no.</th><th scope="col">Note</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>test_cycle</td><td class="n">1</td><td class="n">8.5</td><td>complete</td><td class="n">3, 4</td><td></td></tr>
+</tbody>
+</table></div>
+<h3>Aggregations</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">Aggregation</th><th scope="col">Group</th><th scope="col" class="n">Result</th><th scope="col">Unit</th><th scope="col">Status</th><th scope="col">Reason</th><th scope="col" class="n">Candidates</th><th scope="col" class="n">Used</th><th scope="col" class="n">Excluded by definition</th><th scope="col" class="n">Excluded by quality</th><th scope="col" class="n">Partial values used</th><th scope="col" class="n">Matched</th><th scope="col" class="n">Timed out</th><th scope="col" class="n">Not enough data</th><th scope="col" class="n">Pending</th><th scope="col">All found</th><th scope="col">Quality note</th></tr></thead>
+<tbody>
+<tr><td>load_mean_p95</td><td>{&quot;session_id&quot;:&quot;power_bench&quot;}</td><td class="n">19.5</td><td>W</td><td>complete</td><td>ok</td><td class="n">2</td><td class="n">2</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td>yes</td><td></td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="quality">
+<h2>Data quality</h2>
+<table class="facts">
+<tr><th scope="row">complete results</th><td>14</td></tr>
+<tr><th scope="row">partial results</th><td>0</td></tr>
+<tr><th scope="row">indeterminate results</th><td>0</td></tr>
+<tr><th scope="row">results without data</th><td>0</td></tr>
+</table>
+<h3>Results in words</h3>
+<ul class="notes">
+<li>load_start: events found (2)</li>
+<li>loaded: events found (2)</li>
+</ul>
+</section>
+<section id="charts">
+<h2>Event charts</h2>
+<ul class="notes">
+<li>load_start: <a href="#event-1">1</a> <a href="#event-2">2</a></li>
+<li>loaded: <a href="#event-3">3</a> <a href="#event-4">4</a></li>
+</ul>
+<h3>load_start</h3>
+<figure id="event-1">
+<h4>Event 1: load_start</h4>
+<p class="when">1 s, a single time</p>
+<svg viewBox="0 0 1260 166" width="1260" height="166" role="img" aria-label="Signals around event 1 of load_start">
+<g transform="translate(200 0)">
+<rect x="832.33" y="0" width="2.00" height="128" fill="#c9d0dc"/>
+<rect x="165.67" y="0" width="2.00" height="128" fill="#8593ad"/>
+<path d="M0.00 0v128M83.33 0v128M166.67 0v128M250.00 0v128M333.33 0v128M416.67 0v128M500.00 0v128M583.33 0v128M666.67 0v128M750.00 0v128M833.33 0v128M916.67 0v128M1000.00 0v128" stroke="#e2e4e8"/>
+<path d="M0 10h16" stroke="#257de0" stroke-width="2"/><text x="22" y="14" font-size="12" fill="#1c1c1c">power (W)</text>
+<path d="M0 114.6h1000M0 92.3h1000M0 70.0h1000M0 47.7h1000M0 25.4h1000M0 120h1000" stroke="#e2e4e8"/>
+<g font-size="11" fill="#4a4f57" text-anchor="end"><text x="-8" y="118.6">0</text><text x="-8" y="96.3">5</text><text x="-8" y="74.0">10</text><text x="-8" y="51.7">15</text><text x="-8" y="29.4">20</text></g>
+<g transform="translate(0 20) scale(.1)" fill="none" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
+<path stroke="#257de0" d="M0 946h1667v-446h5000v446h1666v-892h1667"/>
+<path stroke="#257de0" stroke-width="12" stroke-dasharray="60 45" stroke-linecap="butt" d="M0 946h10000"/>
+</g>
+<text x="1006" y="118.6" font-size="11" fill="#1c1c1c">0</text>
+<line x1="0" y1="128" x2="1000" y2="128" stroke="#7c828c"/>
+<g font-size="11" fill="#4a4f57" text-anchor="middle">
+<text x="0.00" y="143">0.0 s</text>
+<text x="83.33" y="143">0.5 s</text>
+<text x="166.67" y="143">1.0 s</text>
+<text x="250.00" y="143">1.5 s</text>
+<text x="333.33" y="143">2.0 s</text>
+<text x="416.67" y="143">2.5 s</text>
+<text x="500.00" y="143">3.0 s</text>
+<text x="583.33" y="143">3.5 s</text>
+<text x="666.67" y="143">4.0 s</text>
+<text x="750.00" y="143">4.5 s</text>
+<text x="833.33" y="143">5.0 s</text>
+<text x="916.67" y="143">5.5 s</text>
+<text x="1000.00" y="143">6.0 s</text>
+</g>
+</g>
+</svg>
+</figure>
+<figure id="event-2">
+<h4>Event 2: load_start</h4>
+<p class="when">5 s, a single time</p>
+<svg viewBox="0 0 1260 166" width="1260" height="166" role="img" aria-label="Signals around event 2 of load_start">
+<g transform="translate(200 0)">
+<rect x="110.11" y="0" width="2.00" height="128" fill="#c9d0dc"/>
+<rect x="554.56" y="0" width="2.00" height="128" fill="#8593ad"/>
+<path d="M0.00 0v128M55.56 0v128M111.11 0v128M166.67 0v128M222.22 0v128M277.78 0v128M333.33 0v128M388.89 0v128M444.44 0v128M500.00 0v128M555.56 0v128M611.11 0v128M666.67 0v128M722.22 0v128M777.78 0v128M833.33 0v128M888.89 0v128M944.44 0v128M1000.00 0v128" stroke="#e2e4e8"/>
+<path d="M0 10h16" stroke="#257de0" stroke-width="2"/><text x="22" y="14" font-size="12" fill="#1c1c1c">power (W)</text>
+<path d="M0 114.6h1000M0 92.3h1000M0 70.0h1000M0 47.7h1000M0 25.4h1000M0 120h1000" stroke="#e2e4e8"/>
+<g font-size="11" fill="#4a4f57" text-anchor="end"><text x="-8" y="118.6">0</text><text x="-8" y="96.3">5</text><text x="-8" y="74.0">10</text><text x="-8" y="51.7">15</text><text x="-8" y="29.4">20</text></g>
+<g transform="translate(0 20) scale(.1)" fill="none" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
+<path stroke="#257de0" d="M0 946h1111v-446h3333v446h1112v-892h2222v892h2222"/>
+<path stroke="#257de0" stroke-width="12" stroke-dasharray="60 45" stroke-linecap="butt" d="M0 946h10000"/>
+</g>
+<text x="1006" y="118.6" font-size="11" fill="#1c1c1c">0</text>
+<line x1="0" y1="128" x2="1000" y2="128" stroke="#7c828c"/>
+<g font-size="11" fill="#4a4f57" text-anchor="middle">
+<text x="0.00" y="143">0.0 s</text>
+<text x="55.56" y="143">0.5 s</text>
+<text x="111.11" y="143">1.0 s</text>
+<text x="166.67" y="143">1.5 s</text>
+<text x="222.22" y="143">2.0 s</text>
+<text x="277.78" y="143">2.5 s</text>
+<text x="333.33" y="143">3.0 s</text>
+<text x="388.89" y="143">3.5 s</text>
+<text x="444.44" y="143">4.0 s</text>
+<text x="500.00" y="143">4.5 s</text>
+<text x="555.56" y="143">5.0 s</text>
+<text x="611.11" y="143">5.5 s</text>
+<text x="666.67" y="143">6.0 s</text>
+<text x="722.22" y="143">6.5 s</text>
+<text x="777.78" y="143">7.0 s</text>
+<text x="833.33" y="143">7.5 s</text>
+<text x="888.89" y="143">8.0 s</text>
+<text x="944.44" y="143">8.5 s</text>
+<text x="1000.00" y="143">9.0 s</text>
+</g>
+</g>
+</svg>
+</figure>
+<h3>loaded</h3>
+<figure id="event-3">
+<h4>Event 3: loaded</h4>
+<p class="when">1 s to 4 s, 3 s</p>
+<svg viewBox="0 0 1260 166" width="1260" height="166" role="img" aria-label="Signals around event 3 of loaded">
+<g transform="translate(200 0)">
+<rect x="555.56" y="0" width="222.22" height="128" fill="#eceff4"/>
+<rect x="111.11" y="0" width="333.33" height="128" fill="#cdd6e4"/>
+<path d="M0.00 0v128M55.56 0v128M111.11 0v128M166.67 0v128M222.22 0v128M277.78 0v128M333.33 0v128M388.89 0v128M444.44 0v128M500.00 0v128M555.56 0v128M611.11 0v128M666.67 0v128M722.22 0v128M777.78 0v128M833.33 0v128M888.89 0v128M944.44 0v128M1000.00 0v128" stroke="#e2e4e8"/>
+<path d="M0 10h16" stroke="#257de0" stroke-width="2"/><text x="22" y="14" font-size="12" fill="#1c1c1c">power (W)</text>
+<path d="M0 114.6h1000M0 92.3h1000M0 70.0h1000M0 47.7h1000M0 25.4h1000M0 120h1000" stroke="#e2e4e8"/>
+<g font-size="11" fill="#4a4f57" text-anchor="end"><text x="-8" y="118.6">0</text><text x="-8" y="96.3">5</text><text x="-8" y="74.0">10</text><text x="-8" y="51.7">15</text><text x="-8" y="29.4">20</text></g>
+<g transform="translate(0 20) scale(.1)" fill="none" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
+<path stroke="#257de0" d="M0 946h1111v-446h3333v446h1112v-892h2222v892h2222"/>
+<path stroke="#257de0" stroke-width="12" stroke-dasharray="60 45" stroke-linecap="butt" d="M0 946h10000"/>
+</g>
+<text x="1006" y="118.6" font-size="11" fill="#1c1c1c">0</text>
+<line x1="0" y1="128" x2="1000" y2="128" stroke="#7c828c"/>
+<g font-size="11" fill="#4a4f57" text-anchor="middle">
+<text x="0.00" y="143">0.0 s</text>
+<text x="55.56" y="143">0.5 s</text>
+<text x="111.11" y="143">1.0 s</text>
+<text x="166.67" y="143">1.5 s</text>
+<text x="222.22" y="143">2.0 s</text>
+<text x="277.78" y="143">2.5 s</text>
+<text x="333.33" y="143">3.0 s</text>
+<text x="388.89" y="143">3.5 s</text>
+<text x="444.44" y="143">4.0 s</text>
+<text x="500.00" y="143">4.5 s</text>
+<text x="555.56" y="143">5.0 s</text>
+<text x="611.11" y="143">5.5 s</text>
+<text x="666.67" y="143">6.0 s</text>
+<text x="722.22" y="143">6.5 s</text>
+<text x="777.78" y="143">7.0 s</text>
+<text x="833.33" y="143">7.5 s</text>
+<text x="888.89" y="143">8.0 s</text>
+<text x="944.44" y="143">8.5 s</text>
+<text x="1000.00" y="143">9.0 s</text>
+</g>
+</g>
+</svg>
+</figure>
+<figure id="event-4">
+<h4>Event 4: loaded</h4>
+<p class="when">5 s to 7 s, 2 s</p>
+<svg viewBox="0 0 1260 166" width="1260" height="166" role="img" aria-label="Signals around event 4 of loaded">
+<g transform="translate(200 0)">
+<rect x="111.11" y="0" width="333.33" height="128" fill="#eceff4"/>
+<rect x="555.56" y="0" width="222.22" height="128" fill="#cdd6e4"/>
+<path d="M0.00 0v128M55.56 0v128M111.11 0v128M166.67 0v128M222.22 0v128M277.78 0v128M333.33 0v128M388.89 0v128M444.44 0v128M500.00 0v128M555.56 0v128M611.11 0v128M666.67 0v128M722.22 0v128M777.78 0v128M833.33 0v128M888.89 0v128M944.44 0v128M1000.00 0v128" stroke="#e2e4e8"/>
+<path d="M0 10h16" stroke="#257de0" stroke-width="2"/><text x="22" y="14" font-size="12" fill="#1c1c1c">power (W)</text>
+<path d="M0 114.6h1000M0 92.3h1000M0 70.0h1000M0 47.7h1000M0 25.4h1000M0 120h1000" stroke="#e2e4e8"/>
+<g font-size="11" fill="#4a4f57" text-anchor="end"><text x="-8" y="118.6">0</text><text x="-8" y="96.3">5</text><text x="-8" y="74.0">10</text><text x="-8" y="51.7">15</text><text x="-8" y="29.4">20</text></g>
+<g transform="translate(0 20) scale(.1)" fill="none" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
+<path stroke="#257de0" d="M0 946h1111v-446h3333v446h1112v-892h2222v892h2222"/>
+<path stroke="#257de0" stroke-width="12" stroke-dasharray="60 45" stroke-linecap="butt" d="M0 946h10000"/>
+</g>
+<text x="1006" y="118.6" font-size="11" fill="#1c1c1c">0</text>
+<line x1="0" y1="128" x2="1000" y2="128" stroke="#7c828c"/>
+<g font-size="11" fill="#4a4f57" text-anchor="middle">
+<text x="0.00" y="143">0.0 s</text>
+<text x="55.56" y="143">0.5 s</text>
+<text x="111.11" y="143">1.0 s</text>
+<text x="166.67" y="143">1.5 s</text>
+<text x="222.22" y="143">2.0 s</text>
+<text x="277.78" y="143">2.5 s</text>
+<text x="333.33" y="143">3.0 s</text>
+<text x="388.89" y="143">3.5 s</text>
+<text x="444.44" y="143">4.0 s</text>
+<text x="500.00" y="143">4.5 s</text>
+<text x="555.56" y="143">5.0 s</text>
+<text x="611.11" y="143">5.5 s</text>
+<text x="666.67" y="143">6.0 s</text>
+<text x="722.22" y="143">6.5 s</text>
+<text x="777.78" y="143">7.0 s</text>
+<text x="833.33" y="143">7.5 s</text>
+<text x="888.89" y="143">8.0 s</text>
+<text x="944.44" y="143">8.5 s</text>
+<text x="1000.00" y="143">9.0 s</text>
+</g>
+</g>
+</svg>
+</figure>
+</section>
+<section id="outputs">
+<h2>Output files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col" class="n">size</th><th scope="col" class="n">contents</th></tr></thead>
+<tbody>
+<tr><td><a href="event_results_20261228_090638_154050.csv">event_results_20261228_090638_154050.csv</a></td><td class="n">302 bytes</td><td class="n">4 rows</td></tr>
+<tr><td><a href="window_results_20261228_090638_154050.csv">window_results_20261228_090638_154050.csv</a></td><td class="n">99 bytes</td><td class="n">1 row</td></tr>
+<tr><td><a href="session_results_20261228_090638_154050.csv">session_results_20261228_090638_154050.csv</a></td><td class="n">838 bytes</td><td class="n">1 row</td></tr>
+<tr><td><a href="aggregation_results_20261228_090638_154050.csv">aggregation_results_20261228_090638_154050.csv</a></td><td class="n">284 bytes</td><td class="n">1 row</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="notes">
+<h2>Notes</h2>
+<ul class="notes">
+<li>These signals are IEEE floats in the DBC, so value tables are not used for invalid codes: power. If needed, write decoded values in invalid_values, or write valid_range.</li>
+</ul>
+</section>
+<section id="record">
+<h2>Run record</h2>
+<ul class="notes">
+<li><a href="run_manifest_20261228_090638_154050.json">run_manifest_20261228_090638_154050.json</a></li>
+</ul>
+</section>
+</main>
+</body>
+</html>

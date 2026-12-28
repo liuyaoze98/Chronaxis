@@ -221,6 +221,8 @@ def add_task_topics(files, sources):
             "frame-convert.md#convert-times": "../semantics.md",
             # FIX-TIME-01：逐文件start与ASC日期规则在字段规范中说明；英文另有同语言字段卡。
             "inputs.md#file-start": root + "schemas/analysis.schema.json#/properties/sources",
+            # MF4-01：数据来源页指向“MDF、MF4文件的时间”；AI资料中时间与时区的规则在核实事项表（semantics）的“MDF、MF4文件”一节。
+            "mdf-files.md#mdf-files-time": "../semantics.md",
             "text-inputs.md#asc-time": root + "schemas/analysis.schema.json#/properties/sources",
             "configuration-language.md": "#yaml-values",
             "quickstart.md": "../workflow.md",

@@ -8,5 +8,8 @@
 /Docs/Current/examples/**/*.csv -text
 /Docs/Current/examples/**/*.txt -text
 /Docs/Current/examples/**/*.blf -text
+/Docs/Current/examples/**/*.svg -text
+# 示例报告的样式靠文件里写的哈希放行，换行一变样式就失效；连同它链接的结果文件都按原字节保存。
+/Docs/Current/examples/reports/** -text
 # Archived experiment evidence is byte-preserved; CRLF conversion would invalidate its recorded hashes.
 Docs/Archive/Tools/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

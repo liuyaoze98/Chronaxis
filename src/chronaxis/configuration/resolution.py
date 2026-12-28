@@ -5,6 +5,7 @@ from pathlib import Path
 
 from . import load_configuration, parse_configuration
 from .file_tools import path_fields,validate_document,serialize_configuration,output_format,write_new_configuration
+from ..sources.frame_kinds import CAN_SOURCES
 
 
 def _duration(value):
@@ -51,12 +52,17 @@ def _analysis_defaults(raw,plan):
     raw.setdefault('execution',{}).update(asdict(plan.execution))
     raw.setdefault('diagnostics',{}).update(asdict(plan.diagnostics))
     outputs=raw.setdefault('outputs',{})
-    for key in ('tables','manifest','contributions','event_report'):outputs.setdefault(key,getattr(plan.outputs,key))
-    for key in ('signal_csv','can_frames'):
+    for key in ('tables','manifest','contributions','event_report','html_report'):outputs.setdefault(key,getattr(plan.outputs,key))
+    if type(outputs['html_report']) is dict:
+        # 写成true或没有写时就是默认的画法，照样写true；写成一段时把没写的几项补上。
+        options=plan.outputs.report_options
+        for key,value in (('curves',options.curves),('extra_signals',list(options.extra_signals)),('pre',_duration(options.pre_ns)),('post',_duration(options.post_ns))):
+            outputs['html_report'].setdefault(key,value)
+    for key in ('signal_csv','signal_mf4','can_frames'):
         option=getattr(plan.outputs,key)
         if option is None:outputs.setdefault(key,None);continue
         item=outputs[key];item.setdefault('scope',option.scope)
-        grid=option.spec.resampling if key=='signal_csv' else option.resampling
+        grid=option.resampling if key=='can_frames' else option.spec.resampling
         if grid is not None:item['resampling'].setdefault('origin',_duration(grid.origin_ns))
         if key=='can_frames':
             item.setdefault('source_time_reference',option.spec.source_time_reference)
@@ -71,7 +77,7 @@ def _analysis_defaults(raw,plan):
         if typed.source_type=='signal_csv':
             for key in ('encoding','delimiter'):source.setdefault(key,getattr(typed.config,key))
             source.setdefault('missing_values',list(typed.config.missing_values))
-        elif typed.source_type in ('can_blf','can_asc','asc_or_blf','raw_can_csv'):
+        elif typed.source_type in CAN_SOURCES:
             source.setdefault('reader_options',{}).setdefault('decode_policy',typed.config.decode_policy)
             if typed.source_type=='can_blf':
                 for key in ('decode_scope','input_check'):source.setdefault(key,getattr(typed.config,key))

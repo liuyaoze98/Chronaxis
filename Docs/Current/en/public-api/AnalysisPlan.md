@@ -25,7 +25,7 @@ bindings describes which signal comes from which source; derived_expressions con
 identity is computed from configuration and source-location declarations to distinguish plans. It does not verify CSV contents, actual columns, memory usage, or analysis results. Bindings and declarations from separate constructions are independent.
 
 ```python
-AnalysisPlan(config_version: int, dataset: chronaxis.planning.models.DatasetPlan, sources: tuple[chronaxis.planning.models.SourcePlan, ...], signals: tuple[chronaxis.planning.models.SignalPlan, ...], derived: tuple[chronaxis.planning.models.DerivedPlan, ...], rules: tuple[chronaxis.planning.models.RulePlan, ...], windows: tuple[chronaxis.planning.models.WindowPlan, ...], calculations: tuple[chronaxis.planning.models.CalculationPlan, ...], presets: tuple[chronaxis.planning.preset_models.PresetSpec, ...], preset_bindings: tuple[tuple[chronaxis.planning.preset_models.RoleBinding, ...], ...], execution: chronaxis.planning.models.ExecutionPlan, outputs: chronaxis.planning.models.OutputPlan, bindings: chronaxis.core.declarations.DeclarationBindings, derived_expressions: tuple[chronaxis.core.expression.StaticExpression, ...], metadata: collections.abc.Mapping, raw_config: collections.abc.Mapping, base_dir: pathlib.Path, identity: str, message_calculations: tuple[chronaxis.planning.models.MessageCalculationPlan, ...] = (), sequences: tuple[chronaxis.planning.sequences.SequencePlan, ...] = (), intervals: 'IntervalPlan | None' = None, diagnostics: 'DiagnosticPlan | None' = None, aggregations: tuple[chronaxis.planning.aggregations.AggregationPlan, ...] = (), transforms: tuple[chronaxis.planning.transforms.TemporalTransformPlan, ...] = ()) -> None
+AnalysisPlan(config_version: int, dataset: chronaxis.planning.models.DatasetPlan, sources: tuple[chronaxis.planning.models.SourcePlan, ...], signals: tuple[chronaxis.planning.models.SignalPlan, ...], derived: tuple[chronaxis.planning.models.DerivedPlan, ...], rules: tuple[chronaxis.planning.models.RulePlan, ...], windows: tuple[chronaxis.planning.models.WindowPlan, ...], calculations: tuple[chronaxis.planning.models.CalculationPlan, ...], presets: tuple[chronaxis.planning.preset_models.PresetSpec, ...], preset_bindings: tuple[tuple[chronaxis.planning.preset_models.RoleBinding, ...], ...], execution: chronaxis.planning.models.ExecutionPlan, outputs: chronaxis.planning.models.OutputPlan, bindings: chronaxis.core.declarations.DeclarationBindings, derived_expressions: tuple[chronaxis.core.expression.StaticExpression, ...], metadata: collections.abc.Mapping, raw_config: collections.abc.Mapping, base_dir: pathlib.Path, identity: str, message_calculations: tuple[chronaxis.planning.models.MessageCalculationPlan, ...] = (), sequences: tuple[chronaxis.planning.sequences.SequencePlan, ...] = (), intervals: 'IntervalPlan | None' = None, diagnostics: 'DiagnosticPlan | None' = None, aggregations: tuple[chronaxis.planning.aggregations.AggregationPlan, ...] = (), transforms: tuple[chronaxis.planning.transforms.TemporalTransformPlan, ...] = (), edit_values: tuple[chronaxis.core.expression.StaticExpression, ...] = ()) -> None
 ```
 
 ### Properties and data fields
@@ -56,6 +56,7 @@ AnalysisPlan(config_version: int, dataset: chronaxis.planning.models.DatasetPlan
 |`diagnostics`|[DiagnosticPlan](../../reference/chronaxis.planning.intervals.md#api-DiagnosticPlan) &#124; None|No|None|Separate requests for tracing, integrity checks, and retained work files.|
 |`aggregations`|tuple[[AggregationPlan](../../reference/chronaxis.planning.aggregations.md#api-AggregationPlan), ...]|No|()|Validated v4 group reductions in declaration order. Each selects one named result population, operation and grouping policy. An empty tuple requests no group reductions.|
 |`transforms`|tuple[[TemporalTransformPlan](../../reference/chronaxis.planning.transforms.md#api-TemporalTransformPlan), ...]|No|()|Declarations in dependency order. Each carries the output unit, timing, coverage policy, and input names for a temporal transform.|
+|`edit_values`|tuple[[StaticExpression](../../reference/chronaxis.core.expression.md#api-StaticExpression), ...]|No|()|Signals and derived items whose values the frame edits take with from (CAN-TOOLS-04), each once, in the order of first use; their values are recorded while the analysis reads the input. Empty when no edit uses from.|
 
 ### Example
 
@@ -129,7 +130,7 @@ Register trusted callbacks in Python and pass the same immutable registry when l
 
 ## Source locations
 
-- [`src/chronaxis/planning/plan.py:87`](../../../../src/chronaxis/planning/plan.py#L87) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/planning/plan.py:133`](../../../../src/chronaxis/planning/plan.py#L133) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/planning/plan.py:138`](../../../../src/chronaxis/planning/plan.py#L138) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/planning/plan.py:146`](../../../../src/chronaxis/planning/plan.py#L146) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/planning/plan.py:87`](../../../../src/chronaxis/planning/plan.py#L87) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/planning/plan.py:134`](../../../../src/chronaxis/planning/plan.py#L134) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/planning/plan.py:139`](../../../../src/chronaxis/planning/plan.py#L139) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/planning/plan.py:147`](../../../../src/chronaxis/planning/plan.py#L147) — line number in the Chronaxis 0.7.0 source.

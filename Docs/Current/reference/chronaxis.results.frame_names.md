@@ -52,7 +52,7 @@ name_template(value: object, export_format: str, *, allowed: Iterable[str]=(), r
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`value`|object|是|无|位置或关键字。用户写的名字，应为非空文字。|
-|`export_format`|str|是|无|位置或关键字。导出格式，'asc'、'blf'或'csv'。|
+|`export_format`|str|是|无|位置或关键字。导出格式，'asc'、'blf'、'csv'或'mf4'。|
 |`allowed`|Iterable[str]|否|()|仅关键字。这个场景可以用的占位符名字，例如('source',)。|
 |`required`|Iterable[str]|否|()|仅关键字。这个场景必须出现的占位符名字，例如多个源文件分开写出时的('source',)。|
 
@@ -66,7 +66,7 @@ ValueError为不是非空文字；扩展名与导出格式不一致；用了这�
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_names.py:26`](../../../src/chronaxis/results/frame_names.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_names.py:26`](../../../src/chronaxis/results/frame_names.py#L26)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-fill_name"></a>
 ## `fill_name`
@@ -95,7 +95,7 @@ ValueError为名字里有占位符没有给内容；填入的内容含文件名�
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_names.py:70`](../../../src/chronaxis/results/frame_names.py#L70)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_names.py:70`](../../../src/chronaxis/results/frame_names.py#L70)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-fill_name-replace"></a>
 ### `fill_name.replace`
@@ -122,7 +122,7 @@ ValueError为没有给这个占位符的内容。
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_names.py:80`](../../../src/chronaxis/results/frame_names.py#L80)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_names.py:80`](../../../src/chronaxis/results/frame_names.py#L80)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-partial_name"></a>
 ## `partial_name`
@@ -150,7 +150,7 @@ partial_name(template: str, **values: object) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_names.py:95`](../../../src/chronaxis/results/frame_names.py#L95)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_names.py:95`](../../../src/chronaxis/results/frame_names.py#L95)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-partial_name-replace"></a>
 ### `partial_name.replace`
@@ -177,7 +177,7 @@ partial_name.replace(match: re.Match) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_names.py:105`](../../../src/chronaxis/results/frame_names.py#L105)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_names.py:105`](../../../src/chronaxis/results/frame_names.py#L105)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-unique_names"></a>
 ## `unique_names`
@@ -205,4 +205,4 @@ ValueError为有两个名字相同，文字里列出它们对应的说明与HINT
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_names.py:113`](../../../src/chronaxis/results/frame_names.py#L113)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_names.py:113`](../../../src/chronaxis/results/frame_names.py#L113)（行号对应 Chronaxis 0.7.0 源码）。

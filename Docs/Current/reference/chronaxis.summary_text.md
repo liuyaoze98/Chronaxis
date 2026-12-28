@@ -15,7 +15,6 @@
 
 |对象|用途|
 |---|---|
-|[`_rows`](#api-_rows)|行数写成“3 rows”。|
 |[`_value_rows`](#api-_value_rows)|把结果行（name、value、unit、status、reason）排成对齐的几行文字。|
 |[`_plain_value`](#api-_plain_value)|把总计里的一项写成文字：带value与unit的对象写“数值 单位”，其余原样转文字。|
 |[`run_text`](#api-run_text)|chronaxis run结束时的文本。|
@@ -27,37 +26,10 @@
 <details><summary>导入与重导出来源（展开）</summary>
 
 ```python
-from .results.readable_text import count_text, display_width, label_lines, pad
+from .results.readable_text import display_width, label_lines, pad, table_words
 ```
 
 </details>
-
-<a id="api-_rows"></a>
-## `_rows`
-
-行数写成“3 rows”。
-
-```python
-_rows(count: int) -> str
-```
-
-### 参数
-
-|名称|数据类型|必填|省略时的值|用途、取值和效果|
-|---|---|---|---|---|
-|`count`|int|是|无|位置或关键字。结果表的行数。|
-
-### 返回说明
-
-str。
-
-### 异常说明
-
-无。
-
-返回类型：str。
-
-源码：[`src/chronaxis/summary_text.py:17`](../../../src/chronaxis/summary_text.py#L17)（行号对应 Chronaxis 0.6.0 源码）。
 
 <a id="api-_value_rows"></a>
 ## `_value_rows`
@@ -84,7 +56,7 @@ _value_rows(rows: list) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/summary_text.py:25`](../../../src/chronaxis/summary_text.py#L25)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/summary_text.py:18`](../../../src/chronaxis/summary_text.py#L18)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_plain_value"></a>
 ## `_plain_value`
@@ -111,7 +83,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/summary_text.py:42`](../../../src/chronaxis/summary_text.py#L42)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/summary_text.py:35`](../../../src/chronaxis/summary_text.py#L35)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-run_text"></a>
 ## `run_text`
@@ -126,7 +98,7 @@ run_text(summary: dict, messages: list) -> str
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`summary`|dict|是|无|位置或关键字。原来打印的JSON摘要（status、output、manifest、row_counts、files、可选exports、file_merge_notes、 dbc_invalid_messages、state_text_messages、time_condition_messages、可选frame_edits、preview_error等）；messages (list): 各规则与计算状态的说明 （readable_format.outcome_messages），没有时为空列表。|
+|`summary`|dict|是|无|位置或关键字。原来打印的JSON摘要（status、output、manifest、可选html_report、row_counts、files、可选exports、file_merge_notes、 dbc_invalid_messages、state_text_messages、time_condition_messages、可选frame_edits、preview_error等）；messages (list): 各规则与计算状态的说明 （readable_format.outcome_messages），没有时为空列表。|
 |`messages`|list|是|无|位置或关键字。messages (list): 各规则与计算状态的说明         （readable_format.outcome_messages），没有时为空列表。|
 
 ### 返回说明
@@ -139,7 +111,7 @@ run_text(summary: dict, messages: list) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/summary_text.py:52`](../../../src/chronaxis/summary_text.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/summary_text.py:45`](../../../src/chronaxis/summary_text.py#L45)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-fast_run_text"></a>
 ## `fast_run_text`
@@ -166,7 +138,7 @@ fast_run_text(response: dict) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/summary_text.py:96`](../../../src/chronaxis/summary_text.py#L96)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/summary_text.py:96`](../../../src/chronaxis/summary_text.py#L96)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_job_lines"></a>
 ## `_job_lines`
@@ -193,7 +165,7 @@ _job_lines(jobs: list) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/summary_text.py:107`](../../../src/chronaxis/summary_text.py#L107)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/summary_text.py:107`](../../../src/chronaxis/summary_text.py#L107)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-fast_batch_text"></a>
 ## `fast_batch_text`
@@ -220,7 +192,7 @@ fast_batch_text(response: dict) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/summary_text.py:123`](../../../src/chronaxis/summary_text.py#L123)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/summary_text.py:123`](../../../src/chronaxis/summary_text.py#L123)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-batch_text"></a>
 ## `batch_text`
@@ -235,7 +207,7 @@ batch_text(summary: dict) -> str
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`summary`|dict|是|无|位置或关键字。原来打印的JSON（status、counts、output、report、cleanup_pending、device_label、jobs、jobs_more）。|
+|`summary`|dict|是|无|位置或关键字。原来打印的JSON（status、counts、output、report、可选html_report、cleanup_pending、device_label、jobs、jobs_more）。|
 
 ### 返回说明
 
@@ -247,4 +219,4 @@ batch_text(summary: dict) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/summary_text.py:141`](../../../src/chronaxis/summary_text.py#L141)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/summary_text.py:141`](../../../src/chronaxis/summary_text.py#L141)（行号对应 Chronaxis 0.7.0 源码）。

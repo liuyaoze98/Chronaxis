@@ -11,12 +11,13 @@ _ASC = ('path parser_version encoding time_reference timezone_offset_minutes off
         'trigger_block_time').split()
 # BLF单文件声明：时区只在absolute时出现；逐文件偏移和start用于记录时钟与无日期文件的导出。
 _BLF = 'path offset_ns timezone_offset_minutes file_offset_ns start_ns'.split()
+_MDF = 'path offset_ns absolute timezone_offset_minutes file_offset_ns start_ns'.split()
 _CSV_TIME = 'format unit offset_ns timezone_offset_minutes rollover_min_drop_ns'.split()
 _COLUMN = 'column fixed value_map strip'.split()
 _LAYOUT = 'fields encoding delimiter has_header skip_rows layout_version'.split()
 _RULE = 'channel frame_id continuous is_extended is_fd protected same_time_policy'.split()
 _RESULT = ('job_id status plan_path plan_identity dataset_id entity_id session_id input_identity run_id '
-           'output_dir manifest_path error_type error_message error_chain elapsed_seconds memory_budget_bytes worker_pid').split()
+           'output_dir manifest_path html_report error_type error_message error_chain elapsed_seconds memory_budget_bytes worker_pid').split()
 _OPTIONS = set(('classify_unselected cycle_fields metadata_fields integrity trace retain_source_time selected_ids '
                 'time_frame_ids emit_frame_ids blf_time_scope legacy_blf_decode column_blocks').split())
 
@@ -137,12 +138,13 @@ def restore_signal(value):
 def pack_input(item):
     """展开一个CAN文件输入。
 
-    参数: item为ASCSpec、BLFSpec或CANCSVSpec。
+    参数: item为ASCSpec、BLFSpec、MDFSpec或CANCSVSpec。
     返回: 固定种类及字段字典的二元素列表。
     异常: 未知输入类型时TypeError。
     """
     from .sources.asc import ASCSpec
     from .sources.blf import BLFSpec
+    from .sources.mdf_spec import MDFSpec
     from .sources.raw_csv import CANCSVSpec
     if type(item) is ASCSpec:
         value = extract(item, _ASC)
@@ -152,6 +154,10 @@ def pack_input(item):
         value = extract(item, _BLF)
         value['path'] = str(value['path'])
         return ['blf', native(value)]
+    if type(item) is MDFSpec:
+        value = extract(item, _MDF)
+        value['path'] = str(value['path'])
+        return ['mdf', native(value)]
     if type(item) is CANCSVSpec:
         layout = extract(item.layout, _LAYOUT)
         layout['fields'] = {name: extract(mapping, _COLUMN) for name,mapping in item.layout.fields.items()}
@@ -165,11 +171,12 @@ def restore_input(data):
     """恢复一个CAN文件输入。
 
     参数: data为固定种类及字段字典。
-    返回: ASCSpec、BLFSpec或CANCSVSpec，不读取输入。
+    返回: ASCSpec、BLFSpec、MDFSpec或CANCSVSpec，不读取输入。
     异常: 种类、字段或原模型约束错误。
     """
     from .sources.asc import ASCSpec
     from .sources.blf import BLFSpec
+    from .sources.mdf_spec import MDFSpec
     from .sources.raw_csv import CANCSVSpec, CSVTimeSpec
     from .sources.raw_csv_layout import CANCSVLayout, ColumnMapping
     if type(data) is not list or len(data) != 2:
@@ -183,6 +190,10 @@ def restore_input(data):
         value = dict(keys(value, _BLF))
         value['path'] = Path(value['path'])
         return BLFSpec(**value)
+    if kind == 'mdf':
+        value = dict(keys(value, _MDF))
+        value['path'] = Path(value['path'])
+        return MDFSpec(**value)
     if kind == 'csv':
         value = dict(keys(value, ('path','layout','time','id_base','length_base','channel_origin','payload_style')))
         layout = dict(keys(value['layout'], _LAYOUT))
@@ -316,7 +327,7 @@ def pack_result(result):
     if type(result) is not BatchJobResult or result.recovery is not None:
         raise TypeError('Batch results can only send facts without live recovery objects')
     value = extract(result,_RESULT)
-    for name in ('output_dir','manifest_path'):
+    for name in ('output_dir','manifest_path','html_report'):
         value[name] = str(value[name]) if value[name] is not None else None
     return native(value)
 
@@ -330,7 +341,7 @@ def restore_result(value):
     """
     from .batch.models import BatchJobResult
     value = dict(keys(value,_RESULT))
-    for name in ('output_dir','manifest_path'):
+    for name in ('output_dir','manifest_path','html_report'):
         value[name] = Path(value[name]) if value[name] is not None else None
     value['error_chain'] = tuple(value['error_chain'])
     return BatchJobResult(**value)
@@ -580,7 +591,10 @@ def check_message_fields(family, operation, arguments):
         packet=arguments[0]
         if operation=='run':
             names=('job_id','path') if 'path' in packet else ('job_id','config','base_dir','identity')
-            keys(packet,names)
+            # html_report只在关掉报告时出现；省略时照任务自己的配置（HTML-REPORT-01/C4）。
+            keys(packet,(*names,'html_report') if 'html_report' in packet else names)
+            if type(packet.get('html_report',True)) is not bool:
+                raise ValueError('Invalid batch job report field')
             for key in set(names)-{'config'}:
                 if type(packet[key]) is not str:raise ValueError('Invalid batch job text field')
             if 'config' in packet and type(packet['config']) is not dict:

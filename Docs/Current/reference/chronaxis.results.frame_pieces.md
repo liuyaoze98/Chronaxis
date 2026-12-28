@@ -55,7 +55,7 @@ class PieceRule
 |`frames`|int &#124; None|否|None|每份最多多少帧；按时长切时为None。|
 |`text`|str &#124; None|否|None|用户写的时长原文，例如'600s'；按帧数切时为None。|
 
-源码：[`src/chronaxis/results/frame_pieces.py:21`](../../../src/chronaxis/results/frame_pieces.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_pieces.py:21`](../../../src/chronaxis/results/frame_pieces.py#L21)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-PieceRule-__post_init__"></a>
 ### `PieceRule.__post_init__`
@@ -83,7 +83,7 @@ ValueError为两种都给、都没给或不是正整数。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_pieces.py:32`](../../../src/chronaxis/results/frame_pieces.py#L32)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_pieces.py:32`](../../../src/chronaxis/results/frame_pieces.py#L32)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-PieceRule-words"></a>
 ### `PieceRule.words`
@@ -111,7 +111,7 @@ PieceRule.words() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_pieces.py:42`](../../../src/chronaxis/results/frame_pieces.py#L42)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_pieces.py:42`](../../../src/chronaxis/results/frame_pieces.py#L42)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-PieceRule-to_record"></a>
 ### `PieceRule.to_record`
@@ -139,7 +139,7 @@ PieceRule.to_record() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/frame_pieces.py:51`](../../../src/chronaxis/results/frame_pieces.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_pieces.py:51`](../../../src/chronaxis/results/frame_pieces.py#L51)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-PieceStream"></a>
 ## `PieceStream`
@@ -159,7 +159,7 @@ PieceStream(rule: PieceRule, origin: 'int | None'=None) -> None
 |---|---|---|---|---|
 |`__slots__`|类属性|类成员，不作为构造参数填写|('rule', 'origin', 'count', 'raw', 'number', 'last')|状态各项，含义见类说明；last为上一批最后一帧的时间。|
 
-源码：[`src/chronaxis/results/frame_pieces.py:58`](../../../src/chronaxis/results/frame_pieces.py#L58)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_pieces.py:58`](../../../src/chronaxis/results/frame_pieces.py#L58)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-PieceStream-__init__"></a>
 ### `PieceStream.__init__`
@@ -187,7 +187,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_pieces.py:67`](../../../src/chronaxis/results/frame_pieces.py#L67)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_pieces.py:67`](../../../src/chronaxis/results/frame_pieces.py#L67)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-PieceStream-assign"></a>
 ### `PieceStream.assign`
@@ -214,4 +214,4 @@ ValueError为按时长切时时间倒退，或有帧早于起点。做法: 先�
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_pieces.py:76`](../../../src/chronaxis/results/frame_pieces.py#L76)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_pieces.py:76`](../../../src/chronaxis/results/frame_pieces.py#L76)（行号对应 Chronaxis 0.7.0 源码）。

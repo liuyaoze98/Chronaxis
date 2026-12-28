@@ -108,9 +108,16 @@ class DirectBLFTests(unittest.TestCase):
                 self.assertEqual((int(columns.channel[index]), int(columns.identifier[index]), int(columns.flags[index]), int(columns.dlc[index])),
                                  (frame.channel + 1, frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0), flags, frame.dlc))
             if wanted == KIND_DATA:
-                self.assertEqual(columns.data[index].tobytes(), bytes(frame.data).ljust(8, b'\x00'))
-            if wanted in (KIND_ERROR, KIND_FD):
-                # 错误帧与CAN FD帧：带帧字段时保留与逐帧读取相同的原帧（时间除外，写出时另算）。
+                self.assertEqual(columns.data[index].tobytes(), bytes(frame.data).ljust(columns.data.shape[1], b'\x00'))
+            if wanted == KIND_FD and (columns.special is None or columns.special[index] is None):
+                # 写法规整的CAN FD帧（MF4-01/E1）：字段列记DLC编码与BRS、ESI，字节数以外的数据列为0。
+                code = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64).index(frame.dlc)
+                self.assertEqual((int(columns.channel[index]), int(columns.identifier[index]), int(columns.flags[index]), int(columns.dlc[index])),
+                                 (frame.channel + 1, frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0),
+                                  (0 if frame.is_rx else 1) | 2 * frame.bitrate_switch | 4 * frame.error_state_indicator, code))
+                self.assertEqual(columns.data[index].tobytes(), bytes(frame.data).ljust(columns.data.shape[1], b'\x00'))
+            elif wanted in (KIND_ERROR, KIND_FD):
+                # 错误帧与写法不规整的CAN FD帧：保留与逐帧读取相同的原帧（时间除外，写出时另算）。
                 self.assertEqual(replace(columns.special[index], timestamp=frame.timestamp), frame)
         self.assertEqual(self.budget.ram_bytes, 0)
         return len(expected)
@@ -230,7 +237,7 @@ class DirectBLFTests(unittest.TestCase):
         self.assertEqual(total, 100)
 
     def test_built_objects_refuse_what_existing_export_refuses(self):
-        """没有原帧可用的错误帧与CAN FD帧不转换；远程帧没有DLC、通道超出范围时报与原有导出相同的错。参数: 无。返回: None。异常: 断言失败。"""
+        """没有原帧可用的错误帧不转换；远程帧没有DLC、通道超出范围时报与原有导出相同的错。参数: 无。返回: None。异常: 断言失败。"""
         def one(**changes):
             """建立只有一帧的输入并可改其中一项。参数: changes为要覆盖的项。返回: (FrameColumns, kind, stamp)。异常: 无。"""
             values = dict(channel=1, flags=0, kind=KIND_DATA)
@@ -243,9 +250,8 @@ class DirectBLFTests(unittest.TestCase):
         self.assertEqual((length.tolist(), limited), ([48], 0))
         self.assertEqual(built.tobytes(), struct.pack('<4sHHLLLHHQHBBL8s', b'LOBJ', 32, 1, 48, 1, 2, 0, 0, 1000, 1, 0, 2, 0x123,
                                                       b'\xff\xff' + bytes(6)))
-        for kind in (KIND_ERROR, KIND_FD):
-            with self.assertRaises(DirectExportUnsupported):
-                build_blf_objects(*one(kind=kind))
+        with self.assertRaises(DirectExportUnsupported):
+            build_blf_objects(*one(kind=KIND_ERROR))
         with self.assertRaisesRegex(ValueError, 'A remote frame has no DLC, so it cannot be exported to BLF without loss'):
             build_blf_objects(*one(kind=KIND_REMOTE, flags=FLAG_REMOTE | FLAG_REMOTE_NO_DLC))
         for channel in (0, 65536):

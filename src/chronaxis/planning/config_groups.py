@@ -37,7 +37,7 @@ def public_errors(function):
                 path = re.sub(r'(\.time)\.origin(?=\.|$)', r'\1.clock', path)
                 path = re.sub(r'(\.resampling)\.origin(?=\.|$)', r'\1.start', path)
                 path = path.replace('$.outputs.can_frames.timezone_offset_minutes', '$.outputs.can_frames.timezone')
-                path = re.sub(r'(\$\.outputs\.(?:can_frames|signal_csv))\.window(?=\.|$)', r'\1.scope.window', path)
+                path = re.sub(r'(\$\.outputs\.(?:can_frames|signal_csv|signal_mf4))\.window(?=\.|$)', r'\1.scope.window', path)
                 match = re.match(r'^\$\.intervals\.overrides\.([^\.]+)(.*)$', path)
                 if match:
                     for section in NODES:
@@ -143,7 +143,7 @@ def normalize_configuration(config):
                 node['scope'] = ('event:' if key == 'rule' else 'segment:') + target
     if overrides: intervals['overrides'] = overrides
     if intervals or 'intervals' in root: root['intervals'] = intervals
-    for kind in ('signal_csv', 'can_frames'):
+    for kind in ('signal_csv', 'signal_mf4', 'can_frames'):
         outputs = root.get('outputs', {})
         output = outputs.get(kind) if type(outputs) is dict else None
         if type(output) is not dict: continue
@@ -216,7 +216,7 @@ def public_configuration(config):
                     node['scope'] = {'rule' if kind == 'event' else 'window': target}
     # 无对应节点不能丢弃声明，让原错误继续可见而不是静默删配置。
     if overrides: intervals['overrides'] = overrides
-    for kind in ('signal_csv', 'can_frames'):
+    for kind in ('signal_csv', 'signal_mf4', 'can_frames'):
         outputs = root.get('outputs', {})
         output = outputs.get(kind) if type(outputs) is dict else None
         if type(output) is not dict: continue

@@ -146,7 +146,7 @@ class ArtifactExportStore:
         supplied=None if completed_files is None else {item['name']:item for item in completed_files}
         if supplied is not None and len(supplied)>max_files: raise ValueError('Too many export file entries')
         try:
-            if export_type not in ('signal_csv','can_frames') or scope not in ('session','segments'):
+            if export_type not in ('signal_csv','signal_mf4','can_frames') or scope not in ('session','segments'):
                 raise ValueError('Invalid export kind or range')
             for entry in path.iterdir():
                 if (len(files)>=max_files or not entry.is_file() or entry.is_symlink()

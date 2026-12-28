@@ -327,7 +327,8 @@ class FrameRebuildRead(FrameRebuildCore):
 
     def __init__(self,records,spec,interval,rules,budget,work_dir,*,backend='numpy',check_cancel=None,periods=None,integrity=True,trace=True,include_end=False):
         """静态核配置并预约资源。参数: records、网格/范围、(rule,已加载Message)tuple、预算/新目录、后端/取消；periods为同次初始化已解析DBC周期；
-        include_end为True时（整会话导出写到最后一条记录为止），恰在范围终点的报文若是原样保留的就照常写出，网格点的范围不变（BUG-RESAMPLE-003）。
+        include_end为True时（整会话导出写到最后一条记录为止），恰在范围终点的报文若是原样保留的就照常写出（BUG-RESAMPLE-003），
+        若要重建则作最后一段的右端点（BUG-RESAMPLE-004）；网格点的范围不变，仍不含终点。
         返回: 可关闭重建owner。异常: 配置/预算/I/O错，清理失败附frame_rebuild_cleanup_owner。
         """
         if type(spec) is not FrameGridSpec or type(interval) is not Interval or backend not in ('reference','numpy'):
@@ -428,9 +429,7 @@ class FrameRebuildRead(FrameRebuildCore):
                         rule_index is not None or not sample.known and self.spec.unknown_policy=='nearest')
                     if not rebuild:
                         self._output(record); continue
-                    # 恰在终点的报文若要重建：网格不含终点，没有网格帧可生成；它也不再作为插值端点，与此前相同。
-                    if at_end:
-                        continue
+                    # 恰在终点的报文要重建时与别的帧一样核对、入组：网格不含终点，它自己不生成网格帧，只作最后一段的右端点（BUG-RESAMPLE-004）。
                     # DLC按所表示的字节数与实际字节数比较：经典帧DLC 9–15表示8字节（BUG-ASC-003）。
                     if rule_index is not None and (not sample.known or stated_payload_length(frame)!=len(frame.data)
                             or len(frame.data)!=self.patchers[rule_index].message.length):

@@ -1,0 +1,46 @@
+{
+  "status": "completed",
+  "table_format": "readable_csv",
+  "row_counts": {},
+  "device_label": "school",
+  "analysis_outcome": {
+    "rules": [],
+    "calculations": {
+      "complete": 0,
+      "partial": 0,
+      "indeterminate": 0,
+      "no_observation": 0
+    }
+  },
+  "presentation": {
+    "version": 1,
+    "time_unit": "s",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
+    "common_identity": {}
+  },
+  "result_messages": [],
+  "files": [
+    {
+      "path": "exports/export-00000000/manifest.json",
+      "bytes": 687,
+      "sha256": "371c8873be14e486f15005834d2286fc994d0a2b3b0e3c0b9e4d0feb55e3026b",
+      "frames": 22,
+      "generated": 0,
+      "passthrough": 22,
+      "skipped_grid_points": 0,
+      "format": "asc",
+      "status": "completed"
+    },
+    {
+      "path": "exports/export-00000000/vehicle_from.asc",
+      "bytes": 1596,
+      "sha256": "7a92d89cb6b14b6a59e7f7243ad0cd4d1cbd5395e7eca03163b2ad19708ddf72"
+    },
+    {
+      "path": "exports.jsonl",
+      "bytes": 267,
+      "sha256": "7f81c3a85b9671dee32d14838d48b96ca8e025ee3423c177b167f539ec99ed64"
+    }
+  ]
+}

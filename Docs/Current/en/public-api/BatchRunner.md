@@ -40,7 +40,7 @@ The initializer returns None; calling BatchRunner(...) creates the instance. Inv
 Run independent jobs and return a report in declaration order.
 
 ```python
-BatchRunner.run(jobs, output_dir, *, cancel_event=None, device_label='pending') -> BatchReport
+BatchRunner.run(jobs, output_dir, *, cancel_event=None, device_label='pending', report: bool=True) -> BatchReport
 ```
 
 | Name | Type | Required | Default | Purpose, choices, and effect |
@@ -49,6 +49,7 @@ BatchRunner.run(jobs, output_dir, *, cancel_event=None, device_label='pending') 
 |`output_dir`|str &#124; [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|Yes|No default|Positional or keyword. Reusable batch directory. Job subdirectories use the batch timestamp; existing results are preserved.|
 |`cancel_event`|[threading.Event](https://docs.python.org/3.12/library/threading.html#event-objects) &#124; None|No|None|Keyword-only. Another thread can call set() to stop new dispatch; running jobs continue to finish cleanup. None disables this cancellation signal.|
 |`device_label`|str|No|'pending'|Keyword-only. Verified source-device label, such as home/work, or pending when unknown. It does not affect calculations or infer the device from paths.|
+|`report`|bool|No|True|Keyword only. False writes no HTML report for the jobs, and none for the batch when the summary file is written afterwards.|
 
 Returns [BatchReport](BatchReport.md#api-BatchReport); its close() retries failed cleanup in child processes. Declaration/path errors are rejected before creating workers. Worker-scheduler or other infrastructure errors propagate after cleanup, with `batch_report` when a report was created. If worker construction is interrupted and cleanup still needs recovery, the original `KeyboardInterrupt` propagates with `batch_worker_cleanup_owner`; that unfinished worker may not belong to a report job. Retain both the report and any recovery object, and retry their close methods after resolving the resource fault. Ctrl+C whose cleanup completed follows the normal cancelled-report path.
 
@@ -58,6 +59,6 @@ Side effects: starts at most process_count workers and publishes each job indepe
 
 ## Source locations
 
-- [`src/chronaxis/batch/runner.py:108`](../../../../src/chronaxis/batch/runner.py#L108) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/batch/runner.py:111`](../../../../src/chronaxis/batch/runner.py#L111) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/batch/runner.py:124`](../../../../src/chronaxis/batch/runner.py#L124) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/batch/runner.py:119`](../../../../src/chronaxis/batch/runner.py#L119) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/batch/runner.py:122`](../../../../src/chronaxis/batch/runner.py#L122) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/batch/runner.py:135`](../../../../src/chronaxis/batch/runner.py#L135) — line number in the Chronaxis 0.7.0 source.

@@ -134,9 +134,9 @@ class ConfigurationTemplateTests(unittest.TestCase):
                         grid=export_root(self.published)/index[0]['directory']/'resampled.csv'
                         with grid.open(encoding='utf-8',newline='') as stream:points=list(csv.DictReader(stream))
                         self.assertEqual([int(r['time_ns'])/1e9 for r in points],[i/2 for i in range(12)])
-                        # 导出仅使用[0,6)内样本；6秒原样本在范围外，末三格缺右邻点不能外推。
+                        # 导出到最后一条记录6秒为止：6秒（0 W）不是网格点，但作末三格的右端，由4秒的10 W按直线得7.5、5、2.5（BUG-RESAMPLE-004）。
                         self.assertEqual([float(r['value']) for r in points[:9]],[2,3,4,5,6,7,8,9,10])
-                        self.assertEqual([(r['value'],r['reason']) for r in points[9:]],[('','missing_right')]*3)
+                        self.assertEqual([(r['value'],r['status'],r['reason']) for r in points[9:]],[('7.5','estimated',''),('5.0','estimated',''),('2.5','estimated','')])
                     if template.name=='can-export':
                         import can
                         index=[json.loads(s) for s in (published_file(self.published,'exports.jsonl')).read_text(encoding='utf-8').splitlines()]

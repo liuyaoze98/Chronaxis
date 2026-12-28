@@ -1,0 +1,29 @@
+# 合成教学配置；请连同配套输入使用，数值仅用于复现本例。
+config_version: 4                               # 配置写法的版本，填4
+dataset:                                        # 这次分析的名称
+  name: mdf_example                             # 写进结果，便于区分
+sources:                                        # 列出输入来源
+  - source_type: signal_mdf                     # 文件里是测量信号，不是CAN报文；MDF 2、3、4都这样写
+    paths: data/can/signals/vehicle_signals.mf4 # 输入文件；相对路径从本配置文件所在目录计算
+signals:                                        # 定义要用的信号
+  - name: speed                                 # 信号名称，后面的表达式用它
+    field: VehSpd                               # 文件里的通道名，大小写一致；单位和类型从文件里取
+    valid_for: 1s                               # 一次采样最多沿用多久；这一组每0.5秒采样一次
+  - name: mode                                  # 第二个信号
+    field:                                      # 几个组里有同名通道时，把组也写明
+      group: CAN1.BMS_Status                    # 组名，也可以写inspect列出的组号
+      channel: Mode                             # 通道名
+    dtype: enum                                 # 按状态信号用；状态文字从文件里取
+    valid_for: 1500ms                           # 这一组每1秒采样一次
+rules:                                          # 要找的事件
+  - name: charging                              # 事件名称
+    rule_type: condition_duration               # 条件成立并持续一段时间
+    condition: 'mode == "Charging"'             # 状态文字等于Charging
+    minimum_duration: 0s                        # 不限最短时长
+    duration_comparison: '>='                   # 时长大于等于上面的值就算
+    selection_origin: onset                     # 从条件开始成立时算起
+calculations:                                   # 要算的结果
+  - name: distance                              # 结果名称
+    operation: integral                         # 对时间积分
+    expr: speed                                 # 车速积分得到行驶距离
+    unit: m                                     # 结果换算成米

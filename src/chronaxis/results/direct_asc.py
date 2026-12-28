@@ -1,8 +1,8 @@
 """直接导出的ASC部分：按块找出每一帧、原位改写行首时间、把帧字段整批写成文本行（FIX-EXPORT-01）。
 
 读（ASCFileScanner）：文件按块读入，一块里用数组运算找出每一行、每个字段的位置。符合“时间 通道 ID 方向 d DLC 数据…”
-的经典数据行整批核对并读出时间；其余的行（文件头、注释、状态事件、远程帧、错误帧、CAN FD行、含制表符或非ASCII字符的行）
-逐行交给原有读取器ASCRead的逐行解释函数，由它决定是文件头、不产生帧的计时行、还是一帧，或者报错。
+的经典数据行与符合“时间 CANFD 通道 方向 ID [名称] BRS ESI DLC 字节数 数据… [8个附加字段]”的CAN FD数据行（MF4-01/E1）整批核对并读出时间；
+其余的行（文件头、注释、状态事件、远程帧、错误帧、含制表符或非ASCII字符的行）逐行交给原有读取器ASCRead的逐行解释函数，由它决定是文件头、不产生帧的计时行、还是一帧，或者报错。
 因此哪些行算一帧、日期参照怎样确定，都与原读取器相同；整批核对只接受原读取器快速路径同样会接受的写法，
 拿不准的一律交给它。原读取器报错、文件不是“base hex timestamps absolute”、中途出现新的触发块时，
 抛DirectExportUnsupported，由调用方改走原有路径。文件内时间回退直接按原读取器的文字报错。
@@ -15,7 +15,7 @@
 处理器缓存里，分给几个进程才有明显收益；线程受全局锁限制，没有这个效果。
 按记录读（FIX-EXPORT-03）：整批处理只认“base hex timestamps absolute”、默认解析版本、单个触发块、不超过9位小数的时间；
 其余写法（base dec、相对时间、其他解析版本或编码）构造ASCFileScanner时抛ASCLayoutUnsupported，调用方改用ASCRecordScanner：
-用原读取器ASCRead逐条读出记录，每几千条拼成一批（经典数据帧与远程帧拆成字段，错误帧、CAN FD帧保留原帧），仍由直接导出整批写出。
+用原读取器ASCRead逐条读出记录，每几千条拼成一批（写法规整的帧拆成字段，错误帧等保留原帧），仍由直接导出整批写出。
 读到中途才遇到的这类写法（另有Begin Triggerblock、超过9位小数的时间等），ASCFileScanner从出问题那一块的第一行起改为按记录读，
 之前交出的帧不重复。按记录读的帧一律由字段生成行，不保留原行；读取器报的数据错误原样传出。直接导出假定一个文件内
 “分析时间减文件内时间”“导出时钟减文件内时间”是常数、日期参照不变，按记录读时逐条核对，不满足就抛DirectExportUnsupported退回逐帧路径
@@ -32,13 +32,13 @@ import re
 
 import numpy as np
 
-from ..sources.asc import ASCRead, ASCSpec, MAX_ASC_LINE_CHARS
+from ..sources.asc import ASCRead, ASCSpec, MAX_ASC_LINE_CHARS, resolved_asc_spec
 from ..sources.raw_can import CANTextError
 from .budget import _release_owned_ram, _reserve_owned_ram
 from .frame_exports import _asc_line
-from .direct_frames import (DirectExportUnsupported, EXTENDED_BIT, FLAG_REMOTE, FLAG_REMOTE_NO_DLC, FLAG_TX,
-                            FrameBatch, FrameColumns, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE, POW10,
-                            asc_time_width, decimal_digits, gather_rows, write_asc_times)
+from .direct_frames import (DirectExportUnsupported, EXTENDED_BIT, FD_SIZES, FLAG_BRS, FLAG_ESI, FLAG_REMOTE_NO_DLC, FLAG_TX,
+                            FrameBatch, FrameColumns, KIND_DATA, KIND_FD, KIND_REMOTE, POW10,
+                            asc_time_width, decimal_digits, frame_rows, gather_padded, gather_rows, record_view, woven_bytes, write_asc_times)
 
 ASC_BLOCK_BYTES = 4 * 1024 * 1024  # 每次读入的字节数。
 ASC_PROCESS_BLOCK_BYTES = 256 * 1024  # 交给工作进程整批处理时每块的字节数。
@@ -54,12 +54,21 @@ _HEX = np.full(256, -1, dtype=np.int16)
 for _text, _base in ((b'0123456789', 0), (b'abcdef', 10), (b'ABCDEF', 10)):
     for _offset, _char in enumerate(_text):
         _HEX[_char] = _base + _offset
+_HEX_PAIR = np.full(65536, -1, dtype=np.int16)  # 相邻两个十六进制字符（按小端uint16看）对应的字节值，不是十六进制字符时为-1。
+for _text in range(256):
+    for _char in {f'{_text:02x}', f'{_text:02X}', f'{_text >> 4:x}{_text & 15:X}', f'{_text >> 4:X}{_text & 15:x}'}:
+        _HEX_PAIR[int.from_bytes(_char.encode('ascii'), 'little')] = _text
+_HEX_CELL = np.dtype({'names': ['pair', 'gap'], 'formats': ['<u2', 'u1'], 'offsets': [0, 2], 'itemsize': 3})  # “两位十六进制加一个分隔字符”。
 _LOWER_HEX = np.frombuffer(b'0123456789abcdef', dtype=np.uint8)
 _HEX2 = np.frombuffer(b''.join(b'%02x' % value for value in range(256)), dtype=np.uint8).reshape(256, 2)  # 一个字节的两位小写十六进制字符。
 _DEC3 = np.frombuffer(b''.join(b'%03d' % value for value in range(1000)), dtype=np.uint8).reshape(1000, 3)  # 0至999的三位十进制字符。
 _MAX_SECONDS = 9223372035  # 行时间整数秒的上限：再大换成int64纳秒会越界。
 _INT64_MAX = 2**63 - 1
-_LINE_WIDTH = 70  # build_asc_lines里一行最多占的字节数。
+_LINE_WIDTH = 70  # build_asc_lines里经典数据帧一行最多占的字节数。
+_FD_LINE_HEAD = 91  # build_asc_lines里CAN FD帧一行在数据字节之前最多占的字节数。
+# CAN FD数据行在数据字节后面的8个附加字段（持续时间、位数、Flags、CRC、4个位时序）与行尾；Flags的最高位字符在第_FD_FLAG_AT个字节，逐行填。
+_FD_TAIL = np.frombuffer(b'        0    0     1000 0        0        0        0        0\r\n', dtype=np.uint8)
+_FD_FLAG_AT = 19
 HEAD_BYTES = 64 * 1024  # 按范围读时文件开头先读的一段：文件头与第一条计时行在这里面。
 SEEK_WINDOW = 64 * 1024  # 二分定位收窄到这么宽就停，从这段的起点顺序读。
 _PROBE_BYTES = 4096  # 二分定位时每次读入的字节数。
@@ -81,43 +90,12 @@ def _records_batch(owner: 'ASCFileScanner | ASCRecordScanner', records: list) ->
 
     参数: owner为扫描器（取key_base，并累加它的frames）；records为RawCANRecord列表（按文件先后，不为空）。
     返回: FrameBatch，带帧字段与各帧的物理行号，不带原行的字节。异常: 无。
-    做法与ASCFileScanner._finish对逐行解释出的帧相同：经典数据帧与远程帧拆成字段列（没写DLC的远程帧另记标志），
-    错误帧、CAN FD帧与没有收发方向的帧放进special保留原帧。文件内时间取分析时间减key_base。
+    做法与ASCFileScanner._finish对逐行解释出的帧相同（frame_rows）。文件内时间取分析时间减key_base。
     """
-    count = len(records)
-    stamps, kinds, channels, identifiers, flags, codes, lines = [], [], [], [], [], [], []
-    payload = bytearray()
-    special = None
-    for position, record in enumerate(records):
-        frame = record.frame
-        kind = (KIND_ERROR if frame.is_error_frame else KIND_FD if frame.is_fd
-                else KIND_REMOTE if frame.is_remote_frame else KIND_DATA)
-        stamps.append(record.time_ns)
-        lines.append(record.line_number)
-        if kind in (KIND_DATA, KIND_REMOTE) and type(frame.is_rx) is bool and 0 <= frame.dlc <= 255:
-            kinds.append(kind)
-            channels.append(frame.channel + 1)
-            identifiers.append(frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0))
-            flags.append((0 if frame.is_rx else FLAG_TX) | (FLAG_REMOTE if kind == KIND_REMOTE else 0)
-                         | (FLAG_REMOTE_NO_DLC if kind == KIND_REMOTE and record.dlc_code is None else 0))
-            codes.append(frame.dlc)
-            payload += bytes(frame.data[:8]).ljust(8, b'\x00')
-            continue
-        kinds.append(max(kind, KIND_ERROR))
-        if special is None:
-            special = np.full(count, None, dtype=object)
-        special[position] = frame
-        channels.append(0)
-        identifiers.append(0)
-        flags.append(0)
-        codes.append(0)
-        payload += bytes(8)
-    columns = FrameColumns(np.array(channels, dtype=np.uint32), np.array(identifiers, dtype=np.uint32),
-                           np.array(flags, dtype=np.uint8), np.array(codes, dtype=np.uint8),
-                           np.frombuffer(bytes(payload), dtype=np.uint8).reshape(count, 8), special)
-    owner.frames += count
-    return FrameBatch(np.array(stamps, dtype=np.int64) - owner.key_base, np.array(kinds, dtype=np.uint8), columns=columns,
-                      line=np.array(lines, dtype=np.int64))
+    kinds, columns = frame_rows([record.frame for record in records], [record.dlc_code for record in records])
+    owner.frames += len(records)
+    return FrameBatch(np.array([record.time_ns for record in records], dtype=np.int64) - owner.key_base, kinds, columns=columns,
+                      line=np.array([record.line_number for record in records], dtype=np.int64))
 
 
 def _record_batches(owner: 'ASCFileScanner | ASCRecordScanner', first_line: int):
@@ -154,11 +132,11 @@ class _ASCBlock:
     """一块ASC文本整批处理后的结果。
 
     buffer为这一块的字节（只读uint8）；line_start、line_end为每行第一个字节与换行符的位置；
-    fast_index为整批核对通过的经典数据行的行号（块内，从0开始），fast_stamp、fast_field、columns与它逐个对应；
+    fast_index为整批核对通过的数据行的行号（块内，从0开始，升序），fast_kind（帧型）、fast_stamp、fast_field、columns与它逐个对应；
     slow_index为需要逐行解释的行号（非空白且没有通过整批核对的行）。
     """
 
-    __slots__ = ('buffer', 'line_start', 'line_end', 'fast_index', 'fast_stamp', 'fast_field', 'columns', 'slow_index')
+    __slots__ = ('buffer', 'line_start', 'line_end', 'fast_index', 'fast_kind', 'fast_stamp', 'fast_field', 'columns', 'slow_index')
 
 
 def _number(buffer, start, length, limit_digits):
@@ -184,13 +162,146 @@ def _word(buffer, start, length, text):
     return same
 
 
+def _stamps(buffer: np.ndarray, begin: np.ndarray, length: np.ndarray) -> tuple:
+    """读出一批行首的时间：整数位、可选的小数点与小数位。
+
+    参数: buffer为块字节；begin为各时间字段的起点（int64，不为空）；length为各时间字段的长度（int64）。
+    返回: (int64纳秒数组, 写法是否可以整批处理的bool数组)。异常: 无。
+    可以整批处理指不超过10位整数（不超过9223372035秒）、不超过9位小数的十进制数；不满足的那些行，值没有意义。
+    """
+    whole, fraction, whole_digits, fraction_digits = (np.zeros(begin.size, dtype=np.int64) for _ in range(4))
+    dotted = np.zeros(begin.size, dtype=bool)
+    good, last = length <= 20, buffer.size - 1
+    for position in range(int(min(length.max(), 20))):
+        inside = position < length
+        char = buffer[np.minimum(begin + position, last)].astype(np.int64)
+        digit = char - 48
+        is_digit = inside & (digit >= 0) & (digit <= 9)
+        is_dot = inside & (char == 46)
+        good &= ~inside | is_digit | (is_dot & ~dotted)
+        before, after = is_digit & ~dotted, is_digit & dotted
+        whole = np.where(before, whole * 10 + digit, whole)
+        fraction = np.where(after, fraction * 10 + digit, fraction)
+        whole_digits += before
+        fraction_digits += after
+        dotted |= is_dot
+    # 整数位最多10位且数值不超过上限（位数超过时上面的累加可能已越界，按位数拒绝即可）。
+    good &= ((whole_digits >= 1) & (whole_digits <= 10) & (whole <= _MAX_SECONDS) & (fraction_digits <= 9)
+             & (~dotted | (fraction_digits >= 1)))
+    return whole * 1000000000 + fraction * POW10[9 - np.minimum(fraction_digits, 9)], good
+
+
+def _identifiers(buffer: np.ndarray, begin: np.ndarray, length: np.ndarray) -> tuple:
+    """读出一批十六进制报文ID，末尾的x或X表示扩展帧。参数: buffer为块字节；begin为各字段的起点（int64）；length为各字段的长度（int64）。
+    返回: (ID int64数组, 是否扩展帧bool数组, 是否写法正确且不超出11位或29位的bool数组)。异常: 无。"""
+    last = buffer.size - 1
+    tail_char = buffer[np.minimum(begin + np.maximum(length, 1) - 1, last)]
+    extended = (tail_char == 120) | (tail_char == 88)
+    hex_length = length - extended
+    good = (hex_length >= 1) & (hex_length <= 8)
+    identifier = np.zeros(begin.size, dtype=np.int64)
+    for position in range(8):
+        inside = position < hex_length
+        value = _HEX[buffer[np.minimum(begin + position, last)]].astype(np.int64)
+        good &= ~inside | (value >= 0)
+        identifier = np.where(inside, identifier * 16 + value, identifier)
+    return identifier, extended, good & (identifier <= np.where(extended, 0x1fffffff, 0x7ff))
+
+
+def _directions(buffer: np.ndarray, begin: np.ndarray, length: np.ndarray) -> tuple:
+    """读出一批方向字段：Rx、Tx、rx、tx、RX、TX。参数: buffer为块字节；begin为各字段的起点（int64）；length为各字段的长度（int64）。
+    返回: (是否发送bool数组, 是否写法正确bool数组)。异常: 无。"""
+    one, two = buffer[begin], buffer[np.minimum(begin + 1, buffer.size - 1)]
+    receive = (one == 82) | (one == 114)
+    transmit = (one == 84) | (one == 116)
+    return transmit, (length == 2) & (((two == 120) & (receive | transmit)) | ((two == 88) & ((one == 82) | (one == 84))))
+
+
+def _fd_lines(buffer: np.ndarray, token_start: np.ndarray, token_end: np.ndarray, base: np.ndarray, fields: np.ndarray,
+              want_columns: bool) -> tuple:
+    """核对一批“时间 CANFD 通道 方向 ID [名称] BRS ESI DLC 字节数 数据… [8个附加字段]”的行并读出各字段（MF4-01/E1）。
+
+    参数: buffer为块字节；token_start为全块各字段的起点；token_end为全块各字段的终点；base为这些行第一个字段的序号；fields为各行的字段数（不少于6）；
+        want_columns为True时同时给出字段列。
+    返回: (int64纳秒时间, 时间字段末尾的位置, 是否整批核对通过的bool数组, FrameColumns或None)；前两项与字段列里没有通过的行没有意义。异常: 无。
+    接受的写法与原读取器相同或更严：通道1至65536；ID后面可以有一个名称（不是0也不是1的任何文字）；BRS、ESI为0或1；DLC为一位十六进制，
+    字节数与它对应；每个数据字节两位十六进制，字节之间恰好一个空格；行尾没有别的字段，或恰好8个数，前两个十进制、其余十六进制，都不超过64位。
+    """
+    last_token, last, rows = token_start.size - 1, buffer.size - 1, np.arange(base.size)
+
+    def token(offset: 'int | np.ndarray'):
+        """取每一行的第offset个字段。参数: offset为字段序号，可为数组。返回: (起点, 长度)，没有该字段时长度为0。异常: 无。"""
+        present = fields > offset
+        index = np.where(present, base + offset, 0)
+        begin = token_start[index]
+        return begin, np.where(present, token_end[index] - begin, 0)
+
+    begin, length = token(0)
+    field_end = begin + length
+    stamp, good = _stamps(buffer, begin, length)
+    good &= _word(buffer, *token(1), b'CANFD')
+    channel, valid = _number(buffer, *token(2), 5)
+    good &= valid & (channel >= 1) & (channel <= 65536)
+    transmit, valid = _directions(buffer, *token(3))
+    good &= valid
+    identifier, extended, valid = _identifiers(buffer, *token(4))
+    good &= valid
+    # ID后面不是单独一个0或1时是名称，BRS从再后一个字段起。
+    begin, length = token(5)
+    named = ~((length == 1) & ((buffer[begin] == 48) | (buffer[begin] == 49)))
+    flags = np.where(transmit, FLAG_TX, 0).astype(np.uint8)
+    for offset, bit in ((5, FLAG_BRS), (6, FLAG_ESI)):
+        begin, length = token(offset + named)
+        good &= (length == 1) & ((buffer[begin] == 48) | (buffer[begin] == 49))
+        flags |= np.where(buffer[begin] == 49, bit, 0).astype(np.uint8)
+    begin, length = token(7 + named)
+    code = _HEX[buffer[begin]].astype(np.int64)
+    good &= (length == 1) & (code >= 0)
+    size = FD_SIZES[np.maximum(code, 0)]
+    begin, length = token(8 + named)
+    value, valid = _number(buffer, begin, length, 2)
+    good &= valid & (value == size)
+    # 数据字节：第一个字节起到最后一个字节止恰好3×字节数−1个字符，再核对每三个字符是两位十六进制加一个分隔字符。
+    first = 9 + named
+    extra = fields - first - size
+    good &= (extra == 0) | (extra == 8)
+    start = token_start[np.minimum(base + first, last_token)]
+    stop = token_end[np.minimum(base + first + np.maximum(size, 1) - 1, last_token)]
+    good &= (size == 0) | (stop - start == 3 * size - 1)
+    data = np.zeros((base.size, max(8, int(size[good].max(initial=0)))), np.uint8) if want_columns else None
+    for value in np.flatnonzero(np.bincount(size[good])).tolist() if good.any() else ():
+        if value:
+            chosen = rows[good & (size == value)]
+            cells = record_view(buffer, np.dtype((_HEX_CELL, (value,))))[start[chosen]]
+            byte = _HEX_PAIR[cells['pair']]
+            # 最后一个字节后面的分隔字符可能是空格、回车或换行，它是字段的结尾，已由字段的划分保证。
+            good[chosen] = (byte >= 0).all(axis=1) & (cells['gap'][:, :-1] == 32).all(axis=1)
+            if want_columns:
+                data[chosen, :value] = byte.astype(np.uint8)
+    chosen = rows[good & (extra == 8)]
+    if chosen.size:
+        tail = (base + first + size)[chosen][:, None] + np.arange(8)
+        begin, length = token_start[tail], token_end[tail] - token_start[tail]
+        text = gather_padded(buffer, begin[:, 0], np.minimum(begin[:, 7] + length[:, 7] - begin[:, 0], 255))
+        # 附加字段的文字里只能有十六进制字符与空格（不足的部分补的是0）；前两个字段再核对是十进制数。
+        valid = ((_HEX[text] >= 0) | (text == 32) | (text == 0)).all(axis=1) & (length[:, 2:] <= 16).all(axis=1)
+        for position in (0, 1):
+            valid &= _number(buffer, begin[:, position], length[:, position], 19)[1]
+        good[chosen] = valid & (begin[:, 7] + length[:, 7] - begin[:, 0] <= 255)
+    columns = None
+    if want_columns:
+        columns = FrameColumns(channel.astype(np.uint32), (identifier | np.where(extended, EXTENDED_BIT, 0)).astype(np.uint32), flags,
+                               np.maximum(code, 0).astype(np.uint8), data)
+    return stamp, field_end, good, columns
+
+
 def scan_asc_block(raw, want_columns):
-    """整批处理一块ASC文本：分行、分字段，核对经典数据行并读出时间。
+    """整批处理一块ASC文本：分行、分字段，核对经典数据行与CAN FD数据行并读出时间。
 
     参数: raw为bytes，须以换行符结尾（调用方按行切块）；want_columns为True时同时读出通道、ID、方向、DLC与数据。
     返回: _ASCBlock。异常: 无；任何不完全符合的行都只是归入slow_index，由调用方逐行解释。
-    整批核对通过的条件与原读取器的快速路径相同或更严：整行只有可见ASCII字符与空格；时间为不超过10位整数（不超过9223372035秒）、
-    不超过9位小数的十进制数；通道1至65536；ID为不超过8位十六进制，可带x表示扩展帧，且不超出11位或29位；
+    CAN FD行的条件见_fd_lines；经典数据行整批核对通过的条件与原读取器的快速路径相同或更严：整行只有可见ASCII字符与空格；
+    时间为不超过10位整数（不超过9223372035秒）、不超过9位小数的十进制数；通道1至65536；ID为不超过8位十六进制，可带x表示扩展帧，且不超出11位或29位；
     方向为Rx/Tx/rx/tx/RX/TX；类型为d；DLC为一位十六进制，数据字节数为min(DLC, 8)，每个两位十六进制；
     行尾没有别的字段，或是完整的统计尾“Length = n BitCount = n ID = n”（n为十进制，最后一个等于报文ID）。
     本函数不依赖任何共享状态，可以在线程里对不同的块同时调用。
@@ -213,8 +324,8 @@ def scan_asc_block(raw, want_columns):
     count = np.searchsorted(token_start, line_end) - first
     odd = (buffer > 126) | ((buffer < 32) & word)
     line_odd = np.logical_or.reduceat(odd, line_start) if odd.any() else np.zeros(line_end.size, dtype=bool)
-    block.fast_index = np.empty(0, dtype=np.int64)
-    block.fast_stamp = block.fast_field = np.empty(0, dtype=np.int64)
+    block.fast_index = block.fast_stamp = block.fast_field = np.empty(0, dtype=np.int64)
+    block.fast_kind = np.empty(0, dtype=np.uint8)
     block.columns = FrameColumns.empty(0) if want_columns else None
     block.slow_index = np.flatnonzero((count >= 1) | line_odd)
     if not token_start.size:
@@ -225,64 +336,59 @@ def scan_asc_block(raw, want_columns):
     rows = np.flatnonzero((count >= 6) & (lead >= 48) & (lead <= 57) & ~line_odd)
     if not rows.size:
         return block
-    base, fields = first[rows], count[rows]
+    # 第二个字段以C开头的候选只可能是CAN FD行，另行核对；其余按经典数据行核对。
+    fast = buffer[token_start[first[rows] + 1]] == 67
+    parts = []
+    if fast.any():
+        chosen = rows[fast]
+        stamp, end, good, columns = _fd_lines(buffer, token_start, token_end, first[chosen], count[chosen], want_columns)
+        parts.append((chosen[good], np.full(int(np.count_nonzero(good)), KIND_FD, np.uint8), stamp[good], (end - line_start[chosen])[good],
+                      columns.take(good) if want_columns else None))
+        rows = rows[~fast]
+    if rows.size:
+        parts.append(_classic_lines(buffer, token_start, token_end, line_start, rows, first[rows], count[rows], want_columns))
+    index, kind, stamp, field = (np.concatenate(values) for values in list(zip(*parts))[:4])
+    columns = FrameColumns.concatenate([part[4] for part in parts]) if want_columns else None
+    if len(parts) > 1:
+        # 两种行交错出现：按行号排回原来的先后。
+        order = np.argsort(index, kind='stable')
+        index, kind, stamp, field = index[order], kind[order], stamp[order], field[order]
+        columns = columns.take(order) if want_columns else None
+    block.fast_index, block.fast_kind, block.fast_stamp, block.fast_field, block.columns = index, kind, stamp, field, columns
+    slow = (count >= 1) | line_odd
+    slow[index] = False
+    block.slow_index = np.flatnonzero(slow)
+    return block
 
-    def token(offset):
+
+def _classic_lines(buffer: np.ndarray, token_start: np.ndarray, token_end: np.ndarray, line_start: np.ndarray, rows: np.ndarray,
+                   base: np.ndarray, fields: np.ndarray, want_columns: bool) -> tuple:
+    """核对一批“时间 通道 ID 方向 d DLC 数据…”的行，给出通过的那些行（条件见scan_asc_block）。
+
+    参数: buffer为块字节；token_start为全块各字段的起点；token_end为全块各字段的终点；line_start为全块各行的起点；rows为候选行的行号；base为这些行第一个字段的序号；
+        fields为各行的字段数（不少于6）；want_columns为True时同时给出字段列。
+    返回: (通过的行号, 帧型uint8数组, int64纳秒时间, 行首到时间文字末尾的字节数, FrameColumns或None)。异常: 无。
+    """
+    last = buffer.size - 1
+
+    def token(offset: 'int | np.ndarray'):
         """取每个候选行的第offset个字段。参数: offset为字段序号，可为数组。返回: (起点, 长度)，没有该字段时长度为0。异常: 无。"""
         present = fields > offset
         index = np.where(present, base + offset, 0)
         begin = token_start[index]
         return begin, np.where(present, token_end[index] - begin, 0)
 
-    # 时间：整数位、可选的小数点与小数位。
     begin, length = token(0)
-    whole = np.zeros(rows.size, dtype=np.int64)
-    fraction = np.zeros(rows.size, dtype=np.int64)
-    whole_digits = np.zeros(rows.size, dtype=np.int64)
-    fraction_digits = np.zeros(rows.size, dtype=np.int64)
-    dotted = np.zeros(rows.size, dtype=bool)
-    good = length <= 20
-    for position in range(int(min(length.max(), 20))):
-        inside = position < length
-        char = buffer[np.minimum(begin + position, last)].astype(np.int64)
-        digit = char - 48
-        is_digit = inside & (digit >= 0) & (digit <= 9)
-        is_dot = inside & (char == 46)
-        good &= ~inside | is_digit | (is_dot & ~dotted)
-        before, after = is_digit & ~dotted, is_digit & dotted
-        whole = np.where(before, whole * 10 + digit, whole)
-        fraction = np.where(after, fraction * 10 + digit, fraction)
-        whole_digits += before
-        fraction_digits += after
-        dotted |= is_dot
-    # 整数位最多10位且数值不超过上限（位数超过时上面的累加可能已越界，按位数拒绝即可）。
-    good &= ((whole_digits >= 1) & (whole_digits <= 10) & (whole <= _MAX_SECONDS) & (fraction_digits <= 9)
-             & (~dotted | (fraction_digits >= 1)))
-    stamp = whole * 1000000000 + fraction * POW10[9 - np.minimum(fraction_digits, 9)]
+    stamp, good = _stamps(buffer, begin, length)
     field = begin + length - line_start[rows]
     # 通道。
     begin, length = token(1)
     channel, valid = _number(buffer, begin, length, 5)
     good &= valid & (channel >= 1) & (channel <= 65536)
-    # ID：十六进制，末尾x或X表示扩展帧。
-    begin, length = token(2)
-    tail_char = buffer[np.minimum(begin + np.maximum(length, 1) - 1, last)]
-    extended = (tail_char == 120) | (tail_char == 88)
-    hex_length = length - extended
-    good &= (hex_length >= 1) & (hex_length <= 8)
-    identifier = np.zeros(rows.size, dtype=np.int64)
-    for position in range(8):
-        inside = position < hex_length
-        value = _HEX[buffer[np.minimum(begin + position, last)]].astype(np.int64)
-        good &= ~inside | (value >= 0)
-        identifier = np.where(inside, identifier * 16 + value, identifier)
-    good &= identifier <= np.where(extended, 0x1fffffff, 0x7ff)
-    # 方向：Rx、Tx、rx、tx、RX、TX。
-    begin, length = token(3)
-    one, two = buffer[begin], buffer[np.minimum(begin + 1, last)]
-    receive = (one == 82) | (one == 114)
-    transmit = (one == 84) | (one == 116)
-    good &= (length == 2) & (((two == 120) & (receive | transmit)) | ((two == 88) & ((one == 82) | (one == 84))))
+    identifier, extended, valid = _identifiers(buffer, *token(2))
+    good &= valid
+    transmit, valid = _directions(buffer, *token(3))
+    good &= valid
     # 类型d与一位十六进制DLC。
     begin, length = token(4)
     good &= (length == 1) & (buffer[begin] == 100)
@@ -313,17 +419,12 @@ def scan_asc_block(raw, want_columns):
         begin, length = token(6 + size + 8)
         value, valid = _number(buffer, begin, length, 10)
         good &= ~with_tail | (valid & (value == identifier))
-    block.fast_index = rows[good]
-    block.fast_stamp, block.fast_field = stamp[good], field[good]
+    columns = None
     if want_columns:
         flags = np.where(transmit, FLAG_TX, 0).astype(np.uint8)
-        block.columns = FrameColumns(channel[good].astype(np.uint32),
-                                     (identifier | np.where(extended, EXTENDED_BIT, 0))[good].astype(np.uint32),
-                                     flags[good], code[good].astype(np.uint8), data[good])
-    slow = (count >= 1) | line_odd
-    slow[block.fast_index] = False
-    block.slow_index = np.flatnonzero(slow)
-    return block
+        columns = FrameColumns(channel[good].astype(np.uint32), (identifier | np.where(extended, EXTENDED_BIT, 0))[good].astype(np.uint32),
+                               flags[good], code[good].astype(np.uint8), data[good])
+    return rows[good], np.full(int(np.count_nonzero(good)), KIND_DATA, np.uint8), stamp[good], field[good], columns
 
 
 def scan_asc_span(path: str, offset: int, length: int, padded: bool, want_columns: bool) -> _ASCBlock:
@@ -374,6 +475,8 @@ class ASCFileScanner:
         """
         if type(spec) is not ASCSpec:
             raise TypeError('ASCFileScanner needs an ASCSpec')
+        # parser_version为auto时先认出CAN FD行的写法（BUG-ASC-008），认出是标准写法的才整批处理。
+        spec = resolved_asc_spec(spec)
         if processes is not None and (type(process_workers) is not int or process_workers < 1):
             raise ValueError('A process pool needs a process count')
         self.spec, self._budget, self._want_columns = spec, budget, want_columns
@@ -729,7 +832,7 @@ class ASCFileScanner:
         plain = 'utf-8' if self._codec == 'utf-8-sig' else encoding
         first_fast = int(block.fast_index[0]) if block.fast_index.size else None
         timed_index, timed_stamp = [], []
-        frame_index, frame_stamp, frame_field, frame_kind, frame_columns, frame_special = [], [], [], [], [], []
+        frame_index, frame_stamp, frame_field, frames, codes = [], [], [], [], []
 
         def decode(index):
             """取出一行的文字。参数: index为块内行号。返回: (解码后的整行, 行首字节序标记的字节数)。异常: DirectExportUnsupported为编码错误。"""
@@ -770,26 +873,11 @@ class ASCFileScanner:
                 continue
             if record.time_ns != stamp + self.key_base:
                 raise ASCLayoutUnsupported('ASC line time differs from the reader')
-            frame = record.frame
-            kind = (KIND_ERROR if frame.is_error_frame else KIND_FD if frame.is_fd
-                    else KIND_REMOTE if frame.is_remote_frame else KIND_DATA)
             frame_index.append(index)
             frame_stamp.append(stamp)
             frame_field.append(mark + len(text[:len(text) - len(text.lstrip()) + len(token)].encode(plain)))
-            frame_kind.append(kind)
-            if self._want_columns:
-                # 经典数据帧与远程帧拆成字段列；错误帧、CAN FD帧保留原帧，写出时逐帧处理。
-                plain_frame = kind in (KIND_DATA, KIND_REMOTE) and type(frame.is_rx) is bool and 0 <= frame.dlc <= 255
-                if plain_frame:
-                    flags = ((0 if frame.is_rx else FLAG_TX) | (FLAG_REMOTE if kind == KIND_REMOTE else 0)
-                             | (FLAG_REMOTE_NO_DLC if kind == KIND_REMOTE and record.dlc_code is None else 0))
-                    frame_columns.append((frame.channel + 1, frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0),
-                                          flags, frame.dlc, bytes(frame.data[:8]).ljust(8, b'\x00')))
-                    frame_special.append(None)
-                else:
-                    frame_kind[-1] = max(kind, KIND_ERROR)
-                    frame_columns.append((0, 0, 0, 0, bytes(8)))
-                    frame_special.append(frame)
+            frames.append(record.frame)
+            codes.append(record.dlc_code)
         if not state['resolved'] and first_fast is not None:
             resolve_with_fast()
         # 时间先后：整批通过的行与逐行解释的计时行合在一起，按行号核对不回退。
@@ -817,31 +905,18 @@ class ASCFileScanner:
             # 行时间加上日期参照后须仍在int64纳秒内；后面整批相加不查越界，这里按最大的一行先核对，越界交原读取器报错。
             if state['last'] + max(self.key_base, self.out_base, 0) > _INT64_MAX or min(self.key_base, self.out_base) < -_INT64_MAX:
                 raise DirectExportUnsupported('ASC time plus the date reference is out of the int64 nanosecond range')
-        # 组成一批：整批通过的行都是经典数据帧，逐行解释出来的帧按行号插回原来的先后。
-        index, stamp, field = block.fast_index, block.fast_stamp, block.fast_field
-        kind = np.zeros(index.size, dtype=np.uint8)
-        columns = block.columns
+        # 组成一批：逐行解释出来的帧按行号插回原来的先后。
+        index, stamp, field, kind, columns = block.fast_index, block.fast_stamp, block.fast_field, block.fast_kind, block.columns
         if frame_index:
-            fast_count = int(index.size)
+            extra_kind, extra = frame_rows(frames, codes)
             index = np.concatenate((index, np.array(frame_index, dtype=np.int64)))
             stamp = np.concatenate((stamp, np.array(frame_stamp, dtype=np.int64)))
             field = np.concatenate((field, np.array(frame_field, dtype=np.int64)))
-            kind = np.concatenate((kind, np.array(frame_kind, dtype=np.uint8)))
+            kind = np.concatenate((kind, extra_kind))
             rank = np.argsort(index, kind='stable')
             index, stamp, field, kind = index[rank], stamp[rank], field[rank], kind[rank]
             if self._want_columns:
-                special = None
-                if any(frame is not None for frame in frame_special):
-                    special = np.full(fast_count + len(frame_special), None, dtype=object)
-                    special[fast_count:] = frame_special
-                extra = FrameColumns(np.array([item[0] for item in frame_columns], dtype=np.uint32),
-                                     np.array([item[1] for item in frame_columns], dtype=np.uint32),
-                                     np.array([item[2] for item in frame_columns], dtype=np.uint8),
-                                     np.array([item[3] for item in frame_columns], dtype=np.uint8),
-                                     np.frombuffer(b''.join(item[4] for item in frame_columns), dtype=np.uint8).reshape(-1, 8))
-                joined = FrameColumns.concatenate([columns, extra])
-                columns = FrameColumns(joined.channel[rank], joined.identifier[rank], joined.flags[rank], joined.dlc[rank],
-                                       joined.data[rank], None if special is None else special[rank])
+                columns = FrameColumns.concatenate([columns, extra]).take(rank)
         state['lines'] += int(line_end.size)
         self.frames += int(index.size)
         start = line_start[index]
@@ -1029,35 +1104,9 @@ class _SpecialRecord:
         self.frame, self.remote_dlc_known = frame, True
 
 
-def build_asc_lines(columns, kind, line_ns):
-    """把一批帧整批写成ASC文本行，写法与原有导出逐字节相同。
-
-    参数: columns为FrameColumns；kind为帧型数组；line_ns为各行时间（非负int64纳秒，距日期行）。
-    返回: (uint8数组，各行首尾相接、行尾CR+LF；各行字节数的int64数组；写成文本时丢了字段的帧数)。
-    异常: DirectExportUnsupported为出现原有导出会拒绝的帧（标准帧ID超出11位、DLC或通道超出范围、
-        没有原帧可用的特殊帧等），由原有路径处理或报出原错误。
-    行格式: “时间 通道 ID[x] Rx|Tx d DLC 数据…”，十六进制小写、字段间一个空格；远程帧为“时间 通道 ID[x] Rx|Tx r [DLC]”。
-    做法: 经典数据帧先按最宽的排法放进固定70列的表，再把用不到的列去掉。远程帧、错误帧、CAN FD帧很少，
-        逐行生成（后两种用原有导出的行写法）后插回原位置。
-    """
-    count = int(line_ns.size)
-    if not count:
-        return np.empty(0, dtype=np.uint8), np.empty(0, dtype=np.int64), 0
-    special = kind > KIND_REMOTE
-    plain = ~special
-    identifier = (columns.identifier & 0x1fffffff).astype(np.int64)
-    extended = (columns.identifier & EXTENDED_BIT) != 0
-    channel = columns.channel.astype(np.int64)
-    code = columns.dlc.astype(np.int64)
-    remote = kind == KIND_REMOTE
-    if (line_ns.min() < 0 or (plain & ((channel < 1) | (channel > 65536) | (~extended & (identifier > 0x7ff))
-                                       | (code > np.where(remote, 8, 15)))).any()
-            or special.any() and (columns.special is None or any(frame is None for frame in columns.special[special]))):
-        raise DirectExportUnsupported('Some frames cannot be written as ASC lines in a block')
-    seconds, nanos = np.divmod(line_ns, 1000000000)
-    table = np.full((count, _LINE_WIDTH), 32, dtype=np.uint8)
-    keep = np.zeros((count, _LINE_WIDTH), dtype=bool)
-    # 十进制数字三位一组查表写入，比逐位做除法快；每组先取商和余数，再查出三个字符。
+def _table_time(table: np.ndarray, keep: np.ndarray, seconds: np.ndarray, nanos: np.ndarray) -> None:
+    """把各行的时间写进表的第0—21列（第21列是空格）。参数: table为字符表；keep为要保留的格子；seconds为时间的整数秒部分（int64，非负）；nanos为纳秒部分（int64，非负）。
+    返回: None。异常: 无。十进制数字三位一组查表写入，比逐位做除法快；每组先取商和余数，再查出三个字符。"""
     # 0—10列：整数秒，右对齐（最多11位：前2位、再三组各3位）；只保留实际有的位数。
     upper, rest = np.divmod(seconds, 1000000)
     middle, lower = np.divmod(rest.astype(np.uint32), np.uint32(1000))
@@ -1075,44 +1124,157 @@ def build_asc_lines(columns, kind, line_ns):
     keep[:, 11:18] = True
     keep[:, 18:21] = (tail != 0)[:, None]
     keep[:, 21] = True
-    # 22—26列：通道（最多5位）。特殊帧这几列没有意义，取值先限在表的范围内，后面整行去掉。
-    high, low = np.divmod(columns.channel, np.uint32(1000))
-    table[:, 22:24] = np.take(_DEC3, np.minimum(high, 999), axis=0)[:, 1:]
-    table[:, 24:27] = np.take(_DEC3, low, axis=0)
-    keep[:, 22:27] = np.arange(4, -1, -1) < decimal_digits(channel)[:, None]
-    keep[:, 27] = True
-    # 28—35列：ID十六进制（按字节查两位字符，高位字节在前）；36列扩展帧的x。
+
+
+def _table_channel(table: np.ndarray, keep: np.ndarray, at: int, channel: np.ndarray) -> None:
+    """把各行的通道（最多5位）写进表的第at列起的5列，后面一列是空格。参数: table为字符表；keep为要保留的格子；at为起始列；channel为通道（uint32，1至65536）。
+    返回: None。异常: 无。"""
+    high, low = np.divmod(channel, np.uint32(1000))
+    table[:, at:at + 2] = np.take(_DEC3, high, axis=0)[:, 1:]
+    table[:, at + 2:at + 5] = np.take(_DEC3, low, axis=0)
+    keep[:, at:at + 5] = np.arange(4, -1, -1) < decimal_digits(channel.astype(np.int64))[:, None]
+    keep[:, at + 5] = True
+
+
+def _table_identifier(table: np.ndarray, keep: np.ndarray, at: int, value: np.ndarray) -> None:
+    """把各行的ID（最多8位小写十六进制）写进表的第at列起的8列，再后一列写扩展帧的x，然后一列是空格。
+    参数: table为字符表；keep为要保留的格子；at为起始列；value为identifier列（最高位为扩展标志，uint32）。返回: None。异常: 无。"""
+    identifier = (value & 0x1fffffff).astype(np.int64)
     digits = np.searchsorted(16 ** np.arange(1, 8, dtype=np.int64), identifier, side='right') + 1
-    octets = identifier.astype('<u4').view(np.uint8).reshape(count, 4)
-    table[:, 28:36] = np.take(_HEX2, octets[:, ::-1], axis=0).reshape(count, 8)
-    keep[:, 28:36] = np.arange(7, -1, -1) < digits[:, None]
-    table[:, 36] = 120
-    keep[:, 36] = extended
-    # 38—39列方向；41列类型；43列DLC；37、40、42列是空格。
+    # 按字节查两位字符，高位字节在前。
+    octets = identifier.astype('<u4').view(np.uint8).reshape(-1, 4)
+    table[:, at:at + 8] = np.take(_HEX2, octets[:, ::-1], axis=0).reshape(-1, 8)
+    keep[:, at:at + 8] = np.arange(7, -1, -1) < digits[:, None]
+    table[:, at + 8] = 120
+    keep[:, at + 8] = (value & EXTENDED_BIT) != 0
+    keep[:, at + 9] = True
+
+
+def _table_payload(table: np.ndarray, keep: np.ndarray, at: int, data: np.ndarray, size: np.ndarray) -> None:
+    """把各行的数据字节写进表的第at列起：每个字节三列（空格与两位小写十六进制），只保留前size个字节；最后两列写回车换行。
+    参数: table为字符表，宽度为at加3倍data宽度再加2；keep为要保留的格子；at为起始列；data为数据字节矩阵；size为各行字节数。返回: None。异常: 无。"""
+    count, width = data.shape
+    body = np.empty((count, width, 3), dtype=np.uint8)
+    body[:, :, 0] = 32
+    body[:, :, 1:] = np.take(_HEX2, data, axis=0)
+    table[:, at:-2] = body.reshape(count, 3 * width)
+    keep[:, at:-2] = np.repeat(np.arange(width) < size[:, None], 3, axis=1)
+    table[:, -2], table[:, -1] = 13, 10
+    keep[:, -2:] = True
+
+
+def _classic_text(columns: FrameColumns, seconds: np.ndarray, nanos: np.ndarray) -> tuple:
+    """把一批经典数据帧写成文本行。参数: columns为这些帧的字段列（已核对范围）；seconds为各行时间的整数秒部分；nanos为纳秒部分。
+    返回: (uint8数组，各行首尾相接；各行字节数int64数组)。异常: 无。先按最宽的排法放进固定70列的表，再把用不到的格子去掉。"""
+    code = columns.dlc.astype(np.int64)
+    table = np.full((code.size, _LINE_WIDTH), 32, dtype=np.uint8)
+    keep = np.zeros(table.shape, dtype=bool)
+    # 0—21列时间；22—27列通道；28—37列ID；38—39列方向；41列类型；43列DLC；40、42列是空格；44列起数据字节。
+    _table_time(table, keep, seconds, nanos)
+    _table_channel(table, keep, 22, columns.channel)
+    _table_identifier(table, keep, 28, columns.identifier)
     table[:, 38] = np.where(columns.flags & FLAG_TX, 84, 82)
     table[:, 39] = 120
     table[:, 41] = 100
-    table[:, 43] = _LOWER_HEX[np.minimum(code, 15)]
-    keep[:, 37:44] = True
-    # 44列起每个数据字节占三列：空格与两位十六进制；只保留前min(DLC, 8)个字节。
-    size = np.minimum(code, 8)
-    body = np.empty((count, 8, 3), dtype=np.uint8)
+    table[:, 43] = _LOWER_HEX[code]
+    keep[:, 38:44] = True
+    _table_payload(table, keep, 44, columns.data[:, :8], np.minimum(code, 8))
+    return table[keep], keep.sum(axis=1).astype(np.int64)
+
+
+def _fd_text(columns: FrameColumns, seconds: np.ndarray, nanos: np.ndarray) -> tuple:
+    """把一批CAN FD数据帧写成文本行（MF4-01/E1）。参数: columns为这些帧的字段列（写法规整、已核对范围）；seconds为各行时间的整数秒部分；nanos为纳秒部分。
+    返回: (uint8数组，各行首尾相接；各行字节数int64数组)。异常: 无。做法与_classic_text相同，表的宽度按最长的一帧。
+    行的写法（BUG-ASC-005）: CANoe按固定列宽读CANFD行，所以这里几个字段要右对齐、前面补空格——时间11列、通道3列、ID（连同扩展帧的x）8列、
+        字节数2列；方向后面3个空格，ID后面是两个空格加名称一栏32个空格；数据字节后面是8个附加字段（见_FD_TAIL），其中Flags为
+        0x1000（CAN FD帧）加0x2000（BRS）、0x4000（ESI），其余的量程序不知道，按规范写0。写出的行与frame_exports._asc_line逐字节相同。"""
+    size = FD_SIZES[columns.dlc]
+    width = max(1, int(size.max(initial=0)))
+    body_end = _FD_LINE_HEAD + 3 * width
+    table = np.full((size.size, body_end + _FD_TAIL.size), 32, dtype=np.uint8)
+    keep = np.zeros(table.shape, dtype=bool)
+    # 0—21列时间；22—27列“CANFD ”；28—33列通道；34—38列方向与3个空格；39—47列ID与x；48—82列35个空格；83列BRS；85列ESI；87列DLC编码；
+    # 89—90列字节数；84、86、88列是空格；91列起数据字节，其后是8个附加字段与行尾。
+    _table_time(table, keep, seconds, nanos)
+    # 时间右对齐到11列：整微秒的时间有“整数位数加7”个字符，整数秒不满4位时前面补空格；带9位小数的时间不短于11个字符，不用补。
+    padding = ((nanos % 1000 == 0)[:, None] & (np.arange(10, -1, -1) < 4) & (np.arange(10, -1, -1) >= decimal_digits(seconds)[:, None]))
+    table[:, 0:11][padding] = 32
+    keep[:, 0:11] |= padding
+    table[:, 22:27] = np.frombuffer(b'CANFD', np.uint8)
+    keep[:, 22:28] = True
+    _table_channel(table, keep, 28, columns.channel)
+    # 通道右对齐到3列：不满3位时前面补空格。
+    padding = (np.arange(4, -1, -1) < 3) & (np.arange(4, -1, -1) >= decimal_digits(columns.channel.astype(np.int64))[:, None])
+    table[:, 28:33][padding] = 32
+    keep[:, 28:33] |= padding
+    table[:, 34] = np.where(columns.flags & FLAG_TX, 84, 82)
+    table[:, 35] = 120
+    keep[:, 34:39] = True
+    _table_identifier(table, keep, 39, columns.identifier)
+    # ID右对齐到8列，扩展帧的x算在这8列里：十六进制位数加x不满8个字符时前面补空格。
+    extended = (columns.identifier & EXTENDED_BIT) != 0
+    digits = np.searchsorted(16 ** np.arange(1, 8, dtype=np.int64), (columns.identifier & 0x1fffffff).astype(np.int64), side='right') + 1
+    padding = (np.arange(7, -1, -1) < (8 - extended)[:, None]) & (np.arange(7, -1, -1) >= digits[:, None])
+    table[:, 39:47][padding] = 32
+    keep[:, 39:47] |= padding
+    table[:, 83] = np.where(columns.flags & FLAG_BRS, 49, 48)
+    table[:, 85] = np.where(columns.flags & FLAG_ESI, 49, 48)
+    table[:, 87] = _LOWER_HEX[columns.dlc]
+    table[:, 89:91] = np.take(_DEC3, size, axis=0)[:, 1:]
+    table[size < 10, 89] = 32
+    keep[:, 48:91] = True
+    # 数据字节：每个字节三列（空格与两位小写十六进制），只保留前size个；后面接8个附加字段与行尾。
+    body = np.empty((size.size, width, 3), dtype=np.uint8)
     body[:, :, 0] = 32
-    body[:, :, 1:] = np.take(_HEX2, columns.data, axis=0)
-    table[:, 44:68] = body.reshape(count, 24)
-    keep[:, 44:68] = np.repeat(np.arange(8) < size[:, None], 3, axis=1)
-    table[:, 68], table[:, 69] = 13, 10
-    keep[:, 68:70] = True
-    rowwise = remote | special
-    if not rowwise.any():
-        return table[keep], keep.sum(axis=1).astype(np.int64), 0
-    # 逐行生成的帧：从表里去掉，生成后插回它们各自的位置。
-    keep[rowwise] = False
-    lines = table[keep]
-    length = keep.sum(axis=1).astype(np.int64)
-    where = np.cumsum(length) - length
-    pieces, places, limited = [], [], 0
-    for row in np.flatnonzero(rowwise).tolist():
+    body[:, :, 1:] = np.take(_HEX2, columns.data[:, :width], axis=0)
+    table[:, _FD_LINE_HEAD:body_end] = body.reshape(size.size, 3 * width)
+    keep[:, _FD_LINE_HEAD:body_end] = np.repeat(np.arange(width) < size[:, None], 3, axis=1)
+    table[:, body_end:] = _FD_TAIL
+    table[:, body_end + _FD_FLAG_AT] = 49 + 2 * ((columns.flags & FLAG_BRS) != 0) + 4 * ((columns.flags & FLAG_ESI) != 0)
+    keep[:, body_end:] = True
+    return table[keep], keep.sum(axis=1).astype(np.int64)
+
+
+def build_asc_lines(columns, kind, line_ns):
+    """把一批帧整批写成ASC文本行，写法与原有导出逐字节相同。
+
+    参数: columns为FrameColumns；kind为帧型数组；line_ns为各行时间（非负int64纳秒，距日期行）。
+    返回: (uint8数组，各行首尾相接、行尾CR+LF；各行字节数的int64数组；写成文本时丢了字段的帧数)。
+    异常: DirectExportUnsupported为出现原有导出会拒绝的帧（标准帧ID超出11位、DLC或通道超出范围、
+        没有原帧可用的特殊帧等），由原有路径处理或报出原错误。
+    行格式: “时间 通道 ID[x] Rx|Tx d DLC 数据…”，十六进制小写、字段间一个空格；远程帧为“时间 通道 ID[x] Rx|Tx r [DLC]”；
+        CAN FD帧按CANoe的列宽写，并带8个附加字段（BUG-ASC-005，见_fd_text）：
+        “时间 CANFD 通道 Rx|Tx ID BRS ESI DLC 字节数 数据… 0 0 Flags 0 0 0 0 0”，其中时间右对齐11列、通道3列、ID连同扩展帧的x共8列、
+        字节数2列，方向后面3个空格，ID后面两个空格加名称一栏32个空格。
+    做法: 经典数据帧、写法规整的CAN FD帧各自整批生成（_classic_text、_fd_text）；远程帧、错误帧与写法不规整的CAN FD帧很少，
+        逐行生成（后两种用原有导出的行写法），最后按帧的先后编成一串。
+    """
+    count = int(line_ns.size)
+    if not count:
+        return np.empty(0, dtype=np.uint8), np.empty(0, dtype=np.int64), 0
+    special = columns.kept()
+    plain = ~special
+    identifier = (columns.identifier & 0x1fffffff).astype(np.int64)
+    extended = (columns.identifier & EXTENDED_BIT) != 0
+    channel = columns.channel.astype(np.int64)
+    code = columns.dlc.astype(np.int64)
+    remote, fast = kind == KIND_REMOTE, (kind == KIND_FD) & plain
+    if (line_ns.min() < 0 or (plain & ((channel < 1) | (channel > 65536) | (~extended & (identifier > 0x7ff))
+                                       | (code > np.where(remote, 8, 15)))).any() or (plain & (kind > KIND_REMOTE) & ~fast).any()):
+        raise DirectExportUnsupported('Some frames cannot be written as ASC lines in a block')
+    seconds, nanos = np.divmod(line_ns, 1000000000)
+    length, groups, limited = np.empty(count, dtype=np.int64), [], 0
+    for chosen, build in ((kind == KIND_DATA, _classic_text), (fast, _fd_text)):
+        chosen &= plain
+        if chosen.all():
+            return *build(columns, seconds, nanos), 0
+        rows = np.flatnonzero(chosen)
+        if rows.size:
+            text, length[rows] = build(columns.take(rows), seconds[rows], nanos[rows])
+            groups.append((rows, text))
+    # 其余的帧逐行生成。
+    pieces, rows = [], np.flatnonzero(special | remote)
+    for row in rows.tolist():
         if special[row]:
             try:
                 text, losses = _asc_line(_SpecialRecord(columns.special[row]), int(line_ns[row]))
@@ -1127,6 +1289,7 @@ def build_asc_lines(columns, kind, line_ns):
             text = (f'{prefix} {int(channel[row])} {int(identifier[row]):x}{"x" if extended[row] else ""} '
                     f'{"Tx" if flags & FLAG_TX else "Rx"} r{suffix}\r\n').encode('ascii')
         pieces.append(text)
-        places.append(np.full(len(text), int(where[row]), dtype=np.int64))
         length[row] = len(text)
-    return np.insert(lines, np.concatenate(places), np.frombuffer(b''.join(pieces), dtype=np.uint8)), length, limited
+    if pieces:
+        groups.append((rows, np.frombuffer(b''.join(pieces), dtype=np.uint8)))
+    return woven_bytes(length, groups), length, limited

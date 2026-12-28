@@ -19,7 +19,8 @@ MatchedFrames把这些帧的时间、所属文件、先后与载荷按列存下�
 MatchedFrames一并存下（规则序号为-1），DirectRebuild按身份（通道、ID、扩展、方向）分组还原成不解码的样本，交给同一个_group()
 （改写器为None）：每个网格点取时间最近的一帧（一样近取较早的），超过max_distance或同一时刻内容不同的不生成；原帧不再写出。
 DBC认识但没有列入messages的报文仍原样保留。
-CAN FD帧（FIX-EXPORT-03/N5）：字段列只描述经典帧，CAN FD帧在FrameColumns.special里保留原帧对象。被点名或要取最近邻的CAN FD帧
+CAN FD帧（FIX-EXPORT-03/N5）：重建只在字段列里处理经典帧；被点名或要取最近邻的CAN FD帧先由RuleMatcher.originals还原成原帧对象，
+放进FrameColumns.special（MF4-01/E1）。这些CAN FD帧
 逐帧按原帧对象核对与分组，样本直接用原帧，生成的CAN FD帧也保存为帧对象，写出时走special的逐帧写法。
 内存（FIX-EXPORT-03验收第1轮）：收集表每帧_ROW_COST字节，按归并先后存放、分析时间随之不减，取一段范围只要二分，不建排序下标；
 核对与分组按段处理，分组不对全部帧排序，只建一张每帧4字节的行号表；生成帧按块存放。这些数组与它们的临时数组都先预约再建。
@@ -38,7 +39,8 @@ from ..core.models import Interval
 from ..legacy.decode_policy import check_decode_length, stated_payload_length
 from ..legacy.records import LegacyRawFrame
 from .budget import _release_owned_ram, _reserve_owned_ram
-from .direct_frames import DirectExportUnsupported, EXTENDED_BIT, FLAG_TX, FrameColumns, KIND_DATA, KIND_FD, KIND_REMOTE
+from .direct_frames import (DirectExportUnsupported, EXTENDED_BIT, FD_SIZES, FLAG_BRS, FLAG_ESI, FLAG_TX, FrameColumns, KIND_DATA, KIND_FD,
+                            KIND_REMOTE)
 from .errors import BudgetExceededError
 from .frame_exports import ExportCANFrame, SkippedCANFrame
 from .frame_patch import DBCFramePatch
@@ -181,10 +183,29 @@ class RuleMatcher:
                                         -1 if chosen is None else int(chosen.length))
         return facts
 
+    def originals(self, columns: FrameColumns, kind: np.ndarray) -> FrameColumns:
+        """把可能要重建的CAN FD帧还原成原帧对象，放进special；match、bind等只认这种写法。
+
+        参数: columns为一批帧的字段列；kind为帧型数组。
+        返回: 数据列只留8个字节的FrameColumns；没有CAN FD帧时就是原对象。异常: 无。
+        只还原来源DBC通道上、ID被规则写到的帧；未知报文取最近邻时全部还原。其余CAN FD帧不会被点名，special里仍是None，match跳过它们。
+        """
+        fast = (kind == KIND_FD) & ~columns.kept()
+        if not fast.any():
+            return columns
+        if not self._nearest:
+            fast &= (columns.channel.astype(np.int64) - 1 == self._channel) & np.isin((columns.identifier & np.uint32(_ID_MASK)).astype(np.int64), self._ids)
+        special = np.full(kind.size, None, dtype=object) if columns.special is None else columns.special.copy()
+        for row in np.flatnonzero(fast).tolist():
+            identifier, flags, size = int(columns.identifier[row]), int(columns.flags[row]), int(FD_SIZES[columns.dlc[row]])
+            special[row] = LegacyRawFrame(0.0, identifier & _ID_MASK, bool(identifier & EXTENDED_BIT), False, False, int(columns.channel[row]) - 1, size,
+                                          columns.data[row, :size].tobytes(), True, not flags & FLAG_TX, bool(flags & FLAG_BRS), bool(flags & FLAG_ESI))
+        return FrameColumns(columns.channel, columns.identifier, columns.flags, columns.dlc, columns.data[:, :8], special)
+
     def match(self, columns: FrameColumns, kind: np.ndarray) -> MatchResult:
         """找出一批帧里被规则点名的经典数据帧并给出核对事实。
 
-        参数: columns为一批帧的字段列；kind为帧型数组（KIND_*）。
+        参数: columns为一批帧的字段列（originals的结果）；kind为帧型数组（KIND_*）。
         返回: MatchResult。远程帧、错误帧不重建，不在其中；未知报文取最近邻时另含未知的数据帧（规则序号-1）。
             CAN FD数据帧（原帧在special里）逐帧判断后一并给出（FIX-EXPORT-03/N5）。
         异常: ValueError为DBC同ID同帧型仍有多个定义。
@@ -627,23 +648,22 @@ class DirectRebuild(FrameRebuildCore):
         self._payload[-1][8 * fill:8 * fill + 8] = frame.data[:8].ljust(8, b'\x00')
         self.generated += 1
 
-    def _check(self, low: int, high: int, at_end: bool) -> None:
+    def _check(self, low: int, high: int) -> None:
         """准备重建前，按逐帧路径的先后与文字核对[low, high)这段行里被点名的帧（FIX-EXPORT-03）。
 
-        参数: low为要核对的这段行在收集表里的起始行号（含，行按归并先后排列）；high为这段行的终止行号（不含）；
-            at_end为True表示这些帧恰在整会话范围的终点上（逐帧路径对它们只核对是否匹配多条规则）。
+        参数: low为要核对的这段行在收集表里的起始行号（含，行按归并先后排列）；high为这段行的终止行号（不含）。
         返回: None。异常: 同_check_rows；DirectExportUnsupported为帧型核对与整批判断不一致。
         逐段核对：段按归并先后排列，先出问题的段里先出问题的那一帧就是逐帧路径先报的那一帧。临时数组的内存由调用方预约。
         """
         for start in range(low, high, _CHUNK):
             rows = start + np.flatnonzero(self._matched.rule[start:min(start + _CHUNK, high)] >= 0)
             if rows.size:
-                self._check_rows(rows, at_end)
+                self._check_rows(rows)
 
-    def _check_rows(self, rows: np.ndarray, at_end: bool) -> None:
+    def _check_rows(self, rows: np.ndarray) -> None:
         """核对一段被点名的帧。
 
-        参数: rows为被点名的帧的行号（升序，即归并先后）；at_end同_check。
+        参数: rows为被点名的帧的行号（升序，即归并先后）。
         返回: None。异常: ValueError为一帧匹配多条规则、DBC不认识这帧或帧长与所选定义不符（文字同逐帧路径）；
             改写器accept_frame的原错误（帧型与所选定义不符）；DirectExportUnsupported为帧型核对与整批判断不一致。
         逐帧路径按先后逐帧核对，对一帧依次查：匹配多条规则、DBC不认识或帧长不符、帧型与定义不符；第一处不符就报错。
@@ -651,25 +671,23 @@ class DirectRebuild(FrameRebuildCore):
         """
         matched = self._matched
         multiple = matched.hits[rows] > 1
-        unknown = mismatch = np.zeros(rows.size, dtype=bool)
-        if not at_end:
-            slot = self._slot_of[matched.rule[rows].astype(np.int64)]
-            code = matched.columns.dlc[rows].astype(np.int64)
-            extended = (matched.columns.identifier[rows] & np.uint32(EXTENDED_BIT)) != 0
-            # 经典数据帧DLC 9–15表示8字节（BUG-ASC-003），与逐帧路径的stated_payload_length一致；超过15才算长度错。
-            unknown = ~matched.known[rows] | (code > 15) | (np.minimum(code, 8) != self._lengths[slot])
-            mismatch = extended != self._extended[slot]
-            special = matched.columns.special
-            if special is not None:
-                # CAN FD帧的字段在原帧里：按逐帧路径同样的条件逐帧判断（DLC所表示的字节数等于实际字节数并等于定义长度；帧型与定义相符）。
-                # 经典帧DLC 9–15表示8字节（BUG-ASC-003），所以用stated_payload_length而不是直接比dlc。
-                for position, frame in enumerate(special[rows].tolist()):
-                    if frame is not None:
-                        length = int(self._lengths[slot[position]])
-                        unknown[position] = (not matched.known[rows[position]] or stated_payload_length(frame) != len(frame.data)
-                                             or len(frame.data) != length)
-                        mismatch[position] = (frame.is_extended_id != bool(self._extended[slot[position]])
-                                              or frame.is_fd and not self._fd[slot[position]])
+        slot = self._slot_of[matched.rule[rows].astype(np.int64)]
+        code = matched.columns.dlc[rows].astype(np.int64)
+        extended = (matched.columns.identifier[rows] & np.uint32(EXTENDED_BIT)) != 0
+        # 经典数据帧DLC 9–15表示8字节（BUG-ASC-003），与逐帧路径的stated_payload_length一致；超过15才算长度错。
+        unknown = ~matched.known[rows] | (code > 15) | (np.minimum(code, 8) != self._lengths[slot])
+        mismatch = extended != self._extended[slot]
+        special = matched.columns.special
+        if special is not None:
+            # CAN FD帧的字段在原帧里：按逐帧路径同样的条件逐帧判断（DLC所表示的字节数等于实际字节数并等于定义长度；帧型与定义相符）。
+            # 经典帧DLC 9–15表示8字节（BUG-ASC-003），所以用stated_payload_length而不是直接比dlc。
+            for position, frame in enumerate(special[rows].tolist()):
+                if frame is not None:
+                    length = int(self._lengths[slot[position]])
+                    unknown[position] = (not matched.known[rows[position]] or stated_payload_length(frame) != len(frame.data)
+                                         or len(frame.data) != length)
+                    mismatch[position] = (frame.is_extended_id != bool(self._extended[slot[position]])
+                                          or frame.is_fd and not self._fd[slot[position]])
         found = np.flatnonzero(multiple | unknown | mismatch)
         if not found.size:
             return
@@ -866,7 +884,7 @@ class DirectRebuild(FrameRebuildCore):
         """为一份导出范围算出生成帧。
 
         参数: interval为导出范围（分析时间，含起点不含终点）；include_end为整会话导出写到最后一条记录时为True
-            （恰在终点的被点名报文不参与重建，也不生成网格帧，与逐帧路径相同）。
+            （网格仍不含终点；恰在终点的帧只作最后一段的右端点，BUG-RESAMPLE-004，与逐帧路径相同）。
         返回: GeneratedFrames。异常: ValueError为范围内的帧不符合重建要求（见_check）或重建计算报错（与逐帧路径相同）；
             DirectExportUnsupported为解码报错或内存预算不够；取消回调的异常原样传出。
         """
@@ -876,12 +894,13 @@ class DirectRebuild(FrameRebuildCore):
         self._drop_output()
         try:
             low, high = matched.within(interval.start_ns, interval.end_ns)
-            ending = matched.at(interval.end_ns) if include_end else (0, 0)
+            if include_end:
+                # 行按分析时间排列，恰在终点的帧紧接在范围内的帧之后，并进来作右端点；网格不含终点，它们自己不生成网格帧。
+                high = matched.at(interval.end_ns)[1]
             # 核对与分组按段处理：每段的临时数组按段的行数预约。
-            self._reserve(min(max(high - low, ending[1] - ending[0]), _CHUNK) * _CHUNK_ROW_COST, '_work_cost', 'checking and grouping')
-            # 逐帧路径先核对范围内被点名的全部帧，再分组计算；恰在终点的帧只核对是否匹配多条规则，且排在最后。未知报文不核对。
-            self._check(low, high, False)
-            self._check(*ending, True)
+            self._reserve(min(high - low, _CHUNK) * _CHUNK_ROW_COST, '_work_cost', 'checking and grouping')
+            # 逐帧路径先核对范围内被点名的全部帧，再分组计算。未知报文不核对。
+            self._check(low, high)
             if high > low:
                 self._rebuild(low, high)
             _release_owned_ram(self, self._work_cost, '_work_cost')

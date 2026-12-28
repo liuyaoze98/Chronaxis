@@ -49,6 +49,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from .asc import ASCSpec
 from .blf import BLFSpec
+from .frame_kinds import frame_kind, unhandled_kind
 ```
 
 </details>
@@ -76,8 +77,9 @@ class FileEdges
 |`anchor_ns`|int &#124; None|是|无|日期参照（不带时区的当地时间纳秒）；没有日期时为None。|
 |`anchor_has_fraction`|bool|是|无|日期参照是否带小数秒；带小数时“舍到整秒”的前提不成立，平移时写警告。|
 |`key_base`|int &#124; None|否|None|文件内时间加它得到分析时间（纳秒）；逐条读全文件的退回办法取不到时为None。|
+|`zone_minutes`|int &#124; None|否|None|日期参照所用的时差（分钟）；只有MF4知道，其余为None。|
 
-源码：[`src/chronaxis/sources/file_follow.py:36`](../../../src/chronaxis/sources/file_follow.py#L36)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:37`](../../../src/chronaxis/sources/file_follow.py#L37)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MoveToFollow"></a>
 ## `MoveToFollow`
@@ -100,7 +102,7 @@ class MoveToFollow
 |`notes`|tuple[str, ...]|是|无|每个被平移的文件一条英文说明。|
 |`warnings`|tuple[str, ...]|是|无|超出建议条件时的英文警告，以“Warning:”开头。|
 
-源码：[`src/chronaxis/sources/file_follow.py:53`](../../../src/chronaxis/sources/file_follow.py#L53)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:55`](../../../src/chronaxis/sources/file_follow.py#L55)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-seconds_text"></a>
 ## `seconds_text`
@@ -127,7 +129,7 @@ seconds_text(value_ns: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/sources/file_follow.py:66`](../../../src/chronaxis/sources/file_follow.py#L66)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:68`](../../../src/chronaxis/sources/file_follow.py#L68)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-file_edges"></a>
 ## `file_edges`
@@ -155,7 +157,7 @@ FileEdges；full_read为False且只读首尾做不到时为None。
 
 返回类型：[FileEdges](chronaxis.sources.file_follow.md#api-FileEdges) &#124; None。
 
-源码：[`src/chronaxis/sources/file_follow.py:73`](../../../src/chronaxis/sources/file_follow.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:75`](../../../src/chronaxis/sources/file_follow.py#L75)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-read_edges"></a>
 ## `read_edges`
@@ -182,7 +184,7 @@ FileEdges。
 
 返回类型：[FileEdges](chronaxis.sources.file_follow.md#api-FileEdges)。
 
-源码：[`src/chronaxis/sources/file_follow.py:110`](../../../src/chronaxis/sources/file_follow.py#L110)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:126`](../../../src/chronaxis/sources/file_follow.py#L126)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_blf_first_stamp"></a>
 ## `_blf_first_stamp`
@@ -209,7 +211,7 @@ int；文件里没有报文时为None。
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/sources/file_follow.py:132`](../../../src/chronaxis/sources/file_follow.py#L132)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:164`](../../../src/chronaxis/sources/file_follow.py#L164)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-blf_last_stamp"></a>
 ## `blf_last_stamp`
@@ -236,7 +238,7 @@ OSError为读文件失败。做法: 按16字节对象头跳过各个数据块（
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/sources/file_follow.py:148`](../../../src/chronaxis/sources/file_follow.py#L148)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:180`](../../../src/chronaxis/sources/file_follow.py#L180)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_last_frame_stamp"></a>
 ## `_last_frame_stamp`
@@ -263,7 +265,7 @@ int纳秒；这段里接得上但没有报文时为None；找不到能接到末�
 
 返回类型：object。
 
-源码：[`src/chronaxis/sources/file_follow.py:200`](../../../src/chronaxis/sources/file_follow.py#L200)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:232`](../../../src/chronaxis/sources/file_follow.py#L232)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_chain_last"></a>
 ## `_chain_last`
@@ -291,7 +293,7 @@ int纳秒、None（接到末尾但没有报文）或_BROKEN（接不上，或末
 
 返回类型：object。
 
-源码：[`src/chronaxis/sources/file_follow.py:215`](../../../src/chronaxis/sources/file_follow.py#L215)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:247`](../../../src/chronaxis/sources/file_follow.py#L247)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-move_to_follow"></a>
 ## `move_to_follow`
@@ -318,7 +320,7 @@ MoveToFollow。
 
 返回类型：[MoveToFollow](chronaxis.sources.file_follow.md#api-MoveToFollow)。
 
-源码：[`src/chronaxis/sources/file_follow.py:243`](../../../src/chronaxis/sources/file_follow.py#L243)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:275`](../../../src/chronaxis/sources/file_follow.py#L275)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_moved"></a>
 ## `_moved`
@@ -347,4 +349,4 @@ _moved(spec: 'ASCSpec | BLFSpec', edge: FileEdges, delta: int) -> 'ASCSpec | BLF
 
 返回类型：[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec) &#124; [BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)。
 
-源码：[`src/chronaxis/sources/file_follow.py:290`](../../../src/chronaxis/sources/file_follow.py#L290)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/file_follow.py:322`](../../../src/chronaxis/sources/file_follow.py#L322)（行号对应 Chronaxis 0.7.0 源码）。

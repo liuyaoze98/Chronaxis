@@ -1,7 +1,7 @@
 """检查说明重写保留编辑器指令、显式null及不同上下文字段含义，并防止整本运行再次失效。
 
 运行本文件执行unittest。多数测试只处理合成字符串；整本检查读取仓库里的手册、下载示例与默认模板，
-不写这些文件；报错测试在临时目录里建一个最小的仓库布局再运行，不碰用户文件，也不运行分析。
+不写这些文件；报错测试与写回测试在临时目录里建一个最小的仓库布局再运行，不碰用户文件，也不运行分析。
 """
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
@@ -10,8 +10,9 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 from ruamel.yaml import YAML
-from annotate_manual_examples import ExampleCommentError, main, prepare, render
+from annotate_manual_examples import HEADER, ExampleCommentError, fill, main, prepare, render
 from manual_example_comments import comment, example_comment
+from template_comments_en import ENGLISH
 
 
 class ExampleComments(unittest.TestCase):
@@ -113,6 +114,8 @@ class WholeBookRun(unittest.TestCase):
         root=Path(__file__).resolve().parents[1]
         pending,count,problems=prepare(root)
         self.assertEqual(problems,[])
+        # BUG-DOC-008：手册里每个字段都已有审阅过的注释，整本--write不应改动任何文件。
+        self.assertEqual(pending,{})
         # 独立清点：页面里标成yaml/yml的围栏块，加上下载示例与注释模板各一份。
         pages=sum(len(re.findall(r'^[~`]{3}ya?ml\s*\n.*?^[~`]{3}',path.read_text(encoding='utf-8'),re.M|re.S))
                   for path in (root/'Docs/Current').glob('*.md'))
@@ -191,6 +194,122 @@ class WholeBookRun(unittest.TestCase):
         # clock不再按后缀套用：内存记录的time是标量，不能有clock。
         self.assertEqual(comment('sources[0].time.clock'),comment('sources[0].time.origin'))
         with self.assertRaises(KeyError):comment('sources[0].rows[0].time.clock')
+
+
+
+class WriteFillsOnlyMissing(unittest.TestCase):
+    """--write只补缺的注释（BUG-DOC-008）：人工改过并审阅的注释不能被词典里的句子冲掉。"""
+
+    def layout(self,folder,files):
+        """在临时目录里建最小的仓库布局并写入文件。
+
+        参数:
+            folder: 临时目录路径。
+            files: 相对仓库根的路径到文件全文。
+        返回: 仓库根目录的Path。
+        异常: 写文件失败时OSError。
+        """
+        root=Path(folder)
+        for part in ('Docs/Current/examples','src/chronaxis/configuration/templates/t'):(root/part).mkdir(parents=True)
+        for name,text in files.items():(root/name).write_text(text,encoding='utf-8',newline='')
+        return root
+
+    def test_complete_blocks_stay_untouched(self):
+        """每个字段都有注释的页面代码块、下载示例与模板，--write后逐字节不变，即使注释与词典不同、对齐也不规整。
+
+        参数: 无。返回: None。异常: 有文件被改动、统计行不对，或用例分辨不出新旧行为时AssertionError。
+        """
+        block='dataset:   # 这份数据我自己起的说明\n  name: x       # 名字，人工改过的句子\n'
+        files={'Docs/Current/a.md':'# 页\n\n```yaml\n'+block+'```\n',
+               'Docs/Current/examples/x.yaml':HEADER+block,
+               'Docs/Current/examples/y.yaml':block,
+               'src/chronaxis/configuration/templates/t/annotated.yaml':'dataset:  # My own words\n  name: fine # Hand-written\n'}
+        # 用例要有分辨力：同一段文字全部按词典重写会变，只补缺则不变。
+        self.assertNotEqual(render(block),block)
+        self.assertEqual(fill(block),block)
+        with TemporaryDirectory() as folder:
+            root=self.layout(folder,files)
+            stdout=StringIO()
+            with redirect_stdout(stdout):
+                self.assertEqual(main(['--write'],root),0)
+            self.assertEqual(stdout.getvalue().strip(),'4 YAML documents preserved; 0 files prepared; write=True')
+            for name,text in files.items():
+                self.assertEqual((root/name).read_bytes().decode('utf-8'),text,name)
+
+    def test_missing_comments_filled_and_existing_kept(self):
+        """有字段缺注释时只补缺的：已有注释照抄，缺的用词典里的句子（模板里换成英文），再运行一次不再改动。
+
+        参数: 无。返回: None。异常: 已有注释被改、缺的没补上、解析值变化或第二次仍有改动时AssertionError。
+        """
+        block='dataset:   # 这份数据我自己起的说明\n  name: x\n'
+        files={'Docs/Current/a.md':'```yaml\n'+block+'```\n\n```yaml\ndataset:   # 另一块不缺\n  name: y   # 也不缺\n```\n',
+               'Docs/Current/examples/x.yaml':'dataset:\n  name: x   # 名字，人工改过的句子\n',
+               'src/chronaxis/configuration/templates/t/annotated.yaml':'dataset:  # My own words\n  name: fine\n'}
+        with TemporaryDirectory() as folder:
+            root=self.layout(folder,files)
+            stdout=StringIO()
+            with redirect_stdout(stdout):
+                self.assertEqual(main(['--write'],root),0)
+            self.assertIn('3 files prepared; write=True',stdout.getvalue())
+            page=(root/'Docs/Current/a.md').read_text(encoding='utf-8')
+            self.assertIn('# 这份数据我自己起的说明',page)
+            self.assertIn('name: x'+' '*4+'# '+comment('dataset.name'),page)
+            # 同一页里不缺注释的另一块原样留着。
+            self.assertIn('```yaml\ndataset:   # 另一块不缺\n  name: y   # 也不缺\n```',page)
+            example=(root/'Docs/Current/examples/x.yaml').read_text(encoding='utf-8')
+            self.assertTrue(example.startswith(HEADER))
+            self.assertIn('# '+comment('dataset'),example)
+            self.assertIn('# 名字，人工改过的句子',example)
+            template=(root/'src/chronaxis/configuration/templates/t/annotated.yaml').read_text(encoding='utf-8')
+            self.assertIn('# My own words',template)
+            self.assertIn('# '+ENGLISH[comment('dataset.name')],template)
+            self.assertIsNone(re.search('[\u4e00-\u9fff]',template))
+            for name,text in files.items():
+                written=(root/name).read_text(encoding='utf-8')
+                # 页面取第一个代码块比较解析值，其余文件整份比较。
+                before,after=(text.split('```')[1][5:],written.split('```')[1][5:]) if name.endswith('.md') else (text,written)
+                self.assertEqual(YAML(typ='safe').load(before),YAML(typ='safe').load(after),name)
+            kept={name:(root/name).read_bytes() for name in files}
+            stdout=StringIO()
+            with redirect_stdout(stdout):
+                self.assertEqual(main(['--write'],root),0)
+            self.assertIn('0 files prepared; write=True',stdout.getvalue())
+            for name,data in kept.items():
+                self.assertEqual((root/name).read_bytes(),data,name)
+
+    def test_fragment_keeps_indent_and_existing_comment(self):
+        """整体缩进的片段补注释：缩进保留，已有注释照抄，缺的按推断出的父路径补。
+
+        参数: 无。返回: None。异常: 缩进、已有注释或补上的注释不符时AssertionError。
+        """
+        text='    parameters:      # 参数说明是我写的\n      frame_duration: actual\n    expr: power * frame_duration\n'
+        result=fill(text)
+        self.assertTrue(all(line.startswith('    ') for line in result.splitlines()))
+        self.assertIn('# 参数说明是我写的',result)
+        self.assertNotIn('# '+comment('message_calculations[].parameters'),result)
+        self.assertIn('# '+comment('message_calculations[].parameters.frame_duration'),result)
+        self.assertIn('# '+comment('message_calculations[].expr'),result)
+        self.assertEqual(fill(result),result)
+
+    def test_standalone_comment_in_incomplete_block_is_reported(self):
+        """缺字段注释的块里有独立成行的注释时报出并列出缺注释的字段，一个文件也不写。
+
+        参数: 无。返回: None。异常: 没有报错、报错文字缺项或写了文件时AssertionError。
+        """
+        page='```yaml\ndataset:\n  # 这一行是独立的提醒\n  name: x   # 名字\n```\n'
+        with TemporaryDirectory() as folder:
+            root=self.layout(folder,{'Docs/Current/a.md':page})
+            stderr=StringIO()
+            with redirect_stderr(stderr):
+                self.assertEqual(main(['--write'],root),1)
+            report=stderr.getvalue()
+            self.assertIn('Docs/Current/a.md 第1个YAML代码块（第1行起）：有1行独立成行的注释在补注释时保不住（第一行：# 这一行是独立的提醒）',report)
+            self.assertIn('请手工给缺注释的字段补上：dataset',report)
+            self.assertIn('1处问题，未写入任何文件',report)
+            self.assertEqual((root/'Docs/Current/a.md').read_text(encoding='utf-8'),page)
+        # 不缺字段注释时，独立成行的注释不是问题：整块原样不动。
+        whole='dataset:   # 数据集\n  # 这一行是独立的提醒\n  name: x   # 名字\n'
+        self.assertEqual(fill(whole),whole)
 
 
 if __name__=='__main__':unittest.main()

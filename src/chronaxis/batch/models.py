@@ -155,6 +155,7 @@ class BatchJobResult:
     elapsed_seconds: float = 0.0  # 单任务墙钟秒，含发布及关闭，不宣称CPU耗时。
     memory_budget_bytes: int | None = None  # 该任务的新分析层预算；不是整进程RSS。
     worker_pid: int | None = None  # 实际执行任务的工作进程PID；未启动项为空。
+    html_report: Path | None = None  # 这个任务自己的HTML报告；没有写时为空。不进to_dict，汇总文件的内容不因报告改变。
     recovery: CleanupHandle | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
@@ -190,6 +191,8 @@ class BatchReport:
     worker_process_count: int = 0  # 本次实际启动的工作进程数，空批次为0。
     infrastructure_error: str | None = None  # 调度或汇总基础设施错误，与任务业务失败分开。
     report_path: Path | None = None  # 成功发布后返回的实际报告路径。
+    html_report: Path | None = None  # 批量的HTML报告“batch_report_<时间后缀>.html”，时间后缀与report_path相同；没有写时为空，也不进to_dict。
+    _started: tuple | None = field(default=None, repr=False, compare=False)  # 批量开始的(时刻, 单调时钟读数)，写HTML报告用。
     _publication: object = field(default=None, repr=False, compare=False)  # 持有本批名称，关闭释放。
 
     @property

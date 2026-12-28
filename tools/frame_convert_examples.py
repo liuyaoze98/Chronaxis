@@ -19,6 +19,9 @@ DOC-FRAME-EDIT-01（2026-12-21 | [school] liuyaoze）起按信号改写的例子
 核对时转换记录文件名里的时间后缀与`created`一行的时刻按格式比较，不比具体数值；其余逐字比较（行尾空白除外）。
 用法：python frame_convert_examples.py check|update <章节文件>；update把实际输出写回章节（开发时用），check只核对。
 依赖：产品源码在仓库src下；运行例子的解释器取环境变量CHRONAXIS_DOC_PYTHON，没有时用当前解释器。不改随册数据。
+BUG-DOC-012（2026-12-28 | [school] liuyaoze）：写成MF4的信号文件里数据是压缩过的，压缩后的字节数随Python自带的压缩库而不同——
+Windows上的Python 3.14起自带zlib-ng，同样的内容比Python 3.12（zlib）多出几个字节，解压出来相同。手册里的输出取自Python 3.12；
+检查用的解释器带zlib-ng时，这种文件那一行的文件大小不参与比较，组数、记录数与时间范围照常比较。
 """
 from __future__ import annotations
 
@@ -30,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'Docs/Current/examples/data/can/convert'
@@ -38,6 +42,10 @@ MARK = re.compile(r'^<!-- convert-(run(?: error| exit 3)?|output|record|report|f
 FENCE = re.compile(r'^```(\w*)\s*$')
 SUFFIX = re.compile(r'\d{8}_\d{6}_\d{6}')
 CREATED = re.compile(r'^(created\s+)\S.*$', re.M)
+# 写成MF4的信号文件在输出里的一行：`名字.mf4  6 groups, 21 records, 7,832 bytes  起止时间`；只把其中的文件大小换掉（BUG-DOC-012）。
+MF4_SIZE = re.compile(r'(\.mf4\s+[\d,]+ groups?, [\d,]+ records?, )[\d,]+ bytes')
+# 当前解释器带的压缩库是不是zlib-ng：Python 3.14起有ZLIBNG_VERSION；兼容方式链接的zlib-ng在运行时版本号里带这个名字。
+ZLIB_NG = hasattr(zlib, 'ZLIBNG_VERSION') or 'zlib-ng' in zlib.ZLIB_RUNTIME_VERSION
 
 
 def blocks(lines: list[str]) -> list[dict]:
@@ -66,12 +74,19 @@ def blocks(lines: list[str]) -> list[dict]:
     return found
 
 
-def normalize(text: str) -> str:
-    """去掉每次运行都会不同的部分后再比较。参数: text为输出文字。返回: 规整后的文字。异常: 无。
+def normalize(text: str, *, zlib_ng: bool | None = None) -> str:
+    """去掉每次运行都会不同的部分后再比较。
+
+    参数: text为输出文字；zlib_ng (bool | None)为压缩库是不是zlib-ng，None时按当前解释器判断（测试里显式给出两种情况）。
+    返回: 规整后的文字。异常: 无。
     边界: 时间后缀换成固定写法，转换记录created一行只留行首；路径分隔符统一为/（手册在Windows写出，检查也在Linux跑）；
-        统一换行并去掉行尾空白与首尾空行。输出里只有路径会含反斜杠，所以整体替换不会改到报文内容。"""
+        统一换行并去掉行尾空白与首尾空行。输出里只有路径会含反斜杠，所以整体替换不会改到报文内容。
+        压缩库是zlib-ng时，写成MF4的信号文件那一行的文件大小换成固定写法（压缩后的字节数随压缩库不同，内容相同）；
+        是zlib时文件大小照常逐字比较。"""
     text = SUFFIX.sub('<suffix>', text.replace('\r\n', '\n').replace('\\', '/'))
     text = CREATED.sub(r'\1<time>', text)
+    if ZLIB_NG if zlib_ng is None else zlib_ng:
+        text = MF4_SIZE.sub(r'\1<size> bytes', text)
     return '\n'.join(line.rstrip() for line in text.split('\n')).strip('\n')
 
 

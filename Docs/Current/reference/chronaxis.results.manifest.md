@@ -95,11 +95,11 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`file_merge_notes`|tuple[str, ...]|否|()|本次运行文件在时间上怎么接的说明与警告：没写file_merge而按先后读的原因、move_to_follow每个文件挪了多少、ASC相对时间分卷自动补的偏移等，每项一句文字；没有可说明的事项时为空元组。|
 |`transition_times`|tuple[tuple[str, int, bool, bool, int &#124; None], ...]|否|()|每条跳转规则（transition）一项：(规则名, 跳转时刻晚于事件开始的纳秒数, 结果是否为一段, 是否检测掉线, 最后一次更新早于跳转时刻的纳秒数或None)；没有跳转规则时为空元组。写入清单时成为规则名到这些时间差的对象。|
 |`time_condition_notes`|tuple[str, ...]|否|()|规则条件里每个时间比较实际换算到的分析时间（TIME-COND-01），英文，每个比较一行；没有时间比较时为空元组，有内容时始终输出。|
-|`frame_edits`|tuple[dict, ...]|否|()|原帧导出里每条改写一项（CAN-TOOLS-03）：edit（第几条）、where、text、when、frames（hit、changed、unchanged、other_branch、not_only_if、too_short、overridden、first_ns、last_ns）及可选note；没有改写时为空元组，有内容时始终输出。|
+|`frame_edits`|tuple[dict, ...]|否|()|原帧导出里每条改写一项（CAN-TOOLS-03）：edit（第几条）、where、text、when、frames（hit、changed、unchanged、other_branch、not_only_if、too_short、overridden、first_ns、last_ns；按取值表、波形取值或相加相乘时另有与转换记录相同的几项，如outside_table、clamped、max_rounding、written）及可选table（取值文件）、note；没有改写时为空元组，有内容时始终输出。|
 |`frame_protection`|tuple[dict, ...]|否|()|打开计数器与校验码校正时每个报文一项（CAN-TOOLS-03/C3）：protection（第几项）、where、text、message、algorithm、frames（frames、renumbered、recalculated、short、checked、mismatched、counted、gaps）与warning（原文件里不符的帧超过一半时的提醒，否则为None）；没打开校正时为空元组，有内容时始终输出。|
 |`event_report`|object|否|None|请求了事件报告时写报告所需的事实（输入文件的时间范围与规则说明）；没有请求时为None。只供写报告用，不写进清单JSON。|
 
-源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunMetadata-__post_init__"></a>
 ### `RunMetadata.__post_init__`
@@ -131,7 +131,7 @@ TypeError/ValueError为结构或事实格式错误。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:84`](../../../src/chronaxis/results/manifest.py#L84)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:84`](../../../src/chronaxis/results/manifest.py#L84)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -159,7 +159,7 @@ RunMetadata.estimated_bytes() -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:246`](../../../src/chronaxis/results/manifest.py#L246)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:246`](../../../src/chronaxis/results/manifest.py#L246)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunMetadata-_transition_times"></a>
 ### `RunMetadata._transition_times`
@@ -187,7 +187,7 @@ RunMetadata._transition_times() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:258`](../../../src/chronaxis/results/manifest.py#L258)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:258`](../../../src/chronaxis/results/manifest.py#L258)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunMetadata-to_dict"></a>
 ### `RunMetadata.to_dict`
@@ -215,7 +215,7 @@ RunMetadata.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:268`](../../../src/chronaxis/results/manifest.py#L268)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:268`](../../../src/chronaxis/results/manifest.py#L268)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_metadata_size"></a>
 ## `_metadata_size`
@@ -242,15 +242,17 @@ _metadata_size(value) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:397`](../../../src/chronaxis/results/manifest.py#L397)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:397`](../../../src/chronaxis/results/manifest.py#L397)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-OutputManifest"></a>
 ## `OutputManifest`
 
 保存成功发布目录、清单和固定白名单表行数；legacy只在启用时出现。
 
+html_report是给人看的HTML报告（HTML-REPORT-01）；没有写时为None。它不在output_files里，读结果的程序不必跳过它。
+
 ```python
-OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Path, output_files: tuple[pathlib.Path, ...], row_counts: tuple[tuple[str, int], ...], status: str = 'completed') -> None
+OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Path, output_files: tuple[pathlib.Path, ...], row_counts: tuple[tuple[str, int], ...], status: str = 'completed', html_report: 'Path | None' = None) -> None
 ```
 
 ### 属性与数据字段
@@ -263,8 +265,9 @@ OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Pat
 |`output_files`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), ...]|是|无|本次实际发布的文件路径元组。|
 |`row_counts`|tuple[tuple[str, int], ...]|是|无|各固定结果表的实际行数记录。|
 |`status`|str|否|'completed'|本次发布结果状态，成功为completed。|
+|`html_report`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|否|None|给人看的HTML报告“run_report_<时间后缀>.html”的路径，时间后缀与清单相同；没有写报告时为None。它不在output_files里。|
 
-源码：[`src/chronaxis/results/manifest.py:424`](../../../src/chronaxis/results/manifest.py#L424)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:424`](../../../src/chronaxis/results/manifest.py#L424)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-OutputManifest-__post_init__"></a>
 ### `OutputManifest.__post_init__`
@@ -296,7 +299,7 @@ TypeError/ValueError为字段错误。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/manifest.py:434`](../../../src/chronaxis/results/manifest.py#L434)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:438`](../../../src/chronaxis/results/manifest.py#L438)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ExportManifest"></a>
 ## `ExportManifest`
@@ -315,7 +318,7 @@ ExportManifest(output_dir: pathlib.Path, manifest_path: pathlib.Path, output_fil
 |`manifest_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|本次带时间后缀的完成清单Path，直接使用实际返回路径。|
 |`output_files`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), ...]|是|无|本次导出的数据文件Path元组，不含由manifest_path单独提供的完成清单。|
 
-源码：[`src/chronaxis/results/manifest.py:451`](../../../src/chronaxis/results/manifest.py#L451)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:457`](../../../src/chronaxis/results/manifest.py#L457)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ExportManifest-__post_init__"></a>
 ### `ExportManifest.__post_init__`
@@ -341,4 +344,4 @@ None。
 
 类型或路径错，不访问文件。
 
-源码：[`src/chronaxis/results/manifest.py:458`](../../../src/chronaxis/results/manifest.py#L458)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:464`](../../../src/chronaxis/results/manifest.py#L464)（行号对应 Chronaxis 0.7.0 源码）。

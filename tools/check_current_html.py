@@ -110,7 +110,9 @@ def verify_links(directory):
         assert not parts.scheme and not parts.netloc, (source, url, '未知链接协议')
         target = (source.parent / unquote(parts.path)).resolve() if parts.path else source
         assert target.is_relative_to(directory), (source, url, '离开离线目录')
-        assert target.is_file(), (source, url, '目标不存在')
+        # 随册的示例报告（examples/reports，HTML-REPORT-01）会链接到任务的结果文件夹，这种链接指向目录；别处的链接仍须指向文件。
+        folder_link = (directory / 'examples' / 'reports') in source.parents and target.is_dir()
+        assert target.is_file() or folder_link, (source, url, '目标不存在')
         if parts.fragment and target in pages:
             assert unquote(parts.fragment) in pages[target].ids, (source, url, '锚点不存在')
         elif parts.fragment and target in markdown:

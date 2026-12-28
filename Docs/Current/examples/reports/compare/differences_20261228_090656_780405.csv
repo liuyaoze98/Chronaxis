@@ -1,0 +1,5 @@
+﻿number,difference,time A,time B,file A,frame A,file B,frame B,channel,id,type,dlc A,dlc B,data A,data B,direction A,direction B,B minus A (s)
+1,only in A,2026-07-03 15:59:19.000,,joined.asc,11,,,1,0x200,data,2,,AA 55,,Rx,,
+2,different content,2026-07-03 15:59:21.000,2026-07-03 15:59:21.000,joined.asc,13,joined_edited.asc,12,2,0x1E5,data,4,4,10 20 30 21,10 20 30 2F,Rx,Rx,0.000000
+3,different time,2026-07-03 15:59:28.000,2026-07-03 15:59:28.050,joined.asc,18,joined_edited.asc,17,1,0x100,data,8,8,31 00 00 00 00 00 00 00,31 00 00 00 00 00 00 00,Rx,Rx,0.050000
+4,only in B,,2026-07-03 15:59:33.000,,,joined_edited.asc,21,1,0x300,data,,1,,01,,Rx,

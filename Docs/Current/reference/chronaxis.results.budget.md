@@ -18,9 +18,13 @@
 |[`_close_file_handle`](#api-_close_file_handle)|关闭一个文件对象；带缓冲的文件关完后底层文件仍开着时，直接关闭底层文件。|
 |[`ResourceBudget`](#api-ResourceBudget)|保存限额与单线程共享计数；每次申请失败都保持原计数不变。|
 |[`ResourceBudget.__init__`](#api-ResourceBudget-__init__)|校验并初始化资源计数，不分配数组或创建文件。|
-|[`ResourceBudget.reserve_ram`](#api-ResourceBudget-reserve_ram)|在分配前保守申请新层RAM，失败不修改账本。|
+|[`ResourceBudget.attach_spare`](#api-ResourceBudget-attach_spare)|登记可让出数据的所有者；额度不够分析用时调用它的give_up。|
+|[`ResourceBudget.hold_spare`](#api-ResourceBudget-hold_spare)|按行读信号表时，读一行之前先把剩下的内存全占上、读完马上退回多余的；这样的申请前后各调用一次，中间不让出数据。|
+|[`ResourceBudget.try_spare`](#api-ResourceBudget-try_spare)|为可让出的数据申请额度；不够时不报错，也不动账本。|
+|[`ResourceBudget.return_spare`](#api-ResourceBudget-return_spare)|交还可让出数据占的额度；文件已经删掉的暂存也交还。|
+|[`ResourceBudget.reserve_ram`](#api-ResourceBudget-reserve_ram)|在分配前保守申请新层RAM，失败不修改账本。可让出的数据挡着时先让它让出。|
 |[`ResourceBudget.release_ram`](#api-ResourceBudget-release_ram)|释放已有申请，不能凭负数或重复释放隐藏状态开销。|
-|[`ResourceBudget.reserve_spool`](#api-ResourceBudget-reserve_spool)|写入前累计申请磁盘量，失败或部分写入也保守保留申请。|
+|[`ResourceBudget.reserve_spool`](#api-ResourceBudget-reserve_spool)|写入前累计申请磁盘量，失败或部分写入也保守保留申请。可让出的数据挡着时先让它让出。|
 |[`ResourceBudget._amount`](#api-ResourceBudget-_amount)|检查金额，防止布尔和负数影响预算。|
 |[`ResourceBudget.snapshot`](#api-ResourceBudget-snapshot)|返回独立的小型资源快照，不修改计数。|
 
@@ -64,7 +68,7 @@ _reserve_owned_ram(owner, amount: int, slot: str) -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:24`](../../../src/chronaxis/results/budget.py#L24)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:26`](../../../src/chronaxis/results/budget.py#L26)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_release_owned_ram"></a>
 ## `_release_owned_ram`
@@ -93,7 +97,7 @@ _release_owned_ram(owner, amount: int, slot: str) -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:41`](../../../src/chronaxis/results/budget.py#L41)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:43`](../../../src/chronaxis/results/budget.py#L43)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_cleanup_owner"></a>
 ## `_cleanup_owner`
@@ -123,7 +127,7 @@ None，不覆盖原异常。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:59`](../../../src/chronaxis/results/budget.py#L59)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:61`](../../../src/chronaxis/results/budget.py#L61)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_close_file_handle"></a>
 ## `_close_file_handle`
@@ -154,7 +158,7 @@ Python 3.14起，带缓冲的文件在底层文件关闭失败后，再调用clo
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:77`](../../../src/chronaxis/results/budget.py#L77)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:79`](../../../src/chronaxis/results/budget.py#L79)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ResourceBudget"></a>
 ## `ResourceBudget`
@@ -166,7 +170,7 @@ ResourceBudget(memory_budget_bytes: int=1073741824, spool_quota_bytes: int | Non
 ```
 
 
-源码：[`src/chronaxis/results/budget.py:100`](../../../src/chronaxis/results/budget.py#L100)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:102`](../../../src/chronaxis/results/budget.py#L102)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ResourceBudget-__init__"></a>
 ### `ResourceBudget.__init__`
@@ -196,12 +200,122 @@ ValueError为bool、非正数或非原生int。
 
 - `ValueError`：`The RAM limit cannot be left out` - `ValueError`：`Resource limits must be positive int values`
 
-源码：[`src/chronaxis/results/budget.py:104`](../../../src/chronaxis/results/budget.py#L104)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:106`](../../../src/chronaxis/results/budget.py#L106)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-ResourceBudget-attach_spare"></a>
+### `ResourceBudget.attach_spare`
+
+登记可让出数据的所有者；额度不够分析用时调用它的give_up。
+
+```python
+ResourceBudget.attach_spare(owner: 'CurveCapture') -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`owner`|CurveCapture|是|无|位置或关键字。所有者；give_up(原因)要立即交还它占的全部额度，而且不能报错。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+ValueError为已经登记过一个。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/budget.py:126`](../../../src/chronaxis/results/budget.py#L126)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-ResourceBudget-hold_spare"></a>
+### `ResourceBudget.hold_spare`
+
+按行读信号表时，读一行之前先把剩下的内存全占上、读完马上退回多余的；这样的申请前后各调用一次，中间不让出数据。
+
+```python
+ResourceBudget.hold_spare(held: bool) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`held`|bool|是|无|位置或关键字。占之前写True，退回以后写False；退回以后仍放不下的，这时才让出。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/budget.py:136`](../../../src/chronaxis/results/budget.py#L136)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-ResourceBudget-try_spare"></a>
+### `ResourceBudget.try_spare`
+
+为可让出的数据申请额度；不够时不报错，也不动账本。
+
+```python
+ResourceBudget.try_spare(ram: int=0, spool: int=0) -> bool
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`ram`|int|否|0|位置或关键字。要占的内存字节数；spool (int): 要写进暂存的字节数。|
+|`spool`|int|否|0|位置或关键字。spool (int): 要写进暂存的字节数。|
+
+#### 返回说明
+
+bool，False为额度不够。
+
+#### 异常说明
+
+ValueError为非法金额。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/results/budget.py:146`](../../../src/chronaxis/results/budget.py#L146)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-ResourceBudget-return_spare"></a>
+### `ResourceBudget.return_spare`
+
+交还可让出数据占的额度；文件已经删掉的暂存也交还。
+
+```python
+ResourceBudget.return_spare(ram: int=0, spool: int=0) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`ram`|int|否|0|位置或关键字。交还的内存字节数；spool (int): 交还的暂存字节数。|
+|`spool`|int|否|0|位置或关键字。spool (int): 交还的暂存字节数。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+ValueError为非法金额，或比占着的多。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/budget.py:162`](../../../src/chronaxis/results/budget.py#L162)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ResourceBudget-reserve_ram"></a>
 ### `ResourceBudget.reserve_ram`
 
-在分配前保守申请新层RAM，失败不修改账本。
+在分配前保守申请新层RAM，失败不修改账本。可让出的数据挡着时先让它让出。
 
 ```python
 ResourceBudget.reserve_ram(amount: int) -> None
@@ -223,7 +337,7 @@ ValueError为金额错误；BudgetExceededError为超限。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:121`](../../../src/chronaxis/results/budget.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:175`](../../../src/chronaxis/results/budget.py#L175)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ResourceBudget-release_ram"></a>
 ### `ResourceBudget.release_ram`
@@ -254,12 +368,12 @@ ValueError为金额错误或超出当前申请。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:138`](../../../src/chronaxis/results/budget.py#L138)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:194`](../../../src/chronaxis/results/budget.py#L194)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ResourceBudget-reserve_spool"></a>
 ### `ResourceBudget.reserve_spool`
 
-写入前累计申请磁盘量，失败或部分写入也保守保留申请。
+写入前累计申请磁盘量，失败或部分写入也保守保留申请。可让出的数据挡着时先让它让出。
 
 ```python
 ResourceBudget.reserve_spool(amount: int) -> None
@@ -285,7 +399,7 @@ ValueError为金额错误；BudgetExceededError为累计超配额。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:149`](../../../src/chronaxis/results/budget.py#L149)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:205`](../../../src/chronaxis/results/budget.py#L205)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ResourceBudget-_amount"></a>
 ### `ResourceBudget._amount`
@@ -318,7 +432,7 @@ ValueError为非法金额。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/budget.py:161`](../../../src/chronaxis/results/budget.py#L161)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:220`](../../../src/chronaxis/results/budget.py#L220)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ResourceBudget-snapshot"></a>
 ### `ResourceBudget.snapshot`
@@ -346,4 +460,4 @@ ResourceBudget.snapshot() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/budget.py:169`](../../../src/chronaxis/results/budget.py#L169)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/budget.py:228`](../../../src/chronaxis/results/budget.py#L228)（行号对应 Chronaxis 0.7.0 源码）。

@@ -1,30 +1,43 @@
-"""会话信号CSV随同次合并流在线写出；只暂留最后一个所需时刻组。
+"""会话的信号导出（signal_csv、signal_mf4）随同次合并流在线写出；只暂留最后一个所需时刻组。
 
-最后组在真实EOF范围确定后才写，保半开范围而不保存整段信号历史。
+最后组在真实EOF范围确定后才写，不保存整段信号历史：整会话导出止于最后一条记录时最后组也写出（SIGNAL-END-01），
+其中要重采样的更新不写出、作最后一段的右端点（BUG-RESAMPLE-004）；写明的范围终点不晚于最后一条记录时不含终点，最后组不写。
 线性网格仍使用原SignalGrid；未请求的别名不进入本owner。
 """
 from dataclasses import replace
 from ..core.models import Interval
 from ..sources.can_spec import can_field_from_key
 from ..legacy.records import field_to_dict
-from ..results.signal_exports import SignalCSVWriter,export_signal_csv
+from ..results.signal_exports import SignalCSVWriter
 from .record_export_samples import RecordExportSamples
 from ..results.budget import _reserve_owned_ram,_release_owned_ram,_cleanup_owner
 from .history import _metadata_bytes
 
 
 class RecordSignalExport:
-    """拥有一个在线writer和待定末组，借用最终导出索引。"""
-    def __init__(self,plan,budget,cursors,exports,path):
-        """预约必要别名状态，不读取文件。参数: 计划/预算/游标/结果索引。返回: owner。异常: 构造原错。"""
+    """拥有一个在线writer和待定末组，借用最终导出索引。
+
+    by_columns为True时按列驱动把要导出的更新整列交来（observe_columns），不必逐个做成样本：写MF4且没有重采样时才行。
+    """
+    def __init__(self,plan,budget,cursors,exports,path,name: str,option: 'SignalCSVOutput'):
+        """预约必要别名状态；写MF4时读各输入文件的开头取日期。
+
+        参数: 计划/预算/游标/结果索引/历史目录；name (str): signal_csv或signal_mf4；option (SignalCSVOutput): 这份导出的声明。
+        返回: owner。异常: 构造原错；写MF4时另有读取输入文件开头的错误。"""
         self._plan,self._budget,self._cursors,self._exports=plan,budget,cursors,exports
         self._held_cost=self._fixed_cost=self._pending_cost=0
-        self._writer=self._history=None;self._pending=()
+        self._writer=self._history=None;self._pending=();self._pending_columns=()
         self._closed=False
-        self._option=plan.outputs.signal_csv
+        self._name,self._option=name,option
+        self._index=None  # 正在写的这份占用的导出序号：两种信号导出同时写，各占各的目录。
+        self.by_columns=name=='signal_mf4' and option.spec.resampling is None and option.scope=='session'
         self._definitions=tuple(s.definition for s in plan.signals if s.definition.name in self._option.spec.signals)
         self._names=set(self._option.spec.signals)
         self._sources={d.source for d in self._definitions}
+        self._format={}
+        if name=='signal_mf4':
+            from ..results.signal_mf4 import signal_clock
+            self._format={'clock':signal_clock(plan,tuple(self._sources))}
         try:
             _reserve_owned_ram(self,65536+32*_metadata_bytes(self._definitions),'_fixed_cost')
             plan.bindings.require_synchronized(tuple(self._names))
@@ -66,10 +79,19 @@ class RecordSignalExport:
         actual=self._bounds();domain=self._plan.dataset.domain
         interval=(actual or Interval(domain.start_ns,domain.start_ns)) if final else Interval(
             domain.start_ns if actual is None else actual.start_ns,domain.end_ns)
+        self._make(interval)
+
+    def _make(self,interval: 'Interval'):
+        """建立这种格式的写出器。参数: interval为导出范围。返回: None。异常: 构造原错。"""
+        writer,options=SignalCSVWriter,{'compact':True}
+        if self._name=='signal_mf4':
+            from ..results.signal_mf4 import SignalMF4Writer
+            writer,options=SignalMF4Writer,self._format
+        self._index,path=self._exports.reserve()
         try:
-            self._writer=SignalCSVWriter(self._option.spec,interval,self._exports.next_path(),self._budget,
+            self._writer=writer(self._option.spec,interval,path,self._budget,
                 device_label=self._plan.metadata.get('device_label','pending'),definitions=self._definitions,
-                backend=self._plan.execution.backend,compact=True,integrity=self._plan.diagnostics.integrity)
+                backend=self._plan.execution.backend,integrity=self._plan.diagnostics.integrity,**options)
         except BaseException as error:
             self._writer=getattr(error,'export_cleanup_owner',None);raise
 
@@ -118,16 +140,40 @@ class RecordSignalExport:
         _reserve_owned_ram(self,4096+8192*len(pending),'_pending_cost')
         self._pending=tuple(pending)
 
+    def observe_columns(self,columns: list) -> None:
+        """按列驱动一次交来若干列要导出的更新（by_columns为True时用），效果与observe_samples相同。
+
+        参数: columns (list): (信号名, 时间, 是否有效, 取值)，都是等长数组，时间不降；取值里enum为标签的序号。同一信号可以出现多次，先后即到达的先后。
+        返回: None。异常: 写出器与预算的原错误。
+        最后一个时刻的更新先留着：范围的末端要等读取结束才确定。
+        """
+        if not columns:return
+        self._begin()
+        last=max(int(times[-1]) for _,times,_,_ in columns)
+        pending=[]
+        for name,times,valid,values in (*self._pending_columns,*columns):
+            cut=int(times.searchsorted(last))
+            if cut:self._writer.push_columns(name,times[:cut],valid[:cut],values[:cut])
+            if cut<len(times):pending.append((name,times[cut:].copy(),valid[cut:].copy(),values[cut:].copy()))
+        self._pending_columns=tuple(pending)
+        _release_owned_ram(self,self._pending_cost,'_pending_cost')
+        _reserve_owned_ram(self,4096+sum(512+17*len(item[1]) for item in pending),'_pending_cost')
+
     def finish(self):
         """EOF收紧末端，再交末组和网格，登记唯一输出。参数: 无。返回: None。异常: 原发布错。"""
         if self._option.scope!='session':return
         self._begin(final=True)
         actual=self._bounds()
         end=self._writer.interval.start_ns if actual is None else actual.end_ns
-        self._writer.observed_end(end)
+        # 范围止于所选来源的最后一条记录（没有写分析范围，或写的终点晚于它）时，恰在这一刻的更新也写出（SIGNAL-END-01），
+        # 要重采样的作最后一段的右端点（BUG-RESAMPLE-004）；写明的终点不晚于最后一条记录时仍按含起点、不含终点，与原帧导出的规则相同。
+        include_end=actual is not None and (not self._plan.dataset.domain_explicit or actual.end_ns<self._plan.dataset.domain.end_ns)
+        self._writer.observed_end(end,include_end)
+        for item in self._pending_columns:self._writer.push_columns(*item)
+        self._pending_columns=()
         self._flush()
         self._writer.complete()
-        self._exports.append('signal_csv','session',actual,completed_files=self._writer.files)
+        self._exports.append(self._name,'session',actual,completed_files=self._writer.files,index=self._index)
         self._writer=None
 
     def segment(self,segment):
@@ -135,15 +181,13 @@ class RecordSignalExport:
         if self._option.scope!='segments' or self._option.window!=segment.window_id:return
         actual=segment.actual
         interval=actual or Interval(self._plan.dataset.domain.start_ns,self._plan.dataset.domain.start_ns)
-        try:
-            files=[]
-            export_signal_csv(self._history.rows(interval),self._option.spec,interval,self._exports.next_path(),
-                self._budget,device_label=self._plan.metadata.get('device_label','pending'),definitions=self._definitions,
-                backend=self._plan.execution.backend,compact=True,integrity=self._plan.diagnostics.integrity,
-                file_consumer=files.extend)
-            self._exports.append('signal_csv','segments',actual,segment_id=segment.segment_id,completed_files=files)
-        except BaseException as error:
-            self._writer=getattr(error,'export_cleanup_owner',None);raise
+        # 写出器接管游标，由它的close一并关闭；失败时留在本对象里，close再关一次。
+        self._make(interval)
+        self._writer.reader=self._history.rows(interval)
+        for sample in self._writer.reader:self._writer.push(sample)
+        self._writer.complete()
+        self._exports.append(self._name,'segments',actual,segment_id=segment.segment_id,completed_files=self._writer.files,index=self._index)
+        self._writer=None
 
     @property
     def closed(self):
@@ -155,6 +199,6 @@ class RecordSignalExport:
         if self._closed:return
         if self._writer is not None:self._writer.close();self._writer=None
         if self._history is not None:self._history.close();self._history=None
-        self._pending=();self._plan=self._cursors=self._exports=self._definitions=None
+        self._pending=self._pending_columns=();self._plan=self._cursors=self._exports=self._definitions=None
         _release_owned_ram(self,self._pending_cost,'_pending_cost')
         _release_owned_ram(self,self._fixed_cost,'_fixed_cost');self._closed=True

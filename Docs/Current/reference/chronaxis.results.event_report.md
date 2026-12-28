@@ -69,7 +69,7 @@ class EventReportFacts
 |`sources`|tuple[[SourceFiles](chronaxis.results.file_spans.md#api-SourceFiles), ...]|是|无|与计划的来源一一对应。|
 |`rules`|tuple[tuple[str, str, tuple[str, ...]], ...]|是|无|(规则名, explain里的说明行, 来源名tuple)。|
 
-源码：[`src/chronaxis/results/event_report.py:26`](../../../src/chronaxis/results/event_report.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:26`](../../../src/chronaxis/results/event_report.py#L26)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-plan_event_report_facts"></a>
 ## `plan_event_report_facts`
@@ -100,7 +100,7 @@ EventReportFacts。
 
 返回类型：[EventReportFacts](chronaxis.results.event_report.md#api-EventReportFacts)。
 
-源码：[`src/chronaxis/results/event_report.py:37`](../../../src/chronaxis/results/event_report.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:37`](../../../src/chronaxis/results/event_report.py#L37)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_width"></a>
 ## `_width`
@@ -127,7 +127,7 @@ _width(text: str) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/event_report.py:57`](../../../src/chronaxis/results/event_report.py#L57)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:56`](../../../src/chronaxis/results/event_report.py#L56)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_pad"></a>
 ## `_pad`
@@ -155,7 +155,7 @@ _pad(text: str, width: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/event_report.py:62`](../../../src/chronaxis/results/event_report.py#L62)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:61`](../../../src/chronaxis/results/event_report.py#L61)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_table"></a>
 ## `_table`
@@ -182,7 +182,7 @@ _table(rows: list) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/event_report.py:67`](../../../src/chronaxis/results/event_report.py#L67)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:66`](../../../src/chronaxis/results/event_report.py#L66)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_line"></a>
 ## `_line`
@@ -210,7 +210,7 @@ _line(row: list, widths: list) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/event_report.py:73`](../../../src/chronaxis/results/event_report.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:72`](../../../src/chronaxis/results/event_report.py#L72)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Locator"></a>
 ## `_Locator`
@@ -222,7 +222,7 @@ _Locator(facts: EventReportFacts)
 ```
 
 
-源码：[`src/chronaxis/results/event_report.py:78`](../../../src/chronaxis/results/event_report.py#L78)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:77`](../../../src/chronaxis/results/event_report.py#L77)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Locator-__init__"></a>
 ### `_Locator.__init__`
@@ -247,7 +247,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/results/event_report.py:81`](../../../src/chronaxis/results/event_report.py#L81)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:80`](../../../src/chronaxis/results/event_report.py#L80)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Locator-located_sources"></a>
 ### `_Locator.located_sources`
@@ -274,7 +274,7 @@ SourceFiles列表。
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/event_report.py:88`](../../../src/chronaxis/results/event_report.py#L88)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:87`](../../../src/chronaxis/results/event_report.py#L87)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Locator-first_file"></a>
 ### `_Locator.first_file`
@@ -302,7 +302,7 @@ _Locator.first_file(rule: str, time_ns: int) -> str | None
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/results/event_report.py:92`](../../../src/chronaxis/results/event_report.py#L92)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:91`](../../../src/chronaxis/results/event_report.py#L91)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Locator-position"></a>
 ### `_Locator.position`
@@ -330,7 +330,7 @@ _Locator.position(rule: str, time_ns: int | None) -> tuple[str, str, str]
 
 返回类型：tuple[str, str, str]。
 
-源码：[`src/chronaxis/results/event_report.py:101`](../../../src/chronaxis/results/event_report.py#L101)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:100`](../../../src/chronaxis/results/event_report.py#L100)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-write_event_report"></a>
 ## `write_event_report`
@@ -362,7 +362,7 @@ write_event_report(handle: TextIO, *, software: str, facts: EventReportFacts, ou
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/event_report.py:125`](../../../src/chronaxis/results/event_report.py#L125)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:124`](../../../src/chronaxis/results/event_report.py#L124)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-write_event_report-detail"></a>
 ### `write_event_report.detail`
@@ -390,7 +390,7 @@ write_event_report.detail(number: int, row: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/event_report.py:148`](../../../src/chronaxis/results/event_report.py#L148)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:147`](../../../src/chronaxis/results/event_report.py#L147)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-write_event_report-jump"></a>
 ### `write_event_report.jump`
@@ -418,4 +418,4 @@ write_event_report.jump(number: int, row: dict) -> list | None
 
 返回类型：list &#124; None。
 
-源码：[`src/chronaxis/results/event_report.py:157`](../../../src/chronaxis/results/event_report.py#L157)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/event_report.py:156`](../../../src/chronaxis/results/event_report.py#L156)（行号对应 Chronaxis 0.7.0 源码）。

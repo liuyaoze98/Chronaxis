@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from ..core.validation import require_identifier,require_text
 from ..timebase.conversion import require_int64_ns
 from .can_metadata import CANUnitCheck,CANFrameFormatNotice
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ class TextCANSourceMetadata:
             require_identifier(getattr(self,name),name)
         for name in ('read_identity','dbc_path','cantools_version'):
             require_text(getattr(self,name),name)
-        if (self.source_type not in ('can_asc','asc_or_blf','raw_can_csv') or self.profile!='can-text-v1'
+        if (self.source_type not in CAN_TEXT_SOURCES or self.profile!='can-text-v1'
                 or self.decode_scope!='requested' or self.time_scope!='source'):
             raise ValueError('Wrong text CAN manifest policy')
         if type(self.dbc_sha256) is not str or len(self.dbc_sha256)!=64 or any(c not in '0123456789abcdef' for c in self.dbc_sha256):

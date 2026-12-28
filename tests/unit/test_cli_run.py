@@ -223,7 +223,9 @@ class CLIRunTests(unittest.TestCase):
         value = json.loads(completed.stdout)
         # AI-PROG-01/B1（2026-12-05 school liuyaoze）新增files与preview；原字段与含义不变。
         self.assertEqual(set(value), {'status', 'run_id', 'plan_identity', 'backend', 'output', 'manifest', 'row_counts',
-                                      'device_label', 'analysis_outcome', 'files', 'preview'})
+                                      'device_label', 'analysis_outcome', 'files', 'preview', 'html_report'})
+        # HTML-REPORT-01/C1：默认另写一份HTML报告，摘要多一项它的路径。
+        self.assertRegex(Path(value['html_report']).name, r'^run_report_\d{8}_\d{6}_\d{6}(?:_\d+)?\.html$')
         self.assertEqual((value['status'], value['plan_identity'], value['backend'], value['device_label']),
             ('completed', plan.identity, backend, 'home'))
         self.assertEqual(value['output'], str(output))
@@ -239,8 +241,9 @@ class CLIRunTests(unittest.TestCase):
         self.assertEqual(value['analysis_outcome'], manifest['run']['analysis_outcome'])
         counts=value['analysis_outcome']['calculations']
         self.assertEqual(sum(counts[key] for key in ('complete','partial','indeterminate')),1)
-        # 文件列表是清单记录的本次输出加清单本身，均为绝对路径且已存在。
-        self.assertEqual(value['files'], [str(output / item['name']) for item in manifest['outputs']] + [value['manifest']])
+        # 文件列表是清单记录的本次输出加清单本身，均为绝对路径且已存在；HTML报告不在其中，它的路径单写在html_report，清单里是最后一项。
+        self.assertEqual(value['files'] + [value['html_report']],
+                         [str(output / item['name']) for item in manifest['outputs'][:-1]] + [value['manifest'], str(output / manifest['outputs'][-1]['name'])])
         self.assertTrue(all(Path(item).is_file() for item in value['files']))
         # 预览与手算一致：活动[1,2)s、片段[0,3)s、积分2J；三表都只有一行。
         preview = value['preview']

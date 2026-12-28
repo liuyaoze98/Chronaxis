@@ -3,7 +3,8 @@
 BLF文件的结构（与python-can的读写一致）：144字节文件头，之后是一个个容器对象；每个容器里是一段压缩过的字节，
 全部容器解压后首尾相接成一条“对象流”，流里是一个个对象（报文、错误帧、说明文字等），对象可以跨两个容器。
 每个对象以16字节的基本头开始（标记LOBJ、头长、头版本、对象长度、对象类型），接着是含时间的对象头，再接内容。
-读（BLFFileScanner）：逐个容器解压，顺着对象头往下走；连续的同类型同长度对象整批认出，用数组运算读出时间与字段。
+读（BLFFileScanner）：逐个容器解压，顺着对象头往下走；连续的同类型同长度对象整批认出，用数组运算读出时间与字段；长短交错时
+改为一次找出整块里的全部对象，按类型分组取字段。规整的CAN FD对象同样整批处理（MF4-01/E1），错误帧与不规整的CAN FD对象逐帧处理。
 只认python-can会交出的五种报文对象（类型1、86为经典帧，73为错误帧，100、101为CAN FD帧），其余对象跳过，与它相同。
 遇到认不出的结构抛DirectExportUnsupported，由调用方改走原有路径；文件内时间回退按原读取器的文字报错。
 写：rewrite_blf_objects把选中的对象复制出来，只改时间单位标志和8字节时间；build_blf_objects把帧字段整批拼成报文对象，
@@ -13,6 +14,7 @@ BLF文件的结构（与python-can的读写一致）：144字节文件头，之�
 """
 
 from datetime import date
+from functools import partial
 import io
 import struct
 import zlib
@@ -20,12 +22,13 @@ import zlib
 import numpy as np
 
 from ..sources.blf import BLFRead, BLFSpec
+from ..sources.blf_blocks import frame_fields, object_marks, place_field
 from ..sources.raw_can import CANTextError
 from ..timebase.conversion import convert_time
 from .budget import _release_owned_ram, _reserve_owned_ram
-from .direct_frames import (DirectExportUnsupported, EXTENDED_BIT, FLAG_REMOTE, FLAG_REMOTE_NO_DLC,
+from .direct_frames import (DirectExportUnsupported, EXTENDED_BIT, FD_SIZES, FLAG_BRS, FLAG_ESI, FLAG_REMOTE, FLAG_REMOTE_NO_DLC,
                             FLAG_TX, FrameBatch, FrameColumns, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE,
-                            float_seconds_ns, gather_rows)
+                            float_seconds_ns, gather_rows, record_view)
 
 BLF_CHUNK_BYTES = 8 * 1024 * 1024  # 攒够这么多解压后的字节就处理一次。
 _CHUNK_COST_FACTOR = 6  # 处理一块时按块大小的这个倍数预约内存。
@@ -38,10 +41,8 @@ _CONTAINER = struct.Struct('<H6xL4x')
 _OBJECT_TIME = struct.Struct('<LHHQ')  # 版本1对象头的后半：时间单位标志、两个保留字段、时间。
 _ERROR_BODY = struct.Struct('<HHLBBBxLLH2x8s')  # 类型73错误帧的内容：通道、长度、标志、错误码、位置、DLC、帧长、ID、扩展标志、数据。
 _FD_BODY = struct.Struct('<HBBLLBBB5x64s')  # 类型100 CAN FD帧的内容：通道、标志、DLC、ID、帧长、位数、FD标志、有效字节数、数据。
-_FD_SIZES = (0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64)  # CAN FD各DLC对应的数据字节数。
 _TYPE_CONTAINER = 10
-# 报文对象类型：(帧型或None表示看标志位, 内容最少字节数)。
-_FRAME_TYPES = {1: (None, 16), 86: (None, 16), 73: (KIND_ERROR, 32), 100: (KIND_FD, 84), 101: (KIND_FD, 40)}
+_FRAME_TYPES = {1: 16, 86: 16, 73: 32, 100: 84, 101: 40}  # 报文对象类型与对象头之后最少要有的字节数。
 # 对象头版本对应的头长（含16字节基本头）：版本1为32字节，版本2多8字节的原始时间，共40字节；时间都在对象开头起第24字节。
 # 与读取库相同，内容的位置按版本定，不看对象里自己写的头长。
 _HEADER_BYTES = {1: 32, 2: 40}
@@ -50,6 +51,9 @@ _MESSAGE = np.dtype([('signature', 'S4'), ('header_size', '<u2'), ('header_versi
                      ('object_type', '<u4'), ('time_flags', '<u4'), ('client_index', '<u2'), ('object_version', '<u2'),
                      ('timestamp', '<u8'), ('channel', '<u2'), ('flags', 'u1'), ('dlc', 'u1'), ('identifier', '<u4'),
                      ('data', 'u1', (8,))])  # 类型1的经典报文对象，48字节，逐字段与python-can写出的相同。
+_FD_MESSAGE = np.dtype(_MESSAGE.descr[:-1] + [('frame_length', '<u4'), ('bit_count', 'u1'), ('fd_flags', 'u1'), ('valid', 'u1'), ('reserved', 'V5'),
+                                              ('data', 'u1', (64,))])  # 类型100的CAN FD报文对象，116字节，同上。
+_CHECK_RUNS = 64  # 每遇到这么多段同长度对象，看一次是不是太碎。
 
 
 def _strided(data, offset, stride, count, dtype):
@@ -187,77 +191,20 @@ class BLFFileScanner:
         返回: (FrameBatch, 本块末尾不完整的对象字节)。异常: 同batches()。
         """
         data = b''.join([tail, *self._inflate(blobs)])
-        total = len(data)
-        position = 0
-        starts, lengths, stamps, kinds, columns = [], [], [], [], []
-        while True:
-            # 下一个对象头在上一个对象结束处起8个字节以内（中间是对齐填充）。
-            found = data.find(b'LOBJ', position, position + 8)
-            if found < 0:
-                if position + 8 > total:
-                    break
-                raise DirectExportUnsupported('The next object cannot be found in the BLF object stream')
-            position = found
-            if found + _OBJECT_BASE.size > total:
-                break
-            _, _, version, size, kind = _OBJECT_BASE.unpack_from(data, found)
-            if size < _OBJECT_BASE.size:
-                raise DirectExportUnsupported('Wrong BLF object length')
-            if found + size > total:
-                break
-            # 连续的同类型同长度对象：后面每隔stride字节的16字节基本头与当前的完全相同，就整批认下。
-            stride = size + size % 4
-            count = 1
-            room = (total - found - size) // stride
-            if room >= 1:
-                same = (_strided(data, found + stride, stride, room, (np.uint8, 16))
-                        == np.frombuffer(data, dtype=np.uint8, count=16, offset=found)).all(axis=1)
-                different = np.flatnonzero(~same)
-                count += int(different[0]) if different.size else room
-            position = found + (count - 1) * stride + size
-            entry = _FRAME_TYPES.get(kind)
-            if entry is None or version not in _HEADER_BYTES:
-                continue  # 不是报文对象，或对象头版本不认识：与读取库一样跳过。
-            header_size = _HEADER_BYTES[version]
-            if size < header_size + entry[1]:
-                raise DirectExportUnsupported('A BLF frame object is shorter than its type needs')
-            unit = _strided(data, found + 16, stride, count, '<u4')
-            stamp = _strided(data, found + 24, stride, count, '<u8')
-            stamp = np.where(unit == 1, stamp * np.uint64(10000), stamp)
-            if (stamp >= np.uint64(2**53)).any():
-                raise DirectExportUnsupported('A BLF object time is out of the range direct export can convert')
-            stamps.append(stamp.astype(np.int64))
-            starts.append(found + np.arange(count, dtype=np.int64) * stride)
-            lengths.append(np.full(count, size, dtype=np.int64))
-            if entry[0] is not None:
-                # 错误帧与CAN FD对象：同格式导出整个保留，不看内容；跨格式导出时请读取库解释出原帧，写出时逐帧处理。
-                if not self._want_columns:
-                    kinds.append(np.full(count, entry[0], dtype=np.uint8))
-                    continue
-                frames = _library_frames([data[found + index * stride:found + index * stride + size] for index in range(count)])
-                kinds.append(np.array([KIND_ERROR if frame.is_error_frame else KIND_FD for frame in frames], dtype=np.uint8))
-                part = FrameColumns.empty(count)
-                part.special = np.empty(count, dtype=object)
-                part.special[:] = frames
-                columns.append(part)
-                continue
-            flags = _strided(data, found + header_size + 2, stride, count, np.uint8)
-            remote = (flags & 0x80) != 0
-            kinds.append(np.where(remote, KIND_REMOTE, KIND_DATA).astype(np.uint8))
-            if self._want_columns:
-                code = _strided(data, found + header_size + 3, stride, count, np.uint8)
-                identifier = _strided(data, found + header_size + 4, stride, count, '<u4')
-                # 远程帧对象里的数据字节不算数（读取库同样丢掉它们），只保留DLC。
-                marks = (np.where(flags & 0x01, FLAG_TX, 0) | np.where(remote, FLAG_REMOTE, 0)).astype(np.uint8)
-                columns.append(FrameColumns(
-                    _strided(data, found + header_size, stride, count, '<u2').astype(np.uint32),
-                    identifier & np.uint32(0x9fffffff), marks, code.copy(),
-                    _strided(data, found + header_size + 8, stride, count, (np.uint8, 8)).copy()))
-        if not stamps:
+        groups, position, ordered = self._locate(data)
+        parts = [self._fields(data, *group) for group in groups]
+        if not parts:
             empty = np.empty(0, dtype=np.int64)
             return FrameBatch(empty, np.empty(0, dtype=np.uint8), buffer=np.empty(0, dtype=np.uint8), start=empty,
                               length=empty, columns=FrameColumns.empty(0) if self._want_columns else None), data[position:]
-        stamp = np.concatenate(stamps)
+        starts, lengths = (np.concatenate([group[index] for group in groups]) for index in (3, 4))
+        stamp, kinds = (np.concatenate([part[index] for part in parts]) for index in (0, 1))
+        columns = FrameColumns.concatenate([part[2] for part in parts]) if self._want_columns else None
+        if not ordered:
+            # 按类型分组取的字段，换回文件里的先后。
+            order = np.argsort(starts)
+            starts, lengths, stamp, kinds = starts[order], lengths[order], stamp[order], kinds[order]
+            columns = None if columns is None else columns.take(order)
         previous = np.empty(stamp.size, dtype=np.int64)
         previous[0] = stamp[0] if state['last'] is None else state['last']
         previous[1:] = stamp[:-1]
@@ -266,10 +213,110 @@ class BLFFileScanner:
             raise CANTextError(self.spec.path, None, f'Time goes backwards at record {self.frames + int(backward[0])}')
         state['last'] = int(stamp[-1])
         self.frames += int(stamp.size)
-        batch = FrameBatch(stamp, np.concatenate(kinds), buffer=np.frombuffer(data, dtype=np.uint8),
-                           start=np.concatenate(starts), length=np.concatenate(lengths),
-                           columns=FrameColumns.concatenate(columns) if self._want_columns else None)
+        batch = FrameBatch(stamp, kinds, buffer=np.frombuffer(data, dtype=np.uint8), start=starts, length=lengths, columns=columns)
         return batch, (b'' if final else data[position:])
+
+    def _locate(self, data: bytes):
+        """找出一块里的全部报文对象，分成若干组，每组的对象类型与头版本相同。
+
+        参数: data为一块解压后的字节。
+        返回: (各组, 最后一个完整对象的结束位置, 各组首尾相接后是否就是文件里的先后)；一组为(取字段的函数, 对象类型, 头长, 各对象的起点, 各对象的长度)，
+            取字段的函数为read(位置, numpy类型)，给出各对象里从该位置起的一条记录，位置从对象开头算起。
+        异常: DirectExportUnsupported为找不到下一个对象或对象长度不对。
+        """
+        total = len(data)
+        position, groups, runs, objects = 0, [], 0, 0
+        while True:
+            # 下一个对象头在上一个对象结束处起8个字节以内（中间是对齐填充）。
+            found = data.find(b'LOBJ', position, position + 8)
+            if found < 0:
+                if position + 8 > total:
+                    break
+                raise DirectExportUnsupported('The next object cannot be found in the BLF object stream')
+            if found + _OBJECT_BASE.size > total:
+                break
+            _, _, version, size, kind = _OBJECT_BASE.unpack_from(data, found)
+            if size < _OBJECT_BASE.size:
+                raise DirectExportUnsupported('Wrong BLF object length')
+            if found + size > total:
+                break
+            # 连续的同类型同长度对象：后面每隔stride字节的16字节基本头与当前的完全相同，就整批认下。
+            # 先比一小段，全部相同再加长；长短交错的文件不必每换一次长度就把整块比一遍。
+            stride = size + size % 4
+            count, step = 1, 16
+            room = (total - found - size) // stride
+            while room >= count:
+                some = min(step, room - count + 1)
+                same = (_strided(data, found + count * stride, stride, some, (np.uint8, 16))
+                        == np.frombuffer(data, dtype=np.uint8, count=16, offset=found)).all(axis=1)
+                different = np.flatnonzero(~same)
+                if different.size:
+                    count += int(different[0])
+                    break
+                count, step = count + some, step * 16
+            position = found + (count - 1) * stride + size
+            runs, objects = runs + 1, objects + count
+            # 不是报文对象，或对象头版本不认识的，与读取库一样跳过。
+            if kind in _FRAME_TYPES and version in _HEADER_BYTES:
+                groups.append((partial(_run_field, data, found, stride, count), kind, _HEADER_BYTES[version],
+                               found + np.arange(count, dtype=np.int64) * stride, np.full(count, size, dtype=np.int64)))
+            if runs == _CHECK_RUNS:
+                if objects < 8 * runs and (scattered := self._scattered(data)) is not None:
+                    return *scattered, False
+                runs = objects = 0
+        return groups, position, True
+
+    def _scattered(self, data: bytes):
+        """对象长短交错时的找法：一次找出整块里的全部对象，按类型与头版本分组。
+
+        参数: data为一块解压后的字节，同_locate。返回: (各组, 最后一个完整对象的结束位置)，组的内容同_locate；对象不是首尾相接时为None，由_locate接着逐段往下走。
+        异常: 无。
+        """
+        located = object_marks(data, len(data))
+        if located is None or not located[0].size:
+            return None
+        marks, sizes, position = located
+        # 对象类型在第12字节起（4字节），头版本在第6字节起（2字节）；不认识的类型与版本不进任何一组。
+        kinds, versions = record_view(data, '<u4')[marks + 12], record_view(data, '<u2')[marks + 6]
+        groups = []
+        for kind in _FRAME_TYPES:
+            for version, header in _HEADER_BYTES.items():
+                rows = np.flatnonzero((kinds == kind) & (versions == version))
+                if rows.size:
+                    groups.append((partial(place_field, data, marks[rows]), kind, header, marks[rows], sizes[rows]))
+        return groups, position
+
+    def _fields(self, data: bytes, read: object, kind: int, header: int, starts: np.ndarray, sizes: np.ndarray):
+        """取出一组对象的时间、帧型与各字段。
+
+        参数: data为一块解压后的字节；read为取字段的函数，见_locate；kind为对象类型；header为对象头的字节数；starts为各对象的起点；
+            sizes为各对象的长度；后五项是_locate给出的一组。
+        返回: (对象时间int64纳秒, 帧型uint8, FrameColumns或None)。
+        异常: DirectExportUnsupported为对象比它的类型需要的短、时间太大，或读取库不认其中的特殊帧。
+        """
+        if int(sizes.min()) < header + _FRAME_TYPES[kind]:
+            raise DirectExportUnsupported('A BLF frame object is shorter than its type needs')
+        stamp = read(24, '<u8')
+        stamp = np.where(read(16, '<u4') == 1, stamp * np.uint64(10000), stamp)
+        if (stamp >= np.uint64(2**53)).any():
+            raise DirectExportUnsupported('A BLF object time is out of the range direct export can convert')
+        stamp, count = stamp.astype(np.int64), int(sizes.size)
+        kinds, columns, regular = frame_fields(data, read, kind, header, starts, sizes, self._want_columns)
+        # 不规整的CAN FD帧与错误帧：同格式导出整个保留，不看内容；跨格式导出时请读取库解释出原帧，写出时逐帧处理。
+        if self._want_columns and (kind == 73 or not regular.all()):
+            rows = np.arange(count) if kind == 73 else np.flatnonzero(~regular)
+            frames = _library_frames([data[start:start + size] for start, size in zip(starts[rows].tolist(), sizes[rows].tolist())])
+            columns.special = np.full(count, None, dtype=object)
+            columns.special[rows] = frames
+            for values in (columns.channel, columns.identifier, columns.flags, columns.dlc):
+                values[rows] = 0
+        return stamp, kinds, columns
+
+
+def _run_field(data: bytes, found: int, stride: int, count: int, offset: int, dtype: object):
+    """等间隔排列的一段对象里取一个字段。参数: data为bytes；found为第一个对象的起点；stride为间隔；count为个数；offset为字段在对象里的位置；
+    dtype为字段类型。返回: 只读数组（不复制）。异常: 无。"""
+    return _strided(data, found + offset, stride, count, dtype)
 
 
 def _library_frames(objects):
@@ -343,7 +390,7 @@ def _special_object(frame, stamp_ns):
         raise DirectExportUnsupported('A special frame has an unknown direction')
     identifier = frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0)
     # 与写库相同的长度到DLC换算：不超过8时原样，超过时取能装下的最小CAN FD长度档。
-    code = frame.dlc if frame.dlc <= 8 else next((index for index, size in enumerate(_FD_SIZES) if size >= frame.dlc), 15)
+    code = frame.dlc if frame.dlc <= 8 else min(int(np.searchsorted(FD_SIZES, frame.dlc)), 15)
     if frame.is_error_frame:
         kind, body = 73, _ERROR_BODY.pack(frame.channel + 1, 0, 0, 0, 0, code, 0, identifier, 0, frame.data)
     elif frame.is_fd:
@@ -362,46 +409,78 @@ def build_blf_objects(columns, kind, stamp_ns):
     返回: (uint8数组，各对象首尾相接；各对象字节数的int64数组；写成BLF时丢了字段的帧数，即错误帧的个数)。
     异常: ValueError为远程帧没有DLC或通道超出范围，文字与原有导出相同；
         DirectExportUnsupported为特殊帧没有原帧可用。
-    经典数据帧与远程帧写成类型1的对象（48字节）；错误帧、CAN FD帧很少，逐帧生成后插回原位置。
+    经典数据帧与远程帧写成类型1的对象（48字节），CAN FD帧写成类型100的对象（116字节），两种都整批生成；放了原帧的帧逐帧生成。
     """
-    count = int(stamp_ns.size)
-    special = kind > KIND_REMOTE
-    plain = ~special
-    if (columns.flags[plain] & FLAG_REMOTE_NO_DLC).any():
-        raise ValueError('A remote frame has no DLC, so it cannot be exported to BLF without loss; export ASC instead, or give input with an explicit DLC')
-    channel = columns.channel[plain]
+    if not (kind == KIND_DATA).all():
+        return _build_mixed(columns, kind, stamp_ns)
+    objects = _classic_objects(columns, kind, stamp_ns)
+    return objects.view(np.uint8).reshape(-1), np.full(objects.size, _MESSAGE.itemsize, dtype=np.int64), 0
+
+
+def _object_heads(dtype: np.dtype, object_type: int, columns: 'FrameColumns', stamp_ns: np.ndarray):
+    """建立一批报文对象并填好共同的字段。参数: dtype为对象的记录类型；object_type为对象类型；columns为这些帧的字段列；
+    stamp_ns为各帧距文件开始时刻的纳秒（int64）；后两项同build_blf_objects。    返回: 记录数组，数据字节与CAN FD专有字段为0。异常: ValueError为通道超出范围。"""
+    channel = columns.channel
     if channel.size and (int(channel.min()) < 1 or int(channel.max()) > 65535):
         raise ValueError('BLF needs an explicit integer channel from 0 to 65534, so the writer does not change channels silently')
-    objects = np.zeros(count, dtype=_MESSAGE)
+    objects = np.zeros(channel.size, dtype=dtype)
     objects['signature'], objects['header_size'], objects['header_version'] = b'LOBJ', 32, 1
-    objects['object_size'], objects['object_type'], objects['time_flags'] = 48, 1, 2
-    objects['timestamp'] = stamp_ns
-    objects['channel'] = columns.channel
+    objects['object_size'], objects['object_type'], objects['time_flags'] = dtype.itemsize, object_type, 2
+    objects['timestamp'], objects['channel'] = stamp_ns, channel
     objects['flags'] = columns.flags & (FLAG_TX | FLAG_REMOTE)
-    objects['dlc'] = columns.dlc
-    objects['identifier'] = columns.identifier
+    objects['dlc'], objects['identifier'] = columns.dlc, columns.identifier
+    return objects
+
+
+def _classic_objects(columns: 'FrameColumns', kind: np.ndarray, stamp_ns: np.ndarray):
+    """把一批经典数据帧与远程帧拼成类型1的对象。
+
+    参数: columns为这些帧的字段列；kind为各帧的帧型，只有数据帧与远程帧；stamp_ns为各帧距文件开始时刻的纳秒（int64）。
+    返回: 记录数组。异常: ValueError为通道超出范围。"""
+    objects = _object_heads(_MESSAGE, 1, columns, stamp_ns)
     # 远程帧不带数据；数据帧只有前min(DLC, 8)个字节有效，其余为0。
     used = np.arange(8) < np.where(kind == KIND_REMOTE, 0, np.minimum(columns.dlc, 8))[:, None]
-    objects['data'] = np.where(used, columns.data, 0)
-    length = np.full(count, _MESSAGE.itemsize, dtype=np.int64)
-    if not special.any():
-        return objects.view(np.uint8).reshape(-1), length, 0
-    if columns.special is None or any(frame is None for frame in columns.special[special]):
+    objects['data'] = np.where(used, columns.data[:, :8], 0)
+    return objects
+
+
+def _fd_objects(columns: 'FrameColumns', stamp_ns: np.ndarray):
+    """把一批规整的CAN FD帧拼成类型100的对象。
+
+    参数: columns为这些帧的字段列，都是规整的CAN FD帧；stamp_ns为各帧距文件开始时刻的纳秒（int64）。
+    返回: 记录数组。异常: ValueError为通道超出范围。"""
+    objects = _object_heads(_FD_MESSAGE, 100, columns, stamp_ns)
+    objects['fd_flags'] = 1 | (columns.flags & (FLAG_BRS | FLAG_ESI))
+    objects['valid'] = FD_SIZES[columns.dlc]
+    objects['data'][:, :columns.data.shape[1]] = columns.data
+    return objects
+
+
+def _build_mixed(columns: 'FrameColumns', kind: np.ndarray, stamp_ns: np.ndarray):
+    """build_blf_objects遇到不只是经典数据帧的一批时的做法：各种帧分别生成，再放到各自的位置。
+
+    参数: columns为这批帧的字段列；kind为各帧的帧型；stamp_ns为各帧距文件开始时刻的纳秒（int64）。返回、异常: 同build_blf_objects。"""
+    kept = columns.kept()
+    plain, fast = np.flatnonzero(kind <= KIND_REMOTE), np.flatnonzero((kind == KIND_FD) & ~kept)
+    if (columns.flags[plain] & FLAG_REMOTE_NO_DLC).any():
+        raise ValueError('A remote frame has no DLC, so it cannot be exported to BLF without loss; export ASC instead, or give input with an explicit DLC')
+    whole = [(rows, _classic_objects(columns.take(rows), kind[rows], stamp_ns[rows]) if rows is plain else _fd_objects(columns.take(rows), stamp_ns[rows]))
+             for rows in (plain, fast) if rows.size]
+    if (kind[~kept] == KIND_ERROR).any():
         raise DirectExportUnsupported('A special frame has no original frame, so it cannot be written as a BLF object')
-    # 特殊帧：从整批对象里去掉，逐帧生成后插回各自的位置。
-    rows = np.flatnonzero(special)
-    stream = objects[plain].view(np.uint8).reshape(-1)
-    length[rows] = 0
-    where = np.cumsum(length) - length
-    pieces, places, limited = [], [], 0
-    for row in rows.tolist():
-        frame = columns.special[row]
-        piece = _special_object(frame, int(stamp_ns[row]))
-        limited += bool(frame.is_error_frame)
-        pieces.append(piece)
-        places.append(np.full(len(piece), int(where[row]), dtype=np.int64))
+    length = np.zeros(kind.size, dtype=np.int64)
+    for rows, objects in whole:
+        length[rows] = objects.itemsize
+    pieces = {row: _special_object(columns.special[row], int(stamp_ns[row])) for row in np.flatnonzero(kept).tolist()}
+    for row, piece in pieces.items():
         length[row] = len(piece)
-    return np.insert(stream, np.concatenate(places), np.frombuffer(b''.join(pieces), dtype=np.uint8)), length, limited
+    start = np.cumsum(length) - length
+    result = np.empty(int(length.sum()), dtype=np.uint8)
+    for rows, objects in whole:
+        record_view(result, f'V{objects.itemsize}')[start[rows]] = objects.view(f'V{objects.itemsize}')
+    for row, piece in pieces.items():
+        result[start[row]:start[row] + len(piece)] = np.frombuffer(piece, dtype=np.uint8)
+    return result, length, sum(bool(columns.special[row].is_error_frame) for row in pieces)
 
 
 def _system_time(value_ns, round_up):

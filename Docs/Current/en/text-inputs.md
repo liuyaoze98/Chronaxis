@@ -4,9 +4,9 @@
 
 Distinguish two CSV inputs. `signal_csv` already contains physical columns such as time, voltage, and current. A `raw_can_csv` row still contains a message ID and hexadecimal bytes, which need DBC decoding. Equal filename extensions do not imply equal contents.
 
-ASC/BLF continuations support `execution.process_count` and an independent `file_merge` choice: sorting by recorded time (`merge_by_time`, default), reading in order (`strict_validation`), or moving each later file after the previous one (`move_to_follow`). See [continuous-file multiprocessing](continuous-files.md) for complete examples and cross-file state. Raw CAN CSV supports neither multiprocess reading nor `file_merge`.
+ASC, BLF and MF4 continuations support `execution.process_count` and an independent `file_merge` choice: sorting by recorded time (`merge_by_time`, default), reading in order (`strict_validation`), or moving each later file after the previous one (`move_to_follow`). See [continuous-file multiprocessing](continuous-files.md) for complete examples and cross-file state. Raw CAN CSV supports neither multiprocess reading nor `file_merge`.
 
-A **DBC** defines CAN message fields: for example, the first byte of ID `0x100` may represent Voltage with scale 1 and unit V. It does not supply acquisition timestamps. It can define message periods used for defaults such as validity, but does not establish measurement points or current direction. ASC is a text message log; BLF is a binary log. Both reader paths feed decoded signals into the same analysis engine.
+A **DBC** defines CAN message fields: for example, the first byte of ID `0x100` may represent Voltage with scale 1 and unit V. It does not supply acquisition timestamps. It can define message periods used for defaults such as validity, but does not establish measurement points or current direction. ASC is a text message log; BLF and [MF4](mdf-files.md#mdf-frames) are binary logs. All reader paths feed decoded signals into the same analysis engine.
 
 Sources below are items in the root `sources` list; `signals` refers to their decoded fields. Raw CSV reads mapped columns, while ASC reads message lines. Both produce signal updates with a common time representation.
 
@@ -55,7 +55,7 @@ Paths are relative to `sources[]`; for example, `reader.decode_policy` is `sourc
 | `reader.decode_policy` | Optional string | `strict` | strict, partial, or legacy DBC behavior. Usually strict; choose alternatives only for a specific requirement. See [decoding policy](inputs.md#decode-policy) for exact failure and missing-value behavior. |
 | `metadata` | Optional object | `{}` | Source notes, such as recorder model. Does not change decoding. |
 
-Explicit files retain order; matched files use natural order. Default sources may mix ASC/BLF; explicit can_asc selects only ASC. Time regression does not automatically become the next day. If a second file restarts at zero and is known to begin at session second 100, explicitly set its offset to 100s. Run independent experiments separately.
+Explicit files retain order; matched files use natural order. Default sources may mix ASC, BLF and MF4; explicit can_asc selects only ASC. Time regression does not automatically become the next day. If a second file restarts at zero and is known to begin at session second 100, explicitly set its offset to 100s. Run independent experiments separately.
 
 <a id="asc常见格式直接读取"></a>
 ## ASC: read common formats directly
@@ -73,17 +73,23 @@ Fields below are inside `sources[].reader`.
 
 | ASC field | Type and requirement | Default | Meaning and basis |
 |---|---|---|---|
-| `version` | Optional string | `"vector-asc-v1"` | Select one of the three line layouts below by actual message structure, not filename. |
+| `version` | Optional string | `"auto"` | Layout of CAN FD lines in the ASC file. When left out or set to `"auto"`, the program recognizes the layout from the CAN FD lines in the file; one of the three formats below is applied strictly as written. Usually left out. If the layout is not recognized (see below the table), choose by the actual lines in the log, not by filename. |
 | `encoding` | Optional string | `"utf-8-sig"` | utf-8, utf-8-sig, ascii, gbk, cp1252, iso8859-1, or standard aliases. Match the export encoding; no guessing. German dates with `Mär` often need cp1252. |
 | `trigger_block_time` | Optional string | `"auto"` | How line times are read when one file has several `Begin Triggerblock` lines. `"auto"` checks each block against its start time and takes the closer reading; `"measurement"` forces time since measurement start; `"block"` forces a restart at each block. See [Trigger blocks](#asc-trigger-blocks); usually omitted. |
 
 | `reader.version` | Supported layout |
 |---|---|
-| `vector-asc-v1` (default) | Classic: `0.1 1 123 Rx d 1 FF`, optionally followed by the standard statistics suffix described below; FD: `0.1 CANFD 1 Rx 123 1 0 1 1 FF`. |
+| `auto` (default) | No layout chosen. Before reading, the program looks at the CAN FD lines in the file: with the direction (`Rx` or `Tx`) before the ID it reads the file as `vector-asc-v1`, with the direction after the ID as `sclicer-asc-v1`; a file without CAN FD lines is read as `vector-asc-v1`. |
+| `vector-asc-v1` | Classic: `0.1 1 123 Rx d 1 FF`, optionally followed by the standard statistics suffix described below; FD: `0.1 CANFD 1 Rx 123 1 0 1 1 FF`. |
 | `vector-asc-statistics-v1` | Explicit statistics-format selection remains available and applies the same classic-frame and suffix checks as the default. A suffix alone does not require this setting. |
 | `sclicer-asc-v1` | FD: `0.1 CANFD 1 123 Rx 1 0 d 1 1 FF`; classic frames can also appear. |
 
-ASC time unit defaults to s and, if explicit, must be s. Encoding defaults to utf-8-sig; UTF-16/32 are unsupported. A line not matching the selected dialect fails; the reader does not try different parsers until one accepts it.
+ASC time unit defaults to s and, if explicit, must be s. Encoding defaults to utf-8-sig; UTF-16/32 are unsupported.
+
+The layout is recognized once, before the file is read, and then applies to the whole file. The program first reads about the first 1 MiB of the file; if there is no CAN FD line there and the file is larger, it reads a short piece (256 KiB) at 1/4, 1/2 and 3/4 of the file and at its end, and decides by the first CAN FD line it finds. `chronaxis inspect` and `can convert`, `can compare` and `can decode` given files directly recognize the layout in the same way, without a config file. Two limits:
+
+- Once the layout is decided, a line that does not match it fails; the reader does not switch to the other layout partway, so one file cannot mix the two layouts.
+- CAN FD lines that appear only here and there outside those pieces are not found. The file is then read as `vector-asc-v1`, and a line in the `sclicer-asc-v1` layout is reported as `The ASC direction must be Rx or Tx. This CAN FD line has the ID before the direction, which is the sclicer-asc-v1 layout: …`. When you see this message, write `reader: {version: sclicer-asc-v1}` for the source in a config file.
 
 ASC channel 1 is configuration channel 1. ID suffix `x` marks extended frames; ID magnitude alone cannot decide. FD DLC differs from byte count: DLC 10 means 16 bytes, 15 means 64. A zero-byte FD data frame is not automatically a remote frame. Direction is `Rx` or `Tx` by the specification; some converters write lowercase `rx`/`tx` or all capitals. Case does not change the meaning, so such lines are read directly, and exports always write `Rx`/`Tx`.
 
@@ -150,7 +156,7 @@ Each file starts from its own `date` line. With `time_type: absolute`, files joi
 | German weekday and month names, March as `Mär` or `Mrz`; `Start der Messung` for measurement start | Read by date |
 | Missing weekday, such as `date Oct 23 02:05:40.123 pm 2026`; weekday not matching the date | The date wins |
 | `date` after `base`; `End Triggerblock` without a begin line; tab separators; mixed CRLF and LF | Read normally |
-| No `date` line | Relative reading works; absolute reading and BLF export need a [per-file start](inputs.md#file-start) |
+| No `date` line | Relative reading works; absolute reading and BLF or MF4 export need a [per-file start](inputs.md#file-start) |
 | Unknown month, impossible time or date, second 60 | Error; nothing is guessed |
 
 Conversion tools sometimes write the conversion time into the `date` line while line times are seconds of the day, so the sum is many hours off. This cannot be detected from the file contents; give the real start with a per-file `start`.

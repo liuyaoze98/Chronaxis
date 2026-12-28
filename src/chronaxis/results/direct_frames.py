@@ -18,6 +18,9 @@ KIND_FD = 3  # CAN FD帧。
 FLAG_TX = 0x01  # 发送方向；与BLF报文对象的标志位相同。
 FLAG_REMOTE = 0x80  # 远程帧；与BLF报文对象的标志位相同。
 FLAG_REMOTE_NO_DLC = 0x40  # 仅内部使用：ASC远程帧没有写DLC，不能无损写成BLF。
+FLAG_BRS, FLAG_ESI = 0x02, 0x04  # CAN FD帧才用的两位：切换波特率、发送方处于错误被动状态；与BLF的CAN FD对象里FD标志字节的同名位相同。
+FD_SIZES = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64], np.int64)  # CAN FD的DLC编码对应的数据字节数。
+_SIZE_CODES = {size: code for code, size in enumerate(FD_SIZES.tolist())}  # 数据字节数对应的CAN FD的DLC编码。
 EXTENDED_BIT = 0x80000000  # 扩展帧标志，放在ID的最高位；与BLF报文对象相同。
 POW10 = 10 ** np.arange(19, dtype=np.int64)  # 10的0至18次方。
 _NS_FACTOR = 1953125  # 5的9次方：秒×10^9 = 秒×5^9×2^9。
@@ -31,10 +34,11 @@ class FrameColumns:
     """一批帧的字段，跨格式转换时使用。
 
     各数组长度相同：channel为文件里写的通道号（从1开始，uint32）；identifier为报文ID，最高位为扩展帧标志（uint32）；
-    flags为FLAG_TX、FLAG_REMOTE、FLAG_REMOTE_NO_DLC的组合（uint8）；dlc为原DLC编码（uint8）；
-    data形状为(帧数, 8)，没有用到的字节为0（uint8）。这五列只描述经典数据帧和远程帧。
-    special为None，或与帧数等长的对象数组：错误帧、CAN FD帧等需要逐帧处理的帧在这里放原帧（LegacyRawFrame），
-    其余位置为None；这些帧的前五列没有意义。
+    flags为FLAG_TX、FLAG_REMOTE、FLAG_REMOTE_NO_DLC、FLAG_BRS、FLAG_ESI的组合（uint8）；dlc为原DLC编码（uint8，CAN FD帧为0到15）；
+    data形状为(帧数, 宽度)（uint8），宽度至少8，有CAN FD帧时按最长的一帧取（MF4-01/E1）。经典数据帧与远程帧只用前8列。
+    CAN FD帧放进这几列的条件: 数据字节数等于FD_SIZES[dlc]、不是远程帧、收发方向已知；数据字节以外的列为0。
+    special为None，或与帧数等长的对象数组：错误帧，以及不满足上面条件的CAN FD帧，在这里放原帧（LegacyRawFrame），逐帧处理；
+    其余位置为None。放了原帧的那些行前五列没有意义，帧型一定大于KIND_REMOTE。
     """
 
     __slots__ = ('channel', 'identifier', 'flags', 'dlc', 'data', 'special')
@@ -46,10 +50,44 @@ class FrameColumns:
         self.special = special
 
     @classmethod
-    def empty(cls, count):
-        """建立count行全零的列。参数: count为帧数。返回: FrameColumns。异常: 无。"""
+    def empty(cls, count: int, width: int = 8) -> 'FrameColumns':
+        """建立count行全零的列。参数: count (int): 帧数；width (int): 数据列的宽度。返回: FrameColumns。异常: 无。"""
         return cls(np.zeros(count, np.uint32), np.zeros(count, np.uint32), np.zeros(count, np.uint8),
-                   np.zeros(count, np.uint8), np.zeros((count, 8), np.uint8))
+                   np.zeros(count, np.uint8), np.zeros((count, width), np.uint8))
+
+    def kept(self) -> np.ndarray:
+        """哪些行在special里放着原帧、要逐帧处理。参数: 无。返回: bool数组，长度为帧数。异常: 无。"""
+        count = self.dlc.size
+        if self.special is None:
+            return np.zeros(count, dtype=bool)
+        return np.fromiter((frame is not None for frame in self.special.tolist()), bool, count)
+
+    def sizes(self, kind: np.ndarray) -> np.ndarray:
+        """各帧的数据字节数。参数: kind (np.ndarray): 帧型。返回: int64数组；远程帧为0，经典数据帧为min(DLC, 8)，CAN FD帧按FD_SIZES；
+        放了原帧的行没有意义。异常: 无。"""
+        code = self.dlc.astype(np.int64)
+        return np.where(kind == KIND_FD, FD_SIZES[code & 15], np.where(kind == KIND_REMOTE, 0, np.minimum(code, 8)))
+
+    def filled(self, kind: np.ndarray) -> tuple:
+        """给出报文ID、数据字节与字节数三列，放了原帧的CAN FD帧也填上（解码、改写、比对用）。
+
+        参数: kind (np.ndarray): 帧型。
+        返回: (identifier, data, sizes)；没有放了原帧的CAN FD帧时前两项就是本对象的列，否则是填好的副本。错误帧的行没有意义。
+        异常: 无。
+        """
+        sizes = self.sizes(kind)
+        rows = np.flatnonzero(self.kept() & (kind == KIND_FD))
+        if not rows.size:
+            return self.identifier, self.data, sizes
+        frames = self.special[rows].tolist()
+        width = max(self.data.shape[1], *(len(frame.data) for frame in frames))
+        identifier, data = self.identifier.copy(), np.zeros((kind.size, width), np.uint8)
+        data[:, :self.data.shape[1]] = self.data
+        for row, frame in zip(rows.tolist(), frames):
+            identifier[row] = frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0)
+            sizes[row] = len(frame.data)
+            data[row, :len(frame.data)] = np.frombuffer(frame.data, np.uint8)
+        return identifier, data, sizes
 
     def take(self, selection):
         """取其中若干行。参数: selection为切片、布尔数组或下标数组。返回: 新的FrameColumns。异常: 无。"""
@@ -59,7 +97,7 @@ class FrameColumns:
 
     @staticmethod
     def concatenate(parts):
-        """把几批列首尾相接。参数: parts为FrameColumns列表，至少一个。返回: FrameColumns。异常: 无。"""
+        """把几批列首尾相接，数据宽度取最宽的。参数: parts为FrameColumns列表，至少一个。返回: FrameColumns。异常: 无。"""
         if len(parts) == 1:
             return parts[0]
         special = None
@@ -67,7 +105,75 @@ class FrameColumns:
             # 没有特殊帧的那几批补上等长的None。
             special = np.concatenate([np.full(part.channel.size, None, dtype=object) if part.special is None else part.special
                                       for part in parts])
-        return FrameColumns(*(np.concatenate([getattr(part, name) for part in parts]) for name in FrameColumns._ARRAYS), special)
+        return FrameColumns(*(np.concatenate([getattr(part, name) for part in parts]) for name in FrameColumns._ARRAYS[:-1]),
+                            stacked_data([part.data for part in parts]), special)
+
+
+def frame_rows(frames: list, codes: list) -> tuple:
+    """把逐帧读出的一组原帧排成字段列。
+
+    参数: frames (list): LegacyRawFrame列表，不为空；codes (list): 各帧的DLC编码，没写DLC的远程帧为None（只有远程帧看这一项）。
+    返回: (帧型uint8数组, FrameColumns)。写法规整的数据帧、远程帧、CAN FD帧拆成字段列；错误帧、方向不明的帧、
+        字节数不是CAN FD规定档位的CAN FD帧在special里保留原帧，字段列为0，没有这类帧时special为None。异常: 无。
+    """
+    kinds, rows, kept, width = [], [], {}, 8
+    for position, (frame, code) in enumerate(zip(frames, codes)):
+        kind = KIND_ERROR if frame.is_error_frame else KIND_FD if frame.is_fd else KIND_REMOTE if frame.is_remote_frame else KIND_DATA
+        size = _SIZE_CODES.get(frame.dlc) if kind == KIND_FD and not frame.is_remote_frame and frame.dlc == len(frame.data) else None
+        if type(frame.is_rx) is not bool or type(frame.channel) is not int or kind == KIND_ERROR or kind == KIND_FD and size is None or frame.dlc > 255:
+            # 交给调用方逐帧处理：帧型至少记成错误帧，字段列里没有它的内容。
+            kinds.append(max(kind, KIND_ERROR))
+            kept[position] = frame
+            rows.append((0, 0, 0, 0, b''))
+            continue
+        flags = 0 if frame.is_rx else FLAG_TX
+        if kind == KIND_FD:
+            flags |= (FLAG_BRS if frame.bitrate_switch else 0) | (FLAG_ESI if frame.error_state_indicator else 0)
+        elif kind == KIND_REMOTE:
+            flags |= FLAG_REMOTE | (FLAG_REMOTE_NO_DLC if code is None else 0)
+        data = bytes(frame.data if kind == KIND_FD else frame.data[:8])
+        width = max(width, len(data))
+        kinds.append(kind)
+        rows.append((frame.channel + 1, frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0), flags, frame.dlc if size is None else size, data))
+    special = None
+    if kept:
+        special = np.full(len(rows), None, dtype=object)
+        for position, frame in kept.items():
+            special[position] = frame
+    channel, identifier, flags, code, data = zip(*rows)
+    return np.array(kinds, np.uint8), FrameColumns(np.array(channel, np.uint32), np.array(identifier, np.uint32), np.array(flags, np.uint8), np.array(code, np.uint8),
+                                                   np.frombuffer(b''.join(item.ljust(width, b'\x00') for item in data), np.uint8).reshape(-1, width), special)
+
+
+def stacked_data(parts: list) -> np.ndarray:
+    """把几批数据字节首尾相接，窄的在右边补0。参数: parts (list): (帧数, 宽度)的uint8数组，至少一个。返回: 宽度取最宽的数组。异常: 无。"""
+    width = max(part.shape[1] for part in parts)
+    if all(part.shape[1] == width for part in parts):
+        return np.concatenate(parts)
+    result, at = np.zeros((sum(map(len, parts)), width), np.uint8), 0
+    for part in parts:
+        result[at:at + len(part), :part.shape[1]] = part
+        at += len(part)
+    return result
+
+
+def woven_bytes(length: np.ndarray, groups: list) -> np.ndarray:
+    """把分几组生成的字节按帧的先后编成一串。
+
+    参数: length (np.ndarray): 各帧的字节数（int64）；groups (list): [(这一组的帧下标（升序）, 这一组各帧首尾相接的字节uint8数组), ...]，
+        各组不重叠、合起来是全部帧，至少一组。返回: uint8数组，长度为length之和。异常: 无。
+    做法: 先给每个输出字节标上它属于哪一组，再逐组按先后填进去；组数很少（最多三组），每组一次数组赋值。
+    """
+    if len(groups) == 1:
+        return groups[0][1]
+    owner = np.zeros(length.size, dtype=np.uint8)
+    for number, (rows, _) in enumerate(groups):
+        owner[rows] = number
+    owner = np.repeat(owner, length)
+    result = np.empty(owner.size, dtype=np.uint8)
+    for number, (_, data) in enumerate(groups):
+        result[owner == number] = data
+    return result
 
 
 class FrameBatch:
@@ -150,6 +256,36 @@ def float_seconds_ns(seconds):
 def decimal_digits(values):
     """返回每个非负整数写成十进制的位数。参数: values为非负int64数组。返回: int64数组，0算1位。异常: 无。"""
     return np.searchsorted(POW10[1:], values, side='right') + 1
+
+
+def record_view(data: 'bytes | bytearray | np.ndarray', dtype: object):
+    """把一串字节看成“从每个字节起各有一条记录”的数组，用来按任意位置整条地取或放（不复制）。
+
+    参数: data为bytes、bytearray或连续的uint8数组；dtype为一条记录的numpy类型。
+    返回: 数组，第k项是从第k个字节起的一条记录，长度为字节数减记录长度再加1（不够一条时为0）；data可写时返回的数组也可写。
+    异常: 无。
+    取: record_view(data, 类型)[各条的起点]；放: record_view(data, 类型)[各条的起点] = 各条内容。
+    依据: 按下标数组取定长记录时numpy整条搬运，比逐字节算下标快一个量级；起点不需要对齐。
+    """
+    dtype = np.dtype(dtype)
+    return np.ndarray((max(len(data) - dtype.itemsize + 1, 0),), dtype, data, 0, (1,))
+
+
+def gather_padded(data: 'bytes | np.ndarray', start: np.ndarray, length: np.ndarray):
+    """按各帧的位置与字节数取出数据字节，排成一个矩阵，不足的部分补0。
+
+    参数: data为bytes或连续的uint8数组；start为各帧数据的起点（int64，调用方保证不越界）；length为各帧的数据字节数（int64，不超过64）。
+    返回: uint8数组，形状(帧数, 宽度)，宽度取最长的一帧、至少8。异常: 无。
+    做法: 长度只有有限的几档，每一档整条取一次。
+    """
+    width = max(8, int(length.max(initial=0)))
+    result = np.zeros((length.size, width), np.uint8)
+    target = result.reshape(-1)
+    for size in np.flatnonzero(np.bincount(length)).tolist() if length.size else ():
+        if size:
+            rows = np.flatnonzero(length == size)
+            record_view(target, f'V{size}')[rows * width] = record_view(data, f'V{size}')[start[rows]]
+    return result
 
 
 def gather_rows(buffer, start, length):

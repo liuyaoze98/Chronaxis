@@ -14,7 +14,7 @@ The examples' `execution.process_count: 4` takes effect only when one source has
 
 | Input relationship | Where to set the count | Complete example and result |
 |---|---|---|
-| Continuous ASC/BLF parts from one recording | Analysis-root `execution.process_count`; state continues across files | [Two parts](../examples/continuous-parallel.yaml): 38 J; [sustained condition across parts](../examples/conditional-energy.yaml): 0.06777777777777777 kWh over 61–122 s |
+| Continuous ASC, BLF or MF4 parts from one recording | Analysis-root `execution.process_count`; state continues across files | [Two parts](../examples/continuous-parallel.yaml): 38 J; [sustained condition across parts](../examples/conditional-energy.yaml): 0.06777777777777777 kWh over 61–122 s |
 | Files from one recording with overlapping time ranges | Same count; the default `file_merge: merge_by_time` sorts by time; to join the volumes end to start write `move_to_follow`, see [Choose the file ordering](continuous-files.md#file-merge) | [Sorting by time](../examples/continuous-time-order.yaml): 38 J; required records within each file must be ordered |
 | Same-frame per-message accumulation | Analysis-root `execution.process_count` | [Continuous high-performance integrator](../examples/fast/session.yaml): 1200 J; use `chronaxis fast run` |
 | Independent experiments | Batch-root `process_count`; each child analysis uses one | [Independent batch](../examples/batch-extended.yaml): separate task results; use `chronaxis batch run` |
@@ -51,7 +51,7 @@ These focused examples include complete inputs, configuration, and actual output
 | One state straight to another; a frame lost and back | [Configuration](../examples/transition/analysis.yaml), [ASC](../examples/transition/mode.asc); [Rules](rules.md#rule-transition) | [direct jump at 2 s, lost at 12 s, back at 13 s](../examples/transition/results/event_results.csv) |
 | A rule that looks at part of the time only: after a moment, seconds after the start, a time of day | [Configuration](../examples/time-conditions.yaml), three ASC volumes ([vol1](../examples/data/can/convert/vol1.asc), [vol2](../examples/data/can/convert/vol2.asc), [vol3](../examples/data/can/convert/vol3.asc)); [Time in rules](rules.md#rule-time-conditions) | [the activity after 15:59:13 starts at 15:59:13, the one before 15:59:21 ends at 15:59:21](../examples/results/time-conditions-yaml/event_report.txt) |
 | Counts, durations and input files of each condition | [Configuration](../examples/event-report/analysis.yaml), [volume 1](../examples/event-report/part-1.asc), [volume 2](../examples/event-report/part-2.asc), [DBC](../examples/event-report/signals.dbc); [Event report](results.md#event-report) | [event report](../examples/event-report/results/event_report.txt), [event table](../examples/event-report/results/event_results.csv) |
-| Export two grids from DBC periods | [Configuration](../examples/dbc-grid/analysis.yaml), [ASC](../examples/dbc-grid/grid.asc), [DBC](../examples/dbc-grid/grid.dbc); [Signal exports](signal-exports.md), [CAN exports](can-exports.md) | [Four signal rows](../examples/dbc-grid/results/resampled.csv), [five CAN frames](../examples/dbc-grid/results/grid.asc). |
+| Export two grids from DBC periods | [Configuration](../examples/dbc-grid/analysis.yaml), [ASC](../examples/dbc-grid/grid.asc), [DBC](../examples/dbc-grid/grid.dbc); [Signal exports](signal-exports.md), [CAN exports](can-exports.md) | [Four signal rows](../examples/dbc-grid/results/resampled.csv), [six CAN frames](../examples/dbc-grid/results/grid.asc). |
 
 <a id="按功能选择最小配置与扩展示例"></a>
 ## Minimal and extended configurations by feature
@@ -62,6 +62,7 @@ Each file below is a complete analysis configuration, with inputs supplied under
 |---|---|---|
 | ASC/BLF directory | [input-can-directory.yaml](../examples/input-can-directory.yaml) | Read two continuous logs in natural order; [Quick start](quickstart.md). |
 | Decoded CSV | [input-csv-minimal.yaml](../examples/input-csv-minimal.yaml) | [Time offset](../examples/input-csv-offset.yaml); [Inputs](inputs.md). |
+| MDF or MF4 signals of a measurement program | [input-mdf-minimal.yaml](../examples/input-mdf-minimal.yaml) | Distance driven and the time range of charging, without a DBC; [Reading and writing MDF and MF4 files](mdf-files.md). |
 | Numeric signal | [signal-number-minimal.yaml](../examples/signal-number-minimal.yaml) | [mA to A](../examples/signal-number-conversion.yaml); [Signals](signals.md). |
 | Boolean and state | [Boolean](../examples/signal-bool-minimal.yaml), [enum](../examples/signal-enum-minimal.yaml) | [Combined condition](../examples/signal-state-combined.yaml), mapping codes to Boolean/state values. |
 | Expressions | [expression-minimal.yaml](../examples/expression-minimal.yaml) | [expression-extended.yaml](../examples/expression-extended.yaml); [Expressions](expressions.md). |
@@ -76,10 +77,11 @@ Each file below is a complete analysis configuration, with inputs supplied under
 | Batch | [batch-minimal.yaml](../examples/batch-minimal.yaml) | [Two independent jobs](../examples/batch-extended.yaml); [Batch execution](batch.md). |
 | Signal export | [Original updates](../examples/export-signal-minimal.yaml) | [500 ms grid](../examples/export-signal-grid.yaml); [Signal exports](signal-exports.md). |
 | CAN export | [Original frames](../examples/export-can-minimal.yaml) | [Reconstructed grid](../examples/export-can-grid.yaml), [all windows](../examples/export-can-all-windows.yaml); [CAN exports](can-exports.md). |
-| Editing frames while a condition holds | [can-edit-rule.yaml](../examples/can-edit-rule.yaml) | Sets the voltage to 0 only in the activities of a rule and corrects the checksums; [Editing while a condition holds](frame-edit.md#edit-when). |
+| Editing frames while a condition holds | [can-edit-rule.yaml](../examples/can-edit-rule.yaml) | Sets the voltage to 0 only in the activities of a rule and corrects the checksums; [Editing while a condition holds](frame-edit.md#edit-when). Also [a table of points from its beginning in every activity](../examples/can-edit-activity.yaml) and [writing the value of another signal or derived item](../examples/can-edit-from.yaml). |
 | Frame file conversion | [convert.yaml](../examples/data/can/convert/convert.yaml) | Three ASC volumes and two BLF files; all command-line and configuration examples in [Converting CAN log files](frame-convert.md). |
-| Editing frames by signal | [edit.yaml](../examples/data/can/signals/edit.yaml) | Edits the whole file and corrects counters and checksums; [only one time range](../examples/data/can/signals/edit-range.yaml); [Editing frames by signal](frame-edit.md). |
+| Editing frames by signal | [edit.yaml](../examples/data/can/signals/edit.yaml) | Edits the whole file and corrects counters and checksums; [only one time range](../examples/data/can/signals/edit-range.yaml), [table of points](../examples/data/can/signals/edit-points.yaml), [table file](../examples/data/can/signals/edit-table.yaml) (the table comes from [decode-voltage.yaml](../examples/data/can/signals/decode-voltage.yaml)), [waves and adding](../examples/data/can/signals/edit-wave.yaml), [bytes and bits](../examples/data/can/signals/edit-bytes.yaml); [Editing frames by signal](frame-edit.md). |
 | Exporting decoded frames to CSV | [decode.yaml](../examples/data/can/signals/decode.yaml) | [Only a few messages and signals](../examples/data/can/signals/decode-select.yaml); [Exporting decoded CAN frames to CSV](frame-decode.md). |
+| Writing decoded values to MF4 | [decode-mf4.yaml](../examples/data/can/signals/decode-mf4.yaml) | The file written is the input of the measured-signal example above; [Writing decoded values to MF4](mdf-files.md#mdf-decode). |
 
 Use [prepare_can_examples.py](../examples/prepare_can_examples.py) to create BLF and mixed-format counterparts in a new directory. Commands and the output layout are in [Quick start](quickstart.md).
 
@@ -163,7 +165,7 @@ chronaxis run message-energy.yaml --output message-result
 chronaxis run dual-grid.yaml --output grid-result
 ```
 
-`voltage_area` remains **13 V·s**. The signal grid has 12 positions from 0 to 2.75 s, beginning 3, 4, 5, 6, 7 V. The CAN grid requests six positions from 0 to 2.5 s and generates five frames from 0 to 2 s. The excluded 3-second endpoint cannot support interpolation, so the last three signal points are `missing/missing_right`, and the CAN manifest has `skipped_grid_points=1`.
+`voltage_area` remains **13 V·s**. The signal grid has 12 positions from 0 to 2.75 s, beginning 3, 4, 5, 6, 7 V. The CAN grid requests six positions from 0 to 2.5 s and generates all six frames; the one at 2.5 s is interpolated between the frame at 2 s and the last record at 3 s, and the CAN manifest has `skipped_grid_points=0`. The last three signal points, at 2.25, 2.5, and 2.75 s, also use the last record at 3 s as their right-hand endpoint: they are estimated from the updates at 2 s and 3 s, and all are 3 V. Neither grid includes the 3-second end.
 
 Grids do not change the analysis integral. CAN encoding follows DBC quantization: 5 V can be represented exactly, while 4 V lies halfway between raw codes and uses `nearest_even-v1`. Find both exports through the index named by this run’s manifest at `exports.index_file` rather than assuming directory numbers.
 

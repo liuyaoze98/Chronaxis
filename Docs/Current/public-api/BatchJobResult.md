@@ -15,7 +15,7 @@
 保存一个任务的最终状态；发布后关闭失败仍为failed，并保留已发布路径。
 
 ```python
-BatchJobResult(job_id: str, status: str, plan_path: str | None = None, plan_identity: str | None = None, dataset_id: str | None = None, entity_id: str | None = None, session_id: str | None = None, input_identity: str | None = None, run_id: str | None = None, output_dir: pathlib.Path | None = None, manifest_path: pathlib.Path | None = None, error_type: str | None = None, error_message: str | None = None, error_chain: tuple[str, ...] = (), elapsed_seconds: float = 0.0, memory_budget_bytes: int | None = None, worker_pid: int | None = None, recovery: chronaxis.batch.models.CleanupHandle | None = None) -> None
+BatchJobResult(job_id: str, status: str, plan_path: str | None = None, plan_identity: str | None = None, dataset_id: str | None = None, entity_id: str | None = None, session_id: str | None = None, input_identity: str | None = None, run_id: str | None = None, output_dir: pathlib.Path | None = None, manifest_path: pathlib.Path | None = None, error_type: str | None = None, error_message: str | None = None, error_chain: tuple[str, ...] = (), elapsed_seconds: float = 0.0, memory_budget_bytes: int | None = None, worker_pid: int | None = None, html_report: pathlib.Path | None = None, recovery: chronaxis.batch.models.CleanupHandle | None = None) -> None
 ```
 
 ### 属性与数据字段
@@ -39,9 +39,10 @@ BatchJobResult(job_id: str, status: str, plan_path: str | None = None, plan_iden
 |`elapsed_seconds`|float|否|0.0|单任务墙钟秒，含发布及关闭，不宣称CPU耗时。|
 |`memory_budget_bytes`|int &#124; None|否|None|已取得计划的新分析层预算，单位字节；文件计划尚未加载/加载失败时为None，不表示0字节。|
 |`worker_pid`|int &#124; None|否|None|实际执行此任务的分析工作进程PID；未启动的任务为None。复用同一进程的任务可具有相同PID。|
+|`html_report`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|否|None|这个任务自己的HTML报告；没有写时为空。不进to_dict，汇总文件的内容不因报告改变。|
 |`recovery`|[CleanupHandle](../reference/chronaxis.batch.models.md#api-CleanupHandle) &#124; None|否|None|关闭失败后保留的CleanupHandle；调用close()重试释放资源，正常关闭时为None；不写入JSON。|
 
-源码：[`src/chronaxis/batch/models.py:138`](../../../src/chronaxis/batch/models.py#L138)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/batch/models.py:138`](../../../src/chronaxis/batch/models.py#L138)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchJobResult-to_dict"></a>
 ### `BatchJobResult.to_dict`
@@ -69,4 +70,4 @@ BatchJobResult.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/batch/models.py:167`](../../../src/chronaxis/batch/models.py#L167)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/batch/models.py:168`](../../../src/chronaxis/batch/models.py#L168)（行号对应 Chronaxis 0.7.0 源码）。

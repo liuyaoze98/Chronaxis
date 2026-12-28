@@ -67,7 +67,7 @@ require_message_keys(keys, *, channel=None)
 
 ValueError。
 
-源码：[`src/chronaxis/sources/can_updates.py:17`](../../../src/chronaxis/sources/can_updates.py#L17)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:17`](../../../src/chronaxis/sources/can_updates.py#L17)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_LayoutFrame"></a>
 ## `_LayoutFrame`
@@ -86,7 +86,7 @@ _LayoutFrame(channel: int, arbitration_id: int, is_extended_id: bool, is_fd: boo
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('channel', 'arbitration_id', 'is_extended_id', 'is_fd', 'is_remote_frame', 'is_error_frame')|限定实例内部可保存的属性名（帧身份六项：通道、报文ID、是否扩展帧、是否FD、是否远程帧、是否错误帧）；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/sources/can_updates.py:31`](../../../src/chronaxis/sources/can_updates.py#L31)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:31`](../../../src/chronaxis/sources/can_updates.py#L31)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_LayoutFrame-__init__"></a>
 ### `_LayoutFrame.__init__`
@@ -116,7 +116,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/sources/can_updates.py:39`](../../../src/chronaxis/sources/can_updates.py#L39)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:39`](../../../src/chronaxis/sources/can_updates.py#L39)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection"></a>
 ## `CANUpdateProjection`
@@ -128,7 +128,7 @@ CANUpdateProjection(source, session_id, fields, *, message_keys=(), clock_fields
 ```
 
 
-源码：[`src/chronaxis/sources/can_updates.py:57`](../../../src/chronaxis/sources/can_updates.py#L57)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:57`](../../../src/chronaxis/sources/can_updates.py#L57)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-__init__"></a>
 ### `CANUpdateProjection.__init__`
@@ -157,7 +157,7 @@ None；初始化实例状态。
 
 TypeError/ValueError为字段、身份或同帧信号定位冲突。
 
-源码：[`src/chronaxis/sources/can_updates.py:60`](../../../src/chronaxis/sources/can_updates.py#L60)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:60`](../../../src/chronaxis/sources/can_updates.py#L60)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-configure_metadata"></a>
 ### `CANUpdateProjection.configure_metadata`
@@ -182,7 +182,7 @@ None；在当前投影保存已验证的有限DBC候选。
 
 定位或元数据不合法时传播TypeError/ValueError。
 
-源码：[`src/chronaxis/sources/can_updates.py:99`](../../../src/chronaxis/sources/can_updates.py#L99)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:99`](../../../src/chronaxis/sources/can_updates.py#L99)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-for_read"></a>
 ### `CANUpdateProjection.for_read`
@@ -207,7 +207,7 @@ CANUpdateProjection.for_read(facts)
 
 定位或元数据不合法时传播TypeError/ValueError。
 
-源码：[`src/chronaxis/sources/can_updates.py:106`](../../../src/chronaxis/sources/can_updates.py#L106)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:106`](../../../src/chronaxis/sources/can_updates.py#L106)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-_matching"></a>
 ### `CANUpdateProjection._matching`
@@ -232,7 +232,7 @@ CANUpdateProjection._matching(frame)
 
 ValueError：同一自动绑定遇到另一种实际类型。
 
-源码：[`src/chronaxis/sources/can_updates.py:117`](../../../src/chronaxis/sources/can_updates.py#L117)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:117`](../../../src/chronaxis/sources/can_updates.py#L117)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-accepts_frame"></a>
 ### `CANUpdateProjection.accepts_frame`
@@ -257,7 +257,7 @@ bool。
 
 非原帧属性错。
 
-源码：[`src/chronaxis/sources/can_updates.py:160`](../../../src/chronaxis/sources/can_updates.py#L160)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:160`](../../../src/chronaxis/sources/can_updates.py#L160)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-fields_for"></a>
 ### `CANUpdateProjection.fields_for`
@@ -282,7 +282,7 @@ CANUpdateProjection.fields_for(frame)
 
 非原帧对象缺少必需属性时AttributeError；不吞读取错误。
 
-源码：[`src/chronaxis/sources/can_updates.py:164`](../../../src/chronaxis/sources/can_updates.py#L164)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:164`](../../../src/chronaxis/sources/can_updates.py#L164)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-layout_signals"></a>
 ### `CANUpdateProjection.layout_signals`
@@ -308,7 +308,7 @@ None表示不是目标帧（与build返回None、accepts_frame为假的情形相
 
 ValueError为一个报文绑定匹配到几种帧型（与逐条处理相同）。
 
-源码：[`src/chronaxis/sources/can_updates.py:173`](../../../src/chronaxis/sources/can_updates.py#L173)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:173`](../../../src/chronaxis/sources/can_updates.py#L173)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-_canonical_key"></a>
 ### `CANUpdateProjection._canonical_key`
@@ -333,7 +333,7 @@ CANUpdateProjection._canonical_key(field)
 
 非本投影字段时KeyError，不猜测或临时加入新的绑定。
 
-源码：[`src/chronaxis/sources/can_updates.py:199`](../../../src/chronaxis/sources/can_updates.py#L199)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:199`](../../../src/chronaxis/sources/can_updates.py#L199)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANUpdateProjection-build"></a>
 ### `CANUpdateProjection.build`
@@ -362,4 +362,4 @@ LegacyDecodedUpdate/LegacyUntimedUpdate；非目标数据帧返回None。
 
 类型/数值/身份错误原样传播，不缓存前条值补齐缺失。
 
-源码：[`src/chronaxis/sources/can_updates.py:208`](../../../src/chronaxis/sources/can_updates.py#L208)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/can_updates.py:208`](../../../src/chronaxis/sources/can_updates.py#L208)（行号对应 Chronaxis 0.7.0 源码）。

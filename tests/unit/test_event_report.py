@@ -338,8 +338,9 @@ class EventReportRuns(unittest.TestCase):
             if extra:
                 self.assertIn('event_report_', done.stdout)
             return sorted(item.name.split('_2')[0] for item in output.iterdir())
-        self.assertEqual(run('--event-report'), ['event_report', 'event_results', 'run_manifest'])
-        self.assertEqual(run(), ['event_results', 'run_manifest'])
+        # HTML-REPORT-01/C1：默认另写一份HTML报告（run_report），与文本事件报告的开关无关。
+        self.assertEqual(run('--event-report'), ['event_report', 'event_results', 'run_manifest', 'run_report'])
+        self.assertEqual(run(), ['event_results', 'run_manifest', 'run_report'])
         # 开关不改配置文件。
         self.assertNotIn('event_report', json.loads(path.read_text(encoding='utf-8')).get('outputs', {}))
 

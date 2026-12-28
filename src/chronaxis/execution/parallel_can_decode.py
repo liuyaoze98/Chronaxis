@@ -67,6 +67,19 @@ def _with_position(record, input_index, sequence):
         keys = None
 
 
+def read_headroom(inputs: tuple) -> tuple:
+    """每个读取进程在基本额度之外要多留多少内存。
+
+    参数: inputs (tuple): 各文件的读取声明。
+    返回: (字节数, 是否非留不可)。BLF、ASC的整块扫描可留可不留，留不下就逐帧读；MF4一段解开后有几兆字节，没有更省内存的读法，必须留。异常: 无。
+    """
+    from ..sources.asc import ASCSpec
+    from ..sources.blf import BLFSpec, BLOCK_HEADROOM
+    from ..sources.mdf import MDFSpec, MDF_HEADROOM
+    kinds = {type(item) for item in inputs}
+    return (MDF_HEADROOM, True) if MDFSpec in kinds else (BLOCK_HEADROOM, False) if kinds & {ASCSpec, BLFSpec} else (0, False)
+
+
 def optional_room(budget: 'ResourceBudget',amount: int):
     """一笔可以不留的预留（工作进程整块扫描的余量）是否留得起。
 
@@ -80,6 +93,18 @@ def optional_room(budget: 'ResourceBudget',amount: int):
     """
     limit=getattr(budget,'memory_budget_bytes',None)
     return type(limit) is int and budget.ram_bytes+amount<=limit-limit//4
+
+
+def file_times(facts: 'Iterable', time_scope: str) -> list:
+    """把工作进程送回的各文件事实整理成报告用的帧数与首末时间。
+
+    参数:
+        facts (Iterable): 各文件的事实dict，用其中的count、first_ns、last_ns；每个工作读取器只读一个文件，所以就是这个文件的。
+        time_scope (str): BLF看哪些帧的时间；不是'source'时首末只是目标报文的，不能当作文件的首末。
+    返回: 每个文件一个(帧数, 最早, 最晚)，含义同CANTextDecodeRead._file_fact。异常: 无。
+    """
+    whole = time_scope == 'source'
+    return [(fact['count'], fact['first_ns'] if whole else None, fact['last_ns'] if whole else None) for fact in facts]
 
 
 class ParallelCANDecodeRead:
@@ -300,19 +325,19 @@ class ParallelCANDecodeRead:
             self._worker_limit=BLOCK_RAM+4*1048576+dbc_bytes*64+64*_metadata_bytes((self.signals,self._options,self._frame_context))
             # PERF-ROUND3-01：有BLF输入时给每个工作进程多留整块扫描的余量；父账本放不下就不加，工作进程保持逐帧读。
             # 控制通道的字节上限仍按原来的_worker_limit，不随这笔余量放大。
-            from ..sources.asc import ASCSpec
-            from ..sources.blf import BLFSpec, BLOCK_HEADROOM
             from ..results.budget import BudgetExceededError
             self._worker_budget=self._worker_limit
-            # ASC只交出指定报文时的整块扫描需要同样多的余量。
-            extra=BLOCK_HEADROOM if any(type(item) in (BLFSpec,ASCSpec) for item in self.spec.inputs) else 0
-            if extra and not optional_room(self._budget,self._process_count*(self._worker_limit+extra+BLOCK_RAM)):
+            # ASC只交出指定报文时的整块扫描需要同样多的余量；读MF4的内存不能省，放不下就少开几个进程。
+            extra,needed=read_headroom(self.spec.inputs)
+            while needed and self._process_count>1 and not optional_room(self._budget,self._process_count*(self._worker_limit+extra+BLOCK_RAM)):
+                self._process_count-=1
+            if extra and not needed and not optional_room(self._budget,self._process_count*(self._worker_limit+extra+BLOCK_RAM)):
                 extra=0
             try:
                 _reserve_owned_ram(self,self._process_count*(self._worker_limit+extra+BLOCK_RAM),'_workers_cost')
                 self._worker_budget+=extra
             except BudgetExceededError:
-                if not extra:
+                if not extra or needed:
                     raise
                 _reserve_owned_ram(self,self._process_count*(self._worker_limit+BLOCK_RAM),'_workers_cost')
             context=multiprocessing.get_context('spawn')
@@ -408,6 +433,14 @@ class ParallelCANDecodeRead:
         self.first_ns=min(starts) if starts else None
         self.last_ns=max(ends) if ends else None
         return records,eof,facts,packet
+
+    @property
+    def file_facts(self) -> list:
+        """各文件的帧数与首末时间，取自工作进程随数据送回的事实；全部读完之后才完整。
+
+        参数: 无。返回: 每个文件一个(帧数, 最早, 最晚分析时间的纳秒)，先后与输入相同；BLF不看整个文件的时间时后两项为None。异常: KeyError为还有文件没有读到。
+        """
+        return file_times((self._facts[index] for index in range(len(self.spec.inputs))), self._options.get('blf_time_scope','source'))
 
     def _record_identity(self,index,records):
         """核当前包的来源和文件身份，不将包内路径用作新文件打开目标。
@@ -682,10 +715,11 @@ class ParallelCANDecodeRead:
             不晚于这个文件的任何一行；换算与读取器逐帧使用的是同一个函数和同一个平移。只读文件头，不读报文。
             ASC没有这样的文件头：改为读到这个文件第一条要核对顺序的帧为止，取它的时间——文件里要核对顺序的帧
             时间不降（读取器会检查），交出的行都在其中，所以不早于它。文件里没有这样的帧时返回None。
-            原始报文CSV等其他格式返回None。
+            MF4取第一帧的时间；原始报文CSV返回None。
         """
         from ..sources.asc import ASCSpec
         from ..sources.blf import BLFRead, BLFSpec
+        from ..sources.mdf import MDFSpec, first_times
         from .can_batch_reader import _float_seconds_ns
         floors=[]
         for item in self.spec.inputs:
@@ -694,6 +728,9 @@ class ParallelCANDecodeRead:
                 if floor is None:
                     return None
                 floors.append(floor)
+                continue
+            if type(item) is MDFSpec:
+                floors+=first_times((item,))
                 continue
             if type(item) is not BLFSpec:
                 return None

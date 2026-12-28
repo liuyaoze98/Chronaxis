@@ -22,7 +22,7 @@ import re
 
 import numpy as np
 
-from .direct_frames import FrameColumns, KIND_REMOTE
+from .direct_frames import FrameColumns
 
 NEW_CHANNEL_MAX = 255  # 新通道号的上限：BLF的64字节CAN FD对象（类型101）只用1个字节记通道。
 OLD_CHANNEL_MAX = 65536  # 原通道号的上限：与ASC读取接受的范围相同。
@@ -110,16 +110,15 @@ def row_channels(kind: np.ndarray, columns: FrameColumns) -> np.ndarray:
 
     参数:
         kind (np.ndarray): 一批帧的帧型（KIND_*，uint8）。
-        columns (FrameColumns): 这批帧的字段，错误帧、CAN FD帧在special里放原帧。
+        columns (FrameColumns): 这批帧的字段，错误帧与不规整的CAN FD帧在special里放原帧。
     返回: int64数组，长度与kind相同；原帧没有整数通道时为-1。异常: 无。
-    做法: 经典数据帧与远程帧直接取channel列；逐帧处理的帧（帧型大于远程帧）从原帧取通道（原帧通道从0起，加1）。
+    做法: 直接取channel列；放了原帧的帧从原帧取通道（原帧通道从0起，加1）。
     """
     channel = columns.channel.astype(np.int64)
     if columns.special is not None:
-        for row in np.flatnonzero(kind > KIND_REMOTE):
+        for row in np.flatnonzero(columns.kept()).tolist():
             frame = columns.special[row]
-            if frame is not None:
-                channel[row] = frame.channel + 1 if type(frame.channel) is int else -1
+            channel[row] = frame.channel + 1 if type(frame.channel) is int else -1
     return channel
 
 
@@ -175,15 +174,15 @@ class ChannelState:
         changed = new != channel
         if not changed.any():
             return columns
-        # 经典帧换channel列；逐帧处理的帧换原帧里的通道（原帧通道从0起）。
-        special = columns.special
+        # 换channel列；放了原帧的帧换原帧里的通道（原帧通道从0起）。
+        special, kept = columns.special, columns.kept()
         if special is not None:
-            rows = np.flatnonzero(changed & (kind > KIND_REMOTE))
+            rows = np.flatnonzero(changed & kept)
             if rows.size:
                 special = special.copy()
                 for row in rows.tolist():
                     special[row] = replace(special[row], channel=int(new[row]) - 1)
-        plain = np.where(changed & (kind <= KIND_REMOTE), new, columns.channel.astype(np.int64)).astype(np.uint32)
+        plain = np.where(changed & ~kept, new, columns.channel.astype(np.int64)).astype(np.uint32)
         return FrameColumns(plain, columns.identifier, columns.flags, columns.dlc, columns.data, special)
 
     def unused(self) -> list:

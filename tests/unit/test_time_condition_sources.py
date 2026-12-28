@@ -262,7 +262,7 @@ class RecordsSourceTimeTests(unittest.TestCase):
             for constant in ('sig_iso.csv@3', '3'):
                 with self.subTest(constant=constant):
                     self.rejected(config(source, f'time >= "{constant}"'), where,
-                                  f'"{constant}" counts seconds within an ASC or BLF file, but source tab is a signal table whose times are dates and times',
+                                  f'"{constant}" counts seconds within an ASC, BLF or MF4 file, but source tab is a signal table whose times are dates and times',
                                   'or compare elapsed (seconds since the first record)')
 
     def test_x5_x6_relative_sources_have_no_dates(self):

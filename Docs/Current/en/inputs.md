@@ -2,25 +2,26 @@
 
 # Data sources
 
-Root-level `sources` is a list describing where records come from and how to interpret their original times. With one source, omit its name and `signals[].source`. BLF/ASC are detected by extension. After choosing log paths and DBC, configure [signal bindings](signals.md). [dataset](dataset.md) defines analysis identity and the requested range.
+Root-level `sources` is a list describing where records come from and how to interpret their original times. With one source, omit its name and `signals[].source`. BLF, ASC and MF4 are detected by extension. After choosing log paths and DBC, configure [signal bindings](signals.md). [dataset](dataset.md) defines analysis identity and the requested range.
 
-For ASC/BLF sources, optional `file_merge` decides how the files are joined in time: `merge_by_time` (default) sorts frames by recorded time; `strict_validation` reads files in declared order and stops when time goes back; `move_to_follow` moves each later file after the previous one. It rejects null and is unsupported for CSV/memory. Set `execution.process_count` independently. See [continuous-file multiprocessing](continuous-files.md).
+For ASC, BLF and MF4 frame sources, optional `file_merge` decides how the files are joined in time: `merge_by_time` (default) sorts frames by recorded time; `strict_validation` reads files in declared order and stops when time goes back; `move_to_follow` moves each later file after the previous one. It rejects null and is unsupported for CSV, memory and measured signals. Set `execution.process_count` independently. See [continuous-file multiprocessing](continuous-files.md).
 
 A reader opens the source and interprets its records. `source_type` selects the format: CSV physical-value text is parsed into values; CAN bytes are decoded through a DBC. Signals then name, optionally convert, and validate those values. “Original value” therefore depends on the stage: in a signal declaration it has already been parsed/decoded and is not necessarily the file's original text or bytes.
 
-When one source has several ASC/BLF files, `execution.process_count` lets workers read and decode different files and feed one analysis session in the selected order. CSV, memory, and multi-source analyses keep 1; run independent experiments in parallel with [batch execution](batch.md). See [continuous-file multiprocessing](continuous-files.md) for values and supported combinations.
+When one source has several ASC, BLF or MF4 frame files, `execution.process_count` lets workers read and decode different files and feed one analysis session in the selected order. CSV, memory, measured-signal and multi-source analyses keep 1; run independent experiments in parallel with [batch execution](batch.md). See [continuous-file multiprocessing](continuous-files.md) for values and supported combinations.
 
 <a id="选择输入格式"></a>
 ## Choose an input format
 
 | Available data | `source_type` | Other requirements |
 |---|---|---|
-| BLF/ASC logs or a continuous log directory | Omit; extensions select the format, including mixed files. | DBC and required message IDs/signal names. |
+| BLF, ASC or MF4 logs or a continuous log directory | Omit; extensions select the format, including mixed files. | DBC and required message IDs/signal names. |
 | CSV rows containing time and signal columns | `signal_csv` | Time column/unit, signal types and units. |
 | Raw CSV with IDs and hexadecimal bytes | `raw_can_csv` | DBC, time format, and time/ID/payload column mapping. |
+| MDF or MF4 files with physical quantities recorded by a measurement program (no frames, no DBC needed) | `signal_mdf` | Channel names; see [Reading and writing MDF and MF4 files](mdf-files.md#mdf-signals). |
 | Times and values already prepared in Python | `memory` | In-memory records and signal definitions. |
 
-`AnalysisRunner` supports the five explicit types `can_blf`, `can_asc`, `raw_can_csv`, `signal_csv`, and `memory`, plus default `asc_or_blf`, which reads ASC and BLF sequentially by extension. `signal_csv` reads decoded physical values; it cannot treat message bytes directly as voltage or current.
+`AnalysisRunner` supports the seven explicit types `can_blf`, `can_asc`, `can_mdf`, `raw_can_csv`, `signal_csv`, `signal_mdf`, and `memory`, plus default `asc_or_blf`, which reads ASC, BLF and MF4 (`.mf4`, `.mdf`) by extension. [`chronaxis inspect`](mdf-files.md#mdf-inspect) shows whether an MF4 file holds frames or physical quantities. `signal_csv` reads decoded physical values; it cannot treat message bytes directly as voltage or current.
 
 <a id="先运行一个完整任务"></a>
 ### Run a complete task first
@@ -45,12 +46,12 @@ Paths below are relative to `sources[]`. Thus `sources[].paths` means the `paths
 | Field | Type and requirement | Default | Purpose |
 |---|---|---|---|
 | `name` | Optional string | `source_1`, `source_2`, etc. | Unique plan name. A signal can omit its source only when there is a unique usable source; otherwise choose explicitly. |
-| `source_type` | Optional string | `asc_or_blf` | Detect ASC/BLF by extension, including mixed input. `can_asc` and `can_blf` restrict the format. CSV requires `signal_csv` or `raw_can_csv`; memory requires `memory`. |
-| `file_merge` | Optional string | `merge_by_time` | How the files of one ASC/BLF source are joined in time. `merge_by_time`: all frames are sorted by recorded time, file times are not changed, and required records within each file must be ordered; `strict_validation`: files are read one after another in `paths` order and a file starting before the previous one ends stops the run; `move_to_follow`: each later file moves as a whole so that its first frame comes 1 microsecond after the previous file's last frame. Left out, it works as `merge_by_time` with details: one file, or file times that cannot be compared (an ASC file without a date, BLF mixed with ASC), are read in order; several sources, inside a batch job, or `reader.decode_scope: all` stop with an error suggesting `strict_validation` or `move_to_follow`. The old values `concatenate`, `time_order` and `auto` stop with an error giving the new name. Rejects null; CSV/memory do not support this field. Worker count is set independently by `execution.process_count`. Timeline diagrams and the full description are in [Choose the file ordering](continuous-files.md#file-merge). |
+| `source_type` | Optional string | `asc_or_blf` | Detect ASC, BLF and MF4 by extension, including mixed input. `can_asc`, `can_blf` and `can_mdf` restrict the format; frame files ending in `.dat` require `can_mdf`. Measured signals in MDF and MF4 require `signal_mdf`, CSV requires `signal_csv` or `raw_can_csv`; memory requires `memory`. |
+| `file_merge` | Optional string | `merge_by_time` | How the files of one ASC, BLF or MF4 frame source are joined in time. `merge_by_time`: all frames are sorted by recorded time, file times are not changed, and required records within each file must be ordered; `strict_validation`: files are read one after another in `paths` order and a file starting before the previous one ends stops the run; `move_to_follow`: each later file moves as a whole so that its first frame comes 1 microsecond after the previous file's last frame. Left out, it works as `merge_by_time` with details: one file, or file times that cannot be compared (an ASC or MF4 file without a date, or mixed formats), are read in order; several sources, inside a batch job, or `reader.decode_scope: all` stop with an error suggesting `strict_validation` or `move_to_follow`. The old values `concatenate`, `time_order` and `auto` stop with an error giving the new name. Rejects null; CSV, memory and signal_mdf do not support this field. Worker count is set independently by `execution.process_count`. Timeline diagrams and the full description are in [Choose the file ordering](continuous-files.md#file-merge). |
 | `time` | Optional object; CSV still needs a time unit | Relative; CAN/memory unit s | Groups time type, unit, shared origin, and offset. Source origins are independent by default, not implicitly synchronized. |
 | `metadata` | Optional object | `{}` | Source notes, such as acquisition-device model. Keys follow your project conventions and do not execute as extra reader options. |
 | `path` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, or wildcard with the same selection rules as `paths`. Prefer consistent `paths`; not used for memory. |
-| `paths` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, wildcard, or explicit list that expands to 1–4096 files. Files discovered within each directory or wildcard entry use natural order; explicit list entries preserve order without a later global reorder. Default ASC/BLF, explicit `can_asc`, and `raw_can_csv` also accept `{path: FILE, offset: 2s}` entries; default ASC/BLF and `can_asc` entries can also carry `start` (see [Per-file start time](#file-start)). `signal_csv` and explicit `can_blf` accept neither per-file offsets nor `start`. How several files are joined in time is set by `file_merge` above; by default they are sorted by recorded time (`merge_by_time`). |
+| `paths` | Path string or list; exactly one of `path`/`paths` for file sources | None | File, directory, wildcard, or explicit list that expands to 1–4096 files. Files discovered within each directory or wildcard entry use natural order; explicit list entries preserve order without a later global reorder. The default source (ASC, BLF, MF4), explicit `can_asc`, `can_mdf`, `signal_mdf`, and `raw_can_csv` also accept `{path: FILE, offset: 2s}` entries; all of these except `raw_can_csv` can also carry `start` (see [Per-file start time](#file-start)). `signal_csv` and explicit `can_blf` accept neither per-file offsets nor `start`. How several files are joined in time is set by `file_merge` above; by default they are sorted by recorded time (`merge_by_time`). |
 
 `load_analysis_plan` resolves paths from the declaring configuration file. `AnalysisPlan.from_dict` uses `base_dir`, or the current directory when omitted. Windows paths can be written as they are, but in YAML do not put a path with single `\` characters in double quotes; see [Writing paths](configuration-language.md#windows-paths).
 
@@ -70,12 +71,12 @@ execution:              # Sibling of sources; control how the analysis runs
 
 Files `part1.asc`, `part2.blf`, and `part10.asc` use at most three reading workers. The main process still consumes them in order 1, 2, 10 and retains signal and event state between files. Use `paths: data/can/*.asc` for ASC only and explicit `data/can/**/*.asc` for subdirectories. Empty directories or unmatched patterns are errors, not silently skipped. Explicit `[part10.asc, part2.asc]` retains that order.
 
-When a wildcard pattern ends in the literal extension `.asc`, `.blf`, `.csv`, or `.txt`, extension letters are matched without regard to case. For example, `data/can/*.asc` also finds `part10.ASC`, and `*.bLf` also finds `.BLF` files; the source type still filters the accepted formats. Filename stems, directory names, and other wildcard patterns retain the operating system's matching rules. This does not make the whole path case-insensitive. Subdirectory recursion still requires explicit `**`.
+When a wildcard pattern ends in the literal extension `.asc`, `.blf`, `.mf4`, `.mdf`, `.csv`, or `.txt`, extension letters are matched without regard to case. For example, `data/can/*.asc` also finds `part10.ASC`, and `*.bLf` also finds `.BLF` files; the source type still filters the accepted formats. Filename stems, directory names, and other wildcard patterns retain the operating system's matching rules. This does not make the whole path case-insensitive. Subdirectory recursion still requires explicit `**`.
 
-For known per-file offsets, write `paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`. They add to source `time.offset`. These offsets apply to default ASC/BLF, explicit `can_asc`, and `raw_can_csv`; `signal_csv` and explicit `can_blf` support only source-wide `time.offset`. Applicable sources also accept an `offsets` array, but not together with embedded file offsets. Use [batch tasks](batch.md) for independent experiments.
+For known per-file offsets, write `paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`. They add to source `time.offset`. These offsets apply to the default source (ASC, BLF, MF4), explicit `can_asc`, `can_mdf`, `signal_mdf`, and `raw_can_csv`; `signal_csv` and explicit `can_blf` support only source-wide `time.offset`. Applicable sources also accept an `offsets` array, but not together with embedded file offsets. Use [batch tasks](batch.md) for independent experiments.
 
 <a id="file-start"></a>
-An ASC date line or a BLF file header records the local date and time at which the file starts. If it is wrong, or the file has no date at all, give the correct start time in the file entry with `start`, for example `paths: [{path: CS_2.blf, start: '2026-07-03 15:59:06'}]`. Write `start` as local time without a timezone, `YYYY-MM-DD HH:MM:SS` with up to nine decimals, optionally with `T` between date and time; the timezone belongs in the source `time.timezone`. It replaces the file's own date: exports write original times from it, and `time_type: absolute` converts it to UTC; relative analysis time is unchanged. A BLF-only source with `start` is read as a continuous ASC/BLF source automatically. Typical uses:
+An ASC date line, or a BLF or MF4 file header, records the date and time at which the file starts. If it is wrong, or the file has no date at all, give the correct start time in the file entry with `start`, for example `paths: [{path: CS_2.blf, start: '2026-07-03 15:59:06'}]`. Write `start` as local time without a timezone, `YYYY-MM-DD HH:MM:SS` with up to nine decimals, optionally with `T` between date and time; the timezone belongs in the source `time.timezone`. It replaces the file's own date: exports write original times from it, and `time_type: absolute` converts it to UTC; relative analysis time is unchanged. A BLF-only source with `start` is read as a continuous ASC/BLF source automatically. Typical uses:
 
 - A logger wrote afternoon times on a 12-hour clock without PM, for example the file name says 15:58:53 but the BLF header says 03:59:06.
 - A conversion tool wrote the conversion time into the date line while line times are seconds of the day.
@@ -92,7 +93,7 @@ These fields are inside `sources[].time`. Time `unit` is not `signals[].unit`.
 | `unit` | String, required for CSV; optional for CAN/memory | s for CAN/memory | `s`, `ms`, `us`, `ns`, or date text `ISO8601`. CSV 5000 with ms means 5 s. BLF is fixed to s; ISO8601 requires absolute time. |
 | `clock` | String; optional for relative, absent for absolute | Source-specific name | Name an established common relative origin, such as `test_button`. Equal names declare synchronization; they do not shift timestamps. |
 | `offset` | Optional duration string | `"0s"` | Add after input-time conversion. May be positive or negative, based on clock calibration. A CSV starting 2 seconds before the common origin uses -2s, taking original 5 s to common 3 s. |
-| `timezone` | String; signal_csv/memory also allow null; requirement depends on format | No timezone supplied | Absolute time only. signal_csv/memory allow supported region names or fixed offsets; ASC, BLF, and raw CSV allow only UTC or ±HH:MM. ASC date lines and BLF headers are local times without a timezone, so absolute reading requires the timezone of the recording device; to keep the results of 0.1.0 and earlier for BLF, write UTC. Raw CSV ISO8601 text without timezone also needs it. Omit for relative and raw CSV numeric time. |
+| `timezone` | String; signal_csv/memory also allow null; requirement depends on format | No timezone supplied | Absolute time only. signal_csv/memory allow supported region names or fixed offsets; ASC, BLF, and raw CSV allow only UTC or ±HH:MM. ASC date lines and BLF headers are local times without a timezone, so absolute reading requires the timezone of the recording device; to keep the results of 0.1.0 and earlier for BLF, write UTC. MF4 headers usually record the world time, so it can be omitted there; see [Several files and time](mdf-files.md#mdf-files-time). Raw CSV ISO8601 text without timezone also needs it. Omit for relative and raw CSV numeric time. |
 
 The field is always `sources[].time.timezone`, though accepted values depend on format. ASC/raw CSV reject explicit null. For signal_csv/memory, null means no timezone supplement. A date already containing a timezone uses its own offset. Integer minute-offset notation is not accepted.
 
@@ -150,7 +151,7 @@ signals:                       # Bind each signal to its source
 <a id="can共同字段"></a>
 ### Common CAN fields
 
-Fields are in `sources[]` and apply to BLF, ASC, and raw-message CSV. `signal_csv` and `memory` do not use DBC.
+Fields are in `sources[]` and apply to BLF, ASC, MF4 frames, and raw-message CSV. `signal_csv`, `signal_mdf` and `memory` do not use DBC.
 
 | Field | Type and requirement | Default | Meaning |
 |---|---|---|---|
@@ -184,7 +185,7 @@ Decoding only required messages is a behavior, not permission to write `requeste
 <a id="readerdecode_policycan解码策略"></a>
 ### reader.decode_policy: CAN decoding policy
 
-This child of each CAN source's `reader` controls DBC decoding in `asc_or_blf`, `can_blf`, `can_asc`, and `raw_can_csv`. It is neither interval selection nor signal conversion. The excerpt belongs inside a source item, replacing its reader mapping where appropriate:
+This child of each CAN source's `reader` controls DBC decoding in `asc_or_blf`, `can_blf`, `can_asc`, `can_mdf`, and `raw_can_csv`. It is neither interval selection nor signal conversion. The excerpt belongs inside a source item, replacing its reader mapping where appropriate:
 
 ```yaml
 reader:                  # Input-format parsing options
@@ -197,7 +198,7 @@ reader:                  # Input-format parsing options
 | `partial` | Explicitly allow partial decoding of a short payload. Return available values and mark unavailable required values invalid. Corrupt structure is still rejected. |
 | `legacy` | Retain the path-specific behavior below. Text CAN strictly checks length and fails on DecodeError; the pure-BLF policy adds no new length check and can produce invalid values after decoding failure. |
 
-Default `asc_or_blf` allows mixed formats; explicit `can_asc`/`can_blf` restrict them. Lists preserve order, while directories/wildcards use natural order. Text/column parsing happens first: decoding policy cannot turn malformed text into a valid frame. See [CAN fields](#can-field) for the supported classic-CAN/DBC-FD compatibility.
+Default `asc_or_blf` allows mixed formats; explicit `can_asc`/`can_blf`/`can_mdf` restrict them. Lists preserve order, while directories/wildcards use natural order. Text/column parsing happens first: decoding policy cannot turn malformed text into a valid frame. See [CAN fields](#can-field) for the supported classic-CAN/DBC-FD compatibility.
 
 <a id="解码失败时各读取路径的处理"></a>
 ### Decoding failures by reader path
@@ -225,13 +226,13 @@ The decoding-failure rows specifically mean cantools DecodeError. In serial pure
 
 This table describes decoding scope. Input structure, required timestamps and I/O errors retain their own rules. `input_check: full` checks whole-source time order; it does not add whole-log DBC certification.
 
-Normalized `source_type` determines the path. `can_asc`, `raw_can_csv`, and retained mixed `asc_or_blf` use the text CAN adapter. `can_blf` uses the pure-BLF length and DecodeError policies in the table; other exceptions differ between serial and parallel execution as described above. Omitted/`asc_or_blf` normalizes pure ASC to `can_asc`, including with offsets; pure BLF without offsets becomes `can_blf`. Mixed formats, or pure BLF with offsets, retain `asc_or_blf`. A single filename extension therefore does not establish legacy behavior.
+Normalized `source_type` determines the path. `can_asc`, `can_mdf`, `raw_can_csv`, and retained mixed `asc_or_blf` use the text CAN adapter (MF4 follows the text CAN rules of the table). `can_blf` uses the pure-BLF length and DecodeError policies in the table; other exceptions differ between serial and parallel execution as described above. Omitted/`asc_or_blf` normalizes pure ASC to `can_asc` and pure MF4 to `can_mdf`, including with offsets; pure BLF without offsets becomes `can_blf`. Mixed formats, or pure BLF with offsets, retain `asc_or_blf`. A single filename extension therefore does not establish legacy behavior.
 
 <a id="can-field"></a>
 <a id="signalsfield选择can报文中的信号"></a>
 ### signals[].field: select a CAN signal
 
-BLF, ASC, and raw CAN CSV share the same binding structure. `frame_id` is required, together with either `signal` or `bits`; a unique DBC channel allows omitted `channel`. `message` is not accepted. Channel, ID, and signal name locate the value. When there is no DBC, or the frame is not in the DBC, use `bits` to take bytes and bits straight from the frame; see [Without a DBC](signals.md#signal-bits) for the notation and all keys.
+BLF, ASC, MF4 frames, and raw CAN CSV share the same binding structure. `frame_id` is required, together with either `signal` or `bits`; a unique DBC channel allows omitted `channel`. `message` is not accepted. Channel, ID, and signal name locate the value. When there is no DBC, or the frame is not in the DBC, use `bits` to take bytes and bits straight from the frame; see [Without a DBC](signals.md#signal-bits) for the notation and all keys.
 
 | Field | Type and requirement | Meaning |
 |---|---|---|
@@ -260,7 +261,7 @@ The supported case where the DBC says FD but the actual log is classic CAN remai
 
 A whole-file fixed-period message-energy sum may not need message times. Activities and time-range selections do. Inspect `input_requirements` in `explain` for required signals and time checks. Unchecked records cannot be called verified.
 
-For ordinary ASC, mixed ASC/BLF and raw CAN CSV, `auto` checks only the lines of the selected channels and message IDs: their form and data length must be correct and their times must advance in original order. Lines of messages that are not used are not checked line by line. Microsecond regressions in unrelated Tx frames do not block analysis, and a wrong time, data byte or length in such a line is not reported. Earliest/latest source times are still collected during the same read, separately from ordering checks; original timestamps are unchanged.
+For ordinary ASC, mixed formats and raw CAN CSV, `auto` checks only the lines of the selected channels and message IDs: their form and data length must be correct and their times must advance in original order. Lines of messages that are not used are not checked line by line. Microsecond regressions in unrelated Tx frames do not block analysis, and a wrong time, data byte or length in such a line is not reported. For MF4, likewise, the data length is checked only for the messages used; the other messages are checked only for ID, channel and time order. Earliest/latest source times are still collected during the same read, separately from ordering checks; original timestamps are unchanged.
 
 Under `auto` these lines are still checked one by one: ASC lines that are not ordinary data frames (header, comments, trigger blocks, status lines, error frames, CAN FD frames, and lines that cannot be recognized as ordinary data frames); raw CAN CSV rows whose message ID cannot be read; and, when `dataset.domain` is not written and the time range comes from the whole file, the first and last row of every block of raw CAN CSV text that is read (1 MiB), so the first and last row of each file are always among them. Explicit `full` checks every line. Full checks and raw export reject whole-source regressions. Target regressions, including across continuous files, always fail; no automatic sorting, clamping, or cleaning occurs.
 

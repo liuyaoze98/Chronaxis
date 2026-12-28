@@ -6,15 +6,15 @@
 输入: 运行开始时已经定下各文件最终时间偏移的分析计划（AnalysisRunner在读取前完成这一步）。
 输出: 每个来源的SourceFiles——能定位的来源带每个文件的第一帧、最后一帧分析时间、文件内时间与分析时间的差、日期参照；
     不能定位的来源只列路径并写明原因。locate把一个分析时刻归到文件。
-流程: ASC、BLF文件只读开头与结尾（复用分卷接续用的file_edges；整批读不认的写法退回逐条读这一个文件）。
-    “文件内时间”就是用户打开文件能看到的时间：ASC每行开头的秒数，BLF单独打开时时间轴上的秒数。
+流程: ASC、BLF、MF4文件只读开头与结尾（复用分卷接续用的file_edges；整批读不认的写法、几种记录混写的MF4读完这一个文件）。
+    “文件内时间”就是用户打开文件能看到的时间：ASC每行开头的秒数，BLF、MF4单独打开时时间轴上的秒数。
 约束: 只在用户请求事件报告时调用；不改读取、解码与分析；不写文件。信号CSV、原始报文CSV、内存来源这一版不做文件定位。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
 ## 相关类型
 
-[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)
+[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[MDFSpec](chronaxis.sources.mdf_spec.md#api-MDFSpec)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)
 
 ## 对象导航
 
@@ -35,6 +35,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from ..sources.asc import ASCSpec
 from ..sources.blf import BLFSpec
+from ..sources.frame_kinds import frame_kind
+from ..sources.mdf_spec import MDFSpec
 ```
 
 </details>
@@ -63,7 +65,7 @@ class FileSpan
 |`key_base`|int &#124; None|是|无|文件内时间加它得到分析时间（纳秒）。|
 |`anchor_ns`|int &#124; None|是|无|日期参照（纳秒）；没有日期时为None。|
 
-源码：[`src/chronaxis/results/file_spans.py:23`](../../../src/chronaxis/results/file_spans.py#L23)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/file_spans.py:25`](../../../src/chronaxis/results/file_spans.py#L25)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SourceFiles"></a>
 ## `SourceFiles`
@@ -83,7 +85,7 @@ class SourceFiles
 |`files`|tuple[[FileSpan](chronaxis.results.file_spans.md#api-FileSpan), ...]|是|无|按配置里的先后。|
 |`reason`|str|否|''|不能定位时的英文说明。|
 
-源码：[`src/chronaxis/results/file_spans.py:40`](../../../src/chronaxis/results/file_spans.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/file_spans.py:42`](../../../src/chronaxis/results/file_spans.py#L42)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_span"></a>
 ## `_span`
@@ -91,14 +93,14 @@ class SourceFiles
 读一个文件的时间范围。
 
 ```python
-_span(spec: 'ASCSpec | BLFSpec', name: str) -> FileSpan
+_span(spec: 'ASCSpec | BLFSpec | MDFSpec', name: str) -> FileSpan
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`spec`|[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec) &#124; [BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)|是|无|位置或关键字。spec为这个文件最终的读取声明|
+|`spec`|[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec) &#124; [BLFSpec](chronaxis.sources.blf.md#api-BLFSpec) &#124; [MDFSpec](chronaxis.sources.mdf_spec.md#api-MDFSpec)|是|无|位置或关键字。spec为这个文件最终的读取声明|
 |`name`|str|是|无|位置或关键字。name为报告里显示的名字。|
 
 ### 返回说明
@@ -111,7 +113,7 @@ FileSpan。
 
 返回类型：[FileSpan](chronaxis.results.file_spans.md#api-FileSpan)。
 
-源码：[`src/chronaxis/results/file_spans.py:49`](../../../src/chronaxis/results/file_spans.py#L49)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/file_spans.py:51`](../../../src/chronaxis/results/file_spans.py#L51)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-plan_source_files"></a>
 ## `plan_source_files`
@@ -130,7 +132,7 @@ plan_source_files(plan: 'AnalysisPlan') -> tuple[SourceFiles, ...]
 
 ### 返回说明
 
-与plan.sources一一对应的SourceFiles。ASC／BLF来源带时间范围；其他来源只列路径并写明不做文件定位。
+与plan.sources一一对应的SourceFiles。ASC／BLF／MF4来源带时间范围；其他来源只列路径并写明不做文件定位。
 
 ### 异常说明
 
@@ -138,11 +140,11 @@ plan_source_files(plan: 'AnalysisPlan') -> tuple[SourceFiles, ...]
 
 ### 副作用说明
 
-每个ASC／BLF文件读一次开头与结尾。
+每个ASC／BLF／MF4文件读一次开头与结尾。
 
 返回类型：tuple[[SourceFiles](chronaxis.results.file_spans.md#api-SourceFiles), ...]。
 
-源码：[`src/chronaxis/results/file_spans.py:71`](../../../src/chronaxis/results/file_spans.py#L71)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/file_spans.py:73`](../../../src/chronaxis/results/file_spans.py#L73)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-locate"></a>
 ## `locate`
@@ -170,7 +172,7 @@ locate(files: tuple[FileSpan, ...], time_ns: int) -> tuple[tuple[FileSpan, ...],
 
 返回类型：tuple[tuple[[FileSpan](chronaxis.results.file_spans.md#api-FileSpan), ...], str]。
 
-源码：[`src/chronaxis/results/file_spans.py:108`](../../../src/chronaxis/results/file_spans.py#L108)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/file_spans.py:110`](../../../src/chronaxis/results/file_spans.py#L110)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-in_file_ns"></a>
 ## `in_file_ns`
@@ -198,7 +200,7 @@ in_file_ns(span: FileSpan, time_ns: int) -> int | None
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/results/file_spans.py:130`](../../../src/chronaxis/results/file_spans.py#L130)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/file_spans.py:132`](../../../src/chronaxis/results/file_spans.py#L132)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-clock_text"></a>
 ## `clock_text`
@@ -226,13 +228,13 @@ clock_text(span: FileSpan, time_ns: int) -> str | None
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/results/file_spans.py:135`](../../../src/chronaxis/results/file_spans.py#L135)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/file_spans.py:137`](../../../src/chronaxis/results/file_spans.py#L137)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-124"></a>
-### 第124行匿名函数
+<a id="lambda-126"></a>
+### 第126行匿名函数
 
 ```python
 lambda item: item.last_ns
@@ -242,8 +244,8 @@ lambda item: item.last_ns
 |---|---|---|
 |`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-126"></a>
-### 第126行匿名函数
+<a id="lambda-128"></a>
+### 第128行匿名函数
 
 ```python
 lambda item: item.first_ns

@@ -29,8 +29,8 @@
   "files": [
     {
       "path": "exports/export-00000000/manifest.json",
-      "bytes": 291,
-      "sha256": "7f780755b0a110722b8fdf5476abde944247a6540a843921ad9a6cb431b55145",
+      "bytes": 314,
+      "sha256": "118896e71af7603e05a9e92d031577abd1388aa059c41cc96c2a2cef8fc7ca62",
       "status": "completed"
     },
     {
@@ -42,7 +42,7 @@
     {
       "path": "exports.jsonl",
       "bytes": 261,
-      "sha256": "560f25c86af2c218d8c4adcd228b34da1f2b032ed9bd6728020d792e8bdf4a6c"
+      "sha256": "fb58b150f30d9ae98fbff5ffaedcd96c723577380a09a4d6909f4d36de77de45"
     },
     {
       "path": "session_results.csv",

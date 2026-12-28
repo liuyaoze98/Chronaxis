@@ -60,7 +60,7 @@ PlanValidationError为bits与signal同时出现、signal用了位段的保留前
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/planning/bit_signals.py:17`](../../../src/chronaxis/planning/bit_signals.py#L17)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/bit_signals.py:17`](../../../src/chronaxis/planning/bit_signals.py#L17)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-bit_signal_users"></a>
 ## `bit_signal_users`
@@ -88,7 +88,7 @@ bit_signal_users(signals: object, sources: object) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/planning/bit_signals.py:41`](../../../src/chronaxis/planning/bit_signals.py#L41)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/bit_signals.py:41`](../../../src/chronaxis/planning/bit_signals.py#L41)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-bit_signal_users-add"></a>
 ### `bit_signal_users.add`
@@ -117,4 +117,4 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/bit_signals.py:58`](../../../src/chronaxis/planning/bit_signals.py#L58)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/bit_signals.py:58`](../../../src/chronaxis/planning/bit_signals.py#L58)（行号对应 Chronaxis 0.7.0 源码）。

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 290" width="1010" height="290" role="img" aria-labelledby="desc" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Segoe UI',Arial,sans-serif">
+<desc id="desc">How to read an event chart: the current as a step line, broken from 16 s to 17.5 s where there is no usable value; the dashed line at 100 is the number that the condition compares the signal with; the dark shading from 12 s to 15 s is the event of this chart and the light shading from 19 s is another event of the same rule; the pane below is the state signal mode, with one row for each state text.</desc>
+<rect width="1010" height="290" fill="#ffffff"/>
+<text x="16" y="20" font-size="13" font-weight="bold" fill="#1c1c1c">Event 3: over_current</text>
+<text x="16" y="37" font-size="12" fill="#555555">12 s to 15 s, 3 s</text>
+<rect x="646" y="50" width="48" height="195" fill="#eceff4"/>
+<rect x="310" y="50" width="144" height="195" fill="#cdd6e4"/>
+<line x1="118" x2="118" y1="50" y2="245" stroke="#e2e4e8"/>
+<line x1="214" x2="214" y1="50" y2="245" stroke="#e2e4e8"/>
+<line x1="310" x2="310" y1="50" y2="245" stroke="#e2e4e8"/>
+<line x1="406" x2="406" y1="50" y2="245" stroke="#e2e4e8"/>
+<line x1="502" x2="502" y1="50" y2="245" stroke="#e2e4e8"/>
+<line x1="598" x2="598" y1="50" y2="245" stroke="#e2e4e8"/>
+<line x1="694" x2="694" y1="50" y2="245" stroke="#e2e4e8"/>
+<line x1="70" x2="694" y1="170.0" y2="170.0" stroke="#e2e4e8"/>
+<text x="62" y="174.0" font-size="11" fill="#4a4f57" text-anchor="end">0</text>
+<line x1="70" x2="694" y1="132.5" y2="132.5" stroke="#e2e4e8"/>
+<text x="62" y="136.5" font-size="11" fill="#4a4f57" text-anchor="end">50</text>
+<line x1="70" x2="694" y1="95.0" y2="95.0" stroke="#e2e4e8"/>
+<text x="62" y="99.0" font-size="11" fill="#4a4f57" text-anchor="end">100</text>
+<line x1="70" x2="694" y1="57.5" y2="57.5" stroke="#e2e4e8"/>
+<text x="62" y="61.5" font-size="11" fill="#4a4f57" text-anchor="end">150</text>
+<line x1="76" x2="92" y1="58" y2="58" stroke="#257de0" stroke-width="2"/><text x="98" y="62" font-size="12" fill="#1c1c1c">current (A)</text>
+<path d="M70 140.0V140.0H166V117.5H238.0V98.75H310V80.0H358V68.75H406V87.5H454V125.0H502M574.0 110.0H646V76.25H694" fill="none" stroke="#257de0" stroke-width="1.6" stroke-linejoin="round"/>
+<line x1="70" x2="694" y1="95.0" y2="95.0" stroke="#257de0" stroke-width="1.2" stroke-dasharray="6 4.5"/>
+<text x="700" y="99.0" font-size="11" fill="#1c1c1c">100</text>
+<line x1="70" x2="694" y1="205" y2="205" stroke="#e2e4e8"/><text x="62" y="209" font-size="11" fill="#4a4f57" text-anchor="end">fault</text>
+<line x1="70" x2="694" y1="221" y2="221" stroke="#e2e4e8"/><text x="62" y="225" font-size="11" fill="#4a4f57" text-anchor="end">run</text>
+<line x1="70" x2="694" y1="237" y2="237" stroke="#e2e4e8"/><text x="62" y="241" font-size="11" fill="#4a4f57" text-anchor="end">idle</text>
+<line x1="76" x2="92" y1="192" y2="192" stroke="#257de0" stroke-width="2"/><text x="98" y="196" font-size="12" fill="#1c1c1c">mode</text>
+<path d="M70 237H238.0V221H574.0V237H694" fill="none" stroke="#257de0" stroke-width="1.6" stroke-linejoin="round"/>
+<line x1="70" x2="694" y1="245" y2="245" stroke="#7c828c"/>
+<text x="118" y="260" font-size="11" fill="#4a4f57" text-anchor="middle">8 s</text>
+<text x="214" y="260" font-size="11" fill="#4a4f57" text-anchor="middle">10 s</text>
+<text x="310" y="260" font-size="11" fill="#4a4f57" text-anchor="middle">12 s</text>
+<text x="406" y="260" font-size="11" fill="#4a4f57" text-anchor="middle">14 s</text>
+<text x="502" y="260" font-size="11" fill="#4a4f57" text-anchor="middle">16 s</text>
+<text x="598" y="260" font-size="11" fill="#4a4f57" text-anchor="middle">18 s</text>
+<text x="694" y="260" font-size="11" fill="#4a4f57" text-anchor="middle">20 s</text>
+<circle cx="202.0" cy="103.5" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="202.0" y="107.5" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">1</text>
+<circle cx="538.0" cy="125.0" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="538.0" y="129.0" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">2</text>
+<circle cx="578.8000000000001" cy="83.0" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="578.8000000000001" y="87.0" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">3</text>
+<circle cx="382.0" cy="62" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="382.0" y="66" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">4</text>
+<circle cx="670.0" cy="62" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="670.0" y="66" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">5</text>
+<circle cx="142.0" cy="221" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="142.0" y="225" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">6</text>
+<circle cx="738" cy="66" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="738" y="70" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">1</text>
+<text x="754" y="70" font-size="12" fill="#1c1c1c">Step line</text>
+<text x="754" y="84" font-size="11" fill="#555555">a value holds until the next one</text>
+<circle cx="738" cy="96" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="738" y="100" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">2</text>
+<text x="754" y="100" font-size="12" fill="#1c1c1c">Broken line</text>
+<text x="754" y="114" font-size="11" fill="#555555">no usable value in this stretch</text>
+<circle cx="738" cy="126" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="738" y="130" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">3</text>
+<text x="754" y="130" font-size="12" fill="#1c1c1c">Dashed line</text>
+<text x="754" y="144" font-size="11" fill="#555555">the number in the condition</text>
+<circle cx="738" cy="156" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="738" y="160" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">4</text>
+<text x="754" y="160" font-size="12" fill="#1c1c1c">Dark shading</text>
+<text x="754" y="174" font-size="11" fill="#555555">the event of this chart</text>
+<circle cx="738" cy="186" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="738" y="190" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">5</text>
+<text x="754" y="190" font-size="12" fill="#1c1c1c">Light shading</text>
+<text x="754" y="204" font-size="11" fill="#555555">other events of the same rule</text>
+<circle cx="738" cy="216" r="9" fill="#ffffff" stroke="#b4462a" stroke-width="1.2"/><text x="738" y="220" font-size="11" font-weight="bold" fill="#b4462a" text-anchor="middle">6</text>
+<text x="754" y="220" font-size="12" fill="#1c1c1c">State signal</text>
+<text x="754" y="234" font-size="11" fill="#555555">its own pane, a row for each text</text>
+</svg>

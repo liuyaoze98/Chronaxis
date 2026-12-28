@@ -19,7 +19,7 @@
 
 |对象|用途|
 |---|---|
-|[`FrameExportSpec`](#api-FrameExportSpec)|声明报文写成ASC还是BLF，以及怎样解释原时间。无日期数据写BLF须明确采集日期和时区。|
+|[`FrameExportSpec`](#api-FrameExportSpec)|声明报文写成哪种格式（ASC、BLF、MF4或CSV），以及怎样解释原时间。无日期数据写BLF或MF4须明确采集日期和时区。|
 |[`FrameExportSpec.__post_init__`](#api-FrameExportSpec-__post_init__)|核格式与时间。|
 |[`FrameExportSpec.date_origin_ns`](#api-FrameExportSpec-date_origin_ns)|取得capture_date当地零点。|
 |[`FrameExportSpec.zone_shift_ns`](#api-FrameExportSpec-zone_shift_ns)|记录时钟换到目标时区的平移。|
@@ -53,11 +53,13 @@ from ..core.validation import require_identifier, require_text
 from ..execution.history import _metadata_bytes
 from ..legacy.records import LegacyRawFrame, StoredRawFrame, frame_to_dict
 from ..legacy.export_write import LegacyCANProcessWrite
+from ..sources.frame_kinds import unhandled_kind
 from ..sources.raw_can import RawCANRecord
 from ..sources.text_can_decode import DecodedCANRecord
 from ..timebase.conversion import require_int64_ns, checked_add_ns, convert_time
 from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from .export_files import ExportFiles
+from .frame_names import FORMATS
 ```
 
 </details>
@@ -65,7 +67,7 @@ from .export_files import ExportFiles
 <a id="api-FrameExportSpec"></a>
 ## `FrameExportSpec`
 
-声明报文写成ASC还是BLF，以及怎样解释原时间。无日期数据写BLF须明确采集日期和时区。
+声明报文写成哪种格式（ASC、BLF、MF4或CSV），以及怎样解释原时间。无日期数据写BLF或MF4须明确采集日期和时区。
 
 ```python
 class FrameExportSpec
@@ -85,7 +87,7 @@ class FrameExportSpec
 |`name`|str &#124; None|否|None|计划阶段与写出前都会核对。None只在尚未填写的中间状态出现，写出时报错。|
 |`frame_filter`|[FrameFilter](chronaxis.results.frame_filter.md#api-FrameFilter) &#124; None|否|None|按报文ID与通道筛选（CAN-TOOLS-01，results.frame_filter.FrameFilter）；None表示写出全部报文。|
 
-源码：[`src/chronaxis/results/frame_exports.py:36`](../../../src/chronaxis/results/frame_exports.py#L36)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:38`](../../../src/chronaxis/results/frame_exports.py#L38)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameExportSpec-__post_init__"></a>
 ### `FrameExportSpec.__post_init__`
@@ -115,7 +117,7 @@ FrameExportSpec.__post_init__()
 
 - `ValueError`：`Raw frame export needs asc/blf and an integer offset` - `ValueError`：`The source time must be set to relative or epoch; dates are not guessed from the size of the numbers` - `ValueError`：`The capture date and time zone must be given together` - `ValueError`：`A BLF export needs the real capture date and time zone` - `ValueError`：`Needs a real capture date as YYYY-MM-DD and a valid whole-minute time zone` - `ValueError`：`Absolute times cannot have the capture date added again`
 
-源码：[`src/chronaxis/results/frame_exports.py:62`](../../../src/chronaxis/results/frame_exports.py#L62)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:64`](../../../src/chronaxis/results/frame_exports.py#L64)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameExportSpec-date_origin_ns"></a>
 ### `FrameExportSpec.date_origin_ns`
@@ -143,7 +145,7 @@ int64溢出。
 
 写出的ASC日期行与BLF文件头都是当地时间，日期零点不再按时区换算。
 
-源码：[`src/chronaxis/results/frame_exports.py:97`](../../../src/chronaxis/results/frame_exports.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:100`](../../../src/chronaxis/results/frame_exports.py#L100)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameExportSpec-zone_shift_ns"></a>
 ### `FrameExportSpec.zone_shift_ns`
@@ -169,7 +171,7 @@ int纳秒；没有可换算的两个时区时为0。
 
 无。
 
-源码：[`src/chronaxis/results/frame_exports.py:108`](../../../src/chronaxis/results/frame_exports.py#L108)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:111`](../../../src/chronaxis/results/frame_exports.py#L111)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-split_output_names"></a>
 ## `split_output_names`
@@ -185,7 +187,7 @@ split_output_names(paths: 'Sequence[Path | str]', export_format: str, template: 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`paths`|Sequence[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; str]|是|无|位置或关键字。来源的各个文件路径（配置里的先后，已展开目录与通配符）。|
-|`export_format`|str|是|无|位置或关键字。'asc'、'blf'或'csv'。|
+|`export_format`|str|是|无|位置或关键字。'asc'、'blf'、'csv'或'mf4'。|
 |`template`|str|是|无|位置或关键字。用户给的名字（frame_names.name_template核对过、不带扩展名）；多个源文件时必须含{source}。|
 
 ### 返回说明
@@ -198,7 +200,7 @@ ValueError为名字里有{source}以外没填的占位符、填入后含不允�
 
 返回类型：tuple[str, ...]。
 
-源码：[`src/chronaxis/results/frame_exports.py:116`](../../../src/chronaxis/results/frame_exports.py#L116)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:119`](../../../src/chronaxis/results/frame_exports.py#L119)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ExportCANFrame"></a>
 ## `ExportCANFrame`
@@ -222,7 +224,7 @@ class ExportCANFrame
 |`remote_dlc_known`|bool|否|True|远程帧的长度是否由原记录明确给出；未知不能写成零。|
 |`clock_anchor_ns`|int &#124; None|否|None|来源带日期时该帧的日期参照（不带时区的当地时间纳秒）；output_time_ns此时是记录时钟。None表示没有日期。|
 
-源码：[`src/chronaxis/results/frame_exports.py:136`](../../../src/chronaxis/results/frame_exports.py#L136)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:139`](../../../src/chronaxis/results/frame_exports.py#L139)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ExportCANFrame-__post_init__"></a>
 ### `ExportCANFrame.__post_init__`
@@ -252,7 +254,7 @@ ExportCANFrame.__post_init__()
 
 - `TypeError`：`An exported frame needs a non-negative record index and a LegacyRawFrame` - `ValueError`：`Invalid exported frame kind or location` - `TypeError`：`A frame location must be a tuple of finite key values` - `ValueError`：`Frame location is duplicated or not finite`
 
-源码：[`src/chronaxis/results/frame_exports.py:149`](../../../src/chronaxis/results/frame_exports.py#L149)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:152`](../../../src/chronaxis/results/frame_exports.py#L152)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SkippedCANFrame"></a>
 ## `SkippedCANFrame`
@@ -271,7 +273,7 @@ class SkippedCANFrame
 |`reason`|str|是|无|未生成原因，例如缺少端点或两端间隔过大。|
 |`details`|str|是|无|补充定位信息的不可变键值对元组；不放伪造报文字节。|
 
-源码：[`src/chronaxis/results/frame_exports.py:172`](../../../src/chronaxis/results/frame_exports.py#L172)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:175`](../../../src/chronaxis/results/frame_exports.py#L175)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SkippedCANFrame-__post_init__"></a>
 ### `SkippedCANFrame.__post_init__`
@@ -301,7 +303,7 @@ SkippedCANFrame.__post_init__()
 
 - `ValueError`：`A frame that was not written needs a finite reason and a JSON note`
 
-源码：[`src/chronaxis/results/frame_exports.py:179`](../../../src/chronaxis/results/frame_exports.py#L179)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:182`](../../../src/chronaxis/results/frame_exports.py#L182)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-as_export_frame"></a>
 ## `as_export_frame`
@@ -331,7 +333,7 @@ ExportCANFrame。
 
 - `TypeError`：`Frame export needs the raw and decoded temporary records of the same run`
 
-源码：[`src/chronaxis/results/frame_exports.py:187`](../../../src/chronaxis/results/frame_exports.py#L187)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:190`](../../../src/chronaxis/results/frame_exports.py#L190)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_asc_date"></a>
 ## `_asc_date`
@@ -358,7 +360,7 @@ ValueError为年份超出1至9999。
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_exports.py:212`](../../../src/chronaxis/results/frame_exports.py#L212)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:215`](../../../src/chronaxis/results/frame_exports.py#L215)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_asc_time"></a>
 ## `_asc_time`
@@ -385,7 +387,7 @@ _asc_time(value: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_exports.py:230`](../../../src/chronaxis/results/frame_exports.py#L230)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:233`](../../../src/chronaxis/results/frame_exports.py#L233)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_asc_line"></a>
 ## `_asc_line`
@@ -415,7 +417,7 @@ _asc_line(record, output_ns)
 
 - `ValueError`：`ASC needs a non-negative time and an explicit 0-based integer channel` - `ValueError`：`ASC standard frame ID is longer than 11 bits` - `ValueError`：`An ASC remote frame must be classic CAN, with no data and a DLC from 0 to 8` - `ValueError`：`ASC FD length and DLC do not match` - `ValueError`：`ASC classic frame length does not match`
 
-源码：[`src/chronaxis/results/frame_exports.py:236`](../../../src/chronaxis/results/frame_exports.py#L236)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:239`](../../../src/chronaxis/results/frame_exports.py#L239)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_OutputClock"></a>
 ## `_OutputClock`
@@ -431,7 +433,7 @@ _OutputClock(spec: 'FrameExportSpec')
 ```
 
 
-源码：[`src/chronaxis/results/frame_exports.py:282`](../../../src/chronaxis/results/frame_exports.py#L282)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:295`](../../../src/chronaxis/results/frame_exports.py#L295)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_OutputClock-__init__"></a>
 ### `_OutputClock.__init__`
@@ -456,7 +458,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/results/frame_exports.py:290`](../../../src/chronaxis/results/frame_exports.py#L290)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:303`](../../../src/chronaxis/results/frame_exports.py#L303)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_OutputClock-_start"></a>
 ### `_OutputClock._start`
@@ -483,7 +485,7 @@ ValueError为带日期来源又填capture_date，或没有日期却要写BLF。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_exports.py:296`](../../../src/chronaxis/results/frame_exports.py#L296)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:309`](../../../src/chronaxis/results/frame_exports.py#L309)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_OutputClock-output"></a>
 ### `_OutputClock.output`
@@ -510,7 +512,7 @@ ValueError为非epoch模式下带日期与不带日期的帧混合；int64越界
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/frame_exports.py:313`](../../../src/chronaxis/results/frame_exports.py#L313)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:326`](../../../src/chronaxis/results/frame_exports.py#L326)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_asc_head"></a>
 ## `_asc_head`
@@ -539,7 +541,7 @@ CR+LF分行的bytes。
 
 返回类型：bytes。
 
-源码：[`src/chronaxis/results/frame_exports.py:342`](../../../src/chronaxis/results/frame_exports.py#L342)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:355`](../../../src/chronaxis/results/frame_exports.py#L355)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-export_can_frames"></a>
 ## `export_can_frames`
@@ -581,4 +583,4 @@ export_can_frames(records, spec, interval, destination, budget, *, source, devic
 
 - `TypeError`：`Frame export needs a FrameExportSpec and an Interval` - `ValueError`：`Frame export needs a real device and an optional cancel callback` - `ValueError`：`Time goes backwards in the exported frames; the original records are not reordered` - `ValueError`：`Time goes backwards in the records of frames that were not written` - `ValueError`：`The BLF writer does not support dates before 1990, and the date is not replaced with a fixed reference date` - `ValueError`：`BLF needs an explicit integer channel from 0 to 65534, so the writer does not change channels silently`
 
-源码：[`src/chronaxis/results/frame_exports.py:357`](../../../src/chronaxis/results/frame_exports.py#L357)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_exports.py:370`](../../../src/chronaxis/results/frame_exports.py#L370)（行号对应 Chronaxis 0.7.0 源码）。

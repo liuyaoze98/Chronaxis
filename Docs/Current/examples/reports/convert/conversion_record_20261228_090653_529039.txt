@@ -1,0 +1,39 @@
+Chronaxis conversion record
+created        2026-12-28 09:06:53 +08:00
+
+input          data/can/signals/edit.yaml
+source files   1
+  1  C:\Chronaxis-Work\report-samples\examples\data\can\signals\vehicle.asc
+
+output folder  C:\Chronaxis-Work\report-samples\examples\report-convert
+output format  ASC, one file per source file
+file order     merge_by_time (frames sorted by recorded time)
+
+edits          1
+note           counters and checksums were corrected for the messages listed in protection: checksums were recalculated only in frames whose content changed
+  edit 1: PackVoltage in BMS_Status (0x1E5) of vehicle.dbc on channel 1, set to 400 V = code 4000 (0x0FA0), bytes 0-1, little_endian, unsigned
+    frames hit    5
+    changed       5
+    already set   0
+    first change  2026-07-03 15:59:06.000
+    last change   2026-07-03 15:59:09.500
+
+protection     2
+  protection 1: BMS_Status (0x1E5) on channel 1: counter BMS_Counter (byte 6 bits 0-3, 0 to 15), checksum BMS_Checksum (byte 7), sum_xor_ff over every byte except byte 7
+    checksum     recalculated in 4 frames
+    counter      renumbered in 0 frames
+    too short    1 frame skipped: shorter than the counter or checksum byte
+    source file  0 of 4 checksums do not match the algorithm, 0 counter gaps
+  protection 2: VCU1 (0x2AE) on channel 1: counter VCU_Counter (byte 6 bits 0-3, 0 to 15), checksum VCU_Checksum (byte 7), sum_xor_ff over every byte except byte 7
+    checksum     recalculated in 0 frames
+    counter      renumbered in 0 frames
+    source file  0 of 7 checksums do not match the algorithm, 0 counter gaps
+
+output files   1
+  vehicle_400V.asc
+    sources    vehicle.asc
+    frames     22
+    from       2026-07-03 15:59:06.000
+    to         2026-07-03 15:59:09.500
+    date line  2026-07-03 15:59:06.000
+    times      recorded date and time

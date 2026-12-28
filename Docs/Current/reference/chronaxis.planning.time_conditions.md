@@ -69,7 +69,7 @@ CAN文件来源为'when the files are opened'（读各文件第一条报文才�
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/time_conditions.py:26`](../../../src/chronaxis/planning/time_conditions.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/time_conditions.py:26`](../../../src/chronaxis/planning/time_conditions.py#L26)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-require_not_time_name"></a>
 ## `require_not_time_name`
@@ -98,7 +98,7 @@ PlanValidationError为名字是time、elapsed或time_of_day。
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/time_conditions.py:37`](../../../src/chronaxis/planning/time_conditions.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/time_conditions.py:37`](../../../src/chronaxis/planning/time_conditions.py#L37)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-rule_time_source"></a>
 ## `rule_time_source`
@@ -129,7 +129,7 @@ PlanValidationError为没有时间比较却写了time_source、time_source不是
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/planning/time_conditions.py:49`](../../../src/chronaxis/planning/time_conditions.py#L49)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/time_conditions.py:49`](../../../src/chronaxis/planning/time_conditions.py#L49)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_inferred_source"></a>
 ## `_inferred_source`
@@ -159,7 +159,7 @@ PlanValidationError为条件里的信号来自几个来源，或条件里只有�
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/time_conditions.py:83`](../../../src/chronaxis/planning/time_conditions.py#L83)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/time_conditions.py:83`](../../../src/chronaxis/planning/time_conditions.py#L83)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_file_entries"></a>
 ## `_file_entries`
@@ -178,7 +178,7 @@ _file_entries(source: 'SourcePlan') -> tuple
 
 ### 返回说明
 
-((路径, 种类'asc'、'blf'或'csv', CSV的时间声明或None), ...)；信号表与内存来源为空元组。
+((路径, 种类'asc'、'blf'、'mdf'或'csv', CSV的时间声明或None), ...)；信号表与内存来源为空元组。
 
 ### 异常说明
 
@@ -186,7 +186,7 @@ _file_entries(source: 'SourcePlan') -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/planning/time_conditions.py:109`](../../../src/chronaxis/planning/time_conditions.py#L109)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/time_conditions.py:109`](../../../src/chronaxis/planning/time_conditions.py#L109)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_check_constant"></a>
 ## `_check_constant`
@@ -215,7 +215,7 @@ PlanValidationError为写法与来源记录时间的方式不符（含相对时�
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/time_conditions.py:129`](../../../src/chronaxis/planning/time_conditions.py#L129)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/time_conditions.py:128`](../../../src/chronaxis/planning/time_conditions.py#L128)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_check_records_constant"></a>
 ## `_check_records_constant`
@@ -244,7 +244,7 @@ PlanValidationError为来源是相对时间（没有日期）；time只写时刻
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/time_conditions.py:178`](../../../src/chronaxis/planning/time_conditions.py#L178)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/time_conditions.py:177`](../../../src/chronaxis/planning/time_conditions.py#L177)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_check_csv_constant"></a>
 ## `_check_csv_constant`
@@ -274,4 +274,4 @@ PlanValidationError为写法与时间列不符，或ISO时间列没有时区却�
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/time_conditions.py:222`](../../../src/chronaxis/planning/time_conditions.py#L222)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/time_conditions.py:221`](../../../src/chronaxis/planning/time_conditions.py#L221)（行号对应 Chronaxis 0.7.0 源码）。

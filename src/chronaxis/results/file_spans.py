@@ -4,8 +4,8 @@
 输入: 运行开始时已经定下各文件最终时间偏移的分析计划（AnalysisRunner在读取前完成这一步）。
 输出: 每个来源的SourceFiles——能定位的来源带每个文件的第一帧、最后一帧分析时间、文件内时间与分析时间的差、日期参照；
     不能定位的来源只列路径并写明原因。locate把一个分析时刻归到文件。
-流程: ASC、BLF文件只读开头与结尾（复用分卷接续用的file_edges；整批读不认的写法退回逐条读这一个文件）。
-    “文件内时间”就是用户打开文件能看到的时间：ASC每行开头的秒数，BLF单独打开时时间轴上的秒数。
+流程: ASC、BLF、MF4文件只读开头与结尾（复用分卷接续用的file_edges；整批读不认的写法、几种记录混写的MF4读完这一个文件）。
+    “文件内时间”就是用户打开文件能看到的时间：ASC每行开头的秒数，BLF、MF4单独打开时时间轴上的秒数。
 约束: 只在用户请求事件报告时调用；不改读取、解码与分析；不写文件。信号CSV、原始报文CSV、内存来源这一版不做文件定位。
 """
 
@@ -14,6 +14,8 @@ from pathlib import Path
 
 from ..sources.asc import ASCSpec
 from ..sources.blf import BLFSpec
+from ..sources.frame_kinds import frame_kind
+from ..sources.mdf_spec import MDFSpec
 
 AFTER_LAST = 'after last frame'  # 时刻晚于所列文件的最后一帧（落在空档里，或在最后一个文件结束之后）。
 BEFORE_FIRST = 'before first frame'  # 时刻早于所有文件的第一帧。
@@ -46,7 +48,7 @@ class SourceFiles:
     reason: str = ''  # 不能定位时的英文说明。
 
 
-def _span(spec: 'ASCSpec | BLFSpec', name: str) -> FileSpan:
+def _span(spec: 'ASCSpec | BLFSpec | MDFSpec', name: str) -> FileSpan:
     """读一个文件的时间范围。
 
     参数: spec为这个文件最终的读取声明；name为报告里显示的名字。
@@ -72,8 +74,8 @@ def plan_source_files(plan: 'AnalysisPlan') -> tuple[SourceFiles, ...]:
     """取计划里每个来源的输入文件及其时间范围。
 
     参数: plan为已定下各文件最终时间偏移的分析计划。
-    返回: 与plan.sources一一对应的SourceFiles。ASC／BLF来源带时间范围；其他来源只列路径并写明不做文件定位。
-    异常: 读取或格式错误原样传出。副作用: 每个ASC／BLF文件读一次开头与结尾。
+    返回: 与plan.sources一一对应的SourceFiles。ASC／BLF／MF4来源带时间范围；其他来源只列路径并写明不做文件定位。
+    异常: 读取或格式错误原样传出。副作用: 每个ASC／BLF／MF4文件读一次开头与结尾。
     """
     from ..sources.can_spec import LegacyCANSpec
     from ..sources.text_can_spec import CANTextSpec
@@ -95,10 +97,10 @@ def plan_source_files(plan: 'AnalysisPlan') -> tuple[SourceFiles, ...]:
         files, located = [], True
         for spec in specs:
             name = (source.name + ':' if prefixed else '') + Path(spec.path).name
-            if type(spec) in (ASCSpec, BLFSpec):
+            if frame_kind(spec) != 'csv':
                 files.append(_span(spec, name))
             else:
-                # 原始报文CSV与ASC、BLF不会混在一个来源里；出现时整个来源不做定位。
+                # 原始报文CSV与ASC、BLF、MF4不会混在一个来源里；出现时整个来源不做定位。
                 files.append(FileSpan(name, str(spec.path), None, None, None, None))
                 located = False
         result.append(SourceFiles(source.name, located, tuple(files), '' if located else 'not available for this source type'))

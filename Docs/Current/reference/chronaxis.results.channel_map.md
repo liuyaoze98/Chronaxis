@@ -44,7 +44,7 @@
 
 ```python
 from dataclasses import dataclass, replace
-from .direct_frames import FrameColumns, KIND_REMOTE
+from .direct_frames import FrameColumns
 ```
 
 </details>
@@ -70,7 +70,7 @@ class ChannelMap
 |`pairs`|tuple|是|无|((原通道, 新通道), ...)；整份改号时为空元组。|
 |`label`|str|是|无|用户的写法，报错与转换记录引用。|
 
-源码：[`src/chronaxis/results/channel_map.py:33`](../../../src/chronaxis/results/channel_map.py#L33)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:33`](../../../src/chronaxis/results/channel_map.py#L33)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChannelMap-words"></a>
 ### `ChannelMap.words`
@@ -98,7 +98,7 @@ ChannelMap.words() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/channel_map.py:45`](../../../src/chronaxis/results/channel_map.py#L45)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:45`](../../../src/chronaxis/results/channel_map.py#L45)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChannelMap-to_record"></a>
 ### `ChannelMap.to_record`
@@ -126,7 +126,7 @@ int（整份改号）或{'原通道': 新通道}。
 
 返回类型：int &#124; dict。
 
-源码：[`src/chronaxis/results/channel_map.py:51`](../../../src/chronaxis/results/channel_map.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:51`](../../../src/chronaxis/results/channel_map.py#L51)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_number"></a>
 ## `_number`
@@ -156,7 +156,7 @@ ValueError为不是正整数或超出1至upper（报错文字以where开头，�
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/channel_map.py:56`](../../../src/chronaxis/results/channel_map.py#L56)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:56`](../../../src/chronaxis/results/channel_map.py#L56)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-channel_map_from_value"></a>
 ## `channel_map_from_value`
@@ -185,7 +185,7 @@ ValueError为写法不对（英文，以where开头）。
 
 返回类型：[ChannelMap](chronaxis.results.channel_map.md#api-ChannelMap)。
 
-源码：[`src/chronaxis/results/channel_map.py:71`](../../../src/chronaxis/results/channel_map.py#L71)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:71`](../../../src/chronaxis/results/channel_map.py#L71)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_channel_map_option"></a>
 ## `parse_channel_map_option`
@@ -213,7 +213,7 @@ ValueError为写法不对（英文，以where开头）。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/channel_map.py:91`](../../../src/chronaxis/results/channel_map.py#L91)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:91`](../../../src/chronaxis/results/channel_map.py#L91)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-row_channels"></a>
 ## `row_channels`
@@ -229,7 +229,7 @@ row_channels(kind: np.ndarray, columns: FrameColumns) -> np.ndarray
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`kind`|np.ndarray|是|无|位置或关键字。一批帧的帧型（KIND_*，uint8）。|
-|`columns`|[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)|是|无|位置或关键字。这批帧的字段，错误帧、CAN FD帧在special里放原帧。|
+|`columns`|[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)|是|无|位置或关键字。这批帧的字段，错误帧与不规整的CAN FD帧在special里放原帧。|
 
 ### 返回说明
 
@@ -237,11 +237,11 @@ int64数组，长度与kind相同；原帧没有整数通道时为-1。
 
 ### 异常说明
 
-无。做法: 经典数据帧与远程帧直接取channel列；逐帧处理的帧（帧型大于远程帧）从原帧取通道（原帧通道从0起，加1）。
+无。做法: 直接取channel列；放了原帧的帧从原帧取通道（原帧通道从0起，加1）。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/channel_map.py:108`](../../../src/chronaxis/results/channel_map.py#L108)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:108`](../../../src/chronaxis/results/channel_map.py#L108)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChannelState"></a>
 ## `ChannelState`
@@ -261,7 +261,7 @@ ChannelState(mapping: 'ChannelMap | None', name: str) -> None
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('mapping', 'name', 'original', 'mapped')|限定实例内部可保存的属性名（mapping、name、original、mapped）；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/results/channel_map.py:126`](../../../src/chronaxis/results/channel_map.py#L126)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:125`](../../../src/chronaxis/results/channel_map.py#L125)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChannelState-__init__"></a>
 ### `ChannelState.__init__`
@@ -289,7 +289,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/channel_map.py:135`](../../../src/chronaxis/results/channel_map.py#L135)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:134`](../../../src/chronaxis/results/channel_map.py#L134)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChannelState-apply"></a>
 ### `ChannelState.apply`
@@ -317,7 +317,7 @@ ValueError为整份改号的文件里读到第二个通道（英文，说明怎�
 
 返回类型：[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)。
 
-源码：[`src/chronaxis/results/channel_map.py:146`](../../../src/chronaxis/results/channel_map.py#L146)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:145`](../../../src/chronaxis/results/channel_map.py#L145)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChannelState-unused"></a>
 ### `ChannelState.unused`
@@ -345,4 +345,4 @@ ChannelState.unused() -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/channel_map.py:189`](../../../src/chronaxis/results/channel_map.py#L189)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/channel_map.py:188`](../../../src/chronaxis/results/channel_map.py#L188)（行号对应 Chronaxis 0.7.0 源码）。

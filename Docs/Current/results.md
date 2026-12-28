@@ -24,8 +24,9 @@
 | v4 结果聚合 | `aggregation_results.csv`（聚合结果） | 一行对应一个组，列出数值、单位、候选数、参与数及排除原因。文件名带本次运行的时间后缀。 |
 | 明确请求贡献或输入追溯 | `contributions.csv`（贡献明细）、`input_trace.csv`（输入追溯） | 保留所需定位和原因，普通任务不产生。 |
 | 明确请求事件报告 | `event_report.txt`（事件报告） | 文本文件：各规则出现的次数、起止时间、持续时间、所在文件与文件内时间。见[事件报告](#event-report)。 |
+| 每次运行（默认写，可以关） | `run_report.html`（HTML报告） | 用浏览器打开的一页：输入、设置、规则、事件时间线、结果表、数据质量和事件前后的信号曲线。只给人看，程序仍读上面各表与运行清单。见[HTML报告](html-report.md)。 |
 
-共同的数据集、对象和会话名称只在本次运行清单的presentation.common_identity保存；出现多个值时，对应身份列才加入表中。区间编号只在本次输出内有效，不能用来跨次运行关联。信号CSV及ASC/BLF原帧导出保持各自的数据格式，不使用这套结果表结构。
+共同的数据集、对象和会话名称只在本次运行清单的presentation.common_identity保存；出现多个值时，对应身份列才加入表中。区间编号只在本次输出内有效，不能用来跨次运行关联。信号CSV、信号MF4及ASC、BLF、MF4原帧导出保持各自的数据格式，不使用这套结果表结构。
 
 时间列用精确十进制秒，例如922.346858001，不丢纳秒精度。时间保留分析原点，既不从首个结果重新归零，也不猜测日期或时区。绝对时间坐标仍按实际数值显示，不能把没有日期的信息解释成某天的钟表时间。
 
@@ -96,12 +97,14 @@ outputs:       # 只在程序需要原交换字段时增加这段
 ```text
 results/
   session_results_20261103_091500_123456.csv
+  run_report_20261103_091500_123456.html
   run_manifest_20261103_091500_123456.json
   session_results_20261103_092000_654321.csv
+  run_report_20261103_092000_654321.html
   run_manifest_20261103_092000_654321.json
 ```
 
-后缀使用本机时间，格式为年月日、时分秒、微秒；同刻或并发冲突时再加序号。它表示这批输出的命名时间，不改变报文时间、结果起止或能量。已有文件不会被覆盖，未请求的表和导出也不会生成。
+后缀使用本机时间，格式为年月日、时分秒、微秒；同刻或并发冲突时再加序号。它表示这批输出的命名时间，不改变报文时间、结果起止或能量。已有文件不会被覆盖，未请求的表和导出也不会生成。`run_report_<时间后缀>.html`是默认另写的[HTML报告](html-report.md)，加`--no-report`或在配置里写`outputs.html_report: false`就没有。
 
 程序先完成本次临时文件并关闭，再逐项发布，最后发布完成清单。只有清单存在且状态为completed，才表示这批输出已齐全。普通失败会清理本次拥有的文件；进程被强杀或断电可能留下没有完成清单的文件，不能把它们当成已完成结果。下次运行不会扫描或删除旧结果。本页结果发布流程已在 Windows 和[安装说明](installation.md)列出的 Linux 环境验证。Linux 发布需要 `renameat2`、目标文件系统支持 `RENAME_NOREPLACE`，且移动位于同一文件系统；其他系统和文件系统的支持范围以安装说明为准。
 
@@ -168,7 +171,7 @@ outputs:                                       # 选择额外导出的数据及�
 
 ```text
 Chronaxis event report
-software  0.6.0
+software  0.7.0
 dataset   charging_report
 times     seconds on the analysis time axis, not reset to zero
 in file   time counted inside that file: the time at the start of an ASC line, or the time shown when the file is opened alone
@@ -207,7 +210,7 @@ no.  rule           jump (s)  in file     at (s)  last update (s)  in file  at (
 
 |这一块|内容|怎么读|
 |---|---|---|
-|抬头|软件版本、数据集名，以及三行说明|`times`：时间是分析时间轴上的秒数，不归零。`in file`：文件内时间，就是打开这个文件能看到的时间——ASC每行开头的秒数，BLF单独打开时时间轴上的秒数。`duration`：持续时间是结束减开始。|
+|抬头|软件版本、数据集名，以及三行说明|`times`：时间是分析时间轴上的秒数，不归零。`in file`：文件内时间，就是打开这个文件能看到的时间——ASC每行开头的秒数，BLF、MF4单独打开时时间轴上的秒数。`duration`：持续时间是结束减开始。|
 |`Input files`|每个输入文件第一帧、最后一帧的时间，文件里有没有日期|本例两卷都没有日期行，所以`date in file`是`none`。|
 |`Rules`|每条规则一行：结果、次数、持续时间的合计、最短、最长|没有事件的规则也有一行，次数是0，`result`写原因。点事件没有持续时间，后三格为空。|
 |`Rule definitions`|每条规则的类型和条件原文|方便对照“这个名字是哪个条件”。|
@@ -390,6 +393,8 @@ for row in result.iter_calculations():
 ## 运行清单里有什么
 
 运行清单记录本次运行的基本信息：run_id、plan_hash、backend、config_version、started_at、device_label、software_version、source_time_interpretation、parsing_policy、process_count、worker_process_count、retain_work和detailed_diagnostics，以及本次实际写出的结果文件。process_count是本次生效的文件工作进程上限，已计入命令行或Python调用的覆盖；worker_process_count是实际启动并完成工作的文件工作进程数，0表示全部在主进程内完成。有持续条件规则被计算按事件统计时，selection_origins写明各规则的统计起点（`onset`或`confirmed`）。输入身份、会话边界、限制等只在实际适用时出现；在diagnostics中开启trace或integrity时，还会写入相应的诊断信息，见[执行设置](execution.md)。
+
+默认写了[HTML报告](html-report.md)时，清单的`outputs`最后多一项，就是报告文件；写不写报告、报告里画什么，都不改变`plan_hash`和清单的其他内容。
 
 普通运行不需要为清单做任何设置。读取清单时，先确认某个键存在再使用，不要假定所有可选字段都有值。字段的完整定义见[RunMetadata](public-api/RunMetadata.md)。
 

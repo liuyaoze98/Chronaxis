@@ -67,7 +67,7 @@ iter_events、iter_segments、iter_sequences、iter_calculations、iter_selectio
 | explain_analysis_plan(plan) | 返回实际依赖、间隔和资源声明，不运行 |
 | AnalysisRunner(...).run(plan, work_dir=None, *, process_count=None) | 沿用或覆盖文件读取进程上限；读输入、计算并占用暂存，返回需关闭的结果 |
 | AnalysisResult.write(output_dir) | 向可重复使用的目录发布带时间后缀的表和运行清单，返回OutputManifest |
-| load_batch_plan(path)、run_batch(...) | 加载批量清单并运行独立任务；子计划到任务启动时才加载 |
+| load_batch_plan(path)、run_batch(...) | 加载批量清单并运行独立任务；子计划到任务启动时才加载。默认另写[HTML报告](html-report.md)，`report=False`不写 |
 | build_preset(...)、resolve_preset_roles(...) | 检查预设角色并生成公共声明；通常直接写presets即可 |
 
 主要公开入口见[Python API索引](api.md)，精确签名与说明链接到对应定义。内部模块及私有实现另见[开发参考](reference/index.md)。

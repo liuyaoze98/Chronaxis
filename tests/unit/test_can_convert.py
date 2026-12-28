@@ -216,7 +216,7 @@ class ConvertTests(unittest.TestCase):
                          '    from       2026-07-03 03:59:06.250', '    to         2026-07-03 03:59:19.250',
                          '    date line  2026-07-03 03:59:06.250', '    times      recorded date and time'):
             self.assertIn(expected, text)
-        self.assertEqual(sorted(item.suffix for item in target.iterdir()), ['.asc', '.txt'])
+        self.assertEqual(sorted(item.suffix for item in target.iterdir()), ['.asc', '.html', '.txt'])  # HTML-REPORT-01起默认另写一份HTML报告。
 
     def test_filter_options(self):
         """CAN-TOOLS-01/C2：--id、--exclude-id、--channel只写出要的报文，与分析配置写同样filter只导出原帧逐字节相同；

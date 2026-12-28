@@ -9,8 +9,11 @@
       多个文件时写“文件名@秒数”；终点不写文件名时沿用起点的文件；只有一个输入文件时可以只写秒数。
     时刻没写am/pm按24小时制，写了按12小时制（12:00:00 am是零点，12:00:00 pm是中午）。
 换算: 每个文件先只读第一条报文，得到“文件里记录的时间”与分析时间之差（直接导出写出时用同样的换算）。
+    这里的分析时间是精确的：BLF取文件头开始时刻加对象里的整数时间戳，不经过读取库的浮点秒（BUG-RANGE-001），调用方也用同样的精确时间判断
+    一帧在不在段里（results.direct_frame_export的exact_ranges）。BLF在分析里用的时间另带不到1微秒的浮点尾数，规则里的时间条件
+    （execution.time_cuts）仍按那个时间换算，所以_clock与_exact_clock分开。
     日期时间与时刻按记录时间比较：取记录开始不晚于这个时刻的最后一个文件的换算；“文件名@秒数”用所写文件的换算。
-输出: Segment列表，每段为分析时间的[lower_ns, upper_ns)，一端不限时为None。
+输出: Segment列表，每段为分析时间的[lower_ns, upper_ns)，一端不限时为None；另带两端在文件记录的时间里是多少。
 约束: 只读每个文件的第一条报文；不改输入；不按电脑所在时区或日期猜值。
 """
 
@@ -75,6 +78,9 @@ class Segment:
     end: str | None = None  # 终点原样文字；不限或不截取时为None。
     form: str | None = None  # 起点或终点所用写法（datetime、time、timestamp、stamp），报错时按它写记录起止。
     clocks: tuple = field(default=(), compare=False, repr=False)  # 各文件的FileClock，报错时列出文件记录的起止，不参与比较。
+    start_ns: 'int | None' = field(default=None, compare=False)  # 起点在文件记录的时间里是多少（纳秒，按用户写的文字精确换算）；不限时为None。
+    stop_ns: 'int | None' = field(default=None, compare=False)  # 终点在文件记录的时间里是多少，写法同start_ns；不限时为None。
+    dated: 'bool | None' = field(default=None, compare=False)  # start_ns、stop_ns是带日期的当地时间（True）还是没有日期的经过时间（False）；两端不同，或来源是原始报文CSV时为None。
 
     def to_record(self) -> dict:
         """写进转换记录的内容。参数: 无。返回: dict（段名、原样写法、分析时间范围）。异常: 无。"""
@@ -143,7 +149,7 @@ def resolve_ranges(requests: tuple, files: tuple, source: 'SourcePlan', where: s
 
     参数:
         requests (tuple): RangeRequest序列；为空时返回一个不限范围的段（转换全部报文）。
-        files (tuple): 直接导出要读的各文件声明（ASCSpec、BLFSpec或CANCSVSpec，已按运行开始规则补好偏移）。
+        files (tuple): 直接导出要读的各文件声明（ASCSpec、BLFSpec、MDFSpec或CANCSVSpec，已按运行开始规则补好偏移）。
         source (SourcePlan): 计划里的来源（用来取时区声明）。
         where (str): 段的报错位置总称（'--range'或'$.ranges'）。
     返回: Segment列表，次序与requests相同。
@@ -159,37 +165,80 @@ def resolve_ranges(requests: tuple, files: tuple, source: 'SourcePlan', where: s
             if key in seen:
                 raise PlanValidationError(item.where, f'range name "{item.name}" is already used by {seen[key]}')
             seen[key] = item.where
-    clocks = tuple(_clock(spec, source) for spec in files)
+    clocks = tuple(_exact_clock(spec, source) for spec in files)
     result = []
     for item in requests:
-        lower, form, anchor = (None, None, None) if item.start is None else _bound(item.start, clocks, None, item.where + ' (start)')
-        upper, end_form, _ = (None, None, None) if item.end is None else _bound(item.end, clocks, anchor, item.where + ' (end)')
+        lower, form, anchor, start = (None,) * 4 if item.start is None else _bound(item.start, clocks, None, item.where + ' (start)')
+        upper, end_form, end_anchor, stop = (None,) * 4 if item.end is None else _bound(item.end, clocks, anchor, item.where + ' (end)')
         if lower is not None and upper is not None and lower >= upper:
             raise PlanValidationError(item.where, f'start {item.start} is not earlier than end {item.end}')
-        result.append(Segment(item.name, lower, upper, item.text, item.start, item.end, form or end_form, clocks))
+        # 两端各看是不是带日期的时间：写日期时间的是，写“文件名@秒数”的看那个文件有没有日期。
+        dated = {end == 'datetime' or chosen.form == 'datetime' for end, chosen in ((form, anchor), (end_form, end_anchor)) if end in ('datetime', 'stamp')}
+        whole = len(dated) == 1 and all(clock.kind != 'csv' for clock in clocks)
+        result.append(Segment(item.name, lower, upper, item.text, item.start, item.end, form or end_form, clocks, start, stop, dated.pop() if whole else None))
     return result
 
 
-def _clock(spec: 'ASCSpec | BLFSpec | CANCSVSpec', source: 'SourcePlan') -> FileClock:
+def _exact_clock(spec: 'ASCSpec | BLFSpec | MDFSpec | CANCSVSpec', source: 'SourcePlan') -> FileClock:
+    """一个文件的时间换算，全部是精确的整数纳秒（报文文件工具用，BUG-RANGE-001）。
+
+    参数: spec (ASCSpec | BLFSpec | MDFSpec | CANCSVSpec): 一个输入文件的读取声明；source (SourcePlan): 来源（取时区声明）。
+    返回: FileClock；ASC与原始报文CSV的时间是十进制文字精确换算的，MF4的时间本来就是整数，都与_clock相同。
+    异常: 见_clock。
+    BLF: 读取库把对象时间换成浮点秒，分析时间因此带不到1微秒的尾数，恰在边界上的帧会被判到另一边。这里取直接读取器给出的整数时间常数
+        （BLFFileScanner的key_base、out_base）与第一帧的整数对象时间；直接读取器打不开的文件退回_clock（这种文件写出时本来就会报错）。
+    """
+    from .results.budget import ResourceBudget
+    from .results.direct_blf import BLFFileScanner
+    from .results.direct_frames import DirectExportUnsupported
+    from .sources.blf import BLFSpec
+    from .sources.file_follow import _blf_first_stamp
+    if type(spec) is not BLFSpec:
+        return _clock(spec, source)
+    try:
+        scanner = BLFFileScanner(spec, ResourceBudget())
+        first = _blf_first_stamp(scanner)
+    except DirectExportUnsupported:
+        return _clock(spec, source)
+    if first is None:
+        return FileClock(spec.path, 'blf', 'datetime', None, None, None)
+    return FileClock(spec.path, 'blf', 'datetime' if scanner.anchor_ns is not None else 'stamp', scanner.key_base - scanner.out_base,
+                     first + scanner.out_base, scanner.out_base)
+
+
+def _clock(spec: 'ASCSpec | BLFSpec | MDFSpec | CANCSVSpec', source: 'SourcePlan') -> FileClock:
     """只读一个文件的第一条报文，得到它的时间换算。
 
-    参数: spec (ASCSpec | BLFSpec | CANCSVSpec): 一个输入文件的读取声明；source (SourcePlan): 来源（取时区声明）。返回: FileClock。
+    参数: spec (ASCSpec | BLFSpec | MDFSpec | CANCSVSpec): 一个输入文件的读取声明；source (SourcePlan): 来源（取时区声明）。返回: FileClock。
     异常: 读取或格式错误原样传出（与转换正式读取时相同的报错）。
     """
     from .results.budget import ResourceBudget
-    from .sources.asc import ASCRead, ASCSpec
-    from .sources.blf import BLFRead, BLFSpec
+    from .sources.asc import ASCRead
+    from .sources.blf import BLFRead
+    from .sources.frame_kinds import frame_kind, unhandled_kind
     from .sources.raw_csv import CANCSVRead
-    budget = ResourceBudget()
-    if type(spec) is ASCSpec:
-        reader, kind = ASCRead(spec, budget, retain_original=False, retain_source_time=True), 'asc'
-    elif type(spec) is BLFSpec:
-        reader, kind = BLFRead(spec, budget, retain_source_time=True), 'blf'
-    else:
+    budget, kind = ResourceBudget(), frame_kind(spec)
+    if kind == 'mdf' and source.source_type == 'signal_mdf':
+        # 测量信号没有“第一条报文”：文件头的开始时刻就是零点。
+        from .sources.mdf import file_clock
+        from .sources.mdf3_blocks import open_mdf
+        with open_mdf(spec.path, budget) as file:
+            clock = file_clock(file, spec)
+        return FileClock(spec.path, kind, 'datetime' if clock.anchor_ns is not None else 'stamp', clock.analysis_ns - clock.record_ns, clock.record_ns, clock.record_ns)
+    if kind == 'asc':
+        reader = ASCRead(spec, budget, retain_original=False, retain_source_time=True)
+    elif kind == 'blf':
+        reader = BLFRead(spec, budget, retain_source_time=True)
+    elif kind == 'mdf':
+        from .sources.mdf import MDFRead
+        reader = MDFRead(spec, budget, retain_source_time=True)
+    elif kind == 'csv':
         # 原始报文CSV缺帧型列时本来要查DBC补；这里只取时间，没有DBC，缺列时照常报“请补充列映射”。
         from .legacy.binding import FrameBindingResolver
-        reader, kind = CANCSVRead(spec, budget, retain_original=False, retain_source_time=True,
-                                  flag_resolver=FrameBindingResolver(None, ()).missing_flags), 'csv'
+        reader = CANCSVRead(spec, budget, retain_original=False, retain_source_time=True,
+                            flag_resolver=FrameBindingResolver(None, ()).missing_flags)
+    else:
+        raise unhandled_kind(kind, 'reading the clock of a file')
     try:
         record = next(iter(reader), None)
     finally:
@@ -215,7 +264,7 @@ def _bound(text: str, clocks: tuple, anchor: 'FileClock | None', where: str) -> 
 
     参数: text (str): 用户写的时间；clocks (tuple): 各文件的FileClock；anchor (FileClock | None): 起点用“文件名@秒数”时的文件，
         终点只写秒数时沿用；where (str): 报错位置。
-    返回: (分析时间纳秒, 写法, 用到“文件名@秒数”时的FileClock否则None)。
+    返回: (分析时间纳秒, 写法, 用到“文件名@秒数”时的FileClock否则None, 文件记录的时间纳秒)。
     异常: PlanValidationError为看不懂、与文件记录方式不符、文件不在输入里、文件没有报文或没有日期。
     """
     kinds = {item.kind for item in clocks}
@@ -236,16 +285,16 @@ def _bound(text: str, clocks: tuple, anchor: 'FileClock | None', where: str) -> 
         value = _decimal(seconds if sign else text, where)
         if chosen.shift_ns is None:
             raise PlanValidationError(where, f'{chosen.path.name} has no frames, so it cannot be used to cut')
-        return chosen.stamp_origin_ns + value + chosen.shift_ns, 'stamp', chosen
+        return chosen.stamp_origin_ns + value + chosen.shift_ns, 'stamp', chosen, chosen.stamp_origin_ns + value
     moment = _date_time(text, where)
     if moment is None:
         if _CLOCK.match(text):
-            raise PlanValidationError(where, f'"{text}" has only a time of day; ASC and BLF files record dates and times, so write the date too, '
+            raise PlanValidationError(where, f'"{text}" has only a time of day; ASC, BLF and MF4 files record dates and times, so write the date too, '
                                       'for example 2026-07-03 04:02:30, or write "FILE@SECONDS"')
-        raise PlanValidationError(where, f'cannot read the time "{text}"; for ASC and BLF write a date and time (2026-07-03 04:02:30.5) or "FILE@SECONDS"')
+        raise PlanValidationError(where, f'cannot read the time "{text}"; for ASC, BLF and MF4 write a date and time (2026-07-03 04:02:30.5) or "FILE@SECONDS"')
     record, zone = moment
     if zone is not None:
-        raise PlanValidationError(where, 'ASC and BLF are compared by the local date and time recorded in the file; do not write a time zone')
+        raise PlanValidationError(where, 'ASC, BLF and MF4 are compared by the date and time recorded in the file; do not write a time zone')
     dated = [item for item in clocks if item.form == 'datetime' and item.shift_ns is not None]
     if not dated:
         raise PlanValidationError(where, 'the input file has no date (no ASC date line), so a date and time cannot be used; write "FILE@SECONDS"')
@@ -255,14 +304,14 @@ def _bound(text: str, clocks: tuple, anchor: 'FileClock | None', where: str) -> 
     for item in dated:
         if item.first_ns <= record:
             chosen = item
-    return record + chosen.shift_ns, 'datetime', None
+    return record + chosen.shift_ns, 'datetime', None, record
 
 
 def _csv_bound(text: str, clocks: tuple, where: str) -> tuple:
     """换算原始报文CSV的一个端点（数值时间戳、时刻或ISO日期时间，与时间列一致）。
 
     参数: text (str): 用户写的时间；clocks (tuple): 各文件的FileClock（同一来源，写法相同）；where (str): 报错位置。
-    返回: (分析时间纳秒, 写法, None)。
+    返回: (分析时间纳秒, 写法, None, 文件记录的时间纳秒)。
     异常: PlanValidationError为写法与时间列不符、看不懂、ISO时间列没有时区又没写时区、文件都没有报文。
     """
     form = clocks[0].form
@@ -273,14 +322,15 @@ def _csv_bound(text: str, clocks: tuple, where: str) -> tuple:
     if form == 'timestamp':
         if not _NUMBER.match(text):
             raise PlanValidationError(where, f'the time column holds numeric timestamps; write only a timestamp (a number like those in the file), not "{text}"')
-        return int((Decimal(text) * clocks[0].unit_ns).to_integral_value()) + shift, 'timestamp', None
+        value = int((Decimal(text) * clocks[0].unit_ns).to_integral_value())
+        return value + shift, 'timestamp', None, value
     if form == 'time':
         if _DATE.match(text):
             raise PlanValidationError(where, 'the time column has times without a date; write only a time, for example 04:02:30.5')
         value = _time_of_day(text, where)
         if value is None:
             raise PlanValidationError(where, f'cannot read the time "{text}"; write 04:02:30.5 (24-hour) or 4:02:30.5 am (12-hour)')
-        return value + shift, 'time', None
+        return value + shift, 'time', None, value
     moment = _date_time(text, where)
     if moment is None:
         raise PlanValidationError(where, f'the time column holds dates and times; write the date too, for example 2026-07-03 04:02:30.5, not "{text}"')
@@ -289,7 +339,8 @@ def _csv_bound(text: str, clocks: tuple, where: str) -> tuple:
         zone = clocks[0].zone
     if zone is None:
         raise PlanValidationError(where, 'the dates and times in the time column are UTC; add a time zone after the time, for example 2026-07-03 04:02:30+08:00')
-    return record - zone * 60 * 10**9 + shift, 'datetime', None
+    record -= zone * 60 * 10**9
+    return record + shift, 'datetime', None, record
 
 
 def _named(name: str, clocks: tuple, where: str):
@@ -297,6 +348,7 @@ def _named(name: str, clocks: tuple, where: str):
 
     参数: name (str): 用户写的文件名或路径；clocks (tuple): 各文件的FileClock；where (str): 报错位置。
     返回: FileClock。异常: PlanValidationError为不在输入里，或同名文件不止一个。
+    同一个文件出现几次（比对时两边是同一个文件）、时间换算又相同时不算重名：写哪一次都是同一个时刻。
     """
     from pathlib import Path
     wanted = Path(name)
@@ -305,7 +357,7 @@ def _named(name: str, clocks: tuple, where: str):
     if not matches:
         raise PlanValidationError(where, f'"{name}" is not one of the input files; the input files are: '
                                   + ', '.join(item.path.name for item in clocks[:10]) + (' and more' if len(clocks) > 10 else ''))
-    if len(matches) > 1:
+    if any(item != matches[0] for item in matches[1:]):
         raise PlanValidationError(where, f'the input has more than one {wanted.name}; write the full path')
     return matches[0]
 

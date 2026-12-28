@@ -1,6 +1,6 @@
 # Comparing Two CAN Log Files Frame by Frame
 
-`chronaxis can compare` checks whether two ASC or BLF log files (or two groups of files) hold the same frames, and lists what differs: which frames are missing, which are extra, which have other data, which are at another time, and where each one is (file and frame number). It does not analyse or decode signals, so **no DBC is needed**.
+`chronaxis can compare` checks whether two ASC, BLF or MF4 log files (or two groups of files) hold the same frames, and lists what differs: which frames are missing, which are extra, which have other data, which are at another time, and where each one is (file and frame number). It does not analyse or decode signals, so **no DBC is needed**.
 
 Typical uses:
 
@@ -60,11 +60,11 @@ The first line, `result`, is the result: `identical` means the two sides hold th
 <a id="compare-input"></a>
 ## The two inputs
 
-A and B are each one file, one folder or one wildcard, written like the [input of the convert command](frame-convert.md#convert-input). When a side has several files (for example volumes), they are first joined into one by `--file-merge` (default `merge_by_time`: all frames sorted by recorded time) and then compared with the other side. So "several volumes against one joined file" and "ten BLF files against ten ASC files" can be compared directly, and the two sides may have different formats (ASC against BLF).
+A and B are each one file, one folder or one wildcard, written like the [input of the convert command](frame-convert.md#convert-input). When a side has several files (for example volumes), they are first joined into one by `--file-merge` (default `merge_by_time`: all frames sorted by recorded time) and then compared with the other side. So "several volumes against one joined file" and "ten BLF files against ten ASC files" can be compared directly, and the two sides may have different formats (for example ASC against BLF, or BLF against MF4).
 
 - When one side needs several files that are not in one folder and cannot be written with one wildcard, use a [comparison configuration file](#compare-config).
 - Raw frame CSV needs a column mapping, so it also needs a comparison configuration file.
-- **The times recorded in the files** are compared: ASC with a date line and BLF are compared by date and time, also when the formats differ (ASC against BLF). When one side has dates and the other does not (ASC without a date line), times cannot be compared and a setting error is reported; then compare only the content with `--ignore time`, or give the files without a date a `start` in a comparison configuration file (see [Comparing with a configuration file](#compare-config)).
+- **The times recorded in the files** are compared: ASC, BLF and MF4 with a date are compared by date and time, also when the formats differ (ASC against BLF). When one side has dates and the other does not (ASC without a date line), times cannot be compared and a setting error is reported; then compare only the content with `--ignore time`, or give the files without a date a `start` in a comparison configuration file (see [Comparing with a configuration file](#compare-config)).
 
 <a id="compare-rules"></a>
 ## What counts as the same frame
@@ -128,6 +128,8 @@ The exit code is 3, meaning the two sides differ (see [Result, report and exit c
 ## Result, report and exit code
 
 Without `--output` only the result, the files of both sides, the counts and the first 20 differences are printed; no file is written. With `--output` a comparison report `comparison_<suffix>.txt` (plain text) is written into the result folder as well: time of creation and inputs, the result, what was compared, the files of both sides, the counts, a summary by message (only messages with differences), and the first 1,000 differences. With `--differences-csv` also `differences_<suffix>.csv` is written, one line per difference and no limit. Existing files in the result folder are never overwritten.
+
+By default the same folder also gets `comparison_<suffix>.html`: the [HTML report](html-report.md) with the same content laid out as a page for a browser, a chart of when the differences occur, and the first 200 differences; `--no-report` leaves it out.
 
 <!-- convert-run exit 3 -->
 ```powershell
@@ -281,7 +283,7 @@ After the shift the two sides hold the same frames; the times shown for the file
 <a id="compare-part"></a>
 ## Comparing only a part
 
-`--id`, `--exclude-id` and `--channel` compare only these message IDs or channels, written like the [filter of the convert command](frame-convert.md#convert-filter); `--range START~END` compares only this time range, written like [cutting time ranges](frame-convert.md#convert-range); only one range is allowed, without a name, and `FILE@SECONDS` may name a file of either side.
+`--id`, `--exclude-id` and `--channel` compare only these message IDs or channels, written like the [filter of the convert command](frame-convert.md#convert-filter); `--range START~END` compares only this time range, with the start included and the end not; both sides are judged by the exact times recorded in the files, so an ASC side and a BLF side use the same moments. It is written like [cutting time ranges](frame-convert.md#convert-range); only one range is allowed, without a name, and `FILE@SECONDS` may name a file of either side.
 
 <!-- convert-run -->
 ```powershell

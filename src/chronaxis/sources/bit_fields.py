@@ -2,12 +2,12 @@
 
 2026-12-17 | [school] liuyaoze。用户确认的决定见Docs/Decisions/BIT-SIGNAL-01.md。
 
-输入: 配置里信号定位的bits对象——位置用“按字节”（byte、byte_count）或“按位”（start_bit、bit_count）二选一，
-    加字节序byte_order、符号signed、换算factor与offset，可选only_if（只有指定字节等于给定值的帧才带这个信号）。
+输入: 配置里信号定位的bits对象——位置用“按字节”（byte、byte_count）、“一个字节里的几位”（byte、bit，几位时加bit_count，
+    CAN-TOOLS-04/B1）或“按位”（start_bit、bit_count）三选一，加字节序byte_order、符号signed、换算factor与offset，可选only_if（只有指定字节等于给定值的帧才带这个信号）。
 输出: BitField——冻结的位段参数。它的name是一段规范文字，放在CAN定位模型的signal里随定位键传递；
     任何进程拿到这段文字都能用parse还原出同一个BitField，不需要DBC，也不改进程间的传输格式。
 流程:
-    1. from_config把两种位置写法统一成DBC文件的写法（起始位、位数、字节序），并做全部校验。
+    1. from_config把几种位置写法统一成DBC文件的写法（起始位、位数、字节序），并做全部校验。
        字节和位都从0数；位号＝字节序号×8＋字节内的位号，字节内最低位是0。
        little_endian的起始位是最低位，big_endian的起始位是最高位（与DBC文件相同）。
     2. name按DBC的SG_记法写成“bits:起始位|位数@字节序 符号(factor,offset)”，字节序1为little_endian、0为big_endian，
@@ -19,7 +19,9 @@
     4. 信号上声明了period时，周期（纳秒）随定义文字一起传，写在末尾的“~纳秒数”里。它相当于DBC报文定义里的
        GenMsgCycleTime：计算间隔选“按报文周期”时，读取器从这里取周期，与DBC信号从DBC取周期是同一个位置。
        周期不影响取位与换算。
-约束: 只做1～64位的整数位段；IEEE浮点位段、多帧拼包不在本模块。本模块不读文件；cantools在造定义时才导入。
+    5. ByteField是连续几个整字节，按帧里的先后当作一串字节，不是一个数（CAN-TOOLS-04/B3）：2～64个字节，没有字节序与换算。
+       只有改写报文与解码导出用它，分析里的信号必须是数，不收；它不进定位键，所以没有parse。
+约束: BitField只做1～64位的整数位段；IEEE浮点位段、多帧拼包不在本模块。本模块不读文件；cantools在造定义时才导入。
 """
 
 from dataclasses import dataclass
@@ -29,12 +31,15 @@ import re
 PREFIX = 'bits:'  # 位段信号在定位模型signal里的前缀；DBC信号名不可能以它开头。
 MAX_FRAME_BYTES = 64  # CAN FD一帧最多64个字节；经典CAN为8个，帧不够长时这一帧不带该信号。
 BYTE_ORDERS = ('little_endian', 'big_endian')
-_KEYS = ('byte', 'byte_count', 'start_bit', 'bit_count', 'byte_order', 'signed', 'factor', 'offset', 'only_if')
+_KEYS = ('byte', 'byte_count', 'bit', 'start_bit', 'bit_count', 'byte_order', 'signed', 'factor', 'offset', 'only_if')
 _UNSIGNED = r'(?:0|[1-9][0-9]*)'
 _NAME = re.compile(r'bits:(' + _UNSIGNED + r')\|([1-9][0-9]*)@([01])([+-])\(([^,()?&=]+),([^,()?&=]+)\)'
                    r'(?:\?(' + _UNSIGNED + '=' + _UNSIGNED + '(?:&' + _UNSIGNED + '=' + _UNSIGNED + ')*))?'
                    r'(?:~([1-9][0-9]*))?')
 _INTEGER = re.compile('-?' + _UNSIGNED)
+NUMBER_BYTES = 8  # 一个数最多占这么多个整字节；更长的位置只能当作字节串。
+_BYTES = re.compile(r'[0-9A-Fa-f]{2}(?: +[0-9A-Fa-f]{2})+')  # 字节串：两位十六进制数，用空格隔开，至少两个字节。
+_BYTES_MEANT = re.compile(r'(?:0[xX])?[0-9A-Za-z]{1,2}(?:[\s,:-]+(?:0[xX])?[0-9A-Za-z]{1,2})+')  # 看起来想写字节串（写错的也认得），用来决定报哪一种错。
 
 
 class BitFieldError(ValueError):
@@ -53,6 +58,40 @@ class BitFieldError(ValueError):
 def is_bit_field(name: object) -> bool:
     """判断定位模型里的signal文字是不是位段信号。参数: name为任意对象。返回: 以位段前缀开头的str为True。异常: 无。"""
     return type(name) is str and name.startswith(PREFIX)
+
+
+def looks_like_bytes(text: object) -> bool:
+    """判断一个值是不是想写成字节串：几个一两位的词，用空格、逗号、冒号或减号隔开。写得对不对由ByteField.read核对。
+
+    参数: text (object): 配置里的值，或取值文件的一格。返回: bool，例如'AA BB CC'、'GG 11 22'、'11,22'为True，'Idle'、'0x0FA0'、'-125'为False。异常: 无。
+    """
+    return type(text) is str and _BYTES_MEANT.fullmatch(text.strip()) is not None
+
+
+def bytes_text(data: bytes) -> str:
+    """把一串字节写成大写的十六进制文字。参数: data (bytes): 字节。返回: 例如'04 05 0A'。异常: 无。"""
+    return data.hex(' ').upper()
+
+
+def too_long_for_number(count: object) -> 'BitFieldError | None':
+    """只能是一个数的地方（分析里的信号）写了超过8个字节的byte_count时的报错，说明哪里能用更长的（CAN-TOOLS-04/B3）。
+
+    参数: count (object): 配置里byte_count的值。返回: BitFieldError（由调用方抛出或取用文字）；不是9至64的整数时为None。异常: 无。
+    """
+    if type(count) is not int or not NUMBER_BYTES < count <= MAX_FRAME_BYTES:
+        return None
+    return BitFieldError('byte_count', f'{count} bytes are not a number; here the value must be a number, which has at most {NUMBER_BYTES} bytes',
+                         f'write a byte_count from 1 to {NUMBER_BYTES}; longer byte strings can only be edited (outputs.can_frames.edits) '
+                         'or exported (chronaxis can decode)')
+
+
+def _check_keys(raw: object) -> None:
+    """核对bits是对象、没有不认识的键。参数: raw (object): 配置里bits的值。返回: None。异常: BitFieldError为不是对象，或有不认识的键。"""
+    if type(raw) is not dict:
+        raise BitFieldError('', 'bits must be an object, for example {byte: 4, byte_count: 2, byte_order: big_endian}')
+    unknown = sorted(str(key) for key in set(raw) - set(_KEYS))
+    if unknown:
+        raise BitFieldError(unknown[0], 'unknown key in bits: ' + ', '.join(unknown), 'the keys are ' + ', '.join(_KEYS))
 
 
 def _number_text(value: int | float) -> str:
@@ -166,29 +205,51 @@ class BitField:
 
     @classmethod
     def from_config(cls, raw: object) -> 'BitField':
-        """由配置里的bits对象得到位段参数，两种位置写法统一成起始位与位数。
+        """由配置里的bits对象得到位段参数，几种位置写法统一成起始位与位数。
 
         参数: raw为配置里bits的值。
         返回: BitField。
-        异常: BitFieldError为不是对象、有不认识的键、两种位置写法同时出现或都没写、缺少必填键、取值不合法。
+        异常: BitFieldError为不是对象、有不认识的键、几种位置写法同时出现或都没写、缺少必填键、取值不合法、bit加bit_count超出这个字节。
         规则: 按字节写时byte_count省略为1；只占1个字节时不需要byte_order（写了也不影响结果）；
             多于1个字节或按位写时必须写byte_order，不设默认值，避免漏写时按错的顺序解。
+            byte加bit是一个字节里从第bit位起向高位连续bit_count位（省略为1），最低位是0，与start_bit写byte×8＋bit、little_endian完全相同；
+            只在一个字节里，不需要byte_order（写了也不影响结果）。
         """
-        if type(raw) is not dict:
-            raise BitFieldError('', 'bits must be an object, for example {byte: 4, byte_count: 2, byte_order: big_endian}')
-        unknown = sorted(str(key) for key in set(raw) - set(_KEYS))
-        if unknown:
-            raise BitFieldError(unknown[0], 'unknown key in bits: ' + ', '.join(unknown), 'the keys are ' + ', '.join(_KEYS))
+        _check_keys(raw)
         by_byte, by_bit = 'byte' in raw, 'start_bit' in raw
         if by_byte and by_bit:
-            raise BitFieldError('start_bit', 'write the position one way only: byte (with byte_count) or start_bit with bit_count')
+            raise BitFieldError('start_bit', 'write the position one way only: byte (with byte_count, or with bit) or start_bit with bit_count')
+        if 'bit' in raw and not by_byte:
+            # bit是字节里的位号；与start_bit同写，或单独写，都不知道是哪个字节。
+            raise BitFieldError('bit', 'bit is a position inside one byte, so it goes with byte' + (', not with start_bit' if by_bit else ''),
+                                'write byte and bit, for example {byte: 3, bit: 5}, or start_bit with bit_count and byte_order')
         if not by_byte and not by_bit:
-            raise BitFieldError('', 'bits needs a position: byte (with byte_count) for whole bytes, or start_bit with bit_count')
-        if by_byte:
-            if 'bit_count' in raw:
-                raise BitFieldError('bit_count', 'bit_count goes with start_bit; with byte, write byte_count')
+            raise BitFieldError('', 'bits needs a position: byte (with byte_count) for whole bytes, byte with bit for bits inside one byte, '
+                                'or start_bit with bit_count')
+        if by_byte and 'bit' in raw:
+            if 'byte_count' in raw:
+                raise BitFieldError('byte_count', 'byte_count goes with byte alone, for whole bytes; with bit, write bit_count',
+                                    'delete byte_count, or delete bit to take whole bytes')
             first = _integer(raw, 'byte', 0, MAX_FRAME_BYTES - 1)
-            count = _integer(raw, 'byte_count', 1, 8, 1)
+            low = _integer(raw, 'bit', 0, 7)
+            bits = _integer(raw, 'bit_count', 1, 8, 1)
+            if low + bits > 8:
+                raise BitFieldError('bit_count', f'{bits} bits from bit {low} up reach past bit 7, the highest bit of byte {first}',
+                                    'for bits that cross into another byte, write start_bit with bit_count and byte_order')
+            order = raw.get('byte_order', 'little_endian')
+            if order not in BYTE_ORDERS:
+                raise BitFieldError('byte_order', 'byte_order must be big_endian (high byte first, Motorola) or little_endian (low byte first, Intel)')
+            # 只在一个字节里，字节序不起作用，统一按little_endian记（与只占一个字节的byte写法相同）。
+            start, order = first * 8 + low, 'little_endian'
+        elif by_byte:
+            if 'bit_count' in raw:
+                raise BitFieldError('bit_count', 'bit_count goes with start_bit or with bit; with byte alone, write byte_count',
+                                    'for some bits of one byte, also write bit (the lowest of them, 0 to 7), for example {byte: 4, bit: 0, bit_count: 4}')
+            first = _integer(raw, 'byte', 0, MAX_FRAME_BYTES - 1)
+            problem = too_long_for_number(raw.get('byte_count'))
+            if problem is not None:
+                raise problem
+            count = _integer(raw, 'byte_count', 1, NUMBER_BYTES, 1)
             if first + count > MAX_FRAME_BYTES:
                 raise BitFieldError('byte', f'the bytes reach past byte {MAX_FRAME_BYTES - 1}, the last byte a CAN FD frame can have')
             if count > 1 and 'byte_order' not in raw:
@@ -331,3 +392,88 @@ class BitField:
         if self.only_if:
             text += '; only frames with ' + ', '.join(f'byte {index} = 0x{value:02X}' for index, value in self.only_if)
         return text
+
+
+@dataclass(frozen=True)
+class ByteField:
+    """连续几个整字节，按帧里的先后当作一串字节，不是一个数（CAN-TOOLS-04/B3）；只用于改写报文与解码导出。
+
+    不变量（由from_config核对）: 字节数2～64，全部落在64个字节之内；only_if与BitField相同。与BitField同名的属性、方法含义相同。
+    """
+
+    first: int  # 第一个字节的序号，从0数。
+    byte_count: int  # 几个字节，2～64。
+    only_if: tuple = ()  # ((字节序号, 值), ...)：这些字节都等于给定值的帧才带这一段；空表示每帧都带。
+
+    @classmethod
+    def from_config(cls, raw: object) -> 'ByteField':
+        """由配置里的bits对象得到一段字节。
+
+        参数: raw (object): 配置里bits的值，写byte与byte_count，可写only_if。
+        返回: ByteField。
+        异常: BitFieldError为不是对象、有不认识的键、写了bit或start_bit这类按位的位置、byte或byte_count不合法或超出64个字节、
+            只有1个字节，或写了只对数有意义的signed、factor、offset、byte_order（不超过8个字节时可以写byte_order，不起作用）。
+        """
+        _check_keys(raw)
+        by_bit = next((key for key in ('bit', 'start_bit', 'bit_count') if key in raw), None)
+        if by_bit is not None:
+            raise BitFieldError(by_bit, f'a byte string covers whole bytes, so its position cannot have {by_bit}',
+                                'write byte and byte_count, for example {byte: 2, byte_count: 3}, or write the value as a number')
+        first = _integer(raw, 'byte', 0, MAX_FRAME_BYTES - 1)
+        count = _integer(raw, 'byte_count', 1, MAX_FRAME_BYTES, 1)
+        if count == 1:
+            raise BitFieldError('byte_count', 'a byte string has at least 2 bytes, but this position has 1',
+                                'write byte_count, or write the value of one byte as a number, for example 0x1F')
+        if first + count > MAX_FRAME_BYTES:
+            raise BitFieldError('byte', f'{count} bytes from byte {first} on reach past byte {MAX_FRAME_BYTES - 1}, the last byte a CAN FD frame can have',
+                                'write a smaller byte or byte_count')
+        for key in ('signed', 'factor', 'offset', *(('byte_order',) if count > NUMBER_BYTES else ())):
+            if key in raw:
+                reason = f'{count} bytes are not a number (a number has at most {NUMBER_BYTES})' if count > NUMBER_BYTES else 'a byte string is not a number'
+                raise BitFieldError(key, f'{reason}, so {key} has no meaning: the bytes are taken in the order they have in the frame', f'delete {key}')
+        if raw.get('byte_order', BYTE_ORDERS[0]) not in BYTE_ORDERS:
+            raise BitFieldError('byte_order', 'byte_order must be big_endian (high byte first, Motorola) or little_endian (low byte first, Intel)')
+        return cls(first, count, _only_if(raw['only_if']) if 'only_if' in raw else ())
+
+    @property
+    def name(self) -> str:
+        """这一段字节的称呼，只用于区分，不进定位键。参数: 无。返回: 例如'bytes:4+12?1=98'。异常: 无。"""
+        return f'bytes:{self.first}+{self.byte_count}' + ('?' + '&'.join(f'{index}={value}' for index, value in self.only_if) if self.only_if else '')
+
+    def occupied(self) -> tuple:
+        """列出占用的每个字节及其中的位，见BitField.occupied。参数: 无。返回: ((字节序号, 0, 7), ...)，按帧里的先后。异常: 无。"""
+        return tuple((index, 0, 7) for index in range(self.first, self.first + self.byte_count))
+
+    @property
+    def needed_bytes(self) -> int:
+        """帧至少要有几个字节才放得下这一段。参数: 无。返回: 最后一个字节的序号加1。异常: 无。"""
+        return self.first + self.byte_count
+
+    def matches(self, data: bytes) -> bool:
+        """判断一帧的数据是否符合only_if，见BitField.matches。参数: data (bytes): 这一帧的数据字节。返回: bool。异常: 无。"""
+        return all(index < len(data) and data[index] == value for index, value in self.only_if)
+
+    def place_text(self) -> str:
+        """写出占哪些字节。参数: 无。返回: 例如'bytes 4-15'。异常: 无。"""
+        return f'bytes {self.first}-{self.first + self.byte_count - 1}'
+
+    def layout_text(self) -> str:
+        """写一行给人核对用的版式说明。参数: 无。返回: 英文，例如'bytes 4-15; only frames with byte 1 = 0x62'。异常: 无。"""
+        return self.place_text() + ('; only frames with ' + ', '.join(f'byte {index} = 0x{value:02X}' for index, value in self.only_if) if self.only_if else '')
+
+    def read(self, text: object) -> bytes:
+        """把写成文字的字节串换成字节，核对写法与个数。
+
+        参数: text (object): 配置里的值，或取值文件的一格，例如'AA BB CC'；大小写都可以，首尾空格不计。
+        返回: bytes，恰好byte_count个。
+        异常: BitFieldError（key为空字符串，由调用方写出位置）为不是用空格隔开的两位十六进制数，或字节数与byte_count不符。
+        """
+        example = bytes_text(bytes(range(0xA0, 0xA0 + self.byte_count))) if self.byte_count <= NUMBER_BYTES else None
+        hint = f"for example '{example}'" if example else f"for example 'AA BB CC ...', {self.byte_count} bytes in all"
+        if type(text) is not str or not _BYTES.fullmatch(text.strip()):
+            raise BitFieldError('', f'{text!r} is not a byte string; write two hexadecimal digits for each of the {self.byte_count} bytes, with a space between bytes', hint)
+        data = bytes.fromhex(text)
+        if len(data) != self.byte_count:
+            raise BitFieldError('', f'{text.strip()!r} has {len(data)} bytes, but the position ({self.place_text()}) has {self.byte_count}',
+                                f'write {self.byte_count} bytes, or correct byte_count')
+        return data

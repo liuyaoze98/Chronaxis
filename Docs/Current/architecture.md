@@ -2,7 +2,7 @@
 
 
 
-先看使用者能看到的过程：读取ASC/BLF并用DBC取得时间、功率和状态（也可读取已解码CSV）；按条件找出工作开始/结束；对每次工作算能量；最后写成表格。下面各层只是把这些步骤分工，不需要用户自己调用每一个内部模块。
+先看使用者能看到的过程：读取ASC、BLF或MF4并用DBC取得时间、功率和状态（也可读取已解码CSV或MDF里的测量信号）；按条件找出工作开始/结束；对每次工作算能量；最后写成表格。下面各层只是把这些步骤分工，不需要用户自己调用每一个内部模块。
 
 文中的“绑定”是把字段对应到表达式名称，“后端”是计算实现，“暂存”是先写入工作目录的中间文件，完整解释见[术语表](terms.md)。
 
@@ -19,7 +19,8 @@ runner.AnalysisRunner → execution.run_session.RunSession
    │ 打开需要的输入，设置资源额度，准备工作目录
    ├─ memory：配置中的时间和值
    ├─ signal_csv：逐批读取表格
-   └─ can_blf / can_asc / raw_can_csv：按文件格式读原始报文 → 共用DBC解码 → 所需字段
+   ├─ signal_mdf：按通道读取MDF里的测量信号
+   └─ can_blf / can_asc / can_mdf / raw_can_csv：按文件格式读原始报文 → 共用DBC解码 → 所需字段
    ▼
 字段对应到名称、换算单位 → 处理同时刻更新 → 检查有效期 → 计算表达式和条件
    │                          core的reference与NumPy计算函数
@@ -68,11 +69,11 @@ fast run将同一ASC/BLF来源的多个分卷作为一个会话。工作进程�
 
 ## CAN读取、解码与写出
 
-ASC、BLF和原始报文CSV使用项目内共用的读取与DBC解码模块。原帧导出默认直接读写ASC、BLF文件；逐帧导出写BLF时复用共用写入器。两种写出方式见[CAN导出](can-exports.md#export-path)。保留的行为政策见[输入与解码](inputs.md#decode-policy)；通用核心仍独立处理计划、时序规则和计算。逐消息累计的公式与输入要求见[逐消息计算](message-calculations.md)。
+ASC、BLF、MF4和原始报文CSV使用项目内共用的读取与DBC解码模块。原帧导出默认直接读写ASC、BLF、MF4文件；逐帧导出写BLF时复用共用写入器。两种写出方式见[CAN导出](can-exports.md#export-path)。保留的行为政策见[输入与解码](inputs.md#decode-policy)；通用核心仍独立处理计划、时序规则和计算。逐消息累计的公式与输入要求见[逐消息计算](message-calculations.md)。
 
 按需解码与字段裁剪由计划依赖决定，实际读取和检查范围可通过explain查看。具体任务只处理所需字段，额外诊断按配置请求生成。
 
-只用到少数几种报文的任务里，读取端不为每条报文建对象：BLF按块解压后直接按通道和报文ID挑出目标报文；ASC与原始报文CSV按块读入文本，只解析目标报文的行。挑出的报文按DBC里各信号的起始位、长度、字节序、符号、系数与偏移整批取值（BLF与原始报文CSV；多路复用等不规整的信号、CAN FD帧和ASC仍逐帧交给cantools）。需要全部报文的读法（原帧导出、`input_check: full`）仍逐条读取（BLF用python-can）。两种读法读出的报文、时间和取值相同，区别只在`input_check: auto`下[用不到的文本行不再逐行检查](inputs.md#check-scope)。
+只用到少数几种报文的任务里，读取端不为每条报文建对象：BLF、MF4按块解压后直接按通道和报文ID挑出目标报文；ASC与原始报文CSV按块读入文本，只解析目标报文的行。挑出的报文按DBC里各信号的起始位、长度、字节序、符号、系数与偏移整批取值（CAN FD帧也一样；多路复用等不规整的信号仍逐帧交给cantools，ASC逐帧解码）。需要全部报文的读法（原帧导出、`input_check: full`）仍逐条读取（BLF用python-can）。两种读法读出的报文、时间和取值相同，区别只在`input_check: auto`下[用不到的文本行不再逐行检查](inputs.md#check-scope)。
 
 ## 单任务与批量任务的调用关系
 
@@ -80,7 +81,7 @@ ASC、BLF和原始报文CSV使用项目内共用的读取与DBC解码模块。�
 CLI / Python API
  ├─ 单任务 AnalysisRunner
  │   ├─ planning：解析事件规则、业务预设、配对和输出选项
- │   ├─ sources：内存 / 信号CSV / ASC、BLF与原始CAN CSV
+ │   ├─ sources：内存 / 信号CSV / MDF测量信号 / ASC、BLF、MF4与原始CAN CSV
  │   ├─ execution：按时间更新信号，保留跨文件与分批的状态
  │   │   ├─ core：表达式、持续/边沿、迟滞/防抖、start_end、transition、window_delta
  │   │   └─ sequence：等待请求、匹配响应、判断缺失与超时
@@ -88,7 +89,7 @@ CLI / Python API
  └─ batch：为每个独立任务分别创建AnalysisRunner、工作目录与报告
 ```
 
-配置解释在读日志前进行；但某帧是否能被DBC解码、实际时间是否回退，要到run读取时才能确认。ASC和原始报文CSV先解析文本，BLF读取二进制帧；三种格式再按所选政策进行DBC解码。通用分析使用相同的信号和时间规则，核心没有车型、报文ID或DBC名称依赖。
+配置解释在读日志前进行；但某帧是否能被DBC解码、实际时间是否回退，要到run读取时才能确认。ASC和原始报文CSV先解析文本，BLF、MF4读取二进制帧；再按所选政策进行DBC解码。通用分析使用相同的信号和时间规则，核心没有车型、报文ID或DBC名称依赖。
 
 window_delta保留计算窗口所需的过去数据；迟滞、防抖、start_end、transition保留当前状态和截止时间；sequence保存等待配对的请求。这些状态跨batch_rows和连续文件保留，在独立任务之间隔离。把分批大小改小不会把活动从头再算。
 

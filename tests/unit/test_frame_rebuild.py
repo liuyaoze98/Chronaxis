@@ -237,7 +237,10 @@ class FrameRebuildTests(unittest.TestCase):
             rules,self.budget,self.root/uuid4().hex,backend=backend,check_cancel=cancel,**extra)
 
     def test_session_end_keeps_passthrough_frame_at_end(self):
-        """整会话导出时恰在范围终点的原样保留报文照常交出；被重建的报文与网格点不变（BUG-RESAMPLE-003）。参数: 无。返回: None。异常: 断言失败。
+        """整会话导出时恰在范围终点的原样保留报文照常交出（BUG-RESAMPLE-003）；恰在终点的被点名报文只作最后一段的右端点（BUG-RESAMPLE-004）。
+        参数: 无。返回: None。异常: 断言失败。
+        依据: 50处的值是50，130处是99，每10升6.125；60至120依次是56.125、62.25、68.375、74.5、80.625、86.75、92.875，取最近的整数
+        （恰半取偶数，74.5取74）。130不在网格范围内，不生成。
         """
         samples=[self.sample(10,0,10),self.sample(50,1,50),self.sample(130,2,7,known=False,identifier=0x777),self.sample(130,3,99)]
         kept={}
@@ -251,10 +254,56 @@ class FrameRebuildTests(unittest.TestCase):
                 owner.close()
         self.assertEqual(kept[False][0],[])
         self.assertEqual(kept[True][0],[(130,2,0x777)])
-        self.assertEqual(kept[True][1],kept[False][1])
+        self.assertEqual([time for time,_ in kept[False][1]],[10,20,30,40,50])
+        self.assertEqual(kept[True][1][:5],kept[False][1])
+        self.assertEqual([(time,data[0]) for time,data in kept[True][1][5:]],[(60,56),(70,62),(80,68),(90,74),(100,81),(110,87),(120,93)])
         self.assertEqual((kept[False][2],kept[True][2]),(0,1))
         with self.assertRaises(TypeError):
             self.rebuild(samples,include_end=1)
+
+    def test_session_end_frame_is_checked_like_any_endpoint(self):
+        """恰在终点的被点名报文作右端点时，与别处的端点按同样的条件判断（BUG-RESAMPLE-004）。参数: 无。返回: None。异常: 断言失败。
+        依据: 三帧在0、50、100，值等于时刻；网格每10一点。正常时0至90都生成；终点那帧无值、同刻有内容不同的两帧、间隔上限小于50时，
+        51至99之间没有可用的右端点，只剩0至50；终点那帧DBC不认识时与别处一样报错。两个后端结果相同。
+        """
+        first=[self.sample(0,0,0),self.sample(50,1,50)]; whole=list(range(0,100,10)); half=list(range(0,60,10))
+        cases=(('normal',[self.sample(100,2,100)],110,whole,{}),
+            ('invalid',[self.sample(100,2,100,valid=False)],110,half,{'invalid_neighbor':4}),
+            ('conflict',[self.sample(100,2,100),self.sample(100,3,90)],110,half,{'same_time_conflict':4}),
+            ('gap',[self.sample(100,2,100)],49,[0,50],{'gap_too_large':8}))
+        for backend in ('reference','numpy'):
+            for name,last,gap,times,reasons in cases:
+                with self.subTest(backend=backend,case=name):
+                    owner=self.rebuild(first+last,grid=FrameGridSpec(10,0,gap),interval=Interval(0,100),backend=backend,include_end=True)
+                    try:
+                        rows=list(owner); made=[r for r in rows if type(r) is ExportCANFrame]; skipped=[r.reason for r in rows if type(r) is SkippedCANFrame]
+                        self.assertEqual([(r.time_ns,r.frame.data[0]) for r in made],[(time,time) for time in times])
+                        self.assertEqual({reason:skipped.count(reason) for reason in skipped},reasons)
+                        self.assertEqual(owner.export_metadata['input_frames'],2+len(last))
+                    finally:
+                        owner.close()
+        with self.assertRaisesRegex(ValueError,'no DBC decode identity'):
+            owner=self.rebuild(first+[self.sample(100,2,100,known=False)],interval=Interval(0,100),include_end=True)
+            try:
+                list(owner)
+            finally:
+                owner.close()
+        self.assertEqual(self.budget.ram_bytes,0)
+
+    def test_session_end_frame_is_a_nearest_neighbor(self):
+        """未知报文取最近邻时，恰在终点的一帧也是可选的邻居（BUG-RESAMPLE-004）。参数: 无。返回: None。异常: 断言失败。
+        依据: 两帧在10与100，网格每10一点，最远40。0至50离前一帧不超过40；60至90离后一帧不超过40；100不在网格范围内。
+        不含终点的导出范围里没有后一帧，60至90不生成。
+        """
+        samples=[self.sample(10,0,77,known=False,identifier=0x777),self.sample(100,1,88,known=False,identifier=0x777)]
+        for include,expected in ((True,[77]*6+[88]*4),(False,[77]*6)):
+            with self.subTest(include_end=include):
+                owner=self.rebuild(samples,grid=FrameGridSpec(10,0,110,'nearest',40),interval=Interval(0,100),include_end=include)
+                try:
+                    rows=[r for r in owner if type(r) is ExportCANFrame]
+                    self.assertEqual([(r.time_ns,r.frame.data[0],r.frame_origin) for r in rows],[(index*10,value,'generated') for index,value in enumerate(expected)])
+                finally:
+                    owner.close()
 
     def test_non_midpoint_linear_base_left_tie_and_actual_output(self):
         """10→120在100为100，状态沿右；65等距沿左，未知位逐位保留，两后端实际ASC一致。参数: 无。返回: None。异常: 断言失败。

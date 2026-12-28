@@ -1,0 +1,61 @@
+{
+  "status": "completed",
+  "run": {
+    "run_id": "d7576311ccfb405e8301f24da57e41f4",
+    "plan_hash": "17ca9e36a4f750a1a761960df51bc9cbeb78471d969bcf8c908409f71b70d6f6",
+    "backend": "reference",
+    "config_version": 4,
+    "started_at": "2026-12-28T01:06:51.198344+00:00",
+    "device_label": "pending",
+    "software_version": "0.7.0",
+    "source_time_interpretation": "original-record-times",
+    "parsing_policy": "requested-fields-and-driver-times",
+    "process_count": 1,
+    "worker_process_count": 0,
+    "retain_work": false,
+    "detailed_diagnostics": false,
+    "session_ids": [
+      "can_asc_example"
+    ],
+    "analysis_outcome": {
+      "rules": [],
+      "calculations": {
+        "complete": 1,
+        "partial": 0,
+        "indeterminate": 0,
+        "no_observation": 0
+      }
+    }
+  },
+  "ended_at": "2026-12-28T01:06:51.657521+00:00",
+  "error_counts": {
+    "output": 0
+  },
+  "row_counts": {
+    "calculations": 1
+  },
+  "table_format": "readable_csv",
+  "outputs": [
+    {
+      "name": "session_results_20261228_090651_655496.csv",
+      "bytes": 77
+    },
+    {
+      "name": "run_report_20261228_090651_655496.html",
+      "bytes": 8440
+    }
+  ],
+  "presentation": {
+    "version": 1,
+    "time_unit": "s",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
+    "common_identity": {
+      "dataset_id": "can_asc_example",
+      "entity_id": "can_asc_example",
+      "session_id": "can_asc_example"
+    }
+  },
+  "result_messages": [],
+  "manifest_file": "run_manifest_20261228_090651_655496.json"
+}

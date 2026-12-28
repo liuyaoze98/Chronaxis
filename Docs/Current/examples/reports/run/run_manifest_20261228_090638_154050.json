@@ -1,0 +1,115 @@
+{
+  "status": "completed",
+  "run": {
+    "run_id": "4da300712252467b82c3d50e0bfecd1d",
+    "plan_hash": "725fa77400ee04c399edf3d99dbba59a1c639323b00fdeff2495927315804415",
+    "backend": "numpy",
+    "config_version": 4,
+    "started_at": "2026-12-28T01:06:37.646065+00:00",
+    "device_label": "pending",
+    "software_version": "0.7.0",
+    "source_time_interpretation": "original-record-times",
+    "parsing_policy": "requested-fields-and-driver-times",
+    "process_count": 4,
+    "worker_process_count": 0,
+    "retain_work": false,
+    "detailed_diagnostics": false,
+    "session_ids": [
+      "power_bench"
+    ],
+    "analysis_outcome": {
+      "rules": [
+        {
+          "rule_id": "load_start",
+          "status": "events_found",
+          "event_count": 2,
+          "has_unknown": false,
+          "unobserved_signals": []
+        },
+        {
+          "rule_id": "loaded",
+          "status": "events_found",
+          "event_count": 2,
+          "has_unknown": false,
+          "unobserved_signals": []
+        }
+      ],
+      "calculations": {
+        "complete": 14,
+        "partial": 0,
+        "indeterminate": 0,
+        "no_observation": 0
+      }
+    },
+    "aggregation_definitions": [
+      {
+        "name": "load_mean_p95",
+        "source_kind": "calculation",
+        "source_id": "load_mean",
+        "operation": "quantile",
+        "field": "value",
+        "group_by": [
+          "session_id"
+        ],
+        "input_unit": "W",
+        "unit": "W",
+        "include_partial": false,
+        "partial_policy": "report",
+        "q": 0.95,
+        "ddof": 0
+      }
+    ],
+    "selection_origins": {
+      "loaded": "onset"
+    }
+  },
+  "ended_at": "2026-12-28T01:06:38.160052+00:00",
+  "error_counts": {
+    "output": 0
+  },
+  "row_counts": {
+    "events": 4,
+    "segments": 1,
+    "calculations": 1,
+    "aggregations": 1
+  },
+  "table_format": "readable_csv",
+  "outputs": [
+    {
+      "name": "event_results_20261228_090638_154050.csv",
+      "bytes": 302
+    },
+    {
+      "name": "window_results_20261228_090638_154050.csv",
+      "bytes": 99
+    },
+    {
+      "name": "session_results_20261228_090638_154050.csv",
+      "bytes": 838
+    },
+    {
+      "name": "aggregation_results_20261228_090638_154050.csv",
+      "bytes": 284
+    },
+    {
+      "name": "run_report_20261228_090638_154050.html",
+      "bytes": 32341
+    }
+  ],
+  "presentation": {
+    "version": 1,
+    "time_unit": "s",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
+    "common_identity": {
+      "dataset_id": "power_bench",
+      "entity_id": "power_bench",
+      "session_id": "power_bench"
+    }
+  },
+  "result_messages": [
+    "load_start: events found (2)",
+    "loaded: events found (2)"
+  ],
+  "manifest_file": "run_manifest_20261228_090638_154050.json"
+}

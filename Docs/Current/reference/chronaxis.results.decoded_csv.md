@@ -1,6 +1,6 @@
 # `chronaxis.results.decoded_csv`
 
-解码后的值写成CSV（CAN-TOOLS-03/B2）：读帧、暂存、按行块写表、说明表<name>_signals.csv与记录。
+解码后的值写成CSV（CAN-TOOLS-03/B2）：读帧、暂存、按行块写表、说明表<name>_signals.csv与记录；写成MF4时读帧、收尾与记录也在这里。
 
 2026-12-19 | [school] liuyaoze。方案见Docs/Plans/CAN-TOOLS-03.md第五节，决定见Docs/Decisions/CAN-TOOLS-03.md第4至8、24至26项。
 
@@ -16,11 +16,12 @@
 取值（决定第24项）: physical按十进制精确计算：系数、偏移按DBC里的十进制写法化成“整数÷10的若干次方”，用整数整批算出
     “原始码×系数＋偏移”再写成最短的小数（401.2，不是401.20000000000005；整数值不带小数点，如-100）。IEEE浮点信号写它
     本身的值（cantools“原始值×系数＋偏移”的浮点结果）的最短往返写法，整数值同样不带“.0”。choices写取值表文字（码不在表里时写
-    物理值）；raw写原始码。
+    物理值）；raw写原始码。字节串位置（超过8个字节，CAN-TOOLS-04/B3）三种都写成大写的十六进制字节，如04 05 06。
 自动分文件（决定第8、26项）: 按时间段分时，任何一个信号在当前文件里写满上限，就在它下一次取值的时刻切开，这个时刻及以后的取值都进
     下一个文件；各时间段文件的表头相同，某一段里没有取值的信号留空列。按信号分组时按列的先后装，一个报文的信号在当前组剩下的位置
     放不下、而一个空组放得下时另起一组；比一整组还多时才拆开，接着往下装。两种都分时，各组共用同一组时间段。
     上限是内部参数（模块常量EXCEL_ROWS、EXCEL_COLUMNS，write_decoded的rows、columns参数），只给测试调小用，不是用户选项。
+MF4（MF4-01/D1）: 不用暂存，边读边写（results.decoded_mf4）；读帧、截取、写出时刻、结果目录的收尾与CSV完全相同。
 约束: 暂存与写到一半的文件都在结果目录里本次独占的暂存文件夹里，全部写完后逐个移进结果目录（不覆盖已有文件）；
     正常结束与失败时都删除暂存文件夹，失败时也删除已移入的本次文件。
 
@@ -28,7 +29,7 @@
 
 ## 相关类型
 
-[DecodeResult](chronaxis.can_decode.md#api-DecodeResult)、[DirectFrameExport](chronaxis.results.direct_frame_export.md#api-DirectFrameExport)、[FrameDecoder](chronaxis.results.frame_decoding.md#api-FrameDecoder)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[_Clock](chronaxis.results.direct_frame_export.md#api-_Clock)
+[DecodeResult](chronaxis.can_decode.md#api-DecodeResult)、[DirectFrameExport](chronaxis.results.direct_frame_export.md#api-DirectFrameExport)、[FrameDecoder](chronaxis.results.frame_decoding.md#api-FrameDecoder)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget)、[_Clock](chronaxis.results.direct_frame_export.md#api-_Clock)
 
 ## 对象导航
 
@@ -36,6 +37,7 @@
 |---|---|
 |[`SignalSpool`](#api-SignalSpool)|本次解码导出的暂存：每个信号一个时间文件（int64写出时刻）与一个原始码文件，按取值先后追加。|
 |[`SignalSpool.__init__`](#api-SignalSpool-__init__)|建立空的暂存。|
+|[`SignalSpool.take`](#api-SignalSpool-take)|收下一组信号的一段取值。|
 |[`SignalSpool.add`](#api-SignalSpool-add)|追加一个信号的一段取值。|
 |[`SignalSpool.flush`](#api-SignalSpool-flush)|把攒着的取值写进暂存文件。|
 |[`SignalSpool.read`](#api-SignalSpool-read)|读一个信号第start至stop-1次取值（从0数）。|
@@ -52,15 +54,18 @@
 |[`column_groups`](#api-column_groups)|按信号分组（列数超过上限时）：一个信号的几列不拆开，同一报文的信号尽量同组（决定第26项）。|
 |[`time_pieces`](#api-time_pieces)|按时间段分（行数超过上限时），定出各段的起点（决定第26项）。|
 |[`_numbered`](#api-_numbered)|分了文件时的文件名：按时间段分的加_p序号，按信号分组的加_g序号，份数到10及以上时补零到同样位数（与{piece}相同）。|
-|[`write_decoded`](#api-write_decoded)|读帧、解码、写出数值表、<name>_signals.csv与记录（解码导出的执行部分）。|
+|[`write_decoded`](#api-write_decoded)|读帧、解码、写出结果、HTML报告与记录（解码导出的执行部分）。CSV为数值表与<name>_signals.csv，MF4为一个<name>.mf4。|
+|[`_write_csv`](#api-_write_csv)|在暂存文件夹里写出数值表与说明表。|
+|[`chosen_columns`](#api-chosen_columns)|全部信号与其中取到过值的信号，按列的先后。|
 |[`_own_directory`](#api-_own_directory)|在结果目录里建本次独占的暂存文件夹。|
-|[`_read`](#api-_read)|第一步：按时间顺序读帧、解码，把各信号的取值追加进暂存。|
+|[`read_values`](#api-read_values)|按时间顺序读帧、解码，把各组信号的取值交给sink（CSV与MF4共用）。|
 |[`_write_tables`](#api-_write_tables)|第二步：定出分文件的办法，按行块写各个数值表。|
 |[`_padded`](#api-_padded)|把一列文字补成count行（短列下面留空）。|
 |[`_lines`](#api-_lines)|把各列拼成CSV行。|
 |[`_number`](#api-_number)|说明表里写DBC的数（系数、偏移、范围）：没有时为空，整数值的小数不带“.0”。|
 |[`_write_signals`](#api-_write_signals)|写说明表<name>_signals.csv：每个信号一行（包括一次也没取到值的信号）。|
-|[`_details`](#api-_details)|组织记录的内容（DecodeResult.details）。|
+|[`common_details`](#api-common_details)|记录里CSV与MF4都有的内容（DecodeResult.details）。|
+|[`_split_details`](#api-_split_details)|记录里各数值表与分文件的原因。|
 
 <details><summary>导入与重导出来源（展开）</summary>
 
@@ -78,6 +83,7 @@ from pathlib import Path
 本次解码导出的暂存：每个信号一个时间文件（int64写出时刻）与一个原始码文件，按取值先后追加。
 
 状态: buffers为各信号尚未写进文件的取值（几段数组）；bytes为已写进暂存的字节数。用完由调用方删除整个文件夹。
+take是FrameDecoder.decode的sink。
 
 ```python
 SignalSpool(folder: Path) -> None
@@ -89,7 +95,7 @@ SignalSpool(folder: Path) -> None
 |---|---|---|---|---|
 |`__slots__`|类属性|类成员，不作为构造参数填写|('folder', 'buffers', 'numbers', 'bytes')|已写进暂存文件的字节数。|
 
-源码：[`src/chronaxis/results/decoded_csv.py:41`](../../../src/chronaxis/results/decoded_csv.py#L41)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:42`](../../../src/chronaxis/results/decoded_csv.py#L42)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalSpool-__init__"></a>
 ### `SignalSpool.__init__`
@@ -116,7 +122,36 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/decoded_csv.py:52`](../../../src/chronaxis/results/decoded_csv.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:54`](../../../src/chronaxis/results/decoded_csv.py#L54)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-SignalSpool-take"></a>
+### `SignalSpool.take`
+
+收下一组信号的一段取值。
+
+```python
+SignalSpool.take(group: 'SignalSet', times: np.ndarray, values: list) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`group`|SignalSet|是|无|位置或关键字。同一种报文的一组信号；times (np.ndarray): 各帧的写出时刻（int64纳秒）；|
+|`times`|np.ndarray|是|无|位置或关键字。times (np.ndarray): 各帧的写出时刻（int64纳秒）|
+|`values`|list|是|无|位置或关键字。每个信号一项(原始码, 哪些帧取得到)，都取得到时后一项为None。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+OSError为写暂存文件失败。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/decoded_csv.py:61`](../../../src/chronaxis/results/decoded_csv.py#L61)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalSpool-add"></a>
 ### `SignalSpool.add`
@@ -145,7 +180,7 @@ OSError为写暂存文件失败。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/decoded_csv.py:59`](../../../src/chronaxis/results/decoded_csv.py#L59)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:68`](../../../src/chronaxis/results/decoded_csv.py#L68)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalSpool-flush"></a>
 ### `SignalSpool.flush`
@@ -172,7 +207,7 @@ OSError。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/decoded_csv.py:77`](../../../src/chronaxis/results/decoded_csv.py#L77)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:83`](../../../src/chronaxis/results/decoded_csv.py#L83)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalSpool-read"></a>
 ### `SignalSpool.read`
@@ -201,7 +236,7 @@ OSError为读暂存文件失败。调用前须已flush()。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/decoded_csv.py:91`](../../../src/chronaxis/results/decoded_csv.py#L91)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:97`](../../../src/chronaxis/results/decoded_csv.py#L97)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalSpool-times"></a>
 ### `SignalSpool.times`
@@ -228,7 +263,7 @@ OSError。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/decoded_csv.py:102`](../../../src/chronaxis/results/decoded_csv.py#L102)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:108`](../../../src/chronaxis/results/decoded_csv.py#L108)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_ratio"></a>
 ## `_ratio`
@@ -255,7 +290,7 @@ _ratio(value: 'int | float') -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/decoded_csv.py:107`](../../../src/chronaxis/results/decoded_csv.py#L107)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:113`](../../../src/chronaxis/results/decoded_csv.py#L113)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ValueText"></a>
 ## `ValueText`
@@ -274,7 +309,7 @@ ValueText(layout: 'SignalLayout', mode: str) -> None
 |---|---|---|---|---|
 |`__slots__`|类属性|类成员，不作为构造参数填写|('layout', 'mode', 'scale_number', 'offset_number', 'digits', 'labels')|码→加好引号的取值表文字；只在choices时有。|
 
-源码：[`src/chronaxis/results/decoded_csv.py:120`](../../../src/chronaxis/results/decoded_csv.py#L120)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:126`](../../../src/chronaxis/results/decoded_csv.py#L126)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ValueText-__init__"></a>
 ### `ValueText.__init__`
@@ -302,7 +337,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/decoded_csv.py:133`](../../../src/chronaxis/results/decoded_csv.py#L133)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:139`](../../../src/chronaxis/results/decoded_csv.py#L139)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ValueText-texts"></a>
 ### `ValueText.texts`
@@ -317,7 +352,7 @@ ValueText.texts(codes: np.ndarray) -> np.ndarray
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`codes`|np.ndarray|是|无|位置或关键字。原始码（int64、uint64或float64）。|
+|`codes`|np.ndarray|是|无|位置或关键字。原始码（int64、uint64或float64；字节串为void类型）。|
 
 #### 返回说明
 
@@ -329,7 +364,7 @@ ValueText.texts(codes: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/decoded_csv.py:148`](../../../src/chronaxis/results/decoded_csv.py#L148)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:158`](../../../src/chronaxis/results/decoded_csv.py#L158)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ValueText-_decimal"></a>
 ### `ValueText._decimal`
@@ -356,7 +391,7 @@ ValueText._decimal(codes: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/decoded_csv.py:172`](../../../src/chronaxis/results/decoded_csv.py#L172)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:185`](../../../src/chronaxis/results/decoded_csv.py#L185)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_float_texts"></a>
 ## `_float_texts`
@@ -384,7 +419,7 @@ _float_texts(values: np.ndarray, single: bool=False) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/decoded_csv.py:194`](../../../src/chronaxis/results/decoded_csv.py#L194)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:207`](../../../src/chronaxis/results/decoded_csv.py#L207)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_cell"></a>
 ## `_cell`
@@ -411,7 +446,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/decoded_csv.py:206`](../../../src/chronaxis/results/decoded_csv.py#L206)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:219`](../../../src/chronaxis/results/decoded_csv.py#L219)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-seconds_texts"></a>
 ## `seconds_texts`
@@ -438,7 +473,7 @@ seconds_texts(values: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/decoded_csv.py:213`](../../../src/chronaxis/results/decoded_csv.py#L213)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:226`](../../../src/chronaxis/results/decoded_csv.py#L226)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-datetime_texts"></a>
 ## `datetime_texts`
@@ -465,7 +500,7 @@ datetime_texts(values: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/decoded_csv.py:227`](../../../src/chronaxis/results/decoded_csv.py#L227)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:240`](../../../src/chronaxis/results/decoded_csv.py#L240)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-column_groups"></a>
 ## `column_groups`
@@ -494,7 +529,7 @@ ValueError为一个信号的几列都放不进一个文件（上限小于width�
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/decoded_csv.py:238`](../../../src/chronaxis/results/decoded_csv.py#L238)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:251`](../../../src/chronaxis/results/decoded_csv.py#L251)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-time_pieces"></a>
 ## `time_pieces`
@@ -523,7 +558,7 @@ OSError为读暂存失败。做法: 从当前段的起点往后，任何一个�
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/decoded_csv.py:273`](../../../src/chronaxis/results/decoded_csv.py#L273)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:286`](../../../src/chronaxis/results/decoded_csv.py#L286)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_numbered"></a>
 ## `_numbered`
@@ -554,15 +589,15 @@ _numbered(name: str, pieces: int, piece: int, groups: int, group: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/decoded_csv.py:304`](../../../src/chronaxis/results/decoded_csv.py#L304)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:317`](../../../src/chronaxis/results/decoded_csv.py#L317)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-write_decoded"></a>
 ## `write_decoded`
 
-读帧、解码、写出数值表、<name>_signals.csv与记录（解码导出的执行部分）。
+读帧、解码、写出结果、HTML报告与记录（解码导出的执行部分）。CSV为数值表与<name>_signals.csv，MF4为一个<name>.mf4。
 
 ```python
-write_decoded(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', name: str, pairs: list, check_cancel: 'Callable[[], None] | None', *, rows: 'int | None'=None, columns: 'int | None'=None) -> 'DecodeResult'
+write_decoded(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', name: str, pairs: list, check_cancel: 'Callable[[], None] | None', *, rows: 'int | None'=None, columns: 'int | None'=None, clock: 'TaskClock | None'=None) -> 'DecodeResult'
 ```
 
 ### 参数
@@ -577,7 +612,8 @@ write_decoded(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'Dir
 |`pairs`|list|是|无|位置或关键字。交叠或挪动超过1秒的相邻文件（运行开始规则记下的）；|
 |`check_cancel`|Callable[[], None] &#124; None|是|无|位置或关键字。取消回调；|
 |`rows`|int &#124; None|否|None|仅关键字。一个文件最多几行数据，None时为EXCEL_ROWS（只给测试调小用）；|
-|`columns`|int &#124; None|否|None|仅关键字。一个文件最多几列，None时为EXCEL_COLUMNS（只给测试调小用）。|
+|`columns`|int &#124; None|否|None|仅关键字。一个文件最多几列，None时为EXCEL_COLUMNS（只给测试调小用）；|
+|`clock`|TaskClock &#124; None|否|None|仅关键字。从解码开始时计时的report.common.TaskClock；None表示不写HTML报告（HTML-REPORT-01）。|
 
 ### 返回说明
 
@@ -589,7 +625,71 @@ PlanValidationError为要写日期时间而来源没有日期；ValueError为截
 
 返回类型：[DecodeResult](chronaxis.can_decode.md#api-DecodeResult)。
 
-源码：[`src/chronaxis/results/decoded_csv.py:318`](../../../src/chronaxis/results/decoded_csv.py#L318)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:331`](../../../src/chronaxis/results/decoded_csv.py#L331)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_write_csv"></a>
+## `_write_csv`
+
+在暂存文件夹里写出数值表与说明表。
+
+```python
+_write_csv(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', name: str, pairs: list, check_cancel: 'Callable[[], None] | None', folder: Path, created: datetime, rows: int, columns: int) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`request`|can_decode._Request|是|无|位置或关键字。核对过的解码请求；plan (AnalysisPlan): 只含这个来源的计划；direct (DirectFrameSource): 报文来源；|
+|`plan`|AnalysisPlan|是|无|位置或关键字。plan (AnalysisPlan): 只含这个来源的计划|
+|`direct`|DirectFrameSource|是|无|位置或关键字。direct (DirectFrameSource): 报文来源|
+|`segment`|Segment|是|无|位置或关键字。要写的时间段；name (str): 输出文件名，不含扩展名；pairs (list): 交叠或挪动超过1秒的相邻文件；|
+|`name`|str|是|无|位置或关键字。name (str): 输出文件名，不含扩展名|
+|`pairs`|list|是|无|位置或关键字。pairs (list): 交叠或挪动超过1秒的相邻文件|
+|`check_cancel`|Callable[[], None] &#124; None|是|无|位置或关键字。取消检查；细节都见write_decoded；folder (Path): 本次的暂存文件夹；|
+|`folder`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。folder (Path): 本次的暂存文件夹|
+|`created`|datetime|是|无|位置或关键字。开始时间；rows (int): 一个文件最多几行数据；columns (int): 一个文件最多几列。|
+|`rows`|int|是|无|位置或关键字。rows (int): 一个文件最多几行数据|
+|`columns`|int|是|无|位置或关键字。columns (int): 一个文件最多几列。|
+
+### 返回说明
+
+(各数值表的文件名, 说明表的文件名, 记录的内容, 全部信号的DecodedColumn，按列的先后)。
+
+### 异常说明
+
+见write_decoded。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/decoded_csv.py:401`](../../../src/chronaxis/results/decoded_csv.py#L401)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-chosen_columns"></a>
+## `chosen_columns`
+
+全部信号与其中取到过值的信号，按列的先后。
+
+```python
+chosen_columns(decoder: 'FrameDecoder') -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`decoder`|[FrameDecoder](chronaxis.results.frame_decoding.md#api-FrameDecoder)|是|无|位置或关键字。已读完的解码器。|
+
+### 返回说明
+
+(全部DecodedColumn, 取到过值的DecodedColumn)。
+
+### 异常说明
+
+ValueError为一个信号都没取到值。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/results/decoded_csv.py:425`](../../../src/chronaxis/results/decoded_csv.py#L425)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_own_directory"></a>
 ## `_own_directory`
@@ -617,15 +717,15 @@ OSError为建不了。同名已存在时加序号再试，不复用别人的文�
 
 返回类型：[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)。
 
-源码：[`src/chronaxis/results/decoded_csv.py:389`](../../../src/chronaxis/results/decoded_csv.py#L389)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:437`](../../../src/chronaxis/results/decoded_csv.py#L437)（行号对应 Chronaxis 0.7.0 源码）。
 
-<a id="api-_read"></a>
-## `_read`
+<a id="api-read_values"></a>
+## `read_values`
 
-第一步：按时间顺序读帧、解码，把各信号的取值追加进暂存。
+按时间顺序读帧、解码，把各组信号的取值交给sink（CSV与MF4共用）。
 
 ```python
-_read(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', pairs: list, spool: SignalSpool, check_cancel: 'Callable[[], None] | None') -> dict
+read_values(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', pairs: list, sink: 'Callable', check_cancel: 'Callable[[], None] | None', *, budget: 'ResourceBudget | None'=None, begin: 'Callable | None'=None) -> dict
 ```
 
 ### 参数
@@ -635,10 +735,12 @@ _read(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrame
 |`request`|can_decode._Request|是|无|位置或关键字。请求；plan (AnalysisPlan): 只读计划；direct (DirectFrameSource): 要读的文件；|
 |`plan`|AnalysisPlan|是|无|位置或关键字。plan (AnalysisPlan): 只读计划|
 |`direct`|DirectFrameSource|是|无|位置或关键字。direct (DirectFrameSource): 要读的文件|
-|`segment`|Segment|是|无|位置或关键字。截取的时间段；pairs (list): 交叠或挪动超过1秒的相邻文件；spool (SignalSpool): 暂存；|
+|`segment`|Segment|是|无|位置或关键字。截取的时间段；pairs (list): 交叠或挪动超过1秒的相邻文件；sink (Callable): 见FrameDecoder.decode；|
 |`pairs`|list|是|无|位置或关键字。pairs (list): 交叠或挪动超过1秒的相邻文件|
-|`spool`|[SignalSpool](chronaxis.results.decoded_csv.md#api-SignalSpool)|是|无|位置或关键字。spool (SignalSpool): 暂存|
-|`check_cancel`|Callable[[], None] &#124; None|是|无|位置或关键字。取消回调。|
+|`sink`|Callable|是|无|位置或关键字。sink (Callable): 见FrameDecoder.decode；begin (Callable &#124; None): begin(日期行或None, 时差)，段内第一帧读到之后、第一次交给sink之前调用一次（时差见MF4Output.finish的zone）。|
+|`check_cancel`|Callable[[], None] &#124; None|是|无|位置或关键字。取消回调；budget (ResourceBudget &#124; None): 内存与磁盘额度，None时按计划新建；|
+|`budget`|[ResourceBudget](chronaxis.results.budget.md#api-ResourceBudget) &#124; None|否|None|仅关键字。budget (ResourceBudget &#124; None): 内存与磁盘额度，None时按计划新建|
+|`begin`|Callable &#124; None|否|None|仅关键字。begin(日期行或None, 时差)，段内第一帧读到之后、第一次交给sink之前调用一次（时差见MF4Output.finish的zone）。|
 
 ### 返回说明
 
@@ -650,7 +752,7 @@ _read(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrame
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/decoded_csv.py:402`](../../../src/chronaxis/results/decoded_csv.py#L402)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:450`](../../../src/chronaxis/results/decoded_csv.py#L450)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_write_tables"></a>
 ## `_write_tables`
@@ -688,7 +790,7 @@ OSError为读写失败；ValueError为上限小于一个信号的列数。
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/decoded_csv.py:501`](../../../src/chronaxis/results/decoded_csv.py#L501)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:555`](../../../src/chronaxis/results/decoded_csv.py#L555)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_padded"></a>
 ## `_padded`
@@ -716,7 +818,7 @@ _padded(part: np.ndarray, count: int) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/decoded_csv.py:558`](../../../src/chronaxis/results/decoded_csv.py#L558)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:612`](../../../src/chronaxis/results/decoded_csv.py#L612)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_lines"></a>
 ## `_lines`
@@ -743,7 +845,7 @@ _lines(cells: list) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/decoded_csv.py:565`](../../../src/chronaxis/results/decoded_csv.py#L565)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:619`](../../../src/chronaxis/results/decoded_csv.py#L619)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_number"></a>
 ## `_number`
@@ -770,7 +872,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/decoded_csv.py:570`](../../../src/chronaxis/results/decoded_csv.py#L570)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:624`](../../../src/chronaxis/results/decoded_csv.py#L624)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_write_signals"></a>
 ## `_write_signals`
@@ -794,19 +896,19 @@ None。
 
 ### 异常说明
 
-OSError。列: column（表头里的名字）、channel、message、frame_id、signal、dbc（位段写bits）、unit、factor、offset、minimum、maximum、value_table（按码从小到大，如0=Idle;1=Charging）、value_count、file（所在的文件，几个时用分号隔开；没有取值时为空）。
+OSError。列: column（表头里的名字）、channel、message、frame_id、signal、dbc（位段写bits）、unit、factor、offset、minimum、maximum、value_table（按码从小到大，如0=Idle;1=Charging）、value_count、file（所在的文件，几个时用分号隔开；没有取值时为空）。字节串位置的factor、offset、minimum、maximum、value_table留空。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/decoded_csv.py:581`](../../../src/chronaxis/results/decoded_csv.py#L581)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:635`](../../../src/chronaxis/results/decoded_csv.py#L635)（行号对应 Chronaxis 0.7.0 源码）。
 
-<a id="api-_details"></a>
-## `_details`
+<a id="api-common_details"></a>
+## `common_details`
 
-组织记录的内容（DecodeResult.details）。
+记录里CSV与MF4都有的内容（DecodeResult.details）。
 
 ```python
-_details(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', reading: dict, tables: list, listed: list, spool: SignalSpool, created: datetime, rows: int, columns: int) -> dict
+common_details(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', reading: dict, listed: list, created: datetime) -> dict
 ```
 
 ### 参数
@@ -816,14 +918,10 @@ _details(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFr
 |`request`|can_decode._Request|是|无|位置或关键字。请求；plan (AnalysisPlan): 只读计划；direct (DirectFrameSource): 要读的文件；|
 |`plan`|AnalysisPlan|是|无|位置或关键字。plan (AnalysisPlan): 只读计划|
 |`direct`|DirectFrameSource|是|无|位置或关键字。direct (DirectFrameSource): 要读的文件|
-|`segment`|Segment|是|无|位置或关键字。截取的时间段；reading (dict): 第一步的结果；tables (list): 各数值表的记录；listed (list): 全部信号；|
-|`reading`|dict|是|无|位置或关键字。reading (dict): 第一步的结果|
-|`tables`|list|是|无|位置或关键字。tables (list): 各数值表的记录|
+|`segment`|Segment|是|无|位置或关键字。截取的时间段；reading (dict): read_values的结果；listed (list): 全部信号；created (datetime): 开始时间。|
+|`reading`|dict|是|无|位置或关键字。reading (dict): read_values的结果|
 |`listed`|list|是|无|位置或关键字。listed (list): 全部信号|
-|`spool`|[SignalSpool](chronaxis.results.decoded_csv.md#api-SignalSpool)|是|无|位置或关键字。暂存（取用量）；created (datetime): 开始时间；rows (int): 每个文件最多几行；columns (int): 每个文件最多几列。|
-|`created`|datetime|是|无|位置或关键字。created (datetime): 开始时间|
-|`rows`|int|是|无|位置或关键字。rows (int): 每个文件最多几行|
-|`columns`|int|是|无|位置或关键字。columns (int): 每个文件最多几列。|
+|`created`|datetime|是|无|位置或关键字。created (datetime): 开始时间。|
 
 ### 返回说明
 
@@ -835,38 +933,56 @@ dict（字段见can_decode.DecodeResult.details）。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/decoded_csv.py:604`](../../../src/chronaxis/results/decoded_csv.py#L604)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/decoded_csv.py:659`](../../../src/chronaxis/results/decoded_csv.py#L659)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_split_details"></a>
+## `_split_details`
+
+记录里各数值表与分文件的原因。
+
+```python
+_split_details(tables: list, rows: int, columns: int) -> dict
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`tables`|list|是|无|位置或关键字。各数值表的记录；rows (int): 每个文件最多几行；columns (int): 每个文件最多几列。|
+|`rows`|int|是|无|位置或关键字。rows (int): 每个文件最多几行|
+|`columns`|int|是|无|位置或关键字。columns (int): 每个文件最多几列。|
+
+### 返回说明
+
+{'tables': ..., 'split': 没分文件时为None}。
+
+### 异常说明
+
+无。
+
+返回类型：dict。
+
+源码：[`src/chronaxis/results/decoded_csv.py:692`](../../../src/chronaxis/results/decoded_csv.py#L692)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-555"></a>
-### 第555行匿名函数
+<a id="lambda-430"></a>
+### 第430行匿名函数
+
+```python
+lambda item: item.order
+```
+
+|参数|含义|返回/异常|
+|---|---|---|
+|`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
+
+<a id="lambda-609"></a>
+### 第609行匿名函数
 
 ```python
 lambda item: item['file']
-```
-
-|参数|含义|返回/异常|
-|---|---|---|
-|`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
-
-<a id="lambda-354"></a>
-### 第354行匿名函数
-
-```python
-lambda item: item.order
-```
-
-|参数|含义|返回/异常|
-|---|---|---|
-|`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
-
-<a id="lambda-358"></a>
-### 第358行匿名函数
-
-```python
-lambda item: item.order
 ```
 
 |参数|含义|返回/异常|

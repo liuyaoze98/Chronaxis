@@ -22,14 +22,14 @@
 """
 
 from dataclasses import dataclass, field
-from hashlib import blake2b
 
 import numpy as np
 
 from .channel_map import row_channels
-from .direct_frames import EXTENDED_BIT, FLAG_TX, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE
+from .direct_frames import FLAG_BRS, FLAG_ESI, FLAG_TX, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE, stacked_data
 
 IGNORABLE = ('time', 'channel', 'direction')  # 可以不比的项。
+_USED = np.where(np.arange(8) < np.arange(9)[:, None], 255, 0).astype(np.uint8)  # 第k行：数据有k个字节时，8个字节里哪些是数据（255）。
 KIND_WORDS = {KIND_DATA: 'data', KIND_REMOTE: 'remote', KIND_ERROR: 'error', KIND_FD: 'FD'}  # 帧型的英文名。
 ONLY_A, ONLY_B, CONTENT, TIME = 'only in A', 'only in B', 'different content', 'different time'  # 四类差异的写法。
 DIFFERENCE_KINDS = (ONLY_A, ONLY_B, CONTENT, TIME)
@@ -40,6 +40,8 @@ _MARGIN = 64  # 只比内容、还没读完时每批留到下一批再对的帧�
 _INFINITY = 2**63 - 1  # 一边读完后的“已读到的时间”。
 _EMPTY = np.zeros(0, np.int64)  # 某个报文在一边没有帧时的行号数组。
 _MASK = (1 << 64) - 1
+_TIME_CELLS = 4096  # 记差异的时刻时，太多就分格，有时刻的格子最多留这么多个（每格留两个时刻）。
+_TIME_ROOM = 2 * _TIME_CELLS  # 整理之后至少还放得下多少个时刻。
 
 
 @dataclass(frozen=True)
@@ -92,12 +94,12 @@ class FrameSet:
     各数组长度相同：time为分析时间（int64纳秒）；file为来自第几个文件（int32，按这一边文件的先后，从0起）；
     ordinal为文件里第几帧（int64，从1起）；channel为通道号（int64，从1起，原帧没有整数通道时为-1）；
     ident为报文ID，扩展帧加上EXTENDED_BIT（int64；错误帧为-1）；kind为帧型（uint8，KIND_*）；tx为是否发送方向（bool）；
-    dlc为DLC编码（uint8）；data为前8个数据字节（(n, 8) uint8，没有的字节为0）；wide为None或对象数组（CAN FD帧放完整数据bytes，
-    其余为None）；fd为CAN FD标志（uint8，BRS为1、ESI为2）；message为“通道＋ID＋帧型”的摘要，content为整帧内容的摘要（uint64），
+    dlc为DLC编码（uint8，CAN FD帧为数据字节数）；data为数据字节（(n, 宽度) uint8，没有的字节为0；宽度是8的倍数，有CAN FD帧时按最长的一帧取）；
+    size为数据字节数（int64）；fd为CAN FD标志（uint8，BRS为1、ESI为2）；message为“通道＋ID＋帧型”的摘要，content为整帧内容的摘要（uint64），
     两者都按比较口径去掉不比的项后算出。
     """
 
-    __slots__ = ('time', 'file', 'ordinal', 'channel', 'ident', 'kind', 'tx', 'dlc', 'data', 'wide', 'fd', 'message', 'content')  # 各列的名字，含义见类说明。
+    __slots__ = ('time', 'file', 'ordinal', 'channel', 'ident', 'kind', 'tx', 'dlc', 'data', 'size', 'fd', 'message', 'content')  # 各列的名字，含义见类说明。
     _FIELDS = __slots__  # 取子集、接起来时逐列处理的列名，与__slots__相同。
 
     def __init__(self, **arrays: np.ndarray) -> None:
@@ -114,7 +116,7 @@ class FrameSet:
         """没有帧的FrameSet。参数: 无。返回: FrameSet。异常: 无。"""
         return cls(time=np.zeros(0, np.int64), file=np.zeros(0, np.int32), ordinal=np.zeros(0, np.int64),
                    channel=np.zeros(0, np.int64), ident=np.zeros(0, np.int64), kind=np.zeros(0, np.uint8),
-                   tx=np.zeros(0, bool), dlc=np.zeros(0, np.uint8), data=np.zeros((0, 8), np.uint8), wide=None,
+                   tx=np.zeros(0, bool), dlc=np.zeros(0, np.uint8), data=np.zeros((0, 8), np.uint8), size=np.zeros(0, np.int64),
                    fd=np.zeros(0, np.uint8), message=np.zeros(0, np.uint64), content=np.zeros(0, np.uint64))
 
     @classmethod
@@ -128,7 +130,8 @@ class FrameSet:
             first (int): 这段第一帧在文件里的序号（从0起；FrameSet里存为从1起）。
             rule (CompareRule): 比较口径（决定摘要里去掉哪些项）。
         返回: FrameSet。异常: ValueError为没有帧字段。
-        经典数据帧与远程帧整批取列；错误帧与CAN FD帧逐帧从原帧取（它们在帧字段里只放原帧）。
+        整批取列；错误帧与不规整的CAN FD帧逐帧从原帧取（它们在帧字段里只放原帧）。
+        BLF的经典帧固定存8个字节，DLC以外的几个可能是记录设备留下的残值，不是这一帧的数据：清成0再比（BUG-COMPARE-001）。
         """
         columns = batch.columns
         if columns is None:
@@ -136,79 +139,74 @@ class FrameSet:
         count = len(batch)
         kind = batch.kind.astype(np.uint8)
         channel = row_channels(kind, columns)
-        ident = columns.identifier.astype(np.int64)
-        tx = (columns.flags & FLAG_TX) != 0
-        dlc = columns.dlc.astype(np.uint8)
-        data = np.ascontiguousarray(columns.data, dtype=np.uint8)
-        fd = np.zeros(count, np.uint8)
-        wide = None
-        special = np.flatnonzero(kind > KIND_REMOTE) if columns.special is not None else np.zeros(0, np.int64)
-        if special.size:
-            # 逐帧处理的帧：错误帧只留通道与方向；CAN FD帧取ID、DLC、完整数据与两个标志。原帧的收发方向为None（CSV没给）时算接收。
-            ident, dlc, data, tx = ident.copy(), dlc.copy(), data.copy(), tx.copy()
-            wide = np.full(count, None, dtype=object)
-            for row in special.tolist():
-                frame = columns.special[row]
-                tx[row] = frame.is_rx is False
-                if kind[row] == KIND_ERROR:
-                    ident[row], dlc[row], data[row] = -1, 0, 0
-                    continue
-                ident[row] = frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0)
+        identifier, data, size = columns.filled(kind)
+        ident, tx, dlc = identifier.astype(np.int64), (columns.flags & FLAG_TX) != 0, columns.dlc.astype(np.uint8)
+        fast = kind == KIND_FD
+        # CAN FD帧的DLC按数据字节数比，另比两个标志：BRS记1、ESI记2。
+        dlc = np.where(fast, size, dlc).astype(np.uint8)
+        fd = np.where(fast, (columns.flags & (FLAG_BRS | FLAG_ESI)) // FLAG_BRS, 0).astype(np.uint8)
+        width = -(-data.shape[1] // 8) * 8
+        if width > data.shape[1]:
+            data = np.concatenate((data, np.zeros((count, width - data.shape[1]), np.uint8)), axis=1)
+        data = np.ascontiguousarray(data, dtype=np.uint8)
+        short = np.flatnonzero(~fast & (size < 8))
+        if short.size and bool((data[short, :8] & ~_USED[size[short]]).any()):
+            data = data.copy()
+            data[short, :8] &= _USED[size[short]]
+        kept = np.flatnonzero(columns.kept()).tolist()
+        for row in kept:
+            # 放了原帧的帧：错误帧只留通道与方向；CAN FD帧取DLC与两个标志。原帧的收发方向为None（CSV没给）时算接收。
+            frame = columns.special[row]
+            tx[row] = frame.is_rx is False
+            if fast[row]:
                 dlc[row] = frame.dlc
-                payload = bytes(frame.data)
-                data[row] = np.frombuffer(payload[:8].ljust(8, b'\x00'), dtype=np.uint8)
-                wide[row] = payload
                 fd[row] = int(bool(frame.bitrate_switch)) | int(bool(frame.error_state_indicator)) << 1
+        error = kind == KIND_ERROR
+        if error.any():
+            data = data.copy()
+            ident[error], dlc[error], size[error], data[error] = -1, 0, 0, 0
         result = cls(time=np.asarray(keys, dtype=np.int64), file=np.full(count, file, np.int32),
                      ordinal=np.arange(first + 1, first + 1 + count, dtype=np.int64), channel=channel, ident=ident, kind=kind,
-                     tx=tx, dlc=dlc, data=data, wide=wide, fd=fd, message=np.zeros(count, np.uint64), content=np.zeros(count, np.uint64))
+                     tx=tx, dlc=dlc, data=data, size=size, fd=fd, message=np.zeros(count, np.uint64), content=np.zeros(count, np.uint64))
         result._digest(rule)
         return result
 
     def _digest(self, rule: CompareRule) -> None:
         """按比较口径算两种摘要。参数: rule (CompareRule): 比较口径（ignore决定去掉通道或方向）。返回: None（写入message、content）。异常: 无。
         message＝通道（不比通道时为0）、ID、帧型；content＝message再加DLC、方向（不比方向时不加）、CAN FD标志与数据字节；
-        CAN FD帧超过8字节的数据另取blake2b的8字节摘要并进去。"""
+        CAN FD帧再并入数据字节数与第8字节以后的内容：每8个字节算一个数，打散后乘上各自的奇数再相加；全0的不起作用，所以与数据列有多宽无关。"""
         channel = np.zeros(len(self), np.uint64) if 'channel' in rule.ignore else self.channel.astype(np.uint64)
         message = _mix(_mix(_mix(channel) ^ self.ident.astype(np.uint64)) ^ self.kind.astype(np.uint64))
         direction = np.zeros(len(self), np.uint64) if 'direction' in rule.ignore else self.tx.astype(np.uint64) << np.uint64(8)
         small = self.dlc.astype(np.uint64) | direction | (self.fd.astype(np.uint64) << np.uint64(9))
-        payload = self.data.view(np.uint64).reshape(-1) if len(self) else np.zeros(0, np.uint64)
-        content = _mix(_mix(message ^ _mix(small)) ^ payload)
-        if self.wide is not None:
-            for row in np.flatnonzero(self.wide != None).tolist():  # noqa: E711 -- 对象数组逐项判断None
-                extra = int.from_bytes(blake2b(self.wide[row], digest_size=8).digest(), 'little')
-                content[row] = _mix(np.array([int(content[row]) ^ extra], np.uint64))[0]
+        words = self.data.view(np.uint64).reshape(len(self), self.data.shape[1] // 8)
+        content = _mix(_mix(message ^ _mix(small)) ^ words[:, 0])
+        rows = np.flatnonzero(self.kind == KIND_FD)
+        if rows.size:
+            extra = _mix(self.size[rows].astype(np.uint64) + np.uint64(1))
+            for place in range(1, words.shape[1]):
+                extra += _mix(words[rows, place]) * np.uint64(2 * place + 1)
+            content[rows] = _mix(content[rows] ^ extra)
         self.message, self.content = message, content
 
     def take(self, selection: 'np.ndarray | slice') -> 'FrameSet':
         """取其中若干帧。参数: selection为下标数组、布尔数组或切片。返回: 新的FrameSet。异常: 无。"""
-        return FrameSet(**{name: (None if getattr(self, name) is None else getattr(self, name)[selection]) for name in self._FIELDS})
+        return FrameSet(**{name: getattr(self, name)[selection] for name in self._FIELDS})
 
     @staticmethod
     def concatenate(parts: 'list[FrameSet]') -> 'FrameSet':
-        """把几批接起来。参数: parts为FrameSet列表（可为空）。返回: 新的FrameSet。异常: 无。
-        只要有一批带wide，接起来的结果就带wide（其余位置为None）。"""
+        """把几批接起来。参数: parts为FrameSet列表（可为空）。返回: 新的FrameSet。异常: 无。数据列的宽度取最宽的。"""
         parts = [part for part in parts if len(part)]
         if not parts:
             return FrameSet.empty()
         if len(parts) == 1:
             return parts[0]
-        arrays = {name: np.concatenate([getattr(part, name) for part in parts]) for name in FrameSet._FIELDS if name != 'wide'}
-        if any(part.wide is not None for part in parts):
-            arrays['wide'] = np.concatenate([part.wide if part.wide is not None else np.full(len(part), None, dtype=object)
-                                             for part in parts])
-        else:
-            arrays['wide'] = None
-        return FrameSet(**arrays)
+        return FrameSet(data=stacked_data([part.data for part in parts]),
+                        **{name: np.concatenate([getattr(part, name) for part in parts]) for name in FrameSet._FIELDS if name != 'data'})
 
     def payload(self, row: int) -> bytes:
-        """第row帧的数据字节（按DLC换算的长度；CAN FD取完整数据）。参数: row (int): 第几帧（从0数）。返回: bytes。异常: 无。"""
-        if self.wide is not None and self.wide[row] is not None:
-            return self.wide[row]
-        if self.kind[row] in (KIND_REMOTE, KIND_ERROR):
-            return b''
-        return bytes(self.data[row][:min(int(self.dlc[row]), 8)])
+        """第row帧的数据字节（经典帧按DLC、最多8个；远程帧与错误帧没有）。参数: row (int): 第几帧（从0数）。返回: bytes。异常: 无。"""
+        return bytes(self.data[row][:int(self.size[row])])
 
 
 def pair_by_key(key_a: np.ndarray, time_a: np.ndarray, key_b: np.ndarray, time_b: np.ndarray, limit: int) -> tuple:
@@ -375,22 +373,76 @@ def adjacent_pairs(content_a: np.ndarray, time_a: np.ndarray, free_a: np.ndarray
     return in_a.astype(np.int64), in_b.astype(np.int64)
 
 
+class DifferenceTimes:
+    """一类差异的时刻，给HTML报告的差异位置图用（HTML-REPORT-01/B3）。内存固定：最多留16384个时刻（128 KiB）。
+
+    放得下时全部留着。放不下时按时间分格，每格只留最早与最晚两个；格宽是2的整数次方纳秒，从1纳秒起加倍，
+    直到有时刻的格子不超过4096个。这时格宽不到全部时刻跨度的1/2000（窄一半时有时刻的格子已超过4096个），而图最宽1000个像素列、画的范围不小于这个跨度，
+    所以一格最多碰到相邻两个像素列，这两列有没有差异由最早与最晚两个时刻就能定：按像素合并的结果与留着全部时刻时相同。
+    count为一共收下多少个。
+    """
+
+    def __init__(self) -> None:
+        """建立空的记录。参数: 无。返回: None。异常: 无。"""
+        self.count = 0
+        self._shift = 0  # 格宽是2的几次方纳秒；只增不减，各次整理的格子因此一格套一格。
+        self._size = 0  # 已放了几个。
+        self._kept = np.empty(2 * _TIME_CELLS + _TIME_ROOM, np.int64)
+
+    def add(self, times: np.ndarray) -> None:
+        """收下若干时刻，先后不限。参数: times (np.ndarray): 时刻（int64纳秒）。返回: None。异常: 无。"""
+        self.count += int(times.size)
+        for start in range(0, times.size, _TIME_ROOM):
+            part = times[start:start + _TIME_ROOM]
+            if self._size + part.size > self._kept.size:
+                self._thin()
+            self._kept[self._size:self._size + part.size] = part
+            self._size += part.size
+
+    def _thin(self) -> None:
+        """分格，每格只留最早与最晚两个时刻。参数: 无。返回: None。异常: 无。"""
+        times = np.sort(self._kept[:self._size])
+        while True:
+            edge = np.diff(times >> self._shift) != 0
+            if int(np.count_nonzero(edge)) < _TIME_CELLS:
+                break
+            self._shift += 1
+        kept = times[np.r_[True, edge] | np.r_[edge, True]]
+        self._size = int(kept.size)
+        self._kept[:self._size] = kept
+
+    def items(self, limit: int) -> 'Iterator':
+        """按色块图的写法逐个给出时刻，从早到晚。
+
+        参数: limit (int): 图上一行最多单独画几个。返回: 迭代器，每项(时刻, None)。异常: 无。
+        很多差异在同一时刻时，留下的可能不到limit个；这时重复最后一个，让总数仍然超过limit，图按“太多”处理。
+        """
+        times = np.sort(self._kept[:self._size]).tolist()
+        for time in times:
+            yield time, None
+        for _ in range(min(self.count, limit + 1) - len(times)):
+            yield times[-1], None
+
+
 class DifferenceSink:
     """收下比对结果：计数、按报文的统计、前DETAIL_LIMIT处差异的明细，以及（要求时）逐处写进差异表。
 
     counts为各类差异与“相同”的帧对数；frames为两边参与比较的帧数；messages为{(通道, ID, 帧型): [A帧数, B帧数, 只有A, 只有B,
     内容不同, 时间不同]}；details为明细（dict列表，按时间先后，最多DETAIL_LIMIT项）；time_offsets为“时间不同”各对的B减A时间差的样本
-    （最多10000个，用来提示两边时钟差）；write_row为None或逐处写差异表的函数（参数为一处差异的dict）。
+    （最多10000个，用来提示两边时钟差）；write_row为None或逐处写差异表的函数（参数为一处差异的dict）；
+    times为None，或每类差异各一个DifferenceTimes（写HTML报告时才有）。
     """
 
-    def __init__(self, write_row: 'callable | None' = None) -> None:
-        """建立空的汇总。参数: write_row (callable | None)：逐处写差异表的函数，None表示不写。返回: None。异常: 无。"""
+    def __init__(self, write_row: 'callable | None' = None, *, keep_times: bool = False) -> None:
+        """建立空的汇总。参数: write_row (callable | None)：逐处写差异表的函数，None表示不写；keep_times (bool): 是否记下各类差异的时刻。
+        返回: None。异常: 无。"""
         self.counts = dict.fromkeys(('same',) + DIFFERENCE_KINDS, 0)
         self.frames = [0, 0]
         self.messages = {}
         self.details = []
         self.time_offsets = []
         self.write_row = write_row
+        self.times = {kind: DifferenceTimes() for kind in DIFFERENCE_KINDS} if keep_times else None
 
     @staticmethod
     def _message(frames: FrameSet, row: int) -> tuple:
@@ -425,6 +477,11 @@ class DifferenceSink:
         first = np.where(rows_a >= 0, side_a.time[np.maximum(rows_a, 0)] if len(side_a) else 0,
                          side_b.time[np.maximum(rows_b, 0)] if len(side_b) else 0)
         second = np.where(rows_b >= 0, side_b.time[np.maximum(rows_b, 0)] if len(side_b) else 0, first)
+        if self.times is not None:
+            # 差异的时刻与明细、差异表里写的相同：A边有这一帧时取A边的，否则取B边的。
+            names = np.array(kinds)
+            for kind, times in self.times.items():
+                times.add(first[names == kind])
         for position in np.lexsort((second, first)).tolist():
             kind, row_a, row_b = kinds[position], int(rows_a[position]), int(rows_b[position])
             self.counts[kind] += 1

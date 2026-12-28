@@ -46,8 +46,8 @@ The main table describes `message_calculations[]`. Nested tables describe `updat
 | Field | Type | Required/default | Meaning |
 |---|---|---|---|
 | name | String | Required | Unique calculation name such as energy; must not duplicate another generated node. |
-| source | String | Required when multiple sources qualify; otherwise the unique raw-message source | Existing asc_or_blf, can_blf, can_asc or raw_can_csv source name. All referenced target signals must belong to this source and message. |
-| profile | String | Inferred from source | Normally omit. can_blf uses `sclicer-functions-v1`, consistent with its implementation; asc_or_blf, can_asc and raw_can_csv use `can-text-v1`. |
+| source | String | Required when multiple sources qualify; otherwise the unique raw-message source | Existing asc_or_blf, can_blf, can_asc, can_mdf or raw_can_csv source name. All referenced target signals must belong to this source and message. |
+| profile | String | Inferred from source | Normally omit. can_blf uses `sclicer-functions-v1`, consistent with its implementation; asc_or_blf, can_asc, can_mdf and raw_can_csv use `can-text-v1`. |
 | operation | String | Default `legacy_sum` | Only `legacy_sum` is supported: add successful evaluations. |
 | message_policy | String | Default `current_message-v1` | Only current-message values are used. `cache_policy` is not supported; missing inputs are not taken from other messages. |
 | update_message | Object | Required | Message identity triggering evaluation; fields below. |

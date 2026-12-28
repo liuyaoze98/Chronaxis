@@ -1,5 +1,5 @@
 ﻿Chronaxis event report
-software  0.6.0
+software  0.7.0
 dataset   time_conditions
 times     seconds on the analysis time axis, not reset to zero
 in file   time counted inside that file: the time at the start of an ASC line, or the time shown when the file is opened alone

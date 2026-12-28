@@ -18,8 +18,9 @@ from .history import _metadata_bytes
 class BatchSignalGroups:
     """借用已验证批，拥有未完成样本与有限排序状态。"""
 
-    def __init__(self, budget, definitions, session_id, consumer):
-        """预付状态。参数: 预算、有限定义、会话、consumer。返回: owner。异常: 预算/取消原错。"""
+    def __init__(self, budget, definitions, session_id, consumer, *, counted: 'tuple | None' = None):
+        """预付状态。参数: 预算、有限定义、会话、consumer；counted (tuple | None): 计入分析预算的定义，None为全部（见RecordSourceCursor._counted）。
+        返回: owner。异常: 预算/取消原错。"""
         self._budget, self._consumer = budget, consumer
         self._held_cost = self._fixed_cost = self._sample_cost = self._work_cost = 0
         self._heap = None
@@ -28,7 +29,7 @@ class BatchSignalGroups:
         self._maximum = self._last = None
         self._closed = self._failed = self._finished = False
         try:
-            _reserve_owned_ram(self, 65536 + 32*_metadata_bytes(definitions), '_fixed_cost')
+            _reserve_owned_ram(self, 65536 + 32*_metadata_bytes(definitions if counted is None else counted), '_fixed_cost')
             self._refs = {item.name: SourceRef(session_id, item.source, item.field) for item in definitions}
             self._heap = []
         except BaseException as error:

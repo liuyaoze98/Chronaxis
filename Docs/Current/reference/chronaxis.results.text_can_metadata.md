@@ -1,6 +1,6 @@
 # `chronaxis.results.text_can_metadata`
 
-记录本次ASC或原始报文CSV读取使用的解析设置、DBC和实际起止时间。这些信息放入文本CAN的运行清单，便于复核输入；它不代表原BLF读取路径的检查结果。
+记录本次ASC、MF4或原始报文CSV读取使用的解析设置、DBC和实际起止时间。这些信息放入文本CAN的运行清单，便于复核输入；它不代表原BLF读取路径的检查结果。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from ..core.validation import require_identifier, require_text
 from ..timebase.conversion import require_int64_ns
 from .can_metadata import CANUnitCheck, CANFrameFormatNotice
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 ```
 
 </details>
@@ -57,7 +58,7 @@ class TextCANSourceMetadata
 |`decode_scope`|str|否|'requested'|`"requested"`解码本次需要的报文和字段；`"all"`保留全解码与完整诊断。该字段记录或指定的是解码范围。|
 |`time_scope`|str|否|'source'|`"none"`：本次未收集时间范围；`"selected"`：范围只基于选中的报文；`"source"`：范围基于整个来源。selected的首末时间不代表整个文件的首末时间。|
 
-源码：[`src/chronaxis/results/text_can_metadata.py:14`](../../../src/chronaxis/results/text_can_metadata.py#L14)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/text_can_metadata.py:15`](../../../src/chronaxis/results/text_can_metadata.py#L15)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TextCANSourceMetadata-__post_init__"></a>
 ### `TextCANSourceMetadata.__post_init__`
@@ -87,4 +88,4 @@ TextCANSourceMetadata.__post_init__()
 
 - `ValueError`：`Wrong text CAN manifest policy` - `ValueError`：`The text CAN manifest needs the real DBC SHA256` - `ValueError`：`The text CAN manifest needs a finite ordered list of inputs` - `ValueError`：`Wrong text CAN frame count or decode count` - `TypeError`：`Text CAN unit and frame format lists must be tuples of frozen models` - `ValueError`：`Input entries must be (path, parser, offset_ns)` - `ValueError`：`An empty text CAN source cannot report data times` - `ValueError`：`Text CAN data times go backwards`
 
-源码：[`src/chronaxis/results/text_can_metadata.py:35`](../../../src/chronaxis/results/text_can_metadata.py#L35)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/text_can_metadata.py:36`](../../../src/chronaxis/results/text_can_metadata.py#L36)（行号对应 Chronaxis 0.7.0 源码）。

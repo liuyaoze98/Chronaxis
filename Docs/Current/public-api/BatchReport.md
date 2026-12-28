@@ -17,7 +17,7 @@
 按原任务顺序汇总结果；每个任务数值表仍在各自目录，不跨口径归约。
 
 ```python
-BatchReport(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJobResult, ...], process_count: int, fail_fast: bool, cancel_requested: bool, device_label: str, worker_process_count: int = 0, infrastructure_error: str | None = None, report_path: pathlib.Path | None = None, _publication: object = None) -> None
+BatchReport(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJobResult, ...], process_count: int, fail_fast: bool, cancel_requested: bool, device_label: str, worker_process_count: int = 0, infrastructure_error: str | None = None, report_path: pathlib.Path | None = None, html_report: pathlib.Path | None = None, _started: tuple | None = None, _publication: object = None) -> None
 ```
 
 ### 属性与数据字段
@@ -33,9 +33,11 @@ BatchReport(output_dir: pathlib.Path, jobs: tuple[chronaxis.batch.models.BatchJo
 |`worker_process_count`|int|否|0|本次实际启动的分析工作进程数量；可能少于process_count，空批次或开始前取消时为0。不包含CAN读取子进程。|
 |`infrastructure_error`|str &#124; None|否|None|调度/汇总基础设施异常的说明；None表示未记录这类错误，不代表每个任务成功。任务错误查看jobs中的status、error_type、error_message及error_chain。|
 |`report_path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|否|None|已发布的实际批量报告路径；BatchRunner.run尚未写报告时为None，run_batch写完报告后提供。|
+|`html_report`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|否|None|批量的HTML报告“batch_report_<时间后缀>.html”，时间后缀与report_path相同；没有写时为空，也不进to_dict。|
+|`_started`|tuple &#124; None|否|None|批量开始的(时刻, 单调时钟读数)，写HTML报告用。|
 |`_publication`|object|否|None|持有本批名称，关闭释放。|
 
-源码：[`src/chronaxis/batch/models.py:181`](../../../src/chronaxis/batch/models.py#L181)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/batch/models.py:182`](../../../src/chronaxis/batch/models.py#L182)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchReport-status"></a>
 ### `BatchReport.status`
@@ -65,7 +67,7 @@ BatchReport.status: str
 
 返回类型：str。
 
-源码：[`src/chronaxis/batch/models.py:196`](../../../src/chronaxis/batch/models.py#L196)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/batch/models.py:199`](../../../src/chronaxis/batch/models.py#L199)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchReport-to_dict"></a>
 ### `BatchReport.to_dict`
@@ -93,7 +95,7 @@ BatchReport.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/batch/models.py:202`](../../../src/chronaxis/batch/models.py#L202)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/batch/models.py:205`](../../../src/chronaxis/batch/models.py#L205)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchReport-close"></a>
 ### `BatchReport.close`
@@ -121,4 +123,4 @@ BatchReport.close() -> None
 
 返回类型：None。
 
-源码：[`src/chronaxis/batch/models.py:213`](../../../src/chronaxis/batch/models.py#L213)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/batch/models.py:216`](../../../src/chronaxis/batch/models.py#L216)（行号对应 Chronaxis 0.7.0 源码）。

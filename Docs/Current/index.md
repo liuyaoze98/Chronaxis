@@ -2,7 +2,7 @@
 
 [English manual](en/index.md)
 
-Chronaxis用于分析多源时序数据：将输入列或报文字段绑定为信号，识别事件及时间片段，计算积分、持续时间和统计量，再读取或导出结果。常见输入是配有DBC的BLF或ASC日志，也支持原始报文CSV、已解码信号CSV和内存记录。
+Chronaxis用于分析多源时序数据：将输入列或报文字段绑定为信号，识别事件及时间片段，计算积分、持续时间和统计量，再读取或导出结果。常见输入是配有DBC的BLF、ASC或MF4日志，也支持测量软件录下的MDF、MF4信号、原始报文CSV、已解码信号CSV和内存记录。
 
 基础 ASC／BLF 示例已包含并行设置。先按快速开始运行，再根据输入选择[同一次记录的连续分卷](continuous-files.md)或[多个独立试验的批量任务](batch.md)；具体字段与资源选择见[执行设置](execution.md)。
 
@@ -30,13 +30,14 @@ Chronaxis用于分析多源时序数据：将输入列或报文字段绑定为�
 |任务|阅读入口|
 |---|---|
 |使用自己的BLF、ASC或CSV日志|[数据来源](inputs.md)、[CAN文本输入](text-inputs.md)|
+|读写测量软件的MDF、MF4文件|[读写MDF、MF4文件](mdf-files.md)|
 |理解时间、有效期、未知值与部分结果|[时间与结果质量](concepts.md)、[术语表](terms.md)|
 |从信号建立计算表达式|[表达式](expressions.md)、[配置结构](configuration.md)|
 |多个条件连续超过指定时长，再对整个区间求能量|[两卷ASC条件积分完整例](conditional-energy.md)，含配置、实际输出与逐步解释|
 |识别条件活动、边沿或配对请求响应|[事件检测规则](rules.md)、[请求响应配对](sequences.md)|
 |使用预设业务组合|[业务预设](presets.md)|
 |调整运行资源或批量执行独立任务|[执行配置](execution.md)、[批量任务](batch.md)|
-|读取分析结果或导出信号/报文|[读取结果](results.md)、[导出](exports.md)|
+|读取分析结果或导出信号/报文|[读取结果](results.md)、[HTML报告](html-report.md)、[导出](exports.md)|
 |复用配置、检查字段来源|[公共定义](imports.md)、[配置工具](configuration-tools.md)|
 |维护实现或构建文档|[内部架构](architecture.md)、[文档构建](maintenance.md)|
 |按标定表换算数值|[一维查表与插值](expressions.md#lookup-reference)|

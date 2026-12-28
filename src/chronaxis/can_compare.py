@@ -7,7 +7,8 @@
 比较口径: 见results.frame_compare。默认全部内容都比、时间容差1微秒、时间窗1秒；可不比时间、通道或方向；
     可给某个文件挪时间、改通道号后再比；可只比一部分报文（ID、通道）或一段时间。
 输出: 不写--output时只在屏幕上给结论与前20处差异，不写文件；写了时在结果目录写比对报告`comparison_<时间后缀>.txt`
-    （纯文本、英文：结论、两边的文件、比较口径、按报文的统计、前1000处差异），要求时另写全部差异表`differences_<时间后缀>.csv`。
+    （纯文本、英文：结论、两边的文件、比较口径、按报文的统计、前1000处差异），默认另写给人在浏览器里看的`comparison_<时间后缀>.html`
+    （HTML-REPORT-01，见report.compare_page），要求时另写全部差异表`differences_<时间后缀>.csv`。
     文件不覆盖已有文件；失败时只删本次自己写的文件。
 退出码（命令行）: 两边相同0；有差异3；读写失败1；参数或配置错误2。
 依赖: 读取复用直接导出的扫描器与按时间归并（results.direct_frame_export的read_groups），配对见results.frame_compare。
@@ -22,6 +23,7 @@ import json
 from pathlib import Path
 
 from .planning.checks import PlanValidationError
+from .sources.frame_kinds import LOG_SUFFIXES
 
 CONFIG_SUFFIXES = ('.yaml', '.yml', '.json')  # 只给一个这种后缀的参数时按比对配置文件读。
 REPORT_PREFIX = 'comparison_'  # 比对报告文件名的前缀，后接本次时间后缀。
@@ -36,7 +38,7 @@ class CompareResult:
     """一次比对的结果。
 
     identical为两边是否一帧不差；counts为各类帧对数（same、only in A、only in B、different content、different time）；
-    report为比对报告文件（没写--output时为None）；differences为全部差异表文件（没要求时为None）；
+    report为比对报告文件（没写--output时为None）；differences为全部差异表文件（没要求时为None）；html_report为HTML报告（没写时为None）；
     details为比对的全部内容（字典，供程序读与屏幕摘要用；时间为纳秒整数）。
     """
 
@@ -45,6 +47,7 @@ class CompareResult:
     report: 'Path | None'  # 比对报告“comparison_<时间后缀>.txt”的绝对路径；没写output时为None。
     differences: 'Path | None'  # 全部差异表“differences_<时间后缀>.csv”的绝对路径；没要求时为None。
     details: dict  # 比对的全部内容：created、device_label、sides（两边的名字、文件、帧数与首末帧）、rule（口径）、counts、messages、differences（前1000处）、可选hint与range、filter。
+    html_report: 'Path | None' = None  # HTML报告“comparison_<时间后缀>.html”的绝对路径，时间后缀与report相同；没写output或没有写报告时为None。
 
 
 @dataclass
@@ -72,7 +75,8 @@ def compare_can_files(a: 'str | Path | list[str | Path]', b: 'str | Path | list[
                       channels: 'list[int | str] | None' = None, range: 'str | dict | None' = None,
                       file_merge: 'str | None' = None, channel_map: 'dict | list[str] | None' = None,
                       time_shift: 'dict | list[str] | None' = None, differences_csv: bool = False,
-                      process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None) -> CompareResult:
+                      process_count: 'int | None' = None, check_cancel: 'Callable[[], None] | None' = None,
+                      report: bool = True) -> CompareResult:
     """逐帧比较两份（或两组）报文文件，找出缺帧、多帧、内容不同与时间不同。
 
     参数:
@@ -97,14 +101,20 @@ def compare_can_files(a: 'str | Path | list[str | Path]', b: 'str | Path | list[
         differences_csv (bool): True时另写全部差异表（要给output）；默认False。
         process_count (int | None): 读ASC时最多用几个进程；省略为1（或配置里的值）。
         check_cancel (callable | None): 可选的无参取消回调，读的中途调用，抛出异常即中止（本次写的文件全部删除）。
+        report (bool): True（默认）时另写一份HTML报告comparison_<时间后缀>.html，给人在浏览器里看；False时不写。没有output时总是不写。
     返回: CompareResult。
     异常: PlanValidationError为参数或配置不对（写法、文件不存在、一边有日期另一边没有而又要比时间等，读文件前报出）；
         ValueError为读到的内容不在支持的范围内；OSError为读写失败。任何异常传出前，本次写的文件都已删除。
     """
+    clock = None
+    if report and output is not None:
+        # 报告的代码只在要写时才加载；从这里开始计时，命令行与Python调用都算在内（HTML-REPORT-01）。
+        from .report.common import TaskClock
+        clock = TaskClock()
     request = _request(a, b, output, time_tolerance=time_tolerance, time_window=time_window, ignore=ignore,
                        selection=dict(ids=ids, exclude_ids=exclude_ids, channels=channels), range=range, file_merge=file_merge,
                        channel_map=channel_map, time_shift=time_shift, differences_csv=differences_csv, process_count=process_count)
-    return _run(request, check_cancel)
+    return _run(request, check_cancel, clock)
 
 
 @dataclass(frozen=True)
@@ -225,8 +235,8 @@ def _request(a: 'str | Path | list[str | Path]', b: 'str | Path | list[str | Pat
         except PlanValidationError as error:
             issue = error.diagnostics[0]
             raise PlanValidationError(f'{label} input', issue.message, issue.code, hint=issue.hint) from error
-        if not {path.suffix.lower() for path in found} <= {'.asc', '.blf'}:
-            raise PlanValidationError(f'{label} input', 'The command line only accepts ASC and BLF files; raw frame CSV needs a column mapping, so use a comparison config file')
+        if not {path.suffix.lower() for path in found} <= LOG_SUFFIXES:
+            raise PlanValidationError(f'{label} input', 'The command line only accepts ASC, BLF and MF4 files; raw frame CSV needs a column mapping, so use a comparison config file')
         source = dict(name=label, paths=[str(path) for path in found])
         if file_merge is not None:
             source['file_merge'] = file_merge
@@ -340,7 +350,7 @@ def _side(request: _Request, index: int) -> _Side:
     try:
         plan = AnalysisPlan.from_dict(config, base_dir=request.base)
         if plan.sources[0].source_type not in CAN_TYPES:
-            raise PlanValidationError('$.sources[0]', 'Comparison only accepts ASC, BLF or raw frame CSV sources')
+            raise PlanValidationError('$.sources[0]', 'Comparison only accepts ASC, BLF, MF4 or raw frame CSV sources')
         plan = apply_time_shifts(plan, options.shifts) if options is not None else plan
         pairs = []
         try:
@@ -357,16 +367,18 @@ def _side(request: _Request, index: int) -> _Side:
         raise PlanValidationError(place, issue.message, issue.code, hint=issue.hint) from error
     direct = direct_frame_source(plan)
     if direct is None:
-        raise PlanValidationError(label, 'Comparison only supports ASC and BLF files, or input that is all raw frame CSV')
+        raise PlanValidationError(label, 'Comparison only supports ASC, BLF and MF4 files, or input that is all raw frame CSV')
     options = options or FileOptions.empty(len(direct.files))
     states = channel_states(direct.files, options.maps, pairs)
     return _Side(source['name'], plan, direct, options, states, tuple(plan.sources[0].config.file_merge_notes), [])
 
 
-def _run(request: _Request, check_cancel: 'Callable[[], None] | None') -> CompareResult:
+def _run(request: _Request, check_cancel: 'Callable[[], None] | None', clock: 'TaskClock | None' = None) -> CompareResult:
     """读两边、比对、写报告。
 
-    参数: request (_Request): 整理后的比对请求；check_cancel (callable | None): 取消回调。返回: CompareResult。
+    参数: request (_Request): 整理后的比对请求；check_cancel (callable | None): 取消回调；
+        clock (TaskClock | None): 从比对开始时计时的report.common.TaskClock；None表示不写HTML报告。
+    返回: CompareResult。
     异常: 见compare_can_files。写了一半的文件在异常传出前删除。
     """
     from dataclasses import replace
@@ -379,7 +391,7 @@ def _run(request: _Request, check_cancel: 'Callable[[], None] | None') -> Compar
         segment = resolve_ranges((request.range,), sides[0].direct.files + sides[1].direct.files, sides[0].plan.sources[0], where)[0]
         bounds = (segment.lower_ns, segment.upper_ns)
     else:
-        bounds = (None, None)
+        segment, bounds = None, (None, None)
     created = datetime.now().astimezone()
     suffix = created.strftime('%Y%m%d_%H%M%S_%f')
     written = []
@@ -401,19 +413,29 @@ def _run(request: _Request, check_cancel: 'Callable[[], None] | None') -> Compar
             count[0] += 1
             writer.writerow(_table_row(count[0], item, sides))
 
-        sink = DifferenceSink(write_row if writer is not None else None)
+        sink = DifferenceSink(write_row if writer is not None else None, keep_times=clock is not None)
         comparer = FrameComparer(rule, sink)
-        _read(sides, rule, comparer, request.process_count, check_cancel, bounds)
+        _read(sides, rule, comparer, request.process_count, check_cancel, segment)
         if table is not None:
             table[1].close()
         details = _details(request, sides, rule, sink, created, bounds)
-        report = None
+        report = page = None
         if request.output is not None:
             report = request.output / f'{REPORT_PREFIX}{suffix}.txt'
+        if clock is not None:
+            # HTML报告在文本报告之前写：文本报告出现时，这次的文件都已经齐了。
+            from .report.compare_page import write_comparison_report
+            from .sources.frame_kinds import frame_kind
+            page = write_comparison_report(request.output, suffix, details, sides=sides, times=sink.times, text_report=report,
+                                           table=table[0] if table else None, clock=clock,
+                                           formats=[[frame_kind(spec) for spec in side.direct.files] for side in sides],
+                                           config=request.inputs[0] if request.from_file else None)
+            written.append(page)
+        if report is not None:
             with report.open('x', encoding='utf-8') as stream:
                 written.append(report)
                 stream.write(report_text(details))
-        return CompareResult(sink.identical, dict(sink.counts), report, table[0] if table else None, details)
+        return CompareResult(sink.identical, dict(sink.counts), report, table[0] if table else None, details, page)
     except BaseException as error:
         # 只删本次自己写的文件；用户已有文件从未被覆盖（都用独占新建）。
         if table is not None and not table[1].closed:
@@ -427,11 +449,11 @@ def _run(request: _Request, check_cancel: 'Callable[[], None] | None') -> Compar
 
 
 def _read(sides: tuple, rule: 'CompareRule', comparer: 'FrameComparer', process_count: 'int | None',
-          check_cancel: 'Callable[[], None] | None', bounds: tuple = (None, None)) -> None:
+          check_cancel: 'Callable[[], None] | None', segment: 'Segment | None' = None) -> None:
     """读两边的帧交给比对器：每次从“读得落后”的一边取下一组，两边一起往前走，内存只与比对器待处理的帧有关。
 
     参数: sides为两边的_Side；rule为口径；comparer为比对器；process_count为进程数；check_cancel为取消回调；
-        bounds (tuple)为只比的那段时间（分析时间纳秒，(起点或None, 终点或None)）。
+        segment (Segment | None)为只比的那段时间（can_convert_ranges.Segment）；None表示全比。
     返回: None（各边的文件统计写进_Side.files）。异常: 读取与比对的异常；一边有日期另一边没有而又要比时间时ValueError。
     按时间比时“落后”指已读到的时间较早；只比内容时指已读的帧数较少。
     """
@@ -474,13 +496,18 @@ def _read(sides: tuple, rule: 'CompareRule', comparer: 'FrameComparer', process_
                 raise ValueError('Comparison failed: the content of a file is not supported (' + str(error) + ')') from error
             parts = []
             for source, batch, keys, start in pieces:
-                shift = sides[index].files[source.index]['shift_ns']
-                # 只比一段时间时按分析时间筛（截取段由分析时间给出），筛完再换成记录时间。
+                info = sides[index].files[source.index]
+                shift = info['shift_ns']
                 inside = np.ones(keys.size, dtype=bool)
-                if bounds[0] is not None:
-                    inside &= keys >= bounds[0]
-                if bounds[1] is not None:
-                    inside &= keys < bounds[1]
+                if segment is not None:
+                    # 只比一段时间：两端与帧都用文件里记录的时刻比，两边一份ASC、一份BLF时也对得上（两者的分析时间不是同一种时间）。
+                    # 两端与这个文件一个有日期、一个没有，或来源是原始报文CSV时，记录的时刻没法比，仍按分析时间比。
+                    recorded = segment.dated is not None and segment.dated == info['dated']
+                    times, limits = (keys + shift, (segment.start_ns, segment.stop_ns)) if recorded else (keys, (segment.lower_ns, segment.upper_ns))
+                    if limits[0] is not None:
+                        inside &= times >= limits[0]
+                    if limits[1] is not None:
+                        inside &= times < limits[1]
                 part = FrameSet.from_batch(batch, keys + shift, source.index, start, rule)
                 parts.append(part if inside.all() else part.take(inside))
             frames = FrameSet.concatenate(parts)
@@ -637,21 +664,30 @@ def _difference_words(item: dict) -> str:
     return _frame_words(a or b, kind)
 
 
-def _difference_lines(document: dict, limit: int) -> list:
-    """差异明细的各行（对齐成列）。参数: document (dict): 比对的全部内容（取differences与sides）；limit (int): 最多几处。返回: 行列表。异常: 无。"""
+def difference_rows(document: dict) -> 'Iterator':
+    """逐处给出留下的差异明细，文本报告、屏幕与HTML报告共用。
+
+    参数: document (dict): 比对的全部内容（取differences与sides）。
+    返回: 迭代器，每项为文字元组：序号、差异的类别、时间、A边与B边的“文件名 #第几帧”、通道、报文ID（不是数据帧时带帧型）、说明。异常: 无。
+    """
     from .results.direct_frames import KIND_DATA
     from .results.frame_compare import KIND_WORDS
-    from .results.readable_text import pad
     sides = document['sides']
-    rows = []
-    for number, item in enumerate(document['differences'][:limit], 1):
+    for number, item in enumerate(document['differences'], 1):
         a, b = item['a'], item['b']
         time = _side_time(sides, 0, a) if a else _side_time(sides, 1, b)
         where_a = f"{_file_name(sides, 0, a)} #{a['ordinal']:,}" if a else '-'
         where_b = f"{_file_name(sides, 1, b)} #{b['ordinal']:,}" if b else '-'
         channel, ident, kind = item['message']
         label = id_text(ident) + ('' if kind == KIND_DATA else f" {KIND_WORDS.get(kind, '')}")
-        rows.append((str(number), item['kind'], time, where_a, where_b, str(channel), label, _difference_words(item)))
+        yield str(number), item['kind'], time, where_a, where_b, str(channel), label, _difference_words(item)
+
+
+def _difference_lines(document: dict, limit: int) -> list:
+    """差异明细的各行（对齐成列）。参数: document (dict): 比对的全部内容（取differences与sides）；limit (int): 最多几处。返回: 行列表。异常: 无。"""
+    from itertools import islice
+    from .results.readable_text import pad
+    rows = list(islice(difference_rows(document), limit))
     if not rows:
         return []
     head = ('#', 'Difference', 'Time', 'A (file #frame)', 'B (file #frame)', 'Ch', 'ID', 'Details')
@@ -756,17 +792,25 @@ def _side_lines(document: dict, width: int) -> list:
     return lines
 
 
-def _message_lines(document: dict) -> list:
-    """按报文的统计（只列有差异的报文）。参数: document (dict): 比对的全部内容（取messages）。返回: 行列表。异常: 无。"""
+def message_rows(document: dict) -> list:
+    """按报文的统计，只列有差异的报文，文本报告与HTML报告共用。
+
+    参数: document (dict): 比对的全部内容（取messages）。
+    返回: 各行的文字元组：通道、报文ID、帧型、A与B的帧数、只有A有、只有B有、内容不同、时间不同。异常: 无。
+    """
     from .results.frame_compare import KIND_WORDS
     from .results.readable_text import count_text
-    rows = [item for item in document['messages'] if item['only_a'] or item['only_b'] or item['content'] or item['time']]
-    if not rows:
+    return [(str(item['channel']), id_text(item['id']), KIND_WORDS.get(item['kind'], ''))
+            + tuple(count_text(item[key]) for key in ('a_frames', 'b_frames', 'only_a', 'only_b', 'content', 'time'))
+            for item in document['messages'] if item['only_a'] or item['only_b'] or item['content'] or item['time']]
+
+
+def _message_lines(document: dict) -> list:
+    """按报文的统计，对齐成列。参数: document (dict): 比对的全部内容（取messages）。返回: 行列表；没有差异时为空。异常: 无。"""
+    table = message_rows(document)
+    if not table:
         return []
     head = ('Channel', 'ID', 'Type', 'A frames', 'B frames', 'Only A', 'Only B', 'Content', 'Time')
-    table = [(str(item['channel']), id_text(item['id']), KIND_WORDS.get(item['kind'], ''), count_text(item['a_frames']),
-              count_text(item['b_frames']), count_text(item['only_a']), count_text(item['only_b']), count_text(item['content']),
-              count_text(item['time'])) for item in rows]
     widths = [max(len(head[k]), *(len(row[k]) for row in table)) for k in range(len(head))]
     align = lambda row: '  ' + '  '.join(row[k].ljust(widths[k]) if k < 3 else row[k].rjust(widths[k]) for k in range(len(row)))
     return [align(head)] + [align(row) for row in table]
@@ -806,8 +850,9 @@ def report_text(document: dict) -> str:
     return '\n'.join(lines) + '\n'
 
 
-def summary_text(document: dict, report: 'Path | None', table: 'Path | None') -> str:
-    """命令行结束时打印的文本。参数: document (dict): 比对的全部内容；report (Path | None): 比对报告；table (Path | None): 全部差异表。
+def summary_text(document: dict, report: 'Path | None', table: 'Path | None', page: 'Path | None' = None) -> str:
+    """命令行结束时打印的文本。参数: document (dict): 比对的全部内容；report (Path | None): 比对报告；table (Path | None): 全部差异表；
+        page (Path | None): HTML报告，没有写时为None，不显示这一行。
     返回: 多行文本：结论、口径、提示、两边的文件、各类计数、前20处差异与写出的文件。异常: 无。"""
     from .results.frame_compare import DIFFERENCE_KINDS
     from .results.readable_text import count_text, label_lines
@@ -822,7 +867,8 @@ def summary_text(document: dict, report: 'Path | None', table: 'Path | None') ->
         if total > SCREEN_DIFFERENCES:
             lines.append(f'  ... {count_text(total - SCREEN_DIFFERENCES)} more'
                          + ('; see the report' if report else '; write --output to get the report'))
-    lines += label_lines([('report', str(report) if report else None), ('table', str(table) if table else None)], width=_LABEL)
+    lines += label_lines([('report', str(report) if report else None), ('html report', str(page) if page else None),
+                          ('table', str(table) if table else None)], width=_LABEL)
     return '\n'.join(lines)
 
 
@@ -843,7 +889,7 @@ def _table_row(number: int, item: dict, sides: tuple) -> list:
 
 def json_summary(result: CompareResult) -> str:
     """命令行--json时打印的一行JSON。参数: result (CompareResult): 比对的结果。返回: str。异常: 无。
-    数据字节写成十六进制文字，文件写成路径文字，其余与details相同。"""
+    数据字节写成十六进制文字，文件写成路径文字，其余与details相同；写了HTML报告时另有html_report。"""
     def plain(value: object) -> object:
         """把bytes、Path换成文字。参数: value (object): 明细里的任意值（可嵌套dict、list）。返回: 可写成JSON的值。异常: 无。"""
         if isinstance(value, bytes):
@@ -857,5 +903,6 @@ def json_summary(result: CompareResult) -> str:
         return value
     summary = dict(status='completed', identical=result.identical, counts=result.counts,
                    report=str(result.report) if result.report else None,
+                   **({'html_report': str(result.html_report)} if result.html_report else {}),
                    differences=str(result.differences) if result.differences else None, details=plain(result.details))
     return json.dumps(summary, ensure_ascii=False)

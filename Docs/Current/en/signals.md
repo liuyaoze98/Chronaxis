@@ -3,7 +3,7 @@
 
 The root `signals` list turns an input column or DBC signal into a named analysis signal. Use `source` to reference `sources[].name` only when several sources are candidates. `field` locates the original field, and `name` is used by expressions. A signal definition controls conversion, validity checks, and how long the latest value can be held; subsequent rules and calculations reference its name.
 
-An **input value** here has already been parsed from CSV text or decoded from CAN using a DBC. Components performing those operations are readers. ASC/BLF are detected by extension; CSV and memory inputs require `sources[].source_type`. DBC scaling and offsets have already been applied during decoding; conversion in `signals` is an additional step. An **enumeration label**, such as `"idle"`, is the text analysis value assigned to a state code, not a field name in another file.
+An **input value** here has already been parsed from CSV text or decoded from CAN using a DBC. Components performing those operations are readers. ASC, BLF and MF4 frames are detected by extension; [measured signals](mdf-files.md#mdf-signals) in MDF, CSV and memory inputs require `sources[].source_type`. The `field` of a measured signal is its channel name. DBC scaling and offsets have already been applied during decoding; conversion in `signals` is an additional step. An **enumeration label**, such as `"idle"`, is the text analysis value assigned to a state code, not a field name in another file.
 
 <a id="数值信号先运行ascblf最小配置"></a>
 ## Numeric signals: run a minimal ASC or BLF configuration
@@ -99,8 +99,8 @@ Omitted optional fields use their defaults. Except for metadata explicitly allow
 | `choices` | List of two-item lists; CAN enum may use DBC; otherwise default `[]` | Map `[input code, analysis value]` using equipment definitions. Bool: `[[0,false],[1,true]]`; enum: `[[0,idle],[7,running]]`. Codes may be integers, Booleans, or strings, matched by type. Bool targets must be Boolean; enum targets nonempty text. CAN `dtype: enum` with omitted choices uses the DBC enumeration. Supply a manual table if needed; it replaces rather than merges the DBC table. Float decoded codes, including 0.5 or 1.0, cannot be mapped this way: retain numeric dtype and numeric conditions, without truncating or rescaling again. CSV/memory enums need a manual table. Omitted bool mapping accepts only native Booleans. Numeric signals do not use this field. |
 | `valid_range` | Optional two-number list | Inclusive bounds after conversion, such as `[-100,100]` A; lower must not exceed upper. 101 A becomes `OUT_OF_RANGE`, not 100 or zero. Omission adds no physical-range restriction; type and missing-value checks still apply. `[]`/null are invalid. Not applicable to bool/enum. |
 | `invalid_values` | Scalar list; default `[]` | Invalid sentinels matched by type and value before extra conversion. Check the parsed/decoded value: integer 65535 uses `[65535]`, not a converted 65.535. Omission/`[]` adds no sentinels; null is invalid. For a CAN signal, configuration checking verifies that each number can result from DBC decoding; a value that can never match (such as 1038.3 for the decoded value 1038.3000000000002, or the raw code 16383) is an error that shows the correct setting. Strings, Booleans and IEEE float DBC signals are not checked. |
-| `invalid_raw_codes` | Integer list; default `[]` | Only for CAN signals decoded with a DBC (ASC, BLF, raw CAN CSV): write invalid raw codes that the data specification defines but the DBC value table does not mark, such as `[16383]`. Codes the value table already marks are [excluded automatically](#signal-dbc-invalid) and need not be written. Configuration checking converts them with the signal's DBC scaling into exactly the decoded values and adds them to `invalid_values`, with the same effect as writing the decoded values there. Codes must fit the signal's bit length; IEEE float DBC signals, decoded CSV and memory sources cannot use it and report an error. A [bit-field signal](#signal-bits) can use it too; the raw codes are scaled with its own `factor` and `offset`. |
-| `dbc_invalid` | `auto` or `ignore`; default `auto` | Only for CAN signals decoded with a DBC. `auto`: raw codes whose value-table text means invalid are treated as invalid, and nothing is judged when the table has no such text; see [Invalid codes in the DBC value table](#signal-dbc-invalid). `ignore`: no judgement, these codes take part in calculations as ordinary values; use it when the table text is wrong or the original values are really needed. Decoded CSV and memory sources report an error for this field. A bit-field signal has no value table and cannot use this field. |
+| `invalid_raw_codes` | Integer list; default `[]` | Only for CAN signals decoded with a DBC (ASC, BLF, MF4, raw CAN CSV): write invalid raw codes that the data specification defines but the DBC value table does not mark, such as `[16383]`. Codes the value table already marks are [excluded automatically](#signal-dbc-invalid) and need not be written. Configuration checking converts them with the signal's DBC scaling into exactly the decoded values and adds them to `invalid_values`, with the same effect as writing the decoded values there. Codes must fit the signal's bit length; IEEE float DBC signals, decoded CSV and memory sources cannot use it and report an error. A [bit-field signal](#signal-bits) can use it too; the raw codes are scaled with its own `factor` and `offset`. |
+| `dbc_invalid` | `auto` or `ignore`; default `auto` | Only for CAN signals decoded with a DBC. `auto`: raw codes whose value-table text means invalid are treated as invalid, and nothing is judged when the table has no such text; see [Invalid codes in the DBC value table](#signal-dbc-invalid). `ignore`: no judgement, these codes take part in calculations as ordinary values; use it when the table text is wrong or the original values are really needed. Decoded CSV, measured signals and memory sources report an error for this field. A bit-field signal has no value table and cannot use this field. |
 | `sample_policy` | String; default `backward_hold` | Only `backward_hold` is supported: retain the latest update within validity, without linear interpolation. Usually omit it. |
 | `same_time_policy` | String; default `error` | `error` rejects conflicting same-time values, types, validity, quality, or raw enum codes. Identical facts merge using the largest source sequence; `last_by_sequence` selects that sequence even when facts conflict. Choose from duplicate-record requirements, not magnitude or filename. |
 | `semantic_id` | Nonempty string or null; default null | Business meaning for preset role lookup or requested tracing. Ordinary calculations can omit it. For auto lookup, use the [role table](presets.md#preset-role-requirements), such as `battery.current`, not a guessed name. Expressions use `name`, not the dotted ID. |
@@ -275,9 +275,9 @@ How the results come about:
 - **The time-weighted mean** uses how long each value is held: 50.0 for 2 s, 51.0 for 2 s, 52.0 for 2 s and 53.0 for 1 s, so (50×2 + 51×2 + 52×2 + 53×1) ÷ 7 = 359 ÷ 7 ≈ 51.2857.
 - **The event table has one `negative_reply`** at 3 s, where `reply_service` changes from 0x62 to 0x7F.
 
-### Two ways to write the position
+### Three ways to write the position
 
-The position inside `bits` can be written in two ways. Use only one.
+The position inside `bits` can be written in three ways. Use only one.
 
 **By bytes**: for values made of whole bytes. No bit numbers are needed.
 
@@ -290,6 +290,19 @@ field:                      # Location of the signal
     byte_order: big_endian  # High byte first
 ```
 
+**One bit or several bits inside one byte**: for status bits and flags. Write which byte and which bit of it; no bit numbers of the whole frame are needed.
+
+```yaml
+field:                      # Location of the signal
+  frame_id: '0x7E8'         # Frame ID
+  bits:                     # Take the value straight from the frame
+    byte: 3                 # Which byte; the first byte of a frame is 0
+    bit: 5                  # First bit inside this byte; the lowest bit is 0, the highest is 7
+    bit_count: 2            # Number of bits, counted towards the higher bits; leave out for one bit
+```
+
+This takes bits 5 and 6 of byte 3. `bit` plus `bit_count` must stay inside the byte. Byte order plays no part, so `byte_order` is not needed. For bits that cross into another byte use the next form.
+
 **By bits**: for copying from a DBC or a signal matrix. The numbers mean the same as in a DBC file.
 
 ```yaml
@@ -301,7 +314,7 @@ field:                      # Location of the signal
     byte_order: big_endian  # High byte first: start_bit is the highest bit
 ```
 
-Both blocks are the `field` of a signal and take the same bits. A bit number is the byte number × 8 plus the bit number inside the byte; inside a byte the lowest bit is 0 and the highest is 7. So the highest bit of byte 4 is 4 × 8 + 7 = 39.
+The block by whole bytes and the block by bits take the same bits (bytes 4 and 5). A bit number is the byte number × 8 plus the bit number inside the byte; inside a byte the lowest bit is 0 and the highest is 7. So the highest bit of byte 4 is 4 × 8 + 7 = 39.
 
 `byte_order` decides how several bytes are joined into one number, and also which end `start_bit` points to:
 
@@ -331,10 +344,11 @@ A value that does not fill whole bytes is shown with the bit numbers inside the 
 
 | Key | Type | Required | Meaning and values |
 |---|---|---|---|
-| `byte` | Integer, 0 to 63 | Either this or `start_bit` | By bytes: the first byte of the value; the first byte of a frame is 0. |
-| `byte_count` | Integer, 1 to 8 | Optional, default 1 | By bytes: number of bytes. Only together with `byte`. |
+| `byte` | Integer, 0 to 63 | Either this or `start_bit` | The first byte of the value; the first byte of a frame is 0. On its own or with `byte_count` it takes whole bytes, with `bit` some bits of this byte. |
+| `byte_count` | Integer, 1 to 64 | Optional, default 1 | Number of bytes. Only together with `byte`, not with `bit`. An analysis signal has at most 8 bytes; 9 to 64 bytes are not a number and can only be used for [exporting decoded frames](frame-decode.md#decode-bits) and [editing frames](frame-edit.md#edit-bytes). |
+| `bit` | Integer, 0 to 7 | Optional | First bit inside this byte; the lowest bit is 0, the highest is 7. Only together with `byte`. |
 | `start_bit` | Integer, 0 to 511 | Either this or `byte` | By bits: the start bit, as explained above. |
-| `bit_count` | Integer, 1 to 64 | Required with `start_bit` | By bits: number of bits. Only together with `start_bit`. |
+| `bit_count` | Integer, 1 to 64 | Required with `start_bit`; optional with `bit`, default 1 | Number of bits. At most 64 with `start_bit`; at most 8 with `bit`, and inside that byte. |
 | `byte_order` | `big_endian` or `little_endian` | Required by bits; required by bytes when there is more than one byte | Byte order. No default. |
 | `signed` | Boolean | Optional, default `false` | Whether the raw value is a signed (two's complement) number. For 8 bits, 0xFF is 255 with `false` and -1 with `true`. |
 | `factor` | Number, not 0 | Optional, default 1 | Value = raw × `factor` + `offset`. |

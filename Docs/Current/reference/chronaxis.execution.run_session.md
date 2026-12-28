@@ -37,6 +37,7 @@
 ```python
 from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter_ns
 from uuid import uuid4
 from ..planning.plan import AnalysisPlan
 from ..planning.legacy_execution import require_can_decode_scope
@@ -62,7 +63,7 @@ RunSession(plan, work_dir=None)
 ```
 
 
-源码：[`src/chronaxis/execution/run_session.py:30`](../../../src/chronaxis/execution/run_session.py#L30)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:31`](../../../src/chronaxis/execution/run_session.py#L31)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-__init__"></a>
 ### `RunSession.__init__`
@@ -92,7 +93,7 @@ RunSession.__init__(plan, work_dir=None)
 
 - `TypeError`：`RunSession needs an AnalysisPlan and an optional new work path`
 
-源码：[`src/chronaxis/execution/run_session.py:38`](../../../src/chronaxis/execution/run_session.py#L38)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:39`](../../../src/chronaxis/execution/run_session.py#L39)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_require_static_derived"></a>
 ### `RunSession._require_static_derived`
@@ -118,7 +119,7 @@ None；原静态对象、声明顺序和完整身份均须一致，空任务也�
 
 TypeError/ValueError为带有明确类型的声明或静态对象被替换；预算和取消错误原样传播。所有解析表、遍历容器和展开树先付到本owner的_fixed_cost槽，构造失败由原RunSession清理链回收；本方法不创建目录、不打开来源、不生成普通样本。
 
-源码：[`src/chronaxis/execution/run_session.py:105`](../../../src/chronaxis/execution/run_session.py#L105)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:108`](../../../src/chronaxis/execution/run_session.py#L108)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-closed"></a>
 ### `RunSession.closed`
@@ -146,7 +147,7 @@ True表示本对象的关闭已完成；False表示尚未关闭完毕。
 
 无。
 
-源码：[`src/chronaxis/execution/run_session.py:166`](../../../src/chronaxis/execution/run_session.py#L166)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:169`](../../../src/chronaxis/execution/run_session.py#L169)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-failed"></a>
 ### `RunSession.failed`
@@ -174,7 +175,7 @@ True表示本对象已记录处理失败；False表示尚未记录失败。
 
 无。
 
-源码：[`src/chronaxis/execution/run_session.py:172`](../../../src/chronaxis/execution/run_session.py#L172)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:175`](../../../src/chronaxis/execution/run_session.py#L175)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-work_dir"></a>
 ### `RunSession.work_dir`
@@ -202,7 +203,7 @@ Path或构造未取得时None。
 
 无。
 
-源码：[`src/chronaxis/execution/run_session.py:178`](../../../src/chronaxis/execution/run_session.py#L178)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:181`](../../../src/chronaxis/execution/run_session.py#L181)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_construct"></a>
 ### `RunSession._construct`
@@ -230,7 +231,7 @@ RunSession._construct(slot, factory, *args, **kwargs)
 
 原工厂错误传播，不对旧半初始化对象调用close。
 
-源码：[`src/chronaxis/execution/run_session.py:183`](../../../src/chronaxis/execution/run_session.py#L183)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:186`](../../../src/chronaxis/execution/run_session.py#L186)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-execute"></a>
 ### `RunSession.execute`
@@ -256,7 +257,7 @@ RunSession.execute()
 
 原执行/预算/取消错误保留，普通非AnalysisError由公开AnalysisRunner包装；本方法不反复清理，原错附runner_cleanup_owner供公开层统一清理或恢复后close。
 
-源码：[`src/chronaxis/execution/run_session.py:202`](../../../src/chronaxis/execution/run_session.py#L202)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:205`](../../../src/chronaxis/execution/run_session.py#L205)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_run_record_calculations"></a>
 ### `RunSession._run_record_calculations`
@@ -282,7 +283,7 @@ None，完成结果仍由execute统一封存和移交。
 
 静态未支持组合在I/O前拒绝，实际子owner统一登记及清理。
 
-源码：[`src/chronaxis/execution/run_session.py:240`](../../../src/chronaxis/execution/run_session.py#L240)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:243`](../../../src/chronaxis/execution/run_session.py#L243)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_event_report_facts"></a>
 ### `RunSession._event_report_facts`
@@ -315,7 +316,7 @@ EventReportFacts或None。
 
 返回类型：EventReportFacts &#124; None。
 
-源码：[`src/chronaxis/execution/run_session.py:304`](../../../src/chronaxis/execution/run_session.py#L304)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:311`](../../../src/chronaxis/execution/run_session.py#L311)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_adopt_cleanup"></a>
 ### `RunSession._adopt_cleanup`
@@ -340,7 +341,7 @@ RunSession._adopt_cleanup(exc)
 
 原属性访问错误；不凭字段猜测内层资源。
 
-源码：[`src/chronaxis/execution/run_session.py:315`](../../../src/chronaxis/execution/run_session.py#L315)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:322`](../../../src/chronaxis/execution/run_session.py#L322)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_diagnose"></a>
 ### `RunSession._diagnose`
@@ -365,7 +366,7 @@ RunSession._diagnose(exc)
 
 不替换主异常，不接触未取得或已有根。
 
-源码：[`src/chronaxis/execution/run_session.py:333`](../../../src/chronaxis/execution/run_session.py#L333)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:340`](../../../src/chronaxis/execution/run_session.py#L340)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_require_closed"></a>
 ### `RunSession._require_closed`
@@ -396,7 +397,7 @@ AnalysisError为未完成关闭；旧深层缺口只据真实槽拒绝，不推�
 
 - `AnalysisError`：`An internal resource returned from close but did not close`
 
-源码：[`src/chronaxis/execution/run_session.py:348`](../../../src/chronaxis/execution/run_session.py#L348)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:355`](../../../src/chronaxis/execution/run_session.py#L355)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_close_slot"></a>
 ### `RunSession._close_slot`
@@ -421,7 +422,7 @@ RunSession._close_slot(slot)
 
 原关闭错误。
 
-源码：[`src/chronaxis/execution/run_session.py:360`](../../../src/chronaxis/execution/run_session.py#L360)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:367`](../../../src/chronaxis/execution/run_session.py#L367)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_close_inputs"></a>
 ### `RunSession._close_inputs`
@@ -447,7 +448,7 @@ RunSession._close_inputs()
 
 原关闭错误；不越过尚未关闭的依赖资源。
 
-源码：[`src/chronaxis/execution/run_session.py:370`](../../../src/chronaxis/execution/run_session.py#L370)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:377`](../../../src/chronaxis/execution/run_session.py#L377)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_clear_contracts"></a>
 ### `RunSession._clear_contracts`
@@ -473,7 +474,7 @@ RunSession._clear_contracts()
 
 无；不修改调用方计划或已经移交的结果。
 
-源码：[`src/chronaxis/execution/run_session.py:377`](../../../src/chronaxis/execution/run_session.py#L377)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:384`](../../../src/chronaxis/execution/run_session.py#L384)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_release_costs"></a>
 ### `RunSession._release_costs`
@@ -499,7 +500,7 @@ RunSession._release_costs()
 
 原预算错误。
 
-源码：[`src/chronaxis/execution/run_session.py:385`](../../../src/chronaxis/execution/run_session.py#L385)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:392`](../../../src/chronaxis/execution/run_session.py#L392)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-_assert_owned_balance"></a>
 ### `RunSession._assert_owned_balance`
@@ -529,7 +530,7 @@ AnalysisError为真实内部责任或账本残留。
 
 - `AnalysisError`：`Internal resources are still open before success` - `AnalysisError`：`The shared RAM ledger does not match the memory of the live owners; handing over is refused`
 
-源码：[`src/chronaxis/execution/run_session.py:391`](../../../src/chronaxis/execution/run_session.py#L391)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:398`](../../../src/chronaxis/execution/run_session.py#L398)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunSession-close"></a>
 ### `RunSession.close`
@@ -555,4 +556,4 @@ RunSession.close()
 
 原句柄、预算或取消错误附runner_cleanup_owner；不会用共享余额抵销旧工厂遗失的费用。
 
-源码：[`src/chronaxis/execution/run_session.py:410`](../../../src/chronaxis/execution/run_session.py#L410)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/run_session.py:417`](../../../src/chronaxis/execution/run_session.py#L417)（行号对应 Chronaxis 0.7.0 源码）。

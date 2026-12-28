@@ -21,7 +21,7 @@ Business metadata records meaning. For example, `sign_convention: positive_is_ch
 
 | Term | Meaning here | Example |
 |---|---|---|
-| Source | A group of input data, such as continuous BLF/ASC logs or a CSV table. | One source reads the ASC and BLF files in `logs/`. |
+| Source | A group of input data, such as continuous BLF, ASC or MF4 logs or a CSV table. | One source reads the ASC and BLF files in `logs/`. |
 | Signal | A quantity or state that changes over time. | Power and operating state are separate signals. |
 | Sample | One observation of one signal at a time. | “At 2 seconds, power is 4000 W.” |
 | Synthetic test data | A small, deliberately constructed input with a known answer. | A few ASC messages can test whether two activities are found. |
@@ -31,8 +31,10 @@ Business metadata records meaning. For example, `sign_convention: positive_is_ch
 | Unit | Describes the physical meaning of a number. | `4000` with `unit="W"` means 4000 watts. |
 | Data type (`dtype`) | The kind of value a signal can contain. | `float64` holds decimals, `int64` integers, `bool` true/false, and `enum` declared state labels. |
 | Binding | Connects an input field to an expression name. | `name: power` binds to `signal: Power` under `frame_id: 0x100`; a unique source need not be referenced again. |
-| Raw code | The whole number stored in the frame bytes; times the DBC factor plus the offset it gives the physical value. | With factor 0.1, code 4012 is 401.2 V; [decoded export](frame-decode.md) with `values: raw` writes codes. |
+| Raw code | The whole number stored in the frame bytes; times the DBC factor plus the offset it gives the physical value. | With factor 0.1, code 4012 is 401.2 V; [decoded export](frame-decode.md) with `values: raw` writes codes, and the headers end in `raw`. |
 | Edit | Replacing the code of a signal with a given value when writing a frame file; all other bits stay the same. | Setting the voltage to 400 V, that is code 4000; see [Editing frames by signal](frame-edit.md). |
+| Table of points (`points`) | The values of a signal at given times; when editing, each frame takes its value from it by its own time. | `[[0, 0], [2, 80]]` with straight lines writes 40 at 1 s; see [Editing with a table of points](frame-edit.md#edit-points). It is not the value table of a DBC, which gives the texts of codes. |
+| Table file (`table`) | A value table in a CSV file, in the layout of exported decoded frames. | Export with `chronaxis can decode`, change the numbers and write them back; see [Editing with a table file](frame-edit.md#edit-table). |
 | Rolling counter | A signal in a message that counts up by 1 each frame and goes back to 0 after its maximum; receivers use it to notice lost frames. | A 4-bit counter 0, 1, 2 ... 15, 0. |
 | Checksum | One byte calculated from the other bytes of the same frame; receivers use it to tell whether the frame is intact. | Bytes 0 to 6 added, low 8 bits, XOR 0xFF; after editing it must be [corrected](frame-edit.md#edit-fix). |
 

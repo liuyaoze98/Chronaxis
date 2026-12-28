@@ -40,6 +40,7 @@
 |[`interval_linear.count`](#api-interval_linear-count)|该参数在子树中出现的次数。|
 |[`interval_linear.linear`](#api-interval_linear-linear)|子树是否等于“不含参数的部分×参数”。|
 |[`ExecutionPlan`](#api-ExecutionPlan)|本次分析的执行选项：计算实现、共享受管理内存、输入和结果批量、暂存磁盘、数据不全时的处理方式及文件工作进程上限。进程数不选择输入或改变文件归并方式；见[运行设置](../execution.md)。|
+|[`HTMLReportOptions`](#api-HTMLReportOptions)|HTML报告里的曲线怎样画（HTML-REPORT-01/E）；只影响报告，不影响任何计算、结果表与别的输出文件。|
 |[`OutputPlan`](#api-OutputPlan)|保存新结果表和清单的输出格式声明。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -95,7 +96,7 @@ class DatasetPlan
 |`metadata`|Mapping|是|无|深冻结自由JSON元数据。|
 |`domain_explicit`|bool|否|True|旧位置构造保留显式请求；False仅供合格整文件消息任务。|
 
-源码：[`src/chronaxis/planning/models.py:35`](../../../src/chronaxis/planning/models.py#L35)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:35`](../../../src/chronaxis/planning/models.py#L35)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SourcePlan"></a>
 ## `SourcePlan`
@@ -117,14 +118,14 @@ class SourcePlan
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`name`|str|是|无|当前唯一来源名。|
-|`source_type`|str|是|无|来源种类：`memory`读配置中的记录，`signal_csv`读已解码的信号表，`can_blf`读BLF报文，`can_asc`读ASC报文，`raw_can_csv`读原始报文CSV。它们对应不同config对象，不能只改source_type就改变文件格式。|
+|`source_type`|str|是|无|来源种类：`memory`读配置中的记录，`signal_csv`读已解码的信号表，`can_blf`读BLF报文，`can_asc`读ASC报文，`can_mdf`读MF4报文，`signal_mdf`读MDF、MF4里的测量信号，`raw_can_csv`读原始报文CSV。它们对应不同config对象，不能只改source_type就改变文件格式。|
 |`config`|[SourceSpec](chronaxis.core.models.md#api-SourceSpec) &#124; [SignalCSVSpec](chronaxis.sources.csv_spec.md#api-SignalCSVSpec) &#124; [LegacyCANSpec](chronaxis.sources.can_spec.md#api-LegacyCANSpec) &#124; [CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)|是|无|对应memory/信号表/旧BLF/新文本CAN。|
 |`time_unit`|str|是|无|原时间表示单位。|
 |`timezone_text`|str &#124; None|是|无|明确声明原时区文本。|
 |`input_identity`|str|是|无|规范来源配置，包含路径顺序/格式/时间映射。|
 |`metadata`|Mapping|是|无|深冻结自由元数据。|
 
-源码：[`src/chronaxis/planning/models.py:56`](../../../src/chronaxis/planning/models.py#L56)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:56`](../../../src/chronaxis/planning/models.py#L56)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalPlan"></a>
 ## `SignalPlan`
@@ -147,7 +148,7 @@ class SignalPlan
 |`definition`|[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)|是|无|当前信号的SignalDefinition；valid_for_ns可暂为None以等待DBC周期，不能以未解析定义执行状态计算。|
 |`metadata`|Mapping|是|无|只读业务元数据，不把自由键当作周期、有效期或帧型配置。|
 
-源码：[`src/chronaxis/planning/models.py:76`](../../../src/chronaxis/planning/models.py#L76)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:76`](../../../src/chronaxis/planning/models.py#L76)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DerivedPlan"></a>
 ## `DerivedPlan`
@@ -175,7 +176,7 @@ class DerivedPlan
 |`measurement_location`|str &#124; None|是|无|结果对应的测量位置，例如 `"pack_terminal"`。|
 |`metadata`|Mapping|是|无|新信号的备注。|
 
-源码：[`src/chronaxis/planning/models.py:90`](../../../src/chronaxis/planning/models.py#L90)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:90`](../../../src/chronaxis/planning/models.py#L90)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RulePlan"></a>
 ## `RulePlan`
@@ -206,7 +207,7 @@ class RulePlan
 |`transition`|[TransitionSpec](chronaxis.core.transition.md#api-TransitionSpec) &#124; None|否|None|跳转规则的保持时长与无报文一侧；其他规则为None。|
 |`time_source`|str &#124; None|否|None|时间比较按哪个来源的记录时间换算（TIME-COND-01）；条件里没有时间比较时为None。|
 
-源码：[`src/chronaxis/planning/models.py:109`](../../../src/chronaxis/planning/models.py#L109)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:109`](../../../src/chronaxis/planning/models.py#L109)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RulePlan-__post_init__"></a>
 ### `RulePlan.__post_init__`
@@ -236,7 +237,7 @@ RulePlan.__post_init__()
 
 - `ValueError`：`other rules do not accept a StartEndSpec` - `TypeError`：`start_end needs two BOOL conditions and a StartEndSpec` - `ValueError`：`start_end cannot be mixed with other rule settings` - `TypeError`：`hysteresis and debounce need a BOOL condition and a StabilitySpec` - `ValueError`：`hysteresis and debounce cannot be mixed with other rule settings` - `ValueError`：`normal rules do not accept hysteresis or debounce settings` - `TypeError`：`hysteresis needs a BOOL exit condition` - `ValueError`：`debounce exits on not condition and does not accept exit_condition` - `TypeError`：`window_delta needs a numeric signal and a WindowDeltaSpec` - `ValueError`：`conflicting window_delta settings or an invalid retrigger policy` - `ValueError`：`normal rules do not accept window_delta or retrigger settings`
 
-源码：[`src/chronaxis/planning/models.py:139`](../../../src/chronaxis/planning/models.py#L139)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:139`](../../../src/chronaxis/planning/models.py#L139)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RulePlan-temporal_rule_type"></a>
 ### `RulePlan.temporal_rule_type`
@@ -266,7 +267,7 @@ str。
 
 window_delta使用rising_edge；迟滞/防抖确认后的状态使用condition_duration=0活动。完整窗口、条件、防抖和开始/结束时限保留在原计划；start_end也输出活动。跳转规则两个保持时长都为0时输出点事件（rising_edge），否则输出一段活动。
 
-源码：[`src/chronaxis/planning/models.py:208`](../../../src/chronaxis/planning/models.py#L208)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:208`](../../../src/chronaxis/planning/models.py#L208)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RulePlan-expressions"></a>
 ### `RulePlan.expressions`
@@ -296,7 +297,7 @@ tuple。
 
 迟滞退出条件同样参与实际绑定、投影、同步与预算，不遗漏第二个来源。
 
-源码：[`src/chronaxis/planning/models.py:221`](../../../src/chronaxis/planning/models.py#L221)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:221`](../../../src/chronaxis/planning/models.py#L221)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RulePlan-dependencies"></a>
 ### `RulePlan.dependencies`
@@ -324,7 +325,7 @@ RulePlan.dependencies
 
 无。
 
-源码：[`src/chronaxis/planning/models.py:229`](../../../src/chronaxis/planning/models.py#L229)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:229`](../../../src/chronaxis/planning/models.py#L229)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RulePlan-time_comparisons"></a>
 ### `RulePlan.time_comparisons`
@@ -352,7 +353,7 @@ TimeComparison元组；没有时为空元组。
 
 无。
 
-源码：[`src/chronaxis/planning/models.py:234`](../../../src/chronaxis/planning/models.py#L234)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:234`](../../../src/chronaxis/planning/models.py#L234)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-WindowPlan"></a>
 ## `WindowPlan`
@@ -375,7 +376,7 @@ class WindowPlan
 |`merge`|str|是|无|多段窗口如何合并，四种值见下表。|
 |`exit_delay_ns`|int &#124; None|是|无|仅exit_delay模式有效。|
 
-源码：[`src/chronaxis/planning/models.py:244`](../../../src/chronaxis/planning/models.py#L244)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:244`](../../../src/chronaxis/planning/models.py#L244)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CalculationPlan"></a>
 ## `CalculationPlan`
@@ -403,7 +404,7 @@ class CalculationPlan
 |`ddof`|int &#124; None|否|None|样本/时间方差和标准差的分母选择。|
 |`q`|int &#124; float &#124; None|否|None|仅sample_quantile显式指定概率。|
 
-源码：[`src/chronaxis/planning/models.py:263`](../../../src/chronaxis/planning/models.py#L263)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:263`](../../../src/chronaxis/planning/models.py#L263)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-LegacyMessageSelector"></a>
 ## `LegacyMessageSelector`
@@ -427,7 +428,7 @@ class LegacyMessageSelector
 |`is_extended`|bool &#124; None|否|None|None表示未限定，运行时结合DBC及实际帧识别；False限定标准帧且ID不超过0x7FF，True限定扩展帧。Python允许None表达省略，JSON/YAML填写时只能是布尔值。|
 |`is_fd`|bool &#124; None|否|None|None表示未限定，按日志实际帧匹配；False限定经典CAN，True限定CAN FD。DBC为FD而实际为经典CAN可按已批准规则兼容，不修改真实帧。JSON/YAML填写时只能是布尔值。|
 
-源码：[`src/chronaxis/planning/models.py:288`](../../../src/chronaxis/planning/models.py#L288)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:288`](../../../src/chronaxis/planning/models.py#L288)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-LegacyMessageSelector-__post_init__"></a>
 ### `LegacyMessageSelector.__post_init__`
@@ -459,7 +460,7 @@ TypeError为非原生int/bool；ValueError为负通道或ID超相应帧范围。
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/models.py:301`](../../../src/chronaxis/planning/models.py#L301)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:301`](../../../src/chronaxis/planning/models.py#L301)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MessageCalculationPlan"></a>
 ## `MessageCalculationPlan`
@@ -492,7 +493,7 @@ class MessageCalculationPlan
 |`disjunction`|[LegacyDisjunction](chronaxis.legacy.disjunction.md#api-LegacyDisjunction) &#124; None|否|None|可选原解码方向选择，不进入表达式或TTL。|
 |`interval_parameter`|str &#124; None|否|None|写成actual的时长参数名：fast按每条目标报文到下一条目标报文的实际间隔取值，最多到信号有效期；None表示没有这类参数。普通分析不接受。|
 
-源码：[`src/chronaxis/planning/models.py:319`](../../../src/chronaxis/planning/models.py#L319)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:319`](../../../src/chronaxis/planning/models.py#L319)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MessageCalculationPlan-__post_init__"></a>
 ### `MessageCalculationPlan.__post_init__`
@@ -524,7 +525,7 @@ TypeError为模型/容器错误；ValueError为模式、来源、单位或参数
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/models.py:343`](../../../src/chronaxis/planning/models.py#L343)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:343`](../../../src/chronaxis/planning/models.py#L343)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-interval_linear"></a>
 ## `interval_linear`
@@ -550,7 +551,7 @@ bool。
 
 无。要求参数只出现一次，且从根到它只经过乘法（任一侧）、除法（作被除数）、取负、转浮点或无偏移的单位换算；这样表达式值等于“其余部分×参数”，按1秒求得的贡献乘以实际秒数就是按实际时长的贡献。
 
-源码：[`src/chronaxis/planning/models.py:384`](../../../src/chronaxis/planning/models.py#L384)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:384`](../../../src/chronaxis/planning/models.py#L384)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-interval_linear-holds"></a>
 ### `interval_linear.holds`
@@ -571,7 +572,7 @@ interval_linear.holds(node)
 
 bool。
 
-源码：[`src/chronaxis/planning/models.py:391`](../../../src/chronaxis/planning/models.py#L391)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:391`](../../../src/chronaxis/planning/models.py#L391)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-interval_linear-count"></a>
 ### `interval_linear.count`
@@ -592,7 +593,7 @@ interval_linear.count(node)
 
 int。
 
-源码：[`src/chronaxis/planning/models.py:395`](../../../src/chronaxis/planning/models.py#L395)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:395`](../../../src/chronaxis/planning/models.py#L395)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-interval_linear-linear"></a>
 ### `interval_linear.linear`
@@ -613,7 +614,7 @@ interval_linear.linear(node)
 
 bool。
 
-源码：[`src/chronaxis/planning/models.py:399`](../../../src/chronaxis/planning/models.py#L399)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:399`](../../../src/chronaxis/planning/models.py#L399)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ExecutionPlan"></a>
 ## `ExecutionPlan`
@@ -637,7 +638,29 @@ class ExecutionPlan
 |`on_budget_exceeded`|str|否|'error'|首版不丢数据或增加旧扫描。|
 |`process_count`|int|否|1|控制本任务共用的文件工作进程上限；正整数，默认1，不包含主进程，不根据CPU数量自动增加。实际是否启动及数量由文件数、归并方式和适用路径决定；满足[连续积分条件](../continuous-files.md#parallel-integrals)时工作进程也计算文件内面积。|
 
-源码：[`src/chronaxis/planning/models.py:418`](../../../src/chronaxis/planning/models.py#L418)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:418`](../../../src/chronaxis/planning/models.py#L418)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-HTMLReportOptions"></a>
+## `HTMLReportOptions`
+
+HTML报告里的曲线怎样画（HTML-REPORT-01/E）；只影响报告，不影响任何计算、结果表与别的输出文件。
+
+curves为True时，在每条规则的前几个事件前后各画一段曲线，并在事件时间线下面画整段记录的总览；省略为True。
+
+```python
+class HTMLReportOptions
+```
+
+### 属性与数据字段
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`curves`|bool|否|True|画不画曲线；没有规则时本来就不画。|
+|`extra_signals`|tuple[str, ...]|否|()|规则条件用到的信号之外，另外要画的原始信号名。|
+|`pre_ns`|int|否|5000000000|事件开始之前画多长，纳秒。|
+|`post_ns`|int|否|5000000000|事件结束之后画多长，纳秒。|
+
+源码：[`src/chronaxis/planning/models.py:441`](../../../src/chronaxis/planning/models.py#L441)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-OutputPlan"></a>
 ## `OutputPlan`
@@ -647,6 +670,7 @@ class ExecutionPlan
 tables接受普通使用默认'readable_csv'，或供程序使用的'csv'/'jsonl'；manifest使用'json'。
 contributions仅控制逐消息贡献明细，none仍保留统计汇总和其他请求结果；省略为none。
 event_report为True时另写一份事件报告（次数、时间、持续时间、所在文件），只与可读结果表一起使用；省略为False。
+html_report为True时另写一份给人看的HTML报告，与结果表的写法无关；省略为True（HTML-REPORT-01）。
 本类不创建目录或写文件；run生成本次实际原始片段，write只复制已封口输出。
 
 ```python
@@ -661,7 +685,10 @@ class OutputPlan
 |`manifest`|str|是|无|json。|
 |`contributions`|str|否|'none'|只有明确请求full时生成逐消息贡献明细。|
 |`signal_csv`|[SignalCSVOutput](chronaxis.planning.export_options.md#api-SignalCSVOutput) &#124; None|否|None|显式请求的信号长表，可单独设置线性网格。 None表示不导出信号CSV。|
+|`signal_mf4`|[SignalCSVOutput](chronaxis.planning.export_options.md#api-SignalCSVOutput) &#124; None|否|None|显式请求的信号MF4，选信号、范围与网格的声明与信号长表相同。|
 |`can_frames`|[CANFramesOutput](chronaxis.planning.export_options.md#api-CANFramesOutput) &#124; None|否|None|显式原帧/重建帧输出，默认不保额外原始数据。|
 |`event_report`|bool|否|False|只有明确请求时另写一份事件报告文本，并在事件表后追加三列。|
+|`html_report`|bool|否|True|默认另写一份HTML报告；写false时不写，也不为它做任何事。|
+|`report_options`|[HTMLReportOptions](chronaxis.planning.models.md#api-HTMLReportOptions)|否|HTMLReportOptions()|报告里的曲线怎样画；不写报告时没有作用。|
 
-源码：[`src/chronaxis/planning/models.py:441`](../../../src/chronaxis/planning/models.py#L441)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/models.py:454`](../../../src/chronaxis/planning/models.py#L454)（行号对应 Chronaxis 0.7.0 源码）。

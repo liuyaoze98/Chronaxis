@@ -12,7 +12,7 @@
 
 |输入关系|配置进程数的位置|完整示例与核对结果|
 |---|---|---|
-|同一次记录的连续ASC/BLF分卷|分析根级`execution.process_count`；跨文件保留状态|[两卷读取](examples/continuous-parallel.yaml)，积分38J；[跨卷持续条件](examples/conditional-energy.yaml)，61～122秒能量0.06777777777777777kWh|
+|同一次记录的连续ASC、BLF或MF4分卷|分析根级`execution.process_count`；跨文件保留状态|[两卷读取](examples/continuous-parallel.yaml)，积分38J；[跨卷持续条件](examples/conditional-energy.yaml)，61～122秒能量0.06777777777777777kWh|
 |同一次记录的文件时间范围交叠|同上；默认`file_merge: merge_by_time`按时间排；交界处要首尾接上时写`move_to_follow`，见[文件的时间如何接续](continuous-files.md#file-merge)|[按时间排](examples/continuous-time-order.yaml)，积分38J；各文件内部所需记录须有序|
 |同帧公式逐报文累计|同样使用分析根级`execution.process_count`|[高性能积分器连续会话](examples/fast/session.yaml)，1200J；使用`chronaxis fast run`|
 |多次独立试验|批量根级`process_count`；每个子任务使用1|[独立批量](examples/batch-extended.yaml)，分别保留各任务结果；使用`chronaxis batch run`|
@@ -46,16 +46,17 @@
 |一个状态直接变成另一个状态，报文掉线与恢复|[配置](examples/transition/analysis.yaml)、[ASC](examples/transition/mode.asc)；[规则说明](rules.md#rule-transition)|[直接跳转在2秒、掉线在12秒、恢复在13秒](examples/transition/results/event_results.csv)|
 |规则只看某段时间：几点以后、记录开始几秒以后、每天某段时刻|[配置](examples/time-conditions.yaml)、三卷ASC（[vol1](examples/data/can/convert/vol1.asc)、[vol2](examples/data/can/convert/vol2.asc)、[vol3](examples/data/can/convert/vol3.asc)）；[规则里的时间](rules.md#rule-time-conditions)|[15:59:13以后的活动从15:59:13开始、15:59:21以前的在15:59:21结束](examples/results/time-conditions-yaml/event_report.txt)|
 |各条件出现的次数、持续时间与所在文件|[配置](examples/event-report/analysis.yaml)、[第一卷](examples/event-report/part-1.asc)、[第二卷](examples/event-report/part-2.asc)、[DBC](examples/event-report/signals.dbc)；[事件报告说明](results.md#event-report)|[事件报告](examples/event-report/results/event_report.txt)、[事件表](examples/event-report/results/event_results.csv)|
-|按DBC周期导出两种网格|[配置](examples/dbc-grid/analysis.yaml)、[ASC](examples/dbc-grid/grid.asc)、[DBC](examples/dbc-grid/grid.dbc)；[信号导出](signal-exports.md)、[CAN导出](can-exports.md)|[信号4行](examples/dbc-grid/results/resampled.csv)、[CAN 5帧](examples/dbc-grid/results/grid.asc)|
+|按DBC周期导出两种网格|[配置](examples/dbc-grid/analysis.yaml)、[ASC](examples/dbc-grid/grid.asc)、[DBC](examples/dbc-grid/grid.dbc)；[信号导出](signal-exports.md)、[CAN导出](can-exports.md)|[信号4行](examples/dbc-grid/results/resampled.csv)、[CAN 6帧](examples/dbc-grid/results/grid.asc)|
 
 ## 按功能选择最小配置与扩展示例
 
-下面每个文件都是完整配置（报文文件转换、按信号改写与解码导出三行是转换配置的写法，分别由`chronaxis can convert`、`chronaxis can decode`运行，其余是分析配置）；输入文件一并保存在data目录。最小例先展示一个目标，扩展例增加对应选项。具体预期值及原因在相应指南中，不需要从其他未给出的配置猜测引用名称。
+下面每个文件都是完整配置（报文文件转换、按信号改写、解码导出CSV与解码写成MF4四行是转换配置的写法，分别由`chronaxis can convert`、`chronaxis can decode`运行，其余是分析配置）；输入文件一并保存在data目录。最小例先展示一个目标，扩展例增加对应选项。具体预期值及原因在相应指南中，不需要从其他未给出的配置猜测引用名称。
 
 |功能|最小完整配置|扩展及说明|
 |---|---|---|
 |ASC／BLF日志目录|[input-can-directory.yaml](examples/input-can-directory.yaml)|直接自然序读取两个连续日志，见[快速开始](quickstart.md)|
 |CSV专用输入|[input-csv-minimal.yaml](examples/input-csv-minimal.yaml)|[时间偏移](examples/input-csv-offset.yaml)，见[数据来源](inputs.md)|
+|测量软件的MDF、MF4信号|[input-mdf-minimal.yaml](examples/input-mdf-minimal.yaml)|算行驶距离、找充电时间段，不需要DBC，见[读写MDF、MF4文件](mdf-files.md)|
 |数值信号|[signal-number-minimal.yaml](examples/signal-number-minimal.yaml)|[mA换成A](examples/signal-number-conversion.yaml)，见[信号绑定](signals.md)|
 |布尔与状态|[布尔](examples/signal-bool-minimal.yaml)、[枚举状态](examples/signal-enum-minimal.yaml)|[组合条件](examples/signal-state-combined.yaml)，映射输入代码到真假或状态名称|
 |表达式|[expression-minimal.yaml](examples/expression-minimal.yaml)|[expression-extended.yaml](examples/expression-extended.yaml)，见[表达式](expressions.md)|
@@ -70,10 +71,11 @@
 |批量|[batch-minimal.yaml](examples/batch-minimal.yaml)|[两个独立任务](examples/batch-extended.yaml)，见[批量任务](batch.md)|
 |信号导出|[原始更新](examples/export-signal-minimal.yaml)|[500ms网格](examples/export-signal-grid.yaml)，见[信号导出](signal-exports.md)|
 |CAN导出|[原帧](examples/export-can-minimal.yaml)|[重建网格](examples/export-can-grid.yaml)、[全部窗口](examples/export-can-all-windows.yaml)，见[CAN导出](can-exports.md)|
-|满足条件时改写报文|[can-edit-rule.yaml](examples/can-edit-rule.yaml)|只在规则的活动里把电压写成0并校正校验码，见[满足条件时改写](frame-edit.md#edit-when)|
+|满足条件时改写报文|[can-edit-rule.yaml](examples/can-edit-rule.yaml)|只在规则的活动里把电压写成0并校正校验码，见[满足条件时改写](frame-edit.md#edit-when)；[每次活动从头放一遍取值表](examples/can-edit-activity.yaml)、[写入别的信号或派生量的值](examples/can-edit-from.yaml)|
 |报文文件转换|[convert.yaml](examples/data/can/convert/convert.yaml)|三个ASC分卷与两份BLF；命令行与配置文件的全部例子见[报文文件转换](frame-convert.md)|
-|按信号改写报文|[edit.yaml](examples/data/can/signals/edit.yaml)|改整个文件并校正计数器与校验码；[只改一段时间](examples/data/can/signals/edit-range.yaml)，见[按信号改写报文](frame-edit.md)|
+|按信号改写报文|[edit.yaml](examples/data/can/signals/edit.yaml)|改整个文件并校正计数器与校验码；[只改一段时间](examples/data/can/signals/edit-range.yaml)、[取值表](examples/data/can/signals/edit-points.yaml)、[取值文件](examples/data/can/signals/edit-table.yaml)（表由[decode-voltage.yaml](examples/data/can/signals/decode-voltage.yaml)导出再改）、[波形与相加](examples/data/can/signals/edit-wave.yaml)、[直接写字节和位](examples/data/can/signals/edit-bytes.yaml)，见[按信号改写报文](frame-edit.md)|
 |报文解码导出CSV|[decode.yaml](examples/data/can/signals/decode.yaml)|[只导出几个报文和信号](examples/data/can/signals/decode-select.yaml)，见[报文解码导出CSV](frame-decode.md)|
+|报文解码写成MF4|[decode-mf4.yaml](examples/data/can/signals/decode-mf4.yaml)|写出的文件就是上面测量信号例子的输入，见[把报文解出来的值写成MF4](mdf-files.md#mdf-decode)|
 
 BLF及混合格式可用[生成与验证脚本](examples/prepare_can_examples.py)在新目录创建同数据对照；命令与输出目录结构见[快速开始](quickstart.md)。
 
@@ -151,7 +153,7 @@ chronaxis run message-energy.yaml --output message-result
 chronaxis run dual-grid.yaml --output grid-result
 ```
 
-分析voltage_area仍为13V·s。信号网格为0～2.75秒的12个点，起始值为3、4、5、6、7V；CAN网格请求0～2.5秒的6个位置，实际生成0～2秒的5帧，2.5秒被跳过。请求范围右端3秒不包含在可插值记录中，因此信号最后3点为missing/missing_right，CAN清单skipped_grid_points=1。时间网格不改变分析积分；CAN字段编码会按DBC量化，例如估计5V可以精确编码，估计4V位于两个码值中间，按nearest_even-v1取整。通过本轮清单的 `exports.index_file` 指向的导出索引定位两份文件，不猜目录编号。
+分析voltage_area仍为13V·s。信号网格为0～2.75秒的12个点，起始值为3、4、5、6、7V；CAN网格请求0～2.5秒的6个位置，全部生成，共6帧，其中2.5秒由2秒那一帧和3秒的最后一条记录插值得到，CAN清单skipped_grid_points=0。信号的最后3点2.25、2.5、2.75秒同样以3秒的最后一条记录作右端，由2秒、3秒两次更新估算，都是3V。3秒是终点，两种网格都不含终点。时间网格不改变分析积分；CAN字段编码会按DBC量化，例如估计5V可以精确编码，估计4V位于两个码值中间，按nearest_even-v1取整。通过本轮清单的 `exports.index_file` 指向的导出索引定位两份文件，不猜目录编号。
 
 ## 仅用于组合教学片段的基础文件
 

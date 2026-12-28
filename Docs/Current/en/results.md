@@ -28,8 +28,9 @@ This reads: event interval (`Event no.`) 1 for rule `eligible` starts at 61 seco
 | v4 result aggregations | `aggregation_results.csv` | One row per group, with value, unit, candidate and included counts, and exclusions. Published filenames carry the run timestamp. |
 | Explicitly requested contributions or input trace | `contributions.csv`, `input_trace.csv` | Contribution details and input trace: requested locations and reasons. Ordinary runs do not produce them. |
 | Explicitly requested event report | `event_report.txt` | A text file: per rule the count, start and end times, durations, the input file and the time inside that file. See [Event report](#event-report). |
+| Every run (written by default, can be turned off) | `run_report.html` | A page to open in a browser: inputs, settings, rules, event timeline, result tables, data quality and the signal curves around the events. It is for people; programs keep reading the tables above and the run manifest. See [HTML report](html-report.md). |
 
-Shared dataset, entity, and session names are stored once in the publication manifest under `presentation.common_identity`. Identity columns are added to tables only when several values occur. Interval numbers are local to this output and cannot join separate runs. Signal CSV and ASC/BLF exports retain their own data formats rather than these result-table layouts.
+Shared dataset, entity, and session names are stored once in the publication manifest under `presentation.common_identity`. Identity columns are added to tables only when several values occur. Interval numbers are local to this output and cannot join separate runs. Signal CSV, signal MF4 and ASC, BLF or MF4 frame exports retain their own data formats rather than these result-table layouts.
 
 Time columns use exact decimal seconds, such as `922.346858001`, preserving nanosecond precision. They retain the analysis origin instead of resetting at the first result or inventing a date/timezone. Absolute coordinates also retain their actual numerical meaning; a timestamp lacking a date cannot be interpreted as a clock time on an assumed day.
 
@@ -102,11 +103,13 @@ The output directory can be reused. Every publication uses one local-time suffix
 ```text
 results/
   session_results_20261103_091500_123456.csv
+  run_report_20261103_091500_123456.html
   run_manifest_20261103_091500_123456.json
   session_results_20261103_092000_654321.csv
+  run_report_20261103_092000_654321.html
   run_manifest_20261103_092000_654321.json
 ```
- A numeric suffix resolves same-time or concurrent collisions. This naming time does not change message times, interval boundaries or energy values. Existing files are never overwritten, and unrequested outputs are not created.
+ A numeric suffix resolves same-time or concurrent collisions. This naming time does not change message times, interval boundaries or energy values. Existing files are never overwritten, and unrequested outputs are not created. Each run also writes `run_report_<suffix>.html`, the [HTML report](html-report.md), next to its manifest unless `--no-report` or `outputs.html_report: false` turns it off.
 
 Files are written and closed in temporary storage, then published individually; the completion manifest is published last. Treat a set as complete only when its manifest exists and reports `completed`. Normal failure cleanup touches only files owned by this publication. An abrupt process termination or power loss may leave files without a completion manifest; they are not completed outputs and subsequent runs do not scan or delete them. The result-publication procedure on this page has been verified on Windows and in the Linux environment listed in [Installation](installation.md). Linux publication requires `renameat2`, target-filesystem support for `RENAME_NOREPLACE`, and a same-filesystem move. See that page for the scope of other systems and filesystems.
 
@@ -175,7 +178,7 @@ The [event_report.txt](../examples/event-report/results/event_report.txt) actual
 
 ```text
 Chronaxis event report
-software  0.6.0
+software  0.7.0
 dataset   charging_report
 times     seconds on the analysis time axis, not reset to zero
 in file   time counted inside that file: the time at the start of an ASC line, or the time shown when the file is opened alone
@@ -214,7 +217,7 @@ From top to bottom:
 
 | Block | Content | How to read it |
 |---|---|---|
-| Header | Software version, dataset name and three notes | `times`: seconds on the analysis time axis, not reset to zero. `in file`: the time inside a file, the one you see when you open it — the seconds at the start of an ASC line, or the time axis of a BLF opened alone. `duration`: end minus start. |
+| Header | Software version, dataset name and three notes | `times`: seconds on the analysis time axis, not reset to zero. `in file`: the time inside a file, the one you see when you open it — the seconds at the start of an ASC line, or the time axis of a BLF or MF4 opened alone. `duration`: end minus start. |
 | `Input files` | First and last frame of each input file, and whether the file has a date | Neither volume here has a date line, so `date in file` is `none`. |
 | `Rules` | One row per rule: result, count, and the total, shortest and longest duration | A rule without events still has a row, with count 0 and the reason under `result`. Instants have no duration, so the last three cells are empty. |
 | `Rule definitions` | The type and the condition text of each rule | To see which condition a name stands for. |
@@ -243,7 +246,7 @@ Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,Duration (s),Start fi
 | Files with a date | The detail rows get a `clock` column with the clock time of that moment (the date of the file plus the in-file time), for example `2026-07-03 04:18:42.232`. |
 | `file_merge: move_to_follow` | The file is chosen by the moved times; the in-file time stays the file's own time, the one seen when the original file is opened. |
 | Several sources in one analysis | File names carry the source name, as in `bus:part-1.asc`. |
-| A decoded signal CSV, raw CAN CSV or in-memory source | No file location: the file cell says `not available for this source type`, and the rest is written as usual. |
+| A decoded signal CSV, measured signals in MDF, raw CAN CSV or in-memory source | No file location: the file cell says `not available for this source type`, and the rest is written as usual. |
 | No events at all | The report is still written: every rule row has count 0 and its reason, and the detail has only its header. |
 
 <a id="使用限制"></a>
@@ -253,7 +256,7 @@ Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note,Duration (s),Start fi
 - The event report works with the default readable result tables only. With `outputs.tables` set to `csv` or `jsonl`, checking the configuration fails (the numbers in the report are the `Event no.` of the readable event table).
 - This version lists the results of event rules only; windows and [sequences](sequences.md) keep their own result tables. Line numbers and frame indexes are not given.
 - In a [batch](batch.md) each job can turn the event report on and writes its own; there is no summary across jobs.
-- With the report on, the start and end of each ASC or BLF input file are read once more. For one analysis of ten real BLF files (about 120 MiB in total) the report added about 0.6 s (50.5 s without, 51.1 s with, one run each).
+- With the report on, the start and end of each ASC, BLF or MF4 input file are read once more. For one analysis of ten real BLF files (about 120 MiB in total) the report added about 0.6 s (50.5 s without, 51.1 s with, one run each).
 
 <a id="缺失不是零"></a>
 ## Missing is not zero
@@ -414,6 +417,8 @@ Signal CSV and CAN frame exports are explicitly requested through `outputs`, wit
 ## What the run manifest contains
 
 The run manifest records basic information about the run: `run_id`, `plan_hash`, `backend`, `config_version`, `started_at`, `device_label`, `software_version`, `source_time_interpretation`, `parsing_policy`, `process_count`, `worker_process_count`, `retain_work` and `detailed_diagnostics`, together with the result files actually written. `process_count` is the effective file-worker limit, including command-line or Python overrides; `worker_process_count` is the number of file workers that actually started and did the work, with 0 meaning everything ran in the main process. When a duration rule is used by event-scoped calculations, `selection_origins` records each rule's start of statistics (`onset` or `confirmed`). Input identities, session boundaries, limitations and similar fields appear only when they apply. Enabling `trace` or `integrity` under `diagnostics` adds the corresponding diagnostics; see [Execution](execution.md).
+
+When the [HTML report](html-report.md) is written, `outputs` in the manifest gets one more entry at the end, the report file; whether a report is written and what it draws changes neither `plan_hash` nor anything else in the manifest.
 
 Ordinary runs need no manifest settings. When reading a manifest, check that an optional key exists before using it. See [RunMetadata](public-api/RunMetadata.md) for the full field definitions.
 

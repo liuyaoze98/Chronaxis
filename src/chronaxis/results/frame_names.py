@@ -17,7 +17,7 @@ from pathlib import Path
 
 PLACEHOLDERS = ('source', 'range', 'window', 'n', 'piece')  # 全部占位符的名字。
 NAME_LIMIT = 128  # 加上扩展名后文件名的最大字符数，与导出目录里单个文件名的上限相同。
-FORMATS = ('asc', 'blf', 'csv')  # 报文导出的格式，也是文件的扩展名。
+FORMATS = ('asc', 'blf', 'csv', 'mf4')  # 报文导出的格式，也是文件的扩展名。
 _FORBIDDEN = frozenset('\\/:*?"<>|')  # Windows文件名里不能出现的字符。
 _TOKEN = re.compile(r'\{([^{}]*)\}')  # 一个占位符：花括号里不再含花括号。
 HINT = 'when several files are written at once, add {source} to the name (replaced by each source file name); when cutting several ranges, also add {range} (replaced by the range name); when cutting into pieces, add {piece} (replaced by the piece number)'
@@ -28,7 +28,7 @@ def name_template(value: object, export_format: str, *, allowed: Iterable[str] =
 
     参数:
         value (object): 用户写的名字，应为非空文字。
-        export_format (str): 导出格式，'asc'、'blf'或'csv'。
+        export_format (str): 导出格式，'asc'、'blf'、'csv'或'mf4'。
         allowed (Iterable[str]): 这个场景可以用的占位符名字，例如('source',)。
         required (Iterable[str]): 这个场景必须出现的占位符名字，例如多个源文件分开写出时的('source',)。
     返回: 不带扩展名的名字，其中的占位符原样保留。
@@ -36,7 +36,7 @@ def name_template(value: object, export_format: str, *, allowed: Iterable[str] =
         除占位符外还有花括号；缺少必须的占位符；含Windows文件名不允许的字符、控制字符，是“.”“..”，或以空格、句点结尾。
     """
     if export_format not in FORMATS:
-        raise ValueError('The export format must be asc, blf or csv')
+        raise ValueError('The export format must be asc, blf, csv or mf4')
     if type(value) is not str or not value.strip():
         raise ValueError('Write an output file name without extension, for example "charge_session"; ' + HINT)
     text = value

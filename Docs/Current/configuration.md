@@ -6,7 +6,7 @@
 |---|---|---|
 | config_version | 是 | 声明这份分析文件按哪一版字段结构解释；填写整数4。不是日志日期或软件版本 |
 | dataset | 是 | [数据集与分析范围](dataset.md)：name命名本任务，entity/session默认沿用name；domain可省略，按实际观测范围分析 |
-| sources | 展开后必须有至少一项，可由imports提供 | 按顺序列出输入；默认识别ASC/BLF，CSV和内存须明确source_type；读取参数集中在reader |
+| sources | 展开后必须有至少一项，可由imports提供 | 按顺序列出输入；默认识别ASC、BLF、MF4报文，MDF里的测量信号、CSV和内存须明确source_type；读取参数集中在reader |
 | signals | 展开后必须有数组，可由imports提供 | 给原始列或报文字段一个表达式使用的名称；CAN类型与单位默认由DBC推导，CSV/内存才需明确声明；valid_for可省略，默认规则见[信号](signals.md) |
 | imports | 否，缺省不导入 | 按顺序读取本地一层公共sources/signals/derived；重名默认拒绝；需要局部替换时显式用overrides，见[公共定义](imports.md) |
 | overrides | 否，缺省不覆盖 | 对导入后的来源、信号或派生定义按名称明确覆盖允许字段；不创建新对象 |
@@ -21,7 +21,7 @@
 | calculations | 否，缺省为空 | 声明要算出哪些结果；每项用operation选算法，用scope选会话、事件或片段范围，用expr/condition选输入 |
 | message_calculations | 否，缺省为空 | 按原消息累计一次表达式贡献，与普通时间积分分开 |
 | intervals | 否，默认actual | intervals.default提供统一间隔；节点自己的interval就地覆盖，不另写overrides名称表 |
-| outputs | 否 | 默认可读CSV（英文列名）与JSON运行清单；需要原交换字段时显式tables: csv或jsonl；贡献明细、信号导出和CAN导出默认关闭 |
+| outputs | 否 | 默认可读CSV（英文列名）、JSON运行清单和一份[HTML报告](html-report.md)（`html_report: false`关掉）；需要原交换字段时显式tables: csv或jsonl；贡献明细、信号导出和CAN导出默认关闭 |
 | execution | 否 | 控制文件读取进程数、计算实现、资源使用及数据不全时的处理，各项都可省略。见[执行设置](execution.md) |
 | diagnostics | 否，全为false | 选择是否额外记录逐项定位信息、完整性校验以及保留临时文件；按排错需求启用，详见[诊断](execution.md#diagnostics) |
 | metadata | 否，空对象 | 保存附加信息；device_label控制运行清单设备标签，分析和导出均缺省pending，填写时须为非空文本。见[运行说明](execution.md)，其他备注不改变计算 |
@@ -32,7 +32,7 @@
 
 普通BLF/ASC任务从[最小入门配置](quickstart.md)开始，只加当前任务需要的内容。不要按字段表逐项补齐：session/entity沿用dataset.name；格式、默认时间、唯一来源/通道、DBC已有类型/单位/周期、默认scope与输出均可省略。多个候选或缺少信息时，程序会指出需要补充的位置。
 
-手册的基础示例写有下面的根级片段：同一来源有多个ASC/BLF文件时，最多用4个工作进程并行读取。已有`execution`时只在其中设置`process_count`，不重复创建父键。
+手册的基础示例写有下面的根级片段：同一来源有多个ASC、BLF或MF4报文文件时，最多用4个工作进程并行读取。已有`execution`时只在其中设置`process_count`，不重复创建父键。
 
 ```yaml
 execution:          # 控制本次分析的运行方式

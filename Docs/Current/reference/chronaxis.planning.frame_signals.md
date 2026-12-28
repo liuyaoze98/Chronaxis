@@ -15,6 +15,7 @@
 输出: SignalField——每个（通道、DBC里的报文定义）一个FrameTarget，各带自己的位版式（不同通道的DBC可以不同）。
 通道的规则:
     - 写了channel：DBC信号只看这个通道的DBC，通道没配DBC时报错；位段不看DBC。
+    - 字节串位置（bits写byte与byte_count，2至64个字节，CAN-TOOLS-04/B3）：与位段一样不查DBC，但不是一个数，见resolve_signal_field的as_bytes。
     - 没写channel：只有一个通道配了DBC时就是这个通道；几个通道配了DBC时，DBC信号指所有配了DBC、DBC里有这个报文的通道；
       位段这时要写channel（位段不查DBC，没有“DBC里有这个报文”可依）；一个DBC都没有时位段也要写channel。
 约束: 只读DBC定义，不读报文文件。位置换算全部借cantools的信号定义（位段由sources.bit_fields造同类的定义），不另写位号算法。
@@ -24,7 +25,7 @@
 
 ## 相关类型
 
-[BitField](chronaxis.sources.bit_fields.md#api-BitField)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)
+[BitField](chronaxis.sources.bit_fields.md#api-BitField)、[ByteField](chronaxis.sources.bit_fields.md#api-ByteField)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)
 
 ## 对象导航
 
@@ -36,7 +37,10 @@
 |[`DbcChannels.get`](#api-DbcChannels-get)|取一个通道的DBC。|
 |[`MuxBranch`](#api-MuxBranch)|多路复用的一层条件：选择信号取ids里的某个值时，帧里才有这个信号。|
 |[`SignalLayout`](#api-SignalLayout)|一个信号在帧里的位版式与换算，DBC信号与位段同一个样子。|
+|[`SignalLayout.texts_from_config`](#api-SignalLayout-texts_from_config)|choices里的文字是不是写在配置里的（不是DBC的取值表），报错时称呼不同。|
 |[`SignalLayout.only_if`](#api-SignalLayout-only_if)|位段的only_if。|
+|[`SignalLayout.is_bytes`](#api-SignalLayout-is_bytes)|是不是字节串位置（按帧里的先后取用的一串字节，不是一个数）。|
+|[`SignalLayout.occupied`](#api-SignalLayout-occupied)|列出占用的每个字节及其中的位，借sources.bit_fields（与位段同一套位号）。|
 |[`SignalLayout.place_text`](#api-SignalLayout-place_text)|写一句给人核对的位置说明。|
 |[`FrameTarget`](#api-FrameTarget)|field指到的一种帧：通道、报文ID、帧类型，及这种帧里这个信号的位版式。|
 |[`FrameTarget.accepts`](#api-FrameTarget-accepts)|判断一帧的帧类型是否属于这一项（通道与报文ID由调用方先比）。|
@@ -48,7 +52,8 @@
 |[`_listed`](#api-_listed)|列出可选的名字，过多时截断。|
 |[`load_dbc_channels`](#api-load_dbc_channels)|核对并加载来源里的dbc_by_channel，可写几个通道（CAN-TOOLS-03决定第1项）。|
 |[`resolve_signal_field`](#api-resolve_signal_field)|查出一条field指到的帧与这个信号的位版式（CAN-TOOLS-03决定第2项）。|
-|[`_bit_target`](#api-_bit_target)|位段信号：不查DBC，得到一项FrameTarget。|
+|[`_taken_as_bytes`](#api-_taken_as_bytes)|bits指的一段是不是当作字节串看待。|
+|[`_bit_target`](#api-_bit_target)|位段信号与字节串位置：不查DBC，得到一项FrameTarget。|
 |[`_dbc_targets`](#api-_dbc_targets)|DBC信号：按通道规则选出DBC，在每份DBC里找报文与信号。|
 |[`_fd_rule`](#api-_fd_rule)|DBC报文定义对应哪种帧（经典帧或CAN FD帧），与分析解码选报文定义的规则相同（legacy.binding.select_message）。|
 |[`_messages`](#api-_messages)|一份DBC里这个ID的报文定义。|
@@ -86,7 +91,7 @@ class DbcFile
 |`database`|object|否|dataclass_field(compare=False, repr=False)|cantools数据库。|
 |`labels`|dict|否|dataclass_field(compare=False, repr=False)|取值表文字的原始字节：{(报文原始ID, 信号名): {码: 字节}}，供还原可读文字。|
 
-源码：[`src/chronaxis/planning/frame_signals.py:32`](../../../src/chronaxis/planning/frame_signals.py#L32)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:33`](../../../src/chronaxis/planning/frame_signals.py#L33)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DbcChannels"></a>
 ## `DbcChannels`
@@ -106,7 +111,7 @@ class DbcChannels
 |`files`|tuple|是|无|DbcFile元组，按通道从小到大，每个通道一项。|
 |`where`|str|是|无|dbc_by_channel在配置里的位置，例如'$.sources[0].dbc_by_channel'。|
 
-源码：[`src/chronaxis/planning/frame_signals.py:45`](../../../src/chronaxis/planning/frame_signals.py#L45)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:46`](../../../src/chronaxis/planning/frame_signals.py#L46)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DbcChannels-channels"></a>
 ### `DbcChannels.channels`
@@ -136,7 +141,7 @@ DbcChannels.channels: tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/planning/frame_signals.py:55`](../../../src/chronaxis/planning/frame_signals.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:56`](../../../src/chronaxis/planning/frame_signals.py#L56)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DbcChannels-get"></a>
 ### `DbcChannels.get`
@@ -163,7 +168,7 @@ DbcFile；这个通道没配DBC时为None。
 
 返回类型：[DbcFile](chronaxis.planning.frame_signals.md#api-DbcFile) &#124; None。
 
-源码：[`src/chronaxis/planning/frame_signals.py:59`](../../../src/chronaxis/planning/frame_signals.py#L59)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:60`](../../../src/chronaxis/planning/frame_signals.py#L60)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MuxBranch"></a>
 ## `MuxBranch`
@@ -183,7 +188,7 @@ class MuxBranch
 |`selector`|[SignalLayout](chronaxis.planning.frame_signals.md#api-SignalLayout)|是|无|选择信号的位版式。|
 |`ids`|tuple|是|无|选择信号允许的取值（整数），帧里的选择信号取其中之一时这一帧才带这个信号。|
 
-源码：[`src/chronaxis/planning/frame_signals.py:65`](../../../src/chronaxis/planning/frame_signals.py#L65)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:66`](../../../src/chronaxis/planning/frame_signals.py#L66)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalLayout"></a>
 ## `SignalLayout`
@@ -193,6 +198,7 @@ class MuxBranch
 物理值＝原始码×factor＋offset；位号的写法与DBC文件相同（little_endian的起始位是最低位，big_endian的起始位是最高位）。
 signal是由这些参数得到的cantools信号定义（DBC信号即DBC里的那个定义；位段由BitField造），改写与解码都用它取位、放位，
 不参与比较。
+字节串位置（is_bytes为True，CAN-TOOLS-04/B3）不是一个数：没有系数、偏移与cantools定义，这几项为None，字节按帧里的先后取用。
 
 ```python
 class SignalLayout
@@ -204,22 +210,54 @@ class SignalLayout
 |---|---|---|---|---|
 |`name`|str|是|无|DBC里的信号名；位段为定位文字，例如'bits:39&#124;16@0+(0.1,-40)'。|
 |`start_bit`|int|是|无|起始位，写法与DBC文件相同。|
-|`length`|int|是|无|位数。|
+|`length`|int|是|无|位数；字节串为字节数×8，最多512。|
 |`byte_order`|str|是|无|'little_endian'（Intel）或'big_endian'（Motorola）。|
 |`signed`|bool|是|无|原始码是否按有符号数（补码）解释。|
-|`factor`|int &#124; float|是|无|系数。|
-|`offset`|int &#124; float|是|无|偏移。|
+|`factor`|int &#124; float &#124; None|是|无|系数；字节串为None。|
+|`offset`|int &#124; float &#124; None|是|无|偏移；字节串为None。|
 |`minimum`|int &#124; float &#124; None|是|无|DBC给的最小物理值；没给（或写[0&#124;0]）时为None。位段为None。|
 |`maximum`|int &#124; float &#124; None|是|无|DBC给的最大物理值；没给时为None。位段为None。|
-|`choices`|tuple|是|无|取值表((码, 可读文字), ...)，按DBC里的先后；没有取值表时为空。|
+|`choices`|tuple|是|无|取值表((码, 可读文字), ...)，按DBC里的先后；没有取值表时为空。改写时可以换成配置里写的文字（choices）。|
 |`is_float`|bool|是|无|True为IEEE浮点信号（32位单精度或64位双精度）。|
 |`is_multiplexer`|bool|是|无|True为多路选择信号本身（决定一帧里带哪些信号）。|
 |`branch`|tuple|是|无|MuxBranch元组，由近到远；不受多路复用影响的信号为空。|
 |`unit`|str &#124; None|是|无|DBC里的单位；没有时为None。|
-|`bits`|object|否|None|位段信号的sources.bit_fields.BitField；DBC信号为None。only_if由它判断。|
-|`signal`|object|否|dataclass_field(default=None, compare=False, repr=False)|cantools信号定义。|
+|`bits`|object|否|None|位段信号的sources.bit_fields.BitField，字节串位置的ByteField；DBC信号为None。only_if由它判断。|
+|`signal`|object|否|dataclass_field(default=None, compare=False, repr=False)|cantools信号定义；字节串位置没有。|
+|`table`|tuple|否|()|DBC自己的取值表，写法同choices；choices换成配置里写的文字时保留在这里，供认无效码。位段为空。|
+|`physical`|[SignalLayout](chronaxis.planning.frame_signals.md#api-SignalLayout) &#124; None|否|None|值按原始码写（改写的values: raw，CAN-TOOLS-04/B4）时为原来的位版式，这时系数1、偏移0，没有单位、范围与取值表；否则为None。|
 
-源码：[`src/chronaxis/planning/frame_signals.py:76`](../../../src/chronaxis/planning/frame_signals.py#L76)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:77`](../../../src/chronaxis/planning/frame_signals.py#L77)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-SignalLayout-texts_from_config"></a>
+### `SignalLayout.texts_from_config`
+
+choices里的文字是不是写在配置里的（不是DBC的取值表），报错时称呼不同。
+
+```python
+SignalLayout.texts_from_config: bool
+```
+
+装饰器：`property`。
+
+读取属性，不使用调用括号。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+bool。
+
+#### 异常说明
+
+无。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/planning/frame_signals.py:106`](../../../src/chronaxis/planning/frame_signals.py#L106)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalLayout-only_if"></a>
 ### `SignalLayout.only_if`
@@ -249,7 +287,65 @@ SignalLayout.only_if: tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/planning/frame_signals.py:102`](../../../src/chronaxis/planning/frame_signals.py#L102)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:111`](../../../src/chronaxis/planning/frame_signals.py#L111)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-SignalLayout-is_bytes"></a>
+### `SignalLayout.is_bytes`
+
+是不是字节串位置（按帧里的先后取用的一串字节，不是一个数）。
+
+```python
+SignalLayout.is_bytes: bool
+```
+
+装饰器：`property`。
+
+读取属性，不使用调用括号。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+bool。
+
+#### 异常说明
+
+无。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/planning/frame_signals.py:116`](../../../src/chronaxis/planning/frame_signals.py#L116)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-SignalLayout-occupied"></a>
+### `SignalLayout.occupied`
+
+列出占用的每个字节及其中的位，借sources.bit_fields（与位段同一套位号）。
+
+```python
+SignalLayout.occupied() -> tuple
+```
+
+参数：无显式参数。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+((字节序号, 最低位, 最高位), ...)，按帧里的字节先后。
+
+#### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/planning/frame_signals.py:121`](../../../src/chronaxis/planning/frame_signals.py#L121)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalLayout-place_text"></a>
 ### `SignalLayout.place_text`
@@ -269,15 +365,15 @@ SignalLayout.place_text() -> str
 
 #### 返回说明
 
-英文，例如'bytes 0-1, little_endian, unsigned'、'byte 4 bits 0-3, unsigned'、'bytes 0-3, float32'。
+英文，例如'bytes 0-1, little_endian, unsigned'、'byte 4 bits 0-3, unsigned'、'bytes 0-3, float32'；字节串为'bytes 4-15'。
 
 #### 异常说明
 
-无。做法: 占用的字节借sources.bit_fields.BitField.occupied（与位段同一套位号）；只在一个字节里时不写字节序。
+无。只在一个字节里时不写字节序。
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/frame_signals.py:106`](../../../src/chronaxis/planning/frame_signals.py#L106)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:128`](../../../src/chronaxis/planning/frame_signals.py#L128)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameTarget"></a>
 ## `FrameTarget`
@@ -302,7 +398,7 @@ class FrameTarget
 |`dbc`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|是|无|DBC文件；位段为None。|
 |`layout`|[SignalLayout](chronaxis.planning.frame_signals.md#api-SignalLayout)|是|无|这种帧里这个信号的位版式。|
 
-源码：[`src/chronaxis/planning/frame_signals.py:126`](../../../src/chronaxis/planning/frame_signals.py#L126)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:148`](../../../src/chronaxis/planning/frame_signals.py#L148)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameTarget-accepts"></a>
 ### `FrameTarget.accepts`
@@ -330,7 +426,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/frame_signals.py:140`](../../../src/chronaxis/planning/frame_signals.py#L140)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:162`](../../../src/chronaxis/planning/frame_signals.py#L162)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameTarget-text"></a>
 ### `FrameTarget.text`
@@ -358,7 +454,7 @@ FrameTarget.text() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/frame_signals.py:149`](../../../src/chronaxis/planning/frame_signals.py#L149)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:171`](../../../src/chronaxis/planning/frame_signals.py#L171)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalField"></a>
 ## `SignalField`
@@ -378,7 +474,7 @@ class SignalField
 |`where`|str|是|无|field在配置里的位置，例如'$.outputs.can_frames.edits[0].field'。|
 |`targets`|tuple|是|无|FrameTarget元组。|
 
-源码：[`src/chronaxis/planning/frame_signals.py:160`](../../../src/chronaxis/planning/frame_signals.py#L160)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:182`](../../../src/chronaxis/planning/frame_signals.py#L182)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalField-text"></a>
 ### `SignalField.text`
@@ -406,7 +502,7 @@ SignalField.text() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/frame_signals.py:169`](../../../src/chronaxis/planning/frame_signals.py#L169)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:191`](../../../src/chronaxis/planning/frame_signals.py#L191)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-frame_id_text"></a>
 ## `frame_id_text`
@@ -433,7 +529,7 @@ frame_id_text(frame_id: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/frame_signals.py:181`](../../../src/chronaxis/planning/frame_signals.py#L181)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:203`](../../../src/chronaxis/planning/frame_signals.py#L203)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_and"></a>
 ## `_and`
@@ -460,7 +556,7 @@ _and(values: list) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/frame_signals.py:186`](../../../src/chronaxis/planning/frame_signals.py#L186)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:208`](../../../src/chronaxis/planning/frame_signals.py#L208)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_listed"></a>
 ## `_listed`
@@ -487,7 +583,7 @@ _listed(names: list) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/frame_signals.py:192`](../../../src/chronaxis/planning/frame_signals.py#L192)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:214`](../../../src/chronaxis/planning/frame_signals.py#L214)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-load_dbc_channels"></a>
 ## `load_dbc_channels`
@@ -516,7 +612,7 @@ PlanValidationError为不是对象、是空对象、通道键不是从1起的整
 
 返回类型：[DbcChannels](chronaxis.planning.frame_signals.md#api-DbcChannels)。
 
-源码：[`src/chronaxis/planning/frame_signals.py:198`](../../../src/chronaxis/planning/frame_signals.py#L198)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:220`](../../../src/chronaxis/planning/frame_signals.py#L220)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-resolve_signal_field"></a>
 ## `resolve_signal_field`
@@ -524,7 +620,7 @@ PlanValidationError为不是对象、是空对象、通道键不是从1起的整
 查出一条field指到的帧与这个信号的位版式（CAN-TOOLS-03决定第2项）。
 
 ```python
-resolve_signal_field(value: object, dbcs: DbcChannels, where: str) -> SignalField
+resolve_signal_field(value: object, dbcs: DbcChannels, where: str, as_bytes: 'bool | None'=False) -> SignalField
 ```
 
 ### 参数
@@ -534,6 +630,7 @@ resolve_signal_field(value: object, dbcs: DbcChannels, where: str) -> SignalFiel
 |`value`|object|是|无|位置或关键字。配置里field的值：{channel, frame_id, signal}或{channel, frame_id, bits: {...}}，可加is_extended、is_fd。|
 |`dbcs`|[DbcChannels](chronaxis.planning.frame_signals.md#api-DbcChannels)|是|无|位置或关键字。来源里各通道的DBC（load_dbc_channels的结果）；没写dbc_by_channel时为空。|
 |`where`|str|是|无|位置或关键字。field在配置里的位置，报错时用。|
+|`as_bytes`|bool &#124; None|否|False|位置或关键字。bits指的一段怎样看待（CAN-TOOLS-04/B3）：False为只能是一个数（超过8个字节时报错）；None为不超过8个字节时是数， 超过时是字节串（解码导出，与值写成数的改写）；True为字节串，2至64个字节（值写成字节串的改写）。DBC信号不受影响。|
 
 ### 返回说明
 
@@ -545,22 +642,50 @@ PlanValidationError为写法不对（不是对象、不认识的键、缺frame_i
 
 返回类型：[SignalField](chronaxis.planning.frame_signals.md#api-SignalField)。
 
-源码：[`src/chronaxis/planning/frame_signals.py:240`](../../../src/chronaxis/planning/frame_signals.py#L240)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:262`](../../../src/chronaxis/planning/frame_signals.py#L262)（行号对应 Chronaxis 0.7.0 源码）。
 
-<a id="api-_bit_target"></a>
-## `_bit_target`
+<a id="api-_taken_as_bytes"></a>
+## `_taken_as_bytes`
 
-位段信号：不查DBC，得到一项FrameTarget。
+bits指的一段是不是当作字节串看待。
 
 ```python
-_bit_target(bit_field: 'BitField', frame_id: int, flags: dict, channel: 'int | None', dbcs: DbcChannels, where: str) -> FrameTarget
+_taken_as_bytes(bits: object, as_bytes: 'bool | None') -> bool
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`bit_field`|[BitField](chronaxis.sources.bit_fields.md#api-BitField)|是|无|位置或关键字。核对过的位段参数；frame_id (int): 报文ID；flags (dict): 写了的is_extended、is_fd；|
+|`bits`|object|是|无|位置或关键字。配置里bits的值（还没核对）；as_bytes (bool &#124; None): 见resolve_signal_field。|
+|`as_bytes`|bool &#124; None|是|无|位置或关键字。as_bytes (bool &#124; None): 见resolve_signal_field。|
+
+### 返回说明
+
+bool；as_bytes为None时看byte_count是不是超过8。
+
+### 异常说明
+
+无（写法不对的留给后面核对）。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/planning/frame_signals.py:315`](../../../src/chronaxis/planning/frame_signals.py#L315)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_bit_target"></a>
+## `_bit_target`
+
+位段信号与字节串位置：不查DBC，得到一项FrameTarget。
+
+```python
+_bit_target(bit_field: 'BitField | ByteField', frame_id: int, flags: dict, channel: 'int | None', dbcs: DbcChannels, where: str) -> FrameTarget
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`bit_field`|[BitField](chronaxis.sources.bit_fields.md#api-BitField) &#124; [ByteField](chronaxis.sources.bit_fields.md#api-ByteField)|是|无|位置或关键字。核对过的位段参数或一段字节；frame_id (int): 报文ID；flags (dict): 写了的is_extended、is_fd；|
 |`frame_id`|int|是|无|位置或关键字。frame_id (int): 报文ID|
 |`flags`|dict|是|无|位置或关键字。flags (dict): 写了的is_extended、is_fd|
 |`channel`|int &#124; None|是|无|位置或关键字。field里的通道（从1起），没写时为None；dbcs (DbcChannels): 各通道的DBC，只用来确定省略的通道；|
@@ -577,7 +702,7 @@ PlanValidationError为没写channel，而配了DBC的通道不是恰好一个。
 
 返回类型：[FrameTarget](chronaxis.planning.frame_signals.md#api-FrameTarget)。
 
-源码：[`src/chronaxis/planning/frame_signals.py:284`](../../../src/chronaxis/planning/frame_signals.py#L284)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:327`](../../../src/chronaxis/planning/frame_signals.py#L327)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_dbc_targets"></a>
 ## `_dbc_targets`
@@ -609,7 +734,7 @@ PlanValidationError见resolve_signal_field。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/planning/frame_signals.py:306`](../../../src/chronaxis/planning/frame_signals.py#L306)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:354`](../../../src/chronaxis/planning/frame_signals.py#L354)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_fd_rule"></a>
 ## `_fd_rule`
@@ -638,7 +763,7 @@ True只对应FD帧，False只对应经典帧，None两种都对应。
 
 返回类型：bool &#124; None。
 
-源码：[`src/chronaxis/planning/frame_signals.py:365`](../../../src/chronaxis/planning/frame_signals.py#L365)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:413`](../../../src/chronaxis/planning/frame_signals.py#L413)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_messages"></a>
 ## `_messages`
@@ -667,7 +792,7 @@ cantools报文列表，按DBC里的先后；帧类型与写了的标志不符的
 
 返回类型：list。
 
-源码：[`src/chronaxis/planning/frame_signals.py:384`](../../../src/chronaxis/planning/frame_signals.py#L384)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:432`](../../../src/chronaxis/planning/frame_signals.py#L432)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_message_hint"></a>
 ## `_message_hint`
@@ -694,7 +819,7 @@ _message_hint(item: DbcFile) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/frame_signals.py:396`](../../../src/chronaxis/planning/frame_signals.py#L396)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:444`](../../../src/chronaxis/planning/frame_signals.py#L444)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_layout"></a>
 ## `_layout`
@@ -724,7 +849,7 @@ ValueError为DBC里多路复用的上级信号缺失或成环（cantools加载�
 
 返回类型：[SignalLayout](chronaxis.planning.frame_signals.md#api-SignalLayout)。
 
-源码：[`src/chronaxis/planning/frame_signals.py:403`](../../../src/chronaxis/planning/frame_signals.py#L403)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:451`](../../../src/chronaxis/planning/frame_signals.py#L451)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-field_from_locator"></a>
 ## `field_from_locator`
@@ -753,13 +878,13 @@ PlanValidationError为DBC里找不到（定位已由信号编译核对过，一�
 
 返回类型：[SignalField](chronaxis.planning.frame_signals.md#api-SignalField)。
 
-源码：[`src/chronaxis/planning/frame_signals.py:433`](../../../src/chronaxis/planning/frame_signals.py#L433)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/frame_signals.py:481`](../../../src/chronaxis/planning/frame_signals.py#L481)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-237"></a>
-### 第237行匿名函数
+<a id="lambda-259"></a>
+### 第259行匿名函数
 
 ```python
 lambda item: item.channel
@@ -769,8 +894,8 @@ lambda item: item.channel
 |---|---|---|
 |`item`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-399"></a>
-### 第399行匿名函数
+<a id="lambda-447"></a>
+### 第447行匿名函数
 
 ```python
 lambda entry: entry.frame_id

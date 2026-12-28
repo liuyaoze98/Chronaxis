@@ -79,7 +79,7 @@ class TimeComparison
 |`form`|str|是|无|time为'datetime'、'stamp'（文件名@秒数）、'seconds'（只写数字）或'clock'（只写时刻）；elapsed为'seconds'；time_of_day为'clock'。|
 |`value_ns`|int &#124; None|否|None|elapsed为纳秒；time_of_day为当天零点起的纳秒；time为None。|
 
-源码：[`src/chronaxis/core/time_conditions.py:37`](../../../src/chronaxis/core/time_conditions.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:37`](../../../src/chronaxis/core/time_conditions.py#L37)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TimeComparison-__post_init__"></a>
 ### `TimeComparison.__post_init__`
@@ -107,7 +107,7 @@ ValueError为种类、比较符或写法不在允许的范围，或elapsed、tim
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/time_conditions.py:51`](../../../src/chronaxis/core/time_conditions.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:51`](../../../src/chronaxis/core/time_conditions.py#L51)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TimeComparison-symbol"></a>
 ### `TimeComparison.symbol`
@@ -137,7 +137,7 @@ TimeComparison.symbol: str
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/time_conditions.py:65`](../../../src/chronaxis/core/time_conditions.py#L65)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:65`](../../../src/chronaxis/core/time_conditions.py#L65)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TimeComparison-describe"></a>
 ### `TimeComparison.describe`
@@ -165,7 +165,7 @@ TimeComparison.describe() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/time_conditions.py:69`](../../../src/chronaxis/core/time_conditions.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:69`](../../../src/chronaxis/core/time_conditions.py#L69)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-is_time_name"></a>
 ## `is_time_name`
@@ -192,7 +192,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/core/time_conditions.py:93`](../../../src/chronaxis/core/time_conditions.py#L93)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:93`](../../../src/chronaxis/core/time_conditions.py#L93)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-misuse_message"></a>
 ## `misuse_message`
@@ -220,7 +220,7 @@ misuse_message(name: str, allowed: bool) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/time_conditions.py:98`](../../../src/chronaxis/core/time_conditions.py#L98)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:98`](../../../src/chronaxis/core/time_conditions.py#L98)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-compile_time_compare"></a>
 ## `compile_time_compare`
@@ -248,7 +248,7 @@ ValueError（经compiler._error定位）为比较符不是< <= > >=、两个时�
 
 返回类型：[ExprNode](chronaxis.core.expression.md#api-ExprNode)。
 
-源码：[`src/chronaxis/core/time_conditions.py:111`](../../../src/chronaxis/core/time_conditions.py#L111)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:111`](../../../src/chronaxis/core/time_conditions.py#L111)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-compile_time_compare-operand"></a>
 ### `compile_time_compare.operand`
@@ -275,7 +275,7 @@ ExprNode。
 
 返回类型：[ExprNode](chronaxis.core.expression.md#api-ExprNode)。
 
-源码：[`src/chronaxis/core/time_conditions.py:126`](../../../src/chronaxis/core/time_conditions.py#L126)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:126`](../../../src/chronaxis/core/time_conditions.py#L126)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_time_node"></a>
 ## `_time_node`
@@ -306,7 +306,7 @@ ValueError（经compiler._error定位）为另一侧不是常量、常量类型�
 
 返回类型：[ExprNode](chronaxis.core.expression.md#api-ExprNode)。
 
-源码：[`src/chronaxis/core/time_conditions.py:155`](../../../src/chronaxis/core/time_conditions.py#L155)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:155`](../../../src/chronaxis/core/time_conditions.py#L155)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_not_constant"></a>
 ## `_not_constant`
@@ -336,7 +336,7 @@ ValueError（经compiler._error定位）。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/time_conditions.py:177`](../../../src/chronaxis/core/time_conditions.py#L177)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:177`](../../../src/chronaxis/core/time_conditions.py#L177)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_text_constant"></a>
 ## `_text_constant`
@@ -366,7 +366,7 @@ ValueError（经compiler._error定位）为不是文字（数字、布尔、名�
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/time_conditions.py:189`](../../../src/chronaxis/core/time_conditions.py#L189)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:189`](../../../src/chronaxis/core/time_conditions.py#L189)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_number_literal"></a>
 ## `_number_literal`
@@ -393,7 +393,7 @@ int、float或None。
 
 返回类型：int &#124; float &#124; None。
 
-源码：[`src/chronaxis/core/time_conditions.py:210`](../../../src/chronaxis/core/time_conditions.py#L210)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:210`](../../../src/chronaxis/core/time_conditions.py#L210)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_elapsed_constant"></a>
 ## `_elapsed_constant`
@@ -422,7 +422,7 @@ ValueError（经compiler._error定位）为文字、名字或运算，quantity�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/core/time_conditions.py:221`](../../../src/chronaxis/core/time_conditions.py#L221)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:221`](../../../src/chronaxis/core/time_conditions.py#L221)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_clock_constant"></a>
 ## `_clock_constant`
@@ -451,7 +451,7 @@ ValueError（经compiler._error定位）为写了日期、不是时刻写法、�
 
 返回类型：int。
 
-源码：[`src/chronaxis/core/time_conditions.py:271`](../../../src/chronaxis/core/time_conditions.py#L271)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:271`](../../../src/chronaxis/core/time_conditions.py#L271)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_time_form"></a>
 ## `_time_form`
@@ -480,7 +480,7 @@ ValueError（经compiler._error定位）为文件名为空、秒数不是数字�
 
 返回类型：str。
 
-源码：[`src/chronaxis/core/time_conditions.py:293`](../../../src/chronaxis/core/time_conditions.py#L293)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:293`](../../../src/chronaxis/core/time_conditions.py#L293)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-time_comparisons"></a>
 ## `time_comparisons`
@@ -507,7 +507,7 @@ TimeComparison元组（同一写法出现几次就列几次）。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/core/time_conditions.py:321`](../../../src/chronaxis/core/time_conditions.py#L321)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:321`](../../../src/chronaxis/core/time_conditions.py#L321)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-misplaced_time_comparison"></a>
 ## `misplaced_time_comparison`
@@ -534,4 +534,4 @@ bool，True表示有位置不对的时间比较。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/core/time_conditions.py:337`](../../../src/chronaxis/core/time_conditions.py#L337)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/time_conditions.py:337`](../../../src/chronaxis/core/time_conditions.py#L337)（行号对应 Chronaxis 0.7.0 源码）。

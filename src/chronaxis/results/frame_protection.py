@@ -676,7 +676,7 @@ def _edits_touch(edits: tuple, items: tuple) -> None:
     """
     for request in edits:
         for target, edit in zip(request.field.targets, request.encoded):
-            mask = edit.patches[64][0]
+            mask = edit.mask
             for item in items:
                 for place in item.targets:
                     frame = place.frame

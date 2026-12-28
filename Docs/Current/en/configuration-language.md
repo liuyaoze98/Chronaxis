@@ -129,6 +129,6 @@ Each version field belongs to a different kind of document or feature:
 | Root `config_version` | Required integer: `4`. |
 | Root `batch_version` | Integer `1` in a batch configuration. |
 | `presets[].version` | Optional string, default `'1'`, for the selected preset. |
-| `sources[].reader.version` | Selects the reader's supported text format. ASC defaults to `vector-asc-v1`; see [Text inputs](text-inputs.md) for other formats. |
+| `sources[].reader.version` | Selects the reader's supported text format. ASC defaults to `auto`, which recognizes the CAN FD line layout from the file; see [Text inputs](text-inputs.md) for the formats. |
 
 A shared definitions file contains only `sources`, `signals`, and/or `derived`. It does not have a `config_version` field.

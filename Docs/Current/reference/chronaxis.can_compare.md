@@ -9,7 +9,8 @@
 比较口径: 见results.frame_compare。默认全部内容都比、时间容差1微秒、时间窗1秒；可不比时间、通道或方向；
     可给某个文件挪时间、改通道号后再比；可只比一部分报文（ID、通道）或一段时间。
 输出: 不写--output时只在屏幕上给结论与前20处差异，不写文件；写了时在结果目录写比对报告`comparison_<时间后缀>.txt`
-    （纯文本、英文：结论、两边的文件、比较口径、按报文的统计、前1000处差异），要求时另写全部差异表`differences_<时间后缀>.csv`。
+    （纯文本、英文：结论、两边的文件、比较口径、按报文的统计、前1000处差异），默认另写给人在浏览器里看的`comparison_<时间后缀>.html`
+    （HTML-REPORT-01，见report.compare_page），要求时另写全部差异表`differences_<时间后缀>.csv`。
     文件不覆盖已有文件；失败时只删本次自己写的文件。
 退出码（命令行）: 两边相同0；有差异3；读写失败1；参数或配置错误2。
 依赖: 读取复用直接导出的扫描器与按时间归并（results.direct_frame_export的read_groups），配对见results.frame_compare。
@@ -19,7 +20,7 @@
 
 ## 相关类型
 
-[AnalysisPlan](chronaxis.planning.plan.md#api-AnalysisPlan)、[CompareRule](chronaxis.results.frame_compare.md#api-CompareRule)、[DifferenceSink](chronaxis.results.frame_compare.md#api-DifferenceSink)、[FileOptions](chronaxis.can_convert_files.md#api-FileOptions)、[FrameComparer](chronaxis.results.frame_compare.md#api-FrameComparer)、[FrameSet](chronaxis.results.frame_compare.md#api-FrameSet)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)
+[AnalysisPlan](chronaxis.planning.plan.md#api-AnalysisPlan)、[CompareRule](chronaxis.results.frame_compare.md#api-CompareRule)、[DifferenceSink](chronaxis.results.frame_compare.md#api-DifferenceSink)、[FileOptions](chronaxis.can_convert_files.md#api-FileOptions)、[FrameComparer](chronaxis.results.frame_compare.md#api-FrameComparer)、[FrameSet](chronaxis.results.frame_compare.md#api-FrameSet)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)、[TaskClock](chronaxis.report.common.md#api-TaskClock)
 
 ## 对象导航
 
@@ -47,6 +48,7 @@
 |[`_file_name`](#api-_file_name)|一边一帧所在的文件名。|
 |[`_frame_words`](#api-_frame_words)|一帧的内容写法：数据字节、远程帧或错误帧，发送方向时加Tx。|
 |[`_difference_words`](#api-_difference_words)|一处差异的说明。|
+|[`difference_rows`](#api-difference_rows)|逐处给出留下的差异明细，文本报告、屏幕与HTML报告共用。|
 |[`_difference_lines`](#api-_difference_lines)|差异明细的各行（对齐成列）。|
 |[`_result_words`](#api-_result_words)|结论的一句话。|
 |[`delta_text`](#api-delta_text)|把时间差写成好读的写法：不到1毫秒写us、不到1秒写ms（3位小数），否则写s（6位小数）。|
@@ -55,7 +57,8 @@
 |[`_rule_lines`](#api-_rule_lines)|比较口径的几行。|
 |[`_hint`](#api-_hint)|时钟不同的提示。|
 |[`_side_lines`](#api-_side_lines)|两边的文件：每边一行总数，每个文件一行帧数与首末帧时间。|
-|[`_message_lines`](#api-_message_lines)|按报文的统计（只列有差异的报文）。|
+|[`message_rows`](#api-message_rows)|按报文的统计，只列有差异的报文，文本报告与HTML报告共用。|
+|[`_message_lines`](#api-_message_lines)|按报文的统计，对齐成列。|
 |[`report_text`](#api-report_text)|比对报告的全文（纯文本、英文）。|
 |[`summary_text`](#api-summary_text)|命令行结束时打印的文本。|
 |[`_table_row`](#api-_table_row)|全部差异表的一行。|
@@ -70,6 +73,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from .planning.checks import PlanValidationError
+from .sources.frame_kinds import LOG_SUFFIXES
 ```
 
 </details>
@@ -80,7 +84,7 @@ from .planning.checks import PlanValidationError
 一次比对的结果。
 
 identical为两边是否一帧不差；counts为各类帧对数（same、only in A、only in B、different content、different time）；
-report为比对报告文件（没写--output时为None）；differences为全部差异表文件（没要求时为None）；
+report为比对报告文件（没写--output时为None）；differences为全部差异表文件（没要求时为None）；html_report为HTML报告（没写时为None）；
 details为比对的全部内容（字典，供程序读与屏幕摘要用；时间为纳秒整数）。
 
 ```python
@@ -96,8 +100,9 @@ class CompareResult
 |`report`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|是|无|比对报告“comparison_<时间后缀>.txt”的绝对路径；没写output时为None。|
 |`differences`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|是|无|全部差异表“differences_<时间后缀>.csv”的绝对路径；没要求时为None。|
 |`details`|dict|是|无|比对的全部内容：created、device_label、sides（两边的名字、文件、帧数与首末帧）、rule（口径）、counts、messages、differences（前1000处）、可选hint与range、filter。|
+|`html_report`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|否|None|HTML报告“comparison_<时间后缀>.html”的绝对路径，时间后缀与report相同；没写output或没有写报告时为None。|
 
-源码：[`src/chronaxis/can_compare.py:35`](../../../src/chronaxis/can_compare.py#L35)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:37`](../../../src/chronaxis/can_compare.py#L37)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Side"></a>
 ## `_Side`
@@ -124,7 +129,7 @@ class _Side
 |`notes`|tuple|是|无|文件接法的说明与警告（ASC对齐、move_to_follow平移等）。|
 |`files`|list|是|无|各文件的统计，读的时候填。|
 
-源码：[`src/chronaxis/can_compare.py:51`](../../../src/chronaxis/can_compare.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:54`](../../../src/chronaxis/can_compare.py#L54)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-compare_can_files"></a>
 ## `compare_can_files`
@@ -132,7 +137,7 @@ class _Side
 逐帧比较两份（或两组）报文文件，找出缺帧、多帧、内容不同与时间不同。
 
 ```python
-compare_can_files(a: 'str | Path | list[str | Path]', b: 'str | Path | list[str | Path] | None'=None, output: 'str | Path | None'=None, *, time_tolerance: 'str | None'=None, time_window: 'str | None'=None, ignore: 'list[str] | None'=None, ids: 'list[str | int] | None'=None, exclude_ids: 'list[str | int] | None'=None, channels: 'list[int | str] | None'=None, range: 'str | dict | None'=None, file_merge: 'str | None'=None, channel_map: 'dict | list[str] | None'=None, time_shift: 'dict | list[str] | None'=None, differences_csv: bool=False, process_count: 'int | None'=None, check_cancel: 'Callable[[], None] | None'=None) -> CompareResult
+compare_can_files(a: 'str | Path | list[str | Path]', b: 'str | Path | list[str | Path] | None'=None, output: 'str | Path | None'=None, *, time_tolerance: 'str | None'=None, time_window: 'str | None'=None, ignore: 'list[str] | None'=None, ids: 'list[str | int] | None'=None, exclude_ids: 'list[str | int] | None'=None, channels: 'list[int | str] | None'=None, range: 'str | dict | None'=None, file_merge: 'str | None'=None, channel_map: 'dict | list[str] | None'=None, time_shift: 'dict | list[str] | None'=None, differences_csv: bool=False, process_count: 'int | None'=None, check_cancel: 'Callable[[], None] | None'=None, report: bool=True) -> CompareResult
 ```
 
 ### 参数
@@ -155,6 +160,7 @@ compare_can_files(a: 'str | Path | list[str | Path]', b: 'str | Path | list[str 
 |`differences_csv`|bool|否|False|仅关键字。True时另写全部差异表（要给output）；默认False。|
 |`process_count`|int &#124; None|否|None|仅关键字。读ASC时最多用几个进程；省略为1（或配置里的值）。|
 |`check_cancel`|Callable[[], None] &#124; None|否|None|仅关键字。可选的无参取消回调，读的中途调用，抛出异常即中止（本次写的文件全部删除）。|
+|`report`|bool|否|True|仅关键字。True（默认）时另写一份HTML报告comparison_<时间后缀>.html，给人在浏览器里看；False时不写。没有output时总是不写。|
 
 ### 返回说明
 
@@ -166,7 +172,7 @@ PlanValidationError为参数或配置不对（写法、文件不存在、一边�
 
 返回类型：[CompareResult](chronaxis.can_compare.md#api-CompareResult)。
 
-源码：[`src/chronaxis/can_compare.py:68`](../../../src/chronaxis/can_compare.py#L68)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:71`](../../../src/chronaxis/can_compare.py#L71)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Request"></a>
 ## `_Request`
@@ -197,7 +203,7 @@ class _Request
 |`from_file`|bool|是|无|True表示请求来自比对配置文件，报错位置写配置字段。|
 |`inputs`|tuple|是|无|用户原样给的输入文字，写进报告。|
 
-源码：[`src/chronaxis/can_compare.py:111`](../../../src/chronaxis/can_compare.py#L111)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:121`](../../../src/chronaxis/can_compare.py#L121)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_duration"></a>
 ## `_duration`
@@ -226,7 +232,7 @@ PlanValidationError为不是带单位的非负时长。
 
 返回类型：int。
 
-源码：[`src/chronaxis/can_compare.py:132`](../../../src/chronaxis/can_compare.py#L132)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:142`](../../../src/chronaxis/can_compare.py#L142)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_rule"></a>
 ## `_rule`
@@ -256,7 +262,7 @@ PlanValidationError为写法不对、时间窗小于容差、ignore有不认识�
 
 返回类型：[CompareRule](chronaxis.results.frame_compare.md#api-CompareRule)。
 
-源码：[`src/chronaxis/can_compare.py:145`](../../../src/chronaxis/can_compare.py#L145)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:155`](../../../src/chronaxis/can_compare.py#L155)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_request"></a>
 ## `_request`
@@ -295,7 +301,7 @@ PlanValidationError为参数写法不对、配置文件内容不对、命令行�
 
 返回类型：[_Request](chronaxis.can_compare.md#api-_Request)。
 
-源码：[`src/chronaxis/can_compare.py:160`](../../../src/chronaxis/can_compare.py#L160)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:170`](../../../src/chronaxis/can_compare.py#L170)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_split_options"></a>
 ## `_split_options`
@@ -324,7 +330,7 @@ PlanValidationError为写法不对或文件对不上。做法: 两边的文件�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/can_compare.py:240`](../../../src/chronaxis/can_compare.py#L240)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:250`](../../../src/chronaxis/can_compare.py#L250)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_from_file"></a>
 ## `_from_file`
@@ -353,7 +359,7 @@ PlanValidationError为语法、结构或内容不对（位置为配置字段）�
 
 返回类型：[_Request](chronaxis.can_compare.md#api-_Request)。
 
-源码：[`src/chronaxis/can_compare.py:258`](../../../src/chronaxis/can_compare.py#L258)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:268`](../../../src/chronaxis/can_compare.py#L268)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_side"></a>
 ## `_side`
@@ -381,7 +387,7 @@ PlanValidationError为来源配置不对（命令行时报错位置写“A input
 
 返回类型：[_Side](chronaxis.can_compare.md#api-_Side)。
 
-源码：[`src/chronaxis/can_compare.py:318`](../../../src/chronaxis/can_compare.py#L318)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:328`](../../../src/chronaxis/can_compare.py#L328)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_run"></a>
 ## `_run`
@@ -389,15 +395,16 @@ PlanValidationError为来源配置不对（命令行时报错位置写“A input
 读两边、比对、写报告。
 
 ```python
-_run(request: _Request, check_cancel: 'Callable[[], None] | None') -> CompareResult
+_run(request: _Request, check_cancel: 'Callable[[], None] | None', clock: 'TaskClock | None'=None) -> CompareResult
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`request`|[_Request](chronaxis.can_compare.md#api-_Request)|是|无|位置或关键字。整理后的比对请求；check_cancel (callable &#124; None): 取消回调。|
-|`check_cancel`|Callable[[], None] &#124; None|是|无|位置或关键字。check_cancel (callable &#124; None): 取消回调。|
+|`request`|[_Request](chronaxis.can_compare.md#api-_Request)|是|无|位置或关键字。整理后的比对请求；check_cancel (callable &#124; None): 取消回调；|
+|`check_cancel`|Callable[[], None] &#124; None|是|无|位置或关键字。check_cancel (callable &#124; None): 取消回调|
+|`clock`|[TaskClock](chronaxis.report.common.md#api-TaskClock) &#124; None|否|None|位置或关键字。从比对开始时计时的report.common.TaskClock；None表示不写HTML报告。|
 
 ### 返回说明
 
@@ -409,7 +416,7 @@ CompareResult。
 
 返回类型：[CompareResult](chronaxis.can_compare.md#api-CompareResult)。
 
-源码：[`src/chronaxis/can_compare.py:366`](../../../src/chronaxis/can_compare.py#L366)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:376`](../../../src/chronaxis/can_compare.py#L376)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_run-write_row"></a>
 ### `_run.write_row`
@@ -436,7 +443,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/can_compare.py:399`](../../../src/chronaxis/can_compare.py#L399)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:411`](../../../src/chronaxis/can_compare.py#L411)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_read"></a>
 ## `_read`
@@ -444,7 +451,7 @@ None。
 读两边的帧交给比对器：每次从“读得落后”的一边取下一组，两边一起往前走，内存只与比对器待处理的帧有关。
 
 ```python
-_read(sides: tuple, rule: 'CompareRule', comparer: 'FrameComparer', process_count: 'int | None', check_cancel: 'Callable[[], None] | None', bounds: tuple=(None, None)) -> None
+_read(sides: tuple, rule: 'CompareRule', comparer: 'FrameComparer', process_count: 'int | None', check_cancel: 'Callable[[], None] | None', segment: 'Segment | None'=None) -> None
 ```
 
 ### 参数
@@ -456,7 +463,7 @@ _read(sides: tuple, rule: 'CompareRule', comparer: 'FrameComparer', process_coun
 |`comparer`|[FrameComparer](chronaxis.results.frame_compare.md#api-FrameComparer)|是|无|位置或关键字。comparer为比对器|
 |`process_count`|int &#124; None|是|无|位置或关键字。process_count为进程数|
 |`check_cancel`|Callable[[], None] &#124; None|是|无|位置或关键字。check_cancel为取消回调|
-|`bounds`|tuple|否|(None, None)|位置或关键字。bounds (tuple)为只比的那段时间（分析时间纳秒，(起点或None, 终点或None)）。|
+|`segment`|Segment &#124; None|否|None|位置或关键字。segment (Segment &#124; None)为只比的那段时间（can_convert_ranges.Segment）|
 
 ### 返回说明
 
@@ -468,7 +475,7 @@ None（各边的文件统计写进_Side.files）。
 
 返回类型：None。
 
-源码：[`src/chronaxis/can_compare.py:429`](../../../src/chronaxis/can_compare.py#L429)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:451`](../../../src/chronaxis/can_compare.py#L451)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_record_files"></a>
 ## `_record_files`
@@ -496,7 +503,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/can_compare.py:499`](../../../src/chronaxis/can_compare.py#L499)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:526`](../../../src/chronaxis/can_compare.py#L526)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_check_dates"></a>
 ## `_check_dates`
@@ -524,7 +531,7 @@ PlanValidationError（英文，属于设置问题，命令行退出码2）。看
 
 返回类型：None。
 
-源码：[`src/chronaxis/can_compare.py:513`](../../../src/chronaxis/can_compare.py#L513)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:540`](../../../src/chronaxis/can_compare.py#L540)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_details"></a>
 ## `_details`
@@ -556,7 +563,7 @@ dict。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/can_compare.py:530`](../../../src/chronaxis/can_compare.py#L530)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:557`](../../../src/chronaxis/can_compare.py#L557)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_filter_text"></a>
 ## `_filter_text`
@@ -583,7 +590,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:564`](../../../src/chronaxis/can_compare.py#L564)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:591`](../../../src/chronaxis/can_compare.py#L591)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-id_text"></a>
 ## `id_text`
@@ -610,7 +617,7 @@ id_text(ident: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:577`](../../../src/chronaxis/can_compare.py#L577)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:604`](../../../src/chronaxis/can_compare.py#L604)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_side_time"></a>
 ## `_side_time`
@@ -639,7 +646,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:587`](../../../src/chronaxis/can_compare.py#L587)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:614`](../../../src/chronaxis/can_compare.py#L614)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_file_name"></a>
 ## `_file_name`
@@ -668,7 +675,7 @@ _file_name(sides: tuple, side: int, frame: dict) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:595`](../../../src/chronaxis/can_compare.py#L595)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:622`](../../../src/chronaxis/can_compare.py#L622)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_frame_words"></a>
 ## `_frame_words`
@@ -696,7 +703,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:601`](../../../src/chronaxis/can_compare.py#L601)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:628`](../../../src/chronaxis/can_compare.py#L628)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_difference_words"></a>
 ## `_difference_words`
@@ -723,7 +730,34 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:613`](../../../src/chronaxis/can_compare.py#L613)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:640`](../../../src/chronaxis/can_compare.py#L640)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-difference_rows"></a>
+## `difference_rows`
+
+逐处给出留下的差异明细，文本报告、屏幕与HTML报告共用。
+
+```python
+difference_rows(document: dict) -> 'Iterator'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`document`|dict|是|无|位置或关键字。比对的全部内容（取differences与sides）。|
+
+### 返回说明
+
+迭代器，每项为文字元组：序号、差异的类别、时间、A边与B边的“文件名 #第几帧”、通道、报文ID（不是数据帧时带帧型）、说明。
+
+### 异常说明
+
+无。
+
+返回类型：Iterator。
+
+源码：[`src/chronaxis/can_compare.py:667`](../../../src/chronaxis/can_compare.py#L667)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_difference_lines"></a>
 ## `_difference_lines`
@@ -751,7 +785,7 @@ _difference_lines(document: dict, limit: int) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_compare.py:640`](../../../src/chronaxis/can_compare.py#L640)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:686`](../../../src/chronaxis/can_compare.py#L686)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_result_words"></a>
 ## `_result_words`
@@ -778,7 +812,7 @@ _result_words(document: dict) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:664`](../../../src/chronaxis/can_compare.py#L664)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:700`](../../../src/chronaxis/can_compare.py#L700)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-delta_text"></a>
 ## `delta_text`
@@ -805,7 +839,7 @@ delta_text(value_ns: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:673`](../../../src/chronaxis/can_compare.py#L673)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:709`](../../../src/chronaxis/can_compare.py#L709)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-shift_text"></a>
 ## `shift_text`
@@ -832,7 +866,7 @@ shift_text(value_ns: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:683`](../../../src/chronaxis/can_compare.py#L683)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:719`](../../../src/chronaxis/can_compare.py#L719)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-duration_text"></a>
 ## `duration_text`
@@ -859,7 +893,7 @@ duration_text(value_ns: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:689`](../../../src/chronaxis/can_compare.py#L689)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:725`](../../../src/chronaxis/can_compare.py#L725)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_rule_lines"></a>
 ## `_rule_lines`
@@ -886,7 +920,7 @@ _rule_lines(document: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_compare.py:697`](../../../src/chronaxis/can_compare.py#L697)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:733`](../../../src/chronaxis/can_compare.py#L733)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_hint"></a>
 ## `_hint`
@@ -913,7 +947,7 @@ _hint(document: dict) -> 'str | None'
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/can_compare.py:718`](../../../src/chronaxis/can_compare.py#L718)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:754`](../../../src/chronaxis/can_compare.py#L754)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_side_lines"></a>
 ## `_side_lines`
@@ -941,12 +975,39 @@ _side_lines(document: dict, width: int) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_compare.py:735`](../../../src/chronaxis/can_compare.py#L735)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:771`](../../../src/chronaxis/can_compare.py#L771)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-message_rows"></a>
+## `message_rows`
+
+按报文的统计，只列有差异的报文，文本报告与HTML报告共用。
+
+```python
+message_rows(document: dict) -> list
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`document`|dict|是|无|位置或关键字。比对的全部内容（取messages）。|
+
+### 返回说明
+
+各行的文字元组：通道、报文ID、帧型、A与B的帧数、只有A有、只有B有、内容不同、时间不同。
+
+### 异常说明
+
+无。
+
+返回类型：list。
+
+源码：[`src/chronaxis/can_compare.py:795`](../../../src/chronaxis/can_compare.py#L795)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_message_lines"></a>
 ## `_message_lines`
 
-按报文的统计（只列有差异的报文）。
+按报文的统计，对齐成列。
 
 ```python
 _message_lines(document: dict) -> list
@@ -960,7 +1021,7 @@ _message_lines(document: dict) -> list
 
 ### 返回说明
 
-行列表。
+行列表；没有差异时为空。
 
 ### 异常说明
 
@@ -968,7 +1029,7 @@ _message_lines(document: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_compare.py:759`](../../../src/chronaxis/can_compare.py#L759)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:808`](../../../src/chronaxis/can_compare.py#L808)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-report_text"></a>
 ## `report_text`
@@ -995,7 +1056,7 @@ report_text(document: dict) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:775`](../../../src/chronaxis/can_compare.py#L775)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:819`](../../../src/chronaxis/can_compare.py#L819)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-summary_text"></a>
 ## `summary_text`
@@ -1003,16 +1064,17 @@ report_text(document: dict) -> str
 命令行结束时打印的文本。
 
 ```python
-summary_text(document: dict, report: 'Path | None', table: 'Path | None') -> str
+summary_text(document: dict, report: 'Path | None', table: 'Path | None', page: 'Path | None'=None) -> str
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`document`|dict|是|无|位置或关键字。比对的全部内容；report (Path &#124; None): 比对报告；table (Path &#124; None): 全部差异表。|
+|`document`|dict|是|无|位置或关键字。比对的全部内容；report (Path &#124; None): 比对报告；table (Path &#124; None): 全部差异表；|
 |`report`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|是|无|位置或关键字。report (Path &#124; None): 比对报告|
-|`table`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|是|无|位置或关键字。table (Path &#124; None): 全部差异表。|
+|`table`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|是|无|位置或关键字。table (Path &#124; None): 全部差异表|
+|`page`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|否|None|位置或关键字。HTML报告，没有写时为None，不显示这一行。|
 
 ### 返回说明
 
@@ -1024,7 +1086,7 @@ summary_text(document: dict, report: 'Path | None', table: 'Path | None') -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:809`](../../../src/chronaxis/can_compare.py#L809)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:853`](../../../src/chronaxis/can_compare.py#L853)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_table_row"></a>
 ## `_table_row`
@@ -1053,7 +1115,7 @@ _table_row(number: int, item: dict, sides: tuple) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_compare.py:829`](../../../src/chronaxis/can_compare.py#L829)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:875`](../../../src/chronaxis/can_compare.py#L875)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-json_summary"></a>
 ## `json_summary`
@@ -1076,11 +1138,11 @@ str。
 
 ### 异常说明
 
-无。数据字节写成十六进制文字，文件写成路径文字，其余与details相同。
+无。数据字节写成十六进制文字，文件写成路径文字，其余与details相同；写了HTML报告时另有html_report。
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_compare.py:844`](../../../src/chronaxis/can_compare.py#L844)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:890`](../../../src/chronaxis/can_compare.py#L890)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-json_summary-plain"></a>
 ### `json_summary.plain`
@@ -1107,13 +1169,13 @@ json_summary.plain(value: object) -> object
 
 返回类型：object。
 
-源码：[`src/chronaxis/can_compare.py:847`](../../../src/chronaxis/can_compare.py#L847)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_compare.py:893`](../../../src/chronaxis/can_compare.py#L893)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-771"></a>
-### 第771行匿名函数
+<a id="lambda-815"></a>
+### 第815行匿名函数
 
 ```python
 lambda row: '  ' + '  '.join((row[k].ljust(widths[k]) if k < 3 else row[k].rjust(widths[k]) for k in range(len(row))))
@@ -1123,8 +1185,8 @@ lambda row: '  ' + '  '.join((row[k].ljust(widths[k]) if k < 3 else row[k].rjust
 |---|---|---|
 |`row`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-464"></a>
-### 第464行匿名函数
+<a id="lambda-486"></a>
+### 第486行匿名函数
 
 ```python
 lambda k: (reach[k] is not None, reach[k] or 0)
@@ -1134,8 +1196,8 @@ lambda k: (reach[k] is not None, reach[k] or 0)
 |---|---|---|
 |`k`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-466"></a>
-### 第466行匿名函数
+<a id="lambda-488"></a>
+### 第488行匿名函数
 
 ```python
 lambda k: taken[k]

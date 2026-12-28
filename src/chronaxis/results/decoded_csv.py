@@ -1,4 +1,4 @@
-"""解码后的值写成CSV（CAN-TOOLS-03/B2）：读帧、暂存、按行块写表、说明表<name>_signals.csv与记录。
+"""解码后的值写成CSV（CAN-TOOLS-03/B2）：读帧、暂存、按行块写表、说明表<name>_signals.csv与记录；写成MF4时读帧、收尾与记录也在这里。
 
 2026-12-19 | [school] liuyaoze。方案见Docs/Plans/CAN-TOOLS-03.md第五节，决定见Docs/Decisions/CAN-TOOLS-03.md第4至8、24至26项。
 
@@ -14,11 +14,12 @@
 取值（决定第24项）: physical按十进制精确计算：系数、偏移按DBC里的十进制写法化成“整数÷10的若干次方”，用整数整批算出
     “原始码×系数＋偏移”再写成最短的小数（401.2，不是401.20000000000005；整数值不带小数点，如-100）。IEEE浮点信号写它
     本身的值（cantools“原始值×系数＋偏移”的浮点结果）的最短往返写法，整数值同样不带“.0”。choices写取值表文字（码不在表里时写
-    物理值）；raw写原始码。
+    物理值）；raw写原始码。字节串位置（超过8个字节，CAN-TOOLS-04/B3）三种都写成大写的十六进制字节，如04 05 06。
 自动分文件（决定第8、26项）: 按时间段分时，任何一个信号在当前文件里写满上限，就在它下一次取值的时刻切开，这个时刻及以后的取值都进
     下一个文件；各时间段文件的表头相同，某一段里没有取值的信号留空列。按信号分组时按列的先后装，一个报文的信号在当前组剩下的位置
     放不下、而一个空组放得下时另起一组；比一整组还多时才拆开，接着往下装。两种都分时，各组共用同一组时间段。
     上限是内部参数（模块常量EXCEL_ROWS、EXCEL_COLUMNS，write_decoded的rows、columns参数），只给测试调小用，不是用户选项。
+MF4（MF4-01/D1）: 不用暂存，边读边写（results.decoded_mf4）；读帧、截取、写出时刻、结果目录的收尾与CSV完全相同。
 约束: 暂存与写到一半的文件都在结果目录里本次独占的暂存文件夹里，全部写完后逐个移进结果目录（不覆盖已有文件）；
     正常结束与失败时都删除暂存文件夹，失败时也删除已移入的本次文件。
 """
@@ -42,6 +43,7 @@ class SignalSpool:
     """本次解码导出的暂存：每个信号一个时间文件（int64写出时刻）与一个原始码文件，按取值先后追加。
 
     状态: buffers为各信号尚未写进文件的取值（几段数组）；bytes为已写进暂存的字节数。用完由调用方删除整个文件夹。
+    take是FrameDecoder.decode的sink。
     """
 
     __slots__ = ('folder',  # 暂存文件所在的文件夹。
@@ -56,6 +58,13 @@ class SignalSpool:
         self.numbers = {}  # DecodedColumn→暂存文件的编号（按第一次取值的先后）。
         self.bytes = 0  # 已写进暂存文件的字节数。
 
+    def take(self, group: 'SignalSet', times: np.ndarray, values: list) -> None:
+        """收下一组信号的一段取值。参数: group (SignalSet): 同一种报文的一组信号；times (np.ndarray): 各帧的写出时刻（int64纳秒）；
+        values (list): 每个信号一项(原始码, 哪些帧取得到)，都取得到时后一项为None。返回: None。异常: OSError为写暂存文件失败。"""
+        for column, (codes, good) in zip(group.columns, values):
+            if codes.size:
+                self.add(column, times if good is None else times[good], codes)
+
     def add(self, column: 'DecodedColumn', times: np.ndarray, codes: np.ndarray) -> None:
         """追加一个信号的一段取值。
 
@@ -66,9 +75,6 @@ class SignalSpool:
         if column not in self.numbers:
             self.numbers[column] = len(self.numbers)
             self.buffers[column] = []
-            column.first_ns = int(times[0])
-        column.count += int(times.size)
-        column.last_ns = int(times[-1])
         parts = self.buffers[column]
         parts.append((times, codes))
         if sum(int(item[0].size) for item in parts) >= _FLUSH:
@@ -124,7 +130,7 @@ class ValueText:
     """
 
     __slots__ = ('layout',  # 信号的位版式。
-                 'mode',  # physical、choices或raw。
+                 'mode',  # physical、choices或raw；字节串位置为bytes。
                  'scale_number',  # 系数×10的digits次方（整数）。
                  'offset_number',  # 偏移×10的digits次方（整数）。
                  'digits',  # 物理值的小数位数（尚未去掉末尾的0）。
@@ -137,6 +143,10 @@ class ValueText:
         返回: None。异常: 无。
         """
         self.layout, self.mode = layout, mode
+        if layout.factor is None:
+            # 字节串位置没有换算与取值表（系数为None），三种写法相同，都写成字节。
+            self.mode, self.scale_number, self.offset_number, self.digits, self.labels = 'bytes', 1, 0, 0, {}
+            return
         scale, scale_digits = _ratio(layout.factor)
         offset, offset_digits = _ratio(layout.offset)
         self.digits = max(scale_digits, offset_digits)  # 结果的小数位数（尚未去掉末尾的0）。
@@ -148,9 +158,12 @@ class ValueText:
     def texts(self, codes: np.ndarray) -> np.ndarray:
         """把一段原始码写成文字。
 
-        参数: codes (np.ndarray): 原始码（int64、uint64或float64）。
+        参数: codes (np.ndarray): 原始码（int64、uint64或float64；字节串为void类型）。
         返回: 文字数组（与codes等长）。异常: 无。
         """
+        if self.mode == 'bytes':
+            from ..sources.bit_fields import bytes_text
+            return np.array([bytes_text(item.tobytes()) for item in codes], dtype=str)
         # 单精度浮点信号写出它本身（raw，或系数1、偏移0的物理值）时，写单精度下能原样读回的最短数字（决定第28项）。
         single = self.layout.is_float and self.layout.length == 32
         if self.mode == 'raw':
@@ -186,9 +199,9 @@ class ValueText:
         negative = numerator < 0
         absolute = np.abs(numerator)
         whole, part = absolute // 10 ** self.digits, absolute % 10 ** self.digits
-        fraction = np.strings.rstrip(np.strings.zfill(part.astype(str), self.digits), '0')
-        text = np.where(fraction == '', whole.astype(str), np.strings.add(np.strings.add(whole.astype(str), '.'), fraction))
-        return np.where(negative, np.strings.add('-', text), text)
+        fraction = np.char.rstrip(np.char.zfill(part.astype(str), self.digits), '0')
+        text = np.where(fraction == '', whole.astype(str), np.char.add(np.char.add(whole.astype(str), '.'), fraction))
+        return np.where(negative, np.char.add('-', text), text)
 
 
 def _float_texts(values: np.ndarray, single: bool = False) -> np.ndarray:
@@ -219,9 +232,9 @@ def seconds_texts(values: np.ndarray) -> np.ndarray:
     absolute = np.abs(values)
     whole, part = absolute // 10**9, absolute % 10**9
     micro = part % 1000 == 0
-    fraction = np.where(micro, np.strings.zfill((part // 1000).astype(str), 6), np.strings.zfill(part.astype(str), 9))
-    text = np.strings.add(np.strings.add(whole.astype(str), '.'), fraction)
-    return np.where(negative, np.strings.add('-', text), text)
+    fraction = np.where(micro, np.char.zfill((part // 1000).astype(str), 6), np.char.zfill(part.astype(str), 9))
+    text = np.char.add(np.char.add(whole.astype(str), '.'), fraction)
+    return np.where(negative, np.char.add('-', text), text)
 
 
 def datetime_texts(values: np.ndarray) -> np.ndarray:
@@ -232,7 +245,7 @@ def datetime_texts(values: np.ndarray) -> np.ndarray:
     stamps = values.astype('datetime64[ns]')
     micro = np.datetime_as_string(stamps, unit='us')
     nano = np.datetime_as_string(stamps, unit='ns')
-    return np.strings.replace(np.where(values % 1000 == 0, micro, nano), 'T', ' ')
+    return np.char.replace(np.where(values % 1000 == 0, micro, nano), 'T', ' ')
 
 
 def column_groups(columns: list, width: int, limit: int) -> list:
@@ -317,8 +330,8 @@ def _numbered(name: str, pieces: int, piece: int, groups: int, group: int) -> st
 
 def write_decoded(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', name: str,
                   pairs: list, check_cancel: 'Callable[[], None] | None', *, rows: 'int | None' = None,
-                  columns: 'int | None' = None) -> 'DecodeResult':
-    """读帧、解码、写出数值表、<name>_signals.csv与记录（解码导出的执行部分）。
+                  columns: 'int | None' = None, clock: 'TaskClock | None' = None) -> 'DecodeResult':
+    """读帧、解码、写出结果、HTML报告与记录（解码导出的执行部分）。CSV为数值表与<name>_signals.csv，MF4为一个<name>.mf4。
 
     参数:
         request (can_decode._Request): 整理后的请求（结果目录、DBC、要导出的信号与写法、原样输入）；
@@ -329,14 +342,15 @@ def write_decoded(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 
         pairs (list): 交叠或挪动超过1秒的相邻文件（运行开始规则记下的）；
         check_cancel (Callable[[], None] | None): 取消回调；
         rows (int | None): 一个文件最多几行数据，None时为EXCEL_ROWS（只给测试调小用）；
-        columns (int | None): 一个文件最多几列，None时为EXCEL_COLUMNS（只给测试调小用）。
+        columns (int | None): 一个文件最多几列，None时为EXCEL_COLUMNS（只给测试调小用）；
+        clock (TaskClock | None): 从解码开始时计时的report.common.TaskClock；None表示不写HTML报告（HTML-REPORT-01）。
     返回: can_decode.DecodeResult。
     异常: PlanValidationError为要写日期时间而来源没有日期；ValueError为截取的时间段或筛选后一帧都没有、选中的信号一次都没取到值、
         写出时间倒退、来源内容不在直接读取支持的范围内；OSError为读写失败；取消回调的异常原样传出。
         任何异常传出前，暂存文件夹与已移入结果目录的本次文件都已删除。
     """
     from .platform_files import move_no_replace
-    from ..can_decode import DecodeResult, RECORD_PREFIX, record_text, signals_file
+    from ..can_decode import DecodeResult, RECORD_PREFIX, record_text
     rows = EXCEL_ROWS if rows is None else rows
     columns = EXCEL_COLUMNS if columns is None else columns
     output = request.output
@@ -346,31 +360,29 @@ def write_decoded(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 
     temporary = _own_directory(output, suffix)
     moved = []
     try:
-        spool_folder = temporary / 'spool'
-        spool_folder.mkdir()
-        spool = SignalSpool(spool_folder)
-        reading = _read(request, plan, direct, segment, pairs, spool, check_cancel)
-        spool.flush()
-        present = sorted((column for column in reading['decoder'].columns.values() if column.count), key=lambda item: item.order)
-        if not present:
-            raise ValueError('None of the chosen signals has a value in these frames; check messages, signals and dbc_by_channel')
-        tables = _write_tables(request, name, present, spool, reading['base'], temporary, rows, columns)
-        listed = sorted(reading['decoder'].columns.values(), key=lambda item: item.order)
-        listing = signals_file(name)
-        _write_signals(temporary / listing, listed)
-        files = [temporary / item['file'] for item in tables] + [temporary / listing]
-        details = _details(request, plan, direct, segment, reading, tables, listed, spool, created, rows, columns)
-        details['signal_list'] = listing
-        for item in files:
-            target = output / item.name
-            move_no_replace(item, target)
+        if request.format == 'mf4':
+            from .decoded_mf4 import write_groups
+            tables, details, listed = write_groups(request, plan, direct, segment, name, pairs, check_cancel, temporary, created)
+            listing = None
+        else:
+            tables, listing, details, listed = _write_csv(request, plan, direct, segment, name, pairs, check_cancel, temporary, created, rows, columns)
+        for item in tables + ([listing] if listing else []):
+            target = output / item
+            move_no_replace(temporary / item, target)
             moved.append(target)
-        record = output / f'{RECORD_PREFIX}{suffix}.txt'
+        record, page = output / f'{RECORD_PREFIX}{suffix}.txt', None
+        if clock is not None:
+            # 报告在记录之前写：记录出现时，这次的文件都已经齐了。
+            from ..report.decode_page import write_decode_report
+            from ..sources.frame_kinds import frame_kind
+            page = write_decode_report(output, suffix, details, listed, record=record, clock=clock, formats=[frame_kind(file) for file in direct.files],
+                                       config=str(Path(request.inputs[0]).absolute()) if request.from_file else None, processes=plan.execution.process_count)
+            moved.append(page)
         with record.open('x', encoding='utf-8') as stream:
             moved.append(record)
             stream.write(record_text(details))
         shutil.rmtree(temporary)
-        return DecodeResult(tuple(moved[:-2]), moved[-2], record, details)
+        return DecodeResult(tuple(moved[:len(tables)]), moved[len(tables)] if listing else None, record, details, page)
     except BaseException as error:
         # 只删除本次自己的东西：已移入结果目录的文件与暂存文件夹；用户已有文件从未被覆盖。
         for item in reversed(moved):
@@ -386,6 +398,42 @@ def write_decoded(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 
         raise
 
 
+def _write_csv(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', name: str,
+               pairs: list, check_cancel: 'Callable[[], None] | None', folder: Path, created: datetime, rows: int, columns: int) -> tuple:
+    """在暂存文件夹里写出数值表与说明表。
+
+    参数: request (can_decode._Request): 核对过的解码请求；plan (AnalysisPlan): 只含这个来源的计划；direct (DirectFrameSource): 报文来源；
+        segment (Segment): 要写的时间段；name (str): 输出文件名，不含扩展名；pairs (list): 交叠或挪动超过1秒的相邻文件；
+        check_cancel (Callable | None): 取消检查；细节都见write_decoded；folder (Path): 本次的暂存文件夹；
+        created (datetime): 开始时间；rows (int): 一个文件最多几行数据；columns (int): 一个文件最多几列。
+    返回: (各数值表的文件名, 说明表的文件名, 记录的内容, 全部信号的DecodedColumn，按列的先后)。异常: 见write_decoded。
+    """
+    from ..can_decode import signals_file
+    (folder / 'spool').mkdir()
+    spool = SignalSpool(folder / 'spool')
+    reading = read_values(request, plan, direct, segment, pairs, spool.take, check_cancel)
+    spool.flush()
+    listed, present = chosen_columns(reading['decoder'])
+    tables = _write_tables(request, name, present, spool, reading['base'], folder, rows, columns)
+    listing = signals_file(name)
+    _write_signals(folder / listing, listed)
+    details = common_details(request, plan, direct, segment, reading, listed, created)
+    details.update(_split_details(tables, rows, columns), temporary_bytes=spool.bytes, signal_list=listing)
+    return [item['file'] for item in tables], listing, details, listed
+
+
+def chosen_columns(decoder: 'FrameDecoder') -> tuple:
+    """全部信号与其中取到过值的信号，按列的先后。
+
+    参数: decoder (FrameDecoder): 已读完的解码器。返回: (全部DecodedColumn, 取到过值的DecodedColumn)。异常: ValueError为一个信号都没取到值。
+    """
+    listed = sorted(decoder.columns.values(), key=lambda item: item.order)
+    present = [column for column in listed if column.count]
+    if not present:
+        raise ValueError('None of the chosen signals has a value in these frames; check messages, signals and dbc_by_channel')
+    return listed, present
+
+
 def _own_directory(output: Path, suffix: str) -> Path:
     """在结果目录里建本次独占的暂存文件夹。参数: output (Path): 结果目录；suffix (str): 本次时间后缀。
     返回: 新建的文件夹。异常: OSError为建不了。同名已存在时加序号再试，不复用别人的文件夹。"""
@@ -399,13 +447,15 @@ def _own_directory(output: Path, suffix: str) -> Path:
             index += 1
 
 
-def _read(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', pairs: list,
-          spool: SignalSpool, check_cancel: 'Callable[[], None] | None') -> dict:
-    """第一步：按时间顺序读帧、解码，把各信号的取值追加进暂存。
+def read_values(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', pairs: list,
+                sink: 'Callable', check_cancel: 'Callable[[], None] | None', *, budget: 'ResourceBudget | None' = None,
+                begin: 'Callable | None' = None) -> dict:
+    """按时间顺序读帧、解码，把各组信号的取值交给sink（CSV与MF4共用）。
 
     参数: request (can_decode._Request): 请求；plan (AnalysisPlan): 只读计划；direct (DirectFrameSource): 要读的文件；
-        segment (Segment): 截取的时间段；pairs (list): 交叠或挪动超过1秒的相邻文件；spool (SignalSpool): 暂存；
-        check_cancel (Callable[[], None] | None): 取消回调。
+        segment (Segment): 截取的时间段；pairs (list): 交叠或挪动超过1秒的相邻文件；sink (Callable): 见FrameDecoder.decode；
+        check_cancel (Callable[[], None] | None): 取消回调；budget (ResourceBudget | None): 内存与磁盘额度，None时按计划新建；
+        begin (Callable | None): begin(日期行或None, 时差)，段内第一帧读到之后、第一次交给sink之前调用一次（时差见MF4Output.finish的zone）。
     返回: {'decoder': FrameDecoder, 'base': 秒数的零点（ASC日期行，纳秒；没有日期时为0）, 'dated': 是否有日期,
         'date_line_ns': 日期行或None, 'observed': (最早, 最晚)分析时间, 'notes': 文件接法与通道的说明, 'states': 各文件的通道记录}。
     异常: 见write_decoded。
@@ -424,7 +474,7 @@ def _read(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectF
     options = request.options or FileOptions.empty(len(direct.files))
     states = channel_states(direct.files, options.maps, pairs)
     seen = FilterSeen() if spec.frame_filter is not None else None
-    budget = ResourceBudget(plan.execution.memory_budget_bytes, plan.execution.spool_quota_bytes)
+    budget = budget or ResourceBudget(plan.execution.memory_budget_bytes, plan.execution.spool_quota_bytes)
     decoder = FrameDecoder(request.dbcs, request.choice)
     clock = _Clock(spec)
     reader = DirectFrameExport(direct.files, direct.file_merge, spec, [], budget, source=plan.sources[0].name,
@@ -437,7 +487,7 @@ def _read(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectF
         try:
             groups = reader.read_groups()
             if request.choice.datetime and not all(dated for _, dated in reader.file_clocks()):
-                where = '$.outputs.decoded_csv.datetime' if request.from_file else 'datetime'
+                where = '$.outputs.decoded_csv.datetime' if request.from_file else 'datetime'  # 只有CSV能写datetime。
                 raise PlanValidationError(where, 'a source file has no date (an ASC file without a date line, or a raw frame CSV with only '
                                           'elapsed times), so the date and time cannot be written', hint='delete datetime, or write start '
                                           'for the file in its paths item')
@@ -469,14 +519,16 @@ def _read(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectF
                 if fresh:
                     clock.date_line(pieces[owner][0].scanner.anchor_ns, int(values[0]))
                     fresh = False
+                    if begin is not None:
+                        begin(clock.date_line_ns, reader.start_zone())
                 if (last is not None and int(values[0]) < last) or (values.size > 1 and bool((values[1:] < values[:-1]).any())):
                     raise ValueError(_BACKWARD)
                 last = int(values[-1])
                 batches = [item[1] for item in pieces]
                 columns = FrameColumns.concatenate([batch.columns for batch in batches]).take(index)
                 kinds = (np.concatenate([batch.kind for batch in batches]) if len(batches) > 1 else batches[0].kind)[index]
-                decoder.decode(kinds, row_channels(kinds, columns), columns.identifier, columns.dlc, columns.data, columns.special,
-                               values, spool.add)
+                identifier, data, lengths = columns.filled(kinds)
+                decoder.decode(kinds, row_channels(kinds, columns), identifier, data, lengths, values, sink)
         except DirectExportUnsupported as error:
             raise ValueError('Decoding failed: the source content is not supported (' + str(error) + ')') from error
     finally:
@@ -493,7 +545,9 @@ def _read(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectF
     if crosses_midnight([segment], (first_key, last_key)):
         raise ValueError('The file passes midnight, and times without a date cannot tell which day it is; give the time column a date, '
                          'or decode each day separately')
-    notes = tuple(plan.sources[0].config.file_merge_notes) + channel_notes(direct.files, states, pairs)
+    from ..sources.mdf import clock_notes
+    dates = clock_notes(direct.files) if clock.mode == 'recorded' else ()
+    notes = tuple(plan.sources[0].config.file_merge_notes) + dates + channel_notes(direct.files, states, pairs)
     return dict(decoder=decoder, base=clock.date_line_ns or 0, dated=clock.mode == 'recorded', date_line_ns=clock.date_line_ns,
                 observed=(first_key, last_key), notes=notes, states=states, mode=clock.mode)
 
@@ -585,6 +639,7 @@ def _write_signals(path: Path, columns: list) -> None:
     返回: None。异常: OSError。
     列: column（表头里的名字）、channel、message、frame_id、signal、dbc（位段写bits）、unit、factor、offset、minimum、maximum、
         value_table（按码从小到大，如0=Idle;1=Charging）、value_count、file（所在的文件，几个时用分号隔开；没有取值时为空）。
+        字节串位置的factor、offset、minimum、maximum、value_table留空。
     """
     import csv
     with path.open('x', encoding='utf-8-sig', newline='') as stream:
@@ -601,26 +656,18 @@ def _write_signals(path: Path, columns: list) -> None:
                              ';'.join(column.files)))
 
 
-def _details(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', reading: dict,
-             tables: list, listed: list, spool: SignalSpool, created: datetime, rows: int, columns: int) -> dict:
-    """组织记录的内容（DecodeResult.details）。
+def common_details(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'DirectFrameSource', segment: 'Segment', reading: dict,
+                   listed: list, created: datetime) -> dict:
+    """记录里CSV与MF4都有的内容（DecodeResult.details）。
 
     参数: request (can_decode._Request): 请求；plan (AnalysisPlan): 只读计划；direct (DirectFrameSource): 要读的文件；
-        segment (Segment): 截取的时间段；reading (dict): 第一步的结果；tables (list): 各数值表的记录；listed (list): 全部信号；
-        spool (SignalSpool): 暂存（取用量）；created (datetime): 开始时间；rows (int): 每个文件最多几行；columns (int): 每个文件最多几列。
+        segment (Segment): 截取的时间段；reading (dict): read_values的结果；listed (list): 全部信号；created (datetime): 开始时间。
     返回: dict（字段见can_decode.DecodeResult.details）。异常: 无。
     """
     from ..can_convert_files import FileOptions
     from ..sources.file_merge_auto import file_merge_choice
     decoder = reading['decoder']
-    pieces = max(item['piece'] for item in tables)
-    groups = max(item['group'] for item in tables)
-    reasons = []
-    if pieces > 1:
-        reasons.append(f'more than {rows:,} values of one signal, so the table is split by time')
-    if groups > 1:
-        reasons.append(f'more than {columns:,} columns, so the signals are split into groups')
-    document = {'kind': 'chronaxis-can-decode', 'created': created.isoformat(timespec='seconds'),
+    document = {'kind': 'chronaxis-can-decode', 'format': request.format, 'created': created.isoformat(timespec='seconds'),
                 'device_label': plan.metadata.get('device_label', 'pending'), 'inputs': list(request.inputs),
                 'files': [str(file.path) for file in direct.files], 'output': str(request.output),
                 'dbc': [{'channel': item.channel, 'path': str(item.path)} for item in request.dbcs.files],
@@ -634,12 +681,26 @@ def _details(request: 'can_decode._Request', plan: 'AnalysisPlan', direct: 'Dire
                                shorter_than_dbc=[{'message': key, 'frames': count} for key, count in sorted(decoder.short.items())],
                                longer_than_dbc=[{'message': key, 'frames': count} for key, count in sorted(decoder.longer.items())],
                                unknown_page=[{'message': key, 'frames': count} for key, count in sorted(decoder.pages.items())]),
-                'signals': len(listed), 'signals_without_values': sum(1 for column in listed if not column.count),
-                'tables': tables, 'split': {'pieces': pieces, 'groups': groups, 'reason': '; '.join(reasons) + ('; ' + _SPLIT_REASON if reasons else '')}
-                if pieces > 1 or groups > 1 else None,
-                'temporary_bytes': spool.bytes}
+                'signals': len(listed), 'signals_without_values': sum(1 for column in listed if not column.count)}
     spec = plan.outputs.can_frames.spec
     if spec.frame_filter is not None:
         document['filter'] = {key: list(values) for key, values in spec.frame_filter.to_record().items()}
     document.update((request.options or FileOptions.empty(len(direct.files))).record(tuple(file.path for file in direct.files)))
     return document
+
+
+def _split_details(tables: list, rows: int, columns: int) -> dict:
+    """记录里各数值表与分文件的原因。
+
+    参数: tables (list): 各数值表的记录；rows (int): 每个文件最多几行；columns (int): 每个文件最多几列。
+    返回: {'tables': ..., 'split': 没分文件时为None}。异常: 无。
+    """
+    pieces = max(item['piece'] for item in tables)
+    groups = max(item['group'] for item in tables)
+    reasons = []
+    if pieces > 1:
+        reasons.append(f'more than {rows:,} values of one signal, so the table is split by time')
+    if groups > 1:
+        reasons.append(f'more than {columns:,} columns, so the signals are split into groups')
+    split = {'pieces': pieces, 'groups': groups, 'reason': '; '.join(reasons + [_SPLIT_REASON])} if reasons else None
+    return {'tables': tables, 'split': split}

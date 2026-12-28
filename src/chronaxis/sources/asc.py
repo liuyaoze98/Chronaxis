@@ -1,4 +1,4 @@
-"""逐行读取标准ASC及显式Sclicer布局，返回带物理行号的真实CAN记录。
+"""逐行读取标准ASC及Sclicer布局，返回带物理行号的真实CAN记录。
 
 支持标准经典CAN及统计尾、远程/错误帧和CAN FD数据行。时间按Vector《ASC Logging Format
 Specification》v1.4.6：base头的absolute是“距测量开始”的秒数，relative是“距上一条事件”
@@ -9,11 +9,13 @@ Specification》v1.4.6：base头的absolute是“距测量开始”的秒数，r
 时间以首个参照日期为零，epoch分析时间为记录时钟减去显式时区。导出另用记录时钟及其
 参照日期，没有日期时用行时间加逐文件偏移。日期/进制/通道/载荷长度严格检查；时间顺序
 默认全检，实际计算可限定所需帧。未知行拒绝，不从头回退或修复输入文件。
+CAN FD行有标准与Sclicer两种写法：ASCSpec的parser_version写auto时，ASCRead在读之前按文件里的CAN FD行认出是哪一种
+（detect_asc_layout，BUG-ASC-008），认定后整份文件按这一种读；写了具体版本的严格按所写的读。
 只拥有一个有界文本行和当前记录；向调用方交出的记录若长期保留，须由调用方计费。
-模块导入及ASCSpec构造无文件操作；ASCRead显式创建时预约预算并只读打开文件。
+模块导入及ASCSpec构造无文件操作；ASCRead显式创建时预约预算并只读打开文件（auto时先另外只读打开一次认写法）。
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 import os
 from decimal import Decimal, getcontext, localcontext
@@ -38,6 +40,9 @@ _FAST_DLC_TEXT = frozenset('0123456789abcdefABCDEF')
 # 标准统计尾的字段名与等号位置，与_repository_frame的检查相同。
 _STATISTICS_NAMES = ['Length', 'BitCount', 'ID']
 _STATISTICS_EQUALS = ['=', '=', '=']
+# CAN FD行的BRS、ESI只能是这两种写法；行尾8个附加字段以一个空格相连时的写法，前两个十进制、其余十六进制。
+_FD_BITS = frozenset('01')
+_FD_EXTRA = re.compile(r'[0-9]{1,19} [0-9]{1,19}(?: [0-9A-Fa-f]{1,16}){6}')
 # BUG-TIME-012：方向按规范写Rx/Tx；部分转换工具（如CSVConvert）写成rx/tx或RX/TX。大小写不改变含义，
 # 快速路径直接接受这几种常见写法（值为是否接收），其他大小写组合交给原解析按不区分大小写处理。
 _FAST_DIRECTIONS = {'Rx': True, 'Tx': False, 'rx': True, 'tx': False, 'RX': True, 'TX': False}
@@ -50,32 +55,18 @@ _ASC_BLOCK_COST = 4 * _ASC_BLOCK_BYTES
 # 预算余量至少这么多才用整块扫描（与BLF整块扫描的余量相同），余量小的计划保持逐行读取。
 ASC_BLOCK_HEADROOM = 2 * _ASC_BLOCK_COST
 # “普通数据行”的开头：时间、通道、报文ID、方向、d或r。以它开头的行是经典帧或远程帧，没有别的含义；
-# 不以它开头的行（文件头、注释、触发块、状态与统计行、错误帧、CAN FD行、写法不规范的行）都要照原样逐行解析。
+# 不以它开头的行（文件头、注释、触发块、状态与统计行、错误帧、写法不规范的行）都要照原样逐行解析；写法规整的CAN FD行另见_FD_LINE。
 _PLAIN_LINE = rb'[ \t]*\d+(?:\.\d+)?[ \t]+\d+[ \t]+[0-9A-Fa-f]+[xX]?[ \t]+(?:Rx|Tx|rx|tx|RX|TX)[ \t]+[dr][ \t]'
+# 写法规整的CAN FD数据行（MF4-01/E1）：整行都核对过，逐行解析一定接受，所以只交出指定报文时，别的报文的这种行可以整段跳过，不会漏报错误。
+# 字段依次为：时间、CANFD、通道（1至9999）、方向、ID、可选的名称、BRS、ESI、DLC编码与对应的字节数、数据字节（各隔一个空格）、
+# 可选的8个附加字段（前两个十进制，其余十六进制）；后面是行尾。
+_FD_LINE = (
+    rb'[ \t]*\d{1,9}(?:\.\d{1,9})?[ \t]+CANFD[ \t]+0*[1-9]\d{0,3}[ \t]+(?:Rx|Tx|rx|tx|RX|TX)[ \t]+'
+    rb'(?:0*[01]?[0-9A-Fa-f]{1,7}[xX]|0*[0-7]?[0-9A-Fa-f]{1,2})[ \t]+(?:(?![01][ \t])[!-~]{1,200}[ \t]+)?[01][ \t]+[01][ \t]+(?:'
+    + b'|'.join(b'[%x%X][ \\t]+%d' % (code, code, size) + b'[ \\t][0-9A-Fa-f][0-9A-Fa-f]' * size for code, size in enumerate(DLC_LENGTHS))
+    + rb')(?:(?:[ \t]+\d{1,19}){2}(?:[ \t]+[0-9A-Fa-f]{1,16}){6})?[ \t]*\r?\n')
 # 一块处理完的标记。
 _BLOCK_DONE = object()
-# 整段解析（PERF-ROUND3-01/G5）接受的行：与_fast_data_line接受的经典数据帧同一范围——时间不超过11位整数、9位小数，
-# 通道不超过5位，ID不超过8位十六进制（可带x），方向六种写法，d，一位十六进制DLC，若干两位十六进制的数据字节，
-# 行尾为空或是完整的统计尾。字段之间只认空格与制表符。分组：时间整数、时间小数、通道、ID、x、DLC、数据字节段、
-# 统计尾的Length、BitCount、ID。
-_BULK_LINE = re.compile(
-    rb'^[ \t]*(\d{1,11})(?:\.(\d{1,9}))?[ \t]+(\d{1,5})[ \t]+([0-9A-Fa-f]{1,8})([xX]?)[ \t]+(?:Rx|Tx|rx|tx|RX|TX)[ \t]+d[ \t]+([0-9A-Fa-f])'
-    rb'((?:[ \t][0-9A-Fa-f]{2})*)(?:[ \t]+Length[ \t]+=[ \t]+(\d{1,18})[ \t]+BitCount[ \t]+=[ \t]+(\d{1,18})[ \t]+ID[ \t]+=[ \t]+(\d{1,18}))?[ \t]*\r?$',
-    re.MULTILINE)
-# 整段解析才用到numpy：第一次用到时再导入并建“一位十六进制DLC字符到编码”的查表（下标为字符的字节值）。
-# 本模块也被只读ASC、不做整段解析的进程导入（fast的文件进程等），它们不必为此加载numpy。
-_BULK_TOOLS = []
-
-
-def _bulk_tools() -> tuple:
-    """取整段解析要用的numpy模块与DLC查表，第一次调用时建立。参数: 无。返回: (numpy模块, DLC查表)。异常: 无。"""
-    if not _BULK_TOOLS:
-        import numpy
-        codes = numpy.zeros(256, dtype=numpy.int64)
-        for text in '0123456789abcdefABCDEF':
-            codes[ord(text)] = int(text, 16)
-        _BULK_TOOLS.extend((numpy, codes))
-    return _BULK_TOOLS[0], _BULK_TOOLS[1]
 # 规范的英文版及德文版月份缩写；德文三月另有常见写法Mrz。按小写比较，兼容大小写不规范的文件，
 # 也不受Windows语言环境影响。星期只说明日期、不参与计算，与日期不符时以日期为准。
 MONTHS = {'jan': 1, 'feb': 2, 'mar': 3, 'mär': 3, 'mrz': 3, 'apr': 4, 'may': 5, 'mai': 5,
@@ -90,7 +81,7 @@ class ASCSpec:
     """固定一次ASC读取的格式、编码、时间参考；不猜测本地时区。"""
 
     path: Path  # 单文件，连续多文件的时序合并由外层负责。
-    parser_version: str = 'vector-asc-v1'  # 标准布局含统计尾；statistics保留显式入口，sclicer须显式选择。
+    parser_version: str = 'vector-asc-v1'  # 标准布局含统计尾；statistics保留显式入口；sclicer为另一种CAN FD行写法；auto由ASCRead在读之前按文件内容在标准与sclicer之间认定。
     encoding: str = 'utf-8-sig'  # 严格解码，兼容UTF-8 BOM，不自动换编码。
     time_reference: str = 'relative'  # relative为首个参照日期原点，epoch为记录时钟减显式时区。
     timezone_offset_minutes: int | None = None  # epoch必填，避免依赖宿主时区。
@@ -108,7 +99,7 @@ class ASCSpec:
         # 单行字节定位只接受换行由单字节LF表示的编码；UTF-16/32另需专门读取协议。
         if codecs.lookup(self.encoding).name not in ('utf-8', 'utf-8-sig', 'ascii', 'gbk', 'cp1252', 'iso8859-1'):
             raise ValueError('ASC only supports the line encodings UTF-8, ASCII, GBK, CP1252 and Latin-1')
-        if (self.parser_version not in ('vector-asc-v1', 'vector-asc-statistics-v1', 'sclicer-asc-v1')
+        if (self.parser_version not in ('auto', 'vector-asc-v1', 'vector-asc-statistics-v1', 'sclicer-asc-v1')
                 or self.time_reference not in ('relative', 'epoch')):
             raise ValueError('Unsupported ASC parser version or time reference')
         zone = self.timezone_offset_minutes
@@ -123,6 +114,80 @@ class ASCSpec:
             require_int64_ns(value)
         if self.trigger_block_time not in ('auto', 'measurement', 'block'):
             raise ValueError('Trigger block time can only be read as auto, measurement or block')
+
+
+# 认CAN FD行的写法时读的范围（BUG-ASC-008）：先读文件开头_LAYOUT_HEAD_BYTES，每次读_LAYOUT_PROBE_BYTES；
+# 开头没有CAN FD行、文件又更大时，再在文件1/4、1/2、3/4处与末尾各读一段_LAYOUT_PROBE_BYTES。
+_LAYOUT_HEAD_BYTES = 1 << 20
+_LAYOUT_PROBE_BYTES = 1 << 18
+# 一条CAN FD行开头的字段：时间、CANFD、通道、第4个字段、第5个字段（各字段后面须是空白，免得把读到一半的字段当成完整的）。
+# 标准写法第4个字段是方向（时间 CANFD 通道 方向 ID …），Sclicer写法第5个字段是方向（时间 CANFD 通道 ID 方向 …）。
+_LAYOUT_LINE = re.compile(rb'^[ \t]*\d+(?:\.\d+)?[ \t]+CANFD[ \t]+\S+[ \t]+(\S+)(?=[ \t\r\n])(?:[ \t]+(\S+)(?=[ \t\r\n]))?', re.MULTILINE)
+_LAYOUT_DIRECTIONS = (b'rx', b'tx')
+
+
+def _layout_in(window: bytes) -> 'str | None':
+    """在文件的一段内容里，按第一条能认出的CAN FD行判断写法。
+
+    参数: window为文件里的一段字节，可以从一行中间开始、在一行中间结束。
+    返回: 'vector-asc-v1'、'sclicer-asc-v1'，或None（这一段里没有能认出写法的CAN FD行）。异常: 无。
+    """
+    # 绝大多数没有CAN FD的文件在这里就返回，不必逐行匹配。
+    if b'CANFD' not in window:
+        return None
+    for match in _LAYOUT_LINE.finditer(window):
+        # 方向不区分大小写，与逐行解析相同；两个位置都不是方向的行（写坏的行）不作依据，接着看下一条。
+        if match[1].lower() in _LAYOUT_DIRECTIONS:
+            return 'vector-asc-v1'
+        if match[2] is not None and match[2].lower() in _LAYOUT_DIRECTIONS:
+            return 'sclicer-asc-v1'
+    return None
+
+
+def detect_asc_layout(path: Path) -> str:
+    """没有指明写法时，看文件里的CAN FD行是哪一种写法（BUG-ASC-008，2026-12-28用户确认“自动认出”）。
+
+    流程: 先读文件开头1 MiB（分4次、每次256 KiB），遇到第一条能认出的CAN FD行就定；开头没有、文件又比1 MiB大时，
+    再在文件1/4、1/2、3/4处与末尾各读256 KiB找。都没有CAN FD行（例如只有经典帧）时按标准写法。
+    参数: path为ASC文件。返回: 'vector-asc-v1'或'sclicer-asc-v1'。
+    异常: 无；文件打不开时返回'vector-asc-v1'，由随后正式打开文件的地方照常报错。
+    副作用与边界: 只读打开并关闭文件，最多读约2 MiB，同一时刻只持有256 KiB，这段临时内存不记入资源账本；
+    一段的首尾可能切在一行中间，被切开的那一行认不出时看后面的行。同一个文件里混用两种写法不在支持范围，仍在读到另一种行时报错。
+    """
+    try:
+        with open(path, 'rb') as handle:
+            for _ in range(_LAYOUT_HEAD_BYTES // _LAYOUT_PROBE_BYTES):
+                window = handle.read(_LAYOUT_PROBE_BYTES)
+                found = _layout_in(window)
+                if found is not None:
+                    return found
+                if len(window) < _LAYOUT_PROBE_BYTES:
+                    # 文件已经读完。
+                    return 'vector-asc-v1'
+            size = os.fstat(handle.fileno()).st_size
+            # 四个位置去重、去掉落在已读开头里的，按先后读。
+            starts = sorted({size * part // 4 for part in (1, 2, 3)} | {size - _LAYOUT_PROBE_BYTES})
+            for start in starts:
+                if start < _LAYOUT_HEAD_BYTES:
+                    continue
+                handle.seek(start)
+                found = _layout_in(handle.read(_LAYOUT_PROBE_BYTES))
+                if found is not None:
+                    return found
+    except OSError:
+        pass
+    return 'vector-asc-v1'
+
+
+def resolved_asc_spec(spec: 'ASCSpec') -> 'ASCSpec':
+    """把parser_version为auto的读取规格换成认出写法后的规格；其余规格原样返回。
+
+    参数: spec为ASCSpec。返回: parser_version不是auto的ASCSpec（auto时是换了这一项的新对象，其余各项不变）。
+    异常: 无。副作用: auto时按detect_asc_layout读文件的几小段。
+    """
+    if spec.parser_version != 'auto':
+        return spec
+    return replace(spec, parser_version=detect_asc_layout(spec.path))
 
 
 def _calendar_ns(text: str) -> tuple[int, bool]:
@@ -311,6 +376,10 @@ def _frame(tokens, base, seconds):
     # 错误帧没有载荷，但FD格式仍明确给出方向，必须在提前返回前保存。
     # 方向不区分大小写（BUG-TIME-012：转换工具写小写rx/tx）；其他文字仍报原错误，不猜测方向。
     if direction.lower() not in ('rx', 'tx'):
+        if fd and rest and rest[0].lower() in ('rx', 'tx'):
+            # ID在方向前面，是Sclicer写法的CAN FD行却按标准写法读（显式写了标准版本，或自动认写法时取的几段里没有CAN FD行）：说明怎么办。
+            raise ValueError('The ASC direction must be Rx or Tx. This CAN FD line has the ID before the direction, which is the sclicer-asc-v1 layout: '
+                             'write reader.version: sclicer-asc-v1 for this source in a config file')
         raise ValueError('The ASC direction must be Rx or Tx')
     fields['is_rx'] = direction.lower() == 'rx'
     if rest[0].lower() == 'errorframe':
@@ -429,16 +498,20 @@ class ASCRead:
         first_anchor_ns为同一来源首个文件的日期参照，只在交界回退时用来给出逐文件offset建议；
         project_ids（PERF-ROUND3-01）为只需要交出的报文ID集合：给出后，其他普通数据行不再逐行解析，只计帧数并按每段
         首尾两行更新first_ns、last_ns，这些行里的格式错误不再报出（2026-12-18用户确认），须同时给time_selector，
-        且它只对这些报文为真，文件头、注释、触发块、状态行、错误帧、CAN FD行及一切不规范的行仍逐行解析，
+        且它只对这些报文为真；写法规整的CAN FD行整行核对过再跳过（MF4-01/E1），文件头、注释、触发块、状态行、错误帧及一切不规范的行仍逐行解析，
         base不是hex、timestamps不是absolute时照旧逐行读取；
         project_channel为要交出的报文所在的通道（从0起，None不限）；
-        plain_sink（PERF-ROUND3-01/G5，供`inspect`按列统计全部帧）为callable(columns)：给出后，连续的经典数据帧行整段解析成列，
-        一段调用一次，不为这些行建记录，columns是dict——time_ns、source_ns（记录时间）、channel（从0起）、arbitration_id、
-        dlc五个int64数组，extended为bool数组，payloads为各行数据字节段的原文（bytes的tuple），anchor为日期参照或None，
-        这些行的检查与逐行读取相同（字段范围、数据字节个数、统计尾、时间不回退），有一行不合就整段改回逐行解析，
-        由它照原样交出记录或报错，其余的行照常逐行解析并作为记录交出，须不带time_selector、不保留原文。
+        plain_sink（PERF-ROUND3-01/G5，供`inspect`按列统计全部帧）为callable(行时间, 分析平移, 记录时间差, 日期参照, 帧型, 字段列)：
+        给出后，连续的经典数据帧行与CAN FD数据帧行整段核对、解析成列，一段调用一次，不为这些行建记录；行时间为int64纳秒数组，
+        加分析平移得分析时刻，加记录时间差得记录时间，日期参照为纳秒或None，帧型与字段列（FrameColumns）的含义见direct_frames。
+        这些行的核对条件见scan_asc_block，只比逐行读取更严；其余的行，以及一段里有时间回退时的整段，照常逐行解析并作为记录交出或报错。
+        须不带time_selector、不保留原文。
         返回: 可迭代reader。异常: 类型、预算、打开失败；清理失败附asc_read_cleanup_owner。
         """
+        if type(spec) is not ASCSpec or not isinstance(budget, ResourceBudget):
+            raise TypeError('ASCRead needs an ASCSpec and a ResourceBudget')
+        # parser_version为auto时先认出CAN FD行的写法（BUG-ASC-008）；下面选读法、解析各行、记录里的parser_version都用认出的这一种。
+        spec = resolved_asc_spec(spec)
         if type(retain_original) is not bool or type(retain_source_time) is not bool:
             raise TypeError('The original/export time choice must be bool')
         if first_anchor_ns is not None and type(first_anchor_ns) is not int:
@@ -452,18 +525,18 @@ class ASCRead:
                                                or not previous_exact_time.is_finite()):
             raise TypeError('The ASC comparison time must be finite Decimal seconds')
         self._time_selector = time_selector
+        # Sclicer布局的CAN FD行字段先后不同，按标准写法核对的快速读法都不能用在它上面，照旧逐行解析。
+        self._standard_fd = spec.parser_version != 'sclicer-asc-v1'
         # 整块扫描的状态：_block_pattern找出“特殊行与目标行”前面的换行；_buf是前面补了一个换行的当前块，
         # _cursor是下一条未处理行之前那个换行的位置，_events是本块各事件行之前换行的位置。
         self._block_pattern = self._buf = self._events = None
-        # 整段解析：_plain_sink是接收者；_line_until是当前块里要逐行解析到的位置（整段解析放弃的那一段）。
-        self._plain_sink, self._line_until = None, 0
+        # 整段解析：_plain_sink是接收者；_scanned是当前块整批核对的结果；_line_until是当前块里要逐行解析到的位置（整段解析放弃的那一段）。
+        self._plain_sink, self._scanned, self._line_until = None, None, 0
         if plain_sink is not None:
             if not callable(plain_sink) or time_selector is not None or retain_original or project_ids is not None:
                 raise TypeError('plain_sink needs a callable and a full read without original text or a frame projection')
-            if ASC_BLOCKS:
+            if ASC_BLOCKS and self._standard_fd:
                 self._plain_sink = plain_sink
-                # 只把“不是普通数据行的行”当作事件；普通数据行整段交给_bulk。
-                self._block_pattern = re.compile(rb'\n(?!' + _PLAIN_LINE + rb')')
         self._cursor = self._event_at = self._block_cost = 0
         # 只交出指定报文时，全部帧的最早、最晚分析纳秒（含跳过的行）；其余读法为None。
         self.first_ns = self.last_ns = None
@@ -479,11 +552,10 @@ class ASCRead:
                 names = '|'.join('0*' + ''.join(char if char.isdigit() else f'[{char}{char.lower()}]' for char in format(item, 'X'))
                                  for item in sorted(project_ids))
                 channel = r'\d+' if project_channel is None else '0*' + str(project_channel + 1)
-                target = (rb'[ \t]*\d+(?:\.\d+)?[ \t]+' + channel.encode('ascii') + rb'[ \t]+(?:' + names.encode('ascii')
-                          + rb')[xX]?[ \t]')
-                self._block_pattern = re.compile(rb'\n(?:(?!' + _PLAIN_LINE + rb')|(?=' + target + rb'))')
-        if type(spec) is not ASCSpec or not isinstance(budget, ResourceBudget):
-            raise TypeError('ASCRead needs an ASCSpec and a ResourceBudget')
+                channel, names = channel.encode('ascii'), rb'[ \t]+(?:' + names.encode('ascii') + rb')[xX]?[ \t]'
+                target = (rb'[ \t]*\d+(?:\.\d+)?[ \t]+(?:' + channel + names + rb'|CANFD[ \t]+' + channel + rb'[ \t]+[A-Za-z]{2}' + names + rb')')
+                self._block_pattern = re.compile(rb'\n(?:(?=' + target + rb')|(?!' + _PLAIN_LINE + rb')'
+                                                 + (rb'(?!' + _FD_LINE + rb')' if self._standard_fd else b'') + rb')')
         if check_cancel is not None and not callable(check_cancel):
             raise TypeError('The cancel check must be callable')
         # 先安装关闭责任，再预约/打开；构造失败也保留恢复owner。
@@ -681,13 +753,13 @@ class ASCRead:
                             source, anchor)
 
     def _fast_data_line(self, line):
-        """解析hex/absolute头下的标准经典数据帧；结果与原_repository_frame/_frame路径逐字段相同。
+        """解析hex/absolute头下的标准经典数据帧与CAN FD数据帧；结果与原_repository_frame/_frame路径逐字段相同。
 
         调用前参照日期已确定（首个计时行和新触发块首条事件由慢路径处理）。
         接受经典DLC 0–F（9–F表示8字节，记录原编码）及行尾完整的标准统计尾
         `Length = n BitCount = n ID = n`（PERF-ASC-01）。
         参数: line为已去空白、以数字开头的数据行。返回: RawCANRecord，或None表示
-            本行不完全符合快速条件（FD、错误/远程帧、不完整或不一致的统计尾、多余字段、
+            本行不完全符合快速条件（错误/远程帧、不完整或不一致的统计尾、多余字段、
             超过9位小数秒、非两位十六进制载荷等），由原解析器处理并报告原错误。
         异常: ValueError仅为时间回退（与原路径相同的消息和检查时机）。
         条件: 时间≤9位小数时纳秒换算无舍入，量化标志为False；所有范围与原_unsigned一致。
@@ -701,17 +773,32 @@ class ASCRead:
         if len(tokens) < 6:
             return None
         stamp, channel, identifier, direction, kind, dlc_text = tokens[:6]
+        fast, switch, passive = channel == 'CANFD', False, False
+        if fast:
+            # CAN FD行（MF4-01/E1）：时间、CANFD、通道、方向、ID、[名称]、BRS、ESI、DLC编码、字节数、数据字节、[8个附加字段]。
+            channel, direction, identifier = tokens[2:5]
+            fields = tokens[5:] if dlc_text in _FD_BITS else tokens[6:]
+            if not self._standard_fd or len(fields) < 4 or fields[0] not in _FD_BITS or fields[1] not in _FD_BITS:
+                return None
+            switch, passive, dlc_text = fields[0] == '1', fields[1] == '1', fields[2]
         # 常见方向写法直接查表得到是否接收；查不到（其他大小写或非方向文字）时交原解析处理或报错。
         is_rx = _FAST_DIRECTIONS.get(direction)
-        if kind != 'd' or is_rx is None or len(dlc_text) != 1 or dlc_text not in _FAST_DLC_TEXT:
+        if not fast and kind != 'd' or is_rx is None or len(dlc_text) != 1 or dlc_text not in _FAST_DLC_TEXT:
             return None
         code = int(dlc_text, 16)
-        length = min(code, 8)
-        # 行尾可为空，或为完整的标准统计尾（9个字段）；其他数量交原解析报告原错误。
-        tail = tokens[6 + length:]
-        if tail and (len(tail) != 9 or tail[0::3] != _STATISTICS_NAMES or tail[1::3] != _STATISTICS_EQUALS):
-            return None
-        payload = tokens[6:6 + length]
+        if fast:
+            length = DLC_LENGTHS[code]
+            # 行尾可为空，或为8个附加字段；它们只核对写法，不进结果。
+            payload, extra, tail = fields[4:4 + length], fields[4 + length:], None
+            if fields[3] != str(length) or extra and not (len(extra) == 8 and _FD_EXTRA.fullmatch(' '.join(extra))):
+                return None
+        else:
+            length = min(code, 8)
+            # 行尾可为空，或为完整的标准统计尾（9个字段）；其他数量交原解析报告原错误。
+            tail = tokens[6 + length:]
+            if tail and (len(tail) != 9 or tail[0::3] != _STATISTICS_NAMES or tail[1::3] != _STATISTICS_EQUALS):
+                return None
+            payload = tokens[6:6 + length]
         if len(payload) != length:
             return None
         if any(len(item) != 2 for item in payload):
@@ -749,9 +836,9 @@ class ASCRead:
         ns = source_ns + self.spec.offset_ns
         if not (INT64_MIN <= source_ns <= INT64_MAX and INT64_MIN <= ns <= INT64_MAX):
             return None
-        # 经典帧记录原DLC编码（0–8时等于字节数），与原_frame相同。
+        # 经典帧记录原DLC编码（0–8时等于字节数），CAN FD帧记录字节数，与原_frame相同。
         frame = _raw_frame_from_validated_fields(ns / 10**9, arbitration, extended, False, False, channel_value - 1,
-                                                 code, data, False, is_rx, False, False)
+                                                 length if fast else code, data, fast, is_rx, switch, passive)
         # 有效行的时间检查结果与原“先查时间再查载荷”相同；选择模式仍只检查所选帧。
         if self._time_selector is None or self._time_selector(frame):
             if self._fast_last_ns is not None:
@@ -885,63 +972,48 @@ class ASCRead:
             self._note_line(buf, buf.rindex(b'\n', cursor, position) + 1, position)
 
     def _bulk(self, buf: bytes, cursor: int, position: int) -> int:
-        """把一段连续的普通数据行整段解析成列交给plain_sink（PERF-ROUND3-01/G5）。
+        """把一段整批核对通过的数据帧行按列交给plain_sink（PERF-ROUND3-01/G5、MF4-01/E1）。
 
         参数:
             buf: 当前块。
             cursor: 这一段第一行之前那个换行的位置。
             position: 这一段最后一行行尾换行的位置，大于cursor。
-        返回: 0表示整段已解析并交出；正数表示要逐行解析到这个位置为止（调用方按行处理，由逐行解析交出记录或报错）。
+        返回: 0表示整段已交出；正数表示要逐行解析到这个位置为止（调用方按行处理，由逐行解析交出记录或报错）。
         异常: plain_sink的原错误。
-        检查与_fast_data_line逐项相同：每一行都要是它接受的经典数据帧（否则整段逐行）；通道1到65536；
-        ID不超过标准帧或扩展帧的上限；数据字节个数等于min(DLC, 8)；统计尾的ID等于报文ID；时间在int64范围内且不回退。
+        这一段里除了空行都是scan_asc_block核对通过的行（_block_events按它没有通过的行分段），这里只再查时间在int64范围内且不回退。
         本文件还没有“上一条参与检查的时间”（文件开头、触发块之后）时，先把第一行交给逐行解析建立比较点。
         """
         if self._fast_last_ns is None:
             return buf.index(b'\n', cursor + 1)
-        np, dlc_codes = _bulk_tools()
-        count = buf.count(b'\n', cursor, position)
-        rows = _BULK_LINE.findall(buf, cursor + 1, position + 1)
-        if len(rows) != count:
-            return position
-        whole, fraction, channel, identifier, extended, code, payloads, _, _, tail_id = zip(*rows)
-        lengths = set(map(len, fraction))
-        if len(lengths) == 1:
-            digits = lengths.pop()
-            part = np.array(fraction).astype(np.int64) * 10 ** (9 - digits) if digits else 0
-        else:
-            part = np.array([int(item.ljust(9, b'0')) if item else 0 for item in fraction], dtype=np.int64)
-        source = self._block_ns + np.array(whole).astype(np.int64) * 1_000_000_000 + part
-        offset, delta = self.spec.offset_ns, self._export_delta
-        low, high = int(source.min()), int(source.max())
-        # 整数时间最多11位、段起点与偏移都是int64：先按Python整数核对首末不越界，中间的就都不越界。
-        if not (INT64_MIN <= low + min(0, offset, delta) and high + max(0, offset, delta) <= INT64_MAX):
-            return position
-        times = source + offset
-        if int(times[0]) < self._fast_last_ns or count > 1 and bool((times[1:] < times[:-1]).any()):
-            return position
-        channels = np.array(channel).astype(np.int64)
-        identifiers = np.array([int(item, 16) for item in identifier], dtype=np.int64)
-        wide = np.frombuffer(b''.join(item or b' ' for item in extended), np.uint8) != 32
-        codes = dlc_codes[np.frombuffer(b''.join(code), np.uint8)]
-        sizes = np.fromiter(map(len, payloads), dtype=np.int64, count=count)
-        if (int(channels.min()) < 1 or int(channels.max()) > 65536 or bool((identifiers > np.where(wide, 0x1fffffff, 0x7ff)).any())
-                or bool((sizes != 3 * np.minimum(codes, 8)).any())):
-            return position
-        tails = set(map(len, tail_id))
-        if tails != {0}:
-            if 0 in tails:
-                # 有的行带统计尾、有的不带：逐行核对尾部的ID。
-                if any(item and int(item) != number for item, number in zip(tail_id, identifiers.tolist())):
-                    return position
-            elif bool((np.array(tail_id).astype(np.int64) != identifiers).any()):
+        block = self._scanned
+        # buf前面补过一个换行，所以第k行之前那个换行在buf里的位置就是这一行在整批核对的文本里的起点。
+        lines = block.line_start.searchsorted((cursor, position))
+        begin, end = block.fast_index.searchsorted(lines).tolist()
+        if begin < end:
+            stamps = block.fast_stamp[begin:end]
+            shift, delta = self._block_ns + self.spec.offset_ns, self._block_ns + self._export_delta
+            low, high = int(stamps.min()), int(stamps.max())
+            if (int(stamps[0]) + shift < self._fast_last_ns or bool((stamps[1:] < stamps[:-1]).any())
+                    or not INT64_MIN <= low + min(self._block_ns, shift, delta) or not high + max(self._block_ns, shift, delta) <= INT64_MAX):
                 return position
-        self.line_number += count
-        self.count += count
-        self._fast_last_ns = int(times[-1])
-        self._plain_sink(dict(time_ns=times, source_ns=source + delta, anchor=self._record_ns, channel=channels - 1,
-                              arbitration_id=identifiers, extended=wide, dlc=codes, payloads=payloads))
+            self._fast_last_ns = int(stamps[-1]) + shift
+            self.count += end - begin
+            self._plain_sink(stamps, shift, delta, self._record_ns, block.fast_kind[begin:end], block.columns.take(slice(begin, end)))
+        self.line_number += int(lines[1] - lines[0])
         return 0
+
+    def _block_events(self) -> list:
+        """找出当前块里从游标起要逐行解析的行，给出它们之前那个换行的位置（升序），最后一项是块末尾的换行。
+        参数: 无。返回: int列表，至少一项。异常: 无。
+        只交出指定报文时用正则找；按列统计全部帧时整批核对这一块（每块一次），没有通过的行就是要逐行解析的。"""
+        if self._plain_sink is None:
+            return [match.start() for match in self._block_pattern.finditer(self._buf, self._cursor)]
+        if self._scanned is None:
+            # 整批核对在直接导出的ASC模块里，它也导入本模块；用到时才导入，其他读法不必为此加载。
+            from ..results.direct_asc import scan_asc_block
+            self._scanned = scan_asc_block(self._buf[1:], True)
+        start = self._scanned.line_start[self._scanned.slow_index]
+        return start[start.searchsorted(self._cursor):].tolist() + [len(self._buf) - 1]
 
     def _load_block(self) -> bool:
         """读入下一块文本（到行尾为止）。参数: 无。返回: 读到内容为True，文件结束为False。异常: CANTextError为行过长；预算错误。"""
@@ -955,7 +1027,7 @@ class ASCRead:
                 raise CANTextError(self.spec.path, self.line_number + data.count(b'\n') + 1, 'An ASC line is longer than 65536 bytes')
         # 前面补一个换行，每一行（含第一行）之前就都有一个换行；文件最后一行没有换行时补上。
         self._buf = b'\n' + data + (b'' if data.endswith(b'\n') else b'\n')
-        self._cursor, self._events, self._line_until = 0, None, 0
+        self._cursor, self._events, self._scanned, self._line_until = 0, None, None, 0
         return True
 
     def _next_in_block(self):
@@ -964,8 +1036,9 @@ class ASCRead:
         参数: 无。
         返回: RawCANRecord；或_BLOCK_DONE表示这一块处理完了。
         异常: 与逐行读取同样的CANTextError（只对实际解析的行）。
-        做法: 用一个正则找出“不是普通数据行的行”和“通道与ID是目标的行”；两个这样的行之间全是用不到的普通数据行，
-            整段计数后跳过。找到的行照原样逐行解析。遇到使参照日期待定的行（新的触发块）后，逐行处理到重新确定为止。
+        做法: 先找出要逐行解析的行（_block_events）——只交出指定报文时是“不是普通数据行的行”和“通道与ID是目标的行”，
+            两个这样的行之间全是用不到的数据行，整段计数后跳过；按列统计时是整批核对没有通过的行，其余整段交给接收者。
+            找到的行照原样逐行解析。遇到使参照日期待定的行（新的触发块）后，逐行处理到重新确定为止。
         """
         buf = self._buf
         end = len(buf) - 1
@@ -982,8 +1055,7 @@ class ASCRead:
                     return record
                 continue
             if self._events is None:
-                self._events = [match.start() for match in self._block_pattern.finditer(buf, self._cursor)]
-                self._event_at = 0
+                self._events, self._event_at = self._block_events(), 0
             # 块里最后一个换行之后没有内容，它总会被找出来，所以这里不会越界。
             position = self._events[self._event_at]
             self._event_at += 1
@@ -1021,13 +1093,13 @@ class ASCRead:
                     record = self._next_in_block()
                     if record is _BLOCK_DONE:
                         continue
-                elif self._block_pattern is not None and self._blocks_ready():
+                elif (self._block_pattern is not None or self._plain_sink is not None) and self._blocks_ready():
                     if not self._block_cost:
-                        # 整段解析时一块里各行的字段元组与各列同时存在，按一块文本的20倍估算（每行约十个小对象）。
+                        # 整批核对时一块里各种下标、掩码与各列同时存在，按一块文本的20倍估算。
                         cost = _ASC_BLOCK_COST * (5 if self._plain_sink is not None else 1)
                         # 预算余量不够时保持逐行读取，不因换读法而超预算。
                         if self._budget.ram_bytes + 2 * cost > self._budget.memory_budget_bytes:
-                            self._block_pattern = None
+                            self._block_pattern = self._plain_sink = None
                             continue
                         _reserve_owned_ram(self, cost, '_block_cost')
                     if not self._load_block():

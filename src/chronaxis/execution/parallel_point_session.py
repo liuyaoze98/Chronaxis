@@ -30,6 +30,7 @@ from ..results.errors import AnalysisError, ResultClosedError
 from ..sources.protocol import SourceReadError
 from .history import _metadata_bytes
 from .same_frame_integrals import direct_integral_inputs
+from ..sources.frame_kinds import CAN_LOG_SOURCES
 
 if TYPE_CHECKING:
     from ..core.binding import SignalDefinition
@@ -63,7 +64,7 @@ def parallel_point_inputs(plan: AnalysisPlan) -> tuple[SignalDefinition, ...] | 
     if not boundary_supported(definitions):
         return None
     source = plan.sources[0]
-    if source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf'):
+    if source.source_type not in CAN_LOG_SOURCES:
         return None
     if getattr(source.config, 'decode_scope', 'requested') != 'requested':
         return None
@@ -111,6 +112,7 @@ class ParallelPointSession:
         self.metadata = None
         self.frame_format_notices = ()
         self.observed_start = self.observed_end = None
+        self.file_facts = ()  # 各输入文件的(帧数, 最早, 最晚)，读完后才有（HTML-REPORT-01/C3）。
         self._raw = True
         self._integrity = False
         self._closed = self._finished = self._prepared = self._started = False
@@ -124,7 +126,7 @@ class ParallelPointSession:
     def _new(self, factory, recovery, *args, **kwargs):
         """接管构造未返回的资源。
 
-        参数: factory为资源类；recovery为构造异常上携带待清理owner的属性名；args、kwargs为构造参数。
+        参数: factory为资源类；recovery为构造异常上携带待清理owner的属性名；args为按位置传的构造参数；kwargs为按名字传的构造参数。
         返回: 新owner。异常: 原构造错误，已部分创建的资源记入_pending。
         """
         try:
@@ -312,6 +314,7 @@ class ParallelPointSession:
             raise ResultClosedError('Parallel group points need setup first and can only run once')
         self._started = True
         cpu = process_time()
+        from .parallel_can_decode import file_times
         from .parallel_point_pool import PointSpool
         try:
             count = len(self._pool.spec.inputs)
@@ -319,6 +322,8 @@ class ParallelPointSession:
                                     integrity=self._integrity)
             self._pool.spool_all(self._spool)
             self._update_bounds()
+            # 本会话只在看全部帧的时间时才用（见prepare），首末就是文件的首末。
+            self.file_facts = file_times((self._pool.file_facts[index] for index in range(count)), 'source')
             self._retain_notices()
             identities = tuple(self._pool.file_facts[index]['frame_identity'] for index in range(count))
             self.timings.update(self._pool.timings)

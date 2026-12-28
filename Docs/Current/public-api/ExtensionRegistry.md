@@ -31,6 +31,6 @@ ExtensionRegistry(functions=(), reductions=(), transforms=())
 
 [完整宿主示例](../host-extensions.md)
 
-源码：[`src/chronaxis/extensions.py:148`](../../../src/chronaxis/extensions.py#L148)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/extensions.py:148`](../../../src/chronaxis/extensions.py#L148)（行号对应 Chronaxis 0.7.0 源码）。
 
-源码：[`src/chronaxis/extensions.py:155`](../../../src/chronaxis/extensions.py#L155)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/extensions.py:155`](../../../src/chronaxis/extensions.py#L155)（行号对应 Chronaxis 0.7.0 源码）。

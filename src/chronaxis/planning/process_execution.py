@@ -3,6 +3,7 @@
 进程数与文件归并分别检查，明确拒绝未接入的来源及嵌套并行。
 只声明执行上限，不能凭校验成功证明文件内部有序或实际使用了多个进程。
 """
+from ..sources.frame_kinds import CAN_LOG_SOURCES
 
 # 只由独立批量工作进程设置，不读取环境变量或根据CPU数量隐式改变用户配置。
 IN_BATCH_WORKER = False
@@ -35,8 +36,8 @@ def process_execution_errors(plan):
         if merge == 'move_to_follow' and isinstance(source.config, LegacyCANSpec):
             # 旧profile的BLF链整个来源只有一个偏移，不能逐文件平移；没写source_type时会自动选asc_or_blf。
             errors.append(source.name + ': ' + 'file_merge: move_to_follow needs source_type asc_or_blf (leave source_type out and it is chosen for you)')
-    if (count > 1 or merged) and (len(plan.sources) != 1 or plan.sources[0].source_type not in ('can_blf', 'can_asc', 'asc_or_blf')):
-        errors.append('parallel file reading or merging by time needs one ASC/BLF source; for other or several sources use process_count: 1 and the default file order')
+    if (count > 1 or merged) and (len(plan.sources) != 1 or plan.sources[0].source_type not in CAN_LOG_SOURCES):
+        errors.append('parallel file reading or merging by time needs one ASC/BLF/MF4 source; for other or several sources use process_count: 1 and the default file order')
     if count > 1 or merged:
         if IN_BATCH_WORKER:
             errors.append('a batch worker process does not start its own file reading pool; run this analysis plan directly')
@@ -93,7 +94,7 @@ def source_execution_facts(plan):
         return ()
     for source in plan.sources:
         config=source.config
-        if source.source_type not in ('can_blf','can_asc','asc_or_blf'):
+        if source.source_type not in CAN_LOG_SOURCES:
             continue
         if not isinstance(config,(LegacyCANSpec,CANTextSpec)):
             continue

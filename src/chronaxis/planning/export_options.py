@@ -11,16 +11,17 @@ from ..core.types import SignalDType
 from ..results.signal_exports import SignalCSVExportSpec
 from ..results.signal_grid import SignalGridSpec
 from ..results.frame_exports import FrameExportSpec, split_output_names
-from ..results.frame_names import HINT, fill_name, name_template
+from ..results.frame_names import FORMATS, HINT, fill_name, name_template
 from ..results.frame_rebuild import FrameGridSpec
 from ..results.frame_patch import FrameRebuildRule
 from .checks import (PlanValidationError,array_at,choice_at,coordinate_at,duration_at,fixed_zone_minutes,model_at,object_at,text_at)
 from ..core.validation import require_identifier
+from ..sources.frame_kinds import CAN_SOURCES
 
 
 @dataclass(frozen=True)
 class SignalCSVOutput:
-    """保存信号表输出规格及范围，不拥有运行时历史或文件。"""
+    """保存信号导出（signal_csv或signal_mf4）的规格及范围，不拥有运行时历史或文件。"""
 
     spec: SignalCSVExportSpec
     scope: str = 'session'
@@ -31,10 +32,10 @@ class SignalCSVOutput:
         """校验冻结声明，typed构造同样受约束。参数: 字段。返回: None。异常: 类型/范围错。
         """
         if type(self.spec) is not SignalCSVExportSpec:
-            raise TypeError('signal_csv needs a SignalCSVExportSpec')
+            raise TypeError('a signal export needs a SignalCSVExportSpec')
         _typed_scope(self.scope,self.window)
         if self.period_driver is not None:
-            require_identifier(self.period_driver,'signal_csv.resampling.period.driver')
+            require_identifier(self.period_driver,'resampling.period.driver')
         if (self.period_driver is not None)!=(self.spec.resampling is not None and self.spec.resampling.period_ns is None):
             raise ValueError('a DBC signal grid needs a resolved driver, and a fixed grid cannot have one')
 
@@ -80,11 +81,16 @@ def _typed_scope(scope,window,*,allow_all=False):
         require_identifier(window,'exports.window')
 
 
+def signal_outputs(outputs: 'OutputPlan') -> tuple:
+    """本次要写的信号导出。参数: outputs (OutputPlan): 输出声明。返回: (名字, SignalCSVOutput)的元组，名字为signal_csv或signal_mf4；没有时为空。异常: 无。"""
+    return tuple((name,option) for name,option in (('signal_csv',outputs.signal_csv),('signal_mf4',outputs.signal_mf4)) if option is not None)
+
+
 def require_export_options(plan):
     """核typed选项引用当前来源/信号/窗口，不读DBC。参数: plan。返回: None。异常: 声明或引用错误。
     """
     windows={w.window_id for w in plan.windows}; definitions={s.definition.name:s.definition for s in plan.signals}
-    for export_type,expected in (('signal_csv',SignalCSVOutput),('can_frames',CANFramesOutput)):
+    for export_type,expected in (('signal_csv',SignalCSVOutput),('signal_mf4',SignalCSVOutput),('can_frames',CANFramesOutput)):
         option=getattr(plan.outputs,export_type)
         if option is None:
             continue
@@ -93,17 +99,17 @@ def require_export_options(plan):
         option.__post_init__()
         if option.scope=='segments' and not ((export_type=='can_frames') and (option.window is None)) and option.window not in windows:
             raise ValueError('the export window is not defined in this plan')
-        if export_type=='signal_csv':
+        if export_type!='can_frames':
             if any(name not in definitions for name in option.spec.signals):
                 raise ValueError('the exported signal is not defined in this plan')
             if option.spec.resampling is not None and any(definitions[name].dtype not in
                     (SignalDType.FLOAT64,SignalDType.INT64,SignalDType.UINT64) for name in option.spec.resampling.continuous):
                 raise ValueError('state and enum signals cannot be linearly interpolated')
             if option.period_driver is not None:
-                _signal_grid_driver(definitions,plan.sources,option.spec.resampling.continuous,option.period_driver,'$.outputs.signal_csv')
+                _signal_grid_driver(definitions,plan.sources,option.spec.resampling.continuous,option.period_driver,'$.outputs.'+export_type)
         else:
             source=next((s for s in plan.sources if s.name==option.source),None)
-            if source is None or source.source_type not in ('can_blf','can_asc','asc_or_blf','raw_can_csv'):
+            if source is None or source.source_type not in CAN_SOURCES:
                 raise ValueError('frame export needs a CAN source of this plan')
             _require_frame_direction(source)
             if any(rule.channel!=source.config.channel for rule in option.rules):
@@ -185,7 +191,7 @@ def _signal_grid_driver(definitions,sources,continuous,driver,path):
     candidates={}
     for name in continuous:
         definition=definitions[name]
-        if source_types[definition.source] not in ('can_blf','can_asc','asc_or_blf','raw_can_csv'):
+        if source_types[definition.source] not in CAN_SOURCES:
             raise PlanValidationError(path+'.resampling.period','a decoded signal table cannot use the DBC period')
         field=can_field_from_key(definition.field)
         candidates.setdefault((definition.source,field.channel,field.frame_id,field.is_extended,field.is_fd),name)
@@ -202,12 +208,12 @@ def _signal_grid_driver(definitions,sources,continuous,driver,path):
     return driver
 
 
-def parse_signal_output(value,signals,windows,*,sources=()):
-    """核显式信号选择及连续量分类。参数: value、当前信号/窗口。返回: SignalCSVOutput或None。异常: 定位配置错。
+def parse_signal_output(value,signals,windows,*,sources=(),name: str = 'signal_csv'):
+    """核显式信号选择及连续量分类。参数: value、当前信号/窗口；name (str): signal_csv或signal_mf4。返回: SignalCSVOutput或None。异常: 定位配置错。
     """
     if value is None:
         return None
-    path='$.outputs.signal_csv'
+    path='$.outputs.'+name
     raw=object_at(value,path,('signals',),('scope','window','resampling'))
     names=tuple(array_at(raw['signals'],path+'.signals'))
     definitions={s.definition.name:s.definition for s in signals}
@@ -237,6 +243,32 @@ def parse_signal_output(value,signals,windows,*,sources=()):
     return SignalCSVOutput(spec,scope,window,driver)
 
 
+def parse_report_output(value: object, signals: tuple, derived: tuple, transforms: tuple) -> tuple:
+    """核outputs.html_report：true、false，或写成一段说明报告里的曲线怎样画（HTML-REPORT-01/E5）。
+
+    参数:
+        value (object): 配置里的原值；没有写时由调用方给True。
+        signals (tuple): 已编译的信号（SignalPlan）。
+        derived (tuple): 派生量定义（DerivedDefinition），只用来说明为什么不能画。
+        transforms (tuple): 信号处理（TemporalTransformPlan），同上。
+    返回: (要不要写报告, HTMLReportOptions)；写成一段就是要写。异常: PlanValidationError为写法不对，或extra_signals里的名字不是signals里定义的信号。
+    """
+    from .models import HTMLReportOptions
+    path = '$.outputs.html_report'
+    if type(value) is not dict:
+        return choice_at(value, (True, False), path), HTMLReportOptions()
+    raw, defaults = object_at(value, path, (), ('curves', 'extra_signals', 'pre', 'post')), HTMLReportOptions()
+    names, defined = tuple(array_at(raw.get('extra_signals', []), path + '.extra_signals')), [item.definition.name for item in signals]
+    for index, name in enumerate(names):
+        if type(name) is str and name in defined:
+            continue
+        kind = 'a derived signal' if any(item.name == name for item in derived) else 'the result of a transform' if any(item.name == name for item in transforms) else None
+        raise PlanValidationError(f'{path}.extra_signals[{index}]', f'{name} is {kind}; the report draws only signals that are defined under signals' if kind else
+                                  f'{name} is not defined under signals', hint='available: ' + (', '.join(defined) or 'none, no signals are defined'))
+    return True, HTMLReportOptions(choice_at(raw.get('curves', defaults.curves), (True, False), path + '.curves'), tuple(dict.fromkeys(names)),
+                                   duration_at(raw['pre'], path + '.pre') if 'pre' in raw else defaults.pre_ns, duration_at(raw['post'], path + '.post') if 'post' in raw else defaults.post_ns)
+
+
 def _require_frame_direction(source):
     """只有原帧导出/重建需要收发方向；分析可保留未知方向。"""
     if source.source_type == 'raw_can_csv' and any(
@@ -253,11 +285,15 @@ def _blf_only(source: object) -> bool:
     return bool(inputs) and all(item.path.suffix.lower()=='.blf' for item in inputs)
 
 
-def parse_frame_output(value,sources,windows,*,signals: tuple = (),rules: tuple = ()):
+def parse_frame_output(value,sources,windows,*,signals: tuple = (),rules: tuple = (),base: 'Path | None' = None,memory_budget_bytes: 'int | None' = None,
+                       bindings: 'DeclarationBindings | None' = None,derived: tuple = ()):
     """核帧来源、日期、可选重建规则与按信号改写。
 
     参数: value为outputs.can_frames的原值；sources、windows为当前来源与窗口；
-        signals (tuple): 已编译的信号（SignalPlan），改写里写signal时用；rules (tuple): 已编译的规则，改写里写when时用。
+        signals (tuple): 已编译的信号（SignalPlan），改写里写signal时用；rules (tuple): 已编译的规则，改写里写when时用；
+        base (Path | None): 取值文件（edits的table）相对路径的基准目录，None为当前目录；
+        memory_budget_bytes (int | None): 取值文件的点计入的内存额度，None为省略execution.memory_budget_bytes时的额度（CAN-TOOLS-04/D1）；
+        bindings (DeclarationBindings | None): 名称与来源的声明，改写里写from时用（CAN-TOOLS-04/D2）；derived (tuple): 派生量定义（DerivedDefinition），同上。
     返回: CANFramesOutput或None。异常: 定位配置错。
     """
     if value is None:
@@ -279,7 +315,7 @@ def parse_frame_output(value,sources,windows,*,signals: tuple = (),rules: tuple 
     from .input_defaults import source_reference
     source=source_reference(raw,sources,path,can_only=True)
     declared=next((s for s in sources if s.name==source),None)
-    if declared is None or declared.source_type not in ('can_blf','can_asc','asc_or_blf','raw_can_csv'):
+    if declared is None or declared.source_type not in CAN_SOURCES:
         raise PlanValidationError(path+'.source','frame export needs a supported CAN source')
     _require_frame_direction(declared)
     absolute=declared.config.timebase.time_type.value=='absolute'
@@ -295,13 +331,13 @@ def parse_frame_output(value,sources,windows,*,signals: tuple = (),rules: tuple 
         raise PlanValidationError(path+'.capture_date','the BLF file header already has a date, so capture_date cannot be written; to shift all times use output_offset, and if the header is wrong write start for the file in its paths item')
     # 原始报文CSV的相对时间没有日期参照，这一点不用读文件就知道：写BLF又没给采集日期时在这里就报错，
     # 不等读完全部文件（BUG-EXPORT-001）。ASC有没有日期要读到文件头才知道，仍由写出一侧判断。
-    if (raw['format']=='blf' and declared.source_type=='raw_can_csv' and not absolute and reference=='auto'
+    if (raw['format'] in ('blf','mf4') and declared.source_type=='raw_can_csv' and not absolute and reference=='auto'
             and raw.get('capture_date') is None):
-        raise PlanValidationError(path+'.capture_date','The source has no date, so BLF export needs capture_date; or write start for the file in its paths item')
+        raise PlanValidationError(path+'.capture_date',f"The source has no date, so {raw['format'].upper()} export needs capture_date; or write start for the file in its paths item")
     # csv只由直接导出写出：不能重采样（其余条件在运行开始时核对，见execution.record_exports）。
     if raw['format']=='csv' and raw.get('resampling') is not None:
         raise PlanValidationError(path+'.resampling','csv export does not support resampling; export asc or blf to resample')
-    spec=model_at(FrameExportSpec,path,choice_at(raw['format'],('asc','blf','csv'),path+'.format'),
+    spec=model_at(FrameExportSpec,path,choice_at(raw['format'],FORMATS,path+'.format'),
         coordinate_at(raw.get('output_offset','0s'),path+'.output_offset'),reference,
         raw.get('capture_date'),raw.get('timezone_offset_minutes'),source_zone,split,raw['name'],frame_filter)
     scope,window=_scope(raw,path,windows,allow_all=True)
@@ -357,22 +393,26 @@ def parse_frame_output(value,sources,windows,*,signals: tuple = (),rules: tuple 
                 if not kept_channel or frame_filter.ids and not inside(frame_filter.ids) or inside(frame_filter.exclude_ids):
                     raise PlanValidationError(f'{path}.resampling.messages[{index}]',
                         f'frame 0x{rule.frame_id:X} to rebuild is removed by filter: let it through the filter, or delete it from resampling.messages')
-    edits,fix,protection=_frame_edits(raw,path,declared,sources,signals,rules,windows,grid)
+    edits,fix,protection=_frame_edits(raw,path,declared,sources,signals,rules,windows,grid,base,memory_budget_bytes,bindings,derived)
     return CANFramesOutput(source,spec,scope,window,grid,tuple(rebuild),edits,fix,protection)
 
 
 def _frame_edits(raw: dict, path: str, declared: 'SourcePlan', sources: tuple, signals: tuple, rules: tuple, windows: tuple,
-                 grid: 'FrameGridSpec | None') -> tuple:
+                 grid: 'FrameGridSpec | None', base: 'Path | None', memory_budget_bytes: 'int | None', bindings: 'DeclarationBindings | None' = None,
+                 derived: tuple = ()) -> tuple:
     """核对分析配置里的按信号改写（CAN-TOOLS-03/C2）。
 
     参数: raw (dict): outputs.can_frames的原对象；path (str): 它的位置；declared (SourcePlan): 导出报文的来源；
         sources (tuple): 全部来源；signals (tuple): 已编译的信号；rules (tuple): 已编译的规则；windows (tuple): 窗口；
-        grid (FrameGridSpec | None): 报文重采样的设置。
+        grid (FrameGridSpec | None): 报文重采样的设置；base (Path | None): 取值文件相对路径的基准目录；
+        memory_budget_bytes (int | None): 取值文件的点计入的内存额度，None为省略时的额度；
+        bindings (DeclarationBindings | None): 名称与来源的声明；derived (tuple): 派生量定义（DerivedDefinition）。两者供from编译名字（CAN-TOOLS-04/D2）。
     返回: (EditRequest元组, fix_counter_checksum或None, results.frame_protection.ProtectionSet或None)；没写edits时为((), None, None)；
         没打开校正时第三项为None。
     异常: PlanValidationError为没写edits却写了fix_counter_checksum或protection、与resampling同写、
         DBC读不了、改写的写法不对（见results.frame_edit.read_edits）、校正的写法不对（见results.frame_protection.read_protection）。
-    做法: 来源的DBC按计划编译的同一次加载取得（AnalysisPlan.from_dict期间同一份DBC只加载一次，AGENTS 8.4.2）。
+    做法: 来源的DBC按计划编译的同一次加载取得（AnalysisPlan.from_dict期间同一份DBC只加载一次，AGENTS 8.4.2）。取值文件（table）是配置的一部分，
+        在这里读；不读报文文件。
     """
     for key in ('fix_counter_checksum','protection'):
         # 校正只用于改写（决定第15项）：没写edits时写了这两项（包括写false）都报错。
@@ -399,9 +439,26 @@ def _frame_edits(raw: dict, path: str, declared: 'SourcePlan', sources: tuple, s
         dbcs=load_dbc_channels({str(channel+1):str(dbc_path)},Path(dbc_path).parent,where)
     else:
         dbcs=DbcChannels((),where)
+
+    def value(name: str, place: str) -> 'StaticExpression':
+        """把from写的名字编译成与规则、计算项相同的表达式，并核对它的来源与导出报文的来源有共同的时间基准。
+
+        参数: name (str): 信号或派生量的名字；place (str): from在配置里的位置。返回: StaticExpression。
+        异常: PlanValidationError为表达式不合法，或两个来源的时间对不上（没有共同起点，也不都是绝对时间）。
+        信号按它自己的单位取值：不写单位时表达式会先换成规范单位（km/h换成m/s），再换回来平白多出舍入误差。派生量照它自己的声明。
+        """
+        from .nodes import expression_at
+        definition=context.signals.get(name)
+        unit=None if definition is None or definition.unit in ('1','unknown') else definition.unit
+        expression=expression_at(name,place,bindings,derived,unit=unit)
+        model_at(bindings.require_synchronized,place,expression.dependencies,(declared.name,))
+        return expression
     context=EditContext(declared.name,{item.definition.name:item.definition for item in signals},
-                        tuple(rule.rule_id for rule in rules),tuple(window.window_id for window in windows))
-    edits=read_edits(raw['edits'],path+'.edits',dbcs,context)
+                        tuple(rule.rule_id for rule in rules),tuple(window.window_id for window in windows),
+                        tuple(item.name for item in derived),value)
+    from ..results.budget import ResourceBudget
+    budget=ResourceBudget() if memory_budget_bytes is None else ResourceBudget(memory_budget_bytes)
+    edits=read_edits(raw['edits'],path+'.edits',dbcs,context,base,budget)
     # 计数器与校验码的校正（C3）：与转换配置同一套检查；没打开时为None。
     from ..results.frame_protection import read_protection
     return edits,fix,read_protection(raw.get('protection'),path,dbcs,fix,edits,'protection' in raw)

@@ -88,7 +88,7 @@ CANColumnChunk(times, missing, sequences, layouts, rows, columns)
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('times', 'missing', 'sequences', 'layouts', 'rows', 'columns', '_slots', '_ordinals')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/can_columns.py:41`](../../../src/chronaxis/execution/can_columns.py#L41)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:41`](../../../src/chronaxis/execution/can_columns.py#L41)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANColumnChunk-__init__"></a>
 ### `CANColumnChunk.__init__`
@@ -118,7 +118,7 @@ None。
 
 无；调用方（ChunkBuilder、decode_chunk及本模块的切片与归并函数）保证结构正确。
 
-源码：[`src/chronaxis/execution/can_columns.py:52`](../../../src/chronaxis/execution/can_columns.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:52`](../../../src/chronaxis/execution/can_columns.py#L52)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANColumnChunk-__len__"></a>
 ### `CANColumnChunk.__len__`
@@ -144,7 +144,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:63`](../../../src/chronaxis/execution/can_columns.py#L63)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:63`](../../../src/chronaxis/execution/can_columns.py#L63)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANColumnChunk-nbytes"></a>
 ### `CANColumnChunk.nbytes`
@@ -172,7 +172,7 @@ int；数组按实际字节，list按每个值64字节估算，另加每种布�
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:68`](../../../src/chronaxis/execution/can_columns.py#L68)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:68`](../../../src/chronaxis/execution/can_columns.py#L68)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CANColumnChunk-row_index"></a>
 ### `CANColumnChunk.row_index`
@@ -198,7 +198,7 @@ CANColumnChunk.row_index()
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:81`](../../../src/chronaxis/execution/can_columns.py#L81)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:81`](../../../src/chronaxis/execution/can_columns.py#L81)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_typed"></a>
 ## `_typed`
@@ -223,7 +223,7 @@ _typed(values)
 
 无。bool是int的子类，按精确类型判断，不会被当成整数收进数组。
 
-源码：[`src/chronaxis/execution/can_columns.py:97`](../../../src/chronaxis/execution/can_columns.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:97`](../../../src/chronaxis/execution/can_columns.py#L97)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChunkBuilder"></a>
 ## `ChunkBuilder`
@@ -235,7 +235,7 @@ ChunkBuilder(*, raw_sequence)
 ```
 
 
-源码：[`src/chronaxis/execution/can_columns.py:112`](../../../src/chronaxis/execution/can_columns.py#L112)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:112`](../../../src/chronaxis/execution/can_columns.py#L112)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChunkBuilder-__init__"></a>
 ### `ChunkBuilder.__init__`
@@ -260,7 +260,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:115`](../../../src/chronaxis/execution/can_columns.py#L115)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:115`](../../../src/chronaxis/execution/can_columns.py#L115)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChunkBuilder-__len__"></a>
 ### `ChunkBuilder.__len__`
@@ -286,7 +286,7 @@ int。
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:128`](../../../src/chronaxis/execution/can_columns.py#L128)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:128`](../../../src/chronaxis/execution/can_columns.py#L128)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChunkBuilder-full"></a>
 ### `ChunkBuilder.full`
@@ -314,7 +314,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:133`](../../../src/chronaxis/execution/can_columns.py#L133)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:133`](../../../src/chronaxis/execution/can_columns.py#L133)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChunkBuilder-add"></a>
 ### `ChunkBuilder.add`
@@ -339,7 +339,7 @@ None。
 
 无；记录结构已由读取器检查。没有时间的记录（不需要时间的BLF读取）在时间列放0并打上缺失标记，由消费方按原规则处理。
 
-源码：[`src/chronaxis/execution/can_columns.py:137`](../../../src/chronaxis/execution/can_columns.py#L137)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:137`](../../../src/chronaxis/execution/can_columns.py#L137)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ChunkBuilder-finish"></a>
 ### `ChunkBuilder.finish`
@@ -365,7 +365,7 @@ CANColumnChunk；没有行时返回空块。
 
 内存分配错误。
 
-源码：[`src/chronaxis/execution/can_columns.py:167`](../../../src/chronaxis/execution/can_columns.py#L167)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:167`](../../../src/chronaxis/execution/can_columns.py#L167)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_column_kind"></a>
 ## `_column_kind`
@@ -390,7 +390,7 @@ _column_kind(column)
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:190`](../../../src/chronaxis/execution/can_columns.py#L190)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:190`](../../../src/chronaxis/execution/can_columns.py#L190)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_encode_mixed"></a>
 ## `_encode_mixed`
@@ -415,7 +415,7 @@ bytes。
 
 CANBlockError为超过512KiB。
 
-源码：[`src/chronaxis/execution/can_columns.py:197`](../../../src/chronaxis/execution/can_columns.py#L197)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:197`](../../../src/chronaxis/execution/can_columns.py#L197)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_decode_mixed"></a>
 ## `_decode_mixed`
@@ -441,7 +441,7 @@ list。
 
 CANBlockError。
 
-源码：[`src/chronaxis/execution/can_columns.py:208`](../../../src/chronaxis/execution/can_columns.py#L208)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:208`](../../../src/chronaxis/execution/can_columns.py#L208)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-encode_chunk"></a>
 ## `encode_chunk`
@@ -471,7 +471,7 @@ bytes。包内依次是：文件事实段（原CND1空块）、JSON表头、时�
 
 CANBlockError为事实段或混合列超过512KiB；TypeError为帧身份不是JSON可表达的原生值。
 
-源码：[`src/chronaxis/execution/can_columns.py:220`](../../../src/chronaxis/execution/can_columns.py#L220)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:220`](../../../src/chronaxis/execution/can_columns.py#L220)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_open_packet"></a>
 ## `_open_packet`
@@ -496,7 +496,7 @@ _open_packet(packet)
 
 CANBlockError为版本或长度错误。
 
-源码：[`src/chronaxis/execution/can_columns.py:256`](../../../src/chronaxis/execution/can_columns.py#L256)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:256`](../../../src/chronaxis/execution/can_columns.py#L256)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-decode_chunk_prefix"></a>
 ## `decode_chunk_prefix`
@@ -521,7 +521,7 @@ decode_chunk_prefix(packet)
 
 CANBlockError为版本、长度或事实非法。
 
-源码：[`src/chronaxis/execution/can_columns.py:269`](../../../src/chronaxis/execution/can_columns.py#L269)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:269`](../../../src/chronaxis/execution/can_columns.py#L269)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-decode_chunk"></a>
 ## `decode_chunk`
@@ -548,7 +548,7 @@ decode_chunk(packet, *, source, path)
 
 CANBlockError为版本、长度、表头结构、行数、布局计数、列种类或身份不符，以及包内有多余字节。
 
-源码：[`src/chronaxis/execution/can_columns.py:278`](../../../src/chronaxis/execution/can_columns.py#L278)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:278`](../../../src/chronaxis/execution/can_columns.py#L278)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-decode_chunk-take"></a>
 ### `decode_chunk.take`
@@ -573,7 +573,7 @@ memoryview。
 
 CANBlockError为截断。
 
-源码：[`src/chronaxis/execution/can_columns.py:306`](../../../src/chronaxis/execution/can_columns.py#L306)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:306`](../../../src/chronaxis/execution/can_columns.py#L306)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_slice_column"></a>
 ## `_slice_column`
@@ -600,7 +600,7 @@ _slice_column(column, low, high)
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:362`](../../../src/chronaxis/execution/can_columns.py#L362)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:362`](../../../src/chronaxis/execution/can_columns.py#L362)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-slice_rows"></a>
 ## `slice_rows`
@@ -627,7 +627,7 @@ slice_rows(chunk, start, stop)
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:367`](../../../src/chronaxis/execution/can_columns.py#L367)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:367`](../../../src/chronaxis/execution/can_columns.py#L367)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-split_rows"></a>
 ## `split_rows`
@@ -652,7 +652,7 @@ list，按行的先后；本来就不超限时只有chunk自己。
 
 无。整块解码一次给出一整块BLF里的目标帧，行数可能超过逐条收集时的上限；切开后每块与逐条收集的块同样受限。
 
-源码：[`src/chronaxis/execution/can_columns.py:386`](../../../src/chronaxis/execution/can_columns.py#L386)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:386`](../../../src/chronaxis/execution/can_columns.py#L386)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_join_columns"></a>
 ## `_join_columns`
@@ -677,7 +677,7 @@ _join_columns(pieces)
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:400`](../../../src/chronaxis/execution/can_columns.py#L400)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:400`](../../../src/chronaxis/execution/can_columns.py#L400)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-concat_chunks"></a>
 ## `concat_chunks`
@@ -702,7 +702,7 @@ CANColumnChunk；行的先后与输入顺序相同。
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:413`](../../../src/chronaxis/execution/can_columns.py#L413)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:413`](../../../src/chronaxis/execution/can_columns.py#L413)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-take_rows"></a>
 ## `take_rows`
@@ -728,7 +728,7 @@ take_rows(chunk, order)
 
 无。
 
-源码：[`src/chronaxis/execution/can_columns.py:443`](../../../src/chronaxis/execution/can_columns.py#L443)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:443`](../../../src/chronaxis/execution/can_columns.py#L443)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-merge_time_order"></a>
 ## `merge_time_order`
@@ -736,7 +736,7 @@ take_rows(chunk, order)
 把多个文件各自按时间排好的列块流归并成一条，排序键为“时间、文件位置、文件内先后”。
 
 ```python
-merge_time_order(streams, hold=None)
+merge_time_order(streams, hold=None, floors: 'list | None'=None)
 ```
 
 ### 参数
@@ -745,6 +745,7 @@ merge_time_order(streams, hold=None)
 |---|---|---|---|---|
 |`streams`|list[Iterator[[CANColumnChunk](chronaxis.execution.can_columns.md#api-CANColumnChunk)]]|是|无|位置或关键字。各文件的列块迭代器，下标即文件位置；每个迭代器按文件内顺序交出列块。|
 |`hold`|Callable[[int], None] &#124; None|否|None|位置或关键字。可选回调：每次取块后收到“已取出、尚未交出的行所占字节数”，供调用方记入内存预算；它抛出的预算错误原样传播。|
+|`floors`|list &#124; None|否|None|位置或关键字。回调抛出的预算错误原样传播。     floors为可选的各文件最早可能的时间（纳秒，不晚于它的任何一行）|
 
 ### 返回说明
 
@@ -754,7 +755,7 @@ merge_time_order(streams, hold=None)
 
 SourceReadError为某个文件内时间回退或报文没有时间；流自身的读取错误原样传播。做法：每个文件只保留已取出但尚未交出的行。设H为“还可能有后续数据的文件中，已取出部分最后时刻”的最小值，那么时间早于H的行不会再被任何文件的后续数据插队，可以交出；时间等于H的行留到下一轮。一轮交不出任何行时，再向卡住的文件多取一块。这样与逐条堆归并的输出顺序相同，内存里每个文件通常只有一两块。
 
-源码：[`src/chronaxis/execution/can_columns.py:465`](../../../src/chronaxis/execution/can_columns.py#L465)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:465`](../../../src/chronaxis/execution/can_columns.py#L465)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-merge_time_order-fetch"></a>
 ### `merge_time_order.fetch`
@@ -779,4 +780,4 @@ None。
 
 见外层。
 
-源码：[`src/chronaxis/execution/can_columns.py:483`](../../../src/chronaxis/execution/can_columns.py#L483)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/can_columns.py:485`](../../../src/chronaxis/execution/can_columns.py#L485)（行号对应 Chronaxis 0.7.0 源码）。

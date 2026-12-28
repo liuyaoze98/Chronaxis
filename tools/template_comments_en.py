@@ -194,8 +194,8 @@ ENGLISH = {
         "Value type: float64 decimal, int64 signed integer, uint64 non-negative integer, bool true/false, enum state name",
     "选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本":
         "Frame ID that carries the signal, from the DBC; an integer or a hex/decimal string",
-    "选择数据格式；memory内存记录、signal_csv物理量表、can_blf/can_asc/raw_can_csv原始CAN":
-        "Data format: memory for in-memory records, signal_csv for a table of values, can_blf/can_asc/raw_can_csv for raw CAN",
+    "选择数据格式；memory内存记录、signal_csv物理量表、signal_mdf测量文件里的信号、can_blf/can_asc/can_mdf/raw_can_csv原始CAN":
+        "Data format: memory for in-memory records, signal_csv for a table of values, signal_mdf for signals of a measurement file, can_blf/can_asc/can_mdf/raw_can_csv for raw CAN",
     "选择活动或变化识别算法；本例分别用进入和退出条件判断活动，避免一个阈值附近反复切换":
         "How activities or changes are found; here separate enter and exit conditions stop it from switching back and forth around one threshold",
     "选择活动或变化识别算法；本例进入和退出条件各需保持指定时长才确认状态变化":
@@ -212,8 +212,8 @@ ENGLISH = {
         "Calculation method; here the average is weighted by how long each valid value lasts",
     "选择计算范围；session整段会话，{rule: 名称}逐事件，{window: 名称}逐片段":
         "Calculation scope: session for the whole session, {rule: NAME} per event, {window: NAME} per window",
-    "选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格":
-        "Output frame file format: asc is text, blf is binary, csv is a table with one frame per row",
+    "选择输出报文文件格式；asc为文本，blf为二进制，mf4能用测量软件打开，csv为每行一帧的表格":
+        "Output frame file format: asc is text, blf is binary, mf4 opens in measurement programs, csv is a table with one frame per row",
     "选择预先组合好的规则与计算，并提供角色信号和业务参数":
         "Ready-made rule and calculation sets; give the role signals and business settings",
     "选择额外导出的数据及格式；默认结果表由运行入口提供":

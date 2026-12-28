@@ -33,7 +33,8 @@ class RecordSignalExportTests(unittest.TestCase):
         return data,records
 
     def test_three_formats_mixed_frames_and_calculations(self):
-        """一遍输入同时算能量、写原帧和信号；信号只含所选电流。"""
+        """一遍输入同时算能量、写原帧和信号；信号只含所选电流。参数: 无。返回: None。异常: 断言失败。
+        分析范围写到0.3秒：ASC与CSV的0.3秒帧恰在终点，不写；BLF的经浮点换算为0.29999995秒，在范围内，是最后一条记录，也写出（SIGNAL-END-01）。"""
         for kind,path in self.fixtures().items():
             def edit(raw):
                 raw['outputs']['signal_csv']={'signals':['current']}
@@ -43,9 +44,30 @@ class RecordSignalExportTests(unittest.TestCase):
             with AnalysisRunner().run(plan,self.root/uuid4().hex) as result:
                 data,records=self.rows(result)
                 self.assertEqual([r['export_type'] for r in records],['signal_csv','can_frames'])
-                self.assertEqual([r['value'] for r in data['original.csv']],['10.0','12.0'])
+                self.assertEqual([r['value'] for r in data['original.csv']],['10.0','12.0']+['20.0']*(kind=='can_blf'))
                 self.assertTrue(all(r['signal']=='current' for r in data['original.csv']))
                 self.assertEqual(len(list(result.iter_calculations())),2)
+
+    def test_session_export_includes_the_last_update(self):
+        """整会话导出到最后一条记录为止，这一刻的更新也写出；分析范围写的终点不晚于它时仍不含终点（SIGNAL-END-01）。
+        参数: 无。返回: None。异常: 断言失败。
+        依据: 三帧在0、0.12、0.3秒，电流10、12、20 A。不写分析范围、或写到0.5秒时三次更新都写出；恰好写到0.3秒时不含0.3秒那一次。
+        BLF的0.3秒经读取库浮点换算为0.29999995秒，落在范围内，是最后一条记录，也写出。两个后端相同。
+        """
+        for kind,path in self.fixtures().items():
+            for domain,last in ((None,True),('0.5s',True),('0.3s',kind=='can_blf')):
+                def edit(raw):
+                    raw['outputs']['signal_csv']={'signals':['current']}
+                    if domain is None:raw['dataset'].pop('domain')
+                    else:raw['dataset']['domain']['end']=domain
+                plan=self.plan(kind,path,'fixed',edit)
+                for backend in ('reference','numpy'):
+                    with self.subTest(kind=kind,domain=domain,backend=backend):
+                        with AnalysisRunner(backend).run(plan,self.root/uuid4().hex) as result:
+                            data,_=self.rows(result)
+                        rows=data['original.csv']
+                        self.assertEqual([r['value'] for r in rows],['10.0','12.0']+['20.0']*last)
+                        self.assertEqual([round(int(r['time_ns'])/1e9,3) for r in rows],[0,.12]+[.3]*last)
 
     def test_export_only_linear_online_and_ttl(self):
         """所选信号不进入计算最新值仓；既有离线插值使用端点/间隔政策，保缺失标记。"""
@@ -68,13 +90,14 @@ class RecordSignalExportTests(unittest.TestCase):
             self.assertLessEqual(max(max_pending),1)
 
     def test_empty_single_and_cancel(self):
-        """空/单点不补范围；实际写出后取消必须回收费用。"""
+        """空输入写空表；只有一条记录时它就是最后一条记录，照常写出（SIGNAL-END-01）；实际写出后取消必须回收费用。
+        参数: 无。返回: None。异常: 断言失败。"""
         from chronaxis.results.signal_exports import SignalCSVWriter
-        for rows in ([],[{'time':'0ns','values':{'voltage':3}}]):
+        for rows,written in (([],[]),([{'time':'0ns','values':{'voltage':3}}],[('0','3')])):
             raw=delta_config();raw.update(config_version=4);raw['rules']=[]
             raw['sources'][0]['rows']=rows;raw['outputs']['signal_csv']={'signals':['voltage']}
             with AnalysisRunner().run(AnalysisPlan.from_dict(current_fixture(raw)),self.root/uuid4().hex) as result:
-                data,_=self.rows(result);self.assertEqual(data['original.csv'],[])
+                data,_=self.rows(result);self.assertEqual([(r['time_ns'],r['value']) for r in data['original.csv']],written)
         raw=delta_config();raw.update(config_version=4);raw['outputs']['signal_csv']={'signals':['voltage']}
         original=SignalCSVWriter.push;budgets=[]
         def cancel(owner,sample):
@@ -145,7 +168,38 @@ class RecordSignalExportTests(unittest.TestCase):
                     rows=data['resampled.csv']
                     self.assertEqual([int(r['time_ns']) for r in rows],[0,100000000,200000000])
                     self.assertAlmostEqual(float(rows[1]['value']),10+2*.1/.12,places=4)
-                    self.assertEqual(rows[-1]['reason'],'missing_right')
+                    # 分析范围写到0.3秒：ASC与CSV的0.3秒帧恰在终点，不用；BLF的落在范围内，是最后一条记录，作右端（BUG-RESAMPLE-004）。
+                    self.assertEqual(rows[-1]['reason'],'' if kind=='can_blf' else 'missing_right')
+
+    def test_session_end_update_is_a_right_endpoint(self):
+        """整个记录的最后一条就是被重采样信号的更新时，它作最后一段的右端点，自己不写出（BUG-RESAMPLE-004）。
+        参数: 无。返回: None。异常: 断言失败。
+        依据: 三帧在0、0.12、0.3秒，电流10、12、20 A，DBC周期100毫秒。不写分析范围、或写到0.5秒时，导出范围到最后一条记录0.3秒为止：
+        0.1秒由前两帧得10+2×0.1/0.12=11.667，0.2秒由后两帧得12+8×0.08/0.18=15.556，0.3秒是终点、不在网格内。
+        分析范围恰好写到0.3秒时仍不含终点，0.2秒缺右端；BLF的0.3秒经读取库浮点换算为0.29999995秒，落在范围内，仍得15.556。
+        没有重采样的电压：用到最后一条记录时三次更新都写出（SIGNAL-END-01），否则只写0、0.12秒两次。
+        """
+        for kind,path in self.fixtures().items():
+            for domain,used in ((None,True),('0.5s',True),('0.3s',kind=='can_blf')):
+                def edit(raw):
+                    raw['outputs']['signal_csv']={'signals':['current','voltage'],'resampling':{'continuous':['current'],'period':{'mode':'dbc'},'max_gap':'1s'}}
+                    if domain is None:raw['dataset'].pop('domain')
+                    else:raw['dataset']['domain']['end']=domain
+                plan=self.plan(kind,path,'fixed',edit)
+                for backend in ('reference','numpy'):
+                    with self.subTest(kind=kind,domain=domain,backend=backend):
+                        with AnalysisRunner(backend).run(plan,self.root/uuid4().hex) as result:
+                            data,_=self.rows(result)
+                        rows=data['resampled.csv']
+                        self.assertEqual([int(r['time_ns']) for r in rows],[0,100000000,200000000])
+                        self.assertEqual((rows[0]['status'],rows[1]['status']),('observed','estimated'))
+                        self.assertAlmostEqual(float(rows[1]['value']),10+2*.1/.12,places=4)
+                        if used:
+                            self.assertEqual((rows[2]['status'],rows[2]['reason']),('estimated',''))
+                            self.assertAlmostEqual(float(rows[2]['value']),12+8*.08/.18,places=4)
+                        else:
+                            self.assertEqual((rows[2]['value'],rows[2]['status'],rows[2]['reason']),('','missing','missing_right'))
+                        self.assertEqual([(r['signal'],r['value']) for r in data['original.csv']],[('voltage','400.0')]*(3 if used else 2))
 
     def test_parsed_dbc_and_explicit_null_driver_rejected(self):
         """已解析数据不借其他DBC装成原帧；显式null不是自动选择。"""

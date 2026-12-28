@@ -1,0 +1,9 @@
+sources:                         # 要转换的一组报文文件；与解码导出时用同样的文件
+  - paths: vehicle.asc           # 输入文件；相对路径从本配置文件所在目录计算
+    dbc_by_channel:              # 各通道的DBC；文件名要与取值文件表头里的相同
+      '1': vehicle.dbc           # 通道1的报文按这份DBC找信号
+outputs:                         # 写出设置
+  can_frames:                    # 报文文件的写法
+    name: vehicle_table          # 输出报文文件名，不含扩展名
+    edits:                       # 按信号改写报文的原始值
+      - table: voltage_mode_edit.csv   # 取值文件：表里每个数值列各成一条改写，不用再写field

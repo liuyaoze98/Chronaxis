@@ -35,7 +35,7 @@ SourceDescription检查会话、投影、类型、单位、时间顺序、序号
 ```python
 from collections.abc import Iterator
 from typing import Protocol, runtime_checkable
-from .models import ReadRequest, SignalBatch, SourceDescription
+from .models import ReadRequest, SignalBatch, SourceDescription, distinct_refs
 ```
 
 </details>
@@ -52,7 +52,7 @@ class SourceClosedError(RuntimeError)
 继承关系：RuntimeError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/protocol.py:21`](../../../src/chronaxis/sources/protocol.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:23`](../../../src/chronaxis/sources/protocol.py#L23)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SourceReadError"></a>
 ## `SourceReadError`
@@ -66,7 +66,7 @@ class SourceReadError(RuntimeError)
 继承关系：RuntimeError。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/protocol.py:26`](../../../src/chronaxis/sources/protocol.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:28`](../../../src/chronaxis/sources/protocol.py#L28)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SourceAdapter"></a>
 ## `SourceAdapter`
@@ -84,7 +84,7 @@ class SourceAdapter(Protocol)
 继承关系：Protocol。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/protocol.py:32`](../../../src/chronaxis/sources/protocol.py#L32)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:34`](../../../src/chronaxis/sources/protocol.py#L34)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SourceAdapter-describe"></a>
 ### `SourceAdapter.describe`
@@ -112,7 +112,7 @@ SourceClosedError: 来源已关闭。描述模型校验或实现的元数据错�
 
 返回类型：[SourceDescription](chronaxis.sources.models.md#api-SourceDescription)。
 
-源码：[`src/chronaxis/sources/protocol.py:40`](../../../src/chronaxis/sources/protocol.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:42`](../../../src/chronaxis/sources/protocol.py#L42)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SourceAdapter-iter_batches"></a>
 ### `SourceAdapter.iter_batches`
@@ -143,7 +143,7 @@ SourceClosedError、SourceReadError或请求与协议校验错误，由具体实
 
 返回类型：Iterator[[SignalBatch](chronaxis.sources.models.md#api-SignalBatch)]。
 
-源码：[`src/chronaxis/sources/protocol.py:54`](../../../src/chronaxis/sources/protocol.py#L54)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:56`](../../../src/chronaxis/sources/protocol.py#L56)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SourceAdapter-close"></a>
 ### `SourceAdapter.close`
@@ -171,7 +171,7 @@ None。重复关闭应安全。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/protocol.py:69`](../../../src/chronaxis/sources/protocol.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:71`](../../../src/chronaxis/sources/protocol.py#L71)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchValidator"></a>
 ## `BatchValidator`
@@ -189,7 +189,7 @@ BatchValidator(description: SourceDescription, request: ReadRequest) -> None
 ```
 
 
-源码：[`src/chronaxis/sources/protocol.py:83`](../../../src/chronaxis/sources/protocol.py#L83)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:85`](../../../src/chronaxis/sources/protocol.py#L85)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchValidator-__init__"></a>
 ### `BatchValidator.__init__`
@@ -223,7 +223,7 @@ ValueError: 请求别名在来源描述中不存在。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/protocol.py:93`](../../../src/chronaxis/sources/protocol.py#L93)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:95`](../../../src/chronaxis/sources/protocol.py#L95)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchValidator-accept"></a>
 ### `BatchValidator.accept`
@@ -258,4 +258,4 @@ ValueError: 批次类型或归属错误、超过样本上限、列契约变化�
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/protocol.py:126`](../../../src/chronaxis/sources/protocol.py#L126)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/protocol.py:128`](../../../src/chronaxis/sources/protocol.py#L128)（行号对应 Chronaxis 0.7.0 源码）。

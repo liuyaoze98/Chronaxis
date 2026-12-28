@@ -2,8 +2,8 @@
 
 2026-12-05 | [school] liuyaoze。AI-PROG-01/B2：评测中AI为看懂输入，常直接读原始日志/DBC或自写脚本逐行解析ASC；
 本模块提供`python -m chronaxis inspect`的实现。
-输入：ASC/BLF文件（可选DBC，按通道或对全部通道解码）或已解码信号CSV；输出：可直接json.dumps的概览字典。
-流程：ASC/BLF用既有ASCRead/BLFRead按默认relative时间参照逐条读取（不改读取或解码实现），
+输入：ASC/BLF/MF4文件（可选DBC，按通道或对全部通道解码）或已解码信号CSV；输出：可直接json.dumps的概览字典。
+流程：ASC/BLF/MF4用既有ASCRead/BLFRead/MDFRead按默认relative时间参照逐条读取（不改读取或解码实现），
 按通道与报文ID累计帧数、首末时刻、最小/最大间隔与DLC；给了DBC时用同一cantools解码（decode_choices=False，
 scaling=True，与fast一致）累计各信号最小/最大值。CSV只统计表头、行数及各列非空数与数值最小/最大，
 不猜时间列含义；原始报文CSV不解析帧。
@@ -11,9 +11,9 @@ scaling=True，与fast一致）累计各信号最小/最大值。CSV只统计表
 
 CAN-TOOLS-01/B1（2026-12-15 | [school] liuyaoze，BL-06）补充：
 - 输入可写目录与通配符，展开规则与配置的paths、转换命令相同（目录按自然序）。
-- 每个ASC/BLF文件另给文件里记录的起止时间（有日期写日期时间，没有日期写每行开头或距文件头的秒数，
+- 每个ASC/BLF/MF4文件另给文件里记录的起止时间（有日期写日期时间，没有日期写每行开头或距文件头的秒数，
   正是转换命令--range要写的时间）、数据帧/CAN FD帧/扩展帧计数与各通道帧数。
-- 给了两个及以上ASC/BLF文件时另给“分卷”：每卷记录起止、与上一卷交叠或相隔多少，以及chronaxis run与
+- 给了两个及以上ASC/BLF/MF4文件时另给“分卷”：每卷记录起止、与上一卷交叠或相隔多少，以及chronaxis run与
   chronaxis can convert的文件衔接方式（调用运行开始时的同一段判断代码，只读文件开头）。
 VOLUME-JOIN-01/C4（2026-12-15 | [school] liuyaoze，BL-07）：auto已删去。分卷一节改为给出没写file_merge时（默认merge_by_time）
 运行与转换会怎样（或会报的错），以及选move_to_follow时每卷的平移量与警告；都调用运行开始时的同一段代码。新写的文字用英文。
@@ -22,15 +22,20 @@ VOLUME-JOIN-01/C4（2026-12-15 | [school] liuyaoze，BL-07）：auto已删去。
 import csv
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 from decimal import Decimal
 
 from .results.readable_format import seconds
 from .sources.file_follow import seconds_text
+from .sources.frame_kinds import LOG_SUFFIXES
 
 # 支持的输入扩展名；其他文件给出明确说明而不是猜格式。
-CAN_SUFFIXES = ('.asc', '.blf')
+CAN_SUFFIXES = LOG_SUFFIXES
 _DAY_NS = 86400 * 10**9  # 一天的纳秒数。
+# 有同时录制的文件时不建议move_to_follow的原因，屏幕与HTML报告共用。
+FOLLOW_SKIPPED = ('not suggested: some files were recorded at the same time, '
+                  'and moving them would put frames that happened together at different times.')
 _EPOCH_ORDINAL = date(1970, 1, 1).toordinal()  # 1970-01-01的序数，记录时间纳秒以它为零点。
 
 
@@ -64,6 +69,19 @@ def recorded_text(value_ns: int | None, dated: bool) -> str | None:
     whole, fraction = divmod(value_ns, 10**9)
     digits = f'{fraction:09d}'.rstrip('0')
     return f'{whole}.' + (digits if len(digits) >= 3 else (digits + '000')[:3])
+
+
+def recorded_ns(text: str, dated: bool) -> int:
+    """recorded_text的反向换算，给HTML报告画各文件在时间轴上的位置；不丢精度。
+
+    参数: text (str): recorded_text写出的文字；dated (bool): 是否为日期时间写法。
+    返回: 记录时间纳秒，与recorded_text的输入相同。异常: ValueError为不是那种写法。
+    """
+    day, _, clock = text.rpartition(' ')
+    hours, minutes, rest = clock.split(':') if dated else (0, 0, clock)
+    whole, _, fraction = rest.partition('.')
+    seconds_ns = (int(hours) * 3600 + int(minutes) * 60 + int(whole)) * 10**9 + int(fraction.ljust(9, '0'))
+    return seconds_ns + ((date.fromisoformat(day).toordinal() - _EPOCH_ORDINAL) * _DAY_NS if dated else 0)
 
 
 def _short(text: str) -> str:
@@ -193,7 +211,7 @@ class _MessageStats:
 
 
 class _Scan:
-    """一个ASC/BLF文件的概览累计量：逐帧计入（record）或按块计入（blocks），两种方式得到的各项相同。
+    """一个ASC/BLF/MF4文件的概览累计量：逐帧计入（record）或按块计入（blocks），两种方式得到的各项相同。
 
     状态: stats为(通道, ID, 扩展帧, FD)到_MessageStats；records、errors、remotes、fds、extended_count为各类帧的计数；
         channels为通道到帧数；first/last为第一条与最后一条记录的分析时刻；recorded_first/recorded_last为它们的记录时间；
@@ -241,25 +259,19 @@ class _Scan:
             except Exception:  # noqa: BLE001 - 载荷与DBC长度/复用不符时计数，不中断概览
                 item.decode_errors += 1
 
-    def columns(self, columns: dict) -> None:
-        """计入ASC读取器整段解析出的一批经典数据帧（PERF-ROUND3-01/G5）。
+    def lines(self, stamps: 'np.ndarray', shift: int, delta: int, anchor: 'int | None', kind: 'np.ndarray', columns: 'FrameColumns') -> None:
+        """计入ASC读取器整段核对出的一批数据帧（PERF-ROUND3-01/G5、MF4-01/E1）。
 
-        参数: columns为ASCRead的plain_sink给出的dict（各帧的分析时刻、记录时间、通道、ID、是否扩展帧、DLC、数据字节原文与日期参照）。
+        参数: 见ASCRead的plain_sink：stamps为行时间；shift为它到分析时刻的差；delta为它到记录时间的差；anchor为日期参照；kind为帧型；columns为字段列。
         返回: None。异常: 无（解码失败只计数）。
-        这些行都是经典数据帧，没有远程帧、错误帧与CAN FD帧；其余的行由读取器照常作为记录交出，走record。
+        这些行都是数据帧（经典帧或CAN FD帧）；远程帧、错误帧等其余的行由读取器照常作为记录交出，走record。
         """
         import numpy as np
-        times, source, payloads = columns['time_ns'], columns['source_ns'], columns['payloads']
-        if not self.records:
-            self.first, self.recorded_first, self.clock_anchor = int(times[0]), int(source[0]), columns['anchor']
-        self.last, self.recorded_last = int(times[-1]), int(source[-1])
-        self.records += len(times)
-        self._frames(times, columns['channel'] + 1, columns['arbitration_id'], columns['extended'], columns['dlc'], np.arange(len(times)),
-                     lambda chosen, sizes: (bytes.fromhex(payloads[index].decode('ascii')) for index in chosen.tolist()))
+        self._parts(stamps, shift, delta, anchor, kind, columns.channel.astype(np.int64), columns.identifier, columns.dlc, columns.sizes(kind), columns.data)
 
     def _frames(self, times: 'np.ndarray', channel: 'np.ndarray', identifier: 'np.ndarray', extended: 'np.ndarray', dlc: 'np.ndarray',
-                keep: 'np.ndarray', data: object) -> None:
-        """按报文分组计入一批经典帧，结果与逐帧调用record相同。
+                keep: 'np.ndarray', data: object, fast: 'np.ndarray | None' = None) -> None:
+        """按报文分组计入一批帧，结果与逐帧调用record相同。
 
         参数:
             times: 各帧的分析时刻，int64纳秒，按文件先后。
@@ -269,9 +281,10 @@ class _Scan:
             dlc: 各帧的DLC。
             keep: 要计入各报文统计的帧下标（数据帧；远程帧不在内），升序。
             data: callable(下标数组, 这些帧的DLC数组)，按顺序给出这些帧的数据字节（bytes），只在有DBC时调用。
+            fast: 各帧是否CAN FD帧（bool数组）；None表示都是经典帧。
         返回: None。异常: 无（解码失败只计数）。
         通道帧数与扩展帧数按全部帧计（远程帧也有通道、也可能是扩展帧）；各报文的帧数、首末时刻、相邻间隔、DLC只计数据帧。
-        分组键是通道、是否扩展帧、报文ID拼成的整数；稳定排序保持组内的文件先后。
+        分组键是通道、是否CAN FD帧、是否扩展帧、报文ID拼成的整数；稳定排序保持组内的文件先后。
         """
         import numpy as np
         for value, count in zip(*(item.tolist() for item in np.unique(channel, return_counts=True))):
@@ -279,14 +292,16 @@ class _Scan:
         self.extended_count += int(extended.sum())
         if not keep.size:
             return
-        codes = (channel[keep] << 30) | (extended[keep].astype(np.int64) << 29) | identifier[keep]
+        codes = (channel[keep] << 31) | (extended[keep].astype(np.int64) << 29) | identifier[keep]
+        if fast is not None:
+            codes |= fast[keep].astype(np.int64) << 30
         order = np.argsort(codes, kind='stable')
         keep, codes = keep[order], codes[order]
         starts = np.flatnonzero(np.concatenate(([True], codes[1:] != codes[:-1])))
         stops = np.concatenate((starts[1:], [len(codes)]))
         group_times, group_dlc = times[keep], dlc[keep]
         for start, stop, code in zip(starts.tolist(), stops.tolist(), codes[starts].tolist()):
-            key = (code >> 30, code & 0x1FFFFFFF, bool(code >> 29 & 1), False)
+            key = (code >> 31, code & 0x1FFFFFFF, bool(code >> 29 & 1), bool(code >> 30 & 1))
             item = self.stats.get(key)
             if item is None:
                 item = self.stats[key] = _MessageStats()
@@ -300,17 +315,53 @@ class _Scan:
                     except Exception:  # noqa: BLE001 - 载荷与DBC长度/复用不符时计数，不中断概览
                         item.decode_errors += 1
 
+    def frames(self, frames: 'CANFrames', clock: 'MDFClock') -> None:
+        """计入MF4读取器整批给出的一批帧，结果与逐帧调用record相同（MF4-01/A6）。
+
+        参数: frames为CANFrames；clock为这个文件的时间参照（帧的时间加analysis_ns为分析时刻，加record_ns为记录时间）。
+        返回: None。异常: 无（解码失败只计数）。错误帧与CAN FD帧不建记录，和经典帧一样整批分组。
+        """
+        import numpy as np
+        self._parts(frames.stamp_ns, clock.analysis_ns, clock.record_ns, clock.anchor_ns, frames.kind, frames.channel.astype(np.int64), frames.identifier,
+                    frames.dlc, frames.length.astype(np.int64), frames.data)
+
+    def _parts(self, stamps: 'np.ndarray', shift: int, delta: int, anchor: 'int | None', kind: 'np.ndarray', channel: 'np.ndarray', identifier: 'np.ndarray',
+               dlc: 'np.ndarray', sizes: 'np.ndarray', data: 'np.ndarray') -> None:
+        """计入一批各种帧型混着的帧，结果与逐帧调用record相同。
+
+        参数: stamps为各帧在文件里的时间（int64纳秒，不为空）；shift为它到分析时刻的差；delta为它到记录时间的差；anchor为日期参照；kind为帧型；
+            channel为通道（int64，对外从1开始）；identifier为报文ID，最高位为扩展帧标志；dlc为DLC编码；sizes为数据字节数；data为数据字节矩阵。
+        返回: None。异常: 无（解码失败只计数）。
+        """
+        import numpy as np
+        from .results.direct_frames import EXTENDED_BIT, KIND_ERROR, KIND_FD, KIND_REMOTE
+        times, fast = stamps + shift, kind == KIND_FD
+        if not self.records:
+            self.first, self.recorded_first, self.clock_anchor = int(times[0]), int(stamps[0]) + delta, anchor
+        self.last, self.recorded_last = int(times[-1]), int(stamps[-1]) + delta
+        self.records += len(times)
+        self.errors += int((kind == KIND_ERROR).sum())
+        self.remotes += int((kind == KIND_REMOTE).sum())
+        self.fds += int(fast.sum())
+        # 错误帧只计入通道帧数，它的ID与扩展标志没有意义。
+        extended = (identifier >= EXTENDED_BIT) & (kind != KIND_ERROR)
+        self._frames(times, channel, (identifier & np.uint32(EXTENDED_BIT - 1)).astype(np.int64), extended, np.where(fast, sizes, dlc),
+                     np.flatnonzero((kind != KIND_REMOTE) & (kind != KIND_ERROR)),
+                     lambda chosen, _: (row[:size].tobytes() for row, size in zip(data[chosen], sizes[chosen].tolist())), fast)
+
     def blocks(self, reader: object) -> bool:
         """按块统计一个BLF文件的全部帧（PERF-ROUND3-01/G5），不为每一帧建记录对象。
 
         参数: reader为刚打开、还没读过帧的BLFRead。
         返回: True表示整个文件已按块统计完；None表示读取器不支持按块读（文件还没读过，调用方直接逐帧统计）；
-            False表示中途遇到不是经典CAN帧的内容——文件已经读过一段，调用方要丢掉本对象、重新打开文件逐帧统计。
+            False表示中途遇到不能按块统计的时间——文件已经读过一段，调用方要丢掉本对象、重新打开文件逐帧统计。
         异常: 与逐帧读取同一文件时相同的读取错误。
         各帧的分析时刻、记录时间与逐帧读取用同一个算式：读取库的秒按最近偶数舍入成纳秒，再加分析平移或记录时间差。
-        每块按(通道, ID, 扩展帧)分组，组内保持文件里的先后，所以各报文的帧数、首末时刻、相邻间隔和DLC与逐帧统计相同。
+        每块按(通道, ID, 扩展帧, 是否CAN FD帧)分组，组内保持文件里的先后，所以各报文的帧数、首末时刻、相邻间隔和DLC与逐帧统计相同。
+        一块里有CAN FD帧、错误帧时同样整批统计（MF4-01/E1）；CAN FD帧写法不规整的那几块逐帧统计。
         """
         import numpy as np
+        from .legacy.worker import _frame
         from .sources.blf_blocks import seconds_to_ns
         from .timebase.conversion import checked_add_ns
         found = reader.frame_blocks(block_bytes=4 << 20)
@@ -318,14 +369,25 @@ class _Scan:
             return None
         shift, delta, anchor = reader.time_shift_ns, reader.export_delta, reader.anchor_ns
         for block in found:
-            if block.classic is None or not bool(np.isfinite(block.seconds).all()):
+            if not bool(np.isfinite(block.seconds).all()):
                 return False
-            flags, dlc, raw_id = block.classic
             raw_ns = seconds_to_ns(block.seconds)
             # 首末两个值加平移不越界，中间的就都不越界（逐帧读取对每一帧做同样的检查）。
             for value in (int(raw_ns.min()), int(raw_ns.max())):
                 checked_add_ns(value, shift)
                 checked_add_ns(value, delta)
+            wide = None if block.classic is not None else block.columns()
+            if wide is not None:
+                kind, columns = wide
+                self._parts(raw_ns, shift, delta, anchor, kind, block.channel + 1, columns.identifier, columns.dlc, columns.sizes(kind), columns.data)
+                continue
+            if block.classic is None:
+                for index in range(block.count):
+                    moment = int(raw_ns[index])
+                    self.record(SimpleNamespace(frame=_frame(block.message(index)), time_ns=moment + shift, source_time_ns=moment + delta,
+                                                clock_anchor_ns=anchor))
+                continue
+            flags, dlc, raw_id = block.classic
             times = raw_ns + shift
             if not self.records:
                 self.first, self.recorded_first, self.clock_anchor = int(times[0]), int(raw_ns[0]) + delta, anchor
@@ -345,7 +407,7 @@ def _decoder_index(database: 'cantools.database.can.Database') -> dict:
 
 
 def overview_can(path: Path, dbc: dict[int | None, Path] | None = None) -> dict:
-    """逐条读取一个ASC/BLF文件并累计概览。
+    """逐条读取一个ASC/BLF/MF4文件并累计概览。
 
     参数: path (Path): ASC或BLF文件；dbc (dict[int | None, Path] | None): {通道或None: DBC Path}，可省略。
     返回: 概览dict，见_scan_can。异常: 同_scan_can。
@@ -353,8 +415,14 @@ def overview_can(path: Path, dbc: dict[int | None, Path] | None = None) -> dict:
     return _scan_can(path, dbc)[0]
 
 
+def _kind(path: Path) -> 'str | None':
+    """按扩展名区分文件种类；.dat只有写明了文件名才会到这里，按MDF读。参数: path (Path): 文件。返回: 'asc'、'blf'、'mdf'，其余为None。异常: 无。"""
+    from .sources.frame_kinds import path_kind
+    return 'mdf' if path.suffix.lower() == '.dat' else path_kind(path)
+
+
 def _scan_can(path: Path, dbc: dict[int | None, Path] | None) -> tuple:
-    """逐条读取一个ASC/BLF文件并累计概览，另给记录时间首末纳秒供分卷比较。
+    """逐条读取一个ASC/BLF/MF4文件并累计概览，另给记录时间首末纳秒供分卷比较。
 
     参数: path (Path): ASC或BLF文件；dbc (dict[int | None, Path] | None): {通道或None: DBC Path}，可省略。
     返回: 概览dict：文件、日期参照、分析时间与记录时间的首末、记录数与各帧型计数、各通道帧数、各报文统计及DBC说明。
@@ -362,25 +430,36 @@ def _scan_can(path: Path, dbc: dict[int | None, Path] | None) -> tuple:
     """
     from .planning.dbc_defaults import load_dbc
     from .results.budget import ResourceBudget
+    from .sources.frame_kinds import unhandled_kind
     # 读取器与正式分析相同，默认relative时间参照；另取记录时间（文件里写的时间），供记录起止与分卷比较。
     # 不修改输入、不做排序或去重。
-    blf = path.suffix.lower() != '.asc'
+    kind = _kind(path)
+    blf = kind == 'blf'
     databases = {key: load_dbc(value) for key, value in (dbc or {}).items()}
     indexes = {key: _decoder_index(database) for key, database in databases.items()}
     scan = _Scan(indexes)
-    if not blf:
+    if kind == 'asc':
         from .sources.asc import ASCRead, ASCSpec
-        # 连续的经典数据帧行由读取器整段解析成列交给scan.columns，其余的行照常作为记录交出（PERF-ROUND3-01/G5）。
-        reader = ASCRead(ASCSpec(path), ResourceBudget(), retain_original=False, retain_source_time=True, plain_sink=scan.columns)
-    else:
+        # 连续的数据帧行由读取器整段核对成列交给scan.lines，其余的行照常作为记录交出（PERF-ROUND3-01/G5）。
+        reader = ASCRead(ASCSpec(path, 'auto'), ResourceBudget(), retain_original=False, retain_source_time=True, plain_sink=scan.lines)
+    elif blf:
         from .sources.blf import BLFRead, BLFSpec
         reader = BLFRead(BLFSpec(path), ResourceBudget(), retain_source_time=True)
-    # 两种读取器都有close；BLF读取器没有上下文协议，统一用finally在完成、失败或取消时关闭。
+    elif kind == 'mdf':
+        from .sources.mdf import MDFRead, MDFSpec
+        reader = MDFRead(MDFSpec(path), ResourceBudget())
+    else:
+        raise unhandled_kind(kind, 'inspect')
+    # 各种读取器都有close；BLF读取器没有上下文协议，统一用finally在完成、失败或取消时关闭。
     try:
         outcome = scan.blocks(reader) if blf else None
+        if kind == 'mdf':
+            outcome = True
+            for frames in reader.frame_parts():
+                scan.frames(frames, reader.clock)
         if outcome is not True:
             if outcome is False:
-                # 按块统计中途遇到不能按列处理的内容（CAN FD、错误帧等）：文件已经读过一段，丢掉已有的统计，重新打开文件逐帧统计。
+                # 按块统计中途遇到不能按列处理的时间：文件已经读过一段，丢掉已有的统计，重新打开文件逐帧统计。
                 reader.close()
                 reader = BLFRead(BLFSpec(path), ResourceBudget(), retain_source_time=True)
                 scan = _Scan(indexes)
@@ -428,6 +507,10 @@ def _scan_can(path: Path, dbc: dict[int | None, Path] | None) -> tuple:
                   records=records, data_frames=records - errors - remotes - fds, fd_frames=fds,
                   remote_frames=remotes, error_frames=errors, extended_frames=extended_count,
                   channels=[dict(channel=key, frames=channels[key]) for key in channel_order], messages=messages)
+    if kind == 'mdf':
+        # MF4文件头记的一般是UTC：写明上面的日期时间是哪个时区的；文件只说是当地时间时为None。
+        from .mdf_overview import clock_zone
+        result.update(time_zone=clock_zone(reader.clock, reader.local_time) if dated else None, not_read=dict(reader.groups.others), notes=list(reader.notes))
     if databases:
         seen = {(channel, int(frame_id, 16), extended) for channel, frame_id, extended in
                 ((m['channel'], m['frame_id'], m['extended']) for m in messages)}
@@ -537,7 +620,7 @@ def overview(paths: list[str | Path], *, dbc: dict[int | None, Path] | None = No
         dbc (dict[int | None, Path] | None): parse_dbc_options的结果；None表示不解码。
         encoding (str): CSV编码，只用于CSV。
         delimiter (str): CSV字段分隔符，只用于CSV。
-    返回: {'files': [每个文件的概览或{'path','error'}]}；读到两个及以上ASC/BLF文件时另有'volumes'（见_volumes）。
+    返回: {'files': [每个文件的概览或{'path','error'}]}；读到两个及以上ASC、BLF、MF4报文文件时另有'volumes'（见_volumes）。
     异常: 无（逐文件记录）。
     """
     files, scanned = [], []
@@ -547,14 +630,24 @@ def overview(paths: list[str | Path], *, dbc: dict[int | None, Path] | None = No
             continue
         try:
             suffix = path.suffix.lower()
-            if suffix in CAN_SUFFIXES:
+            if suffix in CAN_SUFFIXES or suffix == '.dat':
+                signals = None
+                if _kind(path) == 'mdf':
+                    # MDF文件里可以有CAN报文、测量信号，或者两种都有。
+                    from .mdf_overview import measurement
+                    frames, signals = measurement(path)
+                    if not frames:
+                        files.append(signals)
+                        continue
                 result, recorded = _scan_can(path, dbc)
+                if signals is not None and signals['groups']:
+                    result['groups'] = signals['groups']
                 files.append(result)
                 scanned.append((path, result, recorded))
             elif suffix in ('.csv', '.txt'):
                 files.append(overview_csv(path, encoding=encoding, delimiter=delimiter))
             else:
-                files.append(dict(path=str(path), error='only .asc, .blf and decoded signal .csv/.txt are supported'))
+                files.append(dict(path=str(path), error='only .asc, .blf, .mf4, .mdf, .dat (MDF) and decoded signal .csv/.txt are supported'))
         except Exception as error:  # noqa: BLE001 - 逐文件记录原因，不让一个坏文件挡住其他文件的概览
             files.append(dict(path=str(path), error=type(error).__name__ + ': ' + str(error)))
     report = dict(files=files)
@@ -584,9 +677,11 @@ def _expand_inputs(values: list[str | Path]) -> list:
             items.append((path, None))
             continue
         raw = {'paths': [text]}
-        # 通配符写了CSV扩展名时按已解码信号CSV展开；其余（目录、ASC/BLF通配符）只取ASC与BLF。
+        # 通配符写了CSV扩展名时按已解码信号CSV展开；其余（目录、ASC/BLF/MF4通配符）只取ASC、BLF与MF4。
         if wildcard and Path(text).suffix.lower() in ('.csv', '.txt'):
             raw['source_type'] = 'signal_csv'
+        elif wildcard and Path(text).suffix.lower() == '.dat':
+            raw['source_type'] = 'signal_mdf'
         try:
             found = expand_source_files(raw, Path.cwd(), 'input')[0]
         except PlanValidationError as error:
@@ -598,7 +693,7 @@ def _expand_inputs(values: list[str | Path]) -> list:
 
 
 def _volumes(scanned: list) -> dict:
-    """把读到的各ASC/BLF文件当作同一次记录的分卷，给出相邻两卷的关系与运行时的衔接方式。
+    """把读到的各ASC/BLF/MF4文件当作同一次记录的分卷，给出相邻两卷的关系与运行时的衔接方式。
 
     参数: scanned (list): [(Path, 概览dict, (记录时间首纳秒, 末纳秒))]，按输入先后，至少两项。
     返回: dict：files为[{path, after_previous_s, move_to_follow_s}]（after_previous_s为与上一卷的记录时间之差：本卷首条减
@@ -613,6 +708,7 @@ def _volumes(scanned: list) -> dict:
     """
     from .sources.asc import ASCSpec
     from .sources.blf import BLFSpec
+    from .sources.mdf import MDFSpec
     from .sources.file_merge_auto import align_asc_inputs, decide_file_merge
     from .sources.file_follow import move_to_follow
     entries, previous = [], None
@@ -625,7 +721,8 @@ def _volumes(scanned: list) -> dict:
         entries.append(dict(path=str(path), after_previous_s=after))
         previous = (last, dated)
     # 与运行开始时相同：按文件顺序建立读取声明，调用同一段判断（只读BLF文件头与ASC开头）。
-    specs = tuple(ASCSpec(path) if path.suffix.lower() == '.asc' else BLFSpec(path) for path, _, _ in scanned)
+    # ASC的CAN FD行写法与正式读取一样按文件内容认（BUG-ASC-008）。
+    specs = tuple(ASCSpec(path, 'auto') if _kind(path) == 'asc' else {'blf': BLFSpec, 'mdf': MDFSpec}[_kind(path)](path) for path, _, _ in scanned)
     same = _same_time(scanned)
     together = {frozenset(item['index']) for item in same}
     try:
@@ -686,22 +783,22 @@ def _same_time(scanned: list) -> list:
     return found
 
 
-def _same_time_lines(item: dict) -> list:
-    """同时录制的一对文件的说明（英文，CHANNEL-MERGE-01）。参数: item (dict): _same_time的一项。返回: 文字行list。异常: 无。"""
+def same_time_lines(item: dict) -> list:
+    """同时录制的一对文件的说明（英文，CHANNEL-MERGE-01），屏幕与HTML报告共用。参数: item (dict): _same_time的一项。返回: 文字行list，行首没有空格。异常: 无。"""
     first, second = item['files']
-    lines = [f"  {first} and {second} were recorded at the same time (overlap {float(item['overlap_s']):.3f} s)."]
+    lines = [f"{first} and {second} were recorded at the same time (overlap {float(item['overlap_s']):.3f} s)."]
     ids = item['shared_ids']
     listed = ', '.join(ids[:3]) + (', ...' if len(ids) > 3 else '')
     on_both = f"{len(ids)} ID{'s are' if len(ids) != 1 else ' is'} on both ({listed})" if ids else 'no ID is on both'
     channels = [' and '.join(str(value) for value in side) or 'no channel' for side in item['channels']]
     if item['shared_channels']:
         shared = ' and '.join(str(value) for value in item['shared_channels'])
-        lines.append(f"  Both use channel {shared}, and {on_both}.")
-        lines.append(f"  To keep them apart in one file, give one of them another channel: --channel-map {second}={item['free_channel']}")
+        lines.append(f"Both use channel {shared}, and {on_both}.")
+        lines.append(f"To keep them apart in one file, give one of them another channel: --channel-map {second}={item['free_channel']}")
     else:
-        lines.append(f"  {first} uses channel {channels[0]} and {second} uses channel {channels[1]}, so they stay apart when merged; "
+        lines.append(f"{first} uses channel {channels[0]} and {second} uses channel {channels[1]}, so they stay apart when merged; "
                      f"{on_both}.")
-    lines.append('  Merge them with merge_by_time (the default). If they are parts of one recording, check the file order.')
+    lines.append('Merge them with merge_by_time (the default). If they are parts of one recording, check the file order.')
     return lines
 
 
@@ -722,6 +819,11 @@ def overview_text(report: dict) -> str:
                 span = f", range {column['min']} ~ {column['max']}" if column['numeric'] else ''
                 lines.append(f"  - {column['name']}: non-empty {column['non_empty']}{span}, first value {column['first']}")
             continue
+        if 'groups' in item:
+            from .mdf_overview import group_lines, measurement_lines
+            if 'messages' not in item:
+                lines.extend(measurement_lines(item))
+                continue
         lines.extend(_can_lines(item))
         for message in item['messages']:
             name = message.get('dbc_message')
@@ -738,6 +840,9 @@ def overview_text(report: dict) -> str:
                              f"{', has a value table' if signal['choices'] else ''}, range {signal['min']} ~ {signal['max']}")
             if message.get('decode_errors'):
                 lines.append(f"      decode failed for {message['decode_errors']} frames")
+        if item.get('groups'):
+            lines.append('  Measured signals in the same file (read them with source_type: signal_mdf):')
+            lines.extend(group_lines(item))
         for dbc in item.get('dbc', ()):
             if dbc['messages_not_in_file']:
                 scope = 'all channels' if dbc['channel'] == 'all' else f"channel {dbc['channel']}"
@@ -747,8 +852,50 @@ def overview_text(report: dict) -> str:
     return '\n'.join(lines)
 
 
+def date_reference(item: dict) -> str:
+    """有日期的文件的日期参照与它的来源，屏幕与HTML报告共用。
+
+    参数: item (dict): 一个ASC、BLF、MF4或MDF文件的概览，recorded.dated为True。
+    返回: 例如'2026-07-03 15:59:06 (ASC date line)'；MDF文件另写是哪个时区的时间。异常: 无。
+    日期来源：ASC为日期行（或触发块日期），BLF与MF4为文件头开始时刻；分卷交界常比实际早一点（只到整秒）。
+    """
+    # 只有测量信号的文件没有messages，它的格式名总是mdf；含报文的.mdf文件仍写MF4。
+    origin = ('MDF header start time' if 'messages' not in item else
+              {'asc': 'ASC date line', 'blf': 'BLF header start time'}.get(item['format'], 'MF4 header start time'))
+    if 'time_zone' in item:
+        origin += ', ' + (item['time_zone'] or 'local time without a zone')
+    return f"{item['date'].replace('T', ' ')} ({origin})"
+
+
+def undated_words(item: dict) -> str:
+    """没有日期的文件，记录时间是从哪里起算的，屏幕与HTML报告共用。参数: item (dict): 一个文件的概览。返回: 英文说明。异常: 无。"""
+    where = {'asc': 'the seconds at the start of each line', 'blf': 'the seconds from the file header'}.get(item['format'], 'the seconds from the start of the recording')
+    return f'the file has no date; these are {where}'
+
+
+def relative_words(item: dict) -> list:
+    """分析时间（relative）从哪里起算的说明，屏幕与HTML报告共用。参数: item (dict): 一个报文文件的概览。返回: 英文说明list，没有要说明的时为空。异常: 无。"""
+    words = ['relative time for BLF keeps the timestamps in the file, usually seconds since 1970'] if item['format'] == 'blf' else []
+    return words + (['relative time for MF4 counts from 1970-01-01 in the time zone above'] if item.get('time_zone') else [])
+
+
+def relation_words(after: 'str | None') -> str:
+    """一卷与上一卷的时间关系，屏幕与HTML报告共用。
+
+    参数: after (str | None): _volumes给出的after_previous_s：负数为交叠（本卷首条早于上一卷末条），正数为相隔，None为不能比较。
+    返回: 英文说明，秒数写到毫秒（JSON里是完整值）；不能比较时说明原因。异常: 无。
+    """
+    if after is None:
+        return 'cannot be compared with the previous volume: no date or no frames'
+    if after == '0':
+        return 'right after the previous volume'
+    if after.startswith('-'):
+        return f'overlaps the previous volume by {float(after[1:]):.3f} s'
+    return f'gap after the previous volume: {float(after):.3f} s'
+
+
 def _can_lines(item: dict) -> list:
-    """一个ASC/BLF文件的概要几行（报文明细之前）。
+    """一个ASC/BLF/MF4文件的概要几行（报文明细之前）。
 
     参数: item (dict): _scan_can给出的概览。返回: 文字行list，每行一项。异常: 无。
     """
@@ -759,19 +906,18 @@ def _can_lines(item: dict) -> list:
     if recorded['start'] is None:
         lines.append('  Recorded time: no frames in the file')
     elif recorded['dated']:
-        # 日期来源：ASC为日期行（或触发块日期），BLF为文件头开始时刻；分卷交界常比实际早一点（只到整秒）。
-        origin = 'ASC date line' if item['format'] == 'asc' else 'BLF header start time'
         lines.append('  Recorded time: ' + _span_text(recorded['start'], recorded['end'], True))
-        lines.append(f"  Date reference: {item['date'].replace('T', ' ')} ({origin})")
+        lines.append('  Date reference: ' + date_reference(item))
     else:
-        where = 'the seconds at the start of each line' if item['format'] == 'asc' else 'the seconds from the file header'
-        lines.append('  Recorded time: ' + _span_text(recorded['start'], recorded['end'], False) + f' (the file has no date; these are {where})')
+        lines.append('  Recorded time: ' + _span_text(recorded['start'], recorded['end'], False) + f' ({undated_words(item)})')
     if item['channels']:
         lines.append('  Channels: ' + ', '.join(f"channel {entry['channel']}: {entry['frames']:,} frames" for entry in item['channels']))
     # 分析时间是配置domain、offset所用的坐标；BLF在relative下沿用文件内时间戳（通常从1970年起计）。
     lines.append(f"  Analysis time (relative): {item['first_s']} ~ {item['last_s']} s; write domain and offset in the config with this time")
-    if item['format'] == 'blf':
-        lines.append('  (relative time for BLF keeps the timestamps in the file, usually seconds since 1970)')
+    lines.extend(f'  ({words})' for words in relative_words(item))
+    if item.get('not_read'):
+        lines.append('  Not read: ' + ', '.join(f'{count:,} {name}' for name, count in item['not_read'].items()))
+    lines.extend('  Note: ' + note for note in item.get('notes', ()))
     return lines
 
 
@@ -782,23 +928,13 @@ def _volume_lines(report: dict) -> list:
     """
     volumes = report['volumes']
     overviews = {item['path']: item for item in report['files'] if 'recorded' in item}
-    lines = ['', f"Volumes: {len(volumes['files'])} ASC/BLF files, in the given order"]
+    kinds = 'ASC/BLF/MF4' if any(overviews[entry['path']]['format'] == 'mf4' for entry in volumes['files']) else 'ASC/BLF'
+    lines = ['', f"Volumes: {len(volumes['files'])} {kinds} files, in the given order"]
     # 序号按最大序号的位数右对齐，文件名与下一行的起止左端对齐。
     width = len(str(len(volumes['files'])))
     for index, entry in enumerate(volumes['files'], 1):
         item = overviews[entry['path']]
-        relation = ''
-        if index > 1:
-            after = entry['after_previous_s']
-            # 负数为交叠（本卷首条早于上一卷末条），正数为相隔；文本显示到毫秒，JSON里是完整值。不能比较时说明原因。
-            if after is None:
-                relation = ' (cannot be compared with the previous volume: no date or no frames)'
-            elif after == '0':
-                relation = ' (right after the previous volume)'
-            elif after.startswith('-'):
-                relation = f' (overlaps the previous volume by {float(after[1:]):.3f} s)'
-            else:
-                relation = f' (gap after the previous volume: {float(after):.3f} s)'
+        relation = f" ({relation_words(entry['after_previous_s'])})" if index > 1 else ''
         lines.append(f"  {index:>{width}}  {Path(entry['path']).name}{relation}")
         recorded = item['recorded']
         lines.append(' ' * (width + 4) + ('no frames' if recorded['start'] is None
@@ -813,12 +949,11 @@ def _volume_lines(report: dict) -> list:
     lines.extend('  - ' + note for note in volumes['notes'])
     # 同时录制的文件对（CHANNEL-MERGE-01）：各自的通道、两边都有的ID与改号写法。
     for item in volumes.get('same_time', ()):
-        lines.extend(_same_time_lines(item))
+        lines.extend('  ' + line for line in same_time_lines(item))
     # 选move_to_follow时每卷的平移量（第1卷不动）。
     follow = volumes['move_to_follow']
     if follow.get('skipped'):
-        lines.append('  move_to_follow is not suggested: some files were recorded at the same time, '
-                     'and moving them would put frames that happened together at different times.')
+        lines.append('  move_to_follow is ' + FOLLOW_SKIPPED)
     elif follow['error'] is not None:
         lines.append('  With file_merge: move_to_follow they stop with this error:')
         lines.append('  ' + follow['error'])

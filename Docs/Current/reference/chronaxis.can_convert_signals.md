@@ -9,12 +9,12 @@
       说明DBC只用于解码导出（chronaxis can decode）与改写，避免以为它起了作用。
     - outputs.can_frames.fix_counter_checksum（计数器与校验码校正的开关）与protection只用于改写，没写edits时写了报错；
       打开校正时protection的检查与编码在results.frame_protection.read_protection（与分析配置共用，C3）。
-    - one_output：一份配置只写一种输出（决定第23项）——can_frames写报文文件，由chronaxis can convert运行；decoded_csv写解码后的值，
-      由chronaxis can decode运行；两样同写报错，写错了命令时提示该用哪个命令。转换与解码导出两个命令共用这一条检查。
+    - one_output：一份配置只写一种输出（决定第23项）——can_frames写报文文件，由chronaxis can convert运行；decoded_csv、decoded_mf4写解码后的值，
+      由chronaxis can decode运行；同写几样报错，写错了命令时提示该用哪个命令。转换与解码导出两个命令共用这一条检查。
 输入: 来源里dbc_by_channel的原值（由调用方从来源里取下）、outputs的原对象、配置文件所在的目录。
 输出: 去掉了改写各项的can_frames（交给原来的转换流程，转换计划不认得这些项），以及SignalOptions。
 现状: 改写（C1）与计数器、校验码的校正（C3）都已接上：校正由FrameEditSet在套用改写之后按写出先后做（results.frame_protection）。
-约束: 只读DBC定义，不读报文文件；没写这些项的转换配置，读法与结果与原来完全相同。
+约束: 只读DBC定义与改写的取值文件，不读报文文件；没写这些项的转换配置，读法与结果与原来完全相同。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
@@ -62,7 +62,7 @@ class SignalOptions
 |`fix_counter_checksum`|bool &#124; None|是|无|计数器与校验码校正的开关；没写时为None（等于false）。|
 |`protection`|object|是|无|打开校正时为results.frame_protection.ProtectionSet；没打开时为None。|
 
-源码：[`src/chronaxis/can_convert_signals.py:28`](../../../src/chronaxis/can_convert_signals.py#L28)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_signals.py:28`](../../../src/chronaxis/can_convert_signals.py#L28)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalOptions-active"></a>
 ### `SignalOptions.active`
@@ -92,7 +92,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/can_convert_signals.py:40`](../../../src/chronaxis/can_convert_signals.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_signals.py:40`](../../../src/chronaxis/can_convert_signals.py#L40)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SignalOptions-edit_set"></a>
 ### `SignalOptions.edit_set`
@@ -100,14 +100,15 @@ bool。
 建立写出用的改写集合。
 
 ```python
-SignalOptions.edit_set(intervals: tuple) -> 'FrameEditSet'
+SignalOptions.edit_set(intervals: tuple, starts: 'tuple | None'=None) -> 'FrameEditSet'
 ```
 
 #### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`intervals`|tuple|是|无|位置或关键字。与edits一一对应的分析时间范围（见results.frame_edit.FrameEditSet）。|
+|`intervals`|tuple|是|无|位置或关键字。与edits一一对应的分析时间范围；starts (tuple &#124; None): 与edits一一对应，各时间段的起点在文件记录的时间里是多少， 有取值表从时间段的开始算起时必须给出（两项都见results.frame_edit.FrameEditSet）。|
+|`starts`|tuple &#124; None|否|None|位置或关键字。starts (tuple &#124; None): 与edits一一对应，各时间段的起点在文件记录的时间里是多少，     有取值表从时间段的开始算起时必须给出（两项都见results.frame_edit.FrameEditSet）。|
 
 #### 返回说明
 
@@ -115,11 +116,11 @@ FrameEditSet。
 
 #### 异常说明
 
-无。
+ValueError为该给starts却没给。
 
 返回类型：[FrameEditSet](chronaxis.results.frame_edit.md#api-FrameEditSet)。
 
-源码：[`src/chronaxis/can_convert_signals.py:44`](../../../src/chronaxis/can_convert_signals.py#L44)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_signals.py:44`](../../../src/chronaxis/can_convert_signals.py#L44)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-one_output"></a>
 ## `one_output`
@@ -143,11 +144,11 @@ None（outputs不是对象时不查，由调用方的结构检查报错）。
 
 ### 异常说明
 
-PlanValidationError为can_frames与decoded_csv同写；convert遇到decoded_csv；decode遇到只有can_frames。两样都没写时不在这里报（由调用方按各自必填的项报缺项）。
+PlanValidationError为写了几种；convert遇到decoded_csv或decoded_mf4；decode遇到只有can_frames。两样都没写时不在这里报（由调用方按各自必填的项报缺项）。
 
 返回类型：None。
 
-源码：[`src/chronaxis/can_convert_signals.py:51`](../../../src/chronaxis/can_convert_signals.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_signals.py:55`](../../../src/chronaxis/can_convert_signals.py#L55)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-read_signal_options"></a>
 ## `read_signal_options`
@@ -155,7 +156,7 @@ PlanValidationError为can_frames与decoded_csv同写；convert遇到decoded_csv�
 核对转换配置里改写用的项，并把它们从can_frames里取下。
 
 ```python
-read_signal_options(dbc: object, outputs: dict, base: Path) -> tuple
+read_signal_options(dbc: object, outputs: dict, base: Path, budget: 'ResourceBudget | None'=None) -> tuple
 ```
 
 ### 参数
@@ -164,7 +165,8 @@ read_signal_options(dbc: object, outputs: dict, base: Path) -> tuple
 |---|---|---|---|---|
 |`dbc`|object|是|无|位置或关键字。来源里dbc_by_channel的原值（调用方已从来源里取下）；没写时为None。|
 |`outputs`|dict|是|无|位置或关键字。转换配置outputs的原对象（已核对只含can_frames；不修改）。|
-|`base`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。相对路径的基准目录（配置文件所在的目录）。|
+|`base`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。相对路径的基准目录（配置文件所在的目录），DBC与取值文件都相对它。|
+|`budget`|ResourceBudget &#124; None|否|None|位置或关键字。改写的取值文件里的点计入它的内存额度；None时按省略execution.memory_budget_bytes的额度。|
 
 ### 返回说明
 
@@ -176,4 +178,4 @@ PlanValidationError为没写edits却写了fix_counter_checksum或protection；fi
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/can_convert_signals.py:77`](../../../src/chronaxis/can_convert_signals.py#L77)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_signals.py:81`](../../../src/chronaxis/can_convert_signals.py#L81)（行号对应 Chronaxis 0.7.0 源码）。

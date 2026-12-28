@@ -4,6 +4,7 @@
 它的截止；其余记录定长保存，可二分定位而无需全量核验或JSON重建。
 按列驱动（PERF-COL-01阶段C）用append_columns一次写入一批点、用column_blocks按块读出一段范围；
 文件里的记录格式与逐点入口相同，两种入口可以混用。
+改写报文时（CAN-TOOLS-04/D2）用read_columns按下标读出一段，各种值类型都可以。
 """
 from struct import Struct
 import numpy as np
@@ -220,6 +221,39 @@ class RecordValueHistory:
                        tuple(np.concatenate([part[2][slot] for part in parts]) for slot in range(5)))
             yield times,value,condition,self.at(stop-1)[:5]
             index=stop
+
+    def read_columns(self,first: int,stop: int) -> tuple:
+        """按下标读出一段记录的时间、值与失效时刻，各种值类型都可以；不读条件与样本更新标志。
+
+        参数: first (int): 第一条记录的下标；stop (int): 最后一条之后的下标，first小于stop，都在记录数以内。
+        返回: (时间int64; 值，float64、int64、uint64或bool，枚举为文字在labels里的序号int64，无效处为0; 有效bool;
+            失效时刻int64，没有时为int64最大值)四个等长数组。
+        异常: IndexError为下标越界；ValueError为文件短读；已关闭或失败时ResultClosedError。
+        """
+        self._open()
+        if not 0<=first<stop<=self.count:
+            raise IndexError('Calculation history index out of range')
+        kind={D.FLOAT64:'f8',D.INT64:'i8',D.UINT64:'u8',D.BOOL:'?',D.ENUM:'u4'}[self._dtype]
+        # 只取记录开头的几项，其余字节（条件、更新标志）由itemsize跳过。
+        size=np.dtype('?' if kind=='?' else '>'+kind).itemsize
+        layout=np.dtype({'names':['t','v','ok','d','hd'],'formats':['>i8','?' if kind=='?' else '>'+kind,'?','>i8','?'],
+                         'offsets':[0,8,8+size,13+size,21+size],'itemsize':self._codec.size})
+        stored=min(stop,self._count)
+        records=np.zeros(stop-first,dtype=layout)
+        if stored>first:
+            self._file.seek(first*self._codec.size)
+            payload=self._file.read((stored-first)*self._codec.size)
+            if len(payload)!=(stored-first)*self._codec.size:
+                raise ValueError('The calculation history was not fully read')
+            records[:stored-first]=np.frombuffer(payload,dtype=layout)
+        if stop>stored:
+            # 留在内存的末点。
+            time,value,deadline=self._last[:3]
+            number=(self._labels.index(value.value) if self._dtype is D.ENUM else value.value) if value.valid else 0
+            records[-1]=(time,number,value.valid,deadline or 0,deadline is not None)
+        ends=np.where(records['hd'],records['d'],np.iinfo(np.int64).max).astype(np.int64)
+        native={D.FLOAT64:np.float64,D.UINT64:np.uint64,D.BOOL:bool}.get(self._dtype,np.int64)
+        return records['t'].astype(np.int64),records['v'].astype(native),records['ok'].astype(bool),ends
 
     def expire_at(self,time_ns,*,condition=False):
         """非驱动失效只裁最后点，不添加假记录。参数: 实际截止/条件标识。返回: None。异常: 时间回退。"""

@@ -4,7 +4,7 @@
 
 > These results come from actual runs of bundled synthetic data. They are not expected values for other logs.
 
-This page covers 78 runnable YAML configurations (including two batch plans), two JSON configurations and two CAN tool configurations. Two teaching base files and one shared-definitions file are not standalone tasks and are listed separately at the end.
+This page covers 81 runnable YAML configurations (including two batch plans), two JSON configurations and two CAN tool configurations. Two teaching base files and one shared-definitions file are not standalone tasks and are listed separately at the end.
 
 Run commands from the shared `examples` directory; output directories can be reused with timestamped filenames. Ordinary examples use readable CSV by default: exact seconds, metrics joined by interval, and individual statuses/notes. Explicit CSV/JSONL exchange formats and frame/signal exports retain their own layouts. A blank is not zero.
 
@@ -27,6 +27,8 @@ The result tables below show the software's actual headers and values. `Event no
 |[batch-minimal.yaml](../examples/batch-minimal.yaml)|One independent job|[Tables and explanation](#batch-minimal-yaml)|
 |[calculation-minimal.yaml](../examples/calculation-minimal.yaml)|Power integral|[Tables and explanation](#calculation-minimal-yaml)|
 |[calculation-operations.yaml](../examples/calculation-operations.yaml)|Statistics, integration, and selection|[Tables and explanation](#calculation-operations-yaml)|
+|[can-edit-activity.yaml](../examples/can-edit-activity.yaml)|A table of points from its beginning in every activity|[Tables and explanation](#can-edit-activity-yaml)|
+|[can-edit-from.yaml](../examples/can-edit-from.yaml)|Writing the value of another signal or derived item|[Tables and explanation](#can-edit-from-yaml)|
 |[can-edit-rule.yaml](../examples/can-edit-rule.yaml)|Editing frames while a condition holds, with correction|[Tables and explanation](#can-edit-rule-yaml)|
 |[can-joint-analysis.yaml](../examples/can-joint-analysis.yaml)|Combine CAN with an independent current table|[Tables and explanation](#can-joint-analysis-yaml)|
 |[conditional-energy.yaml](../examples/conditional-energy.yaml)|Integrate after a sustained condition|[Tables and explanation](#conditional-energy-yaml)|
@@ -48,6 +50,7 @@ The result tables below show the software's actual headers and values. `Event no
 |[input-can-directory.yaml](../examples/input-can-directory.yaml)|Energy, averages, and source reading|[Tables and explanation](#input-can-directory-yaml)|
 |[input-csv-minimal.yaml](../examples/input-csv-minimal.yaml)|CSV power integral|[Tables and explanation](#input-csv-minimal-yaml)|
 |[input-csv-offset.yaml](../examples/input-csv-offset.yaml)|CSV time alignment|[Tables and explanation](#input-csv-offset-yaml)|
+|[input-mdf-minimal.yaml](../examples/input-mdf-minimal.yaml)|Measured signals in MF4: distance driven and charging periods|[Tables and explanation](#input-mdf-minimal-yaml)|
 |[input-memory-minimal.yaml](../examples/input-memory-minimal.yaml)|Memory API input|[Tables and explanation](#input-memory-minimal-yaml)|
 |[input-raw-csv-mapping.yaml](../examples/input-raw-csv-mapping.yaml)|Raw message reading and DBC decoding|[Tables and explanation](#input-raw-csv-mapping-yaml)|
 |[input-raw-csv-minimal.yaml](../examples/input-raw-csv-minimal.yaml)|Raw message reading and DBC decoding|[Tables and explanation](#input-raw-csv-minimal-yaml)|
@@ -315,6 +318,57 @@ Why these results: Power is 0 W at 0 s, 10 W at 1 s, and 0 W at 4 s; observation
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
 
+<a id="can-edit-activity-yaml"></a>
+## can-edit-activity.yaml
+
+Purpose: A table of points from its beginning in every activity. Configuration: [Download](../examples/can-edit-activity.yaml); guide: [Read the chapter](frame-edit.md#edit-activity).
+
+```powershell
+chronaxis run can-edit-activity.yaml --output result-can-edit-activity-yaml
+```
+
+Why these results: the activities of charging (mode == 1) are [1, 3) s and [5, 7) s, with 4 frames in each. The table of points is 380 V when an activity starts and 420 V 1 second later, joined by a straight line and held afterwards, so both activities write 380, 400, 420 and 420 V, the codes 3800, 4000, 4200 and 4200, which are D8 0E, A0 0F, 68 10 and 68 10 with the low byte first. The checksums are recalculated; the voltage of the other 8 frames is still 401 V, the same as in the original file.
+
+[Run status and table list](../examples/results/can-edit-activity-yaml/result-summary.json): `completed`.
+
+**Event results: [Download full event_results.csv](../examples/results/can-edit-activity-yaml/event_results.csv) (2 rows)**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | charging | 1 | 1 | 3 | ended | — |
+| 2 | charging | 5 | 5 | 7 | ended | — |
+
+[Export manifest exports/export-00000000/manifest.json](../examples/results/can-edit-activity-yaml/exports/export-00000000/manifest.json): frames=17, generated=0, passthrough=17, skipped_grid_points=0.
+
+[Download exports/export-00000000/vehicle_charge_curve.asc](../examples/results/can-edit-activity-yaml/exports/export-00000000/vehicle_charge_curve.asc) (1271 bytes).
+
+[Download exports.jsonl](../examples/results/can-edit-activity-yaml/exports.jsonl) (275 bytes).
+
+No window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
+
+
+<a id="can-edit-from-yaml"></a>
+## can-edit-from.yaml
+
+Purpose: Writing the value of another signal or derived item. Configuration: [Download](../examples/can-edit-from.yaml); guide: [Read the chapter](frame-edit.md#edit-from).
+
+```powershell
+chronaxis run can-edit-from.yaml --output result-can-edit-from-yaml
+```
+
+Why these results: the bench table has the speeds 10, 20, 15 and 15 m/s at 0, 1, 2 and 3 s, which are 36, 72, 54 and 54 km/h. The speed of VCU1 becomes 36 at 0.25 and 0.75 s (code 3600, 0E 10), 72 at 1.25 and 1.75 s (1C 20), and 54 at 2.25 and 2.75 s (15 18); at 3.25 s the bench table has ended, there is no value, and the original 35.55 stays. The voltage is the smaller of 401.3 V and the original value: 401.2 and 401.3 at 0 and 1 s, unchanged; 401.4 and 401.5 at 2 and 3 s become 401.3 (code 4013, AD 0F). The correction is not turned on, so the checksums keep their old values.
+
+[Run status and table list](../examples/results/can-edit-from-yaml/result-summary.json): `completed`.
+
+[Export manifest exports/export-00000000/manifest.json](../examples/results/can-edit-from-yaml/exports/export-00000000/manifest.json): frames=22, generated=0, passthrough=22, skipped_grid_points=0.
+
+[Download exports/export-00000000/vehicle_from.asc](../examples/results/can-edit-from-yaml/exports/export-00000000/vehicle_from.asc) (1596 bytes).
+
+[Download exports.jsonl](../examples/results/can-edit-from-yaml/exports.jsonl) (267 bytes).
+
+No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
+
+
 <a id="can-edit-rule-yaml"></a>
 ## can-edit-rule.yaml
 
@@ -446,7 +500,7 @@ Purpose: Original CAN and reconstructed-grid exports. Configuration: [Download](
 chronaxis run dual-grid.yaml --output result-dual-grid-yaml
 ```
 
-Why these results: The voltage integral remains 3+7+3 = 13 V·s. The 250 ms signal grid has 12 positions; the last three lack a right endpoint. The 500 ms CAN grid generates five frames and skips one point. Read exports and analysis summaries separately; export row count does not define the integration interval.
+Why these results: The voltage integral remains 3+7+3 = 13 V·s. The 250 ms signal grid has 12 positions and the 500 ms CAN grid generates six frames. The last points of both use the last record at 3 s as their right endpoint, so no point is missing or skipped. Read exports and analysis summaries separately; export row count does not define the integration interval.
 
 [Run status and table list](../examples/results/dual-grid-yaml/result-summary.json): `completed`.
 
@@ -467,9 +521,9 @@ Why these results: The voltage integral remains 3+7+3 = 13 V·s. The 250 ms sign
 
 The table has 12 rows; the first 8 are shown here. Download the file for every row.
 
-[Download exports/export-00000001/joint.asc](../examples/results/dual-grid-yaml/exports/export-00000001/joint.asc) (203 bytes).
+[Download exports/export-00000001/joint.asc](../examples/results/dual-grid-yaml/exports/export-00000001/joint.asc) (232 bytes).
 
-[Export manifest exports/export-00000001/manifest.json](../examples/results/dual-grid-yaml/exports/export-00000001/manifest.json): frames=5, generated=5, passthrough=0, skipped_grid_points=1.
+[Export manifest exports/export-00000001/manifest.json](../examples/results/dual-grid-yaml/exports/export-00000001/manifest.json): frames=6, generated=6, passthrough=0, skipped_grid_points=0.
 
 [Download exports.jsonl](../examples/results/dual-grid-yaml/exports.jsonl) (521 bytes).
 
@@ -648,13 +702,13 @@ Purpose: Regular CAN reconstruction. Configuration: [Download](../examples/expor
 chronaxis run export-can-grid.yaml --output result-export-can-grid-yaml
 ```
 
-Why these results: The voltage integral remains 13 V·s. The 500 ms grid produces five frames at 0, 0.5, 1, 1.5, and 2 s. The 2.5 s point lacks an in-range right update and is skipped, not extrapolated.
+Why these results: The voltage integral remains 13 V·s. The 500 ms grid produces six frames at 0, 0.5, 1, 1.5, 2, and 2.5 s; the one at 2.5 s is interpolated between the frame at 2 s and the last record at 3 s.
 
 [Run status and table list](../examples/results/export-can-grid-yaml/result-summary.json): `completed`.
 
-[Download exports/export-00000000/joint.asc](../examples/results/export-can-grid-yaml/exports/export-00000000/joint.asc) (203 bytes).
+[Download exports/export-00000000/joint.asc](../examples/results/export-can-grid-yaml/exports/export-00000000/joint.asc) (232 bytes).
 
-[Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-grid-yaml/exports/export-00000000/manifest.json): frames=5, generated=5, passthrough=0, skipped_grid_points=1.
+[Export manifest exports/export-00000000/manifest.json](../examples/results/export-can-grid-yaml/exports/export-00000000/manifest.json): frames=6, generated=6, passthrough=0, skipped_grid_points=0.
 
 [Download exports.jsonl](../examples/results/export-can-grid-yaml/exports.jsonl) (259 bytes).
 
@@ -901,6 +955,34 @@ Why these results: The fixed configured offset aligns CSV timestamps with the an
 | 38.0 | complete | — |
 
 No event, window, request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
+
+
+<a id="input-mdf-minimal-yaml"></a>
+## input-mdf-minimal.yaml
+
+Purpose: Measured signals in MF4: distance driven and charging periods. Configuration: [Download](../examples/input-mdf-minimal.yaml); guide: [Read the chapter](mdf-files.md#mdf-signals).
+
+```powershell
+chronaxis run input-mdf-minimal.yaml --output result-input-mdf-minimal-yaml
+```
+
+Why these results: The speed comes every 0.5 s from 0.25 s on, from 35.25 to 35.55 km/h. Each value is used until the next sample and the last one until the end of the file at 3.5 s: 0.5×(35.25+35.3+35.35+35.4+35.45+35.5) + 0.25×35.55 = 115.0125 km/h·s, which divided by 3.6 is 31.9479 m. There is no speed in the first 0.25 s, so the status is partial. `mode` becomes Charging at 1 s and Ready at 2 s, so the charging period runs from 1 s to 2 s.
+
+[Run status and table list](../examples/results/input-mdf-minimal-yaml/result-summary.json): `completed`.
+
+**Event results: [Download full event_results.csv](../examples/results/input-mdf-minimal-yaml/event_results.csv) (1 rows)**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | charging | 1783094347 | 1783094347 | 1783094348 | ended | — |
+
+**Session results: [Download full session_results.csv](../examples/results/input-mdf-minimal-yaml/session_results.csv) (1 rows)**
+
+| distance (m) | distance status | distance note |
+| --- | --- | --- |
+| 31.947916666666668 | partial | only the valid part counted (valid coverage 92.85%); missing |
+
+No window or request/response table was produced. Only requested, actually generated results are shown; this tutorial does not enable additional tables. Use the index for other event/window examples.
 
 
 <a id="input-memory-minimal-yaml"></a>

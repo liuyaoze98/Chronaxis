@@ -1,0 +1,60 @@
+{
+  "batch_version": 1,
+  "status": "completed",
+  "output_dir": "C:\\Chronaxis-Work\\report-samples\\examples\\report-batch",
+  "process_count": 4,
+  "executor": "processes",
+  "worker_process_count": 2,
+  "fail_fast": false,
+  "cancel_requested": false,
+  "device_label": "pending",
+  "infrastructure_error": null,
+  "budget_scope": "per_task_new_analysis_layer",
+  "counts": {
+    "completed": 2,
+    "failed": 0,
+    "cancelled": 0
+  },
+  "jobs": [
+    {
+      "job_id": "job_1",
+      "status": "completed",
+      "plan_path": "C:\\Chronaxis-Work\\report-samples\\examples\\batch\\energy.yaml",
+      "plan_identity": "ef8e95c3e44bf377e724949c6e1cfe85d79497167d969ad905efc4f1b08d6c23",
+      "dataset_id": "energy",
+      "entity_id": "energy",
+      "session_id": "energy",
+      "input_identity": null,
+      "run_id": "816a79f8b83f4bdeb8dd7066bd3b1d85",
+      "error_type": null,
+      "error_message": null,
+      "elapsed_seconds": 0.8943825999740511,
+      "memory_budget_bytes": 1073741824,
+      "worker_pid": 236,
+      "output_dir": "C:\\Chronaxis-Work\\report-samples\\examples\\report-batch\\job_1_20261228_090649_667178\\output",
+      "manifest_path": "C:\\Chronaxis-Work\\report-samples\\examples\\report-batch\\job_1_20261228_090649_667178\\output\\run_manifest_20261228_090651_668344.json",
+      "error_chain": [],
+      "cleanup_pending": false
+    },
+    {
+      "job_id": "job_2",
+      "status": "completed",
+      "plan_path": "C:\\Chronaxis-Work\\report-samples\\examples\\batch\\voltage.yaml",
+      "plan_identity": "17ca9e36a4f750a1a761960df51bc9cbeb78471d969bcf8c908409f71b70d6f6",
+      "dataset_id": "can_asc_example",
+      "entity_id": "can_asc_example",
+      "session_id": "can_asc_example",
+      "input_identity": null,
+      "run_id": "d7576311ccfb405e8301f24da57e41f4",
+      "error_type": null,
+      "error_message": null,
+      "elapsed_seconds": 0.8824221999966539,
+      "memory_budget_bytes": 1073741824,
+      "worker_pid": 1220,
+      "output_dir": "C:\\Chronaxis-Work\\report-samples\\examples\\report-batch\\job_2_20261228_090649_667178\\output",
+      "manifest_path": "C:\\Chronaxis-Work\\report-samples\\examples\\report-batch\\job_2_20261228_090649_667178\\output\\run_manifest_20261228_090651_655496.json",
+      "error_chain": [],
+      "cleanup_pending": false
+    }
+  ]
+}

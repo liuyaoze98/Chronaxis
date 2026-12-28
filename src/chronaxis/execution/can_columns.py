@@ -462,12 +462,13 @@ def take_rows(chunk, order):
                           chunk.sequences[order], chunk.layouts, tuple(rows), tuple(columns))
 
 
-def merge_time_order(streams, hold=None):
+def merge_time_order(streams, hold=None, floors: 'list | None' = None):
     """把多个文件各自按时间排好的列块流归并成一条，排序键为“时间、文件位置、文件内先后”。
 
     参数: streams为迭代器list，下标即文件位置；每个迭代器按文件内顺序交出CANColumnChunk。
         hold为可选回调，每次取块后收到“当前已取出、尚未交出的行所占字节数”，供调用方记入内存预算；
         回调抛出的预算错误原样传播。
+        floors为可选的各文件最早可能的时间（纳秒，不晚于它的任何一行）；给了时，归并走到这个时间才去取这个文件，不同时占着全部文件的内存。
     返回: 生成器，逐块交出归并后的CANColumnChunk；序号列仍是各文件内的原序号，由调用方重编号。
     异常: SourceReadError为某个文件内时间回退或报文没有时间；流自身的读取错误原样传播。
     做法：每个文件只保留已取出但尚未交出的行。设H为“还可能有后续数据的文件中，已取出部分最后
@@ -479,6 +480,7 @@ def merge_time_order(streams, hold=None):
     loaded = [None] * count
     done = [False] * count
     last = [None] * count
+    later = set() if floors is None else set(range(count))  # 还没有开始取的文件。
 
     def fetch(index):
         """向一个文件再取一块，接在已取出部分之后。参数: index为文件位置。返回: None。异常: 见外层。"""
@@ -503,12 +505,12 @@ def merge_time_order(streams, hold=None):
 
     while True:
         for index in range(count):
-            if loaded[index] is None and not done[index]:
+            if loaded[index] is None and not done[index] and index not in later:
                 fetch(index)
         active = [index for index in range(count) if loaded[index] is not None]
-        if not active:
+        if not active and not later:
             return
-        bounds = [last[index] for index in active if not done[index]]
+        bounds = [last[index] for index in active if not done[index]] + [floors[index] for index in later]
         horizon = min(bounds) if bounds else None
         parts = []
         for index in active:
@@ -524,6 +526,10 @@ def merge_time_order(streams, hold=None):
             # 没有早于H的行：卡在H上的文件各多取一块，H随之前移或该文件读完。
             for index in active:
                 if not done[index] and last[index] == horizon:
+                    fetch(index)
+            for index in sorted(later):
+                if floors[index] == horizon:
+                    later.remove(index)
                     fetch(index)
             continue
         merged = concat_chunks(parts)

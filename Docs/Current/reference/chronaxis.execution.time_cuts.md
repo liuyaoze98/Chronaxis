@@ -115,7 +115,7 @@ class SourceClock
 |`zone`|tzinfo &#124; None|否|None|绝对时间的信号表与内存来源的time.timezone；没写为None（常量须自带时区，time_of_day不能用）。|
 |`zone_text`|str &#124; None|否|None|time.timezone的原文，报错时照写；没写为None。|
 
-源码：[`src/chronaxis/execution/time_cuts.py:39`](../../../src/chronaxis/execution/time_cuts.py#L39)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:39`](../../../src/chronaxis/execution/time_cuts.py#L39)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-SourceClock-__post_init__"></a>
 ### `SourceClock.__post_init__`
@@ -143,7 +143,7 @@ ValueError为文件来源带了记录来源的设置、记录来源缺第一条�
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:55`](../../../src/chronaxis/execution/time_cuts.py#L55)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:55`](../../../src/chronaxis/execution/time_cuts.py#L55)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-source_file_specs"></a>
 ## `source_file_specs`
@@ -170,7 +170,7 @@ ASCSpec、BLFSpec或CANCSVSpec的元组；信号表与内存来源为空元组�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/time_cuts.py:68`](../../../src/chronaxis/execution/time_cuts.py#L68)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:68`](../../../src/chronaxis/execution/time_cuts.py#L68)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-records_source_clock"></a>
 ## `records_source_clock`
@@ -198,7 +198,7 @@ ValueError为相对时间却没有给出第一条记录；time.timezone无法解
 
 返回类型：[SourceClock](chronaxis.execution.time_cuts.md#api-SourceClock)。
 
-源码：[`src/chronaxis/execution/time_cuts.py:86`](../../../src/chronaxis/execution/time_cuts.py#L86)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:87`](../../../src/chronaxis/execution/time_cuts.py#L87)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-read_source_clock"></a>
 ## `read_source_clock`
@@ -229,7 +229,7 @@ ValueError为信号表或内存来源（它们没有输入文件可读，用reco
 
 返回类型：[SourceClock](chronaxis.execution.time_cuts.md#api-SourceClock)。
 
-源码：[`src/chronaxis/execution/time_cuts.py:104`](../../../src/chronaxis/execution/time_cuts.py#L104)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:105`](../../../src/chronaxis/execution/time_cuts.py#L105)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ThresholdCuts"></a>
 ## `ThresholdCuts`
@@ -248,7 +248,7 @@ ThresholdCuts(comparison: TimeComparison, threshold_ns: int) -> None
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('comparison', 'cut_ns', 'after')|限定实例内部可保存的属性名（对应的时间比较、切点的分析时间、从切点起的值）；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/time_cuts.py:120`](../../../src/chronaxis/execution/time_cuts.py#L120)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:121`](../../../src/chronaxis/execution/time_cuts.py#L121)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ThresholdCuts-__init__"></a>
 ### `ThresholdCuts.__init__`
@@ -276,7 +276,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:132`](../../../src/chronaxis/execution/time_cuts.py#L132)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:133`](../../../src/chronaxis/execution/time_cuts.py#L133)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ThresholdCuts-value_at"></a>
 ### `ThresholdCuts.value_at`
@@ -303,7 +303,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/time_cuts.py:143`](../../../src/chronaxis/execution/time_cuts.py#L143)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:144`](../../../src/chronaxis/execution/time_cuts.py#L144)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ThresholdCuts-next_cut"></a>
 ### `ThresholdCuts.next_cut`
@@ -330,7 +330,7 @@ ThresholdCuts.next_cut(after_ns: int) -> 'tuple[int, bool] | None'
 
 返回类型：tuple[int, bool] &#124; None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:147`](../../../src/chronaxis/execution/time_cuts.py#L147)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:148`](../../../src/chronaxis/execution/time_cuts.py#L148)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ThresholdCuts-cuts"></a>
 ### `ThresholdCuts.cuts`
@@ -358,7 +358,7 @@ ThresholdCuts.cuts(start_ns: int, end_ns: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/time_cuts.py:151`](../../../src/chronaxis/execution/time_cuts.py#L151)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:152`](../../../src/chronaxis/execution/time_cuts.py#L152)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ThresholdCuts-values_at"></a>
 ### `ThresholdCuts.values_at`
@@ -385,7 +385,7 @@ ThresholdCuts.values_at(times: 'np.ndarray') -> 'np.ndarray'
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/execution/time_cuts.py:155`](../../../src/chronaxis/execution/time_cuts.py#L155)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:156`](../../../src/chronaxis/execution/time_cuts.py#L156)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ThresholdCuts-cut_times"></a>
 ### `ThresholdCuts.cut_times`
@@ -414,7 +414,7 @@ ThresholdCuts.cut_times(low_ns: int, high_ns: int, extra: int) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/execution/time_cuts.py:163`](../../../src/chronaxis/execution/time_cuts.py#L163)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:164`](../../../src/chronaxis/execution/time_cuts.py#L164)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RecordMap"></a>
 ## `_RecordMap`
@@ -433,7 +433,7 @@ _RecordMap(entries: tuple) -> None
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('entries',)|限定实例内部可保存的属性名（每个文件第一条报文的当地记录时间与分析时间之差的换算表）；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/time_cuts.py:172`](../../../src/chronaxis/execution/time_cuts.py#L172)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:173`](../../../src/chronaxis/execution/time_cuts.py#L173)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RecordMap-__init__"></a>
 ### `_RecordMap.__init__`
@@ -460,7 +460,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:182`](../../../src/chronaxis/execution/time_cuts.py#L182)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:183`](../../../src/chronaxis/execution/time_cuts.py#L183)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RecordMap-to_analysis"></a>
 ### `_RecordMap.to_analysis`
@@ -487,7 +487,7 @@ _RecordMap.to_analysis(record_ns: int) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/time_cuts.py:186`](../../../src/chronaxis/execution/time_cuts.py#L186)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:187`](../../../src/chronaxis/execution/time_cuts.py#L187)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RecordMap-to_record"></a>
 ### `_RecordMap.to_record`
@@ -514,7 +514,7 @@ _RecordMap.to_record(analysis_ns: int) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/time_cuts.py:197`](../../../src/chronaxis/execution/time_cuts.py#L197)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:198`](../../../src/chronaxis/execution/time_cuts.py#L198)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_RecordMap-to_record_array"></a>
 ### `_RecordMap.to_record_array`
@@ -543,7 +543,7 @@ int64当地记录时间数组。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/execution/time_cuts.py:208`](../../../src/chronaxis/execution/time_cuts.py#L208)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:209`](../../../src/chronaxis/execution/time_cuts.py#L209)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts"></a>
 ## `DailyCuts`
@@ -563,7 +563,7 @@ DailyCuts(comparison: TimeComparison, mapping: _RecordMap) -> None
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('comparison', 'mapping', 'start', 'end', 'constant', 'day_cuts', 'windows')|限定实例内部可保存的属性名（对应的时间比较、记录时间的换算、每天为真的起点与终点、永远为真或为假时的值，以及按天缓存的切点）；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/time_cuts.py:229`](../../../src/chronaxis/execution/time_cuts.py#L229)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:230`](../../../src/chronaxis/execution/time_cuts.py#L230)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-__init__"></a>
 ### `DailyCuts.__init__`
@@ -591,7 +591,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:246`](../../../src/chronaxis/execution/time_cuts.py#L246)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:247`](../../../src/chronaxis/execution/time_cuts.py#L247)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-_window"></a>
 ### `DailyCuts._window`
@@ -618,7 +618,7 @@ DailyCuts._window(day: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/time_cuts.py:260`](../../../src/chronaxis/execution/time_cuts.py#L260)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:261`](../../../src/chronaxis/execution/time_cuts.py#L261)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-_day"></a>
 ### `DailyCuts._day`
@@ -647,7 +647,7 @@ DailyCuts._day(day: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/time_cuts.py:274`](../../../src/chronaxis/execution/time_cuts.py#L274)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:275`](../../../src/chronaxis/execution/time_cuts.py#L275)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-_around"></a>
 ### `DailyCuts._around`
@@ -676,7 +676,7 @@ DailyCuts._around(time_ns: int, before: int, after: int) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/execution/time_cuts.py:285`](../../../src/chronaxis/execution/time_cuts.py#L285)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:286`](../../../src/chronaxis/execution/time_cuts.py#L286)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-value_at"></a>
 ### `DailyCuts.value_at`
@@ -703,7 +703,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/time_cuts.py:294`](../../../src/chronaxis/execution/time_cuts.py#L294)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:295`](../../../src/chronaxis/execution/time_cuts.py#L295)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-next_cut"></a>
 ### `DailyCuts.next_cut`
@@ -730,7 +730,7 @@ DailyCuts.next_cut(after_ns: int) -> 'tuple[int, bool] | None'
 
 返回类型：tuple[int, bool] &#124; None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:301`](../../../src/chronaxis/execution/time_cuts.py#L301)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:302`](../../../src/chronaxis/execution/time_cuts.py#L302)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-cuts"></a>
 ### `DailyCuts.cuts`
@@ -758,7 +758,7 @@ DailyCuts.cuts(start_ns: int, end_ns: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/time_cuts.py:310`](../../../src/chronaxis/execution/time_cuts.py#L310)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:311`](../../../src/chronaxis/execution/time_cuts.py#L311)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-values_at"></a>
 ### `DailyCuts.values_at`
@@ -785,7 +785,7 @@ DailyCuts.values_at(times: 'np.ndarray') -> 'np.ndarray'
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/execution/time_cuts.py:321`](../../../src/chronaxis/execution/time_cuts.py#L321)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:322`](../../../src/chronaxis/execution/time_cuts.py#L322)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DailyCuts-cut_times"></a>
 ### `DailyCuts.cut_times`
@@ -814,7 +814,7 @@ DailyCuts.cut_times(low_ns: int, high_ns: int, extra: int) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/execution/time_cuts.py:346`](../../../src/chronaxis/execution/time_cuts.py#L346)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:347`](../../../src/chronaxis/execution/time_cuts.py#L347)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TimeCut"></a>
 ## `TimeCut`
@@ -833,7 +833,7 @@ class TimeCut
 |`comparison`|[TimeComparison](chronaxis.core.time_conditions.md#api-TimeComparison)|是|无|在这一刻变化的时间比较。|
 |`value`|bool|是|无|从这一刻起该比较的值。|
 
-源码：[`src/chronaxis/execution/time_cuts.py:361`](../../../src/chronaxis/execution/time_cuts.py#L361)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:362`](../../../src/chronaxis/execution/time_cuts.py#L362)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RuleTimeCuts"></a>
 ## `RuleTimeCuts`
@@ -852,7 +852,7 @@ RuleTimeCuts(by_comparison: dict) -> None
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('by_comparison',)|限定实例内部可保存的属性名（一条规则里每个时间比较对应的切点对象）；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/execution/time_cuts.py:369`](../../../src/chronaxis/execution/time_cuts.py#L369)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:370`](../../../src/chronaxis/execution/time_cuts.py#L370)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RuleTimeCuts-__init__"></a>
 ### `RuleTimeCuts.__init__`
@@ -879,7 +879,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:379`](../../../src/chronaxis/execution/time_cuts.py#L379)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:380`](../../../src/chronaxis/execution/time_cuts.py#L380)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RuleTimeCuts-value_at"></a>
 ### `RuleTimeCuts.value_at`
@@ -907,7 +907,7 @@ KeyError为比较不属于这条规则。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/time_cuts.py:383`](../../../src/chronaxis/execution/time_cuts.py#L383)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:384`](../../../src/chronaxis/execution/time_cuts.py#L384)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RuleTimeCuts-next_cut"></a>
 ### `RuleTimeCuts.next_cut`
@@ -934,7 +934,7 @@ RuleTimeCuts.next_cut(after_ns: int) -> 'int | None'
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:388`](../../../src/chronaxis/execution/time_cuts.py#L388)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:389`](../../../src/chronaxis/execution/time_cuts.py#L389)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RuleTimeCuts-values_at"></a>
 ### `RuleTimeCuts.values_at`
@@ -962,7 +962,7 @@ KeyError为比较不属于这条规则。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/execution/time_cuts.py:393`](../../../src/chronaxis/execution/time_cuts.py#L393)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:394`](../../../src/chronaxis/execution/time_cuts.py#L394)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RuleTimeCuts-changes_at"></a>
 ### `RuleTimeCuts.changes_at`
@@ -989,7 +989,7 @@ bool数组。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/execution/time_cuts.py:401`](../../../src/chronaxis/execution/time_cuts.py#L401)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:402`](../../../src/chronaxis/execution/time_cuts.py#L402)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RuleTimeCuts-cut_times"></a>
 ### `RuleTimeCuts.cut_times`
@@ -1018,7 +1018,7 @@ RuleTimeCuts.cut_times(low_ns: int, high_ns: int, extra: int) -> 'np.ndarray'
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/execution/time_cuts.py:411`](../../../src/chronaxis/execution/time_cuts.py#L411)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:412`](../../../src/chronaxis/execution/time_cuts.py#L412)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RuleTimeCuts-cuts"></a>
 ### `RuleTimeCuts.cuts`
@@ -1046,7 +1046,7 @@ TimeCut元组。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/time_cuts.py:423`](../../../src/chronaxis/execution/time_cuts.py#L423)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:424`](../../../src/chronaxis/execution/time_cuts.py#L424)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-rule_time_cuts"></a>
 ## `rule_time_cuts`
@@ -1075,7 +1075,7 @@ PlanValidationError为常量与文件不符（来源没有日期、文件没有�
 
 返回类型：[RuleTimeCuts](chronaxis.execution.time_cuts.md#api-RuleTimeCuts)。
 
-源码：[`src/chronaxis/execution/time_cuts.py:434`](../../../src/chronaxis/execution/time_cuts.py#L434)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:435`](../../../src/chronaxis/execution/time_cuts.py#L435)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-comparison_cuts"></a>
 ## `comparison_cuts`
@@ -1104,7 +1104,7 @@ PlanValidationError同rule_time_cuts。
 
 返回类型：[ThresholdCuts](chronaxis.execution.time_cuts.md#api-ThresholdCuts) &#124; [DailyCuts](chronaxis.execution.time_cuts.md#api-DailyCuts)。
 
-源码：[`src/chronaxis/execution/time_cuts.py:451`](../../../src/chronaxis/execution/time_cuts.py#L451)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:452`](../../../src/chronaxis/execution/time_cuts.py#L452)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-elapsed_zero"></a>
 ## `elapsed_zero`
@@ -1132,7 +1132,7 @@ PlanValidationError为来源的文件都没有报文。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/time_cuts.py:475`](../../../src/chronaxis/execution/time_cuts.py#L475)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:476`](../../../src/chronaxis/execution/time_cuts.py#L476)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_require_dates"></a>
 ## `_require_dates`
@@ -1161,7 +1161,7 @@ PlanValidationError为没有文件有报文，或有的文件没有日期。原�
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/time_cuts.py:496`](../../../src/chronaxis/execution/time_cuts.py#L496)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:497`](../../../src/chronaxis/execution/time_cuts.py#L497)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_record_map"></a>
 ## `_record_map`
@@ -1189,7 +1189,7 @@ PlanValidationError为来源没有日期（ASC没有日期行）、文件都没�
 
 返回类型：[_RecordMap](chronaxis.execution.time_cuts.md#api-_RecordMap)。
 
-源码：[`src/chronaxis/execution/time_cuts.py:514`](../../../src/chronaxis/execution/time_cuts.py#L514)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:515`](../../../src/chronaxis/execution/time_cuts.py#L515)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_utc_time"></a>
 ## `_utc_time`
@@ -1218,7 +1218,7 @@ PlanValidationError为不是带日期的日期时间，或常量没有时区而�
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/time_cuts.py:540`](../../../src/chronaxis/execution/time_cuts.py#L540)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:541`](../../../src/chronaxis/execution/time_cuts.py#L541)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_utc_day_map"></a>
 ## `_utc_day_map`
@@ -1246,13 +1246,13 @@ PlanValidationError为来源没写time.timezone，或写的是地区名（偏移
 
 返回类型：[_RecordMap](chronaxis.execution.time_cuts.md#api-_RecordMap)。
 
-源码：[`src/chronaxis/execution/time_cuts.py:569`](../../../src/chronaxis/execution/time_cuts.py#L569)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/time_cuts.py:570`](../../../src/chronaxis/execution/time_cuts.py#L570)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-431"></a>
-### 第431行匿名函数
+<a id="lambda-432"></a>
+### 第432行匿名函数
 
 ```python
 lambda cut: (cut.time_ns, order[cut.comparison])

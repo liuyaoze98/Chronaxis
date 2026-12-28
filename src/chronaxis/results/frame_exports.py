@@ -21,11 +21,13 @@ from ..core.validation import require_identifier, require_text
 from ..execution.history import _metadata_bytes
 from ..legacy.records import LegacyRawFrame, StoredRawFrame, frame_to_dict
 from ..legacy.export_write import LegacyCANProcessWrite
+from ..sources.frame_kinds import unhandled_kind
 from ..sources.raw_can import RawCANRecord
 from ..sources.text_can_decode import DecodedCANRecord
 from ..timebase.conversion import require_int64_ns, checked_add_ns, convert_time
 from .budget import _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from .export_files import ExportFiles
+from .frame_names import FORMATS
 
 _EPOCH_ORDINAL = date(1970,1,1).toordinal()
 _WEEKDAYS = ('Mon','Tue','Wed','Thu','Fri','Sat','Sun')
@@ -66,9 +68,9 @@ class FrameExportSpec:
         # 筛选条件只能是FrameFilter（已在读取配置时核对各项），不接受字典等未核对的写法。
         if self.frame_filter is not None and type(self.frame_filter) is not FrameFilter:
             raise ValueError('frame_filter must be a FrameFilter')
-        # csv只由直接导出写出（FIX-CSV-01）；逐帧写出只有asc与blf。
-        if self.format not in ('asc','blf','csv') or type(self.output_offset_ns) is not int:
-            raise ValueError('Frame export needs the format asc, blf or csv and an integer offset')
+        # csv与mf4只由直接导出写出（FIX-CSV-01、MF4-01）；逐帧写出只有asc与blf。
+        if self.format not in FORMATS or type(self.output_offset_ns) is not int:
+            raise ValueError('Frame export needs the format asc, blf, csv or mf4 and an integer offset')
         # 是否分开写出只能是bool，不按真假值猜。
         if type(self.split) is not bool:
             raise ValueError('split must be true or false: true writes one file per source file, false merges them into one file')
@@ -91,8 +93,9 @@ class FrameExportSpec:
         # 目标时区只在来源时区已知时用于换算；不知道来源时区时不能假定两者相同或不同。
         elif self.timezone_offset_minutes is not None and self.source_timezone_offset_minutes is None:
             raise ValueError('The source has no time zone, so it cannot be converted to the target time zone; leave out timezone if the zones are the same')
-        if self.format=='blf' and self.source_time_reference=='relative' and self.capture_date is None:
-            raise ValueError('The BLF file header needs a date: write capture_date when exporting BLF from elapsed seconds')
+        if self.format in ('blf','mf4') and self.source_time_reference=='relative' and self.capture_date is None:
+            name=self.format.upper()
+            raise ValueError(f'The {name} file header needs a date: write capture_date when exporting {name} from elapsed seconds')
 
     def date_origin_ns(self):
         """取得capture_date当地零点。参数: 无。返回: 不带时区的当地时间纳秒，未填写为0。异常: int64溢出。
@@ -118,7 +121,7 @@ def split_output_names(paths: 'Sequence[Path | str]', export_format: str, templa
 
     参数:
         paths (Sequence[Path | str]): 来源的各个文件路径（配置里的先后，已展开目录与通配符）。
-        export_format (str): 'asc'、'blf'或'csv'。
+        export_format (str): 'asc'、'blf'、'csv'或'mf4'。
         template (str): 用户给的名字（frame_names.name_template核对过、不带扩展名）；多个源文件时必须含{source}。
     返回: 与paths一一对应的输出文件名元组；中文等非ASCII字符照样保留。
     异常: ValueError为名字里有{source}以外没填的占位符、填入后含不允许的字符或超过frame_names.NAME_LIMIT个字符，
@@ -250,12 +253,14 @@ def _asc_line(record,output_ns):
         raise ValueError('ASC standard frame ID is longer than 11 bits')
     if frame.is_error_frame:
         # 标准错误行不能保存数据帧附加字段；完整原值保在索引，清单明确格式损失。
-        expected={'arbitration_id':0,'is_extended_id':False,'dlc':0,'data':b'',
-                  'bitrate_switch':False,'error_state_indicator':False,'is_remote_frame':False}
-        if not frame.is_fd:
-            expected['is_rx']=True
+        # CANoe只认“时间右对齐11列、通道后两个空格”的错误帧行，例如“   0.500000 1  ErrorFrame”（BUG-ASC-007，用户2026-12-28在CANoe里核对）：
+        # 不补空格的“0.500000 1 ErrorFrame”与CAN FD通道上的简写“CANFD 1 Rx ErrorFrame”它都认不出，Trace里看不到这些错误帧。
+        # 所以CAN FD通道上的错误帧也写成这一种；这一行里没有方向、也没有CAN FD的标记，两项与其余写不进去的字段一起记为格式损失。
+        expected={'arbitration_id':0,'is_extended_id':False,'dlc':0,'data':b'','bitrate_switch':False,
+                  'error_state_indicator':False,'is_remote_frame':False,'is_fd':False,'is_rx':True}
         losses=tuple(k for k,v in expected.items() if getattr(frame,k)!=v)
-        body=f'CANFD {channel} {direction} ErrorFrame' if frame.is_fd else f'{channel} ErrorFrame'
+        prefix=f'{prefix:>11}'
+        body=f'{channel}  ErrorFrame'
     else:
         losses=()
         if frame.is_remote_frame:
@@ -268,7 +273,15 @@ def _asc_line(record,output_ns):
             lengths=(0,1,2,3,4,5,6,7,8,12,16,20,24,32,48,64)
             if frame.dlc!=len(frame.data) or frame.dlc not in lengths:
                 raise ValueError('ASC FD length and DLC do not match')
-            body=f'CANFD {channel} {direction} {identifier} {int(frame.bitrate_switch)} {int(frame.error_state_indicator)} {lengths.index(frame.dlc):x} {frame.dlc} '+frame.data.hex(' ')
+            # CANoe按固定列宽读CANFD行（BUG-ASC-005）：时间右对齐11列、通道右对齐3列、方向后3个空格、ID（连同扩展帧的x）右对齐8列、
+            # 两个空格加名称一栏32个空格，然后是BRS、ESI、DLC编码、字节数（右对齐2列）与数据字节；单空格的写法它读不出。
+            # 后面是规范3.4节的8个附加字段：持续时间、位数、Flags、CRC与4个位时序。Flags为0x1000（CAN FD帧）加0x2000（BRS）、0x4000（ESI）；
+            # 其余的量程序不知道，按规范写0。
+            flags=0x1000|(0x2000 if frame.bitrate_switch else 0)|(0x4000 if frame.error_state_indicator else 0)
+            prefix=f'{prefix:>11}'
+            body=(f'CANFD {channel:>3} {direction}   {identifier:>8}  {"":32} {int(frame.bitrate_switch)} {int(frame.error_state_indicator)} '
+                  f'{lengths.index(frame.dlc):x} {frame.dlc:>2}'+''.join(f' {byte:02x}' for byte in frame.data)
+                  +f' {0:>8} {0:>4} {flags:>8x} 0 {0:>8} {0:>8} {0:>8} {0:>8}')
         else:
             # 经典数据帧DLC 9–15按CAN标准表示8字节（BUG-ASC-002），按原编码写出（如d e），读回与原帧一致。
             if type(frame.dlc) is not int or not 0<=frame.dlc<=15 or min(frame.dlc,8)!=len(frame.data):
@@ -402,6 +415,9 @@ def export_can_frames(records,spec,interval,destination,budget,*,source,device_l
         if spec.format=='asc':
             # 文件头要等首帧确定日期行后再写；空导出在结束时补写不带日期的文件头。
             owner.select_file(file_name)
+        elif spec.format!='blf':
+            # 逐帧导出只写ASC与BLF；CSV只有直接导出。
+            raise unhandled_kind(spec.format,'frame by frame export')
         else:
             try:
                 owner.worker=LegacyCANProcessWrite(budget,owner.temporary/file_name)
@@ -415,7 +431,7 @@ def export_can_frames(records,spec,interval,destination,budget,*,source,device_l
         count=generated=limited=skipped=0
         max_float_error=0
         last=last_output=None
-        counters={}  # 校正计数器时这个文件的接续状态（CAN-TOOLS-03/C3）；不校正时不用。
+        counters={}  # 这个文件的接续状态：校正时的计数器（CAN-TOOLS-03/C3）、噪声的随机数发生器（CAN-TOOLS-04/C1）；都没有时一直为空。
         for raw in owner.reader:
             if check_cancel is not None:
                 check_cancel()
@@ -448,8 +464,9 @@ def export_can_frames(records,spec,interval,destination,budget,*,source,device_l
                 output_ns=clock.output(record)
                 if edits is not None and type(record.frame.channel) is int:
                     # 按信号改写：在帧对象上换数据（通道从0起，改写的通道从1起），之后的写出照旧；
-                    # 打开校正时计数器按这个文件接续（逐帧导出一次只写一个文件，状态随这次调用）。
-                    changed=edits.apply_frame(record.frame,record.frame.channel+1,record.time_ns,output_ns,state=counters)
+                    # 打开校正时计数器按这个文件接续（逐帧导出一次只写一个文件，状态随这次调用）；取值表里的秒数从日期行算起，与直接导出相同。
+                    changed=edits.apply_frame(record.frame,record.frame.channel+1,record.time_ns,output_ns,state=counters,
+                                              date_line_ns=clock.date_line_ns,clock_shift_ns=output_ns-record.output_time_ns)
                     if changed is not record.frame:
                         record=replace(record,frame=changed)
                 # 写出文件的时间必须不减；逐文件偏移或日期不一致造成倒退时拒绝发布，不在写出时重排。

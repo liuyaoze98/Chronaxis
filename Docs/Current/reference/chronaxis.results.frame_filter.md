@@ -28,6 +28,7 @@ FilterSeen在筛选的同时记下文件里出现过的ID与通道，只在筛�
 |[`_within`](#api-_within)|判断各ID是否落在任一范围内。|
 |[`FilterSeen`](#api-FilterSeen)|筛选时顺带记下文件里出现过的报文ID与通道（不论是否保留），供“筛选后一帧都没有”的报错使用。|
 |[`FilterSeen.__init__`](#api-FilterSeen-__init__)|建立空记录。|
+|[`FilterSeen.count`](#api-FilterSeen-count)|把一批帧（筛选之前的）计入各时间段的帧数。|
 |[`FilterSeen.note`](#api-FilterSeen-note)|记下一批帧的ID与通道。|
 |[`FilterSeen.describe`](#api-FilterSeen-describe)|写成一句说明。|
 |[`FrameFilter`](#api-FrameFilter)|一组筛选条件（不可变）。|
@@ -41,7 +42,7 @@ FilterSeen在筛选的同时记下文件里出现过的ID与通道，只在筛�
 
 ```python
 from dataclasses import dataclass
-from .direct_frames import EXTENDED_BIT, KIND_REMOTE
+from .direct_frames import EXTENDED_BIT
 ```
 
 </details>
@@ -71,7 +72,7 @@ _id_text(value: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_filter.py:28`](../../../src/chronaxis/results/frame_filter.py#L28)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:28`](../../../src/chronaxis/results/frame_filter.py#L28)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_single_id"></a>
 ## `_single_id`
@@ -99,7 +100,7 @@ ValueError为写法看不懂或超出0到0x1FFFFFFF（报错文字以where开头
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/frame_filter.py:33`](../../../src/chronaxis/results/frame_filter.py#L33)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:33`](../../../src/chronaxis/results/frame_filter.py#L33)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_id_ranges"></a>
 ## `parse_id_ranges`
@@ -127,7 +128,7 @@ ValueError为某项不是整数或文字、写法看不懂、超出范围，或�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_filter.py:54`](../../../src/chronaxis/results/frame_filter.py#L54)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:54`](../../../src/chronaxis/results/frame_filter.py#L54)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_channels"></a>
 ## `parse_channels`
@@ -155,7 +156,7 @@ ValueError为不是正整数（报错文字以位置开头）。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/results/frame_filter.py:89`](../../../src/chronaxis/results/frame_filter.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:89`](../../../src/chronaxis/results/frame_filter.py#L89)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_within"></a>
 ## `_within`
@@ -183,7 +184,7 @@ _within(identifier: np.ndarray, ranges: tuple) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_filter.py:106`](../../../src/chronaxis/results/frame_filter.py#L106)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:106`](../../../src/chronaxis/results/frame_filter.py#L106)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FilterSeen"></a>
 ## `FilterSeen`
@@ -192,13 +193,14 @@ _within(identifier: np.ndarray, ranges: tuple) -> np.ndarray
 
 状态: standard为长2048的bool数组，标准帧ID出现过的位置为True；extended为出现过的扩展帧ID集合；
 channels为出现过的通道集合。只增不减；内存与不同ID的个数成正比，与帧数无关。
+before为各时间段里筛选前的帧数（HTML-REPORT-01），与ranges一一对应；没给ranges时为空列表，不数。
 
 ```python
-FilterSeen() -> None
+FilterSeen(ranges: tuple=()) -> None
 ```
 
 
-源码：[`src/chronaxis/results/frame_filter.py:121`](../../../src/chronaxis/results/frame_filter.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:121`](../../../src/chronaxis/results/frame_filter.py#L121)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FilterSeen-__init__"></a>
 ### `FilterSeen.__init__`
@@ -206,15 +208,14 @@ FilterSeen() -> None
 建立空记录。
 
 ```python
-FilterSeen.__init__() -> None
+FilterSeen.__init__(ranges: tuple=()) -> None
 ```
 
-参数：无显式参数。
+#### 参数
 
-
-#### 参数说明
-
-无。
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`ranges`|tuple|否|()|位置或关键字。要数筛选前帧数的各段((起点或None, 终点或None), ...)，纳秒，含起点、不含终点，None表示那一端不限； 空元组表示不数。|
 
 #### 返回说明
 
@@ -226,7 +227,34 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_filter.py:128`](../../../src/chronaxis/results/frame_filter.py#L128)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:129`](../../../src/chronaxis/results/frame_filter.py#L129)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-FilterSeen-count"></a>
+### `FilterSeen.count`
+
+把一批帧（筛选之前的）计入各时间段的帧数。
+
+```python
+FilterSeen.count(times: np.ndarray) -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`times`|np.ndarray|是|无|位置或关键字。各帧判断范围用的时间，int64纳秒，不减。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+返回类型：None。
+
+源码：[`src/chronaxis/results/frame_filter.py:138`](../../../src/chronaxis/results/frame_filter.py#L138)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FilterSeen-note"></a>
 ### `FilterSeen.note`
@@ -256,7 +284,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_filter.py:134`](../../../src/chronaxis/results/frame_filter.py#L134)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:148`](../../../src/chronaxis/results/frame_filter.py#L148)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FilterSeen-describe"></a>
 ### `FilterSeen.describe`
@@ -284,7 +312,7 @@ FilterSeen.describe() -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/frame_filter.py:150`](../../../src/chronaxis/results/frame_filter.py#L150)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:164`](../../../src/chronaxis/results/frame_filter.py#L164)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameFilter"></a>
 ## `FrameFilter`
@@ -306,7 +334,7 @@ class FrameFilter
 |`exclude_ids`|tuple|否|()|去掉的ID范围，写法同ids；空表示不去掉。|
 |`channels`|tuple|否|()|只保留的通道（从1起）；空表示不按通道选。|
 
-源码：[`src/chronaxis/results/frame_filter.py:162`](../../../src/chronaxis/results/frame_filter.py#L162)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:176`](../../../src/chronaxis/results/frame_filter.py#L176)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameFilter-__post_init__"></a>
 ### `FrameFilter.__post_init__`
@@ -334,7 +362,7 @@ TypeError、ValueError为形状不对、超出范围或三项都空。
 
 返回类型：None。
 
-源码：[`src/chronaxis/results/frame_filter.py:173`](../../../src/chronaxis/results/frame_filter.py#L173)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:187`](../../../src/chronaxis/results/frame_filter.py#L187)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameFilter-to_record"></a>
 ### `FrameFilter.to_record`
@@ -362,7 +390,7 @@ dict，只含写了的项；ID写成十六进制文字，范围写成“下限-�
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/frame_filter.py:185`](../../../src/chronaxis/results/frame_filter.py#L185)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:199`](../../../src/chronaxis/results/frame_filter.py#L199)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameFilter-mask"></a>
 ### `FrameFilter.mask`
@@ -378,7 +406,7 @@ FrameFilter.mask(kind: np.ndarray, columns: 'FrameColumns', seen: 'FilterSeen | 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`kind`|np.ndarray|是|无|位置或关键字。帧型（KIND_*，uint8）。|
-|`columns`|FrameColumns|是|无|位置或关键字。帧字段；错误帧、CAN FD帧等逐帧处理的帧在columns.special里放原帧。|
+|`columns`|FrameColumns|是|无|位置或关键字。帧字段；错误帧与不规整的CAN FD帧在columns.special里放原帧。|
 |`seen`|[FilterSeen](chronaxis.results.frame_filter.md#api-FilterSeen) &#124; None|否|None|位置或关键字。给出时顺带记下这批帧的ID与通道。|
 
 #### 返回说明
@@ -387,11 +415,11 @@ FrameFilter.mask(kind: np.ndarray, columns: 'FrameColumns', seen: 'FilterSeen | 
 
 #### 异常说明
 
-无。做法: 经典数据帧与远程帧直接取字段列（通道从1起；ID最高位是扩展帧标志，去掉后比较）；逐帧处理的帧（帧型大于远程帧）从原帧取通道（原帧通道从0起，加1）、ID与是否错误帧。整批数组运算，逐帧处理的帧才逐个看。
+无。做法: 直接取字段列（通道从1起；ID最高位是扩展帧标志，去掉后比较）；放了原帧的帧从原帧取通道（原帧通道从0起，加1）、ID与是否错误帧。整批数组运算，放了原帧的才逐个看。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/results/frame_filter.py:197`](../../../src/chronaxis/results/frame_filter.py#L197)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:211`](../../../src/chronaxis/results/frame_filter.py#L211)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameFilter-accepts"></a>
 ### `FrameFilter.accepts`
@@ -418,7 +446,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/results/frame_filter.py:231`](../../../src/chronaxis/results/frame_filter.py#L231)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:243`](../../../src/chronaxis/results/frame_filter.py#L243)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_frame_filter"></a>
 ## `parse_frame_filter`
@@ -446,4 +474,4 @@ PlanValidationError为不是对象、有不认识的键、某项不是列表、�
 
 返回类型：[FrameFilter](chronaxis.results.frame_filter.md#api-FrameFilter) &#124; None。
 
-源码：[`src/chronaxis/results/frame_filter.py:247`](../../../src/chronaxis/results/frame_filter.py#L247)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/frame_filter.py:259`](../../../src/chronaxis/results/frame_filter.py#L259)（行号对应 Chronaxis 0.7.0 源码）。

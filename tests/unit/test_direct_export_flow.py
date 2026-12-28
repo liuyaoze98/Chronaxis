@@ -161,7 +161,8 @@ class DirectExportFlowTests(unittest.TestCase):
                 mock.patch.object(record_exports, 'export_can_frames', counted('old', record_exports.export_can_frames)), \
                 mock.patch.object(record_exports.RecordExports, '_fall_back', counted('fallback', record_exports.RecordExports._fall_back)):
             try:
-                plan = AnalysisPlan.from_dict(deepcopy(raw))
+                # 两条路径的结果要逐字节对照；HTML报告（默认写，HTML-REPORT-01/C1）写着生成时间与耗时，这里关掉。
+                plan = AnalysisPlan.from_dict({**deepcopy(raw), 'outputs': {**deepcopy(raw['outputs']), 'html_report': False}})
                 with AnalysisRunner().run(plan, work) as result:
                     budget = result.spool.budget
                     published = result.write(output)
@@ -271,11 +272,12 @@ class DirectExportFlowTests(unittest.TestCase):
 
     def kept_lines(self, old, new):
         """对照ASC到ASC的帧文件：文件头与结尾相同，各行时间文字相同，读回的帧相同。参数: old、new为两份frames.asc。
-        返回: None。异常: 断言失败。"""
+        返回: None。异常: 断言失败。
+        报文行以时间开头，前面可以有空格：直接导出照抄原行，逐帧导出按生成格式重写，生成的CAN FD行时间右对齐、前面有空格（BUG-ASC-005）。"""
         before, after = old.read_bytes().split(b'\r\n'), new.read_bytes().split(b'\r\n')
         self.assertEqual(len(after), len(before), new)
         for one, two in zip(before, after):
-            if one[:1].isdigit():
+            if one.lstrip()[:1].isdigit():
                 self.assertEqual(two.split()[0], one.split()[0], new)
             else:
                 self.assertEqual(two, one, new)

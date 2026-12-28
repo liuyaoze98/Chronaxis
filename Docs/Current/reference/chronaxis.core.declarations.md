@@ -64,7 +64,7 @@ class DeclaredSource
 |`input_identity`|str|是|无|规范声明身份，与实际数据身份分别保存。|
 |`offset_ns`|int|否|0|显式固定偏移，不自动估计漂移。|
 
-源码：[`src/chronaxis/core/declarations.py:26`](../../../src/chronaxis/core/declarations.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/declarations.py:26`](../../../src/chronaxis/core/declarations.py#L26)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DeclaredSource-__post_init__"></a>
 ### `DeclaredSource.__post_init__`
@@ -96,7 +96,7 @@ TypeError/ValueError/TimeOverflowError为配置错误。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/declarations.py:39`](../../../src/chronaxis/core/declarations.py#L39)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/declarations.py:39`](../../../src/chronaxis/core/declarations.py#L39)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DeclarationBindings"></a>
 ## `DeclarationBindings`
@@ -128,7 +128,7 @@ class DeclarationBindings
 |`temporal_inputs`|tuple[tuple[str, tuple[str, ...]], ...]|否|()|每项由变换名及其物理信号别名元组组成，联合依赖同步检查沿此表还原到采集来源。|
 |`identity`|str|不填写|构造时计算|配置身份，不是执行绑定SHA。|
 
-源码：[`src/chronaxis/core/declarations.py:59`](../../../src/chronaxis/core/declarations.py#L59)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/declarations.py:59`](../../../src/chronaxis/core/declarations.py#L59)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DeclarationBindings-__post_init__"></a>
 ### `DeclarationBindings.__post_init__`
@@ -160,7 +160,7 @@ TypeError/ValueError为结构错误、名称冲突、来源错误或同步关系
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/declarations.py:80`](../../../src/chronaxis/core/declarations.py#L80)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/declarations.py:80`](../../../src/chronaxis/core/declarations.py#L80)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DeclarationBindings-resolve"></a>
 ### `DeclarationBindings.resolve`
@@ -187,7 +187,7 @@ ValueError为名称非法或未知。
 
 返回类型：[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition)。
 
-源码：[`src/chronaxis/core/declarations.py:166`](../../../src/chronaxis/core/declarations.py#L166)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/declarations.py:166`](../../../src/chronaxis/core/declarations.py#L166)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-DeclarationBindings-require_synchronized"></a>
 ### `DeclarationBindings.require_synchronized`
@@ -195,14 +195,15 @@ ValueError为名称非法或未知。
 按实际联合依赖检查声明的公共时间基准。
 
 ```python
-DeclarationBindings.require_synchronized(names: tuple[str, ...]) -> None
+DeclarationBindings.require_synchronized(names: tuple[str, ...], sources: tuple[str, ...]=()) -> None
 ```
 
 #### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`names`|tuple[str, ...]|是|无|位置或关键字。names为原信号简单别名tuple。|
+|`names`|tuple[str, ...]|是|无|位置或关键字。names为原信号简单别名tuple|
+|`sources`|tuple[str, ...]|否|()|位置或关键字。sources为另外一起使用、但没有用到它的信号的来源名tuple（例如被导出报文的来源），省略为没有。|
 
 #### 返回说明
 
@@ -218,4 +219,4 @@ TypeError/ValueError为容器、别名或同步缺项。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/declarations.py:184`](../../../src/chronaxis/core/declarations.py#L184)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/declarations.py:184`](../../../src/chronaxis/core/declarations.py#L184)（行号对应 Chronaxis 0.7.0 源码）。

@@ -1,0 +1,6 @@
+seconds,"PackVoltage(1,BMS_Status,vehicle.dbc)",seconds,"Mode(1,BMS_Status,vehicle.dbc)"
+0,401.2,0,Idle
+1,350,1,Charging
+2,360.5,2,Charging
+3,,3,7
+3.5,401.2,,

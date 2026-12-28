@@ -216,6 +216,7 @@ class TextCANObservationRead:
         self._decoder=self._raw_store=self._current=self._validator=self._runtime_metadata=self._observation=None
         self._binding_projection=None
         self._worker_process_count=0
+        self.file_facts=()  # 各输入文件的(帧数, 最早, 最晚)，读完时从解码器取下（HTML-REPORT-01/C3）。
         self._records=[]
         self._column=0
         # 按块模式的当前列块与已交付到的行号；逐条模式不使用。
@@ -499,6 +500,7 @@ class TextCANObservationRead:
             self._raw_store.seal()
         # 关闭解析器后仍要为清单保留实际启动数，不能等到会话收尾再猜。
         self._worker_process_count=self.worker_process_count
+        self.file_facts=tuple(self._decoder.file_facts)
         self._decoder.close()
         self._decoder=None
         self._observation=fact

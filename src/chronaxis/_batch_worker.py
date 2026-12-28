@@ -57,7 +57,9 @@ def worker_main(connection, fast_cancel=None):
                 continue
             try:
                 job = restore_job(packet)
-                outcome = _run_job(job, Path(directory), backend, Event(), Event())
+                # 任务消息里只有关掉报告时才有html_report这一项；没有时照任务自己的配置。
+                options = {'html_report': packet['html_report']} if 'html_report' in packet else {}
+                outcome = _run_job(job, Path(directory), backend, Event(), Event(), **options)
             except BaseException as error:
                 outcome = BatchJobResult(packet['job_id'], 'failed',
                     plan_path=packet.get('path'), error_type=type(error).__name__,

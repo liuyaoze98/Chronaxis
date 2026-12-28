@@ -64,7 +64,17 @@ class ConfigurationSchemaTests(unittest.TestCase):
         # TIME-COND-01：有条件字段的8种规则（window_delta以外）各新增time_source（8处），824项。
         # CAN-TOOLS-03/C2：outputs.can_frames新增edits、fix_counter_checksum、protection；edits一项里field（含bits及其9个键，共17项）、
         # signal、value、raw、when及其rule、window共24项，protection一项里10个键，共37项，861项。
-        self.assertEqual(count,861)
+        # CAN-TOOLS-04/B1：四处bits各新增bit（共4处），865项。
+        # CAN-TOOLS-04/D1：edits一项里新增choices、points、table、columns、signals、wave、apply、connect、outside、overflow、origin、repeat、period（13项）；
+        # signals的一项8个键与它的bits里10个键（18项）；wave的六种写法（sine 5、pulse 6、saw 6、exp 4、noise两种各4，29项），925项。
+        # CAN-TOOLS-04/D2：edits一项里新增from（1项），926项。
+        # CAN-TOOLS-04/B4：edits一项里新增values（1项），927项。
+        # MF4-01/A5：来源新增can_mdf一种（与can_asc相同，少读取器里version、encoding、trigger_block_time三项），32项，959项。
+        # MF4-01/C：新增signal_mdf来源（自己的时间、文件与说明字段）、测量信号的field（group与channel，通用一份、只有测量来源时一份），
+        # “单位与状态表必填”的条件移到顶层，共增加37项，1007项。
+        # HTML-REPORT-01/C1：outputs新增html_report（1项），1008项。
+        # HTML-REPORT-01/E5：html_report可以写成一段，新增curves、extra_signals、pre、post（4项），1012项。
+        self.assertEqual(count,1012)
 
     def test_current_analysis_examples_and_all_three_local_references_validate(self):
         """有效分析、批量和共享定义都能离线标准校验；被引用的当前结构确实生效。参数: 无。返回: None。异常: 断言/引用错误。"""

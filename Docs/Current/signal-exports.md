@@ -1,12 +1,12 @@
 # 信号CSV导出与重采样
 
-`outputs.signal_csv`导出指定原信号的更新记录；可另外设置等间隔线性插值。它不改变分析中的积分结果。共同范围、文件发布与当前环境限制见[输出配置](exports.md)。
+`outputs.signal_csv`导出指定原信号的更新记录；可另外设置等间隔线性插值。要写成测量软件能打开的MF4，用写法相同的[`outputs.signal_mf4`](mdf-files.md#mdf-export)，两个可以同时写。它不改变分析中的积分结果。共同范围、文件发布与当前环境限制见[输出配置](exports.md)。
 
 只想看报文按DBC解出来的值、不做分析时，用[报文解码导出CSV](frame-decode.md)（`chronaxis can decode`）：不用在`signals`里逐个定义信号，写DBC与要导出的报文就能把全部信号写进一个CSV。两者的分工见那一章开头的对照表。
 
 ## 完整最小例与网格扩展
 
-[export-signal-minimal.yaml](examples/export-signal-minimal.yaml)从随附的quickstart.asc和teaching.dbc读取power，积分仍为38J，额外导出[0,6)内0、1、3、4秒的4条原更新。来源和信号已定义；设备标签为可选说明，省略不影响导出。
+[export-signal-minimal.yaml](examples/export-signal-minimal.yaml)从随附的quickstart.asc和teaching.dbc读取power，积分仍为38J，额外导出0、1、3、4秒的4条原更新；记录到6秒为止，6秒那一条是别的报文。来源和信号已定义；设备标签为可选说明，省略不影响导出。
 
 [export-signal-grid.yaml](examples/export-signal-grid.yaml)增加500ms网格、max_gap=3s，输出12行网格点0～5.5秒。0.5秒线性估计为3W；4.5、5、5.5秒缺少范围内右端更新，保留missing而不外推。积分仍为38J。运行`chronaxis run 文件名.yaml --output 结果目录`，读取CLI返回的manifest，再按其中exports.index_file和exports.directory定位本次导出索引及original.csv或resampled.csv。
 
@@ -48,6 +48,8 @@ outputs:                     # 选择额外导出的数据及格式；默认结�
 
 不设置resampling时，original.csv逐条保存原信号更新，是“一个时间、一条信号”一行的长表；不会把不同信号强行拼成相同采样频率。无效值在value列留空，quality记录原因；同刻不同更新仍分别保留。公开执行路径的表头是`time_ns,signal,value,unit,quality`，不含valid、status或来源引用列。
 
+整会话导出到最后一条记录为止，这一刻的更新也写出。例如电流在0、0.12、0.3秒各有一次更新，0.3秒是最后一条记录，三次更新都写出。`dataset.domain`写的终点不晚于最后一条记录时，范围含起点、不含终点，上例把终点写成0.3秒就只写出前两次；按窗口导出也是含起点、不含终点。
+
 设置resampling后，明确列入continuous的信号写入resampled.csv；其余信号按原更新写入original.csv。continuous必须是signals的子集，且是数值信号；bool、枚举、状态和计数不应当作连续物理量插值。其全部配置如下：
 
 下表字段相对于`outputs.signal_csv.resampling`，例如max_gap完整写作`outputs.signal_csv.resampling.max_gap`。
@@ -76,6 +78,8 @@ outputs:                     # 选择额外导出的数据及格式；默认结�
 
 例如每100ms导出一次，只有第10ms和第120ms的有效记录，那么第100ms的值可以估算，第0ms缺少前端记录则不能估算。
 
+整会话导出到最后一条记录为止，那一刻本身不是时间点。要估算的信号在那一刻恰好有一次更新时，这次更新用来估算它前面的时间点，自己不写出；不估算的信号在那一刻的更新照常写进original.csv。例如电压在2秒、3秒各有一次更新，3秒是最后一条记录，每250ms导出一次：2.25、2.5、2.75秒按这两次更新估算，3秒不写。按窗口导出，或者`dataset.domain`写的终点不晚于最后一条记录时，范围不含终点，终点上的更新不用，它前面的时间点记`missing_right`。
+
 同一信号同一时刻存在不同的记录时：若仅用于信号导出网格，error策略将冲突点及受影响的插值标记为missing，reason为same_time_conflict；若同一信号还参与普通计算或规则，分析状态在error策略下拒绝冲突并使任务失败。本页dual-grid.yaml还对voltage积分，因此属于后一种情形。显式选择 `same_time_policy="last_by_sequence"` 才按稳定来源序号选择最后一条，不按数值大小或线程处理先后选择。该选项填写在`signals[].same_time_policy`。公开重采样文件的表头是`time_ns,signal,value,unit,status,reason,quality`；不输出左右端点时间或来源引用。
 
 <a id="dbc-grid-example"></a>
@@ -88,4 +92,4 @@ outputs:                     # 选择额外导出的数据及格式；默认结�
 
 CAN导出使用每条报文自己的DBC周期，因此period只写mode=dbc，不填driver：Power按1秒、Voltage按0.5秒生成。两类输出分别配置，选择信号网格驱动不会改变CAN各报文周期。观测范围为[0,2)，范围末端及缺右侧有效样本时的处理沿各导出规则；应同时查看导出数据和manifest中的生成/跳过计数。
 
-本例[信号CSV](examples/dbc-grid/results/resampled.csv)在0、1秒分别输出power=10/20W、voltage=20/30V，共4行。[重建ASC](examples/dbc-grid/results/grid.asc)共5帧：Power在0、1秒，Voltage在0、0.5、1秒（20、25、30V）。Voltage的1.5秒网格点需要右侧2秒样本，但2秒是请求范围的排除端点，不能从范围外借该样本，因此跳过1点。两类输出行数不同是各自网格规则的结果。
+本例[信号CSV](examples/dbc-grid/results/resampled.csv)在0、1秒分别输出power=10/20W、voltage=20/30V，共4行。[重建ASC](examples/dbc-grid/results/grid.asc)共6帧：Power在0、1秒，Voltage在0、0.5、1、1.5秒（20、25、30、35V）。Voltage的1.5秒由1秒那一帧和2秒的最后一条记录插值得到；2秒是终点，网格不含终点，不写。两类输出行数不同是各自网格规则的结果。

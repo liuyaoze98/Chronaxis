@@ -21,6 +21,7 @@ from ..results.summary import SummaryEventRow
 from ..core.types import QualityFlag as Q
 from ..results.summary import SummarySequenceRow
 from ..sources.can_spec import can_field_from_key
+from ..sources.frame_kinds import CAN_SOURCES
 from .history import _metadata_bytes
 from .state import LatestSignalState
 from .driver_expression import DriverExpression
@@ -32,6 +33,7 @@ from .current_message_calculation import CurrentMessageCalculation
 from ..legacy.sum import LegacySkipReason
 from .record_rule_timeline import RecordRuleTimeline
 from .record_sequences import RecordSequences
+from ..planning.export_options import signal_outputs
 from ..planning.intervals import IntervalChoice
 from .record_event_durations import RecordEventDurations,is_event_duration
 from ..core.counts_v4 import OBJECT_COUNTS
@@ -39,6 +41,7 @@ from .record_object_counts import object_count_results
 from .record_scope_calculations import RecordScopeCalculations
 from .record_time_indexes import RecordTimeIndexes
 from .record_windows import RecordWindows
+from .record_edit_values import RecordEditValues
 from .record_exports import RecordExports
 from ..results.summary import SummarySegmentRow
 from ..results.summary import SummaryContributionRow
@@ -93,6 +96,9 @@ class RecordSessionCalculations:
         self._transform_stages = []
         self._transform_aliases = frozenset()
         self._time_indexes=self._windows=self._exports=None
+        self._edit_values = None  # 改写报文时from用到的各个名字随时间的值（CAN-TOOLS-04/D2）；没有改写写from时为None。
+        self._curves = None  # 报告里曲线的取数（HTML-REPORT-01/E2）；不写报告、不画曲线、没有规则或规则没有用到信号时为None。
+        self._curve_notes = ()  # 要画而这次画不了的信号，各说明一句。
         self._diagnostics=None
         self._direct_requested = direct_integrals
         self._direct_binding = self._direct_owner = None
@@ -104,6 +110,7 @@ class RecordSessionCalculations:
         self._next_sequence = 0
         # 指标状态随原写出计数；不为了概况回读结果仓。
         self._outcome_counts = dict(complete=0, partial=0, indeterminate=0, no_observation=0)
+        self._valid_for = {}  # 各信号本次实际用的有效期（纳秒），打开来源、按DBC周期补全后填好；HTML报告用。
         self._closed = self._closing = self._failed = self._started = False
         try:
             # 本层只创建子资源槽、来源索引和计数；表达式/信号声明仍借用原计划。
@@ -155,14 +162,17 @@ class RecordSessionCalculations:
                 owner.clock_group(group)
             if self._sequences is not None:
                 self._sequences.flush_before(group.time_ns)
-            if self._exports is not None and self._exports._signal is not None:
-                self._exports._signal.observe(group)
+            if self._exports is not None:
+                for signal in self._exports.signals:
+                    signal.observe(group)
             if self._state is not None:
                 selected=tuple(s for s in group.samples if s.name in self._state.definitions)
                 if selected:
                     self._state.apply(group if len(selected)==len(group.samples) else DecodedTimeGroup(group.time_ns,selected))
             if self._scope_calculations is not None:
                 self._scope_calculations.observe_group()
+            if self._edit_values is not None:
+                self._edit_values.observe_group(group.time_ns)
             if self._sequences is not None:
                 self._sequences.drivers(group)
             for index,(calculation, expressions) in enumerate(zip(self._calculations, self._expressions)):
@@ -232,7 +242,7 @@ class RecordSessionCalculations:
         session_values = choices = definitions = source_cursors = state = None
         try:
             session_values, choices = self._prepare_requests(spool)
-            if self._direct_frames is not None and self._plan.outputs.signal_csv is None:
+            if self._direct_frames is not None and not signal_outputs(self._plan.outputs):
                 # 只有原帧导出、没有信号导出：导出对象只记范围，不参与读取循环，不影响下面各条读取路径的选择。
                 # 同时有信号导出时两者共用一个导出索引，由_prepare_input_state建立。
                 self._direct_exports = self._new(RecordExports, 'record_exports_cleanup_owner',
@@ -244,6 +254,9 @@ class RecordSessionCalculations:
             if self._execute_parallel_integrals(session_values):
                 self._finish_direct_exports()
                 return
+            options = self._plan.outputs
+            if options.html_report and options.report_options.curves and self._plan.rules:
+                self._prepare_curves()
             definitions, source_cursors, state = self._prepare_input_state(choices)
             self._prepare_operators(session_values, choices, definitions, source_cursors, state)
             from .column_session import column_session_applies, ColumnSession
@@ -253,6 +266,9 @@ class RecordSessionCalculations:
                 self._merge_columns()
             else:
                 self._merge_sources()
+            if self._curves is not None:
+                # 输入读完，曲线的数据也就齐了；先交还它占的内存，再整理结果。
+                self._curves.close()
             if self._direct_owner is not None:
                 self._direct_owner.finish(self._source_ends.get(self._direct_binding.source))
             self._complete_results(session_values, spool)
@@ -264,6 +280,19 @@ class RecordSessionCalculations:
             # 只解除编排帧对已交付声明和资源的借用，不关闭调用方结果仓。
             session_values = choices = definitions = source_cursors = state = spool = None
             self._spool = self._append_result = None
+
+    def _prepare_curves(self) -> None:
+        """定下报告的曲线要留哪些信号，建好取数对象（HTML-REPORT-01/E2）；一个信号都没有时不建。
+
+        参数: 无。返回: None。异常: 无；额度不够时取数对象自己记下原因，不影响分析。
+        要在建立来源之前调用：只为曲线多读的信号要一并读进来。
+        """
+        from .curve_capture import CurveCapture, curve_choice
+        choice = curve_choice(self._plan, self._requirements)
+        self._curve_notes = choice.notes
+        if choice.names:
+            self._curves = CurveCapture(self._budget, self._path / 'curves',
+                tuple(item.definition for item in self._plan.signals if item.definition.name in choice.names), choice.added)
 
     def _execute_parallel_integrals(self, requests):
         """为适用的自动后端任务执行文件内面积并行（concatenate）或组点并行（time_order）。
@@ -296,6 +325,7 @@ class RecordSessionCalculations:
             self._require_closed(owner)
             self._cursors.pop()
             return False
+        self._valid_for = {item.name: item.valid_for_ns for item in owner._definitions}
         for request, result in zip(requests, owner.execute()):
             self._emit_event_duration(request, None, result)
         return True
@@ -379,6 +409,8 @@ class RecordSessionCalculations:
         try:
             plan = self._plan
             needed=self._requirements
+            # 只为报告的曲线多读的信号（HTML-REPORT-01/E2）：读取与归组带上它们，状态与各种计算都不知道它们。
+            side=frozenset() if self._curves is None else self._curves.added
             active_transforms=tuple(t for t in plan.transforms if t.name in needed.transform_names)
             self._transform_aliases=frozenset(t.name for t in active_transforms)
             if plan.diagnostics.trace or plan.diagnostics.integrity:
@@ -389,7 +421,7 @@ class RecordSessionCalculations:
             clocks={name for source in needed.sources for name in source.clock_aliases}
             group_names=set(needed.ordinary_sample_aliases)|clocks
             state_names=set(needed.analysis_sample_aliases)|clocks|self._transform_aliases
-            export_names=set() if plan.outputs.signal_csv is None else set(plan.outputs.signal_csv.spec.signals)
+            export_names={name for _,output in signal_outputs(plan.outputs) for name in output.spec.signals}
             export_sources={item.definition.source for item in plan.signals if item.definition.name in export_names}
             for request in plan.message_calculations:
                 values.update(request.expr.dependencies)
@@ -406,10 +438,11 @@ class RecordSessionCalculations:
             expressions.extend(expr for calc in plan.calculations for expr in (calc.signal, calc.condition)
                                if expr is not None)
             expressions.extend(t.expression for t in active_transforms)
+            expressions.extend(plan.edit_values)
             requested_codes = {name for expr in expressions for name in code_dependencies(expr.root)}
             definitions = tuple(replace(item.definition, capture_code=True) if item.definition.name in requested_codes
                                 else item.definition for item in plan.signals
-                                if item.definition.name in values | clocks)
+                                if item.definition.name in values | clocks | side)
             from .same_frame_integrals import direct_integral_inputs, same_frame_binding
             direct = self._direct_requested and direct_integral_inputs(plan) is not None
             state = None
@@ -420,10 +453,15 @@ class RecordSessionCalculations:
                 keys = tuple(dict.fromkeys((item.channel, item.frame_id, item.is_extended, item.is_fd) for item in selectors))
                 retain_frames=plan.outputs.can_frames is not None and plan.outputs.can_frames.source==source.name
                 source_requirement=needed.for_source(source.name)
+                added=tuple(item for item in source_definitions if item.name in side)
+                if added and source.source_type in CAN_SOURCES:
+                    source_requirement=replace(source_requirement,decode_frame_ids=tuple(dict.fromkeys(
+                        (*source_requirement.decode_frame_ids,*(can_field_from_key(item.field).frame_id for item in added)))))
                 if source_requirement.active:
                     cursor = self._new(RecordSourceCursor, 'record_source_cleanup_owner',
-                        plan, source, source_definitions, values, clocks, self._budget,
-                        self._path / ('input-' + source.name), group_names=() if direct else group_names,
+                        plan, source, source_definitions, values | side, clocks, self._budget,
+                        self._path / ('input-' + source.name), group_names=() if direct else group_names | side,
+                        side_names=frozenset(item.name for item in added),
                         message_consumer=self._consume_direct_update if direct else self._consume_message if keys or self._diagnostics is not None else None, message_keys=keys,observe_bounds=observe_bounds or source.name in export_sources,retain_frames=retain_frames,requirements=source_requirement,
                         # 逐消息计算按列处理的前提：不是同帧直接积分、没有开诊断、不要逐条贡献明细。
                         message_columns=(self._consume_message_columns if keys and not direct and self._diagnostics is None
@@ -434,6 +472,8 @@ class RecordSessionCalculations:
             # 不提前构造带假有效期的计算状态；无关信号不进入definitions。
             from .signal_validity import resolve_signal_validity
             definitions = resolve_signal_validity(definitions, source_cursors)
+            self._valid_for = {item.name: item.valid_for_ns for item in definitions}
+            definitions = tuple(item for item in definitions if item.name not in side)
             if direct:
                 cursor = source_cursors[definitions[0].source]
                 self._direct_binding = same_frame_binding(definitions, cursor.metadata['fields'])
@@ -463,11 +503,14 @@ class RecordSessionCalculations:
                 # 游标已用原始None请求创建；每轮前瞻后改成真实已读范围。
                 plan = replace(plan, dataset=replace(plan.dataset, domain=Interval(0, 0)))
                 self._plan = plan
+            if export_names and self._direct_binding is None and len(self._cursors) == 1 and self._cursors[0].column_blocks:
+                # 只导出、不参与计算的信号也放进状态：按列的路径只认状态里的信号，少一个就得整个改回逐组处理，慢好几倍。计算结果不受影响。
+                state_names |= export_names
             if self._direct_binding is None and (state_names or observe_bounds):
                 state = self._state = self._new(LatestSignalState, 'state_cleanup_owner',
                     self._budget, tuple(item for item in definitions if item.name in state_names), plan.dataset.session_id,
                     declaration_owner=self._declaration_owner)
-            if plan.outputs.can_frames is not None or plan.outputs.signal_csv is not None:
+            if plan.outputs.can_frames is not None or signal_outputs(plan.outputs):
                 # 走直接导出且同时有信号导出时，原帧导出的声明一并交给这个导出对象（此时plan已不含原帧导出）。
                 self._exports=self._new(RecordExports,'record_exports_cleanup_owner',
                     plan,self._budget,self._path/'exports',self._cursors,direct=self._direct_frames)
@@ -577,6 +620,12 @@ class RecordSessionCalculations:
                 self._scope_calculations=self._new(RecordScopeCalculations,'record_scope_calculations_cleanup_owner',
                     plan,state,self._budget,self._path,steps,scope_requests,self._source_ends,self._emit_event_duration,
                     selection_consumer=self._emit_selection)
+            if plan.edit_values:
+                # 改写报文时from用到的名字：读取时记下值随时间的变化，写出报文时按分析时间查（CAN-TOOLS-04/D2）。
+                self._edit_values=self._new(RecordEditValues,'record_edit_values_cleanup_owner',plan,state,self._budget,self._path)
+                for exports in (self._exports,self._direct_exports):
+                    if exports is not None:
+                        exports.edit_values=self._edit_values.tracks
             if plan.sequences:
                 steps={}
                 for request in plan.sequences:
@@ -630,7 +679,7 @@ class RecordSessionCalculations:
             # 仅放开本栈帧的临时引用；返回值已交付，子资源仍由会话所有者关闭。
             session_values = choices = definitions = source_cursors = state = plan = hosted_reductions = derived = request = choice = metadata = expression = condition = static = None
             descriptor = spec = factory = extra = event_requests = index_ids = drivers = steps = definition = locator = scope_requests = None
-            driver = batch_ticks = None
+            driver = batch_ticks = exports = None
 
     def _complete_results(self, session_values, spool):
         """输入真正EOF后完成尾部、统计和结果汇总，不发布未完成前缀。
@@ -824,6 +873,17 @@ class RecordSessionCalculations:
         from ..results.analysis_outcome import AnalysisOutcome
         return AnalysisOutcome(tuple(owner.outcome() for owner in self._rules),**self._outcome_counts)
 
+    def report_inputs(self) -> tuple:
+        """HTML报告要用、而计划与运行信息里没有的几样（HTML-REPORT-01/C1、C3、E2）；读取结束后、关闭之前取。
+
+        参数: 无。返回: (信号名到实际用的有效期（纳秒）的dict, 实际读到的(最早, 最晚)分析时间或None,
+            来源名到各输入文件(帧数, 最早, 最晚)的dict，不是报文文件的来源为空, 曲线的数据或None, 有的信号画不了时的说明)。异常: 无；不读任何文件。
+        只导出原始报文、没有建立读取的分析，前三样都没有。
+        """
+        starts = [owner.observed_start for owner in self._cursors if owner.observed_start is not None]
+        ends = [owner.observed_end for owner in self._cursors if owner.observed_end is not None]
+        return dict(self._valid_for), (min(starts), max(ends)) if starts and ends else None, {owner.source_name: tuple(owner.file_facts) for owner in self._cursors}, self._curves, self._curve_notes
+
     def transition_times(self):
         """收集各跳转规则补写时刻所需的时间差。参数: 无。返回: tuple，每项见RecordRuleTimeline.transition_times。异常: 规则已关闭。"""
         return tuple(item for owner in self._rules if (item := owner.transition_times) is not None)
@@ -1001,8 +1061,9 @@ class RecordSessionCalculations:
                       self._event_durations, self._exports, self._direct_exports):
             if owner is not None:
                 owner._plan = self._plan
-        if self._exports is not None and self._exports._signal is not None:
-            self._exports._signal.update_observation(self._plan)
+        if self._exports is not None:
+            for signal in self._exports.signals:
+                signal.update_observation(self._plan)
 
     def _merge_columns(self):
         """按列驱动时的读取循环：每读一批，先更新已观测范围，再把这一批整批算完。
@@ -1052,6 +1113,8 @@ class RecordSessionCalculations:
                 for cursor in self._cursors:
                     if cursor._finished and cursor.observed_end is not None:
                         self._source_ends[cursor.source_name] = cursor.observed_end
+                if self._edit_values is not None:
+                    self._edit_values.observe_ends(self._source_ends)
                 if self._sequences is not None:
                     self._sequences.bounds(self._cursors,self._source_ends)
                 if not self._rules_begun:
@@ -1079,11 +1142,17 @@ class RecordSessionCalculations:
                 count = sum(len(head.samples) for head in live if head.time_ns == time)
                 _reserve_owned_ram(self, 16384 + count*1024, '_group_cost')
                 samples = tuple(sample for head in live if head.time_ns == time for sample in head.samples)
-                group = DecodedTimeGroup(time, samples)
-                if self._transform_stages:
-                    self._transform_stages[0].push(group)
-                else:
-                    self._consume_group(group)
+                if self._curves is not None:
+                    # 曲线先留下这一组，再把只为它多读的样本拿掉：分析看到的时间组与不画曲线时完全相同。
+                    self._curves.observe_group(time, samples)
+                    if self._curves.added:
+                        samples = tuple(sample for sample in samples if sample.name not in self._curves.added)
+                if samples:
+                    group = DecodedTimeGroup(time, samples)
+                    if self._transform_stages:
+                        self._transform_stages[0].push(group)
+                    else:
+                        self._consume_group(group)
                 group = samples = live = None
                 for cursor, head in zip(self._cursors, heads):
                     if head is not None and head.time_ns == time:
@@ -1129,6 +1198,10 @@ class RecordSessionCalculations:
         _release_owned_ram(self, self._message_cost, '_message_cost')
         self._close_slot('_pending')
         self._close_slot('_columns')
+        if self._curves is not None and self._failed:
+            # 没有做完的分析不写报告，留下的数据没有用处；做完的留到报告写完。
+            self._curves.discard()
+        self._close_slot('_curves')
         for stage in self._transform_stages:
             stage.close()
         self._transform_stages.clear()
@@ -1148,6 +1221,7 @@ class RecordSessionCalculations:
         self._close_slot('_sequences')
         self._close_slot('_event_durations')
         self._close_slot('_scope_calculations')
+        self._close_slot('_edit_values')
         self._close_slot('_windows')
         self._close_slot('_time_indexes')
         for index,owner in enumerate(self._rules or ()):

@@ -308,6 +308,12 @@
       "device_label": "school",
       "author": "liuyaoze",
       "change": "TIME-COND-01：为新增模块execution.time_cuts的四个内部类（ThresholdCuts、_RecordMap、DailyCuts、RuleTimeCuts）补__slots__说明。只补参考注释，不改任何行为说明；其余新增函数的参数类型与说明都写在源码里。"
+    },
+    "mf4_01": {
+      "updated_at": "2026-12-22T17:04:00+08:00",
+      "device_label": "school",
+      "author": "liuyaoze",
+      "change": "MF4-01：已有接口的说明里只写了ASC、BLF的地方补上MF4（参数类型与来源种类），不改其他行为说明；新模块的参数与字段说明都写在源码里。"
     }
   },
   "chronaxis.core.conditional_time_reduction.require_conditional_time_series": {
@@ -1391,7 +1397,7 @@
     "parameters": {},
     "fields": {
       "source": "本计划CAN来源名，如bus；不能填写信号CSV来源。",
-      "spec": "FrameExportSpec，描述ASC/BLF格式、原时间解释和日期。",
+      "spec": "FrameExportSpec，描述写出的格式（ASC、BLF、MF4或CSV）、原时间解释和日期。",
       "resampling": "可选FrameGridSpec；None保留原始采样，不创建网格帧。",
       "rules": "FrameRebuildRule元组；每项声明报文身份、连续字段和禁止修改的字段。",
       "scope": "`\"session\"`导出本次分析范围；`\"segments\"`按某个窗口生成的每个片段分别导出。",
@@ -1556,7 +1562,7 @@
         "description": "采集日期的UTC偏移，整数分钟；例如北京时间480。 None表示未提供；需要用采集日期构造BLF绝对时间时必须补齐。"
       }
     },
-    "summary": "声明报文写成ASC还是BLF，以及怎样解释原时间。无日期数据写BLF须明确采集日期和时区。"
+    "summary": "声明报文写成哪种格式（ASC、BLF、MF4或CSV），以及怎样解释原时间。无日期数据写BLF或MF4须明确采集日期和时区。"
   },
   "chronaxis.results.frame_exports.ExportCANFrame": {
     "parameters": {},
@@ -2881,7 +2887,7 @@
     "fields": {
       "decode_scope": "`\"requested\"`解码本次需要的报文和字段；`\"all\"`保留全解码与完整诊断。该字段记录或指定的是解码范围。",
       "input_check": "`\"auto\"`按本计划实际要计算的内容检查输入；`\"full\"`检查全部原帧及时间，即使某帧不参与指标也检查它。",
-      "file_merge": "控制本来源文件记录的组合顺序。auto在运行开始时按文件头选择：BLF各文件不交叠按顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可比较时按时间归并。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。配置省略时为auto；直接构造本对象时默认concatenate。与进程数独立。",
+      "file_merge": "控制本来源文件记录的组合顺序。auto在运行开始时按文件头选择：BLF、MF4各文件不交叠按顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可比较时按时间归并。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。配置省略时为auto；直接构造本对象时默认concatenate。与进程数独立。",
       "file_merge_notes": "auto选择的说明，由运行开始的选择步骤写入，供运行清单显示；不参与对象比较。"
     }
   },
@@ -2917,7 +2923,7 @@
   },
   "chronaxis.planning.models.SourcePlan": {
     "fields": {
-      "source_type": "来源种类：`memory`读配置中的记录，`signal_csv`读已解码的信号表，`can_blf`读BLF报文，`can_asc`读ASC报文，`raw_can_csv`读原始报文CSV。它们对应不同config对象，不能只改source_type就改变文件格式。"
+      "source_type": "来源种类：`memory`读配置中的记录，`signal_csv`读已解码的信号表，`can_blf`读BLF报文，`can_asc`读ASC报文，`can_mdf`读MF4报文，`signal_mdf`读MDF、MF4里的测量信号，`raw_can_csv`读原始报文CSV。它们对应不同config对象，不能只改source_type就改变文件格式。"
     }
   },
   "chronaxis.core.temporal.TemporalRule": {
@@ -2934,7 +2940,7 @@
       "observation_end_ns": {
         "description": "已知来源末点坐标，否则unknown。 None表示末端范围未知，不自动用请求终点补齐。"
       },
-      "source_type": "填SourceType.MEMORY，表示已准备好的内存信号。这是底层内存模型；公共AnalysisRunner另外支持CSV、BLF、ASC及原始CAN CSV，见[输入](../inputs.md)。"
+      "source_type": "填SourceType.MEMORY，表示已准备好的内存信号。这是底层内存模型；公共AnalysisRunner另外支持CSV、BLF、ASC、MDF、MF4及原始CAN CSV，见[输入](../inputs.md)。"
     }
   },
   "chronaxis.core.models.TimebaseSpec": {
@@ -9776,7 +9782,7 @@
     "summary": "把结果行先写到专用临时目录，内存中只保留有限缓冲；写入结束后按稳定顺序合并各部分。之后可顺序读取并发布结果。写入或关闭失败时保留错误和清理所需资源，避免把不完整文件当作完成结果。"
   },
   "chronaxis.results.text_can_metadata": {
-    "summary": "记录本次ASC或原始报文CSV读取使用的解析设置、DBC和实际起止时间。这些信息放入文本CAN的运行清单，便于复核输入；它不代表原BLF读取路径的检查结果。"
+    "summary": "记录本次ASC、MF4或原始报文CSV读取使用的解析设置、DBC和实际起止时间。这些信息放入文本CAN的运行清单，便于复核输入；它不代表原BLF读取路径的检查结果。"
   },
   "chronaxis.batch.models.Closable.close": {
     "返回": "返回None，不返回额外的计算值。"
@@ -16093,7 +16099,7 @@
       },
       "inferred_type": {
         "type": "str | None",
-        "description": "已编译来源格式；None按明确路径后缀推导ASC/BLF，CSV/内存须显式类型。"
+        "description": "已编译来源格式；None按明确路径后缀推导ASC、BLF、MF4，CSV/内存须显式类型。"
       }
     }
   },
@@ -16372,7 +16378,7 @@
   "chronaxis.sources.text_can_spec.CANTextSpec": {
     "fields": {
       "input_check": "auto按任务所需的时间序列检查；full要求完整来源顺序。普通ASC/混合来源的auto只核所需通道/ID顺序，全部已解析帧在同次读取中用于来源最早/最晚范围；原帧导出仍要求完整顺序。不是解码范围或输出开关。",
-      "file_merge": "控制本来源文件记录的组合顺序。auto在运行开始时按文件头选择：BLF各文件不交叠按顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可比较时按时间归并。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。配置省略时为auto；直接构造本对象时默认concatenate。与进程数独立。",
+      "file_merge": "控制本来源文件记录的组合顺序。auto在运行开始时按文件头选择：BLF、MF4各文件不交叠按顺序接续，交叠不超过1秒按时间归并，超过1秒报错；ASC各文件时间可比较时按时间归并。concatenate按声明文件顺序接续，沿用任务输入检查范围；time_order检查各文件所需时间非递减后，按时间/文件位置/局部序号稳定归并，不平移或去重。配置省略时为auto；直接构造本对象时默认concatenate。与进程数独立。",
       "file_merge_notes": "auto选择与ASC分卷对齐的说明，由运行开始的选择步骤写入，供运行清单显示；不参与对象比较。"
     }
   },
@@ -22403,7 +22409,7 @@
   "chronaxis._control_models.pack_input": {
     "parameters": {
       "item": {
-        "type": "ASCSpec | BLFSpec | CANCSVSpec",
+        "type": "ASCSpec | BLFSpec | MDFSpec | CANCSVSpec",
         "description": "一个已确定格式的输入声明；只展开相应固定字段和路径文本，不打开文件。"
       }
     }
@@ -23886,7 +23892,7 @@
   "chronaxis.sources.file_merge_auto.decide_file_merge": {
     "parameters": {
       "inputs": {
-        "type": "tuple[ASCSpec | BLFSpec, ...]",
+        "type": "tuple[ASCSpec | BLFSpec | MDFSpec, ...]",
         "description": "同一来源的全部输入声明，按paths顺序。"
       },
       "file_merge": {
@@ -24424,7 +24430,7 @@
     "parameters": {
       "source": {
         "type": "SourcePlan",
-        "description": "当前计划唯一的ASC/BLF来源，沿用普通并行CAN读取的源配置和解码政策。"
+        "description": "当前计划唯一的ASC、BLF或MF4来源，沿用普通并行CAN读取的源配置和解码政策。"
       },
       "definitions": {
         "type": "tuple[SignalDefinition, ...]",
@@ -24781,7 +24787,7 @@
     "parameters": {
       "spec": {
         "type": "CANTextSpec",
-        "description": "同一来源的连续ASC/BLF输入，file_merge必须为concatenate；保留原路径、时基和读取政策。"
+        "description": "同一来源的连续ASC、BLF或MF4输入，file_merge必须为concatenate；保留原路径、时基和读取政策。"
       },
       "signals": {
         "type": "Sequence[SignalDefinition]",
@@ -24801,7 +24807,7 @@
     "parameters": {
       "spec": {
         "type": "CANTextSpec",
-        "description": "同一来源的连续ASC/BLF输入，file_merge必须为concatenate；保留原路径、时基和读取政策。"
+        "description": "同一来源的连续ASC、BLF或MF4输入，file_merge必须为concatenate；保留原路径、时基和读取政策。"
       },
       "signals": {
         "type": "Sequence[SignalDefinition]",
@@ -24825,7 +24831,7 @@
     "parameters": {
       "spec": {
         "type": "CANTextSpec",
-        "description": "同一来源的连续ASC/BLF输入，file_merge必须为concatenate；保留原路径、时基和读取政策。"
+        "description": "同一来源的连续ASC、BLF或MF4输入，file_merge必须为concatenate；保留原路径、时基和读取政策。"
       },
       "signals": {
         "type": "Sequence[SignalDefinition]",
@@ -25458,7 +25464,7 @@
     "parameters": {
       "spec": {
         "type": "CANTextSpec",
-        "description": "file_merge为time_order的单一ASC/BLF来源声明。"
+        "description": "file_merge为time_order的单一ASC、BLF或MF4来源声明。"
       },
       "budget": {
         "type": "ResourceBudget",
@@ -27397,7 +27403,7 @@
         "description": "计划里的原帧导出项（outputs.can_frames）：给出来源名、写出规格与导出范围。"
       },
       "files": {
-        "type": "tuple[ASCSpec | BLFSpec, ...]",
+        "type": "tuple[ASCSpec | BLFSpec | MDFSpec, ...]",
         "description": "被导出来源各文件的读取声明，按配置里的先后；与分析读取所用的声明相同。"
       },
       "file_merge": {
@@ -27518,7 +27524,7 @@
     "parameters": {
       "stamp_ns": {
         "type": "numpy.ndarray",
-        "description": "各帧在文件内的时间，int64纳秒数组：ASC为行时间，BLF为对象时间，尚未加任何平移。"
+        "description": "各帧在文件内的时间，int64纳秒数组：ASC为行时间，BLF为对象时间，MF4为时间通道的值，尚未加任何平移。"
       },
       "kind": {
         "type": "numpy.ndarray",
@@ -27538,7 +27544,7 @@
       },
       "field": {
         "type": "numpy.ndarray | None",
-        "description": "仅ASC：每行行首到时间文字末尾的字节数，int64数组；改写时间时用它找到时间字段。BLF为None。"
+        "description": "仅ASC：每行行首到时间文字末尾的字节数，int64数组；改写时间时用它找到时间字段。BLF与MF4为None。"
       },
       "columns": {
         "type": "FrameColumns | None",
@@ -28165,11 +28171,11 @@
         "description": "这个文件在配置里的先后，从0开始；时间相同时靠前的文件先写。"
       },
       "spec": {
-        "type": "ASCSpec | BLFSpec | CANCSVSpec",
+        "type": "ASCSpec | BLFSpec | MDFSpec | CANCSVSpec",
         "description": "这个文件的读取声明。"
       },
       "scanner": {
-        "type": "ASCFileScanner | BLFFileScanner | CSVFileScanner",
+        "type": "ASCFileScanner | BLFFileScanner | MDFFileScanner | CSVFileScanner",
         "description": "这个文件的扫描器，由本对象负责关闭。"
       },
       "rows": {
@@ -28209,7 +28215,7 @@
   "chronaxis.results.direct_frame_export.DirectFrameExport.__init__": {
     "parameters": {
       "files": {
-        "type": "Sequence[ASCSpec | BLFSpec]",
+        "type": "Sequence[ASCSpec | BLFSpec | MDFSpec]",
         "description": "被导出来源各文件的读取声明，按配置里的先后。"
       },
       "file_merge": {
@@ -28349,7 +28355,7 @@
   "chronaxis.results.direct_frame_export.export_frames_directly": {
     "parameters": {
       "files": {
-        "type": "Sequence[ASCSpec | BLFSpec]",
+        "type": "Sequence[ASCSpec | BLFSpec | MDFSpec]",
         "description": "被导出来源各文件的读取声明，按配置里的先后。"
       },
       "file_merge": {

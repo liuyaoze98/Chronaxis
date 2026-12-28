@@ -1,0 +1,61 @@
+{
+  "status": "completed",
+  "run": {
+    "run_id": "816a79f8b83f4bdeb8dd7066bd3b1d85",
+    "plan_hash": "ef8e95c3e44bf377e724949c6e1cfe85d79497167d969ad905efc4f1b08d6c23",
+    "backend": "numpy",
+    "config_version": 4,
+    "started_at": "2026-12-28T01:06:51.199341+00:00",
+    "device_label": "pending",
+    "software_version": "0.7.0",
+    "source_time_interpretation": "original-record-times",
+    "parsing_policy": "requested-fields-and-driver-times",
+    "process_count": 1,
+    "worker_process_count": 0,
+    "retain_work": false,
+    "detailed_diagnostics": false,
+    "session_ids": [
+      "energy"
+    ],
+    "analysis_outcome": {
+      "rules": [],
+      "calculations": {
+        "complete": 3,
+        "partial": 0,
+        "indeterminate": 0,
+        "no_observation": 0
+      }
+    }
+  },
+  "ended_at": "2026-12-28T01:06:51.670007+00:00",
+  "error_counts": {
+    "output": 0
+  },
+  "row_counts": {
+    "calculations": 1
+  },
+  "table_format": "readable_csv",
+  "outputs": [
+    {
+      "name": "session_results_20261228_090651_668344.csv",
+      "bytes": 215
+    },
+    {
+      "name": "run_report_20261228_090651_668344.html",
+      "bytes": 9188
+    }
+  ],
+  "presentation": {
+    "version": 1,
+    "time_unit": "s",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
+    "common_identity": {
+      "dataset_id": "energy",
+      "entity_id": "energy",
+      "session_id": "energy"
+    }
+  },
+  "result_messages": [],
+  "manifest_file": "run_manifest_20261228_090651_668344.json"
+}

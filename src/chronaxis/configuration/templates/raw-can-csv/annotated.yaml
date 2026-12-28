@@ -9,7 +9,7 @@ sources:                            # Input sources; each gives the data locatio
       '1': data/sample.dbc          # DBC file for this channel; the path is relative to this config file, and the channel key must be a string
     time:                           # Type, unit, common start and correction offset of the input times
       unit: s                       # Unit of the input times; write a supported unit such as s, ms, us or ns, as the file uses
-    source_type: raw_can_csv        # Data format: memory for in-memory records, signal_csv for a table of values, can_blf/can_asc/raw_can_csv for raw CAN
+    source_type: raw_can_csv        # Data format: memory for in-memory records, signal_csv for a table of values, signal_mdf for signals of a measurement file, can_blf/can_asc/can_mdf/raw_can_csv for raw CAN
     reader:                         # Text parsing, column mapping or decoding for this source; the fields allowed depend on the source format
       time_format: numeric          # Text format of the raw CSV times; match the time column in the file
       layout:                       # How each frame is built from the raw CAN CSV

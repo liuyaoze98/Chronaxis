@@ -82,16 +82,16 @@ domain.end|设置分析终点；连续时长不包含该端点，按希望分析
 register('sources[].paths[].', '''
 path|指定这个文件的路径；相对路径从本配置文件所在目录计算
 offset|给这个文件的时间加固定偏移；依据时钟校准结果填写
-start|给出这个文件记录开始的当地时刻；替代ASC日期行或BLF文件头
+start|给出这个文件记录开始的当地时刻；替代ASC日期行或BLF、MF4文件头
 channel_map|只用于报文文件转换：把这个文件的报文改记为别的通道；整数为全部改记，{"原通道": 新通道}逐个通道改
 time_shift|只用于报文文件转换：把这个文件的报文时间整体挪动；带单位，负数往前挪
 ''')
 register('sources[].', '''
 file_merge|选择文件在时间上怎么接；merge_by_time按记录时间排（默认），strict_validation按先后读，move_to_follow把后一个文件挪到前一个后面
 name|给本来源取计划内唯一名称；下方signals.source引用这个名称
-source_type|选择数据格式；memory内存记录、signal_csv物理量表、can_blf/can_asc/raw_can_csv原始CAN
+source_type|选择数据格式；memory内存记录、signal_csv物理量表、signal_mdf测量文件里的信号、can_blf/can_asc/can_mdf/raw_can_csv原始CAN
 path|指定单个输入文件；相对路径从本配置文件所在目录计算
-paths|指定文件、目录或通配符；同次记录分卷放在同一来源，ASC和BLF可混用
+paths|指定文件、目录或通配符；同次记录分卷放在同一来源，ASC、BLF和MF4可混用
 time_column|填写CSV时间列的实际表头，大小写和文件一致
 time|说明输入时间数值的类型、单位、共同起点和校准偏移
 time.time_type|选择时间类型；relative为距共同起点的时间，absolute为日期时间或UTC纪元时间
@@ -129,11 +129,13 @@ name|给分析信号取名称；后续表达式和计算通过此名称引用它
 source|选择已定义的来源name；填写上方sources中的名称，不是文件路径
 field|指定来源中的原始字段；CSV填表头，CAN填写通道/报文ID/DBC信号名
 field.channel|选择信号所在的CAN通道；从日志通道记录取得
+field.group|测量文件里通道所在的组；写组名或inspect列出的组号，几个组里有同名通道时才要写
 field.frame_id|选择包含信号的报文ID；从对应DBC取得，可写整数或支持的进制文本
 field.signal|填写DBC中的信号名称，大小写须一致
 field.bits|不查DBC，直接按字节和位从报文取值；与signal二选一
 field.bits.byte|按字节写位置：从第几个字节开始；第一个字节是0
 field.bits.byte_count|按字节写位置：占几个字节；省略为1
+field.bits.bit|取一个字节里的一位或几位：从这个字节的第几位开始，最低位是0；与byte一起写
 field.bits.start_bit|按位写位置：起始位，含义与DBC文件相同；与byte二选一
 field.bits.bit_count|按位写位置：位数，1至64
 field.bits.byte_order|选择字节序；big_endian高字节在前（Motorola），little_endian低字节在前（Intel）
@@ -144,6 +146,7 @@ field.bits.only_if|限定哪些帧带这个信号；键是带引号的字节序�
 bits|不查DBC，直接按字节和位从报文取值；与signal二选一
 bits.byte|按字节写位置：从第几个字节开始；第一个字节是0
 bits.byte_count|按字节写位置：占几个字节；省略为1
+bits.bit|取一个字节里的一位或几位：从这个字节的第几位开始，最低位是0；与byte一起写
 bits.start_bit|按位写位置：起始位，含义与DBC文件相同；与byte二选一
 bits.bit_count|按位写位置：位数，1至64
 bits.byte_order|选择字节序；big_endian高字节在前（Motorola），little_endian低字节在前（Intel）
@@ -347,6 +350,11 @@ register('outputs.', '''
 tables|选择结果表文件格式；csv为表格，jsonl为每行一个JSON对象
 contributions|选择是否导出每次贡献明细；用于检查逐消息求值及跳过原因
 event_report|选择是否另写一份事件报告文本；true时事件表同时多三列
+html_report|选择是否另写一份HTML报告；false不写，写成一段时调整曲线的画法
+html_report.curves|选择报告里画不画信号曲线；false时报告只有表格和时间线
+html_report.extra_signals|列出规则条件用到的信号之外还要画的信号名；来自前面的信号定义
+html_report.pre|设置每张事件图从事件开始之前多久画起；带单位，省略为5s
+html_report.post|设置每张事件图画到事件结束之后多久；带单位，省略为5s
 signal_csv|配置额外的信号CSV导出；null表示不启用这项额外输出
 signal_csv.signals|选择要导出的分析信号名；来自前面的信号定义
 signal_csv.scope|选择导出的时间范围；session整段会话，{window: 名称}指定窗口片段
@@ -357,7 +365,10 @@ signal_csv.resampling.max_gap|限制用于插值的相邻记录间隔；按允�
 signal_csv.resampling.continuous|列出可线性插值的分析信号名；仅选择物理上允许中间值的连续量
 can_frames|配置原始或重建CAN帧的额外导出；与信号CSV分别设置
 can_frames.source|选择要导出的CAN来源name；不得填写分析信号名
-can_frames.format|选择输出报文文件格式；asc为文本，blf为二进制，csv为每行一帧的表格
+signal_mf4|配置额外的信号MF4导出；写成一个测量软件能打开的文件
+signal_mf4.signals|选择要导出的分析信号名；来自前面的信号定义
+signal_mf4.scope|选择导出的时间范围；session整段会话，{window: 名称}指定窗口片段
+can_frames.format|选择输出报文文件格式；asc为文本，blf为二进制，mf4能用测量软件打开，csv为每行一帧的表格
 can_frames.name|填写输出报文文件名，不含扩展名；一次写出多个文件时用{source}等占位符区分
 can_frames.split|是否按源文件分开写出；true每个源文件写一个文件，省略或false合成一个文件
 can_frames.filter|按报文ID或通道只写出一部分报文；省略时写出全部报文
@@ -387,6 +398,43 @@ edits|按信号改写报文的原始值；每项改一个信号，按列出的�
 edits[].signal|分析配置专用：写signals里定义的信号名，它的位置就是要改的位置；与field二选一
 edits[].value|写入的物理值或取值表文字；须恰好落在一个原始码上，超出DBC范围报错
 edits[].raw|直接写原始码；与value二选一，只检查位数放得下
+edits[].points|取值表：每个点是[时刻, 值]，时刻从早到晚；值写null表示从这一刻起不改
+edits[].table|取值文件：版式与chronaxis can decode写出的表相同，每个取值列各成一条改写
+edits[].columns|只取用取值文件里的这些列；写表头全文，省略时用全部列
+edits[].signals|取值文件里按字节和位取值的列各在报文的什么位置
+edits[].signals[].name|这一列表头里的名字
+edits[].signals[].channel|这一列所在的通道；通道从1起
+edits[].signals[].frame_id|这一列所在的报文ID；0x开头按十六进制
+edits[].signals[].choices|这一列各原始码的文字；每项是[码, 文字]
+edits[].signals[].unit|这一列的单位；只用于说明，不参与换算
+edits[].wave|内置波形；type选波形，其余是它的参数
+edits[].wave.type|选择波形；sine正弦，pulse方波，saw锯齿，exp指数趋近，noise噪声
+edits[].wave.offset|正弦的中心值；省略为0
+edits[].wave.amplitude|正弦的振幅；值偏离中心值最多这么多
+edits[].wave.period|一个周期的时长；写秒数或带单位的时长
+edits[].wave.phase|相位，单位是度；把波形往前提，省略为0
+edits[].wave.low|方波、锯齿的最低值
+edits[].wave.high|方波、锯齿的最高值
+edits[].wave.duty|方波每个周期里取high的部分占多少；大于0小于1，省略为0.5
+edits[].wave.rise|锯齿每个周期里上升的部分占多少；0至1，省略为0.5
+edits[].wave.from|指数趋近的起始值
+edits[].wave.to|指数趋近的最终值
+edits[].wave.tau|指数趋近的时间常数；写秒数或带单位的时长
+edits[].wave.mean|正态噪声的均值；与sigma一起写
+edits[].wave.sigma|正态噪声的标准差；与mean一起写
+edits[].wave.min|均匀噪声的最小值；与max一起写
+edits[].wave.max|均匀噪声的最大值；与min一起写
+edits[].wave.seed|随机数的种子；相同时每次运行结果相同，省略时用这条改写的序号
+edits[].from|分析配置专用：每一帧写入这个信号或派生量在这一刻的值；没有值的帧不改
+edits[].values|这条改写里的数是什么；physical物理值（省略时），raw原始码
+edits[].choices|按字节和位定位的位置各原始码的文字；每项是[码, 文字]
+edits[].apply|怎样作用在报文里的值上；set替换（省略时），add相加，multiply相乘
+edits[].connect|取值表的点之间怎么连；previous保持（省略时），linear连直线，smooth连平滑曲线
+edits[].outside|取值表的时间以外怎么办；keep不改（省略时），hold保持两端的值
+edits[].repeat|取值表放几遍；forever一直重复，或写正整数，省略时放一遍
+edits[].period|取值表一遍的时长；只与repeat一起写，省略时为首末两点的间隔
+edits[].origin|从哪一刻算0；file从记录开始（省略时），range从每段ranges的开始，activity从每次活动的开始
+edits[].overflow|算出的值越界时怎么办；error报错（省略时），clamp取最近的能写的值
 edits[].ranges|转换配置专用：只改这些时间段里的帧；省略时改整个文件
 edits[].ranges[].start|起点（包含）；写法跟文件记录时间一致，省略表示从开头
 edits[].ranges[].end|终点（不含）；省略表示到末尾
@@ -423,6 +471,8 @@ decoded_csv.filter|按报文ID或通道只读一部分报文；省略时读全�
 decoded_csv.filter.ids|只读这些报文ID；0x开头按十六进制，范围写成"0x100-0x1FF"
 decoded_csv.filter.exclude_ids|不读这些报文ID；与ids同时写时先选后去
 decoded_csv.filter.channels|只读这些通道的报文；通道从1起
+decoded_mf4|解码导出专用：把报文按DBC解出来写成一个MF4文件；与decoded_csv只能写一个
+decoded_mf4.name|输出文件名，不含扩展名；省略时用第一个输入文件的名字
 ''')
 register('jobs[].', '''
 id|为独立任务取唯一名称；批量报告用它识别任务
@@ -446,6 +496,9 @@ def example_comment(path, value, parent):
     if (normalized in TIME_CONDITION_FIELDS and isinstance(value, str)
             and re.search(r'(?<![\w.])(time|elapsed|time_of_day)(?![\w.(])', value)):
         return '写真假条件；信号条件与时间比较用and、or、not组合，time、elapsed、time_of_day只与常量比较'
+    # MF4-01：测量信号的field写通道名（没有frame_id），不是CAN通道号。
+    if normalized == 'signals[].field.channel' and 'frame_id' not in parent:
+        return '测量文件里的通道名，区分大小写；用chronaxis inspect查看'
     if normalized == 'rules[].rule_type':
         if value == 'debounce' and 'enter_delay' not in parent and 'exit_delay' not in parent:
             return '选择进入/退出状态的稳定等待规则；本例省略两项等待，默认均为0s，不增加额外确认等待'
@@ -491,8 +544,8 @@ def example_comment(path, value, parent):
                     'sclicer-functions-v1': '使用单BLF读取路径的当前报文值'}[value]
         return '选择逐消息求值规则；本例'+behavior
     if normalized == 'outputs.can_frames.capture_date':
-        if parent.get('format') == 'blf':
-            return '提供相对时间输出BLF的采集日期；与timezone及output_offset共同定位日历时间'
+        if parent.get('format') in ('blf', 'mf4'):
+            return f"提供相对时间输出{parent['format'].upper()}的采集日期；与timezone及output_offset共同定位日历时间"
         if parent.get('format') == 'asc':
             return '提供ASC文件头的采集日期；按实际采集记录填写并配套timezone'
     return comment(path)
@@ -580,10 +633,18 @@ def comment(path: str) -> str:
         return '要改的信号在报文里的位置；写法与信号的field相同：报文ID加DBC信号名或bits'
     if path.startswith('outputs.can_frames.edits[].field.'):
         return comment('signals[].field.'+path[len('outputs.can_frames.edits[].field.'):])
+    if path == 'outputs.can_frames.edits[].signals[].bits':
+        return '这一列在报文里的字节和位；写法与解码导出时相同'
+    if path.startswith('outputs.can_frames.edits[].signals[].bits.'):
+        return comment('signals[].field.bits.'+path[len('outputs.can_frames.edits[].signals[].bits.'):])
     if path == 'outputs.decoded_csv.signals[].bits':
         return '不查DBC，直接按字节和位取值；位段信号写它，不写signal'
     if path.startswith('outputs.decoded_csv.signals[].bits.'):
         return comment('signals[].field.bits.'+path[len('outputs.decoded_csv.signals[].bits.'):])
+    # MF4-01：decoded_mf4、signal_mf4里与CSV写法相同的键沿用CSV那边的说明，不逐条登记。
+    for kind, twin in (('outputs.decoded_mf4.', 'outputs.decoded_csv.'), ('outputs.signal_mf4.', 'outputs.signal_csv.')):
+        if path.startswith(kind):
+            return comment(twin+path[len(kind):])
     if path.startswith('signals[].signals[].'):
         return comment('signals[].'+path[len('signals[].signals[].'):])
     if path.startswith('signals[].conversion.'):

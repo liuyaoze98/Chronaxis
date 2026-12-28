@@ -24,6 +24,7 @@ from .diagnostic_collection import usable_node, collect_node_error, current_coll
 from .checks import PlanValidationError, array_at, choice_at, model_at, object_at, text_at
 from .models import LegacyMessageSelector, MessageCalculationPlan
 from .nodes import expression_at, register_id
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 
 
 def require_message_calculation(calculation, sources, bindings: DeclarationBindings) -> None:
@@ -47,7 +48,7 @@ def require_message_calculation(calculation, sources, bindings: DeclarationBindi
                 or source.time_unit != 's' or source.timezone_text is not None):
             raise ValueError('a BLF per-message source must keep its profile and seconds time setting')
         profile = PROFILE_ID
-    elif (source.source_type in ('can_asc', 'asc_or_blf', 'raw_can_csv')) and (isinstance(source.config, CANTextSpec)):
+    elif (source.source_type in CAN_TEXT_SOURCES) and (isinstance(source.config, CANTextSpec)):
         if source.source_type != source.config.source_type:
             raise ValueError('the text frame source kind differs from its parser setting')
         profile = 'can-text-v1'
@@ -130,7 +131,7 @@ def parse_message_calculations(value, sources, bindings, ids) -> tuple[MessageCa
             if getattr(source.config, 'channel', None) is None:
                 from .inputs import require_dbc
                 require_dbc(sources, source_name, 'frame calculation ' + str(raw['name']))
-            text_source = ((source.source_type in ('can_asc', 'asc_or_blf', 'raw_can_csv')) and (isinstance(source.config, CANTextSpec)))
+            text_source = ((source.source_type in CAN_TEXT_SOURCES) and (isinstance(source.config, CANTextSpec)))
             if not text_source and (source.source_type != 'can_blf' or not isinstance(source.config, LegacyCANSpec)):
                 raise PlanValidationError(path + '.source', 'per-message calculations need a can_blf, can_asc or raw_can_csv source', 'capability_unavailable')
             expected_profile = 'can-text-v1' if text_source else source.config.legacy_profile

@@ -65,7 +65,7 @@ class ChannelMapTests(unittest.TestCase):
         self.assertEqual(ChannelMap(None, ((1, 3), (2, 4)), 'l').words(), 'channel 1 -> 3, channel 2 -> 4')
 
     def test_state_changes_plain_and_special_frames(self):
-        """一批帧里经典帧换channel列，CAN FD帧换原帧里的通道（原帧从0起）；整份改号的文件读到第二个通道时报错。
+        """一批帧里经典帧与规整的CAN FD帧换channel列，放了原帧的换原帧里的通道（原帧从0起）；整份改号的文件读到第二个通道时报错。
         参数: 无。返回: None。异常: 断言。"""
         from chronaxis.legacy.records import LegacyRawFrame
         fd = LegacyRawFrame(0.0, 0x123, False, False, False, 0, 8, bytes(8), True, True, False, False)
@@ -84,6 +84,11 @@ class ChannelMapTests(unittest.TestCase):
                            np.ones(1, dtype=np.uint8), np.zeros((1, 8), dtype=np.uint8))
         with self.assertRaisesRegex(ValueError, r'--channel-map B\.blf=5 would put channels 1 and 2 of B\.blf on one channel'):
             state.apply(np.array([KIND_DATA], dtype=np.uint8), two)
+        # 写法规整的CAN FD帧放在字段列里，与经典帧一样换channel列；没有映射的通道照旧。
+        wide = FrameColumns(np.array([1, 2, 7], dtype=np.uint32), np.array([0x123] * 3, dtype=np.uint32), np.zeros(3, dtype=np.uint8),
+                            np.array([15, 9, 1], dtype=np.uint8), np.ones((3, 64), dtype=np.uint8))
+        moved = ChannelState(ChannelMap(None, ((1, 3), (7, 9)), 'l'), 'C.blf').apply(np.array([KIND_FD, KIND_FD, KIND_DATA], dtype=np.uint8), wide)
+        self.assertEqual((moved.channel.tolist(), wide.channel.tolist(), moved.data.shape), ([3, 2, 9], [1, 2, 7], (3, 64)))
         pairs = ChannelState(ChannelMap(None, ((1, 3), (7, 9)), 'l'), 'C.blf')
         self.assertEqual(int(pairs.apply(kind[:1], columns.take(slice(0, 1))).channel[0]), 3)
         self.assertEqual(pairs.unused(), [(7, 9)])

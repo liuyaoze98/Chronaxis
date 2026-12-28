@@ -29,24 +29,24 @@
   "files": [
     {
       "path": "exports/export-00000000/joint.asc",
-      "bytes": 203,
-      "sha256": "0f5861e1ba618dcf2fdc609962513a25c81a1af916312efc777e5e81507370a3"
+      "bytes": 232,
+      "sha256": "3f41c4e7531104ab15f27be57d7ab675909a96076f73628a156c504feb379419"
     },
     {
       "path": "exports/export-00000000/manifest.json",
       "bytes": 1143,
-      "sha256": "a6ec09c2f27f8a51d8128ad63685a8f0913c76e534ee2f208429648c8e1f2ec6",
-      "frames": 5,
-      "generated": 5,
+      "sha256": "8b08d0c4a79456fc9bb6916020838eb26d5a08494fbc0b67a84d0a35e941fa62",
+      "frames": 6,
+      "generated": 6,
       "passthrough": 0,
-      "skipped_grid_points": 1,
+      "skipped_grid_points": 0,
       "format": "asc",
       "status": "completed"
     },
     {
       "path": "exports.jsonl",
       "bytes": 259,
-      "sha256": "11060973f8ccd8397f9ae446975ec618228efcbc204bfb0c4ae79e571457b9bd"
+      "sha256": "e580288f5ef28953f9ec822e7ebe79f200dfa5e1149b98fa6fb1cc92357ffafd"
     },
     {
       "path": "session_results.csv",

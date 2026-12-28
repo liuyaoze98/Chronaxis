@@ -49,7 +49,7 @@ _SignalPlan(first: int, count: int, big: bool, shift: int, length: int, signed: 
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('first', 'count', 'big', 'shift', 'mask', 'length', 'signed', 'kind', 'scale', 'offset')|限定实例内部可保存的属性名（一个信号取值用的字节位置、移位、掩码、长度、符号与换算系数）；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/sources/dbc_columns.py:23`](../../../src/chronaxis/sources/dbc_columns.py#L23)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:23`](../../../src/chronaxis/sources/dbc_columns.py#L23)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_SignalPlan-__init__"></a>
 ### `_SignalPlan.__init__`
@@ -84,7 +84,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/dbc_columns.py:28`](../../../src/chronaxis/sources/dbc_columns.py#L28)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:28`](../../../src/chronaxis/sources/dbc_columns.py#L28)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_SignalPlan-raw"></a>
 ### `_SignalPlan.raw`
@@ -111,7 +111,7 @@ int64数组，形状(N,)；无符号64位信号有值不小于2的63次方时为
 
 返回类型：np.ndarray &#124; None。
 
-源码：[`src/chronaxis/sources/dbc_columns.py:48`](../../../src/chronaxis/sources/dbc_columns.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:48`](../../../src/chronaxis/sources/dbc_columns.py#L48)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_SignalPlan-scaled"></a>
 ### `_SignalPlan.scaled`
@@ -138,7 +138,7 @@ _SignalPlan.scaled(raw: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/dbc_columns.py:69`](../../../src/chronaxis/sources/dbc_columns.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:69`](../../../src/chronaxis/sources/dbc_columns.py#L69)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MessageColumns"></a>
 ## `MessageColumns`
@@ -153,7 +153,7 @@ MessageColumns(message: object) -> None
 ```
 
 
-源码：[`src/chronaxis/sources/dbc_columns.py:85`](../../../src/chronaxis/sources/dbc_columns.py#L85)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:85`](../../../src/chronaxis/sources/dbc_columns.py#L85)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MessageColumns-__init__"></a>
 ### `MessageColumns.__init__`
@@ -180,7 +180,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/sources/dbc_columns.py:92`](../../../src/chronaxis/sources/dbc_columns.py#L92)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:92`](../../../src/chronaxis/sources/dbc_columns.py#L92)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MessageColumns-take"></a>
 ### `MessageColumns.take`
@@ -208,7 +208,7 @@ int64或float64数组，形状(N,)，逐值与cantools对每一帧调用`decode(
 
 返回类型：np.ndarray &#124; None。
 
-源码：[`src/chronaxis/sources/dbc_columns.py:106`](../../../src/chronaxis/sources/dbc_columns.py#L106)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:106`](../../../src/chronaxis/sources/dbc_columns.py#L106)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MessageColumns-codes"></a>
 ### `MessageColumns.codes`
@@ -236,7 +236,7 @@ int64数组，形状(N,)，逐值与cantools对每一帧取这个信号的原始
 
 返回类型：np.ndarray &#124; None。
 
-源码：[`src/chronaxis/sources/dbc_columns.py:126`](../../../src/chronaxis/sources/dbc_columns.py#L126)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:126`](../../../src/chronaxis/sources/dbc_columns.py#L126)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MessageColumns-_plan"></a>
 ### `MessageColumns._plan`
@@ -263,7 +263,7 @@ _SignalPlan或None。
 
 返回类型：[_SignalPlan](chronaxis.sources.dbc_columns.md#api-_SignalPlan) &#124; None。
 
-源码：[`src/chronaxis/sources/dbc_columns.py:144`](../../../src/chronaxis/sources/dbc_columns.py#L144)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:144`](../../../src/chronaxis/sources/dbc_columns.py#L144)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-MessageColumns-_agrees"></a>
 ### `MessageColumns._agrees`
@@ -293,4 +293,4 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/sources/dbc_columns.py:190`](../../../src/chronaxis/sources/dbc_columns.py#L190)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/dbc_columns.py:190`](../../../src/chronaxis/sources/dbc_columns.py#L190)（行号对应 Chronaxis 0.7.0 源码）。

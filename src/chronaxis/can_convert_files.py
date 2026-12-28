@@ -262,7 +262,7 @@ def apply_time_shifts(plan: 'AnalysisPlan', shifts: tuple) -> 'AnalysisPlan':
         plan (AnalysisPlan): 只导出的转换计划（恰好一个来源）。
         shifts (tuple): 与输入文件一一对应的平移纳秒或None。
     返回: 新计划；都不挪动时原样返回。挪了多少记在转换记录的time_shift一项里，不另写说明。
-    异常: PlanValidationError为来源不是逐文件声明的ASC/BLF（旧profile的BLF来源、原始报文CSV），英文。
+    异常: PlanValidationError为来源不是逐文件声明的ASC/BLF/MF4（旧profile的BLF来源、原始报文CSV），英文。
     副作用: 读要挪动的文件的开头与结尾（取日期参照）。
     """
     if not any(item is not None for item in shifts):
@@ -270,11 +270,12 @@ def apply_time_shifts(plan: 'AnalysisPlan', shifts: tuple) -> 'AnalysisPlan':
     from .sources.asc import ASCSpec
     from .sources.blf import BLFSpec
     from .sources.file_follow import _moved, file_edges
+    from .sources.mdf import MDFSpec
     from .sources.text_can_spec import CANTextSpec
     source = plan.sources[0]
     config = source.config
-    if not isinstance(config, CANTextSpec) or any(type(item) not in (ASCSpec, BLFSpec) for item in config.inputs):
-        raise PlanValidationError('time_shift', 'time_shift works with ASC and BLF files read with source_type asc_or_blf or can_asc '
+    if not isinstance(config, CANTextSpec) or any(type(item) not in (ASCSpec, BLFSpec, MDFSpec) for item in config.inputs):
+        raise PlanValidationError('time_shift', 'time_shift works with ASC, BLF and MF4 files read with source_type asc_or_blf, can_asc or can_mdf '
                                   '(leave source_type out and it is chosen for you)')
     inputs = []
     for spec, shift in zip(config.inputs, shifts):

@@ -11,15 +11,18 @@
       多个文件时写“文件名@秒数”；终点不写文件名时沿用起点的文件；只有一个输入文件时可以只写秒数。
     时刻没写am/pm按24小时制，写了按12小时制（12:00:00 am是零点，12:00:00 pm是中午）。
 换算: 每个文件先只读第一条报文，得到“文件里记录的时间”与分析时间之差（直接导出写出时用同样的换算）。
+    这里的分析时间是精确的：BLF取文件头开始时刻加对象里的整数时间戳，不经过读取库的浮点秒（BUG-RANGE-001），调用方也用同样的精确时间判断
+    一帧在不在段里（results.direct_frame_export的exact_ranges）。BLF在分析里用的时间另带不到1微秒的浮点尾数，规则里的时间条件
+    （execution.time_cuts）仍按那个时间换算，所以_clock与_exact_clock分开。
     日期时间与时刻按记录时间比较：取记录开始不晚于这个时刻的最后一个文件的换算；“文件名@秒数”用所写文件的换算。
-输出: Segment列表，每段为分析时间的[lower_ns, upper_ns)，一端不限时为None。
+输出: Segment列表，每段为分析时间的[lower_ns, upper_ns)，一端不限时为None；另带两端在文件记录的时间里是多少。
 约束: 只读每个文件的第一条报文；不改输入；不按电脑所在时区或日期猜值。
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
 ## 相关类型
 
-[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)
+[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)
 
 ## 对象导航
 
@@ -32,6 +35,7 @@
 |[`check_segment_name`](#api-check_segment_name)|核对段名：会进文件名，也不能与写法里的=、~混淆。|
 |[`parse_range`](#api-parse_range)|读一段的写法。|
 |[`resolve_ranges`](#api-resolve_ranges)|把各段换算成分析时间范围。|
+|[`_exact_clock`](#api-_exact_clock)|一个文件的时间换算，全部是精确的整数纳秒（报文文件工具用，BUG-RANGE-001）。|
 |[`_clock`](#api-_clock)|只读一个文件的第一条报文，得到它的时间换算。|
 |[`_bound`](#api-_bound)|换算一个端点。|
 |[`_csv_bound`](#api-_csv_bound)|换算原始报文CSV的一个端点（数值时间戳、时刻或ISO日期时间，与时间列一致）。|
@@ -74,7 +78,7 @@ class RangeRequest
 |`text`|str|是|无|用户原样写法，写进转换记录。|
 |`where`|str|是|无|报错位置，例如“--range（第1个）”或“$.ranges[0]”。|
 
-源码：[`src/chronaxis/can_convert_ranges.py:34`](../../../src/chronaxis/can_convert_ranges.py#L34)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:37`](../../../src/chronaxis/can_convert_ranges.py#L37)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FileClock"></a>
 ## `FileClock`
@@ -103,7 +107,7 @@ class FileClock
 |`unit_ns`|int &#124; None|否|None|数值时间列一单位的纳秒数；其他写法为None。|
 |`zone`|int &#124; None|否|None|ISO时间列没有时区时补的时区分钟数（来源声明）；其他为None。|
 
-源码：[`src/chronaxis/can_convert_ranges.py:46`](../../../src/chronaxis/can_convert_ranges.py#L46)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:49`](../../../src/chronaxis/can_convert_ranges.py#L49)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-Segment"></a>
 ## `Segment`
@@ -127,8 +131,11 @@ class Segment
 |`end`|str &#124; None|否|None|终点原样文字；不限或不截取时为None。|
 |`form`|str &#124; None|否|None|起点或终点所用写法（datetime、time、timestamp、stamp），报错时按它写记录起止。|
 |`clocks`|tuple|否|()|各文件的FileClock，报错时列出文件记录的起止，不参与比较。|
+|`start_ns`|int &#124; None|否|None|起点在文件记录的时间里是多少（纳秒，按用户写的文字精确换算）；不限时为None。|
+|`stop_ns`|int &#124; None|否|None|终点在文件记录的时间里是多少，写法同start_ns；不限时为None。|
+|`dated`|bool &#124; None|否|None|start_ns、stop_ns是带日期的当地时间（True）还是没有日期的经过时间（False）；两端不同，或来源是原始报文CSV时为None。|
 
-源码：[`src/chronaxis/can_convert_ranges.py:66`](../../../src/chronaxis/can_convert_ranges.py#L66)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:69`](../../../src/chronaxis/can_convert_ranges.py#L69)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-Segment-to_record"></a>
 ### `Segment.to_record`
@@ -156,7 +163,7 @@ dict（段名、原样写法、分析时间范围）。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/can_convert_ranges.py:79`](../../../src/chronaxis/can_convert_ranges.py#L79)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:85`](../../../src/chronaxis/can_convert_ranges.py#L85)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-check_segment_name"></a>
 ## `check_segment_name`
@@ -184,7 +191,7 @@ PlanValidationError为不是非空文字，含\ / : * ? " < > | = ~ { }或控制
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_convert_ranges.py:85`](../../../src/chronaxis/can_convert_ranges.py#L85)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:91`](../../../src/chronaxis/can_convert_ranges.py#L91)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_range"></a>
 ## `parse_range`
@@ -212,7 +219,7 @@ PlanValidationError为不是文字或字典、没有“~”或有多个“~”�
 
 返回类型：[RangeRequest](chronaxis.can_convert_ranges.md#api-RangeRequest)。
 
-源码：[`src/chronaxis/can_convert_ranges.py:99`](../../../src/chronaxis/can_convert_ranges.py#L99)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:105`](../../../src/chronaxis/can_convert_ranges.py#L105)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-resolve_ranges"></a>
 ## `resolve_ranges`
@@ -228,7 +235,7 @@ resolve_ranges(requests: tuple, files: tuple, source: 'SourcePlan', where: str) 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`requests`|tuple|是|无|位置或关键字。RangeRequest序列；为空时返回一个不限范围的段（转换全部报文）。|
-|`files`|tuple|是|无|位置或关键字。直接导出要读的各文件声明（ASCSpec、BLFSpec或CANCSVSpec，已按运行开始规则补好偏移）。|
+|`files`|tuple|是|无|位置或关键字。直接导出要读的各文件声明（ASCSpec、BLFSpec、MDFSpec或CANCSVSpec，已按运行开始规则补好偏移）。|
 |`source`|SourcePlan|是|无|位置或关键字。计划里的来源（用来取时区声明）。|
 |`where`|str|是|无|位置或关键字。段的报错位置总称（'--range'或'$.ranges'）。|
 
@@ -242,7 +249,37 @@ PlanValidationError为段名重复、时间写法看不懂、写法与文件记�
 
 返回类型：list。
 
-源码：[`src/chronaxis/can_convert_ranges.py:141`](../../../src/chronaxis/can_convert_ranges.py#L141)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:147`](../../../src/chronaxis/can_convert_ranges.py#L147)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_exact_clock"></a>
+## `_exact_clock`
+
+一个文件的时间换算，全部是精确的整数纳秒（报文文件工具用，BUG-RANGE-001）。
+
+```python
+_exact_clock(spec: 'ASCSpec | BLFSpec | MDFSpec | CANCSVSpec', source: 'SourcePlan') -> FileClock
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`spec`|ASCSpec &#124; [BLFSpec](chronaxis.sources.blf.md#api-BLFSpec) &#124; MDFSpec &#124; CANCSVSpec|是|无|位置或关键字。一个输入文件的读取声明；source (SourcePlan): 来源（取时区声明）。|
+|`source`|SourcePlan|是|无|位置或关键字。source (SourcePlan): 来源（取时区声明）。|
+
+### 返回说明
+
+FileClock；ASC与原始报文CSV的时间是十进制文字精确换算的，MF4的时间本来就是整数，都与_clock相同。
+
+### 异常说明
+
+见_clock。
+
+BLF: 读取库把对象时间换成浮点秒，分析时间因此带不到1微秒的尾数，恰在边界上的帧会被判到另一边。这里取直接读取器给出的整数时间常数（BLFFileScanner的key_base、out_base）与第一帧的整数对象时间；直接读取器打不开的文件退回_clock（这种文件写出时本来就会报错）。
+
+返回类型：[FileClock](chronaxis.can_convert_ranges.md#api-FileClock)。
+
+源码：[`src/chronaxis/can_convert_ranges.py:182`](../../../src/chronaxis/can_convert_ranges.py#L182)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_clock"></a>
 ## `_clock`
@@ -250,14 +287,14 @@ PlanValidationError为段名重复、时间写法看不懂、写法与文件记�
 只读一个文件的第一条报文，得到它的时间换算。
 
 ```python
-_clock(spec: 'ASCSpec | BLFSpec | CANCSVSpec', source: 'SourcePlan') -> FileClock
+_clock(spec: 'ASCSpec | BLFSpec | MDFSpec | CANCSVSpec', source: 'SourcePlan') -> FileClock
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`spec`|[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec) &#124; [BLFSpec](chronaxis.sources.blf.md#api-BLFSpec) &#124; CANCSVSpec|是|无|位置或关键字。一个输入文件的读取声明；source (SourcePlan): 来源（取时区声明）。|
+|`spec`|ASCSpec &#124; [BLFSpec](chronaxis.sources.blf.md#api-BLFSpec) &#124; MDFSpec &#124; CANCSVSpec|是|无|位置或关键字。一个输入文件的读取声明；source (SourcePlan): 来源（取时区声明）。|
 |`source`|SourcePlan|是|无|位置或关键字。source (SourcePlan): 来源（取时区声明）。|
 
 ### 返回说明
@@ -270,7 +307,7 @@ FileClock。
 
 返回类型：[FileClock](chronaxis.can_convert_ranges.md#api-FileClock)。
 
-源码：[`src/chronaxis/can_convert_ranges.py:173`](../../../src/chronaxis/can_convert_ranges.py#L173)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:209`](../../../src/chronaxis/can_convert_ranges.py#L209)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_bound"></a>
 ## `_bound`
@@ -292,7 +329,7 @@ _bound(text: str, clocks: tuple, anchor: 'FileClock | None', where: str) -> tupl
 
 ### 返回说明
 
-(分析时间纳秒, 写法, 用到“文件名@秒数”时的FileClock否则None)。
+(分析时间纳秒, 写法, 用到“文件名@秒数”时的FileClock否则None, 文件记录的时间纳秒)。
 
 ### 异常说明
 
@@ -300,7 +337,7 @@ PlanValidationError为看不懂、与文件记录方式不符、文件不在输�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/can_convert_ranges.py:213`](../../../src/chronaxis/can_convert_ranges.py#L213)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:262`](../../../src/chronaxis/can_convert_ranges.py#L262)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_csv_bound"></a>
 ## `_csv_bound`
@@ -321,7 +358,7 @@ _csv_bound(text: str, clocks: tuple, where: str) -> tuple
 
 ### 返回说明
 
-(分析时间纳秒, 写法, None)。
+(分析时间纳秒, 写法, None, 文件记录的时间纳秒)。
 
 ### 异常说明
 
@@ -329,7 +366,7 @@ PlanValidationError为写法与时间列不符、看不懂、ISO时间列没有�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/can_convert_ranges.py:261`](../../../src/chronaxis/can_convert_ranges.py#L261)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:310`](../../../src/chronaxis/can_convert_ranges.py#L310)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_named"></a>
 ## `_named`
@@ -354,9 +391,9 @@ FileClock。
 
 ### 异常说明
 
-PlanValidationError为不在输入里，或同名文件不止一个。
+PlanValidationError为不在输入里，或同名文件不止一个。同一个文件出现几次（比对时两边是同一个文件）、时间换算又相同时不算重名：写哪一次都是同一个时刻。
 
-源码：[`src/chronaxis/can_convert_ranges.py:295`](../../../src/chronaxis/can_convert_ranges.py#L295)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:346`](../../../src/chronaxis/can_convert_ranges.py#L346)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_decimal"></a>
 ## `_decimal`
@@ -384,7 +421,7 @@ PlanValidationError为不是数字或小数超过9位。
 
 返回类型：int。
 
-源码：[`src/chronaxis/can_convert_ranges.py:313`](../../../src/chronaxis/can_convert_ranges.py#L313)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:365`](../../../src/chronaxis/can_convert_ranges.py#L365)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_time_of_day"></a>
 ## `_time_of_day`
@@ -410,7 +447,7 @@ int纳秒；不是时刻写法时为None。
 
 PlanValidationError为时、分、秒越界（例如24小时制写25点、12小时制写13点）。
 
-源码：[`src/chronaxis/can_convert_ranges.py:328`](../../../src/chronaxis/can_convert_ranges.py#L328)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:380`](../../../src/chronaxis/can_convert_ranges.py#L380)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_date_time"></a>
 ## `_date_time`
@@ -436,7 +473,7 @@ _date_time(text: str, where: str)
 
 PlanValidationError为日期不存在或时刻越界。
 
-源码：[`src/chronaxis/can_convert_ranges.py:353`](../../../src/chronaxis/can_convert_ranges.py#L353)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:405`](../../../src/chronaxis/can_convert_ranges.py#L405)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-format_record"></a>
 ## `format_record`
@@ -464,7 +501,7 @@ format_record(value_ns: int, form: str) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_convert_ranges.py:376`](../../../src/chronaxis/can_convert_ranges.py#L376)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:428`](../../../src/chronaxis/can_convert_ranges.py#L428)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-empty_segments_message"></a>
 ## `empty_segments_message`
@@ -492,7 +529,7 @@ empty_segments_message(segments: list, observed: tuple) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_convert_ranges.py:389`](../../../src/chronaxis/can_convert_ranges.py#L389)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:441`](../../../src/chronaxis/can_convert_ranges.py#L441)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-crosses_midnight"></a>
 ## `crosses_midnight`
@@ -520,4 +557,4 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/can_convert_ranges.py:415`](../../../src/chronaxis/can_convert_ranges.py#L415)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_convert_ranges.py:467`](../../../src/chronaxis/can_convert_ranges.py#L467)（行号对应 Chronaxis 0.7.0 源码）。

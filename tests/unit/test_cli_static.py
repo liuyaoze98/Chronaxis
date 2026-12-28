@@ -329,7 +329,7 @@ class StaticCLITests(unittest.TestCase):
                 self.assertIn('usage:', completed.stdout.lower())
                 self.assertEqual(completed.stderr, '')
         for arguments in (['validate'], ['explain'], ['validate', 'absent.json', '--backend', 'not-a-backend'],
-                          ['explain', 'absent.json', '--output', 'forbidden-output']):
+                          ['explain', 'absent.json', '--not-an-option', 'x']):
             with self.subTest(arguments=arguments):
                 completed = self.invoke(arguments, stdlib=True)
                 self.assertEqual(completed.returncode, 2, completed.stderr)

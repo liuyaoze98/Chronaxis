@@ -30,8 +30,10 @@
 |intervals|[计算间隔](intervals.md)|
 |presets|[业务预设](presets.md)|
 |execution|[执行配置](execution.md)|
-|outputs|[输出配置](exports.md)、[信号导出](signal-exports.md)、[报文导出](can-exports.md)|
+|outputs|[输出配置](exports.md)、[信号导出](signal-exports.md)、[报文导出](can-exports.md)；`outputs.can_frames.edits`（按信号改写报文）的全部字段见[按信号改写报文](frame-edit.md#edit-fields)|
 |imports、overrides|[公共定义](imports.md)|
 |diagnostics、metadata|[执行设置](execution.md)：诊断产物、现场和备注|
+
+报文工具的转换、解码导出与比对配置不是分析配置，字段分别见[报文文件转换](frame-convert.md#convert-config)、[报文解码导出CSV](frame-decode.md#decode-fields)、[两份报文文件逐帧比对](frame-compare.md)。
 
 程序可使用[完整机器校验规范](reference/configuration-schema.md)检查结构。其定义树中的 `properties`、`required`、`oneOf` 等是校验语法，不是应写入业务配置的字段。API文档中的函数参数也不等同于配置字段；只有标明接收公开配置字典的入口，才使用这里同一套名称和层级。

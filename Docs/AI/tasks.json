@@ -215,6 +215,27 @@
       "verify": "python -m chronaxis validate ../Current/examples/input-csv-minimal.yaml --format json\npython -m chronaxis run ../Current/examples/input-csv-minimal.yaml --output result-csv"
     },
     {
+      "id": "MDF_SIGNALS",
+      "intent": "分析测量软件录的MDF、MF4信号（不是CAN报文，不需要DBC）",
+      "example": "../Current/examples/input-mdf-minimal.yaml",
+      "requires": "文件、要用的通道名（几个组里同名时另要组名或组号）、每个值最多能用多久（valid_for，按采样间隔定）。通道名、单位、采样间隔与状态文字先请用户运行chronaxis inspect看，不要猜。",
+      "applicable": "来源写source_type: signal_mdf，信号的field写通道名；单位、类型、状态文字可省略，由文件给出。MDF 2、3、4都可以。",
+      "not_applicable": "inspect显示文件里是CAN报文（data frames）时不用这张卡：来源不写source_type，按BLF、ASC的写法写DBC、报文ID和信号名，参考任务CAN。",
+      "check": "运行后从完成清单outputs定位会话结果表session_results：distance (m)约为31.9479，distance status为partial（前0.25秒还没有车速，覆盖率92.85%）。事件结果表event_results有一次charging：Start (s)=1783094347、End (s)=1783094348、Status=ended；时间是从1970-01-01当地零点算起的秒数，1783094346是记录开始的2026-07-03 15:59:06。",
+      "fields": [
+        "sources",
+        "signals",
+        "rules",
+        "calculations"
+      ],
+      "templates": [],
+      "api": [
+        "load_analysis_plan",
+        "AnalysisRunner"
+      ],
+      "verify": "python -m chronaxis validate ../Current/examples/input-mdf-minimal.yaml --format json\npython -m chronaxis run ../Current/examples/input-mdf-minimal.yaml --output result-mdf-signals"
+    },
+    {
       "id": "CHARGE",
       "intent": "充电过程、电量与充电能量",
       "example": "../Current/examples/preset-charge-energy.yaml",
@@ -404,6 +425,25 @@
         "AnalysisRunner"
       ],
       "verify": "python -m chronaxis validate ../Current/examples/export-can-minimal.yaml --format json\npython -m chronaxis run ../Current/examples/export-can-minimal.yaml --output result-export"
+    },
+    {
+      "id": "EDIT_FRAMES",
+      "intent": "改写报文里的信号值：固定的值、取值表、取值文件、波形或别的信号；可只在满足条件时改",
+      "example": "../Current/examples/can-edit-activity.yaml",
+      "requires": "要改的报文ID与DBC信号名（或字节和位）、要写的值与时刻、条件；要保持校验码正确时另要计数器、校验码的信号名与算法。只改整个文件或某几段时间、不要条件时，用转换配置与chronaxis can convert，值的写法相同。",
+      "check": "运行成功后看终端摘要的edits与protection两段：edits写8 frames hit, 8 changed，values written 380 V to 420 V；protection写checksum recalculated in 8 frames, counter renumbered in 0 frames，source file一行为0 of 16 checksums do not match。清单的run.frame_edits、run.frame_protection是同样的内容。事件结果表event_results有两次活动：Start (s)=1、End (s)=3与Start (s)=5、End (s)=7。写出的报文文件vehicle_charge_curve.asc里，1、1.5、2、2.5秒与5、5.5、6、6.5秒的0x1E5第0、1字节依次是D8 0E、A0 0F、68 10、68 10，即380、400、420、420 V；其余帧不变。",
+      "fields": [
+        "outputs",
+        "rules",
+        "execution"
+      ],
+      "templates": [],
+      "api": [
+        "load_analysis_plan",
+        "AnalysisRunner",
+        "convert_can_files"
+      ],
+      "verify": "python -m chronaxis validate ../Current/examples/can-edit-activity.yaml --format json\npython -m chronaxis run ../Current/examples/can-edit-activity.yaml --output result-edit-frames"
     },
     {
       "id": "PYTHON",

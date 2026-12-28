@@ -1,0 +1,39 @@
+sources:                         # 要转换的一组报文文件；只写一个来源
+  - paths: bytes.asc             # 输入文件；几处都按字节和位定位，不用写DBC
+outputs:                         # 写出设置
+  can_frames:                    # 报文文件的写法
+    name: bytes_edited           # 输出报文文件名，不含扩展名
+    edits:                       # 按信号改写报文的原始值
+      - field:                   # 第1条：一个字节，随时间变化
+          channel: 1             # 没有DBC时要写通道
+          frame_id: '0x700'      # 报文ID
+          bits:                  # 按字节和位定位
+            byte: 0              # 第0字节；第一个字节是0
+        points:                  # 值是原始码，可以写十六进制文字（要加引号）
+          - [0, '0x00']          # 0秒起写00
+          - [1, '0xAA']          # 1秒起写AA
+          - [3, '0x00']          # 3秒写回00
+      - field:                   # 第2条：一个字节里的几位
+          channel: 1             # 通道
+          frame_id: '0x700'      # 报文ID
+          bits:                  # 按字节和位定位
+            byte: 1              # 第1字节
+            bit: 2               # 从这个字节的第2位开始；最低位是第0位
+            bit_count: 3         # 占3位，即第2、3、4位；只改一位时不用写
+        raw: '0b101'             # 这三位写成101
+      - field:                   # 第3条：连续几个字节，按先后写
+          channel: 1             # 通道
+          frame_id: '0x700'      # 报文ID
+          bits:                  # 按字节和位定位
+            byte: 2              # 从第2字节开始
+            byte_count: 3        # 占3个字节
+        raw: 'AA BB CC'          # 第2、3、4字节依次写成AA、BB、CC
+      - field:                   # 第4条：CAN FD报文里超过8个字节的一段
+          channel: 1             # 通道
+          frame_id: '0x123'      # 16个字节的CAN FD报文
+          bits:                  # 按字节和位定位
+            byte: 4              # 从第4字节开始
+            byte_count: 12       # 占12个字节；超过8个字节时值只能写成一串字节
+        points:                  # 字节串也可以随时间变化，每个值保持到下一个点
+          - [1, 'A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 AA AB']   # 1秒起写这12个字节
+          - [3, null]            # 3秒起不再改，保持原来的字节

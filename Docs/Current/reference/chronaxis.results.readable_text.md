@@ -17,6 +17,7 @@
 |[`display_width`](#api-display_width)|文字在等宽终端里占的列数：中文等全角字符占2列，其余占1列。|
 |[`pad`](#api-pad)|在右边补空格到给定列数（按display_width计，中文段名、文件名也能对齐）。|
 |[`count_text`](#api-count_text)|把计数写成千位分隔的文字。|
+|[`table_words`](#api-table_words)|各结果表的行数写成一句，屏幕摘要与HTML报告的抬头共用。|
 |[`time_text`](#api-time_text)|把纳秒写成给人看的时间。|
 |[`label_lines`](#api-label_lines)|把一组“标签 值”排成对齐的行。|
 
@@ -54,7 +55,7 @@ int。
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/readable_text.py:26`](../../../src/chronaxis/results/readable_text.py#L26)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:26`](../../../src/chronaxis/results/readable_text.py#L26)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-pad"></a>
 ## `pad`
@@ -82,7 +83,7 @@ str。
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/readable_text.py:34`](../../../src/chronaxis/results/readable_text.py#L34)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:34`](../../../src/chronaxis/results/readable_text.py#L34)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-count_text"></a>
 ## `count_text`
@@ -109,7 +110,34 @@ count_text(value: int) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/results/readable_text.py:40`](../../../src/chronaxis/results/readable_text.py#L40)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:40`](../../../src/chronaxis/results/readable_text.py#L40)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-table_words"></a>
+## `table_words`
+
+各结果表的行数写成一句，屏幕摘要与HTML报告的抬头共用。
+
+```python
+table_words(counts: dict) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`counts`|dict|是|无|位置或关键字。结果表名到行数。|
+
+### 返回说明
+
+例如'events 6 rows, calculations 1 row'；没有结果表时说明没有。
+
+### 异常说明
+
+无。
+
+返回类型：str。
+
+源码：[`src/chronaxis/results/readable_text.py:45`](../../../src/chronaxis/results/readable_text.py#L45)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-time_text"></a>
 ## `time_text`
@@ -137,7 +165,7 @@ time_text(value_ns: 'int | None', dated: bool) -> 'str | None'
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/results/readable_text.py:45`](../../../src/chronaxis/results/readable_text.py#L45)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:53`](../../../src/chronaxis/results/readable_text.py#L53)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-label_lines"></a>
 ## `label_lines`
@@ -166,4 +194,4 @@ label_lines(rows: list, indent: int=0, width: 'int | None'=None) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/readable_text.py:67`](../../../src/chronaxis/results/readable_text.py#L67)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable_text.py:75`](../../../src/chronaxis/results/readable_text.py#L75)（行号对应 Chronaxis 0.7.0 源码）。

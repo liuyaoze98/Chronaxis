@@ -181,10 +181,10 @@ class DeclarationBindings:
         # 未知信号不能通过空数据隐式创建。
         raise ValueError(f'Unknown signal name: {name}')
 
-    def require_synchronized(self, names: tuple[str, ...]) -> None:
+    def require_synchronized(self, names: tuple[str, ...], sources: tuple[str, ...] = ()) -> None:
         """按实际联合依赖检查声明的公共时间基准。
 
-        参数: names为原信号简单别名tuple。
+        参数: names为原信号简单别名tuple；sources为另外一起使用、但没有用到它的信号的来源名tuple（例如被导出报文的来源），省略为没有。
         返回: None，单来源或公共起点/显式同步依据齐备时通过。
         异常: TypeError/ValueError为容器、别名或同步缺项。
         """
@@ -196,7 +196,7 @@ class DeclarationBindings:
         if self.temporal_inputs:
             inputs = dict(self.temporal_inputs)
             names = tuple(alias for name in names for alias in inputs.get(name,(name,)))
-        used = {self.resolve(name).source for name in names}
+        used = {self.resolve(name).source for name in names} | set(sources)
         # 独立来源可在自己坐标中校验。
         if len(used) <= 1:
             # 未使用来源不参与当前声明的证据检查。

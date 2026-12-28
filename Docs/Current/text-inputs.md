@@ -4,9 +4,9 @@
 
 先分清两种CSV。`signal_csv`已经有时间、电压、电流等物理量列；`raw_can_csv`的一行还是报文ID和十六进制字节，必须用DBC把字节解成信号。文件扩展名相同不表示内容相同。
 
-ASC/BLF连续分卷可通过`execution.process_count`并行读取；来源的`file_merge`选择按记录时间排（`merge_by_time`，默认）、按先后读（`strict_validation`），或把后一个文件挪到前一个后面（`move_to_follow`）。字段规则、可运行配置和跨文件状态见[连续记录多进程读取](continuous-files.md)。原始CSV不支持多进程读取，也不支持file_merge。
+ASC、BLF、MF4连续分卷可通过`execution.process_count`并行读取；来源的`file_merge`选择按记录时间排（`merge_by_time`，默认）、按先后读（`strict_validation`），或把后一个文件挪到前一个后面（`move_to_follow`）。字段规则、可运行配置和跨文件状态见[连续记录多进程读取](continuous-files.md)。原始CSV不支持多进程读取，也不支持file_merge。
 
-**DBC**是CAN报文的字段说明文件：例如ID 0x100的第一个字节表示Voltage、比例是1、单位V。它不提供日志的采集时刻，但可以声明报文周期，供默认有效期等功能使用；它也不替你确认测量位置和电流方向。ASC是文本报文日志，BLF是另一种二进制日志；文本入口和BLF入口都把解码后的信号送入同一个分析引擎。
+**DBC**是CAN报文的字段说明文件：例如ID 0x100的第一个字节表示Voltage、比例是1、单位V。它不提供日志的采集时刻，但可以声明报文周期，供默认有效期等功能使用；它也不替你确认测量位置和电流方向。ASC是文本报文日志，BLF和[MF4](mdf-files.md#mdf-frames)是二进制日志；各种入口都把解码后的信号送入同一个分析引擎。
 
 本页配置位于根级`sources`列表，每段来源示例都是其中一项；解码后的信号由`signals`引用。原始CSV读取报文列，ASC读取报文行，两者输出带统一时间的信号更新。
 
@@ -53,7 +53,7 @@ chronaxis run input-raw-csv-mapping.yaml --output raw-mapping-result
 |reader.decode_policy|字符串|否|strict|选择DBC解码时的异常处理方式。可填strict（默认）要求严格解码；partial允许部分解码；legacy采用已有解码策略。具体失败与缺值行为见[CAN解码策略](inputs.md#decode-policy)。|一般用strict；迁移明确需要时才选partial/legacy。|
 |metadata|对象|否|`{}`|保存本来源的说明性备注，不改变解码行为。|项目自定说明，例如记录仪型号；不影响解码。|
 
-显式文件列表按给定顺序读取；目录或通配符取匹配文件并自然排序。默认来源可混合ASC/BLF；显式can_asc只选ASC。不会自动把回退时间改成下一天。比如第二个文件时间重新从0开始，而你知道它接在100秒处，就明确设置对应offset为100s。真实不连续试验应分开运行。
+显式文件列表按给定顺序读取；目录或通配符取匹配文件并自然排序。默认来源可混合ASC、BLF、MF4；显式can_asc只选ASC。不会自动把回退时间改成下一天。比如第二个文件时间重新从0开始，而你知道它接在100秒处，就明确设置对应offset为100s。真实不连续试验应分开运行。
 
 ## ASC：常见格式直接读取
 
@@ -70,17 +70,23 @@ sources:               # 列出输入来源；每项规定数据位置、格式�
 
 |ASC的reader字段|数据类型|必填|默认值|字段作用、可填内容与效果|取值依据|
 |---|---|---|---|---|---|
-|version|字符串|否|`"vector-asc-v1"`|选择ASC每行报文的排列规则。下面三种格式之一，根据文件中报文行的实际排列选择。|对照下面三种行示例和实际日志，不按文件名判断。|
+|version|字符串|否|`"auto"`|选择ASC里CAN FD行的排列规则。不写或写`"auto"`时，程序按文件里的CAN FD行自动认出是哪一种排列；写下面三种格式之一时，严格按所写的读。|通常省略。自动认不出时（见表后说明），对照下面的行示例和实际日志填写，不按文件名判断。|
 |encoding|字符串|否|`"utf-8-sig"`|选择把文件字节解释成文字的编码。字符编码：utf-8、utf-8-sig、ascii、gbk、cp1252、iso8859-1及其标准别名。须与文件一致，不自动猜测。|导出软件的保存编码；未指定使用utf-8-sig。德文版日期含`Mär`时常需cp1252。|
 |trigger_block_time|字符串|否|`"auto"`|同一文件有多个`Begin Triggerblock`时，选择行首时间的解释。`"auto"`按每块开始时刻核对，取更贴近的一种；`"measurement"`强制按距测量开始；`"block"`强制按本块重新计时。规则见下文[触发块](#asc-trigger-blocks)。|只有一个触发块或没有触发块时不起作用；一般省略。|
 
 |reader.version|支持的文字排列及用途|
 |---|---|
-|vector-asc-v1（默认）|经典帧如`0.1 1 123 Rx d 1 FF`，可带下面说明的标准统计尾；FD如`0.1 CANFD 1 Rx 123 1 0 1 1 FF`|
+|auto（默认）|不指定排列。程序在读之前看文件里的CAN FD行：方向（`Rx`或`Tx`）写在ID前面的按vector-asc-v1读，写在ID后面的按sclicer-asc-v1读；没有CAN FD行的按vector-asc-v1读|
+|vector-asc-v1|经典帧如`0.1 1 123 Rx d 1 FF`，可带下面说明的标准统计尾；FD如`0.1 CANFD 1 Rx 123 1 0 1 1 FF`|
 |vector-asc-statistics-v1|保留显式统计格式入口，经典帧及标准统计尾的检查与默认入口相同；不必仅因出现统计尾而额外配置|
 |sclicer-asc-v1|FD排列如`0.1 CANFD 1 123 Rx 1 0 d 1 1 FF`；可混合经典帧|
 
-ASC的time.unit默认s，通常不填写；显式填写也必须为s。reader还可设置encoding，默认utf-8-sig，不支持UTF-16/32。遇到不符合指定格式的行就失败，不依次尝试不同解析器直到某个成功。
+ASC的time.unit默认s，通常不填写；显式填写也必须为s。reader还可设置encoding，默认utf-8-sig，不支持UTF-16/32。
+
+自动认排列只在读文件之前做一次，认定以后整份文件都按这一种读。程序先读文件开头约1 MiB；那里没有CAN FD行、文件又更大时，再在文件1/4、1/2、3/4处和末尾各读一小段（256 KiB），按找到的第一条CAN FD行认定。`chronaxis inspect`和直接给文件的`can convert`、`can compare`、`can decode`也这样认，不用写配置。两点限制：
+
+- 认定以后遇到不符合的行就失败，不中途换另一种排列再试，所以同一个文件里不能混用两种排列。
+- CAN FD行只零星出现在上面几段以外时认不出来，这时按vector-asc-v1读，读到sclicer-asc-v1排列的行会报`The ASC direction must be Rx or Tx. This CAN FD line has the ID before the direction, which is the sclicer-asc-v1 layout: …`。遇到这个报错，在配置的来源里写`reader: {version: sclicer-asc-v1}`。
 
 ASC文字通道1在配置中填写1；ID后缀x表示扩展帧，不能只看ID数值大小猜扩展标志。FD的DLC码与实际字节数不同，例如DLC 10代表16字节、15代表64字节。FD零字节数据帧也不能自动当成远程请求帧。方向按规范写`Rx`或`Tx`；部分转换工具写成小写`rx`/`tx`或全大写，大小写不影响含义，可直接读取，导出时统一写`Rx`/`Tx`。
 
@@ -147,7 +153,7 @@ ASC里有三个容易混淆的“绝对/相对时间”：
 |德文星期和月份，三月写`Mär`或`Mrz`；测量开始写`Start der Messung`|按日期读取|
 |缺少星期，如`date Oct 23 02:05:40.123 pm 2026`；星期与日期不符|以日期为准|
 |`date`行写在`base`行之后；只有`End Triggerblock`没有开始行；制表符分隔；CRLF与LF混用|照常读取|
-|没有`date`行|relative可读；absolute和导出BLF需用[逐文件start](inputs.md#file-start)给出开始时刻|
+|没有`date`行|relative可读；absolute和导出BLF、MF4需用[逐文件start](inputs.md#file-start)给出开始时刻|
 |月份无法识别、时刻或日期不存在、秒数为60|报错，不猜测|
 
 转换工具有时把`date`行写成转换文件的时刻，而行首时间又是一天中的秒数，两者相加会偏差很多小时；这种情况无法从文件内容判断，需要用逐文件start写出真实开始时刻。

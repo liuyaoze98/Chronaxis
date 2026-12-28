@@ -14,6 +14,7 @@ convert的规则见can_convert模块说明；这里只负责把命令行参数�
 |对象|用途|
 |---|---|
 |[`add_can_commands`](#api-add_can_commands)|在命令解析器里加`can`命令组。|
+|[`with_command`](#api-with_command)|运行一个任务时包在外面：要写报告时让报告知道命令行参数（HTML-REPORT-01）。|
 |[`run_can_cli`](#api-run_can_cli)|执行`chronaxis can`的子命令。|
 |[`_run_compare`](#api-_run_compare)|执行`chronaxis can compare`（CAN-TOOLS-02）。|
 |[`_run_decode`](#api-_run_decode)|执行`chronaxis can decode`（CAN-TOOLS-03/B1）。|
@@ -44,7 +45,36 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/can_cli.py:169`](../../../src/chronaxis/can_cli.py#L169)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_cli.py:179`](../../../src/chronaxis/can_cli.py#L179)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-with_command"></a>
+## `with_command`
+
+运行一个任务时包在外面：要写报告时让报告知道命令行参数（HTML-REPORT-01）。
+
+```python
+with_command(given: 'list | None', report: bool, config: 'str | None'=None) -> 'AbstractContextManager'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`given`|list &#124; None|是|无|位置或关键字。命令行原来的参数；不知道时为None。|
+|`report`|bool|是|无|位置或关键字。这次写不写报告；不写时不加载报告的代码。|
+|`config`|str &#124; None|否|None|位置或关键字。配置文件，照用户的写法；写报告的代码自己知道配置文件时为None。|
+
+### 返回说明
+
+上下文管理器。
+
+### 异常说明
+
+无。
+
+返回类型：AbstractContextManager。
+
+源码：[`src/chronaxis/can_cli.py:266`](../../../src/chronaxis/can_cli.py#L266)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-run_can_cli"></a>
 ## `run_can_cli`
@@ -52,14 +82,15 @@ None。
 执行`chronaxis can`的子命令。
 
 ```python
-run_can_cli(arguments: 'argparse.Namespace') -> int
+run_can_cli(arguments: 'argparse.Namespace', given: 'list | None'=None) -> int
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`arguments`|argparse.Namespace|是|无|位置或关键字。解析后的参数（can_command为'convert'）。|
+|`arguments`|argparse.Namespace|是|无|位置或关键字。解析后的参数（can_command为'convert'、'compare'或'decode'）；|
+|`given`|list &#124; None|否|None|位置或关键字。命令行原来的参数，写进HTML报告；None时报告里不写命令行。|
 
 ### 返回说明
 
@@ -71,11 +102,11 @@ run_can_cli(arguments: 'argparse.Namespace') -> int
 
 ### 副作用说明
 
-在--output里写报文文件与转换记录；成功时打印概况：默认为文本（写出的各文件与帧数、首末帧时间、转换记录、文件衔接方式与说明），--json时为一行JSON（status、output、files、record、file_merge、可选file_merge_notes，以及details为转换记录的全部内容）。
+在--output里写报文文件、HTML报告（--no-report时不写）与转换记录；成功时打印概况：默认为文本（写出的各文件与帧数、首末帧时间、转换记录、报告、文件衔接方式与说明），--json时为一行JSON（status、output、files、record、写了报告时的html_report、file_merge、可选file_merge_notes，以及details为转换记录的全部内容）。
 
 返回类型：int。
 
-源码：[`src/chronaxis/can_cli.py:253`](../../../src/chronaxis/can_cli.py#L253)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_cli.py:281`](../../../src/chronaxis/can_cli.py#L281)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_run_compare"></a>
 ## `_run_compare`
@@ -83,14 +114,15 @@ run_can_cli(arguments: 'argparse.Namespace') -> int
 执行`chronaxis can compare`（CAN-TOOLS-02）。
 
 ```python
-_run_compare(arguments: 'argparse.Namespace') -> int
+_run_compare(arguments: 'argparse.Namespace', command: 'list | None'=None) -> int
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`arguments`|argparse.Namespace|是|无|位置或关键字。解析后的参数。|
+|`arguments`|argparse.Namespace|是|无|位置或关键字。解析后的参数；command (list &#124; None): 命令行原来的参数，写进HTML报告；None时不写。|
+|`command`|list &#124; None|否|None|位置或关键字。command (list &#124; None): 命令行原来的参数，写进HTML报告|
 
 ### 返回说明
 
@@ -102,11 +134,11 @@ _run_compare(arguments: 'argparse.Namespace') -> int
 
 ### 副作用说明
 
-给了--output时写比对报告（与要求的全部差异表）；打印结论：默认为文本，--json时为一行JSON。
+给了--output时写比对报告（文本与HTML各一份，--no-report时没有HTML）与要求的全部差异表；打印结论：默认为文本，--json时为一行JSON。
 
 返回类型：int。
 
-源码：[`src/chronaxis/can_cli.py:298`](../../../src/chronaxis/can_cli.py#L298)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_cli.py:331`](../../../src/chronaxis/can_cli.py#L331)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_run_decode"></a>
 ## `_run_decode`
@@ -114,14 +146,15 @@ _run_compare(arguments: 'argparse.Namespace') -> int
 执行`chronaxis can decode`（CAN-TOOLS-03/B1）。
 
 ```python
-_run_decode(arguments: 'argparse.Namespace') -> int
+_run_decode(arguments: 'argparse.Namespace', command: 'list | None'=None) -> int
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`arguments`|argparse.Namespace|是|无|位置或关键字。解析后的参数。|
+|`arguments`|argparse.Namespace|是|无|位置或关键字。解析后的参数；command (list &#124; None): 命令行原来的参数，写进HTML报告；None时不写。|
+|`command`|list &#124; None|否|None|位置或关键字。command (list &#124; None): 命令行原来的参数，写进HTML报告|
 
 ### 返回说明
 
@@ -133,11 +166,11 @@ _run_decode(arguments: 'argparse.Namespace') -> int
 
 ### 副作用说明
 
-在--output里写数值表、<name>_signals.csv与记录；打印概况：默认为文本，--json时为一行JSON（含记录的全部内容）。
+在--output里写数值表、<name>_signals.csv、HTML报告（--no-report时不写）与记录；打印概况：默认为文本，--json时为一行JSON（含记录的全部内容）。
 
 返回类型：int。
 
-源码：[`src/chronaxis/can_cli.py:327`](../../../src/chronaxis/can_cli.py#L327)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_cli.py:363`](../../../src/chronaxis/can_cli.py#L363)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-summary_text"></a>
 ## `summary_text`
@@ -145,19 +178,20 @@ _run_decode(arguments: 'argparse.Namespace') -> int
 转换结束时打印的文本（CAN-TOOLS-01/D2）。
 
 ```python
-summary_text(details: dict, record: 'Path') -> str
+summary_text(details: dict, record: 'Path', report: 'Path | None'=None) -> str
 ```
 
 ### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`details`|dict|是|无|位置或关键字。ConvertResult.details；record (Path): 转换记录文件。|
-|`record`|Path|是|无|位置或关键字。record (Path): 转换记录文件。|
+|`details`|dict|是|无|位置或关键字。ConvertResult.details；record (Path): 转换记录文件；report (Path &#124; None): HTML报告，没有写时为None，不显示这一行。|
+|`record`|Path|是|无|位置或关键字。record (Path): 转换记录文件|
+|`report`|Path &#124; None|否|None|位置或关键字。report (Path &#124; None): HTML报告，没有写时为None，不显示这一行。|
 
 ### 返回说明
 
-多行文本，例如: converted      10 source files -> 1 BLF file output folder  C:/out通道1报文.blf  183,999 frames  2026-07-03 03:59:06.001 ~ 04:29:45.437 record         C:/out/conversion_record_20261215_211300_000000.txt file order     merge_by_time (frames sorted by recorded time)
+多行文本，例如: converted      10 source files -> 1 BLF file output folder  C:/out通道1报文.blf  183,999 frames  2026-07-03 03:59:06.001 ~ 04:29:45.437 record         C:/out/conversion_record_20261215_211300_000000.txt html report    C:/out/conversion_report_20261215_211300_000000.html file order     merge_by_time (frames sorted by recorded time)
 
 ### 异常说明
 
@@ -165,13 +199,13 @@ summary_text(details: dict, record: 'Path') -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/can_cli.py:362`](../../../src/chronaxis/can_cli.py#L362)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/can_cli.py:401`](../../../src/chronaxis/can_cli.py#L401)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-377"></a>
-### 第377行匿名函数
+<a id="lambda-417"></a>
+### 第417行匿名函数
 
 ```python
 lambda count, word: f'{count} {word}' + ('' if count == 1 else 's')

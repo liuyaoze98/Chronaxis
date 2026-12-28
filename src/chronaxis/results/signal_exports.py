@@ -5,6 +5,7 @@
 一行，状态/计数不补点；显式连续量交给独立有界网格owner。
 值无效时留空并保质量原因和完整来源引用；原无效值以既有安全编码保存。
 逐行缓冲和编码先付预算，输入正常/失败/取消均关闭，整个目录最终独占发布。
+范围含起点、不含终点；在线写出器读完后得知范围止于最后一条记录时（observed_end），这一刻的更新也写出（SIGNAL-END-01）。
 """
 
 import csv
@@ -99,7 +100,12 @@ def _write_grid(owner, rows, counts, compact=False):
 
 
 class SignalCSVWriter(ExportFiles):
-    """复用原写文件和线性网格，支持逐样本推进而不强制暂存整份输入。"""
+    """复用原写文件和线性网格，支持逐样本推进而不强制暂存整份输入。
+
+    写成别的格式时继承本类，改export_type、_open、_write_sample、_write_rows、_facts（见results.signal_mf4）。
+    """
+
+    export_type = 'signal_csv'  # 清单里的导出种类。
 
     def __init__(self,spec,interval,destination,budget,*,device_label,check_cancel=None,
                  definitions=(),backend='numpy',compact=False,integrity=True,timestamped=False):
@@ -119,6 +125,7 @@ class SignalCSVWriter(ExportFiles):
         self._count=self._invalid=0
         self._grid_counts={'observed':0,'estimated':0,'missing':0}
         self._selected=None
+        self._include_end=False  # 范围是否止于最后一条记录，由observed_end在读完后给出。
         try:
             _reserve_owned_ram(self,4096+sum(len(n.encode('utf-8'))*16+256 for n in spec.signals),'_fixed_cost')
             self._selected=set(spec.signals)
@@ -128,15 +135,38 @@ class SignalCSVWriter(ExportFiles):
                         backend=backend,check_cancel=check_cancel)
                 except BaseException as error:
                     self.worker=getattr(error,'signal_grid_cleanup_owner',None);raise
-                self.open_file('resampled.csv')
-                self.append(_csv_bytes(('time_ns','signal','value','unit','status','reason','quality')+
-                    (() if compact else ('left_time_ns','right_time_ns','left_ref_json','right_ref_json'))))
-            if not compact or spec.resampling is None or self._selected-set(spec.resampling.continuous):
-                self.select_file('original.csv')
-                self.append(_csv_bytes(('time_ns','signal','value','unit','quality') if compact else _COLUMNS))
+            self._open()
         except BaseException as error:
             self._failed = True
             _cleanup_owner(self,error,'export_cleanup_owner','signal CSV setup');raise
+
+    def _open(self):
+        """建立所需的表并写表头。参数: 无。返回: None。异常: 编码、预算与写文件错误。"""
+        spec=self.spec
+        if spec.resampling is not None:
+            self.open_file('resampled.csv')
+            self.append(_csv_bytes(('time_ns','signal','value','unit','status','reason','quality')+
+                (() if self.compact else ('left_time_ns','right_time_ns','left_ref_json','right_ref_json'))))
+        if not self.compact or spec.resampling is None or self._selected-set(spec.resampling.continuous):
+            self.select_file('original.csv')
+            self.append(_csv_bytes(('time_ns','signal','value','unit','quality') if self.compact else _COLUMNS))
+
+    def _write_sample(self,sample: 'HistorySample | RecordSample'):
+        """写一个原始采样。参数: sample已校验的样本。返回: None。异常: 编码、预算与写文件错误。"""
+        _reserve_owned_ram(self,estimate_record_bytes(sample)*2,'_row_cost')
+        try:
+            self.select_file('original.csv')
+            self.append(_csv_bytes(_sample_row(sample,self.compact)))
+        finally:
+            _release_owned_ram(self,self._row_cost,'_row_cost')
+
+    def _write_rows(self,rows: 'Iterable'):
+        """写重采样得到的若干行，并按状态计数。参数: rows为GridRow迭代。返回: None。异常: 编码、预算、写文件与取消错误。"""
+        _write_grid(self,rows,self._grid_counts,self.compact)
+
+    def _facts(self):
+        """清单里这种格式自己的内容。参数: 无。返回: dict。异常: 无。"""
+        return {'row_format':'compact-v2'} if self.compact else {}
 
     def push(self,sample):
         """写一个已验证样本或推进原网格。参数: HistorySample/Progress。返回: None。异常: 原输入/写入错。"""
@@ -146,37 +176,43 @@ class SignalCSVWriter(ExportFiles):
         if type(sample) is HistoryProgress: return
         if type(sample) not in (HistorySample,RecordSample):
             raise TypeError('A signal export only accepts decoded history records')
-        if sample.name not in self._selected or not self.interval.start_ns<=sample.time_ns<self.interval.end_ns:
+        if sample.name not in self._selected:
+            return
+        # 范围止于最后一条记录时，恰在这一刻的更新也在导出之内（SIGNAL-END-01）：要重采样的交给网格，只作最后一段的右端点
+        # （BUG-RESAMPLE-004，网格点不含终点）；其余照常写出。
+        if not (self.interval.start_ns<=sample.time_ns<self.interval.end_ns or self._include_end and sample.time_ns==self.interval.end_ns):
             return
         if self.worker is not None and sample.name in self.spec.resampling.continuous:
-            _write_grid(self,self.worker.push(sample),self._grid_counts,self.compact)
+            self._write_rows(self.worker.push(sample))
             return
-        _reserve_owned_ram(self,estimate_record_bytes(sample)*2,'_row_cost')
-        try:
-            self.select_file('original.csv')
-            self.append(_csv_bytes(_sample_row(sample,self.compact)))
-        finally:
-            _release_owned_ram(self,self._row_cost,'_row_cost')
+        self._write_sample(sample)
         self._count+=1;self._invalid+=not sample.value.valid
 
-    def observed_end(self,end_ns):
+    def observed_end(self,end_ns,include_end: bool = False):
         """在线调用方在末组交付前收紧EOF；不能用它改已经写出的记录。
 
-        参数: 实际末端，须在初始范围中。返回: None。异常: 越界。
+        参数: end_ns为实际末端，须在初始范围中；include_end (bool): 实际末端是否就是最后一条记录——是则恰在这一刻的更新也写出
+            （SIGNAL-END-01）；要重采样的更新不写出，作最后一段的右端点（BUG-RESAMPLE-004），网格点仍不含末端。
+        返回: None。异常: 越界；include_end不是bool。
         """
         if not self.interval.start_ns<=end_ns<=self.interval.end_ns:
             raise ValueError('The export end is outside the declared range')
+        if type(include_end) is not bool:
+            raise TypeError('include_end must be true or false')
         self.interval=Interval(self.interval.start_ns,end_ns)
-        if self.worker is not None: self.worker.interval=self.interval
+        self._include_end=include_end
+        if self.worker is not None:
+            self.worker.interval=self.interval
+            self.worker.include_end=include_end
 
     def complete(self):
         """结束网格、写一次必要清单并原子发布。参数: 无。返回: 输出Path。异常: 原完成错。"""
         interval,spec=self.interval,self.spec
-        metadata={'export_type':'signal_csv','device_label':self.device_label,'signals':spec.signals,
-            'range_ns':(interval.start_ns,interval.end_ns),'resampling':False,
+        metadata={'export_type':self.export_type,'device_label':self.device_label,'signals':spec.signals,
+            'range_ns':(interval.start_ns,interval.end_ns),'end_inclusive':self._include_end,'resampling':False,
             'rows':self._count,'observed':self._count-self._invalid,'invalid':self._invalid}
         if self.worker is not None:
-            _write_grid(self,self.worker.finish(),self._grid_counts,self.compact)
+            self._write_rows(self.worker.finish())
             grid=spec.resampling
             metadata.update(resampling={'mode':'linear','continuous':grid.continuous,
                 'period_ns':grid.period_ns,'origin_ns':grid.origin_ns,'max_gap_ns':grid.max_gap_ns,
@@ -185,7 +221,7 @@ class SignalCSVWriter(ExportFiles):
                 bindings=tuple({'name':d.name,'source':d.source,'field':d.field,'unit':d.unit,
                     'dtype':d.dtype.value,'same_time_policy':d.same_time_policy}
                     for d in self.definitions if d.name in grid.continuous))
-        if self.compact: metadata['row_format']='compact-v2'
+        metadata.update(self._facts())
         return self.finish(metadata)
 
 

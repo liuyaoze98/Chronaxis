@@ -1,4 +1,4 @@
-"""静态解释新的ASC和原始CAN表配置，不打开输入或DBC。
+"""静态解释新的ASC、BLF、MF4、原始CAN表与测量信号文件的配置，不打开输入或DBC。
 
 来源使用既有name/time/dbc_by_channel及path或有序paths；parser明确ASC版本
 或CSV布局/时间模式。offsets可逐文件声明相对于共同time.offset的额外平移，
@@ -6,28 +6,30 @@
 """
 
 from hashlib import sha256
+from pathlib import Path
 
 from ..core.models import TimebaseSpec
 from ..core.types import TimeType
 from ..sources.asc import ASCSpec
 from ..sources.blf import BLFSpec
+from ..sources.frame_kinds import LOG_SUFFIXES, path_kind
+from ..sources.mdf_spec import MDFSignalSpec, MDFSpec
 from ..sources.raw_csv import CANCSVSpec,CSVTimeSpec
 from ..sources.raw_csv_layout import CANCSVLayout
 from ..sources.text_can_spec import CANTextSpec
 from ..timebase.conversion import checked_add_ns
 from .checks import (PlanValidationError,absolute_path,array_at,canonical,choice_at,coordinate_at,file_merge_at,
     duration_at,fixed_zone_minutes,metadata_at,model_at,object_at,text_at,timezone_at)
+from .models import SourcePlan
 
 
-def parse_text_source(raw,base,path,*,bit_channel: 'int | None' = None):
-    """建立一个明确的新文本CAN来源。参数: raw原对象、base配置目录、path错误位置；
-        bit_channel (int | None): 来源没有dbc_by_channel时，由它的位段信号（BIT-SIGNAL-01）给出的0基解码通道；没有时为None。
-    返回: SourcePlan。异常: PlanValidationError定位配置问题；不发生原始输入I/O。
+def _declared_files(raw: dict, base: 'Path', path: str) -> tuple:
+    """各种文件来源共有的部分：来源名、时间设置、文件与逐文件的偏移、开始时刻。
+
+    参数: raw (dict): 已核对键的来源配置；base (Path): 配置文件目录；path (str): 报错位置。
+    返回: (来源名, time原文, 时间种类, 单位, TimebaseSpec, 时区分钟数或None, 路径, 逐文件偏移, 加上来源偏移后的逐文件平移, 逐文件开始时刻)。
+    异常: PlanValidationError；不读文件。
     """
-    from .models import SourcePlan
-    # dbc_by_channel可以省略（FRAME-CONVERT-01）：只导出、转换原帧时用不到DBC；要解码信号的配置项在用到时报错（inputs.require_dbc）。
-    raw=object_at(raw,path,('name','source_type','time'),('path','paths','parser','offsets','starts','metadata','input_check','file_merge','dbc_by_channel') + (('reader_options',)))
-    source_type=choice_at(raw['source_type'],('can_asc','asc_or_blf','raw_can_csv'),path+'.source_type')
     name=text_at(raw['name'],path+'.name',identifier=True)
     clock=object_at(raw['time'],path+'.time',('time_type','unit'),('origin','offset','timezone'))
     time_type=choice_at(clock['time_type'],('relative','absolute'),path+'.time.time_type')
@@ -50,8 +52,6 @@ def parse_text_source(raw,base,path,*,bit_channel: 'int | None' = None):
     if not 1<=len(names)<=4096:
         raise PlanValidationError(path+'.paths','needs 1 to 4096 files in order')
     paths=tuple(absolute_path(item,base,f'{path}.paths[{i}]') for i,item in enumerate(names))
-    if source_type=='asc_or_blf' and any(p.suffix.lower() not in {'.asc','.blf'} for p in paths):
-        raise PlanValidationError(path+'.paths','automatic reading only supports .asc and .blf files')
     offsets=array_at(raw.get('offsets',['0s']*len(paths)),path+'.offsets')
     if len(offsets)!=len(paths):
         raise PlanValidationError(path+'.offsets','the number of per-file offsets must equal the number of paths')
@@ -61,6 +61,32 @@ def parse_text_source(raw,base,path,*,bit_channel: 'int | None' = None):
     starts=raw.get('starts',[None]*len(paths))
     if len(starts)!=len(paths):
         raise PlanValidationError(path+'.paths','the number of per-file starts must equal the number of files')
+    return name,clock,time_type,unit,timebase,zone,paths,file_shifts,shifted,starts
+
+
+def parse_mdf_source(raw: dict, base: 'Path', path: str) -> 'SourcePlan':
+    """测量信号来源（signal_mdf）。参数: raw (dict): 来源配置；base (Path): 配置文件目录；path (str): 报错位置。返回: SourcePlan。异常: PlanValidationError；不读文件。"""
+    raw=object_at(raw,path,('name','source_type','time'),('path','paths','offsets','starts','metadata'))
+    name,clock,time_type,unit,timebase,zone,paths,file_shifts,shifted,starts=_declared_files(raw,base,path)
+    if unit!='s':
+        raise PlanValidationError(path+'.time.unit','MDF times are in seconds; leave out unit')
+    inputs=tuple(model_at(MDFSpec,path,file,shift,time_type=='absolute',zone,file_shift,start) for file,shift,file_shift,start in zip(paths,shifted,file_shifts,starts))
+    spec=model_at(MDFSignalSpec,path,name,inputs,timebase)
+    identity=dict(raw,paths=tuple(str(item) for item in paths)); identity.pop('path',None)
+    return SourcePlan(name,'signal_mdf',spec,unit,clock.get('timezone'),canonical(identity),metadata_at(raw.get('metadata',{}),path+'.metadata'))
+
+
+def parse_text_source(raw,base,path,*,bit_channel: 'int | None' = None):
+    """建立一个明确的新文本CAN来源。参数: raw原对象、base配置目录、path错误位置；
+        bit_channel (int | None): 来源没有dbc_by_channel时，由它的位段信号（BIT-SIGNAL-01）给出的0基解码通道；没有时为None。
+    返回: SourcePlan。异常: PlanValidationError定位配置问题；不发生原始输入I/O。
+    """
+    # dbc_by_channel可以省略（FRAME-CONVERT-01）：只导出、转换原帧时用不到DBC；要解码信号的配置项在用到时报错（inputs.require_dbc）。
+    raw=object_at(raw,path,('name','source_type','time'),('path','paths','parser','offsets','starts','metadata','input_check','file_merge','dbc_by_channel') + (('reader_options',)))
+    source_type=choice_at(raw['source_type'],('can_asc','asc_or_blf','can_mdf','raw_can_csv'),path+'.source_type')
+    name,clock,time_type,unit,timebase,zone,paths,file_shifts,shifted,starts=_declared_files(raw,base,path)
+    if source_type=='asc_or_blf' and any(p.suffix.lower() not in LOG_SUFFIXES for p in paths):
+        raise PlanValidationError(path+'.paths','automatic reading only supports .asc, .blf, .mf4 and .mdf files')
     channel=channel_number=dbc_path=None
     if 'dbc_by_channel' in raw:
         dbc=raw['dbc_by_channel']
@@ -74,20 +100,23 @@ def parse_text_source(raw,base,path,*,bit_channel: 'int | None' = None):
         # 没有DBC但有位段信号：解码通道取位段信号写的通道（BIT-SIGNAL-01）。
         channel_number=bit_channel
     parser=raw.get('parser',{})
-    if source_type in ('can_asc','asc_or_blf'):
-        parser=object_at(parser,path+'.parser',(),('version','encoding','trigger_block_time'))
+    if source_type!='raw_can_csv':
+        # parser里都是ASC的选项；全是MF4时没有可写的。
+        parser=object_at(parser,path+'.parser',(),() if source_type=='can_mdf' else ('version','encoding','trigger_block_time'))
         if unit!='s':
-            raise PlanValidationError(path+'.time.unit','ASC text times are in seconds')
-        blf=tuple(source_type=='asc_or_blf' and p.suffix.lower()=='.blf' for p in paths)
-        # BLF文件头与ASC日期行一样是不带时区的当地时间；absolute时两者都必须知道时区。
-        if time_type=='absolute' and any(blf) and zone is None:
+            raise PlanValidationError(path+'.time.unit','MF4 times are in seconds' if source_type=='can_mdf' else 'ASC text times are in seconds')
+        # can_asc、can_mdf不看扩展名，一律按写明的格式读；asc_or_blf按扩展名逐个文件区分。
+        kinds=tuple({'can_asc':'asc','can_mdf':'mdf'}.get(source_type) or path_kind(p) for p in paths)
+        # BLF文件头与ASC日期行一样是不带时区的当地时间；absolute时两者都必须知道时区。MF4的文件头一般就是UTC，需不需要时区打开文件才知道。
+        if time_type=='absolute' and 'blf' in kinds and zone is None:
             from .inputs import BLF_ZONE_REQUIRED
             raise PlanValidationError(path+'.time.timezone',BLF_ZONE_REQUIRED,'missing_field')
         block=choice_at(parser.get('trigger_block_time','auto'),('auto','measurement','block'),path+'.parser.trigger_block_time')
-        inputs=tuple(model_at(BLFSpec,path+'.parser',p,shift,zone if time_type=='absolute' else None,file_shift,start) if is_blf else
-            model_at(ASCSpec,path+'.parser',p,parser.get('version','vector-asc-v1'),
+        inputs=tuple(model_at(BLFSpec,path+'.parser',p,shift,zone if time_type=='absolute' else None,file_shift,start) if kind=='blf' else
+            model_at(MDFSpec,path+'.parser',p,shift,time_type=='absolute',zone,file_shift,start) if kind=='mdf' else
+            model_at(ASCSpec,path+'.parser',p,parser.get('version','auto'),
             parser.get('encoding','utf-8-sig'),'epoch' if time_type=='absolute' else 'relative',zone,shift,file_shift,start,block)
-            for p,shift,file_shift,start,is_blf in zip(paths,shifted,file_shifts,starts,blf))
+            for p,shift,file_shift,start,kind in zip(paths,shifted,file_shifts,starts,kinds))
     else:
         parser=object_at(parser,path+'.parser',('layout','time_format'),
             ('id_base','length_base','channel_origin','payload_style','rollover_min_drop'))
@@ -122,7 +151,7 @@ def parse_text_source(raw,base,path,*,bit_channel: 'int | None' = None):
     input_check=choice_at(raw.get('input_check','auto'),('auto','full'),path+'.input_check')
     # ASC/BLF没写时为unset，运行开始时按merge_by_time处理（VOLUME-JOIN-01）；原始CSV不适用，保持按文件顺序。
     if source_type=='raw_can_csv' and 'file_merge' in raw:
-        raise PlanValidationError(path+'.file_merge','file_merge only applies to ASC/BLF sources')
+        raise PlanValidationError(path+'.file_merge','file_merge only applies to ASC, BLF and MF4 sources')
     merge='concatenate' if source_type=='raw_can_csv' else file_merge_at(raw,path)
     spec=model_at(CANTextSpec,path,name,inputs,dbc_path,channel_number,timebase,policy,input_check,merge)
     identity=dict(raw,paths=tuple(str(p) for p in paths))

@@ -1,6 +1,7 @@
 """从有序信号历史生成离线线性网格，每个别名只保留相邻两组真实样本。
 
-目标网格origin+k*period贯穿文件和批次，限制在明确半开导出范围。先收齐同刻
+目标网格origin+k*period贯穿文件和批次，限制在明确半开导出范围。范围止于最后一条记录时（include_end），
+恰在终点的更新只作最后一段的右端点，终点自己不是网格点（BUG-RESAMPLE-004）。先收齐同刻
 更新，按原绑定的last_by_sequence或冲突政策确定候选；缺两侧、无效更新或
 间隔过大均产出空值及原因。其他状态信号由原始CSV路径保留，不进入本计算。
 所有保留样本及有限网格块计费，失败/取消由上层文件owner接管关闭。
@@ -74,13 +75,16 @@ def _same_fact(left,right):
 class SignalGrid:
     """拥有每信号两个有界样本与单调目标游标；push/finish产出必须在下一次push前耗尽。"""
 
-    def __init__(self,spec,definitions,interval,budget,*,backend='numpy',check_cancel=None):
-        """核声明并预付有限状态。参数: spec/definitions/interval/budget、backend和取消回调。
+    def __init__(self,spec,definitions,interval,budget,*,backend='numpy',check_cancel=None,include_end: bool = False):
+        """核声明并预付有限状态。参数: spec/definitions/interval/budget、backend和取消回调；
+        include_end (bool): 范围是否止于最后一条记录——是则恰在终点的更新作最后一段的右端点，网格点仍不含终点；写出器在读完后可以改这个属性。
 
         返回: owner。异常: 声明/预算错；持续释放失败附signal_grid_cleanup_owner。
         """
         if type(spec) is not SignalGridSpec or spec.period_ns is None or type(interval) is not Interval or backend not in ('reference','numpy'):
             raise TypeError('A linear export needs a grid, a range and a backend')
+        if type(include_end) is not bool:
+            raise TypeError('include_end must be true or false')
         if type(definitions) is not tuple or any(type(d) is not SignalDefinition for d in definitions):
             raise TypeError('A linear export needs a tuple of the original binding definitions')
         # 类型声明必须在读取之前核对，空文件也不能让状态/枚举误入连续插值。
@@ -89,6 +93,7 @@ class SignalGrid:
             if len(matches)!=1 or matches[0].dtype not in (SignalDType.FLOAT64,SignalDType.INT64,SignalDType.UINT64):
                 raise ValueError('A continuous signal needs exactly one numeric binding: '+name)
         self.spec,self.interval,self.backend,self._check_cancel=spec,interval,backend,check_cancel
+        self.include_end=include_end
         self._budget=budget
         self._held_cost=self._fixed_cost=self._sample_cost=0
         self._closed=self._finished=False
@@ -174,7 +179,8 @@ class SignalGrid:
         if (sample.value.dtype is not definition.dtype or sample.unit!=definition.unit
                 or sample.source_ref.source_name!=definition.source or sample.source_ref.field!=definition.field):
             raise ValueError('A grid sample does not match its binding')
-        if not self.interval.start_ns<=sample.time_ns<self.interval.end_ns:
+        # 恰在终点的更新：范围止于最后一条记录时收下，只作右端点（_resolve不在终点输出网格行）；否则与范围外的一样不用。
+        if not (self.interval.start_ns<=sample.time_ns<self.interval.end_ns or self.include_end and sample.time_ns==self.interval.end_ns):
             return
         pending=state['pending']
         if pending is not None and sample.time_ns<pending.time_ns:

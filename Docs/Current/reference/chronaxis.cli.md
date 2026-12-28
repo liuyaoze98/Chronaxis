@@ -18,6 +18,7 @@
 |---|---|
 |[`quoted_argument`](#api-quoted_argument)|找出命令行参数里带引号字符的一项（WIN-PATH-01），给出报错文字。|
 |[`_parser`](#api-_parser)|定义已交付命令，未知命令和缺参数由argparse定位。|
+|[`_run_inspect`](#api-_run_inspect)|执行chronaxis inspect：概览输入，写了--output时另写一份HTML报告（HTML-REPORT-01/D1）。|
 |[`main`](#api-main)|执行共享CLI并给出固定退出码，完整事实保在报告和原异常中。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -54,7 +55,7 @@ quoted_argument(arguments: 'list[str]', *, windows: bool=os.name == 'nt') -> 'st
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/cli.py:20`](../../../src/chronaxis/cli.py#L20)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/cli.py:20`](../../../src/chronaxis/cli.py#L20)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_parser"></a>
 ## `_parser`
@@ -82,7 +83,35 @@ ArgumentParser，不读取任何配置或来源。
 
 返回类型：argparse.ArgumentParser。
 
-源码：[`src/chronaxis/cli.py:50`](../../../src/chronaxis/cli.py#L50)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/cli.py:50`](../../../src/chronaxis/cli.py#L50)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_run_inspect"></a>
+## `_run_inspect`
+
+执行chronaxis inspect：概览输入，写了--output时另写一份HTML报告（HTML-REPORT-01/D1）。
+
+```python
+_run_inspect(arguments: argparse.Namespace, given: 'list[str]') -> int
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`arguments`|argparse.Namespace|是|无|位置或关键字。解析后的命令参数。|
+|`given`|list[str]|是|无|位置或关键字。命令名之后的全部参数，写进报告的命令行。|
+
+### 返回说明
+
+0为全部文件读出，1为有文件读不出（其余文件照常概览，报告照写）。
+
+### 异常说明
+
+ValueError为--dbc写法不对；OSError为建不了文件夹或写不出报告；由main统一报错。
+
+返回类型：int。
+
+源码：[`src/chronaxis/cli.py:149`](../../../src/chronaxis/cli.py#L149)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-main"></a>
 ## `main`
@@ -113,4 +142,4 @@ argparse帮助/参数错误按标准抛SystemExit；MemoryError及内部编程�
 
 返回类型：int。
 
-源码：[`src/chronaxis/cli.py:143`](../../../src/chronaxis/cli.py#L143)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/cli.py:179`](../../../src/chronaxis/cli.py#L179)（行号对应 Chronaxis 0.7.0 源码）。

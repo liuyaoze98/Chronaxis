@@ -43,11 +43,11 @@ from .history import _metadata_bytes
 借用已验证批，拥有未完成样本与有限排序状态。
 
 ```python
-BatchSignalGroups(budget, definitions, session_id, consumer)
+BatchSignalGroups(budget, definitions, session_id, consumer, *, counted: 'tuple | None'=None)
 ```
 
 
-源码：[`src/chronaxis/execution/batch_signal_groups.py:18`](../../../src/chronaxis/execution/batch_signal_groups.py#L18)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/batch_signal_groups.py:18`](../../../src/chronaxis/execution/batch_signal_groups.py#L18)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchSignalGroups-__init__"></a>
 ### `BatchSignalGroups.__init__`
@@ -55,7 +55,7 @@ BatchSignalGroups(budget, definitions, session_id, consumer)
 预付状态。
 
 ```python
-BatchSignalGroups.__init__(budget, definitions, session_id, consumer)
+BatchSignalGroups.__init__(budget, definitions, session_id, consumer, *, counted: 'tuple | None'=None)
 ```
 
 #### 参数
@@ -66,6 +66,7 @@ BatchSignalGroups.__init__(budget, definitions, session_id, consumer)
 |`definitions`|Mapping[str, SignalDefinition]|是|无|位置或关键字。以信号别名为键的定义，提供来源、类型、单位和有效期；不会在这里重新加载DBC。|
 |`session_id`|str|是|无|位置或关键字。本次连续分析会话的标识；跨连续文件保持同一会话，独立任务各自隔离。|
 |`consumer`|Callable[[[DecodedTimeGroup](chronaxis.execution.groups.md#api-DecodedTimeGroup)], None]|是|无|位置或关键字。同步接收一个完整同一时刻信号组；消费者保留组时须自行承担其内存费用。|
+|`counted`|tuple &#124; None|否|None|仅关键字。counted (tuple &#124; None): 计入分析预算的定义，None为全部（见RecordSourceCursor._counted）。|
 
 #### 返回说明
 
@@ -75,7 +76,7 @@ owner。
 
 预算/取消原错。
 
-源码：[`src/chronaxis/execution/batch_signal_groups.py:21`](../../../src/chronaxis/execution/batch_signal_groups.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/batch_signal_groups.py:21`](../../../src/chronaxis/execution/batch_signal_groups.py#L21)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchSignalGroups-consume"></a>
 ### `BatchSignalGroups.consume`
@@ -100,7 +101,7 @@ None。
 
 预算/模型/回退，失败后只清理。
 
-源码：[`src/chronaxis/execution/batch_signal_groups.py:38`](../../../src/chronaxis/execution/batch_signal_groups.py#L38)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/batch_signal_groups.py:39`](../../../src/chronaxis/execution/batch_signal_groups.py#L39)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchSignalGroups-_flush"></a>
 ### `BatchSignalGroups._flush`
@@ -126,7 +127,7 @@ None。
 
 原错。
 
-源码：[`src/chronaxis/execution/batch_signal_groups.py:69`](../../../src/chronaxis/execution/batch_signal_groups.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/batch_signal_groups.py:70`](../../../src/chronaxis/execution/batch_signal_groups.py#L70)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchSignalGroups-finish"></a>
 ### `BatchSignalGroups.finish`
@@ -152,7 +153,7 @@ None。
 
 失败拒绝完成。
 
-源码：[`src/chronaxis/execution/batch_signal_groups.py:102`](../../../src/chronaxis/execution/batch_signal_groups.py#L102)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/batch_signal_groups.py:103`](../../../src/chronaxis/execution/batch_signal_groups.py#L103)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BatchSignalGroups-close"></a>
 ### `BatchSignalGroups.close`
@@ -178,4 +179,4 @@ None。
 
 退款失败可重试。
 
-源码：[`src/chronaxis/execution/batch_signal_groups.py:115`](../../../src/chronaxis/execution/batch_signal_groups.py#L115)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/batch_signal_groups.py:116`](../../../src/chronaxis/execution/batch_signal_groups.py#L116)（行号对应 Chronaxis 0.7.0 源码）。

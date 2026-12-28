@@ -159,7 +159,7 @@ class CANRawPlanningTests(unittest.TestCase):
         variants = [[], 'blf', True, {}, {'source': 'bus'},
             {'source': 'bus', 'format': 'blf', 'unknown': 1},
             {'source': False, 'format': 'blf'}, {'source': '', 'format': 'blf'},
-            {'source': 'bus', 'format': 'mf4'}, {'source': 'bus', 'format': 'BLF'},
+            {'source': 'bus', 'format': 'mdf'}, {'source': 'bus', 'format': 'BLF'},
             {'source': 'bus', 'format': None}, {'source': 'bus', 'format': True}]
         for value in variants:
             config = raw_config()
@@ -203,10 +203,11 @@ class CANRawPlanningTests(unittest.TestCase):
             self.assertTrue(report.errors)
             self.assertEqual(explanation.validation, report)
         # csv自FIX-CSV-01起是合法的导出格式；这里核对的是不认识的格式与非文本值仍被拒绝。
-        for format in ('mf4', True, None):
+        for format in ('mdf', True, None):
             with self.assertRaises((TypeError, ValueError)):
                 FrameExportSpec(format, name='frames')
-        self.assertEqual(FrameExportSpec('csv', name='frames').format, 'csv')
+        for format in ('csv', 'mf4'):
+            self.assertEqual(FrameExportSpec(format, name='frames').format, format)
 
     def test_omitted_null_and_formats_preserve_binding_identity(self):
         """省略/null均关闭报文导出；CSV与JSONL只改变表格式，不能改变信号绑定。"""

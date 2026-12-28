@@ -16,6 +16,14 @@
 |[`_point_workers`](#api-_point_workers)|判断计划是否会先走time_order组点并行（该路径单进程也用文件工作进程和暂存）。|
 |[`source_execution_facts`](#api-source_execution_facts)|解释文件组织与读取进程上限。|
 
+<details><summary>导入与重导出来源（展开）</summary>
+
+```python
+from ..sources.frame_kinds import CAN_LOG_SOURCES
+```
+
+</details>
+
 <a id="api-process_execution_errors"></a>
 ## `process_execution_errors`
 
@@ -39,7 +47,7 @@ process_execution_errors(plan)
 
 无输入IO。
 
-源码：[`src/chronaxis/planning/process_execution.py:11`](../../../src/chronaxis/planning/process_execution.py#L11)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:12`](../../../src/chronaxis/planning/process_execution.py#L12)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_file_count"></a>
 ## `_file_count`
@@ -66,7 +74,7 @@ int；没有文件列表的来源为1。
 
 返回类型：int。
 
-源码：[`src/chronaxis/planning/process_execution.py:48`](../../../src/chronaxis/planning/process_execution.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:49`](../../../src/chronaxis/planning/process_execution.py#L49)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_point_workers"></a>
 ## `_point_workers`
@@ -93,7 +101,7 @@ bool；原后端为auto且组点并行的静态条件成立时为True。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/process_execution.py:56`](../../../src/chronaxis/planning/process_execution.py#L56)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:57`](../../../src/chronaxis/planning/process_execution.py#L57)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-source_execution_facts"></a>
 ## `source_execution_facts`
@@ -118,4 +126,4 @@ source_execution_facts(plan)
 
 无；不读输入。
 
-源码：[`src/chronaxis/planning/process_execution.py:86`](../../../src/chronaxis/planning/process_execution.py#L86)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/process_execution.py:87`](../../../src/chronaxis/planning/process_execution.py#L87)（行号对应 Chronaxis 0.7.0 源码）。

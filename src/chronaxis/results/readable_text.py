@@ -42,6 +42,14 @@ def count_text(value: int) -> str:
     return f'{value:,}'
 
 
+def table_words(counts: dict) -> str:
+    """各结果表的行数写成一句，屏幕摘要与HTML报告的抬头共用。
+
+    参数: counts (dict): 结果表名到行数。返回: 例如'events 6 rows, calculations 1 row'；没有结果表时说明没有。异常: 无。
+    """
+    return ', '.join(f'{name} {count_text(count)} row' + ('' if count == 1 else 's') for name, count in counts.items()) or 'no result tables'
+
+
 def time_text(value_ns: 'int | None', dated: bool) -> 'str | None':
     """把纳秒写成给人看的时间。
 

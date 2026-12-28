@@ -73,12 +73,13 @@ def source_file_specs(source: 'SourcePlan') -> tuple:
     """
     from ..sources.blf import BLFSpec
     from ..sources.can_spec import LegacyCANSpec
+    from ..sources.mdf_spec import MDFSignalSpec
     from ..sources.text_can_spec import CANTextSpec
     config = source.config
     if isinstance(config, LegacyCANSpec):
         # 旧profile的BLF来源整体只有一个偏移与时区，与来源游标、直接导出为它建立的逐文件声明相同。
         return tuple(BLFSpec(path, config.offset_ns, config.timezone_offset_minutes) for path in config.input_paths)
-    if isinstance(config, CANTextSpec):
+    if isinstance(config, (CANTextSpec, MDFSignalSpec)):
         return config.inputs
     return ()
 

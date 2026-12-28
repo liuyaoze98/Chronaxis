@@ -84,12 +84,13 @@ class _FrameIdentity:
 class RawSignalGroups:
     """保存当前同刻的必要更新；组交付后立即释放，消费方另行承担最新值状态。"""
 
-    def __init__(self, budget, definitions, session_id, consumer, *, backend='numpy',clock_only=()):
+    def __init__(self, budget, definitions, session_id, consumer, *, backend='numpy',clock_only=(), counted: 'tuple | None' = None):
         """建立所需帧/信号索引和固定来源引用，不打开原始文件。
 
         参数: budget共享账本；definitions仅本次所需信号tuple；session_id会话；
             consumer同步借用完整DecodedTimeGroup；backend选择原归一化内核。
             clock_only只使用对应报文的更新时间，共用无效占位而不逐帧归一化无关值。
+            counted (tuple | None): 计入分析预算的定义，None为全部（见RecordSourceCursor._counted）。
         返回: owner。异常: 配置、预算或取消；构造恢复句柄raw_groups_cleanup_owner。
         """
         if not isinstance(budget, ResourceBudget) or type(definitions) is not tuple or not callable(consumer):
@@ -111,7 +112,7 @@ class RawSignalGroups:
         self._layout_plans={}
         self._layout_projection=None
         try:
-            _reserve_owned_ram(self, 65536 + 32 * _metadata_bytes((definitions, session_id)), '_fixed_cost')
+            _reserve_owned_ram(self, 65536 + 32 * _metadata_bytes((definitions if counted is None else counted, session_id)), '_fixed_cost')
             if len({item.name for item in definitions}) != len(definitions):
                 raise ValueError('Live raw signal groups cannot declare a name twice')
             self._fields = {}

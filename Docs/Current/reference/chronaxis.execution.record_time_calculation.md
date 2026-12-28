@@ -98,7 +98,7 @@ class RecordTimeResult
 |`coverage_status`|str &#124; None|否|None|对明确配置的覆盖门槛给出的结论；独立于数值本身的complete/partial/indeterminate状态。|
 |`coverage`|float &#124; None|否|None|部分有效或有效数据不足时的有效覆盖率，0—1；其余为None。|
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:48`](../../../src/chronaxis/execution/record_time_calculation.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:48`](../../../src/chronaxis/execution/record_time_calculation.py#L48)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation"></a>
 ## `RecordTimeCalculation`
@@ -112,7 +112,7 @@ RecordTimeCalculation(budget, spec, input_unit, dtype, step_ns, *, backend='nump
 继承关系：[RecordPointBuffer](chronaxis.execution.record_point_buffer.md#api-RecordPointBuffer)。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:60`](../../../src/chronaxis/execution/record_time_calculation.py#L60)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:60`](../../../src/chronaxis/execution/record_time_calculation.py#L60)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-__init__"></a>
 ### `RecordTimeCalculation.__init__`
@@ -147,7 +147,7 @@ RecordTimeCalculation.__init__(budget, spec, input_unit, dtype, step_ns, *, back
 
 配置/预算失败；持续清理故障附record_time_cleanup_owner。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:63`](../../../src/chronaxis/execution/record_time_calculation.py#L63)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:63`](../../../src/chronaxis/execution/record_time_calculation.py#L63)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-_append_mean"></a>
 ### `RecordTimeCalculation._append_mean`
@@ -173,7 +173,7 @@ None。
 
 配额、短写、IO或取消传播。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:131`](../../../src/chronaxis/execution/record_time_calculation.py#L131)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:131`](../../../src/chronaxis/execution/record_time_calculation.py#L131)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-_flush"></a>
 ### `RecordTimeCalculation._flush`
@@ -199,7 +199,7 @@ None。
 
 最小两点工作区也放不下时报告计算项与用途；数值、取消原错传播。不降低每行估算、不放宽限额，也不丢弃、重排或重复累计真实样本。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:160`](../../../src/chronaxis/execution/record_time_calculation.py#L160)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:160`](../../../src/chronaxis/execution/record_time_calculation.py#L160)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-_flush_block"></a>
 ### `RecordTimeCalculation._flush_block`
@@ -225,7 +225,7 @@ None。
 
 预算/数值结构/IO/取消，失败后不得交付前缀。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:212`](../../../src/chronaxis/execution/record_time_calculation.py#L212)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:212`](../../../src/chronaxis/execution/record_time_calculation.py#L212)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-accepts_columns"></a>
 ### `RecordTimeCalculation.accepts_columns`
@@ -253,7 +253,7 @@ bool。实际间隔、参考后端下的时长、时间极值与时间加权均�
 
 无。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:265`](../../../src/chronaxis/execution/record_time_calculation.py#L265)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:265`](../../../src/chronaxis/execution/record_time_calculation.py#L265)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-_accept_columns"></a>
 ### `RecordTimeCalculation._accept_columns`
@@ -281,7 +281,7 @@ None。
 
 均值暂存的预算与IO错误、归约的原错误。形状：输入长度N，区间N-1个；时间、时长为整数纳秒。做法：每个区间先按窗口裁剪，再按截止裁剪，无效的值或条件有效时长为零；有效且被选中的正长度部分计入时长，并作为极值候选或均值的一项（值与纳秒权重，原样写入均值暂存）。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:280`](../../../src/chronaxis/execution/record_time_calculation.py#L280)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:280`](../../../src/chronaxis/execution/record_time_calculation.py#L280)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-_accept_columns-prepare"></a>
 ### `RecordTimeCalculation._accept_columns.prepare`
@@ -306,7 +306,7 @@ RecordTimeCalculation._accept_columns.prepare(columns)
 
 无。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:299`](../../../src/chronaxis/execution/record_time_calculation.py#L299)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:299`](../../../src/chronaxis/execution/record_time_calculation.py#L299)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-_accept_sample_columns"></a>
 ### `RecordTimeCalculation._accept_sample_columns`
@@ -334,7 +334,7 @@ None。
 
 归约的原错误。形状：输入长度N，区间N-1个；时间、时长为整数纳秒。逐点入口的做法（sample_series加参考核push）是：每一行在自己的截止处插入一个“过期”点，过期点之后的值（或条件）无效并带STALE；逐个正长度的小区间累计值有效、条件已知、条件为假、已选、已选但值未知五种时长；样本只看每一行自己的时刻——在半开窗口内、有真实更新、那一刻值有效且条件为真。这里把同样的规则整列算出：值有效的部分是每个区间从左端到“截止与右端中较早者”的一段，条件同理，两者的重叠是已选；行时刻的有效性是“有效且截止晚于这个时刻”；原因位取正长度区间上值与条件的原因，区间里有过期部分时加STALE（不论原值是否有效，与过期点的构造相同）。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:354`](../../../src/chronaxis/execution/record_time_calculation.py#L354)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:354`](../../../src/chronaxis/execution/record_time_calculation.py#L354)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-_accept_sample_columns-prepare"></a>
 ### `RecordTimeCalculation._accept_sample_columns.prepare`
@@ -359,7 +359,7 @@ RecordTimeCalculation._accept_sample_columns.prepare(columns: tuple)
 
 无。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:382`](../../../src/chronaxis/execution/record_time_calculation.py#L382)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:382`](../../../src/chronaxis/execution/record_time_calculation.py#L382)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-_finish_mean"></a>
 ### `RecordTimeCalculation._finish_mean`
@@ -385,7 +385,7 @@ TimeReductionResult。
 
 临时数据短缺/多出、IO、预算或取消。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:436`](../../../src/chronaxis/execution/record_time_calculation.py#L436)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:436`](../../../src/chronaxis/execution/record_time_calculation.py#L436)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-finish"></a>
 ### `RecordTimeCalculation.finish`
@@ -411,7 +411,7 @@ RecordTimeResult，重复调用同一结果。
 
 失败拒绝前缀，close可重试。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:486`](../../../src/chronaxis/execution/record_time_calculation.py#L486)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:486`](../../../src/chronaxis/execution/record_time_calculation.py#L486)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-closed"></a>
 ### `RecordTimeCalculation.closed`
@@ -439,7 +439,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:531`](../../../src/chronaxis/execution/record_time_calculation.py#L531)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:531`](../../../src/chronaxis/execution/record_time_calculation.py#L531)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RecordTimeCalculation-close"></a>
 ### `RecordTimeCalculation.close`
@@ -465,4 +465,4 @@ None。
 
 文件关闭/费用释放失败可重试；重复关闭安全。
 
-源码：[`src/chronaxis/execution/record_time_calculation.py:535`](../../../src/chronaxis/execution/record_time_calculation.py#L535)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/record_time_calculation.py:535`](../../../src/chronaxis/execution/record_time_calculation.py#L535)（行号对应 Chronaxis 0.7.0 源码）。

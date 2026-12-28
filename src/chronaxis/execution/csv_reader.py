@@ -845,6 +845,7 @@ class _PhysicalLines:
             raise BudgetExceededError('CSV lines and their references are more than the remaining RAM estimate')
         amount = 8192 + (capacity + 1) * 16
         first_line = not self.resources._reading_cost
+        budget.hold_spare(True)
         self.resources._add('reading', amount)
         try:
             # 多读一字符仅判别完整物理行，不能把部分未闭合引号当另一记录。
@@ -860,6 +861,7 @@ class _PhysicalLines:
             self.resources._add('reading', retained - amount)
         else:
             self.resources._release_amount('reading', amount - retained)
+        budget.hold_spare(False)
         if len(text) > capacity:
             raise BudgetExceededError('A CSV line is longer than the remaining RAM allows; the cut-off line was not read')
         if not text:

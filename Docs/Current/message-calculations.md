@@ -43,8 +43,8 @@ message_calculations:     # 每条目标报文计算一次并累计
 |字段|数据类型|必填|省略时的值|取值及含义|
 |---|---|---|---|---|
 |name|字符串|是|无|命名本项累计结果，例如`energy`；由配置作者自行取名，不能与其他生成节点重名。|
-|source|字符串|多个候选来源时必填|唯一原始报文来源|选择提供原始报文的来源，填写已声明的asc_or_blf、can_blf、can_asc或raw_can_csv来源的sources[].name；本计算仅引用同一来源的目标报文。|
-|profile|字符串|否|从所选来源确定|选择与输入格式对应的消息计算配置规范，通常省略。需要填写时按source_type：can_blf填`"sclicer-functions-v1"`并与来源采用的实现一致；asc_or_blf、can_asc和raw_can_csv填`"can-text-v1"`。|
+|source|字符串|多个候选来源时必填|唯一原始报文来源|选择提供原始报文的来源，填写已声明的asc_or_blf、can_blf、can_asc、can_mdf或raw_can_csv来源的sources[].name；本计算仅引用同一来源的目标报文。|
+|profile|字符串|否|从所选来源确定|选择与输入格式对应的消息计算配置规范，通常省略。需要填写时按source_type：can_blf填`"sclicer-functions-v1"`并与来源采用的实现一致；asc_or_blf、can_asc、can_mdf和raw_can_csv填`"can-text-v1"`。|
 |operation|字符串|否|legacy_sum|选择如何合并每次计算的结果；目前只能填`"legacy_sum"`，即把每次成功求值的结果相加。|
 |message_policy|字符串|否|current_message-v1|选择每次求值使用哪些信号更新；目前只能填`"current_message-v1"`，即每次只取当前报文的值。不支持`cache_policy`；缺失的输入值不从其他报文补取。|
 |update_message|对象|是|无|指定哪一种报文触发求值，按日志通道和DBC报文定义填写；四个字段见下表。|

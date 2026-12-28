@@ -17,11 +17,20 @@ BLF文件的整块扫描：一次解出一批对象的头部字段，只为需�
 
 这是模块参考。日常调用先查[公开API索引](../api.md)；下划线对象和嵌套函数供维护者查阅。签名来自固定源码，公开类构造签名经实际Python接口核对。
 
+## 相关类型
+
+[FrameColumns](chronaxis.results.direct_frames.md#api-FrameColumns)
+
 ## 对象导航
 
 |对象|用途|
 |---|---|
 |[`_head_dtype`](#api-_head_dtype)|字段与`_HEAD`相同、每条记录占stride字节的类型：对象等距排列时可以不复制，直接把内容看成记录数组。|
+|[`_FDObjects`](#api-_FDObjects)|一批同类型、同头版本的CAN FD对象（类型100或101）的各字段，已按python-can的规则解释。|
+|[`_FDObjects.__init__`](#api-_FDObjects-__init__)|取出各字段。|
+|[`place_field`](#api-place_field)|位置不规则的一组对象里取一个字段。|
+|[`frame_fields`](#api-frame_fields)|取出一组同类型、同头版本的报文对象的字段，按python-can的规则解释。|
+|[`object_marks`](#api-object_marks)|在一整块里找出全部"LOBJ"标记，核对它们首尾相接，得到各对象的位置与长度。|
 |[`_dlc_to_length`](#api-_dlc_to_length)|CAN FD的DLC换成数据字节数，与python-can的dlc2len相同。|
 |[`_all_equal`](#api-_all_equal)|数组各项是否都等于给定整数。|
 |[`_seconds`](#api-_seconds)|按python-can的写法把对象时间换成秒。|
@@ -30,6 +39,8 @@ BLF文件的整块扫描：一次解出一批对象的头部字段，只为需�
 |[`BLFBlock`](#api-BLFBlock)|一块内容里的全部CAN帧。|
 |[`BLFBlock.__init__`](#api-BLFBlock-__init__)|记下一块的三列与建立消息所需的内容。|
 |[`BLFBlock.payloads`](#api-BLFBlock-payloads)|取若干经典CAN帧的8个数据字节（只在classic不为None的块上可用）。|
+|[`BLFBlock.has_kinds`](#api-BLFBlock-has_kinds)|这一块是否认出了各帧的对象类型（columns可以试着取字段）。|
+|[`BLFBlock.columns`](#api-BLFBlock-columns)|给出含CAN FD帧、错误帧或头版本2的一块里各帧的字段（classic为None的块使用）。|
 |[`BLFBlock.message`](#api-BLFBlock-message)|建立第index帧的`can.Message`。|
 |[`BLFBlockScanner`](#api-BLFBlockScanner)|按块读一个BLF文件。|
 |[`BLFBlockScanner.__init__`](#api-BLFBlockScanner-__init__)|接管已读完文件头的文件句柄。|
@@ -48,7 +59,9 @@ BLF文件的整块扫描：一次解出一批对象的头部字段，只为需�
 
 ```python
 from decimal import Decimal
-from typing import BinaryIO, Iterator
+from functools import partial
+from typing import BinaryIO, Callable, Iterator
+from ..results.direct_frames import EXTENDED_BIT, FD_SIZES, FLAG_BRS, FLAG_ESI, FLAG_REMOTE, FLAG_TX, FrameColumns, KIND_DATA, KIND_ERROR, KIND_FD, KIND_REMOTE, gather_padded, record_view
 ```
 
 </details>
@@ -78,7 +91,148 @@ numpy结构化类型。
 
 返回类型：np.dtype。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:52`](../../../src/chronaxis/sources/blf_blocks.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:56`](../../../src/chronaxis/sources/blf_blocks.py#L56)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_FDObjects"></a>
+## `_FDObjects`
+
+一批同类型、同头版本的CAN FD对象（类型100或101）的各字段，已按python-can的规则解释。
+
+字段（长度都是对象个数）: kind为帧型（KIND_FD；对象里装的是经典帧、即没有EDL标志时为KIND_DATA或KIND_REMOTE）；channel为文件里写的
+    通道号；identifier为报文ID，最高位为扩展帧标志；flags为FLAG_*的组合；dlc为DLC编码；stored为对象里实际带的数据字节数，比DLC对应的少时后面补0；data_at为数据在对象里的位置；
+    regular为这一帧是否规整。规整指: 数据字节数与DLC相符、CAN FD帧不是远程帧、对象里的长度与位置没有越出对象。
+    不规整的帧只有regular这一列可用，由调用方逐帧处理。
+
+```python
+_FDObjects(read: Callable, object_type: int, header: int, size: np.ndarray)
+```
+
+### 属性与数据字段
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`__slots__`|类属性|类成员，不作为构造参数填写|('kind', 'channel', 'identifier', 'flags', 'dlc', 'stored', 'data_at', 'regular')|仅接受这些属性，含义见类说明。|
+
+源码：[`src/chronaxis/sources/blf_blocks.py:86`](../../../src/chronaxis/sources/blf_blocks.py#L86)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_FDObjects-__init__"></a>
+### `_FDObjects.__init__`
+
+取出各字段。
+
+```python
+_FDObjects.__init__(read: Callable, object_type: int, header: int, size: np.ndarray)
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`read`|Callable|是|无|位置或关键字。read(位置, numpy类型)，返回各对象里从该位置起的一条记录；位置从对象标记算起。|
+|`object_type`|int|是|无|位置或关键字。100或101。|
+|`header`|int|是|无|位置或关键字。按头版本定的对象头长（32或40）；调用方已核对各对象装得下这种类型的固定字段（类型100连同64个数据字节）。|
+|`size`|np.ndarray|是|无|位置或关键字。各对象的长度（int64）。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无。
+
+源码：[`src/chronaxis/sources/blf_blocks.py:97`](../../../src/chronaxis/sources/blf_blocks.py#L97)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-place_field"></a>
+## `place_field`
+
+位置不规则的一组对象里取一个字段。
+
+```python
+place_field(data: bytes, starts: np.ndarray, offset: int, dtype: object) -> np.ndarray
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`data`|bytes|是|无|位置或关键字。data为一块解压后的内容|
+|`starts`|np.ndarray|是|无|位置或关键字。starts为各对象的标记位置|
+|`offset`|int|是|无|位置或关键字。offset为字段在对象里的位置|
+|`dtype`|object|是|无|位置或关键字。dtype为字段的numpy类型。|
+
+### 返回说明
+
+新数组，长度与starts相同。
+
+### 异常说明
+
+无；调用方保证字段不越界。
+
+返回类型：np.ndarray。
+
+源码：[`src/chronaxis/sources/blf_blocks.py:135`](../../../src/chronaxis/sources/blf_blocks.py#L135)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-frame_fields"></a>
+## `frame_fields`
+
+取出一组同类型、同头版本的报文对象的字段，按python-can的规则解释。
+
+```python
+frame_fields(data: bytes, read: Callable, object_type: int, header: int, starts: np.ndarray, sizes: np.ndarray, want_columns: bool=True) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`data`|bytes|是|无|位置或关键字。一块解压后的内容。|
+|`read`|Callable|是|无|位置或关键字。read(位置, numpy类型)，返回各对象里从该位置起的一条记录；位置从对象标记算起。|
+|`object_type`|int|是|无|位置或关键字。1、86、73、100或101。|
+|`header`|int|是|无|位置或关键字。按头版本定的对象头长（32或40）；调用方已核对各对象装得下这种类型的固定字段。|
+|`starts`|np.ndarray|是|无|位置或关键字。各对象的标记位置（int64）。|
+|`sizes`|np.ndarray|是|无|位置或关键字。各对象的长度（int64）。|
+|`want_columns`|bool|否|True|位置或关键字。为False时不取字段，只给帧型与是否规整。|
+
+### 返回说明
+
+(帧型uint8, FrameColumns或None, 是否规整bool)，长度都是对象个数。不规整的CAN FD对象（见_FDObjects）帧型写成KIND_FD，它们和错误帧的字段没有意义，由调用方逐帧处理。
+
+### 异常说明
+
+无。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/sources/blf_blocks.py:144`](../../../src/chronaxis/sources/blf_blocks.py#L144)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-object_marks"></a>
+## `object_marks`
+
+在一整块里找出全部"LOBJ"标记，核对它们首尾相接，得到各对象的位置与长度。
+
+```python
+object_marks(data: bytes, size: int) -> 'tuple | None'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`data`|bytes|是|无|位置或关键字。data为一块解压后的内容|
+|`size`|int|是|无|位置或关键字。size为它的长度，不小于8。|
+
+### 返回说明
+
+(各完整对象的标记位置, 各对象长度, 最后一个完整对象的结束位置)，前两项为int64数组；一个完整对象都没有时为(空, 空, 0)；内容不规整（标记落在别的对象内部、对象间隔超过4字节、最后一个对象后面找不到标记等）时为None，由调用方逐个对象往下走。
+
+### 异常说明
+
+无。依据: python-can每处理完一个对象，就从它的结束位置起在8字节内找下一个标记；每个完整对象之后4字节内都紧跟一个标记时，逐个找到的就是这些标记，没有一个落在对象内部。
+
+返回类型：tuple &#124; None。
+
+源码：[`src/chronaxis/sources/blf_blocks.py:179`](../../../src/chronaxis/sources/blf_blocks.py#L179)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_dlc_to_length"></a>
 ## `_dlc_to_length`
@@ -105,7 +259,7 @@ _dlc_to_length(dlc: int) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:75`](../../../src/chronaxis/sources/blf_blocks.py#L75)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:221`](../../../src/chronaxis/sources/blf_blocks.py#L221)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_all_equal"></a>
 ## `_all_equal`
@@ -133,7 +287,7 @@ _all_equal(values: np.ndarray, expected: int) -> bool
 
 返回类型：bool。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:81`](../../../src/chronaxis/sources/blf_blocks.py#L81)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:227`](../../../src/chronaxis/sources/blf_blocks.py#L227)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_seconds"></a>
 ## `_seconds`
@@ -162,7 +316,7 @@ _seconds(raw: int, flags: int, start: float) -> float
 
 返回类型：float。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:86`](../../../src/chronaxis/sources/blf_blocks.py#L86)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:232`](../../../src/chronaxis/sources/blf_blocks.py#L232)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-seconds_to_ns"></a>
 ## `seconds_to_ns`
@@ -189,7 +343,7 @@ convert_time的原错误（换算后超出int64范围）。做法: float的值�
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:99`](../../../src/chronaxis/sources/blf_blocks.py#L99)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:245`](../../../src/chronaxis/sources/blf_blocks.py#L245)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_message_at"></a>
 ## `_message_at`
@@ -217,7 +371,7 @@ _message_at(data: bytes, position: int, start: float, message_type: type)
 
 struct.error表示data里剩下的字节不够这个对象的字段（调用方按"数据不足"处理）。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:127`](../../../src/chronaxis/sources/blf_blocks.py#L127)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:273`](../../../src/chronaxis/sources/blf_blocks.py#L273)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlock"></a>
 ## `BLFBlock`
@@ -231,19 +385,20 @@ struct.error表示data里剩下的字节不够这个对象的字段（调用方�
     arbitration_id: 各帧的报文ID（int64，长度count），已去掉扩展帧标记位。
     classic: 这一块的帧全是头版本1的经典CAN帧时为(标志, DLC, 带扩展位的原报文ID)三个长度count的数组，否则为None；
         供“按列统计全部帧”的读法（`inspect`）使用——标志的0x80位是远程帧、0x01位是发送，原报文ID的最高位是扩展帧。
+        为None时可以用`columns()`取各帧的字段。
 不变量: 三列与`message(index)`建立的消息一一对应；对象创建后不再修改。
 
 ```python
-BLFBlock(seconds: np.ndarray, channel: np.ndarray, arbitration_id: np.ndarray, *, data: bytes | None=None, positions: np.ndarray | None=None, messages: list | None=None, start: float=0.0, message_type: type | None=None, classic: tuple | None=None)
+BLFBlock(seconds: np.ndarray, channel: np.ndarray, arbitration_id: np.ndarray, *, data: bytes | None=None, positions: np.ndarray | None=None, messages: list | None=None, start: float=0.0, message_type: type | None=None, classic: tuple | None=None, kinds: tuple | None=None)
 ```
 
 ### 属性与数据字段
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('count', 'seconds', 'channel', 'arbitration_id', 'classic', '_data', '_positions', '_messages', '_start', '_message_type')|限定实例内部可保存的属性名（帧数、各帧的原始秒、通道、报文ID、经典帧的标志与DLC，以及取数据字节用的内部缓冲）；这些名称是实现布局，调用者不把它们作为配置填写。|
+|`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('count', 'seconds', 'channel', 'arbitration_id', 'classic', '_data', '_positions', '_messages', '_start', '_message_type', '_kinds')|限定实例内部可保存的属性名（帧数、各帧的原始秒、通道、报文ID、经典帧的标志与DLC，以及取数据字节用的内部缓冲）；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/sources/blf_blocks.py:179`](../../../src/chronaxis/sources/blf_blocks.py#L179)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:325`](../../../src/chronaxis/sources/blf_blocks.py#L325)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlock-__init__"></a>
 ### `BLFBlock.__init__`
@@ -251,7 +406,7 @@ BLFBlock(seconds: np.ndarray, channel: np.ndarray, arbitration_id: np.ndarray, *
 记下一块的三列与建立消息所需的内容。
 
 ```python
-BLFBlock.__init__(seconds: np.ndarray, channel: np.ndarray, arbitration_id: np.ndarray, *, data: bytes | None=None, positions: np.ndarray | None=None, messages: list | None=None, start: float=0.0, message_type: type | None=None, classic: tuple | None=None)
+BLFBlock.__init__(seconds: np.ndarray, channel: np.ndarray, arbitration_id: np.ndarray, *, data: bytes | None=None, positions: np.ndarray | None=None, messages: list | None=None, start: float=0.0, message_type: type | None=None, classic: tuple | None=None, kinds: tuple | None=None)
 ```
 
 #### 参数
@@ -267,6 +422,7 @@ BLFBlock.__init__(seconds: np.ndarray, channel: np.ndarray, arbitration_id: np.n
 |`start`|float|否|0.0|仅关键字。文件头给出的起始时间（秒）。|
 |`message_type`|type &#124; None|否|None|仅关键字。python-can的Message类。|
 |`classic`|tuple &#124; None|否|None|仅关键字。全是头版本1的经典CAN帧时的(标志, DLC, 原报文ID)，否则None。|
+|`kinds`|tuple &#124; None|否|None|仅关键字。有别的帧时的(各帧的对象类型, 对象头长, 对象长度)；全是经典帧、或逐对象处理得到的块为None。|
 
 #### 返回说明
 
@@ -276,7 +432,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:194`](../../../src/chronaxis/sources/blf_blocks.py#L194)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:341`](../../../src/chronaxis/sources/blf_blocks.py#L341)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlock-payloads"></a>
 ### `BLFBlock.payloads`
@@ -303,7 +459,64 @@ TypeError为这一块不是全经典帧（没有按位置取数据的依据）�
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:218`](../../../src/chronaxis/sources/blf_blocks.py#L218)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:366`](../../../src/chronaxis/sources/blf_blocks.py#L366)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-BLFBlock-has_kinds"></a>
+### `BLFBlock.has_kinds`
+
+这一块是否认出了各帧的对象类型（columns可以试着取字段）。
+
+```python
+BLFBlock.has_kinds: bool
+```
+
+装饰器：`property`。
+
+读取属性，不使用调用括号。
+
+
+#### 参数说明
+
+无。
+
+#### 返回说明
+
+bool。
+
+#### 异常说明
+
+无。
+
+返回类型：bool。
+
+源码：[`src/chronaxis/sources/blf_blocks.py:380`](../../../src/chronaxis/sources/blf_blocks.py#L380)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-BLFBlock-columns"></a>
+### `BLFBlock.columns`
+
+给出含CAN FD帧、错误帧或头版本2的一块里各帧的字段（classic为None的块使用）。
+
+```python
+BLFBlock.columns(chosen: 'np.ndarray | None'=None) -> 'tuple | None'
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`chosen`|np.ndarray &#124; None|否|None|位置或关键字。只取这些帧（块内下标，升序，不为空）；None表示全部。|
+
+#### 返回说明
+
+(帧型uint8数组, FrameColumns)，按文件先后；错误帧只有帧型有意义（通道见channel）。这一块是逐对象处理得到的、或要取的帧里有不规整的CAN FD帧时为None，由调用方逐帧处理。
+
+#### 异常说明
+
+无。
+
+返回类型：tuple &#124; None。
+
+源码：[`src/chronaxis/sources/blf_blocks.py:384`](../../../src/chronaxis/sources/blf_blocks.py#L384)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlock-message"></a>
 ### `BLFBlock.message`
@@ -328,7 +541,7 @@ BLFBlock.message(index: int)
 
 IndexError为下标越界。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:231`](../../../src/chronaxis/sources/blf_blocks.py#L231)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:413`](../../../src/chronaxis/sources/blf_blocks.py#L413)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner"></a>
 ## `BLFBlockScanner`
@@ -344,7 +557,7 @@ BLFBlockScanner(file: BinaryIO, start_timestamp: float, message_type: type, pars
 ```
 
 
-源码：[`src/chronaxis/sources/blf_blocks.py:238`](../../../src/chronaxis/sources/blf_blocks.py#L238)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:420`](../../../src/chronaxis/sources/blf_blocks.py#L420)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-__init__"></a>
 ### `BLFBlockScanner.__init__`
@@ -373,7 +586,7 @@ None。
 
 ValueError为block_bytes不是正整数。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:246`](../../../src/chronaxis/sources/blf_blocks.py#L246)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:428`](../../../src/chronaxis/sources/blf_blocks.py#L428)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-__iter__"></a>
 ### `BLFBlockScanner.__iter__`
@@ -397,7 +610,7 @@ BLFBlockScanner.__iter__() -> Iterator[BLFBlock]
 
 返回类型：Iterator[[BLFBlock](chronaxis.sources.blf_blocks.md#api-BLFBlock)]。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:266`](../../../src/chronaxis/sources/blf_blocks.py#L266)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:448`](../../../src/chronaxis/sources/blf_blocks.py#L448)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_fill"></a>
 ### `BLFBlockScanner._fill`
@@ -421,7 +634,7 @@ BLFBlockScanner._fill() -> bytes
 
 返回类型：bytes。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:277`](../../../src/chronaxis/sources/blf_blocks.py#L277)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:459`](../../../src/chronaxis/sources/blf_blocks.py#L459)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_scan"></a>
 ### `BLFBlockScanner._scan`
@@ -448,7 +661,7 @@ BLFBlockScanner._scan(data: bytes) -> BLFBlock | None
 
 返回类型：[BLFBlock](chronaxis.sources.blf_blocks.md#api-BLFBlock) &#124; None。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:313`](../../../src/chronaxis/sources/blf_blocks.py#L313)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:495`](../../../src/chronaxis/sources/blf_blocks.py#L495)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_scan_regular"></a>
 ### `BLFBlockScanner._scan_regular`
@@ -475,7 +688,7 @@ BLFBlockScanner._scan_regular(data: bytes) -> BLFBlock | None
 
 返回类型：[BLFBlock](chronaxis.sources.blf_blocks.md#api-BLFBlock) &#124; None。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:325`](../../../src/chronaxis/sources/blf_blocks.py#L325)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:507`](../../../src/chronaxis/sources/blf_blocks.py#L507)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_runs"></a>
 ### `BLFBlockScanner._runs`
@@ -501,7 +714,7 @@ BLFBlockScanner._runs(data: bytes, size: int)
 
 无。依据: python-can每处理完一个对象，就从它的结束位置起在8字节内找下一个"LOBJ"。标记是4个各不相同的字节，两个标记不可能相距不到4字节，所以只要下一个标记在结束位置后4字节以内，找到的就是它，与别处有没有同样的字节无关。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:387`](../../../src/chronaxis/sources/blf_blocks.py#L387)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:570`](../../../src/chronaxis/sources/blf_blocks.py#L570)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_marks"></a>
 ### `BLFBlockScanner._marks`
@@ -527,7 +740,7 @@ BLFBlockScanner._marks(data: bytes, size: int)
 
 无。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:452`](../../../src/chronaxis/sources/blf_blocks.py#L452)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:635`](../../../src/chronaxis/sources/blf_blocks.py#L635)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_frame_seconds"></a>
 ### `BLFBlockScanner._frame_seconds`
@@ -555,7 +768,7 @@ BLFBlockScanner._frame_seconds(raw: np.ndarray, flags: np.ndarray) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:500`](../../../src/chronaxis/sources/blf_blocks.py#L500)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:656`](../../../src/chronaxis/sources/blf_blocks.py#L656)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_word"></a>
 ### `BLFBlockScanner._word`
@@ -585,7 +798,7 @@ int64数组。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:519`](../../../src/chronaxis/sources/blf_blocks.py#L519)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:675`](../../../src/chronaxis/sources/blf_blocks.py#L675)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_empty"></a>
 ### `BLFBlockScanner._empty`
@@ -609,7 +822,7 @@ BLFBlockScanner._empty() -> BLFBlock
 
 返回类型：[BLFBlock](chronaxis.sources.blf_blocks.md#api-BLFBlock)。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:524`](../../../src/chronaxis/sources/blf_blocks.py#L524)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:680`](../../../src/chronaxis/sources/blf_blocks.py#L680)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-BLFBlockScanner-_walk"></a>
 ### `BLFBlockScanner._walk`
@@ -636,4 +849,4 @@ BLFParseError为找不到下一个对象或标记不对。
 
 返回类型：[BLFBlock](chronaxis.sources.blf_blocks.md#api-BLFBlock)。
 
-源码：[`src/chronaxis/sources/blf_blocks.py:528`](../../../src/chronaxis/sources/blf_blocks.py#L528)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/blf_blocks.py:684`](../../../src/chronaxis/sources/blf_blocks.py#L684)（行号对应 Chronaxis 0.7.0 源码）。

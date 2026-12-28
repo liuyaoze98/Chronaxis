@@ -59,7 +59,7 @@ bool；这里只判断身份，不解码。
 
 属性访问错误表示调用方未传约定模型。
 
-源码：[`src/chronaxis/legacy/binding.py:12`](../../../src/chronaxis/legacy/binding.py#L12)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:12`](../../../src/chronaxis/legacy/binding.py#L12)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-dbc_candidates"></a>
 ## `dbc_candidates`
@@ -88,7 +88,7 @@ cantools Message元组，保留不同实际类型的候选。
 
 ValueError：ID不存在、所需信号不唯一/缺失、指定类型无匹配，或同ID同类型仍有重复定义。
 
-源码：[`src/chronaxis/legacy/binding.py:21`](../../../src/chronaxis/legacy/binding.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:21`](../../../src/chronaxis/legacy/binding.py#L21)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-select_message"></a>
 ## `select_message`
@@ -114,7 +114,7 @@ select_message(candidates, frame)
 
 ValueError：实际类型也不能排除多个定义。
 
-源码：[`src/chronaxis/legacy/binding.py:51`](../../../src/chronaxis/legacy/binding.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:51`](../../../src/chronaxis/legacy/binding.py#L51)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameBindingResolver"></a>
 ## `FrameBindingResolver`
@@ -126,7 +126,7 @@ FrameBindingResolver(db, fields)
 ```
 
 
-源码：[`src/chronaxis/legacy/binding.py:69`](../../../src/chronaxis/legacy/binding.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:69`](../../../src/chronaxis/legacy/binding.py#L69)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameBindingResolver-__init__"></a>
 ### `FrameBindingResolver.__init__`
@@ -152,7 +152,7 @@ None。
 
 ValueError：字段、ID或DBC定义不明确。
 
-源码：[`src/chronaxis/legacy/binding.py:73`](../../../src/chronaxis/legacy/binding.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:73`](../../../src/chronaxis/legacy/binding.py#L73)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameBindingResolver-fields_for"></a>
 ### `FrameBindingResolver.fields_for`
@@ -177,7 +177,7 @@ FrameBindingResolver.fields_for(frame)
 
 ValueError：同一省略型绑定出现多种实际类型，或一个帧的信号指向不同DBC定义。
 
-源码：[`src/chronaxis/legacy/binding.py:97`](../../../src/chronaxis/legacy/binding.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:97`](../../../src/chronaxis/legacy/binding.py#L97)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameBindingResolver-message_for"></a>
 ### `FrameBindingResolver.message_for`
@@ -203,7 +203,7 @@ FrameBindingResolver.message_for(frame, fields)
 
 ValueError：同一省略型绑定出现多种实际类型，或一个帧的信号指向不同DBC定义。
 
-源码：[`src/chronaxis/legacy/binding.py:128`](../../../src/chronaxis/legacy/binding.py#L128)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:128`](../../../src/chronaxis/legacy/binding.py#L128)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameBindingResolver-bit_values"></a>
 ### `FrameBindingResolver.bit_values`
@@ -232,7 +232,7 @@ cantools解码错误原样传出。规则: 先看only_if——指定字节不都
 
 返回类型：list。
 
-源码：[`src/chronaxis/legacy/binding.py:147`](../../../src/chronaxis/legacy/binding.py#L147)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:147`](../../../src/chronaxis/legacy/binding.py#L147)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-FrameBindingResolver-missing_flags"></a>
 ### `FrameBindingResolver.missing_flags`
@@ -260,4 +260,4 @@ FrameBindingResolver.missing_flags(channel, frame_id, extended, fd)
 
 ValueError：无法唯一补足，提示需要的列映射或绑定选项。
 
-源码：[`src/chronaxis/legacy/binding.py:174`](../../../src/chronaxis/legacy/binding.py#L174)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/legacy/binding.py:174`](../../../src/chronaxis/legacy/binding.py#L174)（行号对应 Chronaxis 0.7.0 源码）。

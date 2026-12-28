@@ -1,0 +1,29 @@
+sources:                         # 要转换的一组报文文件；只写一个来源
+  - paths: vehicle.asc           # 输入文件；相对路径从本配置文件所在目录计算
+    dbc_by_channel:              # 各通道的DBC；改写按它找信号的位置
+      '1': vehicle.dbc           # 通道1的报文按这份DBC找信号
+outputs:                         # 写出设置
+  can_frames:                    # 报文文件的写法
+    name: vehicle_wave           # 输出报文文件名，不含扩展名
+    edits:                       # 几条改写按列出的先后依次作用
+      - field:                   # 第1条：电压先换成400 V
+          frame_id: '0x1E5'      # BMS_Status报文
+          signal: PackVoltage    # 里面的电压信号
+        value: 400               # 定值400 V
+      - field:                   # 第2条：在第1条的结果上叠加正弦
+          frame_id: '0x1E5'      # BMS_Status报文
+          signal: PackVoltage    # 与第1条是同一个信号
+        wave:                    # 内置波形
+          type: sine             # 正弦：offset＋amplitude×sin(2π×t÷period)
+          amplitude: 10          # 振幅10 V
+          period: 4s             # 4秒一个周期
+        apply: add               # 与这一帧当前的值相加；省略时是替换
+      - field:                   # 第3条：车速换成锯齿波
+          frame_id: '0x2AE'      # VCU1报文
+          signal: VehSpd         # 里面的车速信号
+        wave:                    # 内置波形
+          type: saw              # 锯齿：从low直线升到high，再回到low
+          low: 0                 # 最低0 km/h
+          high: 60               # 最高60 km/h
+          period: 2s             # 2秒一个周期
+          rise: 1                # 整个周期都在上升，到头直接落回low；省略为0.5，是三角波

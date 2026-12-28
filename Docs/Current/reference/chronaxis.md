@@ -70,4 +70,4 @@ AttributeError: 名称未在公开名单中。ImportError等导入访问计划�
 
 导入planning及其依赖；不缓存任何会话输入或绑定。
 
-源码：[`src/chronaxis/__init__.py:36`](../../../src/chronaxis/__init__.py#L36)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/__init__.py:36`](../../../src/chronaxis/__init__.py#L36)（行号对应 Chronaxis 0.7.0 源码）。

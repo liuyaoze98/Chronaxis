@@ -44,6 +44,7 @@ from_dict不读分析数据，按需读取DBC元数据；load_analysis_plan还�
 |[`AnalysisPlan.extensions`](#api-AnalysisPlan-extensions)|读取计划使用的宿主注册。|
 |[`AnalysisPlan.lookups`](#api-AnalysisPlan-lookups)|读取本配置声明的标定表。|
 |[`AnalysisPlan.from_dict`](#api-AnalysisPlan-from_dict)|复制配置字典，按唯一支持的版本4检查静态要求；执行能力由所选后端决定。|
+|[`_identity_config`](#api-_identity_config)|算计划身份时用的配置：去掉outputs.html_report，写不写报告、报告怎样画都不改变计算，也就不改变计划身份（HTML-REPORT-01/E2）。|
 |[`load_analysis_plan`](#api-load_analysis_plan)|加载JSON/YAML及显式公共定义，应用受限覆盖并编译分析计划。目录输入会展开文件名；信号缺省类型、单位或枚举映射时按需读取DBC，不扫描业务报文。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -105,7 +106,7 @@ _shared_dbc(function: 'Callable') -> 'Callable'
 
 返回类型：Callable。
 
-源码：[`src/chronaxis/planning/plan.py:64`](../../../src/chronaxis/planning/plan.py#L64)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:64`](../../../src/chronaxis/planning/plan.py#L64)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_shared_dbc-wrapped"></a>
 ### `_shared_dbc.wrapped`
@@ -136,7 +137,7 @@ AnalysisPlan。
 
 返回类型：[AnalysisPlan](chronaxis.planning.plan.md#api-AnalysisPlan)。
 
-源码：[`src/chronaxis/planning/plan.py:74`](../../../src/chronaxis/planning/plan.py#L74)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:74`](../../../src/chronaxis/planning/plan.py#L74)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-AnalysisPlan"></a>
 ## `AnalysisPlan`
@@ -155,7 +156,7 @@ identity由配置和来源定位声明计算，用于区分计划；不能据此
 实际列、内存使用或分析结果已核实。各次构建的绑定和声明相互独立。
 
 ```python
-AnalysisPlan(config_version: int, dataset: chronaxis.planning.models.DatasetPlan, sources: tuple[chronaxis.planning.models.SourcePlan, ...], signals: tuple[chronaxis.planning.models.SignalPlan, ...], derived: tuple[chronaxis.planning.models.DerivedPlan, ...], rules: tuple[chronaxis.planning.models.RulePlan, ...], windows: tuple[chronaxis.planning.models.WindowPlan, ...], calculations: tuple[chronaxis.planning.models.CalculationPlan, ...], presets: tuple[chronaxis.planning.preset_models.PresetSpec, ...], preset_bindings: tuple[tuple[chronaxis.planning.preset_models.RoleBinding, ...], ...], execution: chronaxis.planning.models.ExecutionPlan, outputs: chronaxis.planning.models.OutputPlan, bindings: chronaxis.core.declarations.DeclarationBindings, derived_expressions: tuple[chronaxis.core.expression.StaticExpression, ...], metadata: collections.abc.Mapping, raw_config: collections.abc.Mapping, base_dir: pathlib.Path, identity: str, message_calculations: tuple[chronaxis.planning.models.MessageCalculationPlan, ...] = (), sequences: tuple[chronaxis.planning.sequences.SequencePlan, ...] = (), intervals: 'IntervalPlan | None' = None, diagnostics: 'DiagnosticPlan | None' = None, aggregations: tuple[chronaxis.planning.aggregations.AggregationPlan, ...] = (), transforms: tuple[chronaxis.planning.transforms.TemporalTransformPlan, ...] = ()) -> None
+AnalysisPlan(config_version: int, dataset: chronaxis.planning.models.DatasetPlan, sources: tuple[chronaxis.planning.models.SourcePlan, ...], signals: tuple[chronaxis.planning.models.SignalPlan, ...], derived: tuple[chronaxis.planning.models.DerivedPlan, ...], rules: tuple[chronaxis.planning.models.RulePlan, ...], windows: tuple[chronaxis.planning.models.WindowPlan, ...], calculations: tuple[chronaxis.planning.models.CalculationPlan, ...], presets: tuple[chronaxis.planning.preset_models.PresetSpec, ...], preset_bindings: tuple[tuple[chronaxis.planning.preset_models.RoleBinding, ...], ...], execution: chronaxis.planning.models.ExecutionPlan, outputs: chronaxis.planning.models.OutputPlan, bindings: chronaxis.core.declarations.DeclarationBindings, derived_expressions: tuple[chronaxis.core.expression.StaticExpression, ...], metadata: collections.abc.Mapping, raw_config: collections.abc.Mapping, base_dir: pathlib.Path, identity: str, message_calculations: tuple[chronaxis.planning.models.MessageCalculationPlan, ...] = (), sequences: tuple[chronaxis.planning.sequences.SequencePlan, ...] = (), intervals: 'IntervalPlan | None' = None, diagnostics: 'DiagnosticPlan | None' = None, aggregations: tuple[chronaxis.planning.aggregations.AggregationPlan, ...] = (), transforms: tuple[chronaxis.planning.transforms.TemporalTransformPlan, ...] = (), edit_values: tuple[chronaxis.core.expression.StaticExpression, ...] = ()) -> None
 ```
 
 ### 属性与数据字段
@@ -186,6 +187,7 @@ AnalysisPlan(config_version: int, dataset: chronaxis.planning.models.DatasetPlan
 |`diagnostics`|[DiagnosticPlan](chronaxis.planning.intervals.md#api-DiagnosticPlan) &#124; None|否|None|分别声明追溯、完整性检查与现场留存。|
 |`aggregations`|tuple[[AggregationPlan](chronaxis.planning.aggregations.md#api-AggregationPlan), ...]|否|()|本计划中已通过检查的结果聚合定义，按声明顺序保存。默认空元组表示无需订阅任何结果总体。|
 |`transforms`|tuple[[TemporalTransformPlan](chronaxis.planning.transforms.md#api-TemporalTransformPlan), ...]|否|()|编译后的时序变换元组，所依赖的变换先于使用它的变换。|
+|`edit_values`|tuple[[StaticExpression](chronaxis.core.expression.md#api-StaticExpression), ...]|否|()|改写报文时from用到的信号与派生量，不重复，按第一次用到的先后；分析读取时记下它们的值（CAN-TOOLS-04/D2）。|
 
 ### 调用示例
 
@@ -202,7 +204,7 @@ for preset, bindings in zip(plan.presets, plan.preset_bindings):
 # demo_preset current current explicit
 ```
 
-源码：[`src/chronaxis/planning/plan.py:87`](../../../src/chronaxis/planning/plan.py#L87)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:87`](../../../src/chronaxis/planning/plan.py#L87)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-AnalysisPlan-__post_init__"></a>
 ### `AnalysisPlan.__post_init__`
@@ -216,7 +218,7 @@ AnalysisPlan.__post_init__()
 参数：无显式参数。
 
 
-源码：[`src/chronaxis/planning/plan.py:127`](../../../src/chronaxis/planning/plan.py#L127)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:128`](../../../src/chronaxis/planning/plan.py#L128)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-AnalysisPlan-extensions"></a>
 ### `AnalysisPlan.extensions`
@@ -244,7 +246,7 @@ AnalysisPlan.extensions
 
 无。
 
-源码：[`src/chronaxis/planning/plan.py:133`](../../../src/chronaxis/planning/plan.py#L133)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:134`](../../../src/chronaxis/planning/plan.py#L134)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-AnalysisPlan-lookups"></a>
 ### `AnalysisPlan.lookups`
@@ -272,7 +274,7 @@ AnalysisPlan.lookups
 
 无。
 
-源码：[`src/chronaxis/planning/plan.py:138`](../../../src/chronaxis/planning/plan.py#L138)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:139`](../../../src/chronaxis/planning/plan.py#L139)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-AnalysisPlan-from_dict"></a>
 ### `AnalysisPlan.from_dict`
@@ -309,7 +311,34 @@ OSError: 获取当前工作目录或转换路径时发生系统错误，可原�
 
 返回类型：[AnalysisPlan](chronaxis.planning.plan.md#api-AnalysisPlan)。
 
-源码：[`src/chronaxis/planning/plan.py:146`](../../../src/chronaxis/planning/plan.py#L146)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:147`](../../../src/chronaxis/planning/plan.py#L147)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_identity_config"></a>
+## `_identity_config`
+
+算计划身份时用的配置：去掉outputs.html_report，写不写报告、报告怎样画都不改变计算，也就不改变计划身份（HTML-REPORT-01/E2）。
+
+```python
+_identity_config(config: 'Mapping') -> dict
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`config`|Mapping|是|无|位置或关键字。规范化以后的完整配置，不修改。|
+
+### 返回说明
+
+dict；outputs里只写了html_report时整段outputs也去掉，与没写时相同。
+
+### 异常说明
+
+无。
+
+返回类型：dict。
+
+源码：[`src/chronaxis/planning/plan.py:425`](../../../src/chronaxis/planning/plan.py#L425)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-load_analysis_plan"></a>
 ## `load_analysis_plan`
@@ -349,4 +378,4 @@ from chronaxis import load_analysis_plan
 plan = load_analysis_plan("examples/analysis.yaml")
 ```
 
-源码：[`src/chronaxis/planning/plan.py:417`](../../../src/chronaxis/planning/plan.py#L417)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/plan.py:437`](../../../src/chronaxis/planning/plan.py#L437)（行号对应 Chronaxis 0.7.0 源码）。

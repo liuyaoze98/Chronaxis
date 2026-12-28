@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 934 302" width="934" height="302" role="img" aria-labelledby="desc" font-family="'Microsoft YaHei','PingFang SC','Noto Sans CJK SC','Segoe UI',Arial,sans-serif">
+<desc id="desc">同一张取值表的四个点 [0, 350]、[2, 420]、[3, 420]、[5, 370]，三种连接方式写出的值：previous每个值保持到下一个点，成台阶；linear相邻两点连直线；smooth经过每个点、没有折角，2至3秒的平台保持平，也不超出420。</desc>
+<rect width="934" height="302" fill="#ffffff"/>
+<text x="16" y="18" font-size="12" fill="#666666">写入的电压（V）</text>
+<text x="62" y="42" font-size="14" font-weight="bold" fill="#191919">previous：保持（省略时）</text>
+<line x1="62.0" x2="320.0" y1="222.9" y2="222.9" stroke="#e6e6e6" stroke-width="1"/>
+<text x="54.0" y="226.9" font-size="12" fill="#666666" text-anchor="end">350</text>
+<line x1="62.0" x2="320.0" y1="180.7" y2="180.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="54.0" y="184.7" font-size="12" fill="#666666" text-anchor="end">370</text>
+<line x1="62.0" x2="320.0" y1="138.4" y2="138.4" stroke="#e6e6e6" stroke-width="1"/>
+<text x="54.0" y="142.4" font-size="12" fill="#666666" text-anchor="end">390</text>
+<line x1="62.0" x2="320.0" y1="96.2" y2="96.2" stroke="#e6e6e6" stroke-width="1"/>
+<text x="54.0" y="100.2" font-size="12" fill="#666666" text-anchor="end">410</text>
+<line x1="62.0" x2="320.0" y1="54.0" y2="54.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="54.0" y="58.0" font-size="12" fill="#666666" text-anchor="end">430</text>
+<line x1="62.0" x2="320.0" y1="244.0" y2="244.0" stroke="#9c9c9c" stroke-width="1"/>
+<text x="62.0" y="262.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<text x="113.6" y="262.0" font-size="12" fill="#666666" text-anchor="middle">1</text>
+<text x="165.2" y="262.0" font-size="12" fill="#666666" text-anchor="middle">2</text>
+<text x="216.8" y="262.0" font-size="12" fill="#666666" text-anchor="middle">3</text>
+<text x="268.4" y="262.0" font-size="12" fill="#666666" text-anchor="middle">4</text>
+<text x="320.0" y="262.0" font-size="12" fill="#666666" text-anchor="middle">5</text>
+<text x="191.0" y="284.0" font-size="12" fill="#666666" text-anchor="middle">时刻（秒）</text>
+<path d="M62.0,222.9 H165.2 V75.1 H320.0 V180.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="62.0" cy="222.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="165.2" cy="75.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="216.8" cy="75.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="320.0" cy="180.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="360" y="42" font-size="14" font-weight="bold" fill="#191919">linear：连直线</text>
+<line x1="360.0" x2="618.0" y1="222.9" y2="222.9" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="360.0" x2="618.0" y1="180.7" y2="180.7" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="360.0" x2="618.0" y1="138.4" y2="138.4" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="360.0" x2="618.0" y1="96.2" y2="96.2" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="360.0" x2="618.0" y1="54.0" y2="54.0" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="360.0" x2="618.0" y1="244.0" y2="244.0" stroke="#9c9c9c" stroke-width="1"/>
+<text x="360.0" y="262.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<text x="411.6" y="262.0" font-size="12" fill="#666666" text-anchor="middle">1</text>
+<text x="463.2" y="262.0" font-size="12" fill="#666666" text-anchor="middle">2</text>
+<text x="514.8" y="262.0" font-size="12" fill="#666666" text-anchor="middle">3</text>
+<text x="566.4" y="262.0" font-size="12" fill="#666666" text-anchor="middle">4</text>
+<text x="618.0" y="262.0" font-size="12" fill="#666666" text-anchor="middle">5</text>
+<text x="489.0" y="284.0" font-size="12" fill="#666666" text-anchor="middle">时刻（秒）</text>
+<path d="M360.0,222.9 L463.2,75.1 L514.8,75.1 L618.0,180.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="360.0" cy="222.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="463.2" cy="75.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="514.8" cy="75.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="618.0" cy="180.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="658" y="42" font-size="14" font-weight="bold" fill="#191919">smooth：平滑曲线</text>
+<line x1="658.0" x2="916.0" y1="222.9" y2="222.9" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="658.0" x2="916.0" y1="180.7" y2="180.7" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="658.0" x2="916.0" y1="138.4" y2="138.4" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="658.0" x2="916.0" y1="96.2" y2="96.2" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="658.0" x2="916.0" y1="54.0" y2="54.0" stroke="#e6e6e6" stroke-width="1"/>
+<line x1="658.0" x2="916.0" y1="244.0" y2="244.0" stroke="#9c9c9c" stroke-width="1"/>
+<text x="658.0" y="262.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<text x="709.6" y="262.0" font-size="12" fill="#666666" text-anchor="middle">1</text>
+<text x="761.2" y="262.0" font-size="12" fill="#666666" text-anchor="middle">2</text>
+<text x="812.8" y="262.0" font-size="12" fill="#666666" text-anchor="middle">3</text>
+<text x="864.4" y="262.0" font-size="12" fill="#666666" text-anchor="middle">4</text>
+<text x="916.0" y="262.0" font-size="12" fill="#666666" text-anchor="middle">5</text>
+<text x="787.0" y="284.0" font-size="12" fill="#666666" text-anchor="middle">时刻（秒）</text>
+<path d="M658.0,222.9 L663.2,210.7 L668.3,198.8 L673.5,187.2 L678.6,176.0 L683.8,165.2 L689.0,154.8 L694.1,144.8 L699.3,135.4 L704.4,126.5 L709.6,118.2 L714.8,110.5 L719.9,103.5 L725.1,97.1 L730.2,91.5 L735.4,86.7 L740.6,82.6 L745.7,79.4 L750.9,77.0 L756.0,75.6 L761.2,75.1 L766.4,75.1 L771.5,75.1 L776.7,75.1 L781.8,75.1 L787.0,75.1 L792.2,75.1 L797.3,75.1 L802.5,75.1 L807.6,75.1 L812.8,75.1 L818.0,75.5 L823.1,76.5 L828.3,78.2 L833.4,80.5 L838.6,83.4 L843.8,86.8 L848.9,90.8 L854.1,95.4 L859.2,100.4 L864.4,105.9 L869.6,111.8 L874.7,118.2 L879.9,124.9 L885.0,132.0 L890.2,139.4 L895.4,147.2 L900.5,155.2 L905.7,163.5 L910.8,172.0 L916.0,180.7" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="658.0" cy="222.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="761.2" cy="75.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="812.8" cy="75.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="916.0" cy="180.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+</svg>

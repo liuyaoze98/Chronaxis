@@ -55,6 +55,7 @@ from ..results.errors import AnalysisError, ResultClosedError
 from ..sources.protocol import SourceReadError
 from .history import _metadata_bytes
 from .same_frame_integrals import direct_integral_inputs
+from ..sources.frame_kinds import CAN_LOG_SOURCES
 ```
 
 </details>
@@ -84,7 +85,7 @@ parallel_point_inputs(plan: AnalysisPlan) -> tuple[SignalDefinition, ...] | None
 
 返回类型：tuple[[SignalDefinition](chronaxis.core.binding.md#api-SignalDefinition), ...] &#124; None。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:42`](../../../src/chronaxis/execution/parallel_point_session.py#L42)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:43`](../../../src/chronaxis/execution/parallel_point_session.py#L43)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession"></a>
 ## `ParallelPointSession`
@@ -99,7 +100,7 @@ ParallelPointSession(plan: AnalysisPlan, budget: ResourceBudget, requirements: I
 ```
 
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:76`](../../../src/chronaxis/execution/parallel_point_session.py#L76)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:77`](../../../src/chronaxis/execution/parallel_point_session.py#L77)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-fixed_cost"></a>
 ### `ParallelPointSession.fixed_cost`
@@ -128,7 +129,7 @@ int，保守预约的字节数。
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:84`](../../../src/chronaxis/execution/parallel_point_session.py#L84)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:85`](../../../src/chronaxis/execution/parallel_point_session.py#L85)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-__init__"></a>
 ### `ParallelPointSession.__init__`
@@ -158,7 +159,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:95`](../../../src/chronaxis/execution/parallel_point_session.py#L95)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:96`](../../../src/chronaxis/execution/parallel_point_session.py#L96)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-_new"></a>
 ### `ParallelPointSession._new`
@@ -175,8 +176,8 @@ ParallelPointSession._new(factory, recovery, *args, **kwargs)
 |---|---|---|---|---|
 |`factory`|type|是|无|位置或关键字。要构造的资源类。|
 |`recovery`|str|是|无|位置或关键字。构造异常上携带待清理owner的属性名。|
-|`args`|tuple|否|()|可变位置。args、kwargs为构造参数。|
-|`kwargs`|dict|否|{}|可变关键字。args、kwargs为构造参数。|
+|`args`|tuple|否|()|可变位置。args为按位置传的构造参数|
+|`kwargs`|dict|否|{}|可变关键字。kwargs为按名字传的构造参数。|
 
 #### 返回说明
 
@@ -186,7 +187,7 @@ ParallelPointSession._new(factory, recovery, *args, **kwargs)
 
 原构造错误，已部分创建的资源记入_pending。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:124`](../../../src/chronaxis/execution/parallel_point_session.py#L124)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:126`](../../../src/chronaxis/execution/parallel_point_session.py#L126)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-prepare"></a>
 ### `ParallelPointSession.prepare`
@@ -214,7 +215,7 @@ bool；True表示已安装数值任务并许可读取，False表示条件或预�
 
 返回类型：bool。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:136`](../../../src/chronaxis/execution/parallel_point_session.py#L136)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:138`](../../../src/chronaxis/execution/parallel_point_session.py#L138)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-_update_bounds"></a>
 ### `ParallelPointSession._update_bounds`
@@ -244,7 +245,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:218`](../../../src/chronaxis/execution/parallel_point_session.py#L218)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:220`](../../../src/chronaxis/execution/parallel_point_session.py#L220)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-_retain_notices"></a>
 ### `ParallelPointSession._retain_notices`
@@ -272,7 +273,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:230`](../../../src/chronaxis/execution/parallel_point_session.py#L230)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:232`](../../../src/chronaxis/execution/parallel_point_session.py#L232)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-_merge"></a>
 ### `ParallelPointSession._merge`
@@ -299,7 +300,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:235`](../../../src/chronaxis/execution/parallel_point_session.py#L235)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:237`](../../../src/chronaxis/execution/parallel_point_session.py#L237)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-_merge-advance"></a>
 ### `ParallelPointSession._merge.advance`
@@ -324,7 +325,7 @@ None。
 
 读回错误或文件内时间倒退。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:252`](../../../src/chronaxis/execution/parallel_point_session.py#L252)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:254`](../../../src/chronaxis/execution/parallel_point_session.py#L254)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-execute"></a>
 ### `ParallelPointSession.execute`
@@ -352,7 +353,7 @@ ParallelPointSession.execute() -> tuple[RecordIntegralResult, ...]
 
 返回类型：tuple[[RecordIntegralResult](chronaxis.execution.record_integral.md#api-RecordIntegralResult), ...]。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:305`](../../../src/chronaxis/execution/parallel_point_session.py#L305)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:307`](../../../src/chronaxis/execution/parallel_point_session.py#L307)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-worker_process_count"></a>
 ### `ParallelPointSession.worker_process_count`
@@ -382,7 +383,7 @@ ParallelPointSession.worker_process_count: int
 
 返回类型：int。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:346`](../../../src/chronaxis/execution/parallel_point_session.py#L346)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:351`](../../../src/chronaxis/execution/parallel_point_session.py#L351)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ParallelPointSession-close"></a>
 ### `ParallelPointSession.close`
@@ -410,4 +411,4 @@ None；成功后幂等。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/parallel_point_session.py:350`](../../../src/chronaxis/execution/parallel_point_session.py#L350)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/parallel_point_session.py:355`](../../../src/chronaxis/execution/parallel_point_session.py#L355)（行号对应 Chronaxis 0.7.0 源码）。

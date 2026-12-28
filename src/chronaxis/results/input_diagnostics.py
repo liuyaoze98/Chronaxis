@@ -25,7 +25,7 @@ class InputDiagnostic:
     def __post_init__(self):
         """核有限范围声明。参数: 无。返回: None。异常: 类型/值错误。"""
         require_identifier(self.source,'diagnostic.source')
-        if self.source_type not in ('can_blf','can_asc','asc_or_blf','raw_can_csv','memory','signal_csv'):
+        if self.source_type not in ('can_blf','can_asc','asc_or_blf','can_mdf','raw_can_csv','memory','signal_csv','signal_mdf'):
             raise ValueError('Invalid diagnostic source type')
         for values in (self.paths,self.aliases):
             if type(values) is not tuple:raise TypeError('Diagnostic paths and aliases must be tuples')

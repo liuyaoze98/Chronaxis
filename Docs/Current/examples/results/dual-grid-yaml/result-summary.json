@@ -29,36 +29,36 @@
   "files": [
     {
       "path": "exports/export-00000000/manifest.json",
-      "bytes": 762,
-      "sha256": "9a92eb269a0b80075d0a693328cbdea8ce57ea46bd253da3c9961601dba0452e",
+      "bytes": 785,
+      "sha256": "75c8e60c69de04415a18f1352fbb785e7588a963b58fff7eb1676f8a6e47b323",
       "status": "completed"
     },
     {
       "path": "exports/export-00000000/resampled.csv",
-      "bytes": 513,
-      "sha256": "c9db09ae7afb4d422e70287970bcb0366b28a18a9ba2354824d1c5fcc457237d",
+      "bytes": 489,
+      "sha256": "1896de44ef72ff922af1cdd9d34982de99073c39cd4238bd5c6a953e306875f3",
       "rows": 12
     },
     {
       "path": "exports/export-00000001/joint.asc",
-      "bytes": 203,
-      "sha256": "0f5861e1ba618dcf2fdc609962513a25c81a1af916312efc777e5e81507370a3"
+      "bytes": 232,
+      "sha256": "3f41c4e7531104ab15f27be57d7ab675909a96076f73628a156c504feb379419"
     },
     {
       "path": "exports/export-00000001/manifest.json",
       "bytes": 1143,
-      "sha256": "a6ec09c2f27f8a51d8128ad63685a8f0913c76e534ee2f208429648c8e1f2ec6",
-      "frames": 5,
-      "generated": 5,
+      "sha256": "8b08d0c4a79456fc9bb6916020838eb26d5a08494fbc0b67a84d0a35e941fa62",
+      "frames": 6,
+      "generated": 6,
       "passthrough": 0,
-      "skipped_grid_points": 1,
+      "skipped_grid_points": 0,
       "format": "asc",
       "status": "completed"
     },
     {
       "path": "exports.jsonl",
       "bytes": 521,
-      "sha256": "1688d009c0e827cf95f8bf14e0ee2956efe7adcb04d4305fd34029b50b1dfa0e"
+      "sha256": "d57817543fa0731b1c276c797bb4dab59321e6831f820a0540fe549fc4013a70"
     },
     {
       "path": "session_results.csv",

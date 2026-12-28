@@ -40,17 +40,16 @@ def plan_event_report_facts(plan: 'AnalysisPlan') -> EventReportFacts:
     参数: plan为本次运行实际使用的分析计划。返回: EventReportFacts。
     异常: 读取或格式错误原样传出。副作用: 每个ASC／BLF输入文件读一次开头与结尾。
     """
-    from ..configuration.explanation import _rule_lines
+    from ..configuration.explanation_items import rule_items
     from .file_spans import plan_source_files
-    # explain为每条规则写一行说明，顺序与plan.rules相同；这里照用，不另写一套措辞。
-    lines = _rule_lines(plan)[:len(plan.rules)] if plan.rules else []
+    # explain为每条规则写一条说明，顺序与plan.rules相同；这里照用，不另写一套措辞。
     rules = []
-    for rule, line in zip(plan.rules, lines):
+    for rule, item in zip(plan.rules, rule_items(plan)):
         sources = tuple(dict.fromkeys(plan.bindings.resolve(name).source for name in rule.dependencies))
         # 条件里只有时间比较、没有信号的规则（TIME-COND-01）：按时间比较所用的来源定位文件。
         if not sources and rule.time_source is not None:
             sources = (rule.time_source,)
-        rules.append((rule.rule_id, line.strip().partition(': ')[2], sources))
+        rules.append((rule.rule_id, item.joint.join(item.parts), sources))
     return EventReportFacts(plan.dataset.dataset_id, plan_source_files(plan), tuple(rules))
 
 

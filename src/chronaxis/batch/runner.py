@@ -6,12 +6,14 @@
 只承诺每任务原有预算及同时运行数，不承诺全进程RSS或固定进程数带来的性能收益。
 """
 
+from contextlib import nullcontext
 from dataclasses import replace
+from datetime import datetime
 import time
 import os
 from pathlib import Path
 from threading import Event
-from time import perf_counter
+from time import perf_counter, perf_counter_ns
 
 from ..planning import load_analysis_plan
 from ..planning.plan import AnalysisPlan
@@ -52,10 +54,11 @@ def _report(root, jobs, results, process_count, fail_fast, cancelled, label, rea
     return BatchReport(root, outcomes, process_count, fail_fast, requested, label)
 
 
-def _run_job(job, directory, backend, stop, cancel) -> BatchJobResult:
+def _run_job(job, directory, backend, stop, cancel, html_report: bool = True) -> BatchJobResult:
     """执行一个独立任务并关闭所有资源。
 
-    参数: job为BatchJob；directory为独占新子目录；backend为覆盖；stop/cancel为Event。
+    参数: job为BatchJob；directory为独占新子目录；backend为覆盖；stop/cancel为Event；
+        html_report (bool): False时不写这个任务的HTML报告；True时照它自己的配置，写了outputs.html_report: false的仍不写。
     返回: 含实际发布和身份的最终结果；恢复失败保最高owner，不把异常栈留在结果中。
     异常: 普通分析/发布/取消转换成该任务结果；无法构造结果的内部错误交由调度器收尾。
     """
@@ -67,19 +70,27 @@ def _run_job(job, directory, backend, stop, cancel) -> BatchJobResult:
     try:
         # 路径计划到本任务实际开始才加载，未派发的坏文件不会影响其他任务。
         plan = job.plan if isinstance(job.plan, AnalysisPlan) else load_analysis_plan(job.plan)
+        if not html_report and plan.outputs.html_report:
+            # 与命令行的--no-report相同：只对本次运行生效，计划身份不变。
+            plan = replace(plan, outputs=replace(plan.outputs, html_report=False))
         directory.mkdir(parents=True, exist_ok=False)
-        result = AnalysisRunner(backend).run(plan, work_dir=directory / 'work')
-        metadata.update(input_identity=result.metadata.input_identity, run_id=result.metadata.run_id)
-        manifest = result.write(directory / 'output')
-        metadata['output_dir'] = manifest.output_dir
-        metadata['manifest_path'] = manifest.manifest_path
+        named = nullcontext()
+        if plan.outputs.html_report and isinstance(job.plan, Path):
+            # 任务自己的报告写明用的是哪份配置；命令行写在批量报告里，这里不重复。
+            from ..report.common import command_line
+            named = command_line(None, job.plan)
+        with named:
+            result = AnalysisRunner(backend).run(plan, work_dir=directory / 'work')
+            metadata.update(input_identity=result.metadata.input_identity, run_id=result.metadata.run_id)
+            manifest = result.write(directory / 'output')
+        metadata.update(output_dir=manifest.output_dir, manifest_path=manifest.manifest_path, html_report=manifest.html_report)
         result.close()
         return BatchJobResult(**_facts(job, plan), **metadata, status='completed',
                               elapsed_seconds=perf_counter() - started)
     except BaseException as error:
         completed = getattr(error, 'completed_manifest', None)
         if completed is not None:
-            metadata.update(output_dir=completed.output_dir, manifest_path=completed.manifest_path)
+            metadata.update(output_dir=completed.output_dir, manifest_path=completed.manifest_path, html_report=completed.html_report)
         # 结果已经返回后由本层负责close；未返回的运行恢复owner继续沿AnalysisRunner原协议。
         if result is not None:
             _cleanup_owner(result, error, 'batch_cleanup_owner', 'batch job result')
@@ -121,21 +132,26 @@ class BatchRunner:
             AnalysisRunner(backend)
         self.process_count, self.fail_fast, self.backend = process_count, fail_fast, backend
 
-    def run(self, jobs, output_dir, *, cancel_event=None, device_label='pending') -> BatchReport:
+    def run(self, jobs, output_dir, *, cancel_event=None, device_label='pending', report: bool = True) -> BatchReport:
         """运行独立任务，原声明顺序返回报告。
 
         参数: jobs为BatchJob tuple；output_dir可复用目录；cancel_event可选threading.Event；
-            device_label为报告来源标签。返回: BatchReport，close可重试子进程内失败清理。
+            device_label为报告来源标签；report (bool): False时各任务不写HTML报告，随后写汇总文件时也不写批量的HTML报告。
+        返回: BatchReport，close可重试子进程内失败清理。
         异常: 声明和路径错误在启动前拒绝；调度基础设施错误携带batch_report。
         副作用: 启动最多process_count个工作进程，每任务独立发布；取消只阻止未派发任务。
         """
-        return self._run(jobs, output_dir, cancel_event=cancel_event, device_label=device_label)
+        if type(report) is not bool:
+            raise TypeError('report must be true or false')
+        return self._run(jobs, output_dir, cancel_event=cancel_event, device_label=device_label, html_report=report)
 
-    def _run(self, jobs, output_dir, *, cancel_event, device_label, fast_specs=None, fast_rows=None, fast_total=None):
+    def _run(self, jobs, output_dir, *, cancel_event, device_label, fast_specs=None, fast_rows=None, fast_total=None, html_report: bool = False):
         """共享派发/清理循环；fast_specs 仅由 fast 校验入口构造，可选 fast_rows 接收各文件结果小行。
 
         fast_total表示本批求总量；省略时沿用原规则（请求小行即求总量）。命令行摘要只取小行时传False。
+        参数: html_report (bool): 要不要写HTML报告，批量与各任务都看它；fast不写报告，省略就是不写。
         """
+        started = datetime.now().astimezone(), perf_counter_ns()
         from .process_transport import ProcessWorker
         if type(jobs) is not tuple or any(not isinstance(j, BatchJob) for j in jobs):
             raise TypeError('Batch jobs must be a tuple of BatchJob')
@@ -152,7 +168,8 @@ class BatchRunner:
                             'this independent batch job')
         root = _new_root(output_dir)
         from ..results.publication import PublicationNames
-        publication = PublicationNames(root, (*[j.job_id for j in jobs], 'batch_report.json'))
+        from .publication import HTML_NAME
+        publication = PublicationNames(root, (*[j.job_id for j in jobs], *([HTML_NAME] if html_report else ()), 'batch_report.json'))
         cancel = Event() if cancel_event is None else cancel_event
         workers, free, active, last_job = [], [], {}, {}
         results = [None] * len(jobs)
@@ -203,7 +220,7 @@ class BatchRunner:
                     try:
                         directory = root / publication.names[jobs[index].job_id]
                         if fast_specs is None:
-                            worker.submit(jobs[index], directory, self.backend)
+                            worker.submit(jobs[index], directory, self.backend, html_report)
                         else:
                             # 求总量与回传小行分开传递：前者核对DBC，后者只决定是否回传本文件结果行。
                             worker.submit_fast(jobs[index], directory, fast_specs[jobs[index].job_id],
@@ -245,7 +262,7 @@ class BatchRunner:
         reason = 'cancelled by the user before it started' if cancel.is_set() or interrupted else 'dispatch stopped after a failure or an unfinished cleanup'
         report = _report(root, jobs, results, self.process_count, self.fail_fast,
                          cancel.is_set() or interrupted, device_label, reason)
-        report = replace(report, worker_process_count=len(workers), _publication=publication)
+        report = replace(report, worker_process_count=len(workers), _publication=publication, _started=started)
         if infrastructure is not None:
             report = replace(report, infrastructure_error=type(infrastructure).__name__ + ': ' + str(infrastructure))
             infrastructure.batch_report = report

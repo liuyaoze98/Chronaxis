@@ -26,6 +26,7 @@
 ```python
 from glob import iglob
 from pathlib import Path
+from ..sources.frame_kinds import LOG_SUFFIXES, MDF_SUFFIXES
 from .checks import PlanValidationError, absolute_path, array_at, coordinate_at, local_datetime_at, object_at, text_at
 ```
 
@@ -54,7 +55,7 @@ natural_path_key(path)
 
 无主动异常；不访问文件系统。
 
-源码：[`src/chronaxis/planning/input_paths.py:21`](../../../src/chronaxis/planning/input_paths.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:22`](../../../src/chronaxis/planning/input_paths.py#L22)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-expand_source_files"></a>
 ## `expand_source_files`
@@ -86,7 +87,7 @@ PlanValidationError表示缺项、空匹配、超限或不支持的start；OSErr
 
 仅目录/通配符声明枚举文件名；明确文件不stat、不读数据内容。
 
-源码：[`src/chronaxis/planning/input_paths.py:34`](../../../src/chronaxis/planning/input_paths.py#L34)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:35`](../../../src/chronaxis/planning/input_paths.py#L35)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-expand_input_paths"></a>
 ## `expand_input_paths`
@@ -113,7 +114,7 @@ Path元组。
 
 与expand_source_files一致；目录扫描只执行一次。
 
-源码：[`src/chronaxis/planning/input_paths.py:117`](../../../src/chronaxis/planning/input_paths.py#L117)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:118`](../../../src/chronaxis/planning/input_paths.py#L118)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-source_path_fields"></a>
 ## `source_path_fields`
@@ -139,4 +140,4 @@ source_path_fields(source, where='$.sources')
 
 PlanValidationError为错误结构。不扫描目录，不改变offset或其他元数据。
 
-源码：[`src/chronaxis/planning/input_paths.py:126`](../../../src/chronaxis/planning/input_paths.py#L126)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_paths.py:127`](../../../src/chronaxis/planning/input_paths.py#L127)（行号对应 Chronaxis 0.7.0 源码）。

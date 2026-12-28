@@ -2,7 +2,7 @@
 
 # Chronaxis user manual
 
-Chronaxis analyzes time-series data from multiple sources. Bind input columns or message fields to signals, detect events and time intervals, calculate integrals, durations and statistics, then inspect or export the results. Typical inputs are BLF or ASC logs with a DBC; raw-message CSV, decoded-signal CSV and in-memory records are also supported.
+Chronaxis analyzes time-series data from multiple sources. Bind input columns or message fields to signals, detect events and time intervals, calculate integrals, durations and statistics, then inspect or export the results. Typical inputs are BLF, ASC or MF4 logs with a DBC; MDF and MF4 signals recorded by measurement programs, raw-message CSV, decoded-signal CSV and in-memory records are also supported.
 
 Basic ASC/BLF examples include parallel settings. Start with the quick start, then choose [continuous volumes from one recording](continuous-files.md) or [independent batch trials](batch.md). See [execution settings](execution.md) for the fields and resource choices.
 
@@ -31,13 +31,14 @@ Start with the [Python quick start](api-usage.md): load a plan, validate it, exe
 | Task | Read |
 |---|---|
 | Use your own BLF, ASC or CSV logs | [Sources](inputs.md), [CAN text inputs](text-inputs.md) |
+| Read or write MDF and MF4 files of measurement programs | [Reading and writing MDF and MF4 files](mdf-files.md) |
 | Understand time, validity periods, unknown values and partial results | [Time and result quality](concepts.md), [glossary](terms.md) |
 | Build expressions from signals | [Expressions](expressions.md), [configuration structure](configuration.md) |
 | Require several conditions for longer than a threshold, then integrate energy over the whole interval | [Two-part ASC energy tutorial](conditional-energy.md), including configuration, actual output and explanation |
 | Detect activities, edges, or request/response pairs | [Event rules](rules.md), [sequences](sequences.md) |
 | Use a domain preset | [Presets](presets.md) |
 | Adjust resources or run independent tasks in a batch | [Execution settings](execution.md), [batch tasks](batch.md) |
-| Inspect results or export signals/messages | [Results](results.md), [exports](exports.md) |
+| Inspect results or export signals/messages | [Results](results.md), [HTML report](html-report.md), [exports](exports.md) |
 | Reuse definitions and inspect where fields come from | [Imports](imports.md), [configuration tools](configuration-tools.md) |
 | Maintain the implementation or build documentation | [Architecture](architecture.md), [documentation maintenance](maintenance.md) |
 | Apply a calibration table | [One-dimensional lookup and interpolation](expressions.md#lookup-reference) |

@@ -13,7 +13,7 @@ valid与execution_ready表示当前声明使用已接入的公共执行路径；
 
 ## 相关类型
 
-[AnalysisPlan](chronaxis.planning.plan.md#api-AnalysisPlan)、[CANFramesOutput](chronaxis.planning.export_options.md#api-CANFramesOutput)、[CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)、[DiagnosticPlan](chronaxis.planning.intervals.md#api-DiagnosticPlan)、[InputRequirements](chronaxis.planning.input_requirements.md#api-InputRequirements)、[IntervalPlan](chronaxis.planning.intervals.md#api-IntervalPlan)、[LegacyCANSpec](chronaxis.sources.can_spec.md#api-LegacyCANSpec)、[MessageCalculationPlan](chronaxis.planning.models.md#api-MessageCalculationPlan)、[SignalCSVOutput](chronaxis.planning.export_options.md#api-SignalCSVOutput)、[SignalCSVSpec](chronaxis.sources.csv_spec.md#api-SignalCSVSpec)、[SourceSpec](chronaxis.core.models.md#api-SourceSpec)
+[AnalysisPlan](chronaxis.planning.plan.md#api-AnalysisPlan)、[CANFramesOutput](chronaxis.planning.export_options.md#api-CANFramesOutput)、[CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)、[DiagnosticPlan](chronaxis.planning.intervals.md#api-DiagnosticPlan)、[InputRequirements](chronaxis.planning.input_requirements.md#api-InputRequirements)、[IntervalPlan](chronaxis.planning.intervals.md#api-IntervalPlan)、[LegacyCANSpec](chronaxis.sources.can_spec.md#api-LegacyCANSpec)、[MDFSignalSpec](chronaxis.sources.mdf_spec.md#api-MDFSignalSpec)、[MessageCalculationPlan](chronaxis.planning.models.md#api-MessageCalculationPlan)、[SignalCSVOutput](chronaxis.planning.export_options.md#api-SignalCSVOutput)、[SignalCSVSpec](chronaxis.sources.csv_spec.md#api-SignalCSVSpec)、[SourceSpec](chronaxis.core.models.md#api-SourceSpec)
 
 ## 对象导航
 
@@ -55,8 +55,10 @@ from .export_options import require_export_options, SignalCSVOutput, CANFramesOu
 from ..core.models import SourceSpec
 from ..sources.csv_spec import SignalCSVSpec
 from ..sources.can_spec import LegacyCANSpec, can_field_from_key
+from ..sources.mdf_spec import MDFSignalSpec
 from ..sources.text_can_spec import CANTextSpec
 from ..legacy.records import PROFILE_ID
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 ```
 
 </details>
@@ -80,7 +82,7 @@ class ValidationReport
 |`capability_status`|Mapping[str, str]|是|无|读取各能力名称到状态的映射：implemented已实现，partial部分支持，unavailable不可用，declared仅有声明。结合warnings判断当前计划限制。|
 |`execution_ready`|bool|是|无|读取当前计划是否使用已接入公共执行路径：True可尝试运行，False应先解决errors；不保证文件存在或实际内存足够。|
 
-源码：[`src/chronaxis/planning/reports.py:44`](../../../src/chronaxis/planning/reports.py#L44)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:46`](../../../src/chronaxis/planning/reports.py#L46)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ExplainNode"></a>
 ## `ExplainNode`
@@ -104,7 +106,7 @@ class ExplainNode
 |`unit`|str &#124; None|是|无|读取该节点适用的结果单位；没有单位时为None。|
 |`backend`|str|是|无|读取该节点预计采用的计算方式：reference独立参考实现、numpy生产数值实现、state_driver状态计算或unavailable不可执行；numpy路径可使用逐点或数组计算，尚未运行。|
 
-源码：[`src/chronaxis/planning/reports.py:58`](../../../src/chronaxis/planning/reports.py#L58)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:60`](../../../src/chronaxis/planning/reports.py#L60)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ExplainReport"></a>
 ## `ExplainReport`
@@ -141,7 +143,7 @@ class ExplainReport
 |`selected_backend`|str &#124; None|否|None|计划运行将采用的reference或numpy；非法带有明确类型的选择为unavailable。静态选择不读取日志，不是性能测量。 直接构造旧式报告未提供此字段时为None，不表示已完成选择。|
 |`backend_reason`|str &#124; None|否|None|用文字说明显式选择或auto类别选择的依据。不是运行失败时的回退记录。 直接构造旧式报告未提供此字段时为None，不表示已完成选择。|
 
-源码：[`src/chronaxis/planning/reports.py:73`](../../../src/chronaxis/planning/reports.py#L73)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:75`](../../../src/chronaxis/planning/reports.py#L75)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_window_available"></a>
 ## `_window_available`
@@ -173,7 +175,7 @@ bool，同一判断供validation和explain节点使用。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/reports.py:100`](../../../src/chronaxis/planning/reports.py#L100)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:102`](../../../src/chronaxis/planning/reports.py#L102)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_can_source_available"></a>
 ## `_can_source_available`
@@ -204,7 +206,7 @@ bool，供来源、raw输出和能力表共享。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/reports.py:116`](../../../src/chronaxis/planning/reports.py#L116)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:118`](../../../src/chronaxis/planning/reports.py#L118)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_static_errors"></a>
 ## `_static_errors`
@@ -235,7 +237,7 @@ _static_errors(plan: AnalysisPlan) -> tuple[str, ...]
 
 返回类型：tuple[str, ...]。
 
-源码：[`src/chronaxis/planning/reports.py:130`](../../../src/chronaxis/planning/reports.py#L130)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:132`](../../../src/chronaxis/planning/reports.py#L132)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_extension_backend_errors"></a>
 ## `_extension_backend_errors`
@@ -262,7 +264,7 @@ _extension_backend_errors(plan)
 
 在打开日志前检查，只查看编译好的表达式与变换。未引用的函数不要求提供当前后端。
 
-源码：[`src/chronaxis/planning/reports.py:254`](../../../src/chronaxis/planning/reports.py#L254)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:256`](../../../src/chronaxis/planning/reports.py#L256)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-dbc_invalid_messages"></a>
 ## `dbc_invalid_messages`
@@ -287,7 +289,7 @@ dbc_invalid_messages(plan)
 
 无；只读计划中已冻结的识别结果，不重新读取DBC或日志。
 
-源码：[`src/chronaxis/planning/reports.py:292`](../../../src/chronaxis/planning/reports.py#L292)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:295`](../../../src/chronaxis/planning/reports.py#L295)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-state_text_messages"></a>
 ## `state_text_messages`
@@ -316,7 +318,7 @@ state_text_messages(plan)
 
 在表达式字段中找“信号 与 带引号文字”的比较，以及充电预设mode_value中的文字；文字像数字、取值表里有这段文字、但对应的码不是这个数字时（例如取值表0 "1"、1 "0"时写state == "1"），提醒按文字比较选中的是哪个码。不改变比较结果，也不报错：码和文字交叉的取值表是合法写法。
 
-源码：[`src/chronaxis/planning/reports.py:325`](../../../src/chronaxis/planning/reports.py#L325)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:328`](../../../src/chronaxis/planning/reports.py#L328)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-time_condition_messages"></a>
 ## `time_condition_messages`
@@ -343,7 +345,7 @@ time_condition_messages(plan: AnalysisPlan) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/planning/reports.py:383`](../../../src/chronaxis/planning/reports.py#L383)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:386`](../../../src/chronaxis/planning/reports.py#L386)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-frame_edit_messages"></a>
 ## `frame_edit_messages`
@@ -362,7 +364,7 @@ frame_edit_messages(plan: AnalysisPlan) -> list
 
 ### 返回说明
 
-英文说明列表：每条改写一行（信号、所在报文与位、写入的物理值与原始码、when）；打开校正时再每个报文一行（计数器、校验码与算法）及未校正的报文；最后一行说明计数器与校验码；没有改写时为空列表。
+英文说明列表：每条改写一行（信号、所在报文与位、写入的物理值与原始码或取值来源、when），用了取值文件时最多列20条；打开校正时再每个报文一行（计数器、校验码与算法）及未校正的报文；最后一行说明计数器与校验码；没有改写时为空列表。
 
 ### 异常说明
 
@@ -370,7 +372,7 @@ frame_edit_messages(plan: AnalysisPlan) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/planning/reports.py:404`](../../../src/chronaxis/planning/reports.py#L404)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:407`](../../../src/chronaxis/planning/reports.py#L407)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-time_source_errors"></a>
 ## `time_source_errors`
@@ -400,7 +402,7 @@ CAN文件来源不受影响：运行开始时直接读各文件的第一条报�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/planning/reports.py:431`](../../../src/chronaxis/planning/reports.py#L431)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:439`](../../../src/chronaxis/planning/reports.py#L439)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-validate_analysis_plan"></a>
 ## `validate_analysis_plan`
@@ -445,7 +447,7 @@ report = validate_analysis_plan(plan)
 print(report.valid, report.execution_ready)
 ```
 
-源码：[`src/chronaxis/planning/reports.py:456`](../../../src/chronaxis/planning/reports.py#L456)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:464`](../../../src/chronaxis/planning/reports.py#L464)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-explain_analysis_plan"></a>
 ## `explain_analysis_plan`
@@ -489,4 +491,4 @@ plan = load_analysis_plan("examples/analysis.yaml")
 print(explain_analysis_plan(plan))
 ```
 
-源码：[`src/chronaxis/planning/reports.py:626`](../../../src/chronaxis/planning/reports.py#L626)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:634`](../../../src/chronaxis/planning/reports.py#L634)（行号对应 Chronaxis 0.7.0 源码）。

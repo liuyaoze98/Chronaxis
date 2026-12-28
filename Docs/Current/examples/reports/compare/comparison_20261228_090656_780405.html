@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-dK+X34f44BMipMLw4L+h4M1gZ1oKfyMivZl42+QC14k='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronaxis comparison report</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1400px; padding: 24px 28px 48px; background: #ffffff; color: #1c1c1c;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+h2 { margin: 0 0 10px; padding-bottom: 4px; border-bottom: 1px solid #d9d9d9; font-size: 18px; }
+h3 { margin: 14px 0 6px; font-size: 14px; }
+h4 { margin: 18px 0 2px; font-size: 13px; }
+.when { margin: 0 0 6px; font-size: 13px; color: #555555; overflow-wrap: anywhere; }
+a { color: #1a5fb4; }
+header, section { margin-bottom: 28px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 28px; padding: 8px 12px;
+  border: 1px solid #d9d9d9; border-radius: 6px; background: #f6f7f9; }
+.result { margin: 0 0 12px; font-size: 16px; }
+.state { display: inline-block; padding: 1px 8px; border: 1px solid; border-radius: 4px; overflow-wrap: anywhere; }
+.good { color: #0b6424; background: #e7f5ea; }
+.bad { color: #a01414; background: #fdecec; }
+.warning { color: #704c00; background: #fff5d9; }
+.neutral { color: #3a3a3a; background: #f0f0f0; }
+.facts { border-collapse: collapse; }
+.facts th { padding: 2px 18px 2px 0; text-align: left; vertical-align: top; font-weight: 600; white-space: nowrap; color: #555555; }
+.facts td { padding: 2px 0; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.scroll + .facts, .facts + .scroll, .facts + .facts, .notes + .scroll, .scroll + .scroll, .scroll + .notes, .facts + .notes { margin-top: 10px; }
+.scroll { max-height: 80vh; overflow: auto; border: 1px solid #d9d9d9; border-radius: 6px; }
+.data { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.data th { position: sticky; top: 0; padding: 6px 10px; border-bottom: 1px solid #bdbdbd; background: #f0f2f5; text-align: left; vertical-align: bottom; }
+.data td { max-width: 480px; padding: 4px 10px; border-bottom: 1px solid #ececec; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.data .n { text-align: right; }
+.data td.n { font-family: ui-monospace, Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace; font-variant-numeric: tabular-nums; }
+.more { margin: 6px 0 0; color: #555555; }
+.notes { margin: 0; padding-left: 20px; }
+.notes li { overflow-wrap: anywhere; white-space: pre-wrap; }
+figure { margin: 0 0 14px; }
+figcaption { margin-top: 4px; color: #555555; overflow-wrap: anywhere; }
+svg { display: block; max-width: 100%; height: auto; }
+@media print {
+  @page { margin: 12mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { max-width: none; padding: 0; font-size: 11px; }
+  nav { display: none; }
+  section, figure, tr, .facts, .notes li { break-inside: avoid; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  .scroll { max-height: none; overflow: visible; border: 0; }
+  .data { width: 100%; font-size: 10px; }
+  .data th { position: static; }
+  .data thead { display: table-header-group; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Chronaxis comparison report</h1>
+<p class="result"><span class="state bad">different: 1 only in A, 1 only in B, 1 different content, 1 different time</span></p>
+<table class="facts">
+<tr><th scope="row">created</th><td>2026-12-28 09:06:56 +08:00</td></tr>
+<tr><th scope="row">version</th><td>0.7.0</td></tr>
+</table>
+</header>
+<nav aria-label="Contents">
+<a href="#run">Run</a>
+<a href="#inputs">Input files</a>
+<a href="#settings">Settings</a>
+<a href="#counts">Counts</a>
+<a href="#differences">Differences</a>
+<a href="#outputs">Output files</a>
+<a href="#record">Run record</a>
+</nav>
+<main>
+<section id="run">
+<h2>Run</h2>
+<table class="facts">
+<tr><th scope="row">command</th><td>chronaxis can compare data/can/convert/joined.asc data/can/convert/joined_edited.asc --differences-csv --output report-compare</td></tr>
+<tr><th scope="row">started</th><td>2026-12-28 09:06:56 +08:00</td></tr>
+<tr><th scope="row">finished</th><td>2026-12-28 09:06:56 +08:00</td></tr>
+<tr><th scope="row">elapsed</th><td>0.26 s</td></tr>
+<tr><th scope="row">processes</th><td>1</td></tr>
+</table>
+</section>
+<section id="inputs">
+<h2>Input files</h2>
+<h3>A: 1 file, 22 frames</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">no.</th><th scope="col">file</th><th scope="col">format</th><th scope="col" class="n">size</th><th scope="col" class="n">frames</th><th scope="col">first frame</th><th scope="col">last frame</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\convert\joined.asc</td><td>ASC</td><td class="n">1.5 kB</td><td class="n">22</td><td>2026-07-03 15:59:06.000</td><td>2026-07-03 15:59:34.000</td></tr>
+</tbody>
+</table></div>
+<h3>B: 1 file, 22 frames</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">no.</th><th scope="col">file</th><th scope="col">format</th><th scope="col" class="n">size</th><th scope="col" class="n">frames</th><th scope="col">first frame</th><th scope="col">last frame</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\convert\joined_edited.asc</td><td>ASC</td><td class="n">1.5 kB</td><td class="n">22</td><td>2026-07-03 15:59:06.000</td><td>2026-07-03 15:59:34.000</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="settings">
+<h2>Settings</h2>
+<table class="facts">
+<tr><th scope="row">input</th><td>data/can/convert/joined.asc<br>data/can/convert/joined_edited.asc</td></tr>
+<tr><th scope="row">output folder</th><td>C:\Chronaxis-Work\report-samples\examples\report-compare</td></tr>
+<tr><th scope="row">compared</th><td>channel, ID, frame type, DLC, data, direction</td></tr>
+<tr><th scope="row">time</th><td>same time when A and B differ by up to 1 us; different time up to 1 s</td></tr>
+</table>
+</section>
+<section id="counts">
+<h2>Counts</h2>
+<table class="facts">
+<tr><th scope="row">same</th><td>19 frame pairs</td></tr>
+<tr><th scope="row">only in A</th><td>1</td></tr>
+<tr><th scope="row">only in B</th><td>1</td></tr>
+<tr><th scope="row">different content</th><td>1</td></tr>
+<tr><th scope="row">different time</th><td>1</td></tr>
+</table>
+<h3>By message (only messages with differences)</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">channel</th><th scope="col">ID</th><th scope="col">type</th><th scope="col" class="n">A frames</th><th scope="col" class="n">B frames</th><th scope="col" class="n">only in A</th><th scope="col" class="n">only in B</th><th scope="col" class="n">content</th><th scope="col" class="n">time</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>0x100</td><td>data</td><td class="n">15</td><td class="n">15</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">1</td></tr>
+<tr><td class="n">1</td><td>0x200</td><td>data</td><td class="n">1</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td class="n">1</td><td>0x300</td><td>data</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">1</td><td class="n">0</td><td class="n">0</td></tr>
+<tr><td class="n">2</td><td>0x1E5</td><td>data</td><td class="n">6</td><td class="n">6</td><td class="n">0</td><td class="n">0</td><td class="n">1</td><td class="n">0</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="differences">
+<h2>Differences</h2>
+<figure>
+<h3>When the differences are</h3>
+<svg viewBox="0 0 1260 134" width="1260" height="134" role="img" aria-label="When the differences are, one row for each kind of difference">
+<g font-size="12" fill="#1c1c1c">
+<text x="0" y="16">only in A</text>
+<text x="0" y="40">only in B</text>
+<text x="0" y="64">different content</text>
+<text x="0" y="88">different time</text>
+</g>
+<g transform="translate(200 0)">
+<g stroke="#e2e4e8">
+<line x1="142.86" y1="0" x2="142.86" y2="96"/>
+<line x1="321.43" y1="0" x2="321.43" y2="96"/>
+<line x1="500.00" y1="0" x2="500.00" y2="96"/>
+<line x1="678.57" y1="0" x2="678.57" y2="96"/>
+<line x1="857.14" y1="0" x2="857.14" y2="96"/>
+<line x1="0" y1="0" x2="1000" y2="0"/>
+<line x1="0" y1="24" x2="1000" y2="24"/>
+<line x1="0" y1="48" x2="1000" y2="48"/>
+<line x1="0" y1="72" x2="1000" y2="72"/>
+</g>
+<g fill="#257de0" stroke="none">
+</g>
+<g stroke="#257de0" stroke-width="1.5">
+<line x1="464.29" y1="2" x2="464.29" y2="22"/>
+</g>
+<g fill="#257de0" stroke="none">
+</g>
+<g stroke="#257de0" stroke-width="1.5">
+<line x1="964.29" y1="26" x2="964.29" y2="46"/>
+</g>
+<g fill="#257de0" stroke="none">
+</g>
+<g stroke="#257de0" stroke-width="1.5">
+<line x1="535.71" y1="50" x2="535.71" y2="70"/>
+</g>
+<g fill="#257de0" stroke="none">
+</g>
+<g stroke="#257de0" stroke-width="1.5">
+<line x1="785.71" y1="74" x2="785.71" y2="94"/>
+</g>
+<line x1="0" y1="96" x2="1000" y2="96" stroke="#7c828c"/>
+<g font-size="11" fill="#4a4f57" text-anchor="middle">
+<text x="142.86" y="111">15:59:10</text>
+<text x="142.86" y="125">2026-07-03</text>
+<text x="321.43" y="111">15:59:15</text>
+<text x="500.00" y="111">15:59:20</text>
+<text x="678.57" y="111">15:59:25</text>
+<text x="857.14" y="111">15:59:30</text>
+</g>
+</g>
+</svg>
+</figure>
+<h3>The differences one by one</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">#</th><th scope="col">difference</th><th scope="col">time</th><th scope="col">A (file #frame)</th><th scope="col">B (file #frame)</th><th scope="col" class="n">channel</th><th scope="col">ID</th><th scope="col">details</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>only in A</td><td>2026-07-03 15:59:19.000</td><td>joined.asc #11</td><td>-</td><td class="n">1</td><td>0x200</td><td>AA 55</td></tr>
+<tr><td class="n">2</td><td>different content</td><td>2026-07-03 15:59:21.000</td><td>joined.asc #13</td><td>joined_edited.asc #12</td><td class="n">2</td><td>0x1E5</td><td>10 20 30 21 -&gt; 10 20 30 2F (byte 4)</td></tr>
+<tr><td class="n">3</td><td>different time</td><td>2026-07-03 15:59:28.000</td><td>joined.asc #18</td><td>joined_edited.asc #17</td><td class="n">1</td><td>0x100</td><td>B is 50.000 ms later</td></tr>
+<tr><td class="n">4</td><td>only in B</td><td>2026-07-03 15:59:33.000</td><td>-</td><td>joined_edited.asc #21</td><td class="n">1</td><td>0x300</td><td>01</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="outputs">
+<h2>Output files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col" class="n">size</th><th scope="col" class="n">contents</th></tr></thead>
+<tbody>
+<tr><td><a href="differences_20261228_090656_780405.csv">differences_20261228_090656_780405.csv</a></td><td class="n">655 bytes</td><td class="n">4 rows</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="record">
+<h2>Run record</h2>
+<ul class="notes">
+<li><a href="comparison_20261228_090656_780405.txt">comparison_20261228_090656_780405.txt</a></li>
+</ul>
+</section>
+</main>
+</body>
+</html>

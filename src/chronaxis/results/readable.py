@@ -20,6 +20,8 @@ from .readable_format import STATES, REASONS, seconds, explanation, quality_text
 
 IDENTITY = ('dataset_id', 'entity_id', 'session_id')
 LABELS = ('Dataset', 'Entity', 'Session')
+REPORT_TABLES = ('calculations', 'events', 'segments', 'sequences', 'aggregations')  # HTML报告里列出的结果表；逐条明细不列。
+SCOPES = {'session': 'session', 'event': 'event', 'segment': 'window'}  # 计算范围在可读结果与报告里的说法。
 EVENT_REPORT = 'event_report.txt'  # 请求事件报告时另写的文本；发布时与其他结果文件共用同一个时间后缀。
 FILES = {'events': 'event_results.csv', 'segments': 'window_results.csv', 'calculations': 'session_results.csv',
          'sequences': 'pair_results.csv', 'selections': 'selection_results.csv', 'aggregations':'aggregation_results.csv',
@@ -34,13 +36,16 @@ def _json(value):
 class ReadableWriter:
     """拥有单次发布的关联索引及有限列定义；close可重试，不拥有输入或正式结果。"""
 
-    def __init__(self, owner, directory, iterator_factory):
+    def __init__(self, owner, directory, iterator_factory, report: 'RunReport | None' = None, publish: bool = True):
         """仅安装可恢复字段，资源在prepare取得。
 
-        参数: owner为AnalysisResult，directory为本次临时目录，iterator_factory为结果游标。
+        参数: owner为AnalysisResult，directory为本次临时目录，iterator_factory为结果游标；
+            report (RunReport | None): 要写HTML报告时的收集对象，整理结果的同一遍里把每个事件与不完整的计算交给它；不写报告时为None；
+            publish (bool): 是否写出可读结果表；选了平坦表、只为报告整理一遍时为False，这时一个文件也不写。
         返回: 未准备的writer。异常: 无文件副作用。
         """
         self.owner, self.directory, self.iterator_factory = owner, directory, iterator_factory
+        self.report, self.publish = report, publish
         self.path = directory / '.readable-index.sqlite'
         self.connection = None
         self._pending_reader = None
@@ -209,6 +214,9 @@ class ReadableWriter:
                 payload = _json(row)
                 identity = tuple(row[name] for name in IDENTITY)
                 if table == 'calculations':
+                    if self.report is not None and row['status'] != 'complete':
+                        # 原因里不带覆盖率的数，报告才能把同样的情况合成一行；最低的覆盖率另列。
+                        self.report.add_incomplete(row, row['calculation_id'], SCOPES[row['scope']], STATES[row['status']], explanation(dict(row, coverage=None)))
                     name, scope = row['calculation_id'], row['scope']
                     definition = (row['unit'], row['operation'])
                     if scope != 'session':
@@ -334,10 +342,11 @@ class ReadableWriter:
                 self._number('events', row, row['response_id']), seconds(row['decided_ns']), seconds(row['delay_ns']),
                 STATES[row['status']], quality_text(row['quality'])]
 
-    def _write(self, table, columns, rows):
+    def _write(self, table, columns, rows, also: 'Callable | None' = None):
         """借用行流写最终CSV，并随写计算显式请求的摘要。
 
-        参数: table/columns/rows为本次有限列和借用的流；不关闭调用者的rows。
+        参数: table/columns/rows为本次有限列和借用的流；不关闭调用者的rows；
+            also (Callable | None): 每写完一行，把这一行的各格再交给它（HTML报告的结果表）；None时不交。
         返回: 路径。异常: 编码、IO或取消原样传播；仅清理本层编码缓冲。
         """
         path = self.directory / FILES[table]
@@ -367,6 +376,8 @@ class ReadableWriter:
                         digest.update(payload)
                     if index:
                         count += 1
+                        if also is not None:
+                            also(values)
             self.counts[table] = count
             info = dict(name=path.name, bytes=size)
             if digest is not None:
@@ -378,7 +389,7 @@ class ReadableWriter:
             raise
         finally:
             # traceback可以继续保留本帧，但不继续持有整行和CSV缓冲；rows由调用方拥有。
-            rows = columns = values = payload = writer = None
+            rows = columns = values = payload = writer = also = None
             try:
                 if buffer is not None:
                     buffer.close()
@@ -393,12 +404,18 @@ class ReadableWriter:
         """写入本对象刚创建的行流，成功、失败或取消后结束该流。
 
         参数: table/columns定位本次表；detail选择明细流，默认主表。
-        返回: 已写路径。异常: 原写入异常优先；关闭失败由原游标/父结果继续承担。
+        返回: 已写路径的tuple；只为报告整理时一个文件也不写，为空。异常: 原写入异常优先；关闭失败由原游标/父结果继续承担。
         """
-        rows = failure = None
+        rows = failure = also = None
         try:
+            if self.report is not None and table in REPORT_TABLES:
+                also = self.report.begin_table(table, columns)
             rows = self._detail_rows(table) if detail else self._main_rows(table)
-            return self._write(table, columns, rows)
+            if self.publish:
+                return (self._write(table, columns, rows, also),)
+            for values in rows:
+                also(values)
+            return ()
         except BaseException as exc:
             failure = exc
             raise
@@ -411,10 +428,10 @@ class ReadableWriter:
                     raise
                 failure.add_note('Cleaning up the readable result row stream also failed: ' + type(cleanup).__name__)
             finally:
-                rows = failure = columns = None
+                rows = failure = columns = also = values = None
 
     def write(self, quality_handle=None, coverage=None):
-        """发布全部关联主表；明细由后续专门分支逐条处理。
+        """发布全部关联主表；明细由后续专门分支逐条处理。只为报告整理时照样逐行走一遍，但不写任何文件。
 
         参数: quality_handle/coverage为显式质量诊断，默认不生成。返回: 路径tuple。
         异常: 关联/预算/IO错误传播。
@@ -431,9 +448,11 @@ class ReadableWriter:
             from .event_report import _Locator
             self.locator = _Locator(self.owner.metadata.event_report)
             self.report_columns = ['Duration (s)', 'Start file', 'Start time in file (s)']
-        self.prepare()
         identity = self.owner.spool.identity_summary or (None, None, None)
         self.varying = tuple(index for index, value in enumerate(identity) if value is None)
+        if self.report is not None:
+            self.report.varying = tuple((IDENTITY[index], LABELS[index]) for index in self.varying)
+        self.prepare()
         paths = []
         columns = {
             'calculations': self._metric_columns('session'),
@@ -449,7 +468,7 @@ class ReadableWriter:
                 continue
             if table == 'calculations' and not self.metrics['session']:
                 continue
-            paths.append(self._write_owned_rows(table, [LABELS[i] for i in self.varying] + columns[table]))
+            paths += self._write_owned_rows(table, [LABELS[i] for i in self.varying] + columns[table])
         # 明细无需重排或宽表聚合，直接从原暂存逐行写出，不进入SQLite索引。
         detail_columns = {
             'aggregations': ['Aggregation','Group','Result','Unit','Status','Reason','Candidates','Used','Excluded by definition','Excluded by quality',
@@ -459,8 +478,9 @@ class ReadableWriter:
             'input_trace': ['Source', 'Record no.', 'Time (s)', 'Record type', 'Input location', 'Field value', 'Note'],
         }
         for table, names in detail_columns.items():
-            if table in self.owner.spool.tables:
-                paths.append(self._write_owned_rows(table, [LABELS[i] for i in self.varying] + names, detail=True))
+            # 逐条明细可能有几百万行，报告不列它们，只为报告整理时跳过。
+            if table in self.owner.spool.tables and (self.publish or table in REPORT_TABLES):
+                paths += self._write_owned_rows(table, [LABELS[i] for i in self.varying] + names, detail=True)
         if self.locator is not None:
             paths.append(self._write_event_report())
         return tuple(paths)
@@ -534,11 +554,13 @@ class ReadableWriter:
                             row['candidate_count'],row['included_count'],row['definition_excluded_count'],row['quality_excluded_count'],
                             row['included_partial_count'],row['matched_count'],row['timeout_count'],row['insufficient_observation_count'],
                             row['pending_count'],'yes' if row['discovery_complete'] else 'no',quality_text(row['quality'])]
+                    if self.report is not None and row['status'] != 'complete':
+                        self.report.add_incomplete(row, row['aggregation_id'], 'group', values[4], '; '.join(filter(None, (values[5], values[-1]))))
                 elif table == 'selections':
                     scope = row['scope']
                     parent = '' if scope == 'session' else self._number(
                         'events' if scope == 'event' else 'segments', row, row['parent_id'])
-                    values = [row['calculation_id'], {'session': 'session', 'event': 'event', 'segment': 'window'}[scope],
+                    values = [row['calculation_id'], SCOPES[scope],
                               parent, seconds(row['time_ns']), row['value'], row['unit'],
                               'valid' if row['valid'] else 'invalid', STATES[row['selection']], explanation(row)]
                 elif table == 'contributions':
@@ -578,6 +600,8 @@ class ReadableWriter:
             with self._reader(table, indexed=True) as cursor:
                 for number, payload in cursor:
                     row = json.loads(payload)
+                    if table == 'events' and self.report is not None:
+                        self.report.add_event(row)
                     yield [row[IDENTITY[i]] for i in self.varying] + self._base(table, row, number)
         finally:
             # 生成器结束或出错后，不让本层异常帧保留刚读出的行。

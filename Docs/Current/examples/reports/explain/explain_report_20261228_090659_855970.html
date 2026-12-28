@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-dK+X34f44BMipMLw4L+h4M1gZ1oKfyMivZl42+QC14k='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronaxis configuration explanation</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1400px; padding: 24px 28px 48px; background: #ffffff; color: #1c1c1c;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+h2 { margin: 0 0 10px; padding-bottom: 4px; border-bottom: 1px solid #d9d9d9; font-size: 18px; }
+h3 { margin: 14px 0 6px; font-size: 14px; }
+h4 { margin: 18px 0 2px; font-size: 13px; }
+.when { margin: 0 0 6px; font-size: 13px; color: #555555; overflow-wrap: anywhere; }
+a { color: #1a5fb4; }
+header, section { margin-bottom: 28px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 28px; padding: 8px 12px;
+  border: 1px solid #d9d9d9; border-radius: 6px; background: #f6f7f9; }
+.result { margin: 0 0 12px; font-size: 16px; }
+.state { display: inline-block; padding: 1px 8px; border: 1px solid; border-radius: 4px; overflow-wrap: anywhere; }
+.good { color: #0b6424; background: #e7f5ea; }
+.bad { color: #a01414; background: #fdecec; }
+.warning { color: #704c00; background: #fff5d9; }
+.neutral { color: #3a3a3a; background: #f0f0f0; }
+.facts { border-collapse: collapse; }
+.facts th { padding: 2px 18px 2px 0; text-align: left; vertical-align: top; font-weight: 600; white-space: nowrap; color: #555555; }
+.facts td { padding: 2px 0; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.scroll + .facts, .facts + .scroll, .facts + .facts, .notes + .scroll, .scroll + .scroll, .scroll + .notes, .facts + .notes { margin-top: 10px; }
+.scroll { max-height: 80vh; overflow: auto; border: 1px solid #d9d9d9; border-radius: 6px; }
+.data { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.data th { position: sticky; top: 0; padding: 6px 10px; border-bottom: 1px solid #bdbdbd; background: #f0f2f5; text-align: left; vertical-align: bottom; }
+.data td { max-width: 480px; padding: 4px 10px; border-bottom: 1px solid #ececec; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.data .n { text-align: right; }
+.data td.n { font-family: ui-monospace, Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace; font-variant-numeric: tabular-nums; }
+.more { margin: 6px 0 0; color: #555555; }
+.notes { margin: 0; padding-left: 20px; }
+.notes li { overflow-wrap: anywhere; white-space: pre-wrap; }
+figure { margin: 0 0 14px; }
+figcaption { margin-top: 4px; color: #555555; overflow-wrap: anywhere; }
+svg { display: block; max-width: 100%; height: auto; }
+@media print {
+  @page { margin: 12mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { max-width: none; padding: 0; font-size: 11px; }
+  nav { display: none; }
+  section, figure, tr, .facts, .notes li { break-inside: avoid; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  .scroll { max-height: none; overflow: visible; border: 0; }
+  .data { width: 100%; font-size: 10px; }
+  .data th { position: static; }
+  .data thead { display: table-header-group; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Chronaxis configuration explanation</h1>
+<p class="result"><span class="state good">Static check passed: the configuration can run as written.</span></p>
+<table class="facts">
+<tr><th scope="row">created</th><td>2026-12-28 09:06:59 +08:00</td></tr>
+<tr><th scope="row">version</th><td>0.7.0</td></tr>
+</table>
+</header>
+<nav aria-label="Contents">
+<a href="#run">Run</a>
+<a href="#inputs">Input files</a>
+<a href="#settings">Settings</a>
+<a href="#analysis">Analysis</a>
+<a href="#sources">Sources</a>
+<a href="#input-signals">Input signals</a>
+<a href="#events-and-windows">Events and windows</a>
+<a href="#calculations">Calculations</a>
+<a href="#intervals">Intervals</a>
+<a href="#steps">Steps and the signals they use</a>
+<a href="#reading">What will be read</a>
+<a href="#outputs-and-defaults">Outputs and defaults</a>
+<a href="#notes">Notes</a>
+</nav>
+<main>
+<section id="run">
+<h2>Run</h2>
+<table class="facts">
+<tr><th scope="row">config file</th><td>C:\Chronaxis-Work\report-samples\examples\time-conditions.yaml</td></tr>
+<tr><th scope="row">command</th><td>chronaxis explain time-conditions.yaml --output report-explain</td></tr>
+<tr><th scope="row">started</th><td>2026-12-28 09:06:59 +08:00</td></tr>
+<tr><th scope="row">finished</th><td>2026-12-28 09:06:59 +08:00</td></tr>
+<tr><th scope="row">elapsed</th><td>0.37 s</td></tr>
+</table>
+</section>
+<section id="inputs">
+<h2>Input files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">no.</th><th scope="col">file</th><th scope="col">format</th><th scope="col" class="n">size</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\convert\vol1.asc</td><td>ASC</td><td class="n">594 bytes</td></tr>
+<tr><td class="n">2</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\convert\vol2.asc</td><td>ASC</td><td class="n">641 bytes</td></tr>
+<tr><td class="n">3</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\convert\vol3.asc</td><td>ASC</td><td class="n">594 bytes</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="settings">
+<h2>Settings</h2>
+<table class="facts">
+<tr><th scope="row">output folder</th><td>C:\Chronaxis-Work\report-samples\examples\report-explain</td></tr>
+</table>
+</section>
+<section id="analysis">
+<h2>Analysis</h2>
+<table class="facts">
+<tr><th scope="row">Analysis time_conditions</th><td>entity time_conditions, session time_conditions</td></tr>
+<tr><th scope="row">Requested range</th><td>whole files (no time filter)</td></tr>
+<tr><th scope="row">plan identity</th><td>2f61cf8234ba08804e9c8a450ce187c07208066df5d3d7400e19f13dbe61de99</td></tr>
+</table>
+</section>
+<section id="sources">
+<h2>Sources</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">what it is</th><th scope="col">details</th></tr></thead>
+<tbody>
+<tr><td>source_1</td><td>CAN text ASC</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\convert\vol1.asc, C:\Chronaxis-Work\report-samples\examples\data\can\convert\vol2.asc, C:\Chronaxis-Work\report-samples\examples\data\can\convert\vol3.asc; time unit s, offset 0ns<br>channel 1, no DBC (the signals take bits straight from the frames)<br>3 files; file_merge: merge_by_time (frames sorted by time; may write temporary files); read process limit 3; kept as one continuous session (input times not checked yet)</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="input-signals">
+<h2>Input signals</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">what it is</th><th scope="col">details</th></tr></thead>
+<tbody>
+<tr><td>counter</td><td>source_1 channel 1, frame 0x100 (256), bits: byte 0, unsigned, value = raw</td><td>unit unknown; expire time valid_for=3s; sample policy=hold the latest valid value until it expires (backward_hold) (default)</td></tr>
+</tbody>
+</table></div>
+<ul class="notes">
+<li>The expire time is how long a valid sample is held. After it expires the value is unknown; an invalid update replaces the previous value; gaps are not filled with zero.</li>
+</ul>
+</section>
+<section id="events-and-windows">
+<h2>Events and windows</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">what it is</th><th scope="col">details</th></tr></thead>
+<tbody>
+<tr><td>counting</td><td>condition held</td><td>condition counter &gt;= 18; held for at least 0ns; statistics start at the first true time</td></tr>
+<tr><td>from_13</td><td>condition held</td><td>condition counter &gt;= 18 and time &gt;= &quot;2026-07-03 15:59:13&quot;; held for at least 0ns; statistics start at the first true time; time conditions (recorded times of source source_1, converted when the files are opened): time &gt;= 2026-07-03 15:59:13 (recorded local time)</td></tr>
+<tr><td>before_21</td><td>condition held</td><td>condition counter &gt;= 18 and time &lt; &quot;2026-07-03 15:59:21&quot;; held for at least 0ns; statistics start at the first true time; time conditions (recorded times of source source_1, converted when the files are opened): time &lt; 2026-07-03 15:59:21 (recorded local time)</td></tr>
+<tr><td>elapsed_15_to_vol3</td><td>condition held</td><td>condition counter &gt;= 18 and elapsed &gt;= 15 and time &lt; &quot;vol3.asc@4&quot;; held for at least 0ns; statistics start at the first true time; time conditions (recorded times of source source_1, converted when the files are opened): elapsed &gt;= 15 s (time since the recording started); time &lt; vol3.asc@4 (4 s into vol3.asc)</td></tr>
+<tr><td>outside_10_to_30</td><td>condition held</td><td>condition counter &gt;= 16 and (time_of_day &gt;= &quot;15:59:30&quot; or time_of_day &lt; &quot;15:59:10&quot;); held for at least 0ns; statistics start at the first true time; time conditions (recorded times of source source_1, converted when the files are opened): time_of_day &gt;= 15:59:30 (recorded local time of day, every day); time_of_day &lt; 15:59:10 (recorded local time of day, every day)</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="calculations">
+<h2>Calculations</h2>
+<ul class="notes">
+<li>No calculations.</li>
+</ul>
+</section>
+<section id="intervals">
+<h2>Intervals</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">what it is</th></tr></thead>
+<tbody>
+<tr><td>counting</td><td>actual gap between records</td></tr>
+<tr><td>from_13</td><td>actual gap between records</td></tr>
+<tr><td>before_21</td><td>actual gap between records</td></tr>
+<tr><td>elapsed_15_to_vol3</td><td>actual gap between records</td></tr>
+<tr><td>outside_10_to_30</td><td>actual gap between records</td></tr>
+</tbody>
+</table></div>
+<ul class="notes">
+<li>A fixed gap or DBC period does not extend a signal&#x27;s expire time; the export grid is separate from the intervals.</li>
+</ul>
+</section>
+<section id="steps">
+<h2>Steps and the signals they use</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">step</th><th scope="col">uses</th><th scope="col">unit</th><th scope="col">computed by</th></tr></thead>
+<tbody>
+<tr><td>counting</td><td>rule (condition_duration)</td><td>counter</td><td></td><td>in time order</td></tr>
+<tr><td>from_13</td><td>rule (condition_duration)</td><td>counter</td><td></td><td>in time order</td></tr>
+<tr><td>before_21</td><td>rule (condition_duration)</td><td>counter</td><td></td><td>in time order</td></tr>
+<tr><td>elapsed_15_to_vol3</td><td>rule (condition_duration)</td><td>counter</td><td></td><td>in time order</td></tr>
+<tr><td>outside_10_to_30</td><td>rule (condition_duration)</td><td>counter</td><td></td><td>in time order</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="reading">
+<h2>What will be read</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">source</th><th scope="col">input_check</th><th scope="col">time_scope</th><th scope="col">signals needed</th><th scope="col">frame IDs decoded</th><th scope="col">why</th></tr></thead>
+<tbody>
+<tr><td>source_1</td><td>auto</td><td>source</td><td>counter</td><td>0x100</td><td>Read in the original order; only the time order of the needed channels and IDs is checked, and other frames are not used; the data range follows the needs listed in time_scope.</td></tr>
+</tbody>
+</table></div>
+<h3>How long samples are kept</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">signal</th><th scope="col">samples kept for at least</th></tr></thead>
+<tbody>
+<tr><td>counter</td><td>3s</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="outputs-and-defaults">
+<h2>Outputs and defaults</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">what it is</th><th scope="col">details</th></tr></thead>
+<tbody>
+<tr><td>result table format</td><td>readable_csv (default)</td><td>manifest format JSON</td></tr>
+<tr><td>per-message contributions</td><td>off (default)</td><td></td></tr>
+<tr><td>event report</td><td>on</td><td>a text file with counts, times, durations and the input file of each event is written, and the event table gets three more columns</td></tr>
+<tr><td>curves in the HTML report</td><td>on (default)</td><td>extra_signals=none (default); pre=5s (default); post=5s (default)</td></tr>
+<tr><td>signal CSV export</td><td>off (default)</td><td></td></tr>
+<tr><td>signal MF4 export</td><td>off (default)</td><td></td></tr>
+<tr><td>CAN frame export</td><td>off (default)</td><td></td></tr>
+<tr><td>backend</td><td>auto (default)</td><td></td></tr>
+<tr><td>this run uses</td><td>numpy</td><td>this plan is not in a checked class for automatic choice, so NumPy is kept</td></tr>
+<tr><td>read and decode worker process limit</td><td>4 (set in config)</td><td></td></tr>
+<tr><td>records per batch limit</td><td>65536 (default)</td><td></td></tr>
+<tr><td>analysis memory budget (bytes)</td><td>1073741824 (default)</td><td></td></tr>
+<tr><td>result buffer rows</td><td>4096 (default)</td><td></td></tr>
+<tr><td>temporary disk budget (bytes)</td><td>not set (default)</td><td></td></tr>
+<tr><td>detailed trace</td><td>off (default)</td><td></td></tr>
+<tr><td>integrity diagnostics</td><td>off (default)</td><td></td></tr>
+<tr><td>keep work files</td><td>off (default)</td><td></td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="notes">
+<h2>Notes</h2>
+<ul class="notes">
+<li>This check did not read any log, signal table or DBC; real fields, data coverage and peak memory are not checked.</li>
+<li>from_13: time conditions, read with the recorded times of source source_1 (the analysis times are worked out when the files are opened): time &gt;= 2026-07-03 15:59:13 (recorded local time)</li>
+<li>before_21: time conditions, read with the recorded times of source source_1 (the analysis times are worked out when the files are opened): time &lt; 2026-07-03 15:59:21 (recorded local time)</li>
+<li>elapsed_15_to_vol3: time conditions, read with the recorded times of source source_1 (the analysis times are worked out when the files are opened): elapsed &gt;= 15 s (time since the recording started); time &lt; vol3.asc@4 (4 s into vol3.asc)</li>
+<li>outside_10_to_30: time conditions, read with the recorded times of source source_1 (the analysis times are worked out when the files are opened): time_of_day &gt;= 15:59:30 (recorded local time of day, every day); time_of_day &lt; 15:59:10 (recorded local time of day, every day)</li>
+<li>Rules with time conditions are checked again at each time written in them, so an activity starts and ends exactly at that time even without a frame there.</li>
+<li>source_1: no time filter set; domain=None does not mean an empty file or no data</li>
+<li>counter: unit relation unverified</li>
+<li>Signal declarations are separate from the real input needs: results need time samples only for normal analysis inputs, and per-message inputs use the current frame. This report has not checked any run-time values.</li>
+<li>source_1: input_check=auto, time_scope=source; Read in the original order; only the time order of the needed channels and IDs is checked, and other frames are not used; the data range follows the needs listed in time_scope.</li>
+<li>source_1: times of the whole source are kept; having no signal inputs does not mean the source can be skipped.</li>
+<li>The public AnalysisRunner, bounded temporary results and Windows publishing are wired; passing the static check does not prove the input was read or that peak RAM fits the budget</li>
+<li>By default this config writes no contributions, trace or integrity summary; intervals and on-demand execution are wired, and the real input and results still need a run to check.</li>
+</ul>
+</section>
+</main>
+</body>
+</html>

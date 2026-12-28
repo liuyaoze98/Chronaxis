@@ -50,7 +50,7 @@ ReferenceSampleReduction(spec, input_unit, dtype, *, partial_limit=4096, quantil
 ```
 
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:24`](../../../src/chronaxis/core/sample_reduction_reference.py#L24)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:24`](../../../src/chronaxis/core/sample_reduction_reference.py#L24)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReferenceSampleReduction-__init__"></a>
 ### `ReferenceSampleReduction.__init__`
@@ -79,7 +79,7 @@ ReferenceSampleReduction.__init__(spec, input_unit, dtype, *, partial_limit=4096
 
 配置或分配错误传播。
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:27`](../../../src/chronaxis/core/sample_reduction_reference.py#L27)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:27`](../../../src/chronaxis/core/sample_reduction_reference.py#L27)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReferenceSampleReduction-selected_duration_ns"></a>
 ### `ReferenceSampleReduction.selected_duration_ns`
@@ -107,7 +107,7 @@ ReferenceSampleReduction.selected_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:47`](../../../src/chronaxis/core/sample_reduction_reference.py#L47)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:47`](../../../src/chronaxis/core/sample_reduction_reference.py#L47)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReferenceSampleReduction-value_valid_duration_ns"></a>
 ### `ReferenceSampleReduction.value_valid_duration_ns`
@@ -135,7 +135,7 @@ ReferenceSampleReduction.value_valid_duration_ns
 
 无。
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:52`](../../../src/chronaxis/core/sample_reduction_reference.py#L52)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:52`](../../../src/chronaxis/core/sample_reduction_reference.py#L52)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReferenceSampleReduction-valid_sample_count"></a>
 ### `ReferenceSampleReduction.valid_sample_count`
@@ -163,7 +163,7 @@ ReferenceSampleReduction.valid_sample_count
 
 无。
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:57`](../../../src/chronaxis/core/sample_reduction_reference.py#L57)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:57`](../../../src/chronaxis/core/sample_reduction_reference.py#L57)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReferenceSampleReduction-push"></a>
 ### `ReferenceSampleReduction.push`
@@ -193,7 +193,7 @@ SampleCalculationFacts；mean精度失败进入输入覆盖，求和故障不改
 
 - `ValueError`：`Sample reduction cannot add up across binding identities`
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:61`](../../../src/chronaxis/core/sample_reduction_reference.py#L61)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:61`](../../../src/chronaxis/core/sample_reduction_reference.py#L61)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReferenceSampleReduction-push_totals"></a>
 ### `ReferenceSampleReduction.push_totals`
@@ -221,7 +221,7 @@ None。
 
 ValueError为本运算要逐个样本的数值（均值、方差类、分位数），或参数不合法。只接计数与极值：样本数是整数相加，极值是“先到先得”的比较，都与怎样分批无关；均值要按原顺序逐项求和，不能只给合计。
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:138`](../../../src/chronaxis/core/sample_reduction_reference.py#L138)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:138`](../../../src/chronaxis/core/sample_reduction_reference.py#L138)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReferenceSampleReduction-finish"></a>
 ### `ReferenceSampleReduction.finish`
@@ -247,7 +247,7 @@ SampleReductionResult快照，不清空状态或分类覆盖政策。
 
 配置/分配错误传播；原序和、除法、精度或换算故障返回None及质量。
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:167`](../../../src/chronaxis/core/sample_reduction_reference.py#L167)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:167`](../../../src/chronaxis/core/sample_reduction_reference.py#L167)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReferenceSampleReduction-close"></a>
 ### `ReferenceSampleReduction.close`
@@ -273,4 +273,4 @@ None。
 
 预算释放失败时保留可重试的子缓冲。
 
-源码：[`src/chronaxis/core/sample_reduction_reference.py:207`](../../../src/chronaxis/core/sample_reduction_reference.py#L207)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/sample_reduction_reference.py:207`](../../../src/chronaxis/core/sample_reduction_reference.py#L207)（行号对应 Chronaxis 0.7.0 源码）。

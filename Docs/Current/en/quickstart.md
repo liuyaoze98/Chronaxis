@@ -63,7 +63,7 @@ chronaxis validate analysis.yaml
 chronaxis run analysis.yaml --output new-result
 ```
 
-The output directory can be reused; each publication uses timestamped filenames. `validate` checks the declarations and required DBC metadata; `run` reads the actual messages and produces results. If the virtual environment is not activated, replace `chronaxis` with its full path in the environment, for example `D:\work\.venv\Scripts\chronaxis`; see [Installation](installation.md#run-without-activation).
+The output directory can be reused; each publication uses timestamped filenames. `run` also writes an [HTML report](html-report.md), `run_report_<suffix>.html`, by default: open it in a browser to see the inputs, rules, event timeline, result tables and the signal curves around the events. `validate` checks the declarations and required DBC metadata; `run` reads the actual messages and produces results. If the virtual environment is not activated, replace `chronaxis` with its full path in the environment, for example `D:\work\.venv\Scripts\chronaxis`; see [Installation](installation.md#run-without-activation).
 
 <a id="核对结果"></a>
 ## 3. Check the results

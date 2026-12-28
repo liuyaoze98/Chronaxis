@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-dK+X34f44BMipMLw4L+h4M1gZ1oKfyMivZl42+QC14k='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronaxis input overview</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1400px; padding: 24px 28px 48px; background: #ffffff; color: #1c1c1c;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+h2 { margin: 0 0 10px; padding-bottom: 4px; border-bottom: 1px solid #d9d9d9; font-size: 18px; }
+h3 { margin: 14px 0 6px; font-size: 14px; }
+h4 { margin: 18px 0 2px; font-size: 13px; }
+.when { margin: 0 0 6px; font-size: 13px; color: #555555; overflow-wrap: anywhere; }
+a { color: #1a5fb4; }
+header, section { margin-bottom: 28px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 28px; padding: 8px 12px;
+  border: 1px solid #d9d9d9; border-radius: 6px; background: #f6f7f9; }
+.result { margin: 0 0 12px; font-size: 16px; }
+.state { display: inline-block; padding: 1px 8px; border: 1px solid; border-radius: 4px; overflow-wrap: anywhere; }
+.good { color: #0b6424; background: #e7f5ea; }
+.bad { color: #a01414; background: #fdecec; }
+.warning { color: #704c00; background: #fff5d9; }
+.neutral { color: #3a3a3a; background: #f0f0f0; }
+.facts { border-collapse: collapse; }
+.facts th { padding: 2px 18px 2px 0; text-align: left; vertical-align: top; font-weight: 600; white-space: nowrap; color: #555555; }
+.facts td { padding: 2px 0; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.scroll + .facts, .facts + .scroll, .facts + .facts, .notes + .scroll, .scroll + .scroll, .scroll + .notes, .facts + .notes { margin-top: 10px; }
+.scroll { max-height: 80vh; overflow: auto; border: 1px solid #d9d9d9; border-radius: 6px; }
+.data { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.data th { position: sticky; top: 0; padding: 6px 10px; border-bottom: 1px solid #bdbdbd; background: #f0f2f5; text-align: left; vertical-align: bottom; }
+.data td { max-width: 480px; padding: 4px 10px; border-bottom: 1px solid #ececec; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.data .n { text-align: right; }
+.data td.n { font-family: ui-monospace, Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace; font-variant-numeric: tabular-nums; }
+.more { margin: 6px 0 0; color: #555555; }
+.notes { margin: 0; padding-left: 20px; }
+.notes li { overflow-wrap: anywhere; white-space: pre-wrap; }
+figure { margin: 0 0 14px; }
+figcaption { margin-top: 4px; color: #555555; overflow-wrap: anywhere; }
+svg { display: block; max-width: 100%; height: auto; }
+@media print {
+  @page { margin: 12mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { max-width: none; padding: 0; font-size: 11px; }
+  nav { display: none; }
+  section, figure, tr, .facts, .notes li { break-inside: avoid; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  .scroll { max-height: none; overflow: visible; border: 0; }
+  .data { width: 100%; font-size: 10px; }
+  .data th { position: static; }
+  .data thead { display: table-header-group; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Chronaxis input overview</h1>
+<p class="result"><span class="state good">read: 2 files</span></p>
+<table class="facts">
+<tr><th scope="row">created</th><td>2026-12-28 09:06:58 +08:00</td></tr>
+<tr><th scope="row">version</th><td>0.7.0</td></tr>
+</table>
+</header>
+<nav aria-label="Contents">
+<a href="#run">Run</a>
+<a href="#inputs">Input files</a>
+<a href="#settings">Settings</a>
+<a href="#files">Files</a>
+<a href="#coverage">When each file was recorded</a>
+<a href="#ids">CAN IDs</a>
+<a href="#signals">DBC signals</a>
+</nav>
+<main>
+<section id="run">
+<h2>Run</h2>
+<table class="facts">
+<tr><th scope="row">command</th><td>chronaxis inspect data/can/convert/loggerA.blf data/can/convert/loggerB.blf --dbc data/can/teaching.dbc --output report-inspect</td></tr>
+<tr><th scope="row">started</th><td>2026-12-28 09:06:57 +08:00</td></tr>
+<tr><th scope="row">finished</th><td>2026-12-28 09:06:58 +08:00</td></tr>
+<tr><th scope="row">elapsed</th><td>0.84 s</td></tr>
+</table>
+</section>
+<section id="inputs">
+<h2>Input files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">no.</th><th scope="col">file</th><th scope="col">format</th><th scope="col" class="n">size</th><th scope="col" class="n">frames</th><th scope="col">first frame</th><th scope="col">last frame</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\convert\loggerA.blf</td><td>BLF</td><td class="n">246 bytes</td><td class="n">5</td><td>2026-07-03 15:59:06.000</td><td>2026-07-03 15:59:10.000</td></tr>
+<tr><td class="n">2</td><td>C:\Chronaxis-Work\report-samples\examples\data\can\convert\loggerB.blf</td><td>BLF</td><td class="n">248 bytes</td><td class="n">5</td><td>2026-07-03 15:59:06.200</td><td>2026-07-03 15:59:10.200</td></tr>
+</tbody>
+</table></div>
+<table class="facts">
+<tr><th scope="row">DBC files</th><td>all channels: C:\Chronaxis-Work\report-samples\examples\data\can\teaching.dbc</td></tr>
+</table>
+</section>
+<section id="settings">
+<h2>Settings</h2>
+<table class="facts">
+<tr><th scope="row">input</th><td>data/can/convert/loggerA.blf<br>data/can/convert/loggerB.blf</td></tr>
+<tr><th scope="row">output folder</th><td>C:\Chronaxis-Work\report-samples\examples\report-inspect</td></tr>
+</table>
+</section>
+<section id="files">
+<h2>Files</h2>
+<h3>CAN frames</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col" class="n">records</th><th scope="col" class="n">data frames</th><th scope="col" class="n">CAN FD</th><th scope="col" class="n">remote</th><th scope="col" class="n">error</th><th scope="col" class="n">extended</th><th scope="col">frames on each channel</th></tr></thead>
+<tbody>
+<tr><td>loggerA.blf</td><td class="n">5</td><td class="n">5</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td>channel 1: 5</td></tr>
+<tr><td>loggerB.blf</td><td class="n">5</td><td class="n">5</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td>channel 1: 5</td></tr>
+</tbody>
+</table></div>
+<h3>Times</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col">recorded from</th><th scope="col">recorded to</th><th scope="col">where the recorded time comes from</th><th scope="col" class="n">analysis time from (s)</th><th scope="col" class="n">analysis time to (s)</th></tr></thead>
+<tbody>
+<tr><td>loggerA.blf</td><td>2026-07-03 15:59:06.000</td><td>2026-07-03 15:59:10.000</td><td>2026-07-03 15:59:06 (BLF header start time)</td><td class="n">1783094346</td><td class="n">1783094350</td></tr>
+<tr><td>loggerB.blf</td><td>2026-07-03 15:59:06.200</td><td>2026-07-03 15:59:10.200</td><td>2026-07-03 15:59:06.2 (BLF header start time)</td><td class="n">1783094346.200000048</td><td class="n">1783094350.200000048</td></tr>
+</tbody>
+</table></div>
+<ul class="notes">
+<li>write domain and offset in the config with the analysis time</li>
+<li>relative time for BLF keeps the timestamps in the file, usually seconds since 1970</li>
+</ul>
+</section>
+<section id="coverage">
+<h2>When each file was recorded</h2>
+<figure>
+<svg viewBox="0 0 1260 86" width="1260" height="86" role="img" aria-label="When each file was recorded, one row for each file">
+<g font-size="12" fill="#1c1c1c">
+<text x="0" y="16">loggerA.blf</text>
+<text x="0" y="40">loggerB.blf</text>
+</g>
+<g transform="translate(200 0)">
+<g stroke="#e2e4e8">
+<line x1="0.00" y1="0" x2="0.00" y2="48"/>
+<line x1="119.05" y1="0" x2="119.05" y2="48"/>
+<line x1="238.10" y1="0" x2="238.10" y2="48"/>
+<line x1="357.14" y1="0" x2="357.14" y2="48"/>
+<line x1="476.19" y1="0" x2="476.19" y2="48"/>
+<line x1="595.24" y1="0" x2="595.24" y2="48"/>
+<line x1="714.29" y1="0" x2="714.29" y2="48"/>
+<line x1="833.33" y1="0" x2="833.33" y2="48"/>
+<line x1="952.38" y1="0" x2="952.38" y2="48"/>
+<line x1="0" y1="0" x2="1000" y2="0"/>
+<line x1="0" y1="24" x2="1000" y2="24"/>
+</g>
+<g fill="#8a94a3" stroke="none">
+<rect x="0.00" y="5" width="952.38" height="14"/>
+</g>
+<g stroke="#8a94a3" stroke-width="1.5">
+</g>
+<g fill="#8a94a3" stroke="none">
+<rect x="47.62" y="29" width="952.38" height="14"/>
+</g>
+<g stroke="#8a94a3" stroke-width="1.5">
+</g>
+<line x1="0" y1="48" x2="1000" y2="48" stroke="#7c828c"/>
+<g font-size="11" fill="#4a4f57" text-anchor="middle">
+<text x="0.00" y="63">15:59:06.0</text>
+<text x="0.00" y="77">2026-07-03</text>
+<text x="119.05" y="63">15:59:06.5</text>
+<text x="238.10" y="63">15:59:07.0</text>
+<text x="357.14" y="63">15:59:07.5</text>
+<text x="476.19" y="63">15:59:08.0</text>
+<text x="595.24" y="63">15:59:08.5</text>
+<text x="714.29" y="63">15:59:09.0</text>
+<text x="833.33" y="63">15:59:09.5</text>
+<text x="952.38" y="63">15:59:10.0</text>
+</g>
+</g>
+</svg>
+</figure>
+<h3>In the given order</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">no.</th><th scope="col">file</th><th scope="col">recorded from</th><th scope="col">recorded to</th><th scope="col">compared with the previous file</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>loggerA.blf</td><td>2026-07-03 15:59:06.000</td><td>2026-07-03 15:59:10.000</td><td></td></tr>
+<tr><td class="n">2</td><td>loggerB.blf</td><td>2026-07-03 15:59:06.200</td><td>2026-07-03 15:59:10.200</td><td>overlaps the previous volume by 3.800 s</td></tr>
+</tbody>
+</table></div>
+<table class="facts">
+<tr><th scope="row">without file_merge</th><td>chronaxis run and can convert use merge_by_time (frames sorted by recorded time)</td></tr>
+<tr><th scope="row">with file_merge: move_to_follow</th><td>not suggested: some files were recorded at the same time, and moving them would put frames that happened together at different times.</td></tr>
+</table>
+<ul class="notes">
+<li>loggerA.blf and loggerB.blf were recorded at the same time (overlap 3.800 s).
+Both use channel 1, and no ID is on both.
+To keep them apart in one file, give one of them another channel: --channel-map loggerB.blf=2
+Merge them with merge_by_time (the default). If they are parts of one recording, check the file order.</li>
+</ul>
+</section>
+<section id="ids">
+<h2>CAN IDs</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col" class="n">channel</th><th scope="col">ID</th><th scope="col">type</th><th scope="col">DBC message</th><th scope="col" class="n">frames</th><th scope="col" class="n">first (s)</th><th scope="col" class="n">last (s)</th><th scope="col" class="n">shortest period (ms)</th><th scope="col" class="n">longest period (ms)</th><th scope="col">DLC</th></tr></thead>
+<tbody>
+<tr><td>loggerA.blf</td><td class="n">1</td><td>0x100</td><td>standard</td><td>PowerFrame</td><td class="n">5</td><td class="n">1783094346</td><td class="n">1783094350</td><td class="n">1000.0</td><td class="n">1000.0</td><td>8</td></tr>
+<tr><td>loggerB.blf</td><td class="n">1</td><td>0x300</td><td>standard</td><td>not in the DBC</td><td class="n">5</td><td class="n">1783094346.200000048</td><td class="n">1783094350.200000048</td><td class="n">1000.0</td><td class="n">1000.0</td><td>2</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="signals">
+<h2>DBC signals</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col">signal</th><th scope="col">message</th><th scope="col">ID</th><th scope="col" class="n">channel</th><th scope="col">unit</th><th scope="col" class="n">scale</th><th scope="col" class="n">offset</th><th scope="col">value table</th><th scope="col" class="n">values</th><th scope="col" class="n">smallest</th><th scope="col" class="n">largest</th></tr></thead>
+<tbody>
+<tr><td>loggerA.blf</td><td>Power</td><td>PowerFrame</td><td>0x100</td><td class="n">1</td><td>W</td><td class="n">1</td><td class="n">0</td><td></td><td class="n">5</td><td class="n">0.0</td><td class="n">2e-323</td></tr>
+</tbody>
+</table></div>
+<h3>In the DBC, but not in the file</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col">DBC</th><th scope="col">messages not in the file</th></tr></thead>
+<tbody>
+<tr><td>loggerA.blf</td><td>all channels</td><td>0x101, 0x102, 0x103, 0x110, 0x111, 0x112, 0x113, 0x114, 0x115, 0x116, 0x117, 0x118, 0x119, 0x11A, 0x11B, 0x11C, 0x11D, 0x11E, 0x11F</td></tr>
+<tr><td>loggerB.blf</td><td>all channels</td><td>0x100, 0x101, 0x102, 0x103, 0x110, 0x111, 0x112, 0x113, 0x114, 0x115, 0x116, 0x117, 0x118, 0x119, 0x11A, 0x11B, 0x11C, 0x11D, 0x11E, 0x11F</td></tr>
+</tbody>
+</table></div>
+</section>
+</main>
+</body>
+</html>

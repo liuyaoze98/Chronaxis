@@ -18,7 +18,7 @@ from chronaxis.legacy.records import LegacyRawFrame
 from chronaxis.results.budget import ResourceBudget
 from chronaxis.results.direct_asc import (ASCFileScanner, ASCLayoutUnsupported, ASCRecordScanner, build_asc_lines,
                                           rewrite_asc_lines, scan_asc_block)
-from chronaxis.results.direct_frames import (DirectExportUnsupported, EXTENDED_BIT, FLAG_REMOTE,
+from chronaxis.results.direct_frames import (DirectExportUnsupported, EXTENDED_BIT, FLAG_BRS, FLAG_ESI, FLAG_REMOTE,
                                              FLAG_REMOTE_NO_DLC, FLAG_TX, FrameColumns, KIND_DATA, KIND_ERROR, KIND_FD,
                                              KIND_REMOTE)
 from chronaxis.results.frame_exports import _asc_line, _asc_time
@@ -96,6 +96,23 @@ class DirectASCTests(unittest.TestCase):
                 columns.append(batch.columns)
         return scanner, stamps, kinds, lines, fields, FrameColumns.concatenate(columns) if columns else None
 
+    def assert_row(self, columns, index, record):
+        """核对字段列里的一行与原读取器给出的一帧相同。参数: columns为FrameColumns；index为行号；record为RawCANRecord。返回: None。异常: 断言失败。
+
+        数据帧、远程帧、CAN FD帧都在字段列里，字节数以外的数据列为0；CAN FD帧记DLC编码与BRS、ESI（MF4-01/E1）。错误帧保留原帧。"""
+        frame, kept = record.frame, None if columns.special is None else columns.special[index]
+        if frame.is_error_frame:
+            self.assertEqual(kept, frame)
+            return
+        flags = (0 if frame.is_rx else FLAG_TX) | (FLAG_REMOTE if frame.is_remote_frame else 0) | 2 * frame.bitrate_switch | 4 * frame.error_state_indicator
+        if frame.is_remote_frame and record.dlc_code is None:
+            flags |= FLAG_REMOTE_NO_DLC
+        self.assertIsNone(kept)
+        self.assertEqual((int(columns.channel[index]), int(columns.identifier[index]), int(columns.flags[index]),
+                          int(columns.dlc[index]), columns.data[index].tobytes()),
+                         (frame.channel + 1, frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0),
+                          flags, record.dlc_code if frame.is_fd else frame.dlc, bytes(frame.data).ljust(columns.data.shape[1], b'\x00')))
+
     def assert_same_as_reader(self, spec, source_lines, **options):
         """核对扫描结果与原读取器逐帧一致。参数: spec为ASCSpec；source_lines为文件各物理行的字节（不含行尾），按行号取用；
         options传给扫描器。返回: 帧数。异常: 断言失败。"""
@@ -116,18 +133,8 @@ class DirectASCTests(unittest.TestCase):
             self.assertTrue(lines[index].endswith(b'\n'))
             stripped = original.lstrip(b' \t')
             self.assertEqual(fields[index], len(original) - len(stripped) + len(stripped.split()[0]))
-            if columns is not None and kinds[index] in (KIND_DATA, KIND_REMOTE):
-                frame = record.frame
-                flags = (0 if frame.is_rx else FLAG_TX) | (FLAG_REMOTE if frame.is_remote_frame else 0)
-                if frame.is_remote_frame and record.dlc_code is None:
-                    flags |= FLAG_REMOTE_NO_DLC
-                self.assertEqual((int(columns.channel[index]), int(columns.identifier[index]), int(columns.flags[index]),
-                                  int(columns.dlc[index]), columns.data[index].tobytes()),
-                                 (frame.channel + 1, frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0),
-                                  flags, frame.dlc, bytes(frame.data).ljust(8, b'\x00')))
-            elif columns is not None:
-                # 错误帧与CAN FD帧：带帧字段时保留原帧，写出时逐帧处理。
-                self.assertEqual(columns.special[index], record.frame)
+            if columns is not None:
+                self.assert_row(columns, index, record)
         self.assertEqual(self.budget.ram_bytes, 0)
         return len(expected)
 
@@ -248,16 +255,7 @@ class DirectASCTests(unittest.TestCase):
             frame = record.frame
             self.assertEqual((stamp + scanner.key_base, stamp + scanner.out_base, kind),
                              (record.time_ns, record.source_time_ns, frame_kind(frame)))
-            if kind in (KIND_DATA, KIND_REMOTE):
-                flags = (0 if frame.is_rx else FLAG_TX) | (FLAG_REMOTE if frame.is_remote_frame else 0)
-                if frame.is_remote_frame and record.dlc_code is None:
-                    flags |= FLAG_REMOTE_NO_DLC
-                self.assertEqual((int(columns.channel[index]), int(columns.identifier[index]), int(columns.flags[index]),
-                                  int(columns.dlc[index]), columns.data[index].tobytes()),
-                                 (frame.channel + 1, frame.arbitration_id | (EXTENDED_BIT if frame.is_extended_id else 0),
-                                  flags, frame.dlc, bytes(frame.data).ljust(8, b'\x00')))
-            else:
-                self.assertEqual(columns.special[index], frame)
+            self.assert_row(columns, index, record)
         if expected:
             self.assertEqual((scanner.anchor_ns, scanner.empty), (expected[0].clock_anchor_ns, False))
         self.assertEqual(self.budget.ram_bytes, 0)
@@ -444,7 +442,7 @@ class DirectASCTests(unittest.TestCase):
         self.assertEqual(build_asc_lines(FrameColumns.empty(0), kind[:0], line_ns[:0])[0].size, 0)
 
     def test_built_lines_write_special_frames_like_existing_export(self):
-        """错误帧与CAN FD帧夹在普通帧之间时，逐帧用原有导出的行写法写出并插回原位置。参数: 无。返回: None。异常: 断言失败。
+        """错误帧、远程帧与CAN FD帧夹在普通帧之间时，写法与先后都和原有导出逐帧写的相同。参数: 无。返回: None。异常: 断言失败。
 
         原帧取自一份含各种行型的ASC（经原读取器读出）；期望值是原有导出逐帧写出的结果，丢字段的帧数也相同。
         """
@@ -464,8 +462,58 @@ class DirectASCTests(unittest.TestCase):
         self.assertEqual(limited, losses)
         self.assertEqual(sorted(set(kinds)), [KIND_DATA, KIND_REMOTE, KIND_ERROR, KIND_FD])
 
+    def test_fd_lines_use_the_column_layout_canoe_reads(self):
+        """程序生成的CAN FD数据行按CANoe的列宽写，并带规范的8个附加字段（BUG-ASC-005）。参数: 无。返回: None。异常: 断言失败。
+
+        依据: 前三行逐字取自用户2026-12-23在CANoe里打开、信号有数据的样本（`10_fixed_columns_zero_values_lowercase.asc`）：
+        时间右对齐11列，通道右对齐3列，方向后3个空格，ID右对齐8列，两个空格加名称一栏32个空格，字节数右对齐2列；
+        附加字段依次是持续时间、位数、Flags、CRC与4个位时序，程序不知道的量写0，Flags为0x1000（CAN FD帧）加0x2000（BRS）、0x4000（ESI）。
+        单空格的旧写法CANoe读不出这些帧。后四行按同一规则手写：发送的扩展帧、ESI、9位小数的时间、四位数通道与没有数据的帧。
+        整批写出（build_asc_lines）与逐帧写出（_asc_line）都要得到这些行，并能被本程序与python-can读回。
+        """
+        name, tail = ' ' * 35, '        0    0     %s 0        0        0        0        0\r\n'
+        cells = bytes([0xe4, 0x0c] + [0] * 20 + [0x48, 0x0d])
+        cases = [(10_000_000, 1, 0x400, FLAG_BRS, cells, '   0.010000 CANFD   1 Rx        400' + name + '1 0 c 24 ' + cells.hex(' ') + tail % '3000'),
+                 (20_000_000, 1, 0x401, 0, bytes(range(8)), '   0.020000 CANFD   1 Rx        401' + name + '0 0 8  8 00 01 02 03 04 05 06 07' + tail % '1000'),
+                 (30_000_000, 2, 0x402, FLAG_BRS, bytes(range(64)), '   0.030000 CANFD   2 Rx        402' + name + '1 0 f 64 ' + bytes(range(64)).hex(' ') + tail % '3000'),
+                 (1000, 1, 0x18FF1234 | EXTENDED_BIT, FLAG_TX | FLAG_BRS, b'\xab\xcd', '   0.000001 CANFD   1 Tx   18ff1234x' + name + '1 0 2  2 ab cd' + tail % '3000'),
+                 (12_345_000_000_000, 12, 0x7, FLAG_ESI, b'\x01', '12345.000000 CANFD  12 Rx          7' + name + '0 1 1  1 01' + tail % '5000'),
+                 (1_500_000_001, 1234, 0x1ABCDEF | EXTENDED_BIT, FLAG_BRS | FLAG_ESI, bytes(12), '1.500000001 CANFD 1234 Rx   1abcdefx' + name + '1 1 9 12 ' + bytes(12).hex(' ') + tail % '7000'),
+                 (2_000_000_000, 1, 0x123, 0, b'', '   2.000000 CANFD   1 Rx        123' + name + '0 0 0  0' + tail % '1000')]
+        sizes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 20, 24, 32, 48, 64]
+        data = np.zeros((len(cases), 64), np.uint8)
+        for row, case in enumerate(cases):
+            data[row, :len(case[4])] = np.frombuffer(case[4], np.uint8)
+        columns = FrameColumns(np.array([c[1] for c in cases], np.uint32), np.array([c[2] for c in cases], np.uint32), np.array([c[3] for c in cases], np.uint8),
+                               np.array([sizes.index(len(c[4])) for c in cases], np.uint8), data)
+        wanted = [c[5].encode('ascii') for c in cases]
+        lines, length, limited = build_asc_lines(columns, np.full(len(cases), KIND_FD, np.uint8), np.array([c[0] for c in cases], np.int64))
+        self.assertEqual(lines.tobytes().split(b'\n'), b''.join(wanted).split(b'\n'))
+        self.assertEqual((length.tolist(), limited), ([len(text) for text in wanted], 0))
+        import can
+        for (stamp, channel, identifier, flags, payload, _), text in zip(cases, wanted):
+            frame = can.Message(arbitration_id=identifier & 0x1fffffff, is_extended_id=bool(identifier & EXTENDED_BIT), channel=channel - 1, is_rx=not flags & FLAG_TX,
+                                is_fd=True, bitrate_switch=bool(flags & FLAG_BRS), error_state_indicator=bool(flags & FLAG_ESI), dlc=len(payload), data=payload)
+            self.assertEqual(_asc_line(SimpleNamespace(frame=frame, remote_dlc_known=True), stamp), (text, ()))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / 'fd.asc'
+            # 读回时各行要按时间先后排。
+            order = sorted(range(len(cases)), key=lambda row: cases[row][0])
+            path.write_bytes(b'base hex  timestamps absolute\r\nno internal events logged\r\n' + b''.join(wanted[row] for row in order))
+            budget = ResourceBudget()
+            with ASCRead(ASCSpec(path), budget) as reader:
+                back = [(r.time_ns, r.frame.channel + 1, r.frame.arbitration_id, r.frame.is_extended_id, r.frame.is_rx, r.frame.is_fd, r.frame.bitrate_switch,
+                         r.frame.error_state_indicator, bytes(r.frame.data)) for r in reader]
+            other = [(round(m.timestamp * 10 ** 9), m.channel + 1, m.arbitration_id, m.is_extended_id, m.is_rx, m.is_fd, m.bitrate_switch, m.error_state_indicator, bytes(m.data))
+                     for m in can.ASCReader(str(path))]
+        expected = [(c[0], c[1], c[2] & 0x1fffffff, bool(c[2] & EXTENDED_BIT), not c[3] & FLAG_TX, True, bool(c[3] & FLAG_BRS), bool(c[3] & FLAG_ESI), c[4])
+                    for c in (cases[row] for row in order)]
+        self.assertEqual(back, expected)
+        self.assertEqual([item[1:] for item in other], [item[1:] for item in expected])
+        self.assertEqual(budget.ram_bytes, 0)
+
     def test_built_lines_refuse_what_existing_export_refuses(self):
-        """没有原帧可用的错误帧、CAN FD帧和原有导出不接受的字段不整批写，交回原路径。参数: 无。返回: None。异常: 断言失败。"""
+        """没有原帧可用的错误帧和原有导出不接受的字段不整批写，交回原路径。参数: 无。返回: None。异常: 断言失败。"""
         def one(**changes):
             """建立只有一帧的输入并可改其中一项。参数: changes为要覆盖的项。返回: (FrameColumns, kind, line_ns)。异常: 无。"""
             values = dict(channel=1, identifier=0x123, flags=0, dlc=2, kind=KIND_DATA, line_ns=1000)
@@ -475,7 +523,8 @@ class DirectASCTests(unittest.TestCase):
             return columns, np.array([values['kind']], np.uint8), np.array([values['line_ns']], np.int64)
 
         self.assertEqual(build_asc_lines(*one())[0].tobytes(), b'0.000001 1 123 Rx d 2 00 00\r\n')
-        for changes in (dict(kind=KIND_ERROR), dict(kind=KIND_FD), dict(channel=0), dict(channel=65537), dict(identifier=0x800),
+        self.assertEqual(build_asc_lines(*one(kind=KIND_FD, flags=3, identifier=0x80000123))[0].tobytes(), (b'   0.000001 CANFD   1 Tx       123x' + b' ' * 35 + b'1 0 2  2 00 00        0    0     3000 0        0        0        0        0\r\n'))
+        for changes in (dict(kind=KIND_ERROR), dict(kind=KIND_FD, dlc=16), dict(kind=KIND_FD, identifier=0x800), dict(kind=KIND_FD, channel=0), dict(channel=0), dict(channel=65537), dict(identifier=0x800),
                         dict(dlc=16), dict(kind=KIND_REMOTE, flags=FLAG_REMOTE, dlc=9), dict(line_ns=-1)):
             with self.assertRaises(DirectExportUnsupported, msg=str(changes)):
                 build_asc_lines(*one(**changes))

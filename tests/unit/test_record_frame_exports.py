@@ -96,7 +96,9 @@ class RecordFrameExportTests(unittest.TestCase):
                 self.assertTrue(budgets);self.assertTrue(all(b.ram_bytes==0 for b in budgets))
 
     def test_rebuild_fixed_and_dbc_three_formats(self):
-        """只修改电流位；0.1秒插值得11.666A，量化为12；电压位保持C8。"""
+        """只修改电流位；0.1秒插值得11.666A，量化为12；电压位保持C8。参数: 无。返回: None。异常: 断言失败。
+        ASC与CSV的0.3秒帧恰在显式终点，不在范围内，0.2秒没有右端点；BLF的0.3秒经读取库浮点换算为0.29999995秒，在范围内，
+        是整会话导出的最后一帧，0.2秒由它作右端点插值得15.555A，量化为16（BUG-RESAMPLE-004）。"""
         for kind,path in self.fixtures().items():
             for backend in ('reference','numpy'):
                 for period in ('0.1s',{'mode':'dbc'}):
@@ -113,10 +115,10 @@ class RecordFrameExportTests(unittest.TestCase):
                         directory=export_root(published)/inventory['directory']
                         budget=ResourceBudget()
                         with ASCRead(ASCSpec(directory/'frames.asc'),budget) as reader:rows=list(reader)
-                        self.assertEqual([r.time_ns for r in rows],[0,100000000])
-                        self.assertEqual([r.frame.data for r in rows],[bytes([200,10]),bytes([200,12])])
+                        last=[(200000000,bytes([200,16]))] if kind=='can_blf' else []
+                        self.assertEqual([(r.time_ns,r.frame.data) for r in rows],[(0,bytes([200,10])),(100000000,bytes([200,12]))]+last)
                         manifest=json.loads((directory/'manifest.json').read_text(encoding='utf-8'))
-                        self.assertEqual(manifest['skipped_grid_points'],1)
+                        self.assertEqual(manifest['skipped_grid_points'],0 if last else 1)
                         if type(period) is dict:
                             self.assertEqual(manifest['reconstruction']['rules'][0]['period_ns'],100000000)
                             self.assertEqual(manifest['reconstruction']['period_mode'],'dbc')

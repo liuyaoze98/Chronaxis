@@ -60,7 +60,7 @@ chronaxis validate analysis.yaml
 chronaxis run analysis.yaml --output new-result
 ```
 
-结果目录可以重复使用，每次输出增加时间后缀。validate检查配置并在需要时读取DBC定义；run才读业务日志、计算并发布结果。虚拟环境未激活时，把`chronaxis`换成虚拟环境中的完整路径，例如`D:\work\.venv\Scripts\chronaxis`，写法见[安装页](installation.md#run-without-activation)。
+结果目录可以重复使用，每次输出增加时间后缀。run默认还写一份[HTML报告](html-report.md)`run_report_<时间后缀>.html`，用浏览器打开就能看到这次的输入、规则、事件时间线、结果表和事件前后的信号曲线。validate检查配置并在需要时读取DBC定义；run才读业务日志、计算并发布结果。虚拟环境未激活时，把`chronaxis`换成虚拟环境中的完整路径，例如`D:\work\.venv\Scripts\chronaxis`，写法见[安装页](installation.md#run-without-activation)。
 
 ## 核对结果
 

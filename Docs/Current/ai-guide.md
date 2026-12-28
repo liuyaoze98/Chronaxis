@@ -26,4 +26,4 @@ python -m chronaxis guide --language en
 3. 计算口径：条件、表达式（含正负号）、单位、积分起点、边界与无效值怎样处理。
 4. 交付配置。你只要配置时到此为止；你要求结果或同意运行后，AI才运行，报错时先说明再改。
 
-进程数只影响速度，不影响结果。任务示例里写的进程上限可以保留；需要提速时，同一ASC/BLF来源的连续分卷可用 `execution.process_count: 4`，独立试验用批量根级 `process_count: 4`、子任务保持1；CSV、内存或多来源计划只能用1。完整规则见[执行配置](execution.md)。
+进程数只影响速度，不影响结果。任务示例里写的进程上限可以保留；需要提速时，同一ASC、BLF或MF4报文来源的连续分卷可用 `execution.process_count: 4`，独立试验用批量根级 `process_count: 4`、子任务保持1；CSV、内存或多来源计划只能用1。完整规则见[执行配置](execution.md)。

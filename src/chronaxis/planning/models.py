@@ -438,12 +438,26 @@ class ExecutionPlan:
 
 
 @dataclass(frozen=True)
+class HTMLReportOptions:
+    """HTML报告里的曲线怎样画（HTML-REPORT-01/E）；只影响报告，不影响任何计算、结果表与别的输出文件。
+
+    curves为True时，在每条规则的前几个事件前后各画一段曲线，并在事件时间线下面画整段记录的总览；省略为True。
+    """
+
+    curves: bool = True  # 画不画曲线；没有规则时本来就不画。
+    extra_signals: tuple[str, ...] = ()  # 规则条件用到的信号之外，另外要画的原始信号名。
+    pre_ns: int = 5_000_000_000  # 事件开始之前画多长，纳秒。
+    post_ns: int = 5_000_000_000  # 事件结束之后画多长，纳秒。
+
+
+@dataclass(frozen=True)
 class OutputPlan:
     """保存新结果表和清单的输出格式声明。
 
     tables接受普通使用默认'readable_csv'，或供程序使用的'csv'/'jsonl'；manifest使用'json'。
     contributions仅控制逐消息贡献明细，none仍保留统计汇总和其他请求结果；省略为none。
     event_report为True时另写一份事件报告（次数、时间、持续时间、所在文件），只与可读结果表一起使用；省略为False。
+    html_report为True时另写一份给人看的HTML报告，与结果表的写法无关；省略为True（HTML-REPORT-01）。
     本类不创建目录或写文件；run生成本次实际原始片段，write只复制已封口输出。
     """
 
@@ -451,5 +465,8 @@ class OutputPlan:
     manifest: str  # json。
     contributions: str = 'none'  # 只有明确请求full时生成逐消息贡献明细。
     signal_csv: SignalCSVOutput | None = None  # 显式请求的信号长表，可单独设置线性网格。
+    signal_mf4: SignalCSVOutput | None = None  # 显式请求的信号MF4，选信号、范围与网格的声明与信号长表相同。
     can_frames: CANFramesOutput | None = None  # 显式原帧/重建帧输出，默认不保额外原始数据。
     event_report: bool = False  # 只有明确请求时另写一份事件报告文本，并在事件表后追加三列。
+    html_report: bool = True  # 默认另写一份HTML报告；写false时不写，也不为它做任何事。
+    report_options: HTMLReportOptions = HTMLReportOptions()  # 报告里的曲线怎样画；不写报告时没有作用。

@@ -2,7 +2,7 @@
 
 > 本页使用随册合成数据，结果由实际运行产生；不能作为其他日志的预期值。
 
-本页覆盖78份可运行YAML（含2份批量清单）、2份JSON配置与2份报文工具配置。两份教学基础配置及一份公共定义不独立运行，单列在末尾。
+本页覆盖81份可运行YAML（含2份批量清单）、2份JSON配置与2份报文工具配置。两份教学基础配置及一份公共定义不独立运行，单列在末尾。
 
 命令以`examples`为当前目录，结果目录可复用，每次输出增加时间文件名。普通例默认输出可读CSV（文件名、列名与状态文字为英文），时间列为精确秒、同区间指标合并，各指标分别显示状态（`名称 status`）和说明（`名称 note`）。显式csv/jsonl交换格式及原帧/信号导出仍采用各自约定；空单元格不是零。
 
@@ -20,6 +20,8 @@
 |[batch-minimal.yaml](examples/batch-minimal.yaml)|独立任务|[查看表和解释](#batch-minimal-yaml)|
 |[calculation-minimal.yaml](examples/calculation-minimal.yaml)|功率积分|[查看表和解释](#calculation-minimal-yaml)|
 |[calculation-operations.yaml](examples/calculation-operations.yaml)|统计、积分与筛选|[查看表和解释](#calculation-operations-yaml)|
+|[can-edit-activity.yaml](examples/can-edit-activity.yaml)|每次活动从头放一遍取值表|[查看表和解释](#can-edit-activity-yaml)|
+|[can-edit-from.yaml](examples/can-edit-from.yaml)|写入别的信号或派生量的值|[查看表和解释](#can-edit-from-yaml)|
 |[can-edit-rule.yaml](examples/can-edit-rule.yaml)|满足条件时改写报文并校正|[查看表和解释](#can-edit-rule-yaml)|
 |[can-joint-analysis.yaml](examples/can-joint-analysis.yaml)|CAN与独立电流表联合计算|[查看表和解释](#can-joint-analysis-yaml)|
 |[conditional-energy.yaml](examples/conditional-energy.yaml)|连续满足条件后积分|[查看表和解释](#conditional-energy-yaml)|
@@ -41,6 +43,7 @@
 |[input-can-directory.yaml](examples/input-can-directory.yaml)|能量与均值/来源读取|[查看表和解释](#input-can-directory-yaml)|
 |[input-csv-minimal.yaml](examples/input-csv-minimal.yaml)|CSV功率积分|[查看表和解释](#input-csv-minimal-yaml)|
 |[input-csv-offset.yaml](examples/input-csv-offset.yaml)|CSV时间校准|[查看表和解释](#input-csv-offset-yaml)|
+|[input-mdf-minimal.yaml](examples/input-mdf-minimal.yaml)|MF4测量信号：行驶距离与充电时间段|[查看表和解释](#input-mdf-minimal-yaml)|
 |[input-memory-minimal.yaml](examples/input-memory-minimal.yaml)|内存API输入|[查看表和解释](#input-memory-minimal-yaml)|
 |[input-raw-csv-mapping.yaml](examples/input-raw-csv-mapping.yaml)|原始报文读取和DBC解码|[查看表和解释](#input-raw-csv-mapping-yaml)|
 |[input-raw-csv-minimal.yaml](examples/input-raw-csv-minimal.yaml)|原始报文读取和DBC解码|[查看表和解释](#input-raw-csv-minimal-yaml)|
@@ -305,6 +308,57 @@ chronaxis run calculation-operations.yaml --output result-calculation-operations
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
 
+<a id="can-edit-activity-yaml"></a>
+## can-edit-activity.yaml
+
+用途：每次活动从头放一遍取值表。配置：[下载](examples/can-edit-activity.yaml)；功能说明：[阅读指南](frame-edit.md#edit-activity)。
+
+```powershell
+chronaxis run can-edit-activity.yaml --output result-can-edit-activity-yaml
+```
+
+为什么得到这些结果：charging（mode == 1）的活动是[1,3)秒与[5,7)秒，每次活动里有4帧。取值表在活动开始时380 V、1秒后420 V，中间连直线，以后保持：两次活动都依次写380、400、420、420 V，码3800、4000、4200、4200，低字节在前为D8 0E、A0 0F、68 10、68 10。校验码随之重算；其余8帧电压仍是401 V，与原文件相同。
+
+[本次状态与表清单](examples/results/can-edit-activity-yaml/result-summary.json)：`completed`。
+
+**event_results：[下载完整 event_results.csv](examples/results/can-edit-activity-yaml/event_results.csv)（2行）**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | charging | 1 | 1 | 3 | ended | — |
+| 2 | charging | 5 | 5 | 7 | ended | — |
+
+[导出说明 exports/export-00000000/manifest.json](examples/results/can-edit-activity-yaml/exports/export-00000000/manifest.json)：frames=17，generated=0，passthrough=17，skipped_grid_points=0。
+
+[下载 exports/export-00000000/vehicle_charge_curve.asc](examples/results/can-edit-activity-yaml/exports/export-00000000/vehicle_charge_curve.asc)（1271字节）。
+
+[下载 exports.jsonl](examples/results/can-edit-activity-yaml/exports.jsonl)（275字节）。
+
+本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
+
+
+<a id="can-edit-from-yaml"></a>
+## can-edit-from.yaml
+
+用途：写入别的信号或派生量的值。配置：[下载](examples/can-edit-from.yaml)；功能说明：[阅读指南](frame-edit.md#edit-from)。
+
+```powershell
+chronaxis run can-edit-from.yaml --output result-can-edit-from-yaml
+```
+
+为什么得到这些结果：台架表在0、1、2、3秒的车速是10、20、15、15 m/s，换成36、72、54、54 km/h。VCU1的车速在0.25、0.75秒写36（码3600，0E 10），1.25、1.75秒写72（1C 20），2.25、2.75秒写54（15 18）；3.25秒台架表已经结束，没有值，保持原来的35.55。电压取401.3 V与原值中较小的：0、1秒是401.2、401.3，不变；2、3秒由401.4、401.5变成401.3（码4013，AD 0F）。没有打开校正，校验码保持原值。
+
+[本次状态与表清单](examples/results/can-edit-from-yaml/result-summary.json)：`completed`。
+
+[导出说明 exports/export-00000000/manifest.json](examples/results/can-edit-from-yaml/exports/export-00000000/manifest.json)：frames=22，generated=0，passthrough=22，skipped_grid_points=0。
+
+[下载 exports/export-00000000/vehicle_from.asc](examples/results/can-edit-from-yaml/exports/export-00000000/vehicle_from.asc)（1596字节）。
+
+[下载 exports.jsonl](examples/results/can-edit-from-yaml/exports.jsonl)（267字节）。
+
+本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
+
+
 <a id="can-edit-rule-yaml"></a>
 ## can-edit-rule.yaml
 
@@ -436,7 +490,7 @@ chronaxis run continuous-time-order.yaml --output result-continuous-time-order-y
 chronaxis run dual-grid.yaml --output result-dual-grid-yaml
 ```
 
-为什么得到这些结果：电压积分仍为3＋7＋3＝13V·s。双网格例有12个250ms信号位置，最后3点缺右端；CAN500ms网格实际生成5帧、跳过1点。导出文件与分析摘要分别读取，不用导出行数代替积分区间。
+为什么得到这些结果：电压积分仍为3＋7＋3＝13V·s。双网格例有12个250ms信号位置，CAN500ms网格生成6帧；两者最后几点都以3秒的最后一条记录作右端，没有缺失或跳过的点。导出文件与分析摘要分别读取，不用导出行数代替积分区间。
 
 [本次状态与表清单](examples/results/dual-grid-yaml/result-summary.json)：`completed`。
 
@@ -457,9 +511,9 @@ chronaxis run dual-grid.yaml --output result-dual-grid-yaml
 
 表内共12行，此处显示前8行；下载文件包含全部行。
 
-[下载 exports/export-00000001/joint.asc](examples/results/dual-grid-yaml/exports/export-00000001/joint.asc)（203字节）。
+[下载 exports/export-00000001/joint.asc](examples/results/dual-grid-yaml/exports/export-00000001/joint.asc)（232字节）。
 
-[导出说明 exports/export-00000001/manifest.json](examples/results/dual-grid-yaml/exports/export-00000001/manifest.json)：frames=5，generated=5，passthrough=0，skipped_grid_points=1。
+[导出说明 exports/export-00000001/manifest.json](examples/results/dual-grid-yaml/exports/export-00000001/manifest.json)：frames=6，generated=6，passthrough=0，skipped_grid_points=0。
 
 [下载 exports.jsonl](examples/results/dual-grid-yaml/exports.jsonl)（521字节）。
 
@@ -638,13 +692,13 @@ chronaxis run export-can-all-windows.yaml --output result-export-can-all-windows
 chronaxis run export-can-grid.yaml --output result-export-can-grid-yaml
 ```
 
-为什么得到这些结果：电压积分仍为13V·s。500ms网格在0、0.5、1、1.5、2秒生成5帧；2.5秒缺少范围内右端更新而跳过，不外推。
+为什么得到这些结果：电压积分仍为13V·s。500ms网格在0、0.5、1、1.5、2、2.5秒生成6帧；2.5秒由2秒那一帧和3秒的最后一条记录插值得到。
 
 [本次状态与表清单](examples/results/export-can-grid-yaml/result-summary.json)：`completed`。
 
-[下载 exports/export-00000000/joint.asc](examples/results/export-can-grid-yaml/exports/export-00000000/joint.asc)（203字节）。
+[下载 exports/export-00000000/joint.asc](examples/results/export-can-grid-yaml/exports/export-00000000/joint.asc)（232字节）。
 
-[导出说明 exports/export-00000000/manifest.json](examples/results/export-can-grid-yaml/exports/export-00000000/manifest.json)：frames=5，generated=5，passthrough=0，skipped_grid_points=1。
+[导出说明 exports/export-00000000/manifest.json](examples/results/export-can-grid-yaml/exports/export-00000000/manifest.json)：frames=6，generated=6，passthrough=0，skipped_grid_points=0。
 
 [下载 exports.jsonl](examples/results/export-can-grid-yaml/exports.jsonl)（259字节）。
 
@@ -891,6 +945,34 @@ chronaxis run input-csv-offset.yaml --output result-input-csv-offset-yaml
 | 38.0 | complete | — |
 
 本次没有事件、窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
+
+
+<a id="input-mdf-minimal-yaml"></a>
+## input-mdf-minimal.yaml
+
+用途：MF4测量信号：行驶距离与充电时间段。配置：[下载](examples/input-mdf-minimal.yaml)；功能说明：[阅读指南](mdf-files.md#mdf-signals)。
+
+```powershell
+chronaxis run input-mdf-minimal.yaml --output result-input-mdf-minimal-yaml
+```
+
+为什么得到这些结果：车速从0.25秒起每0.5秒一次，依次为35.25～35.55 km/h，每个值用到下一次采样，最后一个用到文件结尾3.5秒：0.5×(35.25＋35.3＋35.35＋35.4＋35.45＋35.5)＋0.25×35.55＝115.0125 km/h·s，除以3.6为31.9479 m；前0.25秒没有车速，标为partial。mode在第1秒变成Charging、第2秒变成Ready，所以充电是第1到第2秒。
+
+[本次状态与表清单](examples/results/input-mdf-minimal-yaml/result-summary.json)：`completed`。
+
+**event_results：[下载完整 event_results.csv](examples/results/input-mdf-minimal-yaml/event_results.csv)（1行）**
+
+| Event no. | Rule | Start (s) | Confirmed (s) | End (s) | Status | Note |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | charging | 1783094347 | 1783094347 | 1783094348 | ended | — |
+
+**session_results：[下载完整 session_results.csv](examples/results/input-mdf-minimal-yaml/session_results.csv)（1行）**
+
+| distance (m) | distance status | distance note |
+| --- | --- | --- |
+| 31.947916666666668 | partial | only the valid part counted (valid coverage 92.85%); missing |
+
+本次没有窗口、请求响应结果表：只显示配置请求且实际产生的结果；未请求的表不会为教程额外生成。需要事件/窗口的其他例子请按上方索引查看。
 
 
 <a id="input-memory-minimal-yaml"></a>
@@ -2317,7 +2399,7 @@ python tools/build_example_results.py --work work/manual-results-new --publish
 python tools/build_example_results.py --check
 ```
 
-生成时先执行78份YAML并核对案例对应的独立数学断言，再执行2份JSON、2份报文工具配置及规则、时间、窗口等已有脚本的明确预期；解释文字单独维护，不由实测倒推。`--check`核对配置解析值、输入和结果文件摘要：配置注释/缩进不影响摘要，输入和结果按实际字节检查；它只证明文件一致性，不替代重新执行。
+生成时先执行81份YAML并核对案例对应的独立数学断言，再执行2份JSON、2份报文工具配置及规则、时间、窗口等已有脚本的明确预期；解释文字单独维护，不由实测倒推。`--check`核对配置解析值、输入和结果文件摘要：配置注释/缩进不影响摘要，输入和结果按实际字节检查；它只证明文件一致性，不替代重新执行。
 
 随包`examples/results/index.json`的`input_digest_policy`说明摘要算法：配置先用安全YAML解析，再对UTF-8 JSON（键排序、保留中文、紧凑分隔符、不接受NaN）计算SHA-256，忽略注释及缩进；其他输入和结果直接对最终交付文件的原始字节计算SHA-256，不转换换行。算法不额外保存第二套摘要。
 

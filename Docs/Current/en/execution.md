@@ -6,7 +6,7 @@ The root `execution` object controls how one analysis runs: file workers, numeri
 
 ## Basic configuration: choose the process limit
 
-For ASC/BLF volumes from one experiment, start with a limit of four file workers. Ordinary-analysis workers read, parse and DBC-decode files while the main process preserves continuous analysis state and performs every calculation (see [what workers and the main process do](continuous-files.md#parallel-integrals)). With the [high-performance integrator](fast-energy.md), workers evaluate each message's contribution.
+For ASC, BLF or MF4 volumes from one experiment, start with a limit of four file workers. Ordinary-analysis workers read, parse and DBC-decode files while the main process preserves continuous analysis state and performs every calculation (see [what workers and the main process do](continuous-files.md#parallel-integrals)). With the [high-performance integrator](fast-energy.md), workers evaluate each message's contribution.
 
 Put this fragment at the root of a complete analysis configuration, aligned with `dataset` and `sources`. If `execution` already exists, add or replace only its `process_count` and retain the other settings. Do not duplicate the parent key.
 
@@ -19,7 +19,7 @@ Four is the recommended example limit, not the software default: omission still 
 
 | Input or task | Where to set the limit | Basic configuration |
 |---|---|---|
-| Continuous ASC/BLF volumes in one source | Analysis `execution.process_count` | Set `4` and keep the default requested-signal decoding. See [supported inputs](continuous-files.md). |
+| Continuous ASC, BLF or MF4 volumes in one source | Analysis `execution.process_count` | Set `4` and keep the default requested-signal decoding. See [supported inputs](continuous-files.md). |
 | Independent experiments | Root `process_count` in a [batch configuration](batch.md) | Set the batch to `4` and each child analysis to `execution.process_count: 1` to avoid nested pools. |
 | CSV, memory, multiple sources or all-signal decoding | Analysis `execution.process_count` | Set `1` for now. Separate independent analyses can use the batch entry above. |
 
@@ -224,7 +224,7 @@ metadata:               # Optional descriptive metadata
 
 This section explains how the data that has been read reaches the calculations. The program chooses the way automatically and users do not configure it; both ways support the same analyses and give the same results, and differ only in speed.
 
-**In batches.** The reading side picks out only the channels and messages this run uses, decodes them to numbers and hands them to the main process a batch at a time; the main process evaluates expressions, accumulates integrals and statistics, and advances rules on whole batches. For BLF and raw CAN CSV, a batch of messages is also decoded in one step from each signal's start bit, length, byte order, sign, factor and offset in the DBC (multiplexed and other irregular signals, and CAN FD frames, are still decoded frame by frame); ASC is decoded frame by frame and then handed over in batches as well. Most plans work this way. The conditions are:
+**In batches.** The reading side picks out only the channels and messages this run uses, decodes them to numbers and hands them to the main process a batch at a time; the main process evaluates expressions, accumulates integrals and statistics, and advances rules on whole batches. For BLF, MF4 and raw CAN CSV, a batch of messages is also decoded in one step from each signal's start bit, length, byte order, sign, factor and offset in the DBC (multiplexed and other irregular signals are still decoded frame by frame); ASC is decoded frame by frame and then handed over in batches as well. Most plans work this way. The conditions are:
 
 - the plan has exactly one source;
 - no expression uses `where`, a host function, or a function that takes the raw enum code;

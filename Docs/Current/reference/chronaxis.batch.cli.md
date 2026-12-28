@@ -36,7 +36,7 @@ from .runner import _new_root
 执行真实批量入口。
 
 ```python
-run_batch_cli(arguments) -> int
+run_batch_cli(arguments, given: 'list | None'=None) -> int
 ```
 
 ### 参数
@@ -44,6 +44,7 @@ run_batch_cli(arguments) -> int
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
 |`arguments`|argparse.Namespace|是|无|位置或关键字。命令行解析后得到的参数对象；属性包括该命令的plan路径，以及output、backend、process_count等适用选项。字段由[CLI](../cli.md)生成，通常直接使用命令行入口。|
+|`given`|list &#124; None|否|None|位置或关键字。given (list &#124; None): 命令行原来的参数，写进HTML报告，None时报告里不写命令行。|
 
 ### 返回说明
 
@@ -59,4 +60,4 @@ run_batch_cli(arguments) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/batch/cli.py:21`](../../../src/chronaxis/batch/cli.py#L21)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/batch/cli.py:21`](../../../src/chronaxis/batch/cli.py#L21)（行号对应 Chronaxis 0.7.0 源码）。

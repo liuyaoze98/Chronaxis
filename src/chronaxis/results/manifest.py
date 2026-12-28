@@ -77,7 +77,7 @@ class RunMetadata:
     # 每条跳转规则（transition）一项：(规则名, 跳转时刻晚于事件开始的纳秒数, 结果是否为一段, 是否检测掉线, 最后一次更新早于跳转时刻的纳秒数或None)；没有跳转规则时为空元组。写入清单时成为规则名到这些时间差的对象。
     transition_times: tuple[tuple[str, int, bool, bool, int | None], ...] = ()
     time_condition_notes: tuple[str, ...] = ()  # 规则条件里每个时间比较实际换算到的分析时间（TIME-COND-01），英文，每个比较一行；没有时间比较时为空元组，有内容时始终输出。
-    frame_edits: tuple[dict, ...] = ()  # 原帧导出里每条改写一项（CAN-TOOLS-03）：edit（第几条）、where、text、when、frames（hit、changed、unchanged、other_branch、not_only_if、too_short、overridden、first_ns、last_ns）及可选note；没有改写时为空元组，有内容时始终输出。
+    frame_edits: tuple[dict, ...] = ()  # 原帧导出里每条改写一项（CAN-TOOLS-03）：edit（第几条）、where、text、when、frames（hit、changed、unchanged、other_branch、not_only_if、too_short、overridden、first_ns、last_ns；按取值表、波形取值或相加相乘时另有与转换记录相同的几项，如outside_table、clamped、max_rounding、written）及可选table（取值文件）、note；没有改写时为空元组，有内容时始终输出。
     frame_protection: tuple[dict, ...] = ()  # 打开计数器与校验码校正时每个报文一项（CAN-TOOLS-03/C3）：protection（第几项）、where、text、message、algorithm、frames（frames、renumbered、recalculated、short、checked、mismatched、counted、gaps）与warning（原文件里不符的帧超过一半时的提醒，否则为None）；没打开校正时为空元组，有内容时始终输出。
     event_report: object = None  # 请求了事件报告时写报告所需的事实（输入文件的时间范围与规则说明）；没有请求时为None。只供写报告用，不写进清单JSON。
 
@@ -422,7 +422,10 @@ def _metadata_size(value) -> int:
 
 @dataclass(frozen=True)
 class OutputManifest:
-    """保存成功发布目录、清单和固定白名单表行数；legacy只在启用时出现。"""
+    """保存成功发布目录、清单和固定白名单表行数；legacy只在启用时出现。
+
+    html_report是给人看的HTML报告（HTML-REPORT-01）；没有写时为None。它不在output_files里，读结果的程序不必跳过它。
+    """
 
     run_id: str
     output_dir: Path
@@ -430,6 +433,7 @@ class OutputManifest:
     output_files: tuple[Path, ...]
     row_counts: tuple[tuple[str, int], ...]
     status: str = 'completed'
+    html_report: 'Path | None' = None  # 给人看的HTML报告“run_report_<时间后缀>.html”的路径，时间后缀与清单相同；没有写报告时为None。它不在output_files里。
 
     def __post_init__(self) -> None:
         """校验返回清单身份，不凭构造调用证明目录已发布。
@@ -441,6 +445,8 @@ class OutputManifest:
             raise ValueError('OutputManifest needs completed and a Path')
         if type(self.output_files) is not tuple or any(not isinstance(path, Path) for path in self.output_files):
             raise TypeError('Output paths must be a tuple of Path')
+        if self.html_report is not None and not isinstance(self.html_report, Path):
+            raise TypeError('The HTML report must be a Path, or None when no report was written')
         if type(self.row_counts) is not tuple or any(type(item) is not tuple or len(item) != 2
                 or item[0] not in ('events', 'segments', 'calculations', 'message_calculations', 'legacy_contributions', 'sequences','contributions','input_trace','selections','aggregations')
                 or type(item[1]) is not int or item[1] < 0 for item in self.row_counts):

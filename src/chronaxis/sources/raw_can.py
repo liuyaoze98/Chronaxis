@@ -59,7 +59,7 @@ class RawCANRecord:
             if self.source_time_ns is None:
                 raise ValueError('A date reference needs the export clock too')
             require_int64_ns(self.clock_anchor_ns)
-        if ((self.line_number is None and self.parser_version != 'blf-v1')
+        if ((self.line_number is None and self.parser_version not in ('blf-v1', 'mdf4-v1'))
                 or self.line_number is not None and (type(self.line_number) is not int or self.line_number < 1)
                 or type(self.sequence) is not int or self.sequence < 0):
             raise ValueError('A text CAN location needs a positive line and a non-negative record number')

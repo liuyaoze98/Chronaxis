@@ -13,7 +13,7 @@ The root sections below are siblings. For example, `signals` is not nested insid
 |---|---|
 | `config_version` | Required integer: `4`. Other analysis configuration versions are rejected. |
 | `dataset` | Required analysis identity, normally just `name`. `entity` and `session` inherit that name. Omit `domain` to use the actual observed range. See [Dataset and analysis range](dataset.md). |
-| `sources` | Input definitions. At least one must exist after shared definitions are expanded. ASC/BLF can be detected automatically; CSV and memory sources need their appropriate source type and reader settings. |
+| `sources` | Input definitions. At least one must exist after shared definitions are expanded. ASC, BLF and MF4 frames can be detected automatically; measured signals in MDF, CSV and memory sources need their appropriate source type and reader settings. |
 | `signals` | Signal definitions, which may come from shared definitions. CAN data can obtain `dtype` and `unit` from the DBC; decoded CSV and memory inputs need explicit definitions. See [Signals](signals.md) for `valid_for` defaults. |
 | `imports` | Optional ordered list of local shared files. They can supply `sources`, `signals`, and `derived`, one level deep. Duplicate definitions are rejected; intentional changes use `overrides`. See [Shared definitions](imports.md). |
 | `overrides` | Optional changes to allowed fields of existing named definitions. It cannot create new definitions. |
@@ -28,7 +28,7 @@ The root sections below are siblings. For example, `signals` is not nested insid
 | `calculations` | Ordinary calculations selected by `operation`, with an expression or condition and an optional scope. |
 | `message_calculations` | Calculations performed for individual matching messages. They have different interval semantics from ordinary time integration. |
 | `intervals` | Shared calculation-interval choice; defaults to actual intervals. A local `interval` overrides the shared choice. |
-| `outputs` | Defaults to readable CSV tables and a manifest. CSV/JSONL can be selected explicitly. Contribution details, signal exports, and raw CAN exports are off unless requested. |
+| `outputs` | Defaults to readable CSV tables, a manifest and an [HTML report](html-report.md) (`html_report: false` turns it off). CSV/JSONL can be selected explicitly. Contribution details, signal exports, and raw CAN exports are off unless requested. |
 | `execution` | File-reading worker count, calculation implementation, resource limits, and handling of incomplete data; every field can be omitted. See [Execution settings](execution.md). |
 | `diagnostics` | Optional diagnostics; all switches default to false. Enable them only for troubleshooting; see [Diagnostics](execution.md#diagnostics). |
 | `metadata` | Optional notes, default `{}`. `device_label` accepts any nonblank string and defaults to `pending` for both analysis and exports; other notes do not affect computation. See [Execution settings](execution.md). |
@@ -40,7 +40,7 @@ Field names are case-sensitive. Unknown fields are errors. A diagnostic may sugg
 
 For an ordinary BLF/ASC task, start from the [minimal quick-start configuration](quickstart.md) and add only what the task needs. Omit a field when its documented default, inheritance, or reliable detection already gives the behavior you want. User-assigned names use `name`; references identify their target with fields such as `source`, `rule`, or `window`. A CAN message number is `frame_id`, and the signal's DBC name is `field.signal`. Expressions refer to configured signal names.
 
-The manual's basic examples contain this root-level fragment: when one source has several ASC/BLF files, up to four workers read them in parallel. If `execution` already exists, set only its `process_count` child; do not add a second parent key.
+The manual's basic examples contain this root-level fragment: when one source has several ASC, BLF or MF4 frame files, up to four workers read them in parallel. If `execution` already exists, set only its `process_count` child; do not add a second parent key.
 
 ```yaml
 execution:          # Control how this analysis runs

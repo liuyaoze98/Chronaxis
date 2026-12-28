@@ -130,7 +130,10 @@ class FullDomainConfigurationTests(unittest.TestCase):
                     self.assertAlmostEqual(summary.value,.3 if mode=='actual' else .2)
 
     def test_signal_export_and_cancel_keep_one_read(self):
-        """信号CSV只含半开域内两个原值，在线网格按实际范围扩展；取消不遗留预算。"""
+        """信号CSV只含半开域内两个原值，在线网格按实际范围扩展；取消不遗留预算。
+        参数: 无。返回: None。异常: 断言失败。
+        依据: 功率在0、1、2秒为3、1、3 W，没有写分析范围，导出到最后一条记录2秒为止。原始采样三次更新都写出（SIGNAL-END-01）；
+        500毫秒网格的0.5秒由前两次更新得2，1.5秒以2秒的最后一条记录作右端得1+2×0.5=2（BUG-RESAMPLE-004），2秒不是网格点。"""
         import csv,json
         from chronaxis.results.signal_exports import SignalCSVWriter
         for backend in ('reference','numpy'):
@@ -145,8 +148,8 @@ class FullDomainConfigurationTests(unittest.TestCase):
                     name='resampled.csv' if resampled else 'original.csv'
                     with (export_root(published)/entry['directory']/name).open(encoding='utf-8') as handle:
                         rows=list(csv.DictReader(handle))
-                    self.assertEqual([r['value'] for r in rows],['3.0','2.0','1.0',''] if resampled else ['3.0','1.0'])
-                    if resampled:self.assertEqual(rows[-1]['reason'],'missing_right')
+                    self.assertEqual([r['value'] for r in rows],['3.0','2.0','1.0','2.0'] if resampled else ['3.0','1.0','3.0'])
+                    if resampled:self.assertEqual([(r['status'],r['reason']) for r in rows],[('observed',''),('estimated','')]*2)
         raw=self.config();raw['outputs']=dict(signal_csv=dict(signals=['power']))
         original=SignalCSVWriter.push;budgets=[]
         def cancel(owner,sample):

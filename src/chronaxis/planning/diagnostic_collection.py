@@ -98,6 +98,9 @@ def _specific_errors(error):
         yield from _specific_errors(child)
 
 
+_EDITS = '$.outputs.can_frames.edits'  # 改写在配置里的位置，见DiagnosticCollection.edit_issues。
+
+
 class DiagnosticCollection:
     """持有本次有限错误、阻断说明和无效对象；不保存输入或运行结果。"""
 
@@ -109,6 +112,7 @@ class DiagnosticCollection:
         self.invalid_nodes = set()
         self.invalid_sources = set()
         self.checking_derived = False
+        self.edit_issues = []
         validator = schema_validator(schema_name)
         if extensions is not None:
             from ..extensions import ExtensionRegistry
@@ -161,6 +165,8 @@ class DiagnosticCollection:
                                   'integer': 'integer', 'number': 'number', 'boolean': 'true/false', 'null': 'null'}
                     expected = issue.validator_value if type(issue.validator_value) is list else [issue.validator_value]
                     code, message = 'invalid_type', 'the value must be ' + ' or '.join(type_names.get(value, 'the required type') for value in expected)
+                    if path == ('outputs', 'html_report'):
+                        message += ', or an object with curves, extra_signals, pre and post'
                     if path[-2:] == ('conversion', 'input_unit') and issue.instance is None:
                         message = 'input_unit cannot be null; leave the field out to find the input unit automatically'
                         hint = 'delete input_unit, or write a non-empty unit string to set it'
@@ -185,10 +191,22 @@ class DiagnosticCollection:
                     relation = {'minimum': 'at least ', 'maximum': 'at most ',
                                 'exclusiveMinimum': 'more than ', 'exclusiveMaximum': 'less than '}[issue.validator]
                     message = 'the value must be ' + relation + str(issue.validator_value)
+                    if path[-2:] == ('bits', 'byte_count'):
+                        # 超过8个字节的位置只能改写或解码导出，分析里的信号必须是数（CAN-TOOLS-04/B3）：说明原因与去处。
+                        from ..sources.bit_fields import too_long_for_number
+                        problem = too_long_for_number(issue.instance)
+                        if problem is not None:
+                            message, hint = str(problem), problem.hint
                 elif issue.validator in ('minLength', 'maxLength', 'minItems', 'maxItems'):
                     subject = 'the text length must be ' if issue.validator.endswith('Length') else 'the number of list items must be '
                     relation = 'at least ' if issue.validator.startswith('min') else 'at most '
                     message = subject + relation + str(issue.validator_value)
+                elif issue.validator == 'uniqueItems' and path == ('outputs', 'html_report', 'extra_signals'):
+                    # 位置指到重复的那一项，写明是哪个名字；重复几处就报几处。
+                    for index, name in enumerate(issue.instance):
+                        if name in issue.instance[:index]:
+                            self.add(PlanValidationError(field_path_text((*path, index)), f'{name} is listed more than once', code, hint='list each signal once'))
+                    continue
                 elif issue.validator == 'not':
                     forbidden = issue.validator_value.get('required', ()) if type(issue.validator_value) is dict else ()
                     if type(issue.instance) is dict and len(forbidden) == 1:
@@ -217,6 +235,10 @@ class DiagnosticCollection:
                 if path and path[-1] == 'channel':
                     message = 'a channel must be an integer starting from 1'
                 self.add(PlanValidationError(field_path_text(path), message, code, hint=hint))
+        # 改写（outputs.can_frames.edits）的写法由results.frame_edit.read_edits核对，与转换配置同一套说明与改法；规范查出的先留着，
+        # 那里没有报错时才报（见finish），免得只给出规范的笼统文字（CAN-TOOLS-04/D1）。
+        self.edit_issues = [item for item in self.errors if item.path.startswith(_EDITS)]
+        self.errors = [item for item in self.errors if not item.path.startswith(_EDITS)]
 
     def add(self, error):
         """登记唯一错误。参数: PlanValidationError。返回: None。异常: 无。"""
@@ -254,6 +276,9 @@ class DiagnosticCollection:
 
     def finish(self):
         """有错则统一抛出，不返回残缺计划。参数: 无。返回: None。异常: PlanValidationError。"""
+        if self.edit_issues and not any(item.path.startswith(_EDITS) for item in self.errors):
+            for item in self.edit_issues:
+                self.add(item)
         if self.errors:
             # 拼写建议先于其缺项；操作名决定后续填写规则，先于其他独立字段错误。
             def priority(error):

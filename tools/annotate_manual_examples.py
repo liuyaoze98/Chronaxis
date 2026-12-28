@@ -4,6 +4,12 @@
 src/chronaxis/configuration/templates下的annotated.yaml默认注释模板。默认只检查：逐块生成注释并核对
 解析值不变，打印统计行，不写文件；参数--write才把结果写回。父子控制字段分别注释，数据标量列表保持紧凑。
 
+写回只补缺（BUG-DOC-008）：手册里的注释写好以后常由人工改过并经过审阅，词典不会跟着改。所以--write
+按块判断——一个代码块或文件里每个字段所在行都已有行尾注释时，这一块原文一字不动；有字段缺注释时才
+重写这一块，已有的注释照抄，只给缺的字段补词典里的句子。重写会丢掉独立成行的注释，这样的块连同缺
+注释的字段一起报出，不写。检查模式照旧按词典把每一块完整生成一遍，所以词典缺说明仍然查得出来；
+统计行里的“files prepared”是--write会改动的文件数。render仍是“全部按词典重新生成”，供测试与单段使用。
+
 片段：手册里有些代码块只展示某个列表项或对象里的几行（例如只写`time:`一段，说明放进来源列表项），
 根级键不是分析配置的根级字段。这时在词典逐条登记的路径里找唯一能容纳全部根级键的父路径，按
 “父路径.键”注释；找不到或不止一个时报错并列出候选，不猜测。片段整体缩进时结果保留同样的缩进。
@@ -31,6 +37,8 @@ ORDER = ['config_version','imports','dataset','sources','signals','derived','tra
          'sequences','calculations','aggregations','message_calculations','intervals','execution','diagnostics','outputs','metadata']
 # 与手册构建一致：只处理标成yaml或yml的围栏代码块。
 BLOCK = re.compile(r'(^[~`]{3}ya?ml\s*\n)(.*?)(^[~`]{3})', re.M | re.S)
+# 下载示例的文件头；prepare在重写示例时补在最前面，判断示例有没有变化时不算它。
+HEADER = '# 合成教学配置；请连同配套输入使用，数值仅用于复现本例。\n'
 
 
 class ExampleCommentError(ValueError):
@@ -113,7 +121,59 @@ def describe(path: str, value: object, parent: CommentedMap, problems: list[str]
         return None
 
 
-def annotate(node: object, prefix: str, example_path: str | None, problems: list[str]) -> None:
+def own_line_comment(node: CommentedMap, key: object) -> str | None:
+    """取映射里一个键所在行的行尾注释文字。
+
+    ruamel把键后面的注释记在这个键的注释槽里，同一个记号还会带上紧跟其后的独立注释行；
+    只有记号起始行就是键所在行、且第一行以#开头时，才是这个键自己的行尾注释。
+
+    参数:
+        node: ruamel往返解析得到的多行映射；须带行号信息。
+        key: 映射里的一个键。
+    返回: 注释文字（不含#与两端空白）；这一行没有注释或注释为空时为None。
+    异常: 无。
+    """
+    line = node.lc.key(key)[0]
+    for slot in node.ca.items.get(key) or []:
+        for token in slot if isinstance(slot, list) else [slot]:
+            if token is not None and token.start_mark.line == line:
+                first = token.value.split('\n', 1)[0].strip()
+                if first.startswith('#'):
+                    return first[1:].strip() or None
+    return None
+
+
+def existing_comments(node: object, prefix: str, found: dict[str, str], missing: list[str]) -> None:
+    """按annotate同样的路径规则，收集一段YAML里已有的行尾注释与缺注释的字段。
+
+    只看annotate会加注释的位置：多行映射的每个键。内联映射的子键由父行一并说明，不单独算。
+
+    参数:
+        node: ruamel往返解析得到的映射、列表或标量；只读。
+        prefix: 该节点在完整配置里的路径，含义同annotate。
+        found: 收集“字段路径到已有注释文字”；本函数只追加。
+        missing: 收集所在行没有注释的字段路径，按出现先后；本函数只追加。
+    返回: None。
+    异常: 无。
+    """
+    if isinstance(node, CommentedMap):
+        if node.fa.flow_style():
+            return
+        for key, child in node.items():
+            path = f'{prefix}.{key}' if prefix else str(key)
+            text = own_line_comment(node, key)
+            if text is None:
+                missing.append(path)
+            else:
+                found[path] = text
+            existing_comments(child, path, found, missing)
+    elif isinstance(node, CommentedSeq):
+        for index, child in enumerate(node):
+            existing_comments(child, f'{prefix}[{index}]', found, missing)
+
+
+def annotate(node: object, prefix: str, example_path: str | None, problems: list[str],
+             kept: dict[str, str] | None = None) -> None:
     """给一个节点及其全部子节点加行尾注释，缺说明的字段记入problems而不在第一处中止。
 
     参数:
@@ -122,6 +182,7 @@ def annotate(node: object, prefix: str, example_path: str | None, problems: list
             片段的根为推断出的父路径，如message_calculations[]。
         example_path: 下载示例相对examples目录的路径；页面代码块与模板为None。
         problems: 收集问题文字的列表；本函数只追加，不清空。
+        kept: 字段路径到原有注释文字；列在其中的字段照抄原注释，不用词典里的句子。None为全部按词典。
     返回: None；注释直接写入node。
     异常: ValueError为内联教学映射里出现嵌套结构。
     """
@@ -172,9 +233,12 @@ def annotate(node: object, prefix: str, example_path: str | None, problems: list
                         explanation = None
                 if explanation is not None:
                     explanation += '；' + '；'.join(parts)
+            # 原来就有注释的字段照抄原文；词典里有没有这个字段的说明上面照样查过。
+            if kept and path in kept:
+                explanation = kept[path]
             if explanation is not None:
                 node.yaml_add_eol_comment(explanation, key=key)
-            annotate(child, path, example_path, problems)
+            annotate(child, path, example_path, problems, kept)
     elif isinstance(node, CommentedSeq):
         # 全是标量的列表写成一行，含映射或列表的写成多行。
         if all(not isinstance(child, (CommentedMap, CommentedSeq)) for child in node):
@@ -182,7 +246,7 @@ def annotate(node: object, prefix: str, example_path: str | None, problems: list
         else:
             node.fa.set_block_style()
         for index, child in enumerate(node):
-            annotate(child, f'{prefix}[{index}]', example_path, problems)
+            annotate(child, f'{prefix}[{index}]', example_path, problems, kept)
 
 
 def fragment_parent(parser: YAML, text: str, value: object, example_path: str | None) -> str:
@@ -232,21 +296,43 @@ def fragment_parent(parser: YAML, text: str, value: object, example_path: str | 
     raise ExampleCommentError([f'根级键{"、".join(unknown)}在词典里没有根级说明，也找不到能容纳全部根级键{listed}的唯一父路径{detail}'])
 
 
-def render(text: str, example_path: str | None = None) -> str:
-    """给一个YAML代码块或文件加注释，返回解析值相同的YAML文本。
+def dedent(text: str) -> tuple[int, str]:
+    """去掉一段YAML的整体缩进。片段放在列表项里时常整体缩进，先去掉再解析，写回时补上。
 
     参数:
-        text: 一个YAML代码块或文件的原文；可以整体缩进（片段放在列表项里时常见）。
-        example_path: 下载示例相对examples目录的路径，用于少数按文件给专门说明的字段；页面代码块与模板为None。
-    返回: 加好注释的同义YAML文本，以换行结尾；原文整体缩进时结果保留同样的缩进；同块注释对齐到同一列。
-    异常: ExampleCommentError为有字段缺说明或片段找不到唯一父路径，problems列出本块全部问题；
-        ValueError为内联教学映射含嵌套结构；AssertionError为注释改写改变了解析值或单BLF说明不能定位；
-        YAMLError为原文不是合法YAML。
+        text: 一个YAML代码块或文件的原文。
+    返回: 二元组——公共缩进的空格数（没有缩进为0）、去掉公共缩进后的文本。
+    异常: 无。
     """
-    # 片段整体缩进时先去掉公共缩进再解析，写回时补上，避免把示意位置的缩进丢掉。
     lines = [line for line in text.splitlines() if line.strip()]
     indent = min((len(line) - len(line.lstrip(' ')) for line in lines), default=0)
-    body = '\n'.join(line[indent:] for line in text.split('\n')) if indent else text
+    return indent, '\n'.join(line[indent:] for line in text.split('\n')) if indent else text
+
+
+def reindent(result: str, indent: int) -> str:
+    """把生成结果补回原来的整体缩进，空行不补。
+
+    参数:
+        result: 没有整体缩进的YAML文本。
+        indent: 要补的空格数；0时原样返回。
+    返回: 补好缩进的文本。
+    异常: 无。
+    """
+    if not indent:
+        return result
+    return '\n'.join(' ' * indent + line if line else line for line in result.split('\n'))
+
+
+def generate(body: str, example_path: str | None, kept: dict[str, str] | None) -> str:
+    """给一段已去掉整体缩进的YAML生成注释。
+
+    参数:
+        body: 已去掉整体缩进的YAML原文。
+        example_path: 同render。
+        kept: 字段路径到原有注释文字，这些字段照抄原注释；None为全部按词典生成。
+    返回: 加好注释的YAML文本，以换行结尾，没有整体缩进；同块注释对齐到同一列。
+    异常: 同render，只是不核对解析值是否改变（由调用方核对）。
+    """
     parser = new_parser()
     value = parser.load(body)
     before = YAML(typ='safe').load(body)
@@ -260,7 +346,7 @@ def render(text: str, example_path: str | None = None) -> str:
             if key in value:
                 value.move_to_end(key)
     problems = []
-    annotate(value, prefix, example_path, problems)
+    annotate(value, prefix, example_path, problems, kept)
     if problems:
         raise ExampleCommentError(problems)
     stream = StringIO()
@@ -300,9 +386,66 @@ def render(text: str, example_path: str | None = None) -> str:
 
         result, count = re.subn(r'^(\s*)decode_policy: legacy[^\n]*$', legacy_notes, result, flags=re.M)
         assert count == 1, '单BLF教学说明未能准确定位'
-    if indent:
-        result = '\n'.join(' ' * indent + line if line else line for line in result.split('\n'))
-    assert before == YAML(typ='safe').load(result), '注释改写改变了配置值'
+    return result
+
+
+def render(text: str, example_path: str | None = None) -> str:
+    """给一个YAML代码块或文件全部按词典重新加注释，返回解析值相同的YAML文本。原有注释不保留。
+
+    参数:
+        text: 一个YAML代码块或文件的原文；可以整体缩进（片段放在列表项里时常见）。
+        example_path: 下载示例相对examples目录的路径，用于少数按文件给专门说明的字段；页面代码块与模板为None。
+    返回: 加好注释的同义YAML文本，以换行结尾；原文整体缩进时结果保留同样的缩进；同块注释对齐到同一列。
+    异常: ExampleCommentError为有字段缺说明或片段找不到唯一父路径，problems列出本块全部问题；
+        ValueError为内联教学映射含嵌套结构；AssertionError为注释改写改变了解析值或单BLF说明不能定位；
+        YAMLError为原文不是合法YAML。
+    """
+    indent, body = dedent(text)
+    result = reindent(generate(body, example_path, None), indent)
+    assert YAML(typ='safe').load(body) == YAML(typ='safe').load(result), '注释改写改变了配置值'
+    return result
+
+
+def fill(text: str, example_path: str | None = None) -> str:
+    """只补缺的注释：每个字段都已有行尾注释时原文一字不动，否则重写这一块并照抄已有注释。
+
+    先按render完整生成一遍，所以词典缺说明、片段父路径不唯一等问题与render报得一样；
+    结果只在有字段缺注释时才不同于原文。
+
+    参数:
+        text: 一个YAML代码块或文件的原文；可以整体缩进。
+        example_path: 同render。
+    返回: 每个字段都已有注释时就是text本身；否则是重写后的文本——已有注释的字段照抄原注释，
+        缺注释的字段补词典里的句子，版式（键序、对齐、缩进）同render。
+    异常: 同render；另外ExampleCommentError为这一块有独立成行的注释而重写保不住，或重写后原有注释对不上，
+        问题文字列出缺注释的字段，供人工补写。
+    """
+    render(text, example_path)
+    indent, body = dedent(text)
+    parser = new_parser()
+    value = parser.load(body)
+    prefix = fragment_parent(parser, body, value, example_path)
+    found, missing = {}, []
+    existing_comments(value, prefix, found, missing)
+    if not missing:
+        return text
+    result = generate(body, example_path, found)
+    listed = '、'.join(missing)
+    problems = []
+    # 独立成行的注释不属于任何字段，重写时保不住；工具自己会重新写出的（编辑器关联、单BLF说明）不算丢。
+    present = {line.strip() for line in result.splitlines()}
+    lost = [line.strip() for line in body.splitlines() if line.strip().startswith('#') and line.strip() not in present]
+    if lost:
+        problems.append(f'有{len(lost)}行独立成行的注释在补注释时保不住（第一行：{lost[0]}）；请手工给缺注释的字段补上：{listed}')
+    again, absent = {}, []
+    existing_comments(new_parser().load(result), prefix, again, absent)
+    changed = [path for path, old in found.items() if again.get(path) != old]
+    if changed or absent:
+        problems.append(f'重写后原有注释对不上（{"、".join(changed + absent)}）；请手工给缺注释的字段补上：{listed}')
+    if problems:
+        raise ExampleCommentError(problems)
+    result = reindent(result, indent)
+    assert YAML(typ='safe').load(body) == YAML(typ='safe').load(result), '注释改写改变了配置值'
     return result
 
 
@@ -318,7 +461,8 @@ def blocks(text: str) -> Iterator[tuple[int, int, re.Match[str]]]:
         yield number, text.count('\n', 0, match.start()) + 1, match
 
 
-def attempt(text: str, example_path: str | None, where: str, problems: list[str]) -> str | None:
+def attempt(text: str, example_path: str | None, where: str, problems: list[str],
+            keep_existing: bool = True) -> str | None:
     """处理一块或一份文件，失败时把全部问题加上位置记入problems。
 
     参数:
@@ -326,11 +470,12 @@ def attempt(text: str, example_path: str | None, where: str, problems: list[str]
         example_path: 同render。
         where: 位置说明，如“Docs/Current/inputs.md 第9个YAML代码块（第367行起）”。
         problems: 收集带位置问题文字的列表；本函数只追加。
-    返回: render的结果；失败时为None。
+        keep_existing: True用fill只补缺的注释，False用render全部按词典重新生成。
+    返回: fill或render的结果；失败时为None。
     异常: 无；缺说明、父路径不唯一、解析值改变、内联映射嵌套与YAML语法错误都转成问题文字，其余异常原样传出。
     """
     try:
-        return render(text, example_path)
+        return fill(text, example_path) if keep_existing else render(text, example_path)
     except ExampleCommentError as error:
         problems.extend(f'{where}：{problem}' for problem in error.problems)
     except (ValueError, AssertionError, YAMLError) as error:
@@ -344,7 +489,7 @@ def prepare(repo: Path = REPO) -> tuple[dict[Path, str], int, list[str]]:
     参数:
         repo: 仓库根目录；读取其下Docs/Current/*.md、Docs/Current/examples/**/*.yaml与
             src/chronaxis/configuration/templates/**/annotated.yaml。
-    返回: 三元组——待写文件（路径到新全文；页面只含会变化的，示例与模板全部列入）、处理的YAML块与文件总数、
+    返回: 三元组——待写文件（路径到新全文；只含有字段缺注释、补过以后会变化的文件）、处理的YAML块与文件总数、
         问题文字列表（每条以“相对仓库的文件路径 第N个YAML代码块（第L行起）”或“文件路径（整份文件）”开头；
         没有问题时为空列表）。
     异常: 读取文件的OSError原样传出。
@@ -368,25 +513,32 @@ def prepare(repo: Path = REPO) -> tuple[dict[Path, str], int, list[str]]:
     for path in sorted((docs / 'examples').rglob('*.yaml')):
         count += 1
         relative = path.relative_to(docs / 'examples').as_posix()
-        rendered = attempt(path.read_text(encoding='utf8'), relative, f'{path.relative_to(repo).as_posix()}（整份文件）', problems)
-        if rendered is not None:
-            pending[path] = '# 合成教学配置；请连同配套输入使用，数值仅用于复现本例。\n' + rendered
+        text = path.read_text(encoding='utf8')
+        # 文件头由本工具补，不属于任何字段；比较前先拿掉，重写时再补在最前面。
+        body = text[len(HEADER):] if text.startswith(HEADER) else text
+        rendered = attempt(body, relative, f'{path.relative_to(repo).as_posix()}（整份文件）', problems)
+        if rendered is not None and rendered != body:
+            pending[path] = HEADER + rendered
     # config init默认注释版也使用同一职责词典；显式minimal风格保留其少注释用途。
     # 模板是程序写给用户的文件，注释用英文（EN-OUTPUT-01/D1）：先生成中文注释，再按对照表逐条换成英文。
     for path in sorted((repo / 'src/chronaxis/configuration/templates').rglob('annotated.yaml')):
         count += 1
         where = f'{path.relative_to(repo).as_posix()}（整份文件）'
-        rendered = attempt(path.read_text(encoding='utf8'), None, where, problems)
-        if rendered is not None:
-            english, missing = to_english(rendered)
-            # 对照表缺的注释逐条报出，与缺中文说明一样整次不写文件。
-            problems.extend(f'{where} 缺英文注释：{text}' for text in missing)
-            pending[path] = english
+        text = path.read_text(encoding='utf8')
+        # 先全部按词典生成一遍，核对词典里每条用得到的注释都有英文；对照表缺的逐条报出，与缺中文说明一样整次不写文件。
+        generated = attempt(text, None, where, problems, keep_existing=False)
+        if generated is None:
+            continue
+        problems.extend(f'{where} 缺英文注释：{comment_text}' for comment_text in to_english(generated)[1])
+        # 再只补缺：模板里已有的英文注释照抄，新补的中文注释换成英文。
+        rendered = attempt(text, None, where, problems)
+        if rendered is not None and rendered != text:
+            pending[path] = to_english(rendered)[0]
     return pending, count, problems
 
 
 def main(argv: list[str] | None = None, repo: Path = REPO) -> int:
-    """命令行入口：默认只检查，--write在全部通过后才写回文件。
+    """命令行入口：默认只检查，--write在全部通过后才把补了注释的文件写回，其余文件不动。
 
     参数:
         argv: 命令行参数，不含程序名；None时读sys.argv。

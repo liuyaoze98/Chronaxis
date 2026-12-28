@@ -91,7 +91,7 @@ _variants(word: str) -> set
 
 返回类型：set。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:57`](../../../src/chronaxis/sources/raw_csv_batch.py#L57)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:57`](../../../src/chronaxis/sources/raw_csv_batch.py#L57)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_table"></a>
 ## `_table`
@@ -120,7 +120,7 @@ _table(name: str, mapping: 'ColumnMapping', codec: str) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:67`](../../../src/chronaxis/sources/raw_csv_batch.py#L67)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:67`](../../../src/chronaxis/sources/raw_csv_batch.py#L67)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_fixed_value"></a>
 ## `_fixed_value`
@@ -146,7 +146,7 @@ _fixed_value(name: str, mapping: 'ColumnMapping')
 
 无。布局构造时已经核对过固定值能映射成合法的值，这里按同样的规则再取一次。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:89`](../../../src/chronaxis/sources/raw_csv_batch.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:89`](../../../src/chronaxis/sources/raw_csv_batch.py#L89)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CSVBatchUnavailable"></a>
 ## `CSVBatchUnavailable`
@@ -160,7 +160,7 @@ class CSVBatchUnavailable(Exception)
 继承关系：Exception。下表列本类声明的字段；基类字段及其约束见对应类型链接。
 
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:97`](../../../src/chronaxis/sources/raw_csv_batch.py#L97)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:97`](../../../src/chronaxis/sources/raw_csv_batch.py#L97)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CSVBatchPlan"></a>
 ## `CSVBatchPlan`
@@ -184,7 +184,7 @@ class CSVBatchPlan
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('delimiter', 'width', 'time', 'time_format', 'unit_digits', 'identifier', 'id_base', 'data', 'contiguous', 'channel', 'channel_origin', 'flags', 'kind', 'code', 'length', 'length_base', 'needs_flags')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:101`](../../../src/chronaxis/sources/raw_csv_batch.py#L101)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:101`](../../../src/chronaxis/sources/raw_csv_batch.py#L101)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CSVBatchPlan-build"></a>
 ### `CSVBatchPlan.build`
@@ -215,7 +215,7 @@ CSVBatchPlan；这个来源不适合整批解析时返回None（调用方整文�
 
 返回类型：[CSVBatchPlan](chronaxis.sources.raw_csv_batch.md#api-CSVBatchPlan) &#124; None。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:116`](../../../src/chronaxis/sources/raw_csv_batch.py#L116)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:116`](../../../src/chronaxis/sources/raw_csv_batch.py#L116)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CSVBlock"></a>
 ## `CSVBlock`
@@ -243,7 +243,7 @@ class CSVBlock
 |---|---|---|---|---|
 |`__slots__`|tuple[str, ...]|类成员，不作为构造参数填写|('raw', 'count', 'start', 'newline', 'has_quote', 'fast', 'skip_ok', 'id_ok', 'stamp', 'identifier', 'channel', 'extended', 'rx', 'dlc', 'size', 'data', 'time_begin', 'time_length', 'rows')|限定实例内部可保存的属性名；这些名称是实现布局，调用者不把它们作为配置填写。|
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:190`](../../../src/chronaxis/sources/raw_csv_batch.py#L190)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:190`](../../../src/chronaxis/sources/raw_csv_batch.py#L190)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block"></a>
 ## `scan_csv_block`
@@ -273,7 +273,7 @@ CSVBlock。
 
 返回类型：[CSVBlock](chronaxis.sources.raw_csv_batch.md#api-CSVBlock)。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:209`](../../../src/chronaxis/sources/raw_csv_batch.py#L209)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:209`](../../../src/chronaxis/sources/raw_csv_batch.py#L209)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-quality"></a>
 ### `scan_csv_block.quality`
@@ -300,7 +300,7 @@ scan_csv_block.quality(rows: 'np.ndarray | None') -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:247`](../../../src/chronaxis/sources/raw_csv_batch.py#L247)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:247`](../../../src/chronaxis/sources/raw_csv_batch.py#L247)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-fields"></a>
 ### `scan_csv_block.fields`
@@ -332,7 +332,7 @@ dict——id_ok、identifier；only_id为False时另有fast、matched_high、sta
 
 返回类型：dict。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:280`](../../../src/chronaxis/sources/raw_csv_batch.py#L280)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:280`](../../../src/chronaxis/sources/raw_csv_batch.py#L280)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-fields-cell"></a>
 ### `scan_csv_block.fields.cell`
@@ -360,7 +360,7 @@ scan_csv_block.fields.cell(position: int, strip: bool) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:295`](../../../src/chronaxis/sources/raw_csv_batch.py#L295)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:295`](../../../src/chronaxis/sources/raw_csv_batch.py#L295)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-fields-at"></a>
 ### `scan_csv_block.fields.at`
@@ -388,7 +388,7 @@ int64数组。
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:318`](../../../src/chronaxis/sources/raw_csv_batch.py#L318)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:318`](../../../src/chronaxis/sources/raw_csv_batch.py#L318)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-fields-decimal"></a>
 ### `scan_csv_block.fields.decimal`
@@ -417,7 +417,7 @@ scan_csv_block.fields.decimal(begin: np.ndarray, length: np.ndarray, digits: int
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:322`](../../../src/chronaxis/sources/raw_csv_batch.py#L322)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:322`](../../../src/chronaxis/sources/raw_csv_batch.py#L322)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-fields-hexadecimal"></a>
 ### `scan_csv_block.fields.hexadecimal`
@@ -447,7 +447,7 @@ scan_csv_block.fields.hexadecimal(begin: np.ndarray, length: np.ndarray, digits:
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:333`](../../../src/chronaxis/sources/raw_csv_batch.py#L333)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:333`](../../../src/chronaxis/sources/raw_csv_batch.py#L333)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-fields-number"></a>
 ### `scan_csv_block.fields.number`
@@ -477,7 +477,7 @@ scan_csv_block.fields.number(begin: np.ndarray, length: np.ndarray, base: 'int |
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:352`](../../../src/chronaxis/sources/raw_csv_batch.py#L352)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:352`](../../../src/chronaxis/sources/raw_csv_batch.py#L352)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-fields-word"></a>
 ### `scan_csv_block.fields.word`
@@ -506,7 +506,7 @@ scan_csv_block.fields.word(begin: np.ndarray, length: np.ndarray, table: list) -
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:364`](../../../src/chronaxis/sources/raw_csv_batch.py#L364)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:364`](../../../src/chronaxis/sources/raw_csv_batch.py#L364)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-fields-flag"></a>
 ### `scan_csv_block.fields.flag`
@@ -533,7 +533,7 @@ int8数组，1为True、0为False、-1为布局没有这个字段；读不出的
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:379`](../../../src/chronaxis/sources/raw_csv_batch.py#L379)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:379`](../../../src/chronaxis/sources/raw_csv_batch.py#L379)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-scan_csv_block-spread"></a>
 ### `scan_csv_block.spread`
@@ -561,4 +561,4 @@ scan_csv_block.spread(values: np.ndarray, fill: int=0) -> np.ndarray
 
 返回类型：np.ndarray。
 
-源码：[`src/chronaxis/sources/raw_csv_batch.py:531`](../../../src/chronaxis/sources/raw_csv_batch.py#L531)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/sources/raw_csv_batch.py:531`](../../../src/chronaxis/sources/raw_csv_batch.py#L531)（行号对应 Chronaxis 0.7.0 源码）。

@@ -2,7 +2,7 @@
 
 
 
-`sources`位于配置根级，是来源对象的列表。每项说明从哪里读取数据、怎样解释原时间；只有一个来源时，不必填写来源名或`signals[].source`。BLF/ASC由文件扩展名识别；填日志路径和DBC后，再配置[信号绑定](signals.md)。分析对象和请求范围由[dataset](dataset.md)控制。
+`sources`位于配置根级，是来源对象的列表。每项说明从哪里读取数据、怎样解释原时间；只有一个来源时，不必填写来源名或`signals[].source`。BLF、ASC、MF4由文件扩展名识别；填日志路径和DBC后，再配置[信号绑定](signals.md)。分析对象和请求范围由[dataset](dataset.md)控制。
 
 程序中负责打开来源、读取记录并解释内容的组件称为读取器。`source_type`选择它要处理的格式：CSV物理量列先由文本解析成值，CAN报文字节先按DBC解码成物理量。后续`signals`把得到的值命名、按需换算并检查有效性。因此“原始值”须结合阶段理解：信号字段中的原始值已经完成CSV解析或DBC解码，不一定是文件里最初的文字或字节。
 
@@ -10,14 +10,15 @@
 
 |你已有的数据|是否填写source_type|还需要什么|
 |---|---|---|
-|BLF或ASC报文日志、连续日志目录|不填；按扩展名识别，也允许混合格式|DBC与要使用的报文ID/信号名|
+|BLF、ASC或MF4报文日志、连续日志目录|不填；按扩展名识别，也允许混合格式|DBC与要使用的报文ID/信号名|
 |每行有时间和信号列的CSV|填写signal_csv|时间列、时间单位、信号类型和单位|
 |含ID和十六进制字节的原始CSV|填写raw_can_csv|DBC、时间格式，以及时间/ID/数据列的映射|
+|测量软件录下物理量的MDF、MF4文件（没有报文，不需要DBC）|填写signal_mdf|通道名；写法见[读写MDF、MF4文件](mdf-files.md#mdf-signals)|
 |Python中已整理好的时间和值|填写memory|内存记录及信号定义|
 
-AnalysisRunner支持表中的BLF、ASC、原始CAN CSV、信号CSV和内存来源，也支持默认的`asc_or_blf`来源：按扩展名识别ASC/BLF，同一来源可依次读取两种格式。`signal_csv`专门读取已解码的物理量列；它不能直接把报文字节当成电压或电流。
+AnalysisRunner支持表中的BLF、ASC、MF4、原始CAN CSV、信号CSV、测量信号文件和内存来源，也支持默认的`asc_or_blf`来源：按扩展名识别ASC、BLF和MF4（`.mf4`、`.mdf`），同一来源可依次读取几种格式。一个MF4文件里装的是报文还是物理量，用[`chronaxis inspect`](mdf-files.md#mdf-inspect)看。`signal_csv`专门读取已解码的物理量列；它不能直接把报文字节当成电压或电流。
 
-同一来源有多个ASC/BLF文件时，`execution.process_count`可以让不同文件并行读取和解码，再按选定顺序送入同一个分析会话；CSV、内存和多个来源联合分析保持1，多次独立试验用[批量任务](batch.md)并行。取值和适用条件见[连续记录多进程](continuous-files.md)。
+同一来源有多个ASC、BLF或MF4报文文件时，`execution.process_count`可以让不同文件并行读取和解码，再按选定顺序送入同一个分析会话；CSV、内存、测量信号和多个来源联合分析保持1，多次独立试验用[批量任务](batch.md)并行。取值和适用条件见[连续记录多进程](continuous-files.md)。
 
 ### 先运行一个完整任务
 
@@ -40,12 +41,12 @@ chronaxis run analysis.yaml --output can-result
 |字段|数据类型|必填|默认值|填写内容与作用|
 |---|---|---|---|---|
 |name|字符串|否|source_1、source_2等|给来源取计划内唯一名称。只有一个可用来源时，signals.source也可省略；多个候选时必须明确选择。|
-|source_type|字符串|否|asc_or_blf|默认按扩展名识别ASC/BLF，可混合读取。仅要ASC可填can_asc，仅要BLF可填can_blf；CSV必须明确signal_csv或raw_can_csv，内存必须填memory。|
-|file_merge|字符串|否|merge_by_time|同一ASC/BLF来源的几个文件在时间上怎么接。merge_by_time：所有报文按记录时间排，文件时间不改，要求文件内部所需记录有序；strict_validation：按paths先后一个接一个读，后一个文件开头比前一个结尾早就报错；move_to_follow：后一个文件整体挪到前一个后面，第一帧在前一个文件最后一帧之后1微秒。不写时按merge_by_time处理，另有细则：单个文件、各文件时间不能相互比较（有ASC没有日期、BLF与ASC混用）时按先后读；多来源、批量任务内、`reader.decode_scope: all`时报错，提示改写strict_validation或move_to_follow。旧取值concatenate、time_order、auto报错并提示新名字。不能填null；CSV和memory不支持此字段。进程数单独由execution.process_count控制。时间轴示意图与完整说明见[文件的时间如何接续](continuous-files.md#file-merge)。|
+|source_type|字符串|否|asc_or_blf|默认按扩展名识别ASC、BLF和MF4，可混合读取。仅要ASC可填can_asc，仅要BLF可填can_blf，仅要MF4可填can_mdf（扩展名为`.dat`的报文文件必须填）；MDF、MF4里的测量信号必须填signal_mdf，CSV必须明确signal_csv或raw_can_csv，内存必须填memory。|
+|file_merge|字符串|否|merge_by_time|同一ASC、BLF、MF4报文来源的几个文件在时间上怎么接。merge_by_time：所有报文按记录时间排，文件时间不改，要求文件内部所需记录有序；strict_validation：按paths先后一个接一个读，后一个文件开头比前一个结尾早就报错；move_to_follow：后一个文件整体挪到前一个后面，第一帧在前一个文件最后一帧之后1微秒。不写时按merge_by_time处理，另有细则：单个文件、各文件时间不能相互比较（有ASC或MF4没有日期、几种格式混用）时按先后读；多来源、批量任务内、`reader.decode_scope: all`时报错，提示改写strict_validation或move_to_follow。旧取值concatenate、time_order、auto报错并提示新名字。不能填null；CSV、memory和signal_mdf不支持此字段。进程数单独由execution.process_count控制。时间轴示意图与完整说明见[文件的时间如何接续](continuous-files.md#file-merge)。|
 |time|对象|否；CSV仍需声明时间单位|relative；CAN/内存单位s|组织时间类型、单位、共享起点和偏移。缺省来源起点相互独立，不自动宣称多个来源同步。|
 |metadata|对象|否|`{}`|记录本来源的说明信息。项目可自行填写键和值，例如采集仪型号；空对象或省略不增加说明。这里的键不会作为额外读取选项执行。|
 |path|路径文本或路径列表|文件来源须与paths二选一|无|可填文件、目录或通配符；与paths使用相同选择规则。通常统一使用paths；memory不填写。|
-|paths|路径文本或路径列表|文件来源须与path二选一|无|可填单文件、目录、通配符或显式列表，展开后为1～4096个文件。每个目录或通配符条目内发现的文件自然排序，显式列表条目保持原顺序，不再将全部条目混排；默认ASC/BLF、显式can_asc和raw_can_csv的每项也可用{path: 文件, offset: 2s}；默认ASC/BLF与can_asc的每项还可写start（见[逐文件开始时刻](#file-start)）。signal_csv与显式can_blf不接受逐文件offset或start。多个文件在时间上怎么接见file_merge项，默认按记录时间排（merge_by_time）。|
+|paths|路径文本或路径列表|文件来源须与path二选一|无|可填单文件、目录、通配符或显式列表，展开后为1～4096个文件。每个目录或通配符条目内发现的文件自然排序，显式列表条目保持原顺序，不再将全部条目混排；默认来源（ASC、BLF、MF4）、显式can_asc、can_mdf、signal_mdf和raw_can_csv的每项也可用{path: 文件, offset: 2s}；其中除raw_can_csv外，每项还可写start（见[逐文件开始时刻](#file-start)）。signal_csv与显式can_blf不接受逐文件offset或start。多个文件在时间上怎么接见file_merge项，默认按记录时间排（merge_by_time）。|
 
 用load_analysis_plan加载时，相对路径以配置文件所在目录为起点；用AnalysisPlan.from_dict构建时，以传入的base_dir为起点，未传则用当前工作目录。Windows路径照常写即可，但YAML里不要用双引号括起只写一个`\`的路径，见[路径的写法](configuration-language.md#windows-paths)。
 
@@ -64,12 +65,12 @@ execution:              # 与sources并列，控制本次分析的执行方式
 
 目录内 `part1.asc、part2.blf、part10.asc`最多由3个工作进程读取，主进程仍按1、2、10接续处理，保留跨文件信号和事件状态。只取ASC可写`paths: data/can/*.asc`；需要子目录时明确写`data/can/**/*.asc`。空目录或无匹配文件报错，不静默跳过。显式列表`[part10.asc, part2.asc]`保持原顺序。
 
-通配符末尾明确写成 `.asc`、`.blf`、`.csv` 或 `.txt` 时，扩展名匹配忽略字母大小写。例如 `data/can/*.asc` 也能找到 `part10.ASC`，`*.bLf` 也能找到 `.BLF` 文件；仍按来源类型筛选格式。文件名主体、目录名和其他通配符继续按操作系统的匹配规则处理，不能据此把整个路径视为大小写无关。需要递归查找时仍须显式写 `**`。
+通配符末尾明确写成 `.asc`、`.blf`、`.mf4`、`.mdf`、`.csv` 或 `.txt` 时，扩展名匹配忽略字母大小写。例如 `data/can/*.asc` 也能找到 `part10.ASC`，`*.bLf` 也能找到 `.BLF` 文件；仍按来源类型筛选格式。文件名主体、目录名和其他通配符继续按操作系统的匹配规则处理，不能据此把整个路径视为大小写无关。需要递归查找时仍须显式写 `**`。
 
-文件之间有已知时间偏移时，把它与文件写在一起，例如`paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`；偏移叠加来源的time.offset。逐文件偏移适用于默认ASC/BLF、显式can_asc和raw_can_csv；signal_csv与显式can_blf只支持来源统一的time.offset。适用来源也可写offsets数组，但不能与文件对象中的offset同时声明。独立试验要分别运行，见[批量任务](batch.md)。
+文件之间有已知时间偏移时，把它与文件写在一起，例如`paths: [{path: part1.asc, offset: 0s}, {path: part2.asc, offset: 100s}]`；偏移叠加来源的time.offset。逐文件偏移适用于默认来源（ASC、BLF、MF4）、显式can_asc、can_mdf、signal_mdf和raw_can_csv；signal_csv与显式can_blf只支持来源统一的time.offset。适用来源也可写offsets数组，但不能与文件对象中的offset同时声明。独立试验要分别运行，见[批量任务](batch.md)。
 
 <a id="file-start"></a>
-ASC的日期行和BLF文件头记下了文件开始的当地日期时间。它写错了、或者文件根本没有日期时，可在文件项中用start给出准确的开始时刻，例如`paths: [{path: CS_2.blf, start: '2026-07-03 15:59:06'}]`。start写不带时区的当地时间，格式为`YYYY-MM-DD HH:MM:SS`，可带最多9位小数，日期与时刻之间也可写`T`；时区写在来源的`time.timezone`。它替代文件自带的日期：导出按它写出原记录时间，`time_type: absolute`时按它换算UTC；relative的分析时间不变。只含BLF的来源写了start时，程序自动按ASC/BLF连续来源读取。常见用途：
+ASC的日期行、BLF和MF4的文件头记下了文件开始的日期时间。它写错了、或者文件根本没有日期时，可在文件项中用start给出准确的开始时刻，例如`paths: [{path: CS_2.blf, start: '2026-07-03 15:59:06'}]`。start写不带时区的当地时间，格式为`YYYY-MM-DD HH:MM:SS`，可带最多9位小数，日期与时刻之间也可写`T`；时区写在来源的`time.timezone`。它替代文件自带的日期：导出按它写出原记录时间，`time_type: absolute`时按它换算UTC；relative的分析时间不变。只含BLF的来源写了start时，程序自动按ASC/BLF连续来源读取。常见用途：
 
 - 记录仪把下午时刻写成不带PM的12小时制，例如文件名是15:58:53开始，BLF文件头却是03:59:06。
 - 转换工具把日期行写成转换文件的时刻，而行首时间又是一天中的秒数。
@@ -85,7 +86,7 @@ ASC的日期行和BLF文件头记下了文件开始的当地日期时间。它�
 |unit|字符串|CSV需要；CAN/内存可省略|CAN/内存s|声明时间列数字的单位或日期文本格式。s秒、ms毫秒、us微秒、ns纳秒、ISO8601日期文字；值来自文件格式说明。例如CSV的5000和ms表示5秒。BLF固定s；ISO8601用于absolute。|
 |clock|字符串|relative可省略；absolute不填|来源专属名称|为相对计时的共同零点命名。根据同步记录命名，例如test_button表示同一次试验按钮触发；同名只表达已经同步的声明，不会移动记录时间。|
 |offset|时间字符串|否|`"0s"`|给换算后的输入时间统一加一个偏移。根据校时结果填写，可正可负；CSV比共同零点提前2秒开始则填-2s，原5秒变为共同3秒。0s或省略不平移时间。|
-|timezone|字符串；signal_csv/memory还允许null|按来源与时间格式决定|不补时区|只为绝对时间提供所需时区。signal_csv/memory可用系统支持的地区名或固定偏移；ASC、BLF与原始CSV仅支持UTC或±HH:MM。ASC日期行与BLF文件头都是不带时区的当地时间，absolute时必须填写记录设备所在的时区；要保持0.1.0及以前BLF的结果，BLF填UTC。原始CSV的iso8601文字无时区时也要填写。relative以及原始CSV numeric不填写。|
+|timezone|字符串；signal_csv/memory还允许null|按来源与时间格式决定|不补时区|只为绝对时间提供所需时区。signal_csv/memory可用系统支持的地区名或固定偏移；ASC、BLF与原始CSV仅支持UTC或±HH:MM。ASC日期行与BLF文件头都是不带时区的当地时间，absolute时必须填写记录设备所在的时区；MF4一般在文件头记了世界时间，可以不填，见[几个文件与时间](mdf-files.md#mdf-files-time)；要保持0.1.0及以前BLF的结果，BLF填UTC。原始CSV的iso8601文字无时区时也要填写。relative以及原始CSV numeric不填写。|
 
 字段位置统一为`sources[].time.timezone`，但允许值依输入格式而异。ASC/原始CSV显式null无效；signal_csv/memory的null表示不补时区。已有时区的日期按其中偏移解释，不再使用分钟整数形式。
 
@@ -145,13 +146,13 @@ signals:                       # 分别绑定两个来源的信号
 
 ### CAN共同字段
 
-下表字段位于`sources[]`，适用于BLF、ASC和原始报文CSV；signal_csv和memory不使用DBC。
+下表字段位于`sources[]`，适用于BLF、ASC、MF4报文和原始报文CSV；signal_csv、signal_mdf和memory不使用DBC。
 
 |字段|数据类型|必填|默认值|可填写的值与含义|
 |---|---|---|---|---|
 |dbc_by_channel|对象|解码DBC信号时必填|无|决定每个通道用哪个DBC解码。根据日志显示或采集设备配置确定输入所在通道，配置编号从1开始，键写成无前导零的十进制文本；值是实际DBC路径。例如第一路通道填写{"1":"network.dbc"}，程序自动完成内部编号匹配。当前每个来源使用一个通道及其DBC。只导出原始报文、不解码信号时（例如只写`outputs.can_frames`）可以省略；省略后不能定义来自本来源的信号、报文计算或报文重采样，写了就在`$.sources[i].dbc_by_channel`报错。只为转换报文文件时用[报文文件转换](frame-convert.md)。信号全是[位段写法](signals.md#signal-bits)（`field.bits`，直接按字节和位取值）时也可以省略，这时通道写在信号上。|
 |reader|对象|原始CSV必填；其他CAN可省略|按格式取默认值|组织读取选项。共同的reader.decode_policy默认strict；文本格式及列布局见[文本输入](text-inputs.md)。reader中的各字段并非每种来源都接受。|
-|reader.input_check|字符串|否|`"auto"`|auto只检查本次任务用到的报文；full检查完整来源：全部报文的时间顺序，ASC与原始报文CSV还逐行检查每一行的写法。适用于can_blf、can_asc、asc_or_blf和raw_can_csv。auto下ASC与原始报文CSV里用不到的报文行不逐行检查，来源最早/最晚时间仍在同次读取中统计；详见下方检查范围。|
+|reader.input_check|字符串|否|`"auto"`|auto只检查本次任务用到的报文；full检查完整来源：全部报文的时间顺序，ASC与原始报文CSV还逐行检查每一行的写法。适用于can_blf、can_asc、can_mdf、asc_or_blf和raw_can_csv。auto下ASC与原始报文CSV里用不到的报文行不逐行检查，来源最早/最晚时间仍在同次读取中统计；详见下方检查范围。|
 
 ### BLF读取入口的额外选项
 
@@ -177,7 +178,7 @@ signals:                       # 分别绑定两个来源的信号
 <a id="decode-policy"></a>
 ### reader.decode_policy：CAN解码策略
 
-此字段位于每个CAN来源的reader映射内，控制如何处理DBC解码，适用于asc_or_blf、can_blf、can_asc、raw_can_csv；不是计算间隔或信号转换字段。替换已有来源bus的reader时，可写下面的子映射；只包含reader父键，不是完整sources列表：
+此字段位于每个CAN来源的reader映射内，控制如何处理DBC解码，适用于asc_or_blf、can_blf、can_asc、can_mdf、raw_can_csv；不是计算间隔或信号转换字段。替换已有来源bus的reader时，可写下面的子映射；只包含reader父键，不是完整sources列表：
 
 ```yaml
 reader:                  # 设置来源的读取选项；本片段放在对应sources列表项内
@@ -190,7 +191,7 @@ reader:                  # 设置来源的读取选项；本片段放在对应so
 |partial|显式允许短载荷的部分解码；能取得的值正常交付，取得不到的所需值无效。仍不接受损坏的报文结构。|
 |legacy|保留下方路径表所列行为；文本CAN长度严格且DecodeError失败，纯BLF政策不新增长度检查，解码失败可产生无效值。|
 
-默认asc_or_blf允许ASC/BLF混合；显式can_asc/can_blf限定对应格式。显式文件列表保持顺序，目录与通配符自然排序。ASC/CSV的文字和列结构首先由reader检查，decode_policy不能让无法解析的文本成为有效帧。经典CAN与DBC FD标记的支持范围见[信号定位](#can-field)。
+默认asc_or_blf允许ASC、BLF、MF4混合；显式can_asc、can_blf、can_mdf限定对应格式。显式文件列表保持顺序，目录与通配符自然排序。ASC/CSV的文字和列结构首先由reader检查，decode_policy不能让无法解析的文本成为有效帧。经典CAN与DBC FD标记的支持范围见[信号定位](#can-field)。
 
 ### 解码失败时各读取路径的处理
 
@@ -217,13 +218,13 @@ reader.decode_policy决定已选数据帧的长度检查与解码失败处理。
 
 表中只描述解码范围。输入结构、实际需要的时间及I/O错误仍按各自规则处理；`input_check: full`检查完整来源的时间顺序，不补充一份全帧DBC认证。
 
-路径由规范化后的source_type决定：can_asc、raw_can_csv和保留为asc_or_blf的混合路径使用文本CAN适配层；can_blf采用表中的纯BLF长度与DecodeError政策，其他异常的串行/并行区别见上文。省略source_type或填写asc_or_blf时，纯ASC归一为can_asc，包括设置了逐文件offsets的情况；纯BLF且未填offsets时归一为can_blf；混合ASC/BLF，或纯BLF且设置offsets时保留asc_or_blf。不能只看某一个文件后缀判断legacy行为。
+路径由规范化后的source_type决定：can_asc、can_mdf、raw_can_csv和保留为asc_or_blf的混合路径使用文本CAN适配层（MF4按表中文本CAN的规则处理）；can_blf采用表中的纯BLF长度与DecodeError政策，其他异常的串行/并行区别见上文。省略source_type或填写asc_or_blf时，纯ASC归一为can_asc、纯MF4归一为can_mdf，包括设置了逐文件offsets的情况；纯BLF且未填offsets时归一为can_blf；几种格式混合，或纯BLF且设置offsets时保留asc_or_blf。不能只看某一个文件后缀判断legacy行为。
 
 
 <a id="can-field"></a>
 ### signals[].field：选择CAN报文中的信号
 
-BLF、ASC和原始报文CSV使用相同的绑定结构。必填`frame_id`，以及`signal`与`bits`中的一个；唯一DBC通道可省略`channel`，field不接受message字段，报文由通道、ID和信号名定位。没有DBC、或报文不在DBC里时用`bits`直接按字节和位取值，写法与全部键见[没有DBC：直接按字节和位取值](signals.md#signal-bits)。
+BLF、ASC、MF4报文和原始报文CSV使用相同的绑定结构。必填`frame_id`，以及`signal`与`bits`中的一个；唯一DBC通道可省略`channel`，field不接受message字段，报文由通道、ID和信号名定位。没有DBC、或报文不在DBC里时用`bits`直接按字节和位取值，写法与全部键见[没有DBC：直接按字节和位取值](signals.md#signal-bits)。
 
 |字段|数据类型|必填及默认|填写内容与例子|
 |---|---|---|---|
@@ -252,7 +253,7 @@ DBC标为FD但日志实际为经典CAN的已支持兼容继续保留，并记录
 
 例如只按固定周期累计整份文件的消息能量，可能不需要报文时间；但找活动或筛选某段时间，就需要检查时间。运行explain后，可在 `input_requirements` 查看本次需要的信号和时间检查范围。未检查的记录不能据此认定为正确。
 
-普通ASC、混合ASC/BLF和原始报文CSV的`auto`模式只检查所需通道和报文ID的行：这些行的写法和数据长度要正确，时间按原顺序推进。用不到的报文行不逐行检查——无关Tx帧的微秒回退不会阻断分析，这些行里写错的时间、数据字节或长度也不会被报出。来源范围与记录顺序分开处理：最早/最晚观测时间仍在同次读取中统计，原始时间不改写。
+普通ASC、混合格式和原始报文CSV的`auto`模式只检查所需通道和报文ID的行：这些行的写法和数据长度要正确，时间按原顺序推进。用不到的报文行不逐行检查——无关Tx帧的微秒回退不会阻断分析，这些行里写错的时间、数据字节或长度也不会被报出。MF4同样只核对用到的报文的数据长度，其余报文只核对ID、通道与时间先后。来源范围与记录顺序分开处理：最早/最晚观测时间仍在同次读取中统计，原始时间不改写。
 
 `auto`下仍然逐行检查的有：ASC里不是普通数据帧的行（文件头、注释、触发块、状态行、错误帧、CAN FD帧，以及认不出是普通数据帧的行）；原始报文CSV里读不出报文ID的行；没写`dataset.domain`、要按整个文件确定时间范围时，原始报文CSV每读入一块（1 MiB文本）的第一行和最后一行，因此每个文件的第一行和最后一行总在其中。显式`full`逐行检查全部行；显式`full`或原帧导出仍拒绝全来源回退；目标报文及跨连续文件的目标时间回退始终报错，不自动排序、钳平或清洗。
 

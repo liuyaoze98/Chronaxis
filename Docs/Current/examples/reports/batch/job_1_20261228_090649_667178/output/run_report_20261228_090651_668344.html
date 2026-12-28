@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-dK+X34f44BMipMLw4L+h4M1gZ1oKfyMivZl42+QC14k='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronaxis analysis report</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 1400px; padding: 24px 28px 48px; background: #ffffff; color: #1c1c1c;
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; }
+h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+h2 { margin: 0 0 10px; padding-bottom: 4px; border-bottom: 1px solid #d9d9d9; font-size: 18px; }
+h3 { margin: 14px 0 6px; font-size: 14px; }
+h4 { margin: 18px 0 2px; font-size: 13px; }
+.when { margin: 0 0 6px; font-size: 13px; color: #555555; overflow-wrap: anywhere; }
+a { color: #1a5fb4; }
+header, section { margin-bottom: 28px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 28px; padding: 8px 12px;
+  border: 1px solid #d9d9d9; border-radius: 6px; background: #f6f7f9; }
+.result { margin: 0 0 12px; font-size: 16px; }
+.state { display: inline-block; padding: 1px 8px; border: 1px solid; border-radius: 4px; overflow-wrap: anywhere; }
+.good { color: #0b6424; background: #e7f5ea; }
+.bad { color: #a01414; background: #fdecec; }
+.warning { color: #704c00; background: #fff5d9; }
+.neutral { color: #3a3a3a; background: #f0f0f0; }
+.facts { border-collapse: collapse; }
+.facts th { padding: 2px 18px 2px 0; text-align: left; vertical-align: top; font-weight: 600; white-space: nowrap; color: #555555; }
+.facts td { padding: 2px 0; overflow-wrap: anywhere; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.scroll + .facts, .facts + .scroll, .facts + .facts, .notes + .scroll, .scroll + .scroll, .scroll + .notes, .facts + .notes { margin-top: 10px; }
+.scroll { max-height: 80vh; overflow: auto; border: 1px solid #d9d9d9; border-radius: 6px; }
+.data { width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.data th { position: sticky; top: 0; padding: 6px 10px; border-bottom: 1px solid #bdbdbd; background: #f0f2f5; text-align: left; vertical-align: bottom; }
+.data td { max-width: 480px; padding: 4px 10px; border-bottom: 1px solid #ececec; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+.data .n { text-align: right; }
+.data td.n { font-family: ui-monospace, Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace; font-variant-numeric: tabular-nums; }
+.more { margin: 6px 0 0; color: #555555; }
+.notes { margin: 0; padding-left: 20px; }
+.notes li { overflow-wrap: anywhere; white-space: pre-wrap; }
+figure { margin: 0 0 14px; }
+figcaption { margin-top: 4px; color: #555555; overflow-wrap: anywhere; }
+svg { display: block; max-width: 100%; height: auto; }
+@media print {
+  @page { margin: 12mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { max-width: none; padding: 0; font-size: 11px; }
+  nav { display: none; }
+  section, figure, tr, .facts, .notes li { break-inside: avoid; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  .scroll { max-height: none; overflow: visible; border: 0; }
+  .data { width: 100%; font-size: 10px; }
+  .data th { position: static; }
+  .data thead { display: table-header-group; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Chronaxis analysis report</h1>
+<p class="result"><span class="state good">completed: calculations 1 row</span></p>
+<table class="facts">
+<tr><th scope="row">created</th><td>2026-12-28 09:06:51 +08:00</td></tr>
+<tr><th scope="row">version</th><td>0.7.0</td></tr>
+</table>
+</header>
+<nav aria-label="Contents">
+<a href="#run">Run</a>
+<a href="#inputs">Input files</a>
+<a href="#settings">Settings</a>
+<a href="#signals">Signals</a>
+<a href="#definitions">Definitions</a>
+<a href="#results">Results</a>
+<a href="#quality">Data quality</a>
+<a href="#outputs">Output files</a>
+<a href="#notes">Notes</a>
+<a href="#record">Run record</a>
+</nav>
+<main>
+<section id="run">
+<h2>Run</h2>
+<table class="facts">
+<tr><th scope="row">config file</th><td>C:\Chronaxis-Work\report-samples\examples\batch\energy.yaml</td></tr>
+<tr><th scope="row">started</th><td>2026-12-28 09:06:51 +08:00</td></tr>
+<tr><th scope="row">finished</th><td>2026-12-28 09:06:51 +08:00</td></tr>
+<tr><th scope="row">elapsed</th><td>0.47 s</td></tr>
+<tr><th scope="row">processes</th><td>1</td></tr>
+<tr><th scope="row">backend</th><td>numpy</td></tr>
+</table>
+</section>
+<section id="inputs">
+<h2>Input files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">no.</th><th scope="col">file</th><th scope="col">format</th><th scope="col" class="n">size</th><th scope="col" class="n">frames</th><th scope="col">first frame</th><th scope="col">last frame</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>C:\Chronaxis-Work\report-samples\examples\batch\..\data\can\quickstart.asc</td><td>ASC</td><td class="n">209 bytes</td><td class="n">5</td><td>0 s</td><td>6 s</td></tr>
+</tbody>
+</table></div>
+<table class="facts">
+<tr><th scope="row">DBC files</th><td>C:\Chronaxis-Work\report-samples\examples\batch\..\data\can\teaching.dbc</td></tr>
+</table>
+</section>
+<section id="settings">
+<h2>Settings</h2>
+<table class="facts">
+<tr><th scope="row">dataset</th><td>energy</td></tr>
+<tr><th scope="row">time range</th><td>whole files (no time filter)</td></tr>
+<tr><th scope="row">source source_1</th><td>CAN text ASC<br>channel 1, DBC C:\Chronaxis-Work\report-samples\examples\batch\..\data\can\teaching.dbc</td></tr>
+<tr><th scope="row">result tables</th><td>readable_csv</td></tr>
+<tr><th scope="row">worker processes started</th><td>0</td></tr>
+<tr><th scope="row">output folder</th><td>C:\Chronaxis-Work\report-samples\examples\report-batch\job_1_20261228_090649_667178\output</td></tr>
+</table>
+</section>
+<section id="signals">
+<h2>Signals</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">signal</th><th scope="col">read from</th><th scope="col">unit</th><th scope="col">expires after</th></tr></thead>
+<tbody>
+<tr><td>power</td><td>channel 1, frame 0x100 (256), signal Power</td><td>W</td><td>3s (3 times the DBC period)</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="definitions">
+<h2>Definitions</h2>
+<h3>Calculations</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">name</th><th scope="col">what it is</th></tr></thead>
+<tbody>
+<tr><td>energy</td><td>integral (hold the previous value); the whole session; signal power; result unit J; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>sample_average</td><td>sample mean (each valid sample has the same weight); the whole session; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+<tr><td>time_average</td><td>time-weighted mean (weighted by valid duration); the whole session; signal power; result unit W; minimum valid coverage=0 (default), partial result policy report</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="results">
+<h2>Results</h2>
+<h3>Session results</h3>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col" class="n">energy (J)</th><th scope="col">energy status</th><th scope="col">energy note</th><th scope="col" class="n">sample_average (W)</th><th scope="col">sample_average status</th><th scope="col">sample_average note</th><th scope="col" class="n">time_average (W)</th><th scope="col">time_average status</th><th scope="col">time_average note</th></tr></thead>
+<tbody>
+<tr><td class="n">38.0</td><td>complete</td><td></td><td class="n">6.0</td><td>complete</td><td></td><td class="n">6.333333333333333</td><td>complete</td><td></td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="quality">
+<h2>Data quality</h2>
+<table class="facts">
+<tr><th scope="row">complete results</th><td>3</td></tr>
+<tr><th scope="row">partial results</th><td>0</td></tr>
+<tr><th scope="row">indeterminate results</th><td>0</td></tr>
+<tr><th scope="row">results without data</th><td>0</td></tr>
+</table>
+</section>
+<section id="outputs">
+<h2>Output files</h2>
+<div class="scroll" tabindex="0"><table class="data">
+<thead><tr><th scope="col">file</th><th scope="col" class="n">size</th><th scope="col" class="n">contents</th></tr></thead>
+<tbody>
+<tr><td><a href="session_results_20261228_090651_668344.csv">session_results_20261228_090651_668344.csv</a></td><td class="n">215 bytes</td><td class="n">1 row</td></tr>
+</tbody>
+</table></div>
+</section>
+<section id="notes">
+<h2>Notes</h2>
+<ul class="notes">
+<li>These signals are IEEE floats in the DBC, so value tables are not used for invalid codes: power. If needed, write decoded values in invalid_values, or write valid_range.</li>
+</ul>
+</section>
+<section id="record">
+<h2>Run record</h2>
+<ul class="notes">
+<li><a href="run_manifest_20261228_090651_668344.json">run_manifest_20261228_090651_668344.json</a></li>
+</ul>
+</section>
+</main>
+</body>
+</html>

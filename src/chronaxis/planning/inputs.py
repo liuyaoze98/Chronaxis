@@ -20,6 +20,7 @@ from ..core.types import SignalDType, TimeType
 # CSV只构造配置，不实例化文件读取器。
 from ..sources.csv_spec import SignalCSVSpec
 from ..sources.can_spec import LegacyCANSpec
+from ..sources.mdf_spec import MDFSignalSpec
 from ..sources.text_can_spec import CANTextSpec
 from ..legacy.records import PROFILE_ID, field_from_dict
 # 配置校验严格定位并深冻结元数据。
@@ -34,7 +35,9 @@ from .signal_validity import declared_valid_for
 from .input_defaults import source_defaults, source_reference
 from .input_paths import expand_source_files
 from .dbc_defaults import DBCDefaults
+from .mdf_defaults import MDFDefaults, mdf_field
 from .bit_signals import bit_locator
+from ..sources.frame_kinds import CAN_TEXT_SOURCES
 
 
 def decoded_dtype(raw: dict, config: SourceSpec | SignalCSVSpec, field: str, path: str) -> str:
@@ -136,14 +139,15 @@ def parse_sources(value, base: Path, bit_users: 'dict | None' = None) -> tuple[S
                     raw['starts'] = list(starts)
             # 这个来源里位段信号写的通道（BIT-SIGNAL-01）；来源名没写时与source_defaults相同取source_序号。
             users = (bit_users or {}).get(raw['name'] if type(raw.get('name')) is str else f'source_{index + 1}', ())
-            # 默认仅识别ASC/BLF，CSV/内存保持明确种类；省略时间不代表自动校时。有位段信号的纯BLF来源取通用入口。
+            # 默认仅识别ASC/BLF/MF4，CSV/内存保持明确种类；省略时间不代表自动校时。有位段信号的纯BLF来源取通用入口。
             raw = source_defaults(raw, index, bit_fields=bool(users))
             # 解析补齐后的来源类型，未知值仍由统一选择检查报告。
-            source_type = choice_at(raw.get('source_type'), ('memory', 'signal_csv', 'can_asc', 'asc_or_blf', 'can_blf', 'legacy_raw_csv','raw_can_csv'), path + '.source_type')
-            if source_type in ('can_asc','asc_or_blf','raw_can_csv'):
+            source_type = choice_at(raw.get('source_type'), ('memory', 'signal_csv', 'signal_mdf', 'can_asc', 'asc_or_blf', 'can_blf', 'can_mdf', 'legacy_raw_csv', 'raw_can_csv'), path + '.source_type')
+            if source_type in CAN_TEXT_SOURCES or source_type == 'signal_mdf':
                 # 新路径独立声明格式和连续文件，不冒充旧profile或把原始表当信号表。
-                from .text_inputs import parse_text_source
-                source=parse_text_source(raw,base,path,bit_channel=_bit_channel(users, raw, path))
+                from .text_inputs import parse_mdf_source, parse_text_source
+                source=(parse_mdf_source(raw,base,path) if source_type == 'signal_mdf' else
+                    parse_text_source(raw,base,path,bit_channel=_bit_channel(users, raw, path)))
                 if source.name in names:
                     raise PlanValidationError(path+'.name','duplicate source: '+source.name)
                 names.add(source.name); result.append(source)
@@ -334,7 +338,17 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
     require_config_version(config_version)
     # 来源定位表仅当前计划有效。
     source_map = {item.name: item for item in sources}
-    defaults = DBCDefaults()
+    defaults, measured = DBCDefaults(), MDFDefaults()
+    try:
+        return _parse_signals(value, sources, source_map, defaults, measured, config_version, enum_codes, state_text)
+    finally:
+        measured.close()
+
+
+def _parse_signals(value: list, sources: tuple, source_map: dict, defaults: DBCDefaults, measured: MDFDefaults, config_version: int, enum_codes: object, state_text: object) -> tuple:
+    """parse_signals的正文。参数: source_map (dict): 来源名→来源；defaults (DBCDefaults): 本次编译共用的DBC；measured (MDFDefaults): 本次编译共用的测量文件；
+        value (list): signals的内容；sources (tuple): 全部来源；config_version (int): 配置版本；enum_codes (object): 被enum_code明确引用的状态信号名；
+        state_text (object): 与状态文字比较的信号名；后五项的细节见parse_signals。返回: SignalPlan元组。异常: PlanValidationError。"""
     # 信号原顺序保留，唯一性由声明绑定统一检查。
     result = []
     # 可选项来自当前配置schema，不开放自由质量或额外有效期政策。
@@ -369,8 +383,8 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                     hint='write a name defined in sources: '+', '.join(source_map))
             # memory行已在配置内可见时检查实际字段，不为CSV额外读表头。
             config = source_map[source].config
-            # 记录DBC是否因没有单位而补成unknown，只用于换算失败时给出具体修法（AI-PROG-01/B3）。
-            dbc_signal_without_unit = None
+            # DBC或测量文件没有给单位、补成了unknown时的说明，只用于换算失败时给出具体修法（AI-PROG-01/B3）。
+            signal_without_unit = None
             # DBC取值表无效码识别结果（FIX-INVALID-01/E1）；非DBC信号保持空区间与None状态。
             invalid_ranges, dbc_invalid_status, dbc_invalid_note = (), None, None
             # 数值CAN信号的DBC取值表（FIX-STATE-01）；非DBC信号为空。
@@ -431,25 +445,32 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
                     state_labels = defaults.state_labels(config, locator, path)
                 # 用户未写输入单位且公共补全得到unknown，说明DBC未给单位；不改变补全结果本身。
                 if bit_field is None and not declared_input_unit and raw.get('input_unit') == 'unknown':
-                    dbc_signal_without_unit = locator.signal
+                    signal_without_unit = f'the DBC gives signal {locator.signal} no unit'
                 try:
                     # 规范定位也受CAN读取协议的有界JSON约束；生成失败仍归为当前位置的配置错误。
                     field = locator.key
                 except (TypeError, ValueError) as error:
                     raise PlanValidationError(path + '.field', str(error)) from error
             else:
-                # memory/CSV仍只接受原字段文本，不能借CAN对象扩展其他来源的定位语义。
-                field = text_at(raw['field'], path + '.field')
+                # 信号表与内存只接受字段名；测量文件还可以写明是哪一组的通道。
+                located = mdf_field(raw['field'], path + '.field') if isinstance(config, MDFSignalSpec) else None
+                field = text_at(raw['field'], path + '.field') if located is None else located.key
                 # 原始码只对DBC解码的CAN信号有意义；已解码数据直接在invalid_values写原值。
                 if 'invalid_raw_codes' in raw:
                     raise PlanValidationError(path + '.invalid_raw_codes',
-                        'invalid_raw_codes only applies to CAN signals decoded with a DBC (ASC, BLF, raw CAN CSV)',
+                        'invalid_raw_codes only applies to CAN signals decoded with a DBC (ASC, BLF, MF4, raw CAN CSV)',
                         hint='for a decoded signal table or in-memory data, write the values from the table in invalid_values')
                 # 已解码数据没有DBC取值表，自动判定无从谈起；写了就指出，避免误以为已排除无效码。
                 if 'dbc_invalid' in raw:
                     raise PlanValidationError(path + '.dbc_invalid',
-                        'dbc_invalid only applies to CAN signals decoded with a DBC (ASC, BLF, raw CAN CSV)',
+                        'dbc_invalid only applies to CAN signals decoded with a DBC (ASC, BLF, MF4, raw CAN CSV)',
                         hint='for a decoded signal table or in-memory data, delete this field; if needed, write the invalid values from the table in invalid_values')
+                if located is not None:
+                    # 测量文件自己写着单位、类型与状态文字：没写的从通道描述里取（MF4-01/C2）。
+                    declared_input_unit = 'input_unit' in raw
+                    raw, field, state_labels = measured.fill(raw, config, located, path, need_code=raw['name'] in enum_codes, need_text=raw['name'] in state_text)
+                    if not declared_input_unit and raw['input_unit'] == 'unknown':
+                        signal_without_unit = f'the file gives channel {located} no unit'
                 # 单位没有可靠的默认来源，仍须填写；类型省略时由程序确定（FIX-DTYPE-01）。
                 if 'unit' not in raw:
                     raise PlanValidationError(path + '.unit','decoded data have no DBC metadata; give unit', 'missing_field')
@@ -481,13 +502,13 @@ def parse_signals(value, sources: tuple[SourcePlan, ...], *, config_version: int
             scale, offset = raw.get("scale", 1), raw.get("offset", 0)
             original_dtype = SignalDType(dtype)
             if "scale" not in raw and "offset" not in raw:
-                if dbc_signal_without_unit is not None and raw["unit"] != 'unknown':
+                if signal_without_unit is not None and raw["unit"] != 'unknown':
                     # DBC无单位却写了目标单位：推导必然失败。直接指出原因和输入单位写法，判定与原来相同。
                     try:
                         affine_conversion(raw["input_unit"], raw["unit"])
                     except ValueError as error:
                         raise PlanValidationError(path + ".conversion",
-                            f'the DBC gives signal {dbc_signal_without_unit} no unit, so it cannot be converted to {raw["unit"]}',
+                            f'{signal_without_unit}, so it cannot be converted to {raw["unit"]}',
                             hint="for a signal without a unit (direction, mode, count) write conversion: {input_unit: '1'}; with a physical unit, write the unit of the decoded value in conversion.input_unit and it is converted to unit") from error
                 scale, offset, _ = model_at(affine_conversion, path + ".conversion",
                     raw.get("input_unit", raw["unit"]), raw["unit"])

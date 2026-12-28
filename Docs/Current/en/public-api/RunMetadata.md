@@ -59,7 +59,7 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`transition_times`|tuple[tuple[str, int, bool, bool, int &#124; None], ...]|No|()|One entry per transition rule: a (rule name, nanoseconds the jump is after the start of the event, whether the result is a span, whether it detects a lost frame, nanoseconds the last update is before the jump or None) tuple; empty when there is no transition rule. In the manifest it is written as an object from rule name to these time differences.|
 |`event_report`|object|No|None|Facts needed to write the event report when it was requested (time ranges of the input files and rule descriptions); None when it was not requested. Used only to write the report; not written to the manifest JSON.|
 |`time_condition_notes`|tuple[str, ...]|No|()|One line per time comparison in a rule condition (TIME-COND-01): the comparison as written and the analysis time it was converted to, for example "base: time >= 2026-07-03 15:59:13 -> 7 s on the analysis time axis"; for time_of_day, when the written time of day occurs within the data (up to the first 4 times), or that it does not occur, is true all day or is never true. Empty when no rule compares a time; written to the manifest when not empty.|
-|`frame_edits`|tuple[dict, ...]|No|()|One entry per edit in the raw frame export (CAN-TOOLS-03): edit (its number), where, text, when, and frames with hit, changed, unchanged, other_branch, not_only_if, too_short, overridden, first_ns and last_ns, plus an optional note; the counts are the same as the conversion command gives. Empty when the export has no edits; written to the manifest when not empty.|
+|`frame_edits`|tuple[dict, ...]|No|()|One entry per edit in the raw frame export (CAN-TOOLS-03): edit (its number), where, text, when, and frames with hit, changed, unchanged, other_branch, not_only_if, too_short, overridden, first_ns and last_ns (edits whose values change over time or use apply also have the entries of the conversion record, such as outside_table, clamped, max_rounding and written), plus an optional table (the table files used) and note; the counts are the same as the conversion command gives. Empty when the export has no edits; written to the manifest when not empty.|
 |`frame_protection`|tuple[dict, ...]|No|()|One entry per message listed in protection when fix_counter_checksum is on (CAN-TOOLS-03): protection (its number), where, text, message, algorithm, frames with frames, renumbered, recalculated, short, checked, mismatched, counted and gaps, and warning (set when more than half of the checksums in the source file do not match the algorithm, otherwise None). Empty when counters and checksums are not corrected; written to the manifest when not empty.|
 
 <a id="api-RunMetadata-estimated_bytes"></a>
@@ -116,6 +116,6 @@ Return type: dict。
 
 ## Source locations
 
-- [`src/chronaxis/results/manifest.py:29`](../../../../src/chronaxis/results/manifest.py#L29) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/manifest.py:246`](../../../../src/chronaxis/results/manifest.py#L246) — line number in the Chronaxis 0.6.0 source.
-- [`src/chronaxis/results/manifest.py:268`](../../../../src/chronaxis/results/manifest.py#L268) — line number in the Chronaxis 0.6.0 source.
+- [`src/chronaxis/results/manifest.py:29`](../../../../src/chronaxis/results/manifest.py#L29) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/manifest.py:246`](../../../../src/chronaxis/results/manifest.py#L246) — line number in the Chronaxis 0.7.0 source.
+- [`src/chronaxis/results/manifest.py:268`](../../../../src/chronaxis/results/manifest.py#L268) — line number in the Chronaxis 0.7.0 source.

@@ -80,6 +80,8 @@ python -m chronaxis batch run batch-extended.yaml --output batch-output --proces
 
 The override is optional: CLI/API override → batch file → default 1. Batch CLI has no `--backend`; set it in the batch file. Single-analysis `run` has that option. The output directory can be reused. Job directories and the batch report use this batch's timestamp suffix.
 
+By default an [HTML report](html-report.md) of the batch, `batch_report_<timestamp>.html`, is written for people: how many jobs completed, failed or were cancelled, and for each job its status, time, result folder and error text. Every completed job also has a `run_report_<timestamp>.html` in its own `output` folder. `--no-report` turns off both; to turn off one job only, write `outputs.html_report: false` in its analysis configuration. In Python `run_batch(plan, "batch-output", report=False)` is the same as `--no-report`.
+
 ```python
 from chronaxis import load_batch_plan, run_batch
 
@@ -104,7 +106,7 @@ With `jobs`, `load_batch_plan` reads the batch file; each child's plan and input
 
 Windows starts workers with `spawn`, which imports the script again. Keep startup inside `if __name__ == "__main__":` and run a saved `.py` file so workers do not dispatch the batch again. On Linux, process cleanup also depends on the capabilities described in [Installation](installation.md); a Python version alone does not establish support.
 
-Actual workers are at most `min(process_count, number of jobs)`. Empty or pre-cancelled batches launch none; a limit of four with two jobs launches two workers. The scheduler is additional. ASC/BLF concatenation runs inside each analysis worker without an extra pure-BLF reader subprocess. Requested BLF exports can still create additional workers, so the operating-system process total need not equal the task-worker count. Workers are reused, but signal and event state are not carried between jobs.
+Actual workers are at most `min(process_count, number of jobs)`. Empty or pre-cancelled batches launch none; a limit of four with two jobs launches two workers. The scheduler is additional. Reading ASC, BLF or MF4 files one after another runs inside each analysis worker without an extra pure-BLF reader subprocess. Requested BLF exports can still create additional workers, so the operating-system process total need not equal the task-worker count. Workers are reused, but signal and event state are not carried between jobs.
 
 The report stores the effective limit as `process_count`, actual count as `worker_process_count`, and each job's process ID as `jobs[].worker_pid` (`null` for unstarted jobs). Several jobs may share a reused PID. Reports retain declaration order, not completion order.
 
@@ -124,6 +126,7 @@ Python does not automatically read this variable: pass `run_batch(plan, "batch-o
 | `batch-output/job_1_<batch-timestamp>/work/` | Temporary calculations and diagnostics. |
 | `batch-output/job_1_<batch-timestamp>/output/` | Published analysis results. |
 | `batch-output/batch_report_<timestamp>.json` | Status, errors, and available paths for each job in declaration order. |
+| `batch-output/batch_report_<timestamp>.html` | The [HTML report](html-report.md) of the same batch, with the same timestamp as the JSON, to open in a browser; written by default, programs keep reading the JSON. |
 
 `output_dir` is populated only after results are written. If writing succeeds but closing fails, the job is still `failed`, with its output path retained.
 

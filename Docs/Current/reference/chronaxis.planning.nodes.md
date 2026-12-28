@@ -79,7 +79,7 @@ StaticExpression。保留类型、单位和依赖，尚未读取数据或执行�
 
 PlanValidationError: 受控语法、名称、依赖、类型、单位或同步声明不合法。
 
-源码：[`src/chronaxis/planning/nodes.py:30`](../../../src/chronaxis/planning/nodes.py#L30)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:30`](../../../src/chronaxis/planning/nodes.py#L30)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-register_id"></a>
 ## `register_id`
@@ -112,7 +112,7 @@ PlanValidationError: ID非法或已经存在，不自动改名或覆盖。
 
 返回类型：str。
 
-源码：[`src/chronaxis/planning/nodes.py:59`](../../../src/chronaxis/planning/nodes.py#L59)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:59`](../../../src/chronaxis/planning/nodes.py#L59)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_transition_side"></a>
 ## `_transition_side`
@@ -143,7 +143,7 @@ PlanValidationError为两种写法都写或都没写、信号不存在、不是s
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/planning/nodes.py:85`](../../../src/chronaxis/planning/nodes.py#L85)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:85`](../../../src/chronaxis/planning/nodes.py#L85)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_transition_rule"></a>
 ## `_transition_rule`
@@ -175,7 +175,7 @@ PlanValidationError为字段、ID、条件类型、时长、两侧写法或时�
 
 返回类型：[RulePlan](chronaxis.planning.models.md#api-RulePlan)。
 
-源码：[`src/chronaxis/planning/nodes.py:110`](../../../src/chronaxis/planning/nodes.py#L110)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:110`](../../../src/chronaxis/planning/nodes.py#L110)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_rules"></a>
 ## `parse_rules`
@@ -206,7 +206,7 @@ PlanValidationError: 字段、ID、kind、条件类型、初始触发、持续�
 
 返回类型：tuple[[RulePlan](chronaxis.planning.models.md#api-RulePlan), ...]。
 
-源码：[`src/chronaxis/planning/nodes.py:140`](../../../src/chronaxis/planning/nodes.py#L140)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:140`](../../../src/chronaxis/planning/nodes.py#L140)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-require_selection_origin"></a>
 ## `require_selection_origin`
@@ -243,7 +243,7 @@ PlanValidationError逐条收集，非汇总模式抛第一条。
 
 返回类型：None。
 
-源码：[`src/chronaxis/planning/nodes.py:262`](../../../src/chronaxis/planning/nodes.py#L262)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:262`](../../../src/chronaxis/planning/nodes.py#L262)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_windows"></a>
 ## `parse_windows`
@@ -276,7 +276,7 @@ PlanValidationError: 引用、ID、锚点、扩展时间或合并参数冲突。
 
 返回类型：tuple[[WindowPlan](chronaxis.planning.models.md#api-WindowPlan), ...]。
 
-源码：[`src/chronaxis/planning/nodes.py:325`](../../../src/chronaxis/planning/nodes.py#L325)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:325`](../../../src/chronaxis/planning/nodes.py#L325)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_calculations"></a>
 ## `parse_calculations`
@@ -313,4 +313,4 @@ PlanValidationError: 算子、ID、引用、信号类型、条件、单位或覆
 
 返回类型：tuple[[CalculationPlan](chronaxis.planning.models.md#api-CalculationPlan), ...]。
 
-源码：[`src/chronaxis/planning/nodes.py:402`](../../../src/chronaxis/planning/nodes.py#L402)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/nodes.py:402`](../../../src/chronaxis/planning/nodes.py#L402)（行号对应 Chronaxis 0.7.0 源码）。

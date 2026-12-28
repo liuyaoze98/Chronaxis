@@ -67,7 +67,7 @@ class TransitionSpec
 |`from_no_data`|str &#124; None|否|None|起始状态为“无报文”时的信号名称。|
 |`to_no_data`|str &#124; None|否|None|目标状态为“无报文”时的信号名称。|
 
-源码：[`src/chronaxis/core/transition.py:20`](../../../src/chronaxis/core/transition.py#L20)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:20`](../../../src/chronaxis/core/transition.py#L20)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionSpec-__post_init__"></a>
 ### `TransitionSpec.__post_init__`
@@ -93,7 +93,7 @@ None。
 
 类型或取值错误。
 
-源码：[`src/chronaxis/core/transition.py:33`](../../../src/chronaxis/core/transition.py#L33)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:33`](../../../src/chronaxis/core/transition.py#L33)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionSpec-segment"></a>
 ### `TransitionSpec.segment`
@@ -123,7 +123,7 @@ TransitionSpec.segment: bool
 
 返回类型：bool。
 
-源码：[`src/chronaxis/core/transition.py:48`](../../../src/chronaxis/core/transition.py#L48)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:48`](../../../src/chronaxis/core/transition.py#L48)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_side"></a>
 ## `_side`
@@ -151,7 +151,7 @@ _side(tick: ConditionTick, no_data: bool) -> tuple[T, T]
 
 返回类型：tuple[[T](chronaxis.core.types.md#api-Truth), [T](chronaxis.core.types.md#api-Truth)]。
 
-源码：[`src/chronaxis/core/transition.py:53`](../../../src/chronaxis/core/transition.py#L53)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:53`](../../../src/chronaxis/core/transition.py#L53)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_side-missing"></a>
 ### `_side.missing`
@@ -180,7 +180,7 @@ _side.missing(state: T, quality: Q, real_update: bool) -> T
 
 返回类型：[T](chronaxis.core.types.md#api-Truth)。
 
-源码：[`src/chronaxis/core/transition.py:65`](../../../src/chronaxis/core/transition.py#L65)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:65`](../../../src/chronaxis/core/transition.py#L65)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionDetector"></a>
 ## `TransitionDetector`
@@ -198,7 +198,7 @@ TransitionDetector(rule: TemporalRule, start_ns: int, end_ns: int, spec: Transit
 ```
 
 
-源码：[`src/chronaxis/core/transition.py:79`](../../../src/chronaxis/core/transition.py#L79)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:79`](../../../src/chronaxis/core/transition.py#L79)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionDetector-__init__"></a>
 ### `TransitionDetector.__init__`
@@ -229,7 +229,7 @@ None；初始化实例状态。
 
 规则、范围或参数错误。
 
-源码：[`src/chronaxis/core/transition.py:89`](../../../src/chronaxis/core/transition.py#L89)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:89`](../../../src/chronaxis/core/transition.py#L89)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionDetector-next_deadline_ns"></a>
 ### `TransitionDetector.next_deadline_ns`
@@ -259,7 +259,7 @@ TransitionDetector.next_deadline_ns: int | None
 
 返回类型：int &#124; None。
 
-源码：[`src/chronaxis/core/transition.py:122`](../../../src/chronaxis/core/transition.py#L122)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:122`](../../../src/chronaxis/core/transition.py#L122)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionDetector-_emit"></a>
 ### `TransitionDetector._emit`
@@ -288,7 +288,7 @@ None。结果是时刻时写点事件；是一段时写[起点, 跳转时刻+后
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/transition.py:132`](../../../src/chronaxis/core/transition.py#L132)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:132`](../../../src/chronaxis/core/transition.py#L132)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionDetector-_advance"></a>
 ### `TransitionDetector._advance`
@@ -320,7 +320,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/core/transition.py:146`](../../../src/chronaxis/core/transition.py#L146)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:146`](../../../src/chronaxis/core/transition.py#L146)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionDetector-push"></a>
 ### `TransitionDetector.push`
@@ -349,7 +349,7 @@ TransitionDetector.push(ticks: tuple, end_ticks: tuple, *, advances: tuple | Non
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/core/transition.py:195`](../../../src/chronaxis/core/transition.py#L195)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:195`](../../../src/chronaxis/core/transition.py#L195)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionDetector-drain_events"></a>
 ### `TransitionDetector.drain_events`
@@ -377,7 +377,7 @@ Event tuple。
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/core/transition.py:216`](../../../src/chronaxis/core/transition.py#L216)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:216`](../../../src/chronaxis/core/transition.py#L216)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-TransitionDetector-finish"></a>
 ### `TransitionDetector.finish`
@@ -405,4 +405,4 @@ TransitionDetector.finish() -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/core/transition.py:222`](../../../src/chronaxis/core/transition.py#L222)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/core/transition.py:222`](../../../src/chronaxis/core/transition.py#L222)（行号对应 Chronaxis 0.7.0 源码）。

@@ -32,15 +32,17 @@ class CANTextSourceRef(SourceRef):
         can_field_from_key(self.field)
         for label in ('path','parser_version'):
             require_text(getattr(self,label),'text_can_ref.'+label)
-        if self.parser_version == 'blf-v1':
+        # BLF、MF4是二进制文件，没有行号与时间原文。
+        binary = self.parser_version in ('blf-v1', 'mdf4-v1')
+        if binary:
             if self.line_number is not None or self.raw_time is not None:
-                raise ValueError('A BLF reference has no line number or time text')
+                raise ValueError('A BLF or MF4 reference has no line number or time text')
         else:
             require_text(self.raw_time,'text_can_ref.raw_time')
         # 物理行从1开始，其余序号从0开始，bool不能作为整数通过。
         for label in ('line_number','input_index','record_sequence','yield_sequence'):
             value = getattr(self,label)
-            if label == 'line_number' and self.parser_version == 'blf-v1':
+            if label == 'line_number' and binary:
                 continue
             if type(value) is not int or value < (1 if label=='line_number' else 0):
                 raise ValueError('Invalid text CAN reference location: '+label)

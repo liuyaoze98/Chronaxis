@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .direct_frames import EXTENDED_BIT, KIND_REMOTE
+from .direct_frames import EXTENDED_BIT
 
 _MAX_ID = 0x1FFFFFFF  # 扩展帧ID的最大值（29位）；标准帧ID不超过0x7FF。
 _LISTED = 20  # 报错时最多列出的ID个数。
@@ -123,13 +123,27 @@ class FilterSeen:
 
     状态: standard为长2048的bool数组，标准帧ID出现过的位置为True；extended为出现过的扩展帧ID集合；
     channels为出现过的通道集合。只增不减；内存与不同ID的个数成正比，与帧数无关。
+    before为各时间段里筛选前的帧数（HTML-REPORT-01），与ranges一一对应；没给ranges时为空列表，不数。
     """
 
-    def __init__(self) -> None:
-        """建立空记录。参数: 无。返回: None。异常: 无。"""
+    def __init__(self, ranges: tuple = ()) -> None:
+        """建立空记录。参数: ranges (tuple): 要数筛选前帧数的各段((起点或None, 终点或None), ...)，纳秒，含起点、不含终点，None表示那一端不限；
+        空元组表示不数。返回: None。异常: 无。"""
         self.standard = np.zeros(2048, dtype=bool)
         self.extended = set()
         self.channels = set()
+        self.ranges = ranges
+        self.before = [0] * len(ranges)
+
+    def count(self, times: np.ndarray) -> None:
+        """把一批帧（筛选之前的）计入各时间段的帧数。
+
+        参数: times (np.ndarray): 各帧判断范围用的时间，int64纳秒，不减。返回: None。异常: 无。
+        """
+        for index, (lower, upper) in enumerate(self.ranges):
+            start = 0 if lower is None else int(np.searchsorted(times, lower))
+            stop = times.size if upper is None else int(np.searchsorted(times, upper))
+            self.before[index] += max(0, stop - start)
 
     def note(self, identifier: np.ndarray, extended: np.ndarray, channel: np.ndarray, error: np.ndarray) -> None:
         """记下一批帧的ID与通道。
@@ -199,21 +213,19 @@ class FrameFilter:
 
         参数:
             kind (np.ndarray): 帧型（KIND_*，uint8）。
-            columns (FrameColumns): 帧字段；错误帧、CAN FD帧等逐帧处理的帧在columns.special里放原帧。
+            columns (FrameColumns): 帧字段；错误帧与不规整的CAN FD帧在columns.special里放原帧。
             seen (FilterSeen | None): 给出时顺带记下这批帧的ID与通道。
         返回: 与kind等长的bool数组，True为保留。异常: 无。
-        做法: 经典数据帧与远程帧直接取字段列（通道从1起；ID最高位是扩展帧标志，去掉后比较）；逐帧处理的帧（帧型大于远程帧）
-            从原帧取通道（原帧通道从0起，加1）、ID与是否错误帧。整批数组运算，逐帧处理的帧才逐个看。
+        做法: 直接取字段列（通道从1起；ID最高位是扩展帧标志，去掉后比较）；放了原帧的帧从原帧取通道（原帧通道从0起，加1）、
+            ID与是否错误帧。整批数组运算，放了原帧的才逐个看。
         """
         identifier = (columns.identifier & np.uint32(_MAX_ID)).astype(np.int64)
         extended = (columns.identifier & np.uint32(EXTENDED_BIT)) != 0
         channel = columns.channel.astype(np.int64)
         error = np.zeros(kind.size, dtype=bool)
         if columns.special is not None:
-            for row in np.flatnonzero(kind > KIND_REMOTE):
+            for row in np.flatnonzero(columns.kept()).tolist():
                 frame = columns.special[row]
-                if frame is None:
-                    continue
                 channel[row] = frame.channel + 1 if type(frame.channel) is int else -1
                 identifier[row], extended[row], error[row] = frame.arbitration_id, frame.is_extended_id, frame.is_error_frame
         if seen is not None:

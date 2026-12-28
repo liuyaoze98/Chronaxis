@@ -1,6 +1,6 @@
 # 报文文件转换
 
-`chronaxis can convert`把ASC、BLF文件转换成ASC、BLF或原始报文CSV文件。转换时可以截取一段或几段时间、按报文ID和通道只写出一部分报文，还可以把按通道分开录制的几份文件合成一份。它不做分析、不解码信号，所以**不需要DBC**；只有[按信号改写报文](frame-edit.md)时才要DBC。转换不改报文的ID、数据和通道（除非写了[`--channel-map`](#convert-channels)或[按信号改写](frame-edit.md)），也不改每条报文记录的日期时间（除非写了[`--file-merge move_to_follow`](#convert-file-merge)或[`--time-shift`](#convert-channels)）；输出文件里时间的写法按[写出时间与日期行](#convert-times)一节的规则重新计算。
+`chronaxis can convert`把ASC、BLF、MF4文件转换成ASC、BLF、MF4或原始报文CSV文件。转换时可以截取一段或几段时间、按报文ID和通道只写出一部分报文，还可以把按通道分开录制的几份文件合成一份。它不做分析、不解码信号，所以**不需要DBC**；只有[按信号改写报文](frame-edit.md)时才要DBC。转换不改报文的ID、数据和通道（除非写了[`--channel-map`](#convert-channels)或[按信号改写](frame-edit.md)），也不改每条报文记录的日期时间（除非写了[`--file-merge move_to_follow`](#convert-file-merge)或[`--time-shift`](#convert-channels)）；输出文件里时间的写法按[写出时间与日期行](#convert-times)一节的规则重新计算。
 
 常见用途：
 
@@ -24,10 +24,10 @@ chronaxis can convert 输入… --output 结果目录 --name 输出文件名 [�
 
 |参数|必填|省略时|作用|对报文时间的影响|详见|
 |---|---|---|---|---|---|
-|输入…|是|—|ASC、BLF文件、目录或通配符，可写多个；或一个转换配置文件|—|[输入文件](#convert-input)|
+|输入…|是|—|ASC、BLF、MF4文件、目录或通配符，可写多个；或一个转换配置文件|—|[输入文件](#convert-input)|
 |`--output 目录`|是|—|结果目录，不存在时新建；已有文件不会被覆盖|—|[结果目录](#convert-output)|
 |`--name 名字`|是|—|输出文件名，不带扩展名；可用占位符`{source}`、`{range}`、`{piece}`|—|[输出文件名](#convert-name)|
-|`--format asc\|blf\|csv`|输入里ASC与BLF混用时必填|输入全是ASC写ASC，全是BLF写BLF|输出格式|写成CSV时只到微秒、没有日期行|[输出格式](#convert-format)|
+|`--format asc\|blf\|csv\|mf4`|输入里几种格式混用时必填|输入全是ASC写ASC，全是BLF写BLF，全是MF4写MF4|输出格式|写成CSV时只到微秒、没有日期行|[输出格式](#convert-format)|
 |`--merge`|否|每个源文件写一个文件|把全部报文合成一个文件|—|[分开写出与合成一个文件](#convert-merge)|
 |`--range [段名=]起点~终点`|否|转换全部报文|截取时间段，可写多个|日期行按每段写出的第一帧取|[截取时间段](#convert-range)|
 |`--piece-duration 时长`|否|不切|把输出按时长切成几份，例如`600s`；与`--piece-frames`二选一|各份共用一个日期行，时间接着往下走|[把大文件切小](#convert-pieces)|
@@ -67,10 +67,10 @@ chronaxis can convert data/can/convert/vol*.asc --id 0x1E5 --merge --name id_1E5
 输入写在`can convert`后面，可以是：
 
 - 一个或几个文件：`data/can/convert/vol1.asc data/can/convert/vol2.asc`；
-- 目录：读其中全部ASC与BLF文件；
+- 目录：读其中全部ASC、BLF与MF4（`.mf4`、`.mdf`）文件；
 - 通配符：`data/can/convert/vol*.asc`。
 
-几种写法可以混用，ASC与BLF也可以混在一起（这时必须写`--format`）。目录与通配符按文件名的自然顺序排列（`vol2`排在`vol10`前面），这个顺序在`--file-merge strict_validation`时就是读取顺序。
+几种写法可以混用，几种格式也可以混在一起（这时必须写`--format`）。目录与通配符按文件名的自然顺序排列（`vol2`排在`vol10`前面），这个顺序在`--file-merge strict_validation`时就是读取顺序。
 
 只有一个输入文件时，`--name`不需要占位符，例如：
 
@@ -85,12 +85,13 @@ chronaxis can convert data/can/convert/vol2.asc --name vol2_only --output 结果
 <a id="convert-format"></a>
 ## 输出格式（--format）
 
-不写`--format`时，输入全是ASC就写ASC，全是BLF就写BLF；两种都有时必须写，否则报`The input mixes ASC and BLF; write --format asc, blf or csv`。
+不写`--format`时，输入全是ASC就写ASC，全是BLF就写BLF，全是MF4就写MF4；几种都有时必须写，否则报`The input files have different formats; write --format asc, blf, csv or mf4`。
 
 |输出格式|写成什么样|
 |---|---|
-|`asc`|按Vector ASC格式写出，文件头有日期行。来源也是ASC时，每行报文照抄原文件的这一行，只改行首的时间（原来的列宽、空格、行尾附加内容都保留）；来源是BLF时按程序的格式生成。时间能保留到纳秒：整微秒时写6位小数，否则写9位|
+|`asc`|按Vector ASC格式写出，文件头有日期行。来源也是ASC时，每行报文照抄原文件的这一行，只改行首的时间（原来的列宽、空格、行尾附加内容都保留）；来源是BLF、MF4时按程序的格式生成。时间能保留到纳秒：整微秒时写6位小数，否则写9位|
 |`blf`|按BLF格式写出。来源也是BLF时保留原来的报文对象类型；时间到纳秒|
+|`mf4`|按MDF 4.1格式写出，可以用测量软件打开；时间到纳秒。同一时刻不同种类的帧、文件头时区等细节见[转换成MF4](mdf-files.md#mdf-convert)|
 |`csv`|原始报文CSV，GBK编码，表头为`序号,通道,传输方向,时间戳,ID,帧格式,帧类型,长度,数据,`。时间戳写成当天的“时:分:秒.毫秒.微秒”，不足1微秒的部分舍去，没有日期；只写经典数据帧和远程帧，遇到错误帧或CAN FD帧时报错|
 
 例如把`vol1.asc`写成CSV：
@@ -140,7 +141,8 @@ output folder  <结果目录>
   vol1_out.asc  7 frames  2026-07-03 15:59:06.000 ~ 15:59:14.000
   vol2_out.asc  8 frames  2026-07-03 15:59:16.000 ~ 15:59:24.000
   vol3_out.asc  7 frames  2026-07-03 15:59:26.000 ~ 15:59:34.000
-record         <结果目录>\conversion_record_20261217_153225_353633.txt
+record         <结果目录>\conversion_record_20261228_091101_600116.txt
+html report    <结果目录>\conversion_report_20261228_091101_600116.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 ```
@@ -157,7 +159,8 @@ chronaxis can convert data/can/convert/vol*.asc --merge --name all --output 结�
 converted      3 source files -> 1 ASC file
 output folder  <结果目录>
   all.asc  22 frames  2026-07-03 15:59:06.000 ~ 15:59:34.000
-record         <结果目录>\conversion_record_20261217_153226_506218.txt
+record         <结果目录>\conversion_record_20261228_091103_005100.txt
+html report    <结果目录>\conversion_report_20261228_091103_005100.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 ```
@@ -166,12 +169,14 @@ note           ASC relative time restarts at each volume's own date; the volumes
 
 `--merge`与`--file-merge`是两件事：`--merge`决定写成几个文件，`--file-merge`决定各源文件在时间上怎么接，两个可以同时写。
 
+`html report`一行是这次转换的[HTML报告](html-report.md)：内容与转换记录相同，排成一页用浏览器看；加`--no-report`不写。
+
 终端里的`note`一行是说明，不是错误：这三个ASC分卷各从自己的日期行计时，程序按日期把它们排到一条时间轴上，见[多个文件的时间接续](#convert-file-merge)。
 
 <a id="convert-name"></a>
 ## 输出文件名（--name）
 
-`--name`必须写，程序不会自己起名。值是不带扩展名的文件名，程序按输出格式加`.asc`、`.blf`或`.csv`；写了扩展名时必须与输出格式一致，例如输出ASC时写`all.asc`也可以，写`all.blf`会报错。
+`--name`必须写，程序不会自己起名。值是不带扩展名的文件名，程序按输出格式加`.asc`、`.blf`、`.mf4`或`.csv`；写了扩展名时必须与输出格式一致，例如输出ASC时写`all.asc`也可以，写`all.blf`会报错。
 
 一次写出几个文件时，用占位符让各文件名字不同：
 
@@ -264,7 +269,7 @@ End TriggerBlock
 chronaxis can convert data/can/convert/vol*.asc --range "2026-07-03 15:59:18~2026-07-03 15:59:28" --merge --name cut --output 结果目录
 ```
 
-一段写成`起点~终点`：包含起点、不含终点。一端不限时空着，例如`"2026-07-03 15:59:18~"`截到末尾。截出的文件按[写出时间与日期行](#convert-times)的规则写时间：上例的第一帧在`vol2.asc`里，所以用`vol2.asc`的日期行。
+一段写成`起点~终点`：包含起点、不含终点。帧在不在这一段里，按文件里记录的精确时刻判断：恰好在起点那一刻的帧写出，恰好在终点那一刻的帧不写出，ASC、BLF与MF4相同，所以首尾相接的两段既不会漏帧也不会重复。一端不限时空着：`"2026-07-03 15:59:18~"`截到末尾，`"~2026-07-03 15:59:18"`从第一帧截起，见[只写终点](#convert-range-end)。截出的文件按[写出时间与日期行](#convert-times)的规则写时间：上例的第一帧在`vol2.asc`里，所以用`vol2.asc`的日期行。
 
 ### 时间的写法
 
@@ -272,13 +277,13 @@ chronaxis can convert data/can/convert/vol*.asc --range "2026-07-03 15:59:18~202
 
 |文件里记录的时间|写法|例子|
 |---|---|---|
-|ASC日期行、BLF文件头（有日期）|日期时间，必须带日期|`2026-07-03 15:59:18.5`|
-|ASC、BLF报文自带的秒数|`文件名@秒数`|`vol2.asc@2.5`|
+|ASC日期行，BLF、MF4文件头（有日期）|日期时间，必须带日期|`2026-07-03 15:59:18.5`|
+|ASC、BLF、MF4报文自带的秒数|`文件名@秒数`|`vol2.asc@2.5`|
 |原始报文CSV时间列是日期时间|日期时间|`2026-07-03 15:59:18.5+08:00`|
 |原始报文CSV时间列只有时刻|只写时刻|`15:59:18.5`|
 |原始报文CSV时间列是数字时间戳|与文件里的数一样|`1783065558.5`|
 
-**报文自带的秒数**指ASC每行开头的秒数，或BLF报文距本文件文件头开始时刻的秒数，不是自1970年起的秒数。每个分卷都从0计，所以有多个输入文件时写成`文件名@秒数`：
+**报文自带的秒数**指ASC每行开头的秒数，或BLF、MF4报文距本文件文件头开始时刻的秒数，不是自1970年起的秒数。每个分卷都从0计，所以有多个输入文件时写成`文件名@秒数`：
 
 - 终点不写文件名时沿用起点的文件：`vol2.asc@2~6`是第二卷的2到6秒。
 - 跨卷时两端都写文件名：`vol2.asc@6~vol3.asc@2`。
@@ -294,12 +299,40 @@ chronaxis can convert data/can/convert/vol*.asc --range vol2.asc@2~6 --name "{so
 converted      3 source files -> 1 ASC file
 output folder  <结果目录>
   vol2_2to6.asc  4 frames  2026-07-03 15:59:18.000 ~ 15:59:21.000
-record         <结果目录>\conversion_record_20261217_153230_034905.txt
+record         <结果目录>\conversion_record_20261228_091107_232151.txt
+html report    <结果目录>\conversion_report_20261228_091107_232151.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 ```
 
 原始报文CSV的日期时间按UTC记录，截取时要在时间后写时区（或在转换配置来源的`time.timezone`里声明）。
+
+<a id="convert-range-end"></a>
+### 只写终点
+
+起点空着，就从文件的第一帧截起，到终点为止。下例取`vol1.asc`开头4秒：
+
+<!-- convert-run -->
+```powershell
+chronaxis can convert data/can/convert/vol1.asc --range "~vol1.asc@4" --name head --output 结果目录
+```
+
+<!-- convert-output -->
+```text
+converted      1 source file -> 1 ASC file
+output folder  <结果目录>
+  head.asc  3 frames  2026-07-03 15:59:06.000 ~ 15:59:08.000
+record         <结果目录>\conversion_record_20261228_091108_617763.txt
+html report    <结果目录>\conversion_report_20261228_091108_617763.html
+file order     merge_by_time (frames sorted by recorded time)
+```
+
+`vol1.asc`在0、1、2、4秒……各有一帧。写出的是0、1、2秒三帧，恰好在4秒的那一帧是终点，不写出。终点也可以写日期时间：`--range "~2026-07-03 15:59:10"`结果相同。写在转换配置里时，`ranges`的这一项只写`end`：
+
+```yaml
+ranges:                          # 要截取的时间段
+  - end: vol1.asc@4              # 只写终点：从第一帧起，到4秒为止（不含）
+```
 
 ### 12小时制与24小时制
 
@@ -322,7 +355,8 @@ converted      3 source files -> 2 ASC files
 output folder  <结果目录>
   vol1_第一段.asc  3 frames  2026-07-03 15:59:10.000 ~ 15:59:12.000
   vol3_第二段.asc  3 frames  2026-07-03 15:59:26.000 ~ 15:59:28.000
-record         <结果目录>\conversion_record_20261217_153231_172863.txt
+record         <结果目录>\conversion_record_20261228_091110_006507.txt
+html report    <结果目录>\conversion_report_20261228_091110_006507.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 ```
@@ -351,7 +385,8 @@ output folder  <结果目录>
   part_1.asc  7 frames  2026-07-03 15:59:06.000 ~ 15:59:14.000
   part_2.asc  8 frames  2026-07-03 15:59:16.000 ~ 15:59:24.000
   part_3.asc  7 frames  2026-07-03 15:59:26.000 ~ 15:59:34.000
-record         <结果目录>\conversion_record_20261218_150929_095042.txt
+record         <结果目录>\conversion_record_20261228_091111_420106.txt
+html report    <结果目录>\conversion_report_20261228_091111_420106.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 pieces         every 10 s
@@ -359,7 +394,7 @@ pieces         every 10 s
 
 切的规则：
 
-- **按时长**：第1份从起点开始，每过一个时长换下一份。起点是截取段的起点（写了`--range`且起点不空时），否则是这一路输出的第一帧。每份包含起点、不含终点：正好落在分界时刻的帧归下一份。上面的例子从15:59:06开始，15:59:16的那一帧在第2份。
+- **按时长**：第1份从起点开始，每过一个时长换下一份。起点是截取段的起点（写了`--range`且起点不空时），否则是这一路输出的第一帧。每份包含起点、不含终点，按记录的精确时刻判断：正好落在分界时刻的帧归下一份。上面的例子从15:59:06开始，15:59:16的那一帧在第2份。
 - **按帧数**：按写出的先后每满N帧换下一份。同一时刻的几帧可能分在两份里。
 - **先做别的，再切**：截取时间段、按ID和通道筛选、改通道与挪时间、按`--file-merge`接好以后再切；帧数只数写出的帧。
 - **空的时段不写文件**：记录中间断了很久、某个时长里一帧都没有时，不写空文件；序号按实际写出的文件连续编，不跳号。每份的起止写在转换记录里。
@@ -382,7 +417,8 @@ output folder  <结果目录>
   vol2_2.asc  3 frames  2026-07-03 15:59:21.000 ~ 15:59:24.000
   vol3_1.asc  5 frames  2026-07-03 15:59:26.000 ~ 15:59:31.000
   vol3_2.asc  2 frames  2026-07-03 15:59:32.000 ~ 15:59:34.000
-record         <结果目录>\conversion_record_20261218_150930_271871.txt
+record         <结果目录>\conversion_record_20261228_091112_820741.txt
+html report    <结果目录>\conversion_report_20261228_091112_820741.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 pieces         every 5 frames
@@ -418,7 +454,8 @@ chronaxis can convert data/can/convert/vol*.asc --id 0x100-0x2FF --exclude-id 0x
 converted      3 source files -> 1 ASC file
 output folder  <结果目录>
   ch1.asc  15 frames  2026-07-03 15:59:06.000 ~ 15:59:34.000
-record         <结果目录>\conversion_record_20261217_153232_321792.txt
+record         <结果目录>\conversion_record_20261228_091114_234777.txt
+html report    <结果目录>\conversion_report_20261228_091114_234777.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 filter         IDs 0x100-0x2FF; excluded IDs 0x200; channels 1
@@ -458,7 +495,7 @@ Conversion failed (this run's files in the result folder were deleted; existing 
 |`strict_validation`|按输入给出的先后一个接一个读；后一个文件开头早于前一个结尾就报错|不变|
 |`move_to_follow`|第一个文件不动；从第二个文件起，把后一个文件整体挪到前一个后面，第一帧在前一个文件最后一帧之后1微秒，逐个文件累计|后面文件的报文时间被挪动|
 
-不写`--file-merge`时按`merge_by_time`处理，但有两种情况各文件的时间不能相互比较，改为按给出的先后读（与`strict_validation`相同，时间回退照样报错），并写一条说明：有ASC文件没有日期行；或同一次转换里BLF与ASC混用。
+不写`--file-merge`时按`merge_by_time`处理，但有两种情况各文件的时间不能相互比较，改为按给出的先后读（与`strict_validation`相同，时间回退照样报错），并写一条说明：有ASC或MF4文件没有日期；或同一次转换里几种格式混用。
 
 几个ASC分卷各从自己的日期行计时时，终端与转换记录的`note`里写一条说明（见上文[分开写出与合成一个文件](#convert-merge)的例子），表示程序已按各分卷的日期把它们排到一条时间轴上。各取值的时间轴示意图与选法见[文件的时间如何接续](continuous-files.md#file-merge)。
 
@@ -474,7 +511,8 @@ chronaxis can convert data/can/convert/vol*.asc --file-merge move_to_follow --me
 converted      3 source files -> 1 ASC file
 output folder  <结果目录>
   follow.asc  22 frames  2026-07-03 15:59:06.000 ~ 15:59:30.000002
-record         <结果目录>\conversion_record_20261217_154550_387592.txt
+record         <结果目录>\conversion_record_20261228_091117_072053.txt
+html report    <结果目录>\conversion_report_20261228_091117_072053.html
 file order     move_to_follow (each file moved to follow the one before)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
                move_to_follow: vol2.asc moved by -1.999999 s
@@ -556,7 +594,8 @@ chronaxis can convert data/can/convert/logger*.blf --merge --channel-map loggerB
 converted      2 source files -> 1 BLF file
 output folder  <结果目录>
   two_loggers.blf  10 frames  2026-07-03 15:59:06.000 ~ 15:59:10.200
-record         <结果目录>\conversion_record_20261217_153236_939239.txt
+record         <结果目录>\conversion_record_20261228_091119_858992.txt
+html report    <结果目录>\conversion_report_20261228_091119_858992.html
 file order     merge_by_time (frames sorted by recorded time)
 note           loggerA.blf and loggerB.blf were recorded at the same time on different channels (loggerA.blf: 1; loggerB.blf: 2), so their frames were sorted by time.
 channel map    loggerB.blf: all frames -> channel 2
@@ -583,7 +622,8 @@ chronaxis can convert data/can/convert/logger*.blf --merge --name same_channel -
 converted      2 source files -> 1 BLF file
 output folder  <结果目录>
   same_channel.blf  10 frames  2026-07-03 15:59:06.000 ~ 15:59:10.200
-record         <结果目录>\conversion_record_20261217_153238_219993.txt
+record         <结果目录>\conversion_record_20261228_091121_413810.txt
+html report    <结果目录>\conversion_report_20261228_091121_413810.html
 file order     merge_by_time (frames sorted by recorded time)
 note           Warning: loggerA.blf and loggerB.blf overlap by 3.8 s and both have frames on channel 1. If they come from different buses, give one of them another channel (for example --channel-map loggerB.blf=2, or channel_map: 2 on its file item in a conversion file). If they are parts of one recording, check the file order.
 ```
@@ -614,7 +654,8 @@ chronaxis can convert data/can/convert/logger*.blf --merge --channel-map loggerB
 converted      2 source files -> 1 BLF file
 output folder  <结果目录>
   aligned.blf  10 frames  2026-07-03 15:59:06.000 ~ 15:59:10.000
-record         <结果目录>\conversion_record_20261217_153239_649223.txt
+record         <结果目录>\conversion_record_20261228_091123_137873.txt
+html report    <结果目录>\conversion_report_20261228_091123_137873.html
 file order     merge_by_time (frames sorted by recorded time)
 note           loggerA.blf and loggerB.blf were recorded at the same time on different channels (loggerA.blf: 1; loggerB.blf: 2), so their frames were sorted by time.
 channel map    loggerB.blf: all frames -> channel 2
@@ -646,7 +687,8 @@ output folder  <结果目录>
   vol1_ch2.asc  2 frames  2026-07-03 15:59:07.000 ~ 15:59:11.000
   vol2_ch2.asc  2 frames  2026-07-03 15:59:17.000 ~ 15:59:21.000
   vol3_ch2.asc  2 frames  2026-07-03 15:59:27.000 ~ 15:59:31.000
-record         <结果目录>\conversion_record_20261217_153240_804216.txt
+record         <结果目录>\conversion_record_20261228_091124_552958.txt
+html report    <结果目录>\conversion_report_20261228_091124_552958.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 filter         channels 2
@@ -745,7 +787,8 @@ converted      3 source files -> 2 ASC files
 output folder  <结果目录>
   vol2_ch1.asc  5 frames  2026-07-03 15:59:18.000 ~ 15:59:24.000
   vol3_ch1.asc  2 frames  2026-07-03 15:59:26.000 ~ 15:59:28.000
-record         <结果目录>\conversion_record_20261217_153242_009607.txt
+record         <结果目录>\conversion_record_20261228_091126_099840.txt
+html report    <结果目录>\conversion_report_20261228_091126_099840.html
 file order     merge_by_time (frames sorted by recorded time)
 note           ASC relative time restarts at each volume's own date; the volumes were joined by the date of the first file: vol2.asc+10 s, vol3.asc+20 s
 filter         channels 1
@@ -757,15 +800,16 @@ filter         channels 1
 |sources[].paths[].channel_map|整数或对象|否|不改号|这个文件项（写目录或通配符时为其中每个文件）的通道改号：整数为全部改记为这个通道（文件里只能有一个通道），对象为逐个通道改，键为原通道的文字、值为新通道，例如`{"1": 3, "2": 4}`。新通道为1至255，含义与`--channel-map`相同。|
 |sources[].paths[].time_shift|字符串|否|不挪动|这个文件项的时间挪动，带单位，例如`-0.35s`、`+200ms`；含义与`--time-shift`相同。只读BLF、没写逐文件`offset`或`start`时，程序会补上全为0秒的`offsets`，改按逐文件声明读，时间不变。|
 |outputs.can_frames.name|字符串|是|无|输出文件名，规则见[输出文件名](#convert-name)。|
-|outputs.can_frames.format|字符串|否|输入全是ASC时`asc`、全是BLF时`blf`|`asc`、`blf`或`csv`，见[输出格式](#convert-format)。|
+|outputs.can_frames.format|字符串|否|输入全是ASC时`asc`、全是BLF时`blf`、全是MF4时`mf4`|`asc`、`blf`、`mf4`或`csv`，见[输出格式](#convert-format)。|
 |outputs.can_frames.split|布尔值|否|`true`|`true`每个源文件写一个文件；`false`合成一个文件（等于命令行`--merge`）。|
 |outputs.can_frames.output_offset、source_time_reference、capture_date、timezone|—|否|同分析配置|写出时间的依据与日期，含义见[CAN报文导出](can-exports.md)。|
 |outputs.can_frames.filter|对象|否|写出全部报文|按ID或通道只写出一部分：`ids`、`exclude_ids`、`channels`三个列表，至少写一个，含义与`--id`、`--exclude-id`、`--channel`相同，见[按报文ID和通道筛选](#convert-filter)。ID写整数（`485`）或文字（`"0x1E5"`、`"0x100-0x1FF"`），通道写从1起的整数。|
-|outputs.can_frames.edits|列表|否|不改写|按信号改写报文，见[按信号改写报文](frame-edit.md)。|
+|outputs.can_frames.edits|列表|否|不改写|按信号改写报文：写成固定的值，或按取值表、取值文件、内置波形随时间变化，也可与原值相加、相乘；全部字段见[按信号改写报文](frame-edit.md#edit-fields)。|
 |outputs.can_frames.fix_counter_checksum、protection|布尔值、列表|否|不校正|改写后校正计数器与校验码，见[改写后校正计数器与校验码](frame-edit.md#edit-fix)。|
 |outputs.can_frames.pieces|对象|否|不切|把输出切成几份：`duration`（带单位的时长，例如`600s`）与`frames`（正整数）二选一，含义与`--piece-duration`、`--piece-frames`相同；`name`里要写`{piece}`，见[把大文件切小](#convert-pieces)。|
 |ranges|列表|否|无|每项`{name, start, end}`，写法与`--range`相同；截多段时每项都要`name`；一端不限时省略那一项。时间戳位数多时用引号写成文字，避免小数被截断。|
 |execution.process_count|正整数|否|1|读ASC时最多用几个进程；命令行`--process-count`优先。|
+|execution.memory_budget_bytes|正整数|否|1073741824（1 GiB）|这次转换可用的内存额度，单位字节，含义与[分析配置](execution.md)相同。只有报错说内存额度不够时才要写，例如改写用的取值文件点数很多。只能写在配置里，命令行没有对应的参数。|
 
 通道改号与时间挪动写在`paths`的文件项里，与`offset`、`start`的写法相同：
 
@@ -790,7 +834,7 @@ outputs:                         # 写出设置
 <a id="convert-edit-fix"></a>
 ## 按信号改写报文（edits）
 
-转换配置里写`outputs.can_frames.edits`，转换时把某个信号在报文里的原始值改成指定的值，例如造一份电压异常、车速为0的测试数据；`fix_counter_checksum`与`protection`在改写后校正计数器与校验码。改写只能写在配置文件里，命令行没有对应的参数。写法、例子、哪些帧会被改与校正的规则，见[按信号改写报文](frame-edit.md)一章。
+转换配置里写`outputs.can_frames.edits`，转换时把某个信号在报文里的值改成指定的值：固定的一个数，或按取值表、取值文件、波形随时间变化，例如造一份电压按曲线升降、车速叠加噪声的测试数据；`fix_counter_checksum`与`protection`在改写后校正计数器与校验码。改写只能写在配置文件里，命令行没有对应的参数。写法、例子、哪些帧会被改与校正的规则，见[按信号改写报文](frame-edit.md)一章。
 
 ## 在Python中转换
 
@@ -816,7 +860,7 @@ print([item['frames'] for item in result.details['outputs']])
 |`inputs`|输入…|路径列表，或一个转换配置文件的路径|
 |`output`|`--output`|结果目录|
 |`name`|`--name`|仅关键字，必填|
-|`format`|`--format`|`'asc'`、`'blf'`、`'csv'`，`None`表示按输入决定|
+|`format`|`--format`|`'asc'`、`'blf'`、`'csv'`、`'mf4'`，`None`表示按输入决定|
 |`merge`|`--merge`|`True`或`False`（默认）|
 |`file_merge`|`--file-merge`|`'merge_by_time'`、`'strict_validation'`、`'move_to_follow'`，`None`表示没写|
 |`ranges`|`--range`|列表，每项是与`--range`相同的文字，或含`name`、`start`、`end`的字典|
@@ -850,13 +894,13 @@ print([item['frames'] for item in result.details['outputs']])
 
 |报错里的说法|原因|怎么改|
 |---|---|---|
-|`The input mixes ASC and BLF; write --format asc, blf or csv`|输入两种格式都有|写`--format asc`、`blf`或`csv`|
+|`The input files have different formats; write --format asc, blf, csv or mf4`|输入有几种格式|写`--format asc`、`blf`、`mf4`或`csv`|
 
 **截取时间段**
 
 |报错里的说法|原因|怎么改|
 |---|---|---|
-|`has only a time of day`|ASC、BLF文件里记录的是日期时间|连日期一起写，或写`文件名@秒数`|
+|`has only a time of day`|ASC、BLF、MF4文件里记录的是日期时间|连日期一起写，或写`文件名@秒数`|
 |`is seconds stored in the frames; with several input files write "FILE@SECONDS"`|多个输入文件时只写了秒数|写成`vol2.asc@2`|
 |`No frames in these ranges`|这段时间文件里没有报文，常见于12小时制与24小时制写错|对照报错里列出的文件记录起止时刻改写|
 |`When cutting several ranges, name each one`|多段里有段没写`段名=`|每段写`段名=起点~终点`，`--name`里用`{range}`|

@@ -151,8 +151,8 @@ class InspectBlockTests(unittest.TestCase):
                             self.assertGreater(wide['decode_errors'], 0)
                             self.assertGreater(wide['signals'][0]['decoded'], 0)
 
-    def test_other_frame_kinds_fall_back(self):
-        """含CAN FD帧或错误帧的文件：按块统计放弃后重新逐帧统计，概览与逐帧统计相同（开头已按块读过的部分不丢）。"""
+    def test_other_frame_kinds(self):
+        """含CAN FD帧或错误帧的文件：同样按块统计（MF4-01/E1），概览与逐帧统计相同。"""
         base = self.classic(3000)
         fd = can.Message(timestamp=base[-1].timestamp + 0.001, arbitration_id=0x321, is_extended_id=False, channel=0, is_fd=True,
                          bitrate_switch=True, data=bytes(range(12)))
@@ -164,7 +164,7 @@ class InspectBlockTests(unittest.TestCase):
                                 data=b'\x01\x02') for index in range(500)]
                 if extra is None:
                     fd.timestamp = base[0].timestamp
-                result = self.both(self.write(messages), dbc={None: self.dbc}, used=False)
+                result = self.both(self.write(messages), dbc={None: self.dbc})
                 self.assertEqual(result['records'], len(messages))
                 self.assertEqual(result['fd_frames'] + result['error_frames'], 1)
 
@@ -255,12 +255,12 @@ class InspectASCTests(unittest.TestCase):
         异常: 断言失败。
         """
         calls = [0]
-        original = input_overview._Scan.columns
+        original = input_overview._Scan.lines
 
-        def counted(scan, columns):
+        def counted(scan, *values):
             """计数后照常计入。参数: 同原方法。返回: 原返回值。异常: 原错误。"""
             calls[0] += 1
-            return original(scan, columns)
+            return original(scan, *values)
 
         def run():
             """统计一次，错误作为结果返回。参数: 无。返回: 概览或(错误类型, 文字)。异常: 无。"""
@@ -270,10 +270,10 @@ class InspectASCTests(unittest.TestCase):
                 return type(error), str(error)
 
         size = asc_module._ASC_BLOCK_BYTES if block_bytes is None else block_bytes
-        with patch.object(input_overview._Scan, 'columns', counted), patch.object(asc_module, '_ASC_BLOCK_BYTES', size):
+        with patch.object(input_overview._Scan, 'lines', counted), patch.object(asc_module, '_ASC_BLOCK_BYTES', size):
             seen = run()
         used = calls[0]
-        with patch.object(asc_module, 'ASC_BLOCKS', False), patch.object(input_overview._Scan, 'columns', counted):
+        with patch.object(asc_module, 'ASC_BLOCKS', False), patch.object(input_overview._Scan, 'lines', counted):
             expected = run()
         self.assertEqual(calls[0], used)
         self.assertEqual(seen, expected)

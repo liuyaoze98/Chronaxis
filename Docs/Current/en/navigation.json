@@ -63,6 +63,10 @@
           "title": "Text CAN inputs"
         },
         {
+          "path": "mdf-files.md",
+          "title": "Reading and writing MDF and MF4 files"
+        },
+        {
           "path": "signals.md",
           "title": "Signal bindings"
         }
@@ -139,6 +143,10 @@
         {
           "path": "results.md",
           "title": "Reading results"
+        },
+        {
+          "path": "html-report.md",
+          "title": "HTML report"
         },
         {
           "path": "exports.md",

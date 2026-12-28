@@ -14,6 +14,8 @@ from ..core.counts_v4 import OBJECT_COUNTS
 from dataclasses import dataclass
 
 from ..sources.can_spec import LegacyCANSpec, can_field_from_key
+from ..sources.frame_kinds import CAN_SOURCES, CAN_TEXT_SOURCES
+from .export_options import signal_outputs
 
 
 @dataclass(frozen=True)
@@ -84,9 +86,9 @@ def supports_unbounded_message_summary(plan) -> bool:
     """
     # 消息表达式仅使用本条值和显式参数，没有普通TTL或窗口消费者。
     needed = {item.source for item in plan.message_calculations}
-    source_ok = bool(needed) and all(item.source_type in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv')
+    source_ok = bool(needed) and all(item.source_type in CAN_SOURCES
         for item in plan.sources if item.name in needed)
-    return ((source_ok) and (bool(plan.message_calculations)) and (all(item.message_policy == 'current_message-v1' for item in plan.message_calculations)) and (not plan.rules) and (not plan.windows) and (not plan.calculations) and (plan.outputs.signal_csv is None) and (plan.outputs.can_frames is None))
+    return ((source_ok) and (bool(plan.message_calculations)) and (all(item.message_policy == 'current_message-v1' for item in plan.message_calculations)) and (not plan.rules) and (not plan.windows) and (not plan.calculations) and (not signal_outputs(plan.outputs)) and (plan.outputs.can_frames is None) and (not plan.edit_values))
 
 
 def collect_input_requirements(plan) -> InputRequirements:
@@ -167,10 +169,13 @@ def collect_input_requirements(plan) -> InputRequirements:
             if alias not in names:
                 raise ValueError('a per-message direction refers to an undeclared signal')
             messages.add(alias)
-        if calculation.source not in sources or sources[calculation.source].source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv'):
+        if calculation.source not in sources or sources[calculation.source].source_type not in CAN_SOURCES:
             raise ValueError('a per-message selector needs a CAN source of this plan')
         selectors[calculation.source].append(calculation.update_message.frame_id)
 
+    # 改写报文时from用到的信号与派生量（CAN-TOOLS-04/D2）：分析的同一次读取里要记下它们的值。
+    for expression in plan.edit_values:
+        add(expression, ordinary)
     from .transforms import active_transforms, physical_dependencies
     transforms = active_transforms(plan,ordinary)
     ordinary = set(physical_dependencies(plan,ordinary))
@@ -181,8 +186,8 @@ def collect_input_requirements(plan) -> InputRequirements:
         calculation.scope=='session' and calculation.operation not in OBJECT_COUNTS and (calculation.calculation_id not in choices or choices[calculation.calculation_id].driver is None) and
         not any(e.dependencies for e in (calculation.signal,calculation.condition) if e is not None) for calculation in plan.calculations))
     # 导出是实际消费者：原始信号表所需字段进入普通历史，不依赖表达式恰好引用它。
-    if plan.outputs.signal_csv is not None:
-        exported=set(plan.outputs.signal_csv.spec.signals)
+    for _,output in signal_outputs(plan.outputs):
+        exported=set(output.spec.signals)
         if not exported<=names:
             raise ValueError('the signal export refers to an undefined name')
         ordinary.update(exported)
@@ -204,13 +209,13 @@ def collect_input_requirements(plan) -> InputRequirements:
         selected = tuple(item for item in definitions if item.source == source.name and item.name in required)
         fields = tuple(dict.fromkeys(item.field for item in selected if item.name in ordinary | messages))
         clock_ids = tuple(can_field_from_key(item.field).frame_id for item in selected
-                          if item.name in clocks and source.source_type in ('can_blf','can_asc','asc_or_blf','raw_can_csv'))
+                          if item.name in clocks and source.source_type in CAN_SOURCES)
         selector_ids = tuple(dict.fromkeys((*selectors[source.name], *clock_ids)))
         frame_output=plan.outputs.can_frames
         export_ids=tuple(rule.frame_id for rule in frame_output.rules) if frame_output is not None and frame_output.source==source.name else ()
         frame_ids = (tuple(dict.fromkeys(
             (*[can_field_from_key(field).frame_id for field in fields], *selector_ids,*export_ids)))
-            if source.source_type in ('can_blf','can_asc','asc_or_blf','raw_can_csv') else ())
+            if source.source_type in CAN_SOURCES else ())
         # 非CAN与混合任务保留原观测契约；完整诊断不随空依赖被裁剪。
         input_check, time_scope = 'auto', 'source'
         reasons = ('A normal analysis, a mixed job or a non-CAN source keeps the times of the whole source.',)
@@ -226,7 +231,7 @@ def collect_input_requirements(plan) -> InputRequirements:
                 reasons = (('domain is set, so only the times of the needed records are used for the time filter.',)
                     if plan.dataset.domain_explicit else
                     ('A whole-file per-message total with a fixed period does not use times, so frame times are not collected.',))
-        if source.source_type in ('can_asc','asc_or_blf','raw_can_csv'):
+        if source.source_type in CAN_TEXT_SOURCES:
             input_check=source.config.input_check
             if input_check=='full':
                 reasons=('A full input check keeps the time order check of every original frame.',)
@@ -235,13 +240,13 @@ def collect_input_requirements(plan) -> InputRequirements:
         active=bool(selected or selectors[source.name] or constant_observation or raw_needed)
         if not active:
             time_scope='none'; reasons=('Nothing calculates, observes or exports from it, so the source is not opened.',)
-        elif source.source_type in ('can_blf','can_asc','asc_or_blf','raw_can_csv') and input_check!='full':
+        elif source.source_type in CAN_SOURCES and input_check!='full':
             observed=bool(set(item.name for item in selected)&(ordinary|clocks) or constant_observation or raw_needed)
             time_scope='source' if observed else 'selected' if plan.dataset.domain is not None or source.source_type!='can_blf' else 'none'
             reasons=(('The needed calculations and exports use the real data range of the source.' if observed else
                 'Per-message totals check only the records the time filter needs.' if time_scope=='selected' else
                 'A whole-file per-message total does not use times, so they are not collected.'),)
-        if (active and source.source_type in ('can_asc','asc_or_blf')
+        if (active and source.source_type in ('can_asc','asc_or_blf','can_mdf')
                 and input_check=='auto' and not raw_needed):
             reasons=('Read in the original order; only the time order of the needed channels and IDs is checked, and other frames are not used; the data range follows the needs listed in time_scope.',)
         entries.append(SourceInputRequirements(

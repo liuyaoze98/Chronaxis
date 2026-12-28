@@ -9,7 +9,7 @@
 
 [export-can-minimal.yaml](../examples/export-can-minimal.yaml) defines the `joint.asc`/`joint.dbc` source, a `voltage` binding, and frame export. `joint.asc` has no date line, so the export writes elapsed seconds: four original frames at 0, 1, 2, and 3 seconds (a session export includes the last record), in `joint.asc` inside the export directory (the name comes from `name: joint`). The voltage integral is **13 V·s**.
 
-[export-can-grid.yaml](../examples/export-can-grid.yaml) adds a 500 ms frame grid. It reconstructs DBC field `Voltage` while retaining other bits from a base frame. Of six target positions, 0, 0.5, 1, 1.5, and 2 seconds produce five frames. The 2.5-second point has no right-hand frame inside the range and is skipped. The integral remains **13 V·s**.
+[export-can-grid.yaml](../examples/export-can-grid.yaml) adds a 500 ms frame grid. It reconstructs DBC field `Voltage` while retaining other bits from a base frame. All six target positions, 0, 0.5, 1, 1.5, 2, and 2.5 seconds, are written, giving six frames. The value at 2.5 seconds is interpolated between the frame at 2 seconds and the last record at 3 seconds. The grid excludes the end, so nothing is written at 3 seconds. The integral remains **13 V·s**.
 
 [export-can-all-windows.yaml](../examples/export-can-all-windows.yaml) defines voltage above 5 V as an activity over `[1,2)`, then creates an activity window and another extending 1 second earlier. `can_frames` uses `scope: {windows: all}` to export the two windows separately; `name` is `"{window}_{n}"`, so the two segments are written as active_1.asc and before_1.asc (window name plus the segment number within that window). Run `chronaxis run FILE.yaml --output OUTPUT_DIRECTORY`. Follow `exports.index_file` in this run’s manifest to its timestamped export index, then inspect window/segment identities.
 
@@ -55,16 +55,18 @@ These fields are relative to `outputs.can_frames`:
 
 | Field | Type | Required | Default | Choices and effect |
 |---|---|---|---|---|
-| `source` | String | With multiple CAN sources | The sole CAN source | Source name from `sources[].name`, using `asc_or_blf`, `can_blf`, `can_asc`, or `raw_can_csv`, e.g. `"bus"`. |
-| `format` | String | Yes | None | `"asc"` for text CAN logs, `"blf"` for binary BLF, or `"csv"` for a table with one frame per line (layout and limits in [Export as CSV](#csv-format)). Choose according to the receiving tool. |
+| `source` | String | With multiple CAN sources | The sole CAN source | Source name from `sources[].name`, using `asc_or_blf`, `can_blf`, `can_asc`, `can_mdf`, or `raw_can_csv`, e.g. `"bus"`. |
+| `format` | String | Yes | None | `"asc"` for text CAN logs, `"blf"` for binary BLF, `"mf4"` for an MDF 4.1 file (see [Converting to MF4](mdf-files.md#mdf-convert)), or `"csv"` for a table with one frame per line (layout and limits in [Export as CSV](#csv-format)). Choose according to the receiving tool. |
 | `scope` | String or object | No | `session` | Whole session, `{window: context}`, or `{windows: all}`. Window names come from `windows[].name`; see [Export scope](exports.md#export-scope). |
-| `name` | String | Yes | None | Output frame file name without extension; the program adds `.asc`, `.blf` or `.csv` for `format` (an extension, if written, must match `format`). Placeholders keep several files apart: `{source}` becomes the source file name without extension and is required with `split: true` and several source files; window exports may use `{window}` (window name) and `{n}` (the segment number within that window, from 1), optional because each segment has its own export directory anyway. No other braces and none of `\ / : * ? " < > |`; at most 128 characters including the extension. Quote values that start with a brace in YAML, e.g. `name: "{source}_joined"`. |
+| `name` | String | Yes | None | Output frame file name without extension; the program adds `.asc`, `.blf`, `.mf4` or `.csv` for `format` (an extension, if written, must match `format`). Placeholders keep several files apart: `{source}` becomes the source file name without extension and is required with `split: true` and several source files; window exports may use `{window}` (window name) and `{n}` (the segment number within that window, from 1), optional because each segment has its own export directory anyway. No other braces and none of `\ / : * ? " < > |`; at most 128 characters including the extension. Quote values that start with a brace in YAML, e.g. `name: "{source}_joined"`. |
 | `split` | Boolean | No | `false` | Whether to write one file per source file. `false`: all source files go into one file named after `name`. `true`: each source file that has frames in the export range gets its own file, kept apart by `{source}` in `name`; for example with `name: "{source}"`, `can_20260703155853_CS_2.blf` exported as ASC becomes `can_20260703155853_CS_2.asc`. The files of one export share one date line (the date of the file holding the first frame written), and the line times of later files are recalculated from it; see [Split-volume export and CANoe playback](#export-split). To replay volumes in CANoe without analysis, [converting log files](frame-convert.md) is simpler. |
 | `filter` | Object | No | All frames in the range are written | Writes only some frames by message ID or channel, with one or more of the lists `ids` (write only these IDs), `exclude_ids` (do not write these IDs) and `channels` (write only these channels, counted from 1), for example `filter: {ids: ["0x100-0x1FF"], channels: [1]}`. IDs are integers or text: `0x` means hexadecimal, a range is `"0x100-0x1FF"` (both ends included); a standard and an extended frame with the same value both match; with both `ids` and `exclude_ids`, selection comes first; error frames have no ID and are not written when `ids` is given. It affects only the written frames, not the signals used by calculations; a range left empty by the filter is treated like a range without frames, without an extra error. The export manifest records the `filter`. The rules are those of `--id`, `--exclude-id` and `--channel` in [log file conversion](frame-convert.md#convert-filter). |
 | `resampling` | Object or `null` | No | `null` | Omitted/`null` retains original frames. An object enables regular reconstructed frames using the rules below. Rebuilt frames are filtered by `filter` too; a rebuilt message removed by `filter` is rejected before the run. |
+| `edits` | List | No | No edits | Edit frames by signal; see [Editing frames while a condition holds](#can-edits) in this chapter; all fields of an item are in [Editing frames by signal](frame-edit.md#edit-fields). Cannot be combined with `resampling`. |
+| `fix_counter_checksum`, `protection` | Boolean, list | No | No correction | Correct counters and checksums after editing; only used together with `edits`; see [Correcting counters and checksums after editing](frame-edit.md#edit-fix). |
 | `output_offset` | Time string | No | `"0s"` | Adds a fixed positive or negative shift to all written frame times, without changing analysis time. The source-alignment `sources[].time.offset` is not applied to exports. For example, if undated records count from 0 and the test actually started at 08:00, write `"28800s"`; do not use it to add a timezone to times that already carry a date. |
-| `source_time_reference` | String | No | `"auto"`; `"epoch"` for absolute raw CAN tables | What the written times are based on; usually omitted. `"auto"`: when the source carries a date (ASC date line, BLF header, or per-file `start`), write back the original local date and time, otherwise write elapsed seconds. `"relative"`: drop the date and write elapsed seconds only; BLF output still needs `capture_date`. `"epoch"`: write the recorded clock as date and time; the source must carry a date, or its times must already be calendar times (absolute raw CAN tables, or ASC line times counted in seconds since 1970). Use it to write a source whose files differ in whether they carry a date. |
-| `capture_date` | String or `null` | For BLF output from a source without dates | `null` | Local capture date used when writing a source that has no date, as `"YYYY-MM-DD"`, e.g. `"2026-10-23"`, from experiment records. Elapsed seconds count from that day's midnight. Not allowed when the source already carries a date. |
+| `source_time_reference` | String | No | `"auto"`; `"epoch"` for absolute raw CAN tables | What the written times are based on; usually omitted. `"auto"`: when the source carries a date (ASC date line, BLF or MF4 header, or per-file `start`), write back the original local date and time, otherwise write elapsed seconds. `"relative"`: drop the date and write elapsed seconds only; BLF and MF4 output still need `capture_date`. `"epoch"`: write the recorded clock as date and time; the source must carry a date, or its times must already be calendar times (absolute raw CAN tables, or ASC line times counted in seconds since 1970). Use it to write a source whose files differ in whether they carry a date. |
+| `capture_date` | String or `null` | For BLF or MF4 output from a source without dates | `null` | Local capture date used when writing a source that has no date, as `"YYYY-MM-DD"`, e.g. `"2026-10-23"`, from experiment records. Elapsed seconds count from that day's midnight. Not allowed when the source already carries a date. |
 | `timezone` | String or `null` | No | `null` | Fixed timezone of the date and time written into the output file, e.g. `+08:00` or `UTC`. If the source declared an absolute `time.timezone`, original times are converted to this zone; together with `capture_date` it is only recorded in the manifest. Not allowed when the source declares no timezone; omit it when the zones are the same. |
 
 Without resampling, export retains original frames in range, including IDs absent from the DBC and distinct frames at the same time. Each export directory holds the frame files named by `name` (one per source file with `split: true`) and an export `manifest.json`; it does not add a `frames.jsonl` original-frame copy.
@@ -133,7 +135,7 @@ If one automatic rule matches two actual frame types, it asks you to specify the
 
 Exports write the **original record time**, not analysis time. There are two cases, depending on whether the source carries a date:
 
-- The source carries a date: the ASC `date` or `Begin Triggerblock` line, the BLF file header, or a per-file [start](inputs.md#file-start). The export writes back the original local date and time.
+- The source carries a date: the ASC `date` or `Begin Triggerblock` line, the BLF or MF4 file header, or a per-file [start](inputs.md#file-start). The export writes back the original local date and time.
 - The source has no date, for example an ASC without a `date` line. The export writes elapsed seconds; with several files, each file's per-file offset is added.
 
 For example, if the original ASC date line is `date Fri Oct 23 02:05:40.123 pm 2026` and the first frame is at 0.5 seconds:
@@ -167,7 +169,21 @@ End TriggerBlock
 - Line times use six decimals when exact to the microsecond, otherwise nine, so no precision is lost. Lines end with CR+LF.
 - Internal events, `Start of measurement`, and a `// version` line claiming a CANoe version are not written.
 - For a source without dates only the `base` and internal-events lines are written, with no date line or trigger block, because the specification requires a date on a trigger block.
-- Generated frame lines use one space between fields and lowercase hexadecimal.
+- Generated lines of classic data frames and remote frames use one space between fields and lowercase hexadecimal.
+- An error frame is written as `   0.500000 1  ErrorFrame`: the time right-aligned to 11 columns and two spaces after the channel. CANoe recognizes only this layout; with one space between fields, as in `0.500000 1 ErrorFrame`, it does not, and the frame is missing from the Trace window.
+
+Lines of CAN FD frames use the column widths that CANoe writes. CANoe reads these lines by column, and with only one space between fields it cannot read the signals of CAN FD messages. The two lines below are two frames on channel 1: 0x401 with 8 bytes and no bit rate switch, and the extended frame 0x18FF1234, transmitted, with 12 bytes and bit rate switch.
+
+```text
+   0.020000 CANFD   1 Rx        401                                   0 0 8  8 00 01 02 03 04 05 06 07        0    0     1000 0        0        0        0        0
+   0.030000 CANFD   1 Tx   18ff1234x                                   1 0 9 12 00 01 02 03 04 05 06 07 08 09 0a 0b        0    0     3000 0        0        0        0        0
+```
+
+- The time is right-aligned to 11 columns, the channel to 3 columns and the ID (with the trailing `x` of an extended frame) to 8 columns. After the ID the position of the "name" column is left blank.
+- Then come BRS (bit rate switch), ESI, the DLC code, the number of bytes and the data bytes.
+- After the data come the 8 additional fields of the specification: message duration, bit count, flags, CRC and 4 bit-timing values. The flags are hexadecimal: 1000 marks a CAN FD frame, bit rate switch adds 2000 and ESI adds 4000. The other 7 values are known only to the logging hardware; the program writes 0.
+- Hexadecimal stays lowercase. This layout was confirmed in CANoe with received standard CAN FD frames of 8, 24 and 64 bytes, whose signals are shown; transmitted frames, extended frames, every combination of BRS and ESI, and frames of 0 and 12 bytes are displayed as well.
+- An error frame on a CAN FD channel is written as the same line as a classic error frame (the `   0.500000 1  ErrorFrame` above): CANoe does not recognize the short form `time CANFD channel direction ErrorFrame`. This line cannot hold the CAN FD mark or the direction, so it reads back as an ordinary error frame.
 
 ### Original lines are kept when the source is ASC
 
@@ -221,7 +237,7 @@ End TriggerBlock
 
 ### BLF header time
 
-The BLF header holds the original local date and time, the same convention as the ASC date line. Dates before 1990 are not supported.
+The BLF header holds the original local date and time, the same convention as the ASC date line. Dates before 1990 are not supported. The MF4 header follows the same rules, with the start time kept to the millisecond.
 
 The precision of frame times depends on [how the export is written](#export-path):
 
@@ -247,7 +263,7 @@ The written BLF header is 2026-10-23 08:00:00 local time. Use your actual captur
 
 If original times are already a time of day such as 14:05:40, do not add another 14 hours; add the known start time only when timestamps start at zero at experiment start. `capture_date` is not allowed when the source carries a date. If a BLF header is invalid (the reader gives times near 1970), write a per-file `start` for that file. Type and combination checks are documented in [FrameExportSpec](../reference/chronaxis.results.frame_exports.md#api-FrameExportSpec) (Chinese implementation reference).
 
-Relative times in raw CAN CSV carry no date. When such a source is exported as BLF without `capture_date`, `chronaxis validate` and the start of the run report that the source has no date and BLF export needs `capture_date`; the program does not wait until the files have been read.
+Relative times in raw CAN CSV carry no date. When such a source is exported as BLF or MF4 without `capture_date`, `chronaxis validate` and the start of the run report that the source has no date and that the export needs `capture_date`; the program does not wait until the files have been read.
 
 <a id="export-split"></a>
 ### Split-volume export and CANoe playback
@@ -291,7 +307,7 @@ If written times would go backwards, the export fails and no file is published; 
 
 ### Session exports include the last record
 
-With scope `session`, original frames are exported up to and including the last record; the frame of `joint.asc` at 3 seconds above is written. When an explicit `dataset.domain` ends no later than the last record, the range still includes its start and excludes its end. Window exports and resampling grids keep their ranges. A session export with `resampling` is also written up to the last record: frames kept unchanged at the final instant are written as usual, while grid points still exclude the end.
+With scope `session`, original frames are exported up to and including the last record; the frame of `joint.asc` at 3 seconds above is written. When an explicit `dataset.domain` ends no later than the last record, the range still includes its start and excludes its end. Window exports and resampling grids keep their ranges. A session export with `resampling` is also written up to the last record: frames kept unchanged at the final instant are written as usual. A frame of a rebuilt message at the final instant is used to compute the grid points before it, while grid points still exclude the end. For example, a message recorded once per second from 0 to 10 seconds and resampled at 100 ms is written as 100 frames from 0 to 9.9 seconds; the points from 9.1 to 9.9 seconds are interpolated between the frames at 9 and 10 seconds.
 
 ### Common errors
 
@@ -313,7 +329,7 @@ With scope `session`, original frames are exported up to and including the last 
 <a id="csv-format"></a>
 ## Export as CSV
 
-`format: csv` writes the frames as a table, one frame per line. By default everything goes into one file named after `name` with `.csv`; with `split: true` each source file gets its own file. BLF, ASC and raw CAN CSV sources can all be exported this way.
+`format: csv` writes the frames as a table, one frame per line. By default everything goes into one file named after `name` with `.csv`; with `split: true` each source file gets its own file. BLF, ASC, MF4 and raw CAN CSV sources can all be exported this way.
 
 Start from [dual-grid.yaml](../examples/dual-grid.yaml), find root `outputs`, and add or replace only its `can_frames` child. Keep other output settings and root fields; do not paste a second `outputs` key.
 
@@ -347,7 +363,7 @@ The file is GBK-encoded. The first line is the header and each following line is
 
 Limits:
 
-- Only classic data frames and remote frames can be written. If the source holds error frames or CAN FD frames, the export stops with an error; it does not drop those frames and carry on. Export such data as `asc` or `blf`.
+- Only classic data frames and remote frames can be written. If the source holds error frames or CAN FD frames, the export stops with an error; it does not drop those frames and carry on. Export such data as `asc`, `blf` or `mf4`.
 - It cannot be combined with `resampling`.
 - CSV is written only by [direct export](#export-path). In the cases listed in that section's table, the program reports an error that states the reason and writes no file.
 - Times are exact to the microsecond; anything finer is dropped.
@@ -392,7 +408,17 @@ sources:                           # Input sources
 <a id="can-edits"></a>
 ## Editing frames while a condition holds (edits, when)
 
-Write `edits` under `outputs.can_frames` of an analysis configuration to replace the raw value of a signal with a given value while writing the frames; each edit can have `when` to edit only during the activities of a rule or the segments of a window, for example "set the voltage to 0 only while charging". How to write them, the example, where `when` starts and ends and the correction of counters and checksums are in the chapter [Editing frames by signal](frame-edit.md#edit-when). Edits cannot be written together with `resampling`.
+Write `edits` under `outputs.can_frames` of an analysis configuration to change the value of a signal in the frames that are written; each edit can have `when` to edit only during the activities of a rule or the segments of a window, for example "set the voltage to 0 only while charging". The value can be fixed or change over time:
+
+| What to do | What to write | See |
+|---|---|---|
+| One value while a condition holds | `value` or `raw` with `when` | [Editing while a condition holds](frame-edit.md#edit-when) |
+| Values from a table of points, a table file or a wave | `points`, `table`, `wave` | [Editing with a table of points](frame-edit.md#edit-points), [Editing with a table file](frame-edit.md#edit-table), [Built-in waves](frame-edit.md#edit-wave) |
+| The same curve from its beginning in every activity | also `origin: activity` | [From the beginning in every activity](frame-edit.md#edit-activity) |
+| The value of another signal, or a new value worked out from the original | `from: NAME` | [Writing the value of another signal or derived item](frame-edit.md#edit-from) |
+| Adding to or multiplying the original value | also `apply: add` or `multiply` | [Adding to or multiplying the original value](frame-edit.md#edit-apply) |
+
+Where `when` starts and ends and the correction of counters and checksums are also in the chapter [Editing frames by signal](frame-edit.md). Edits cannot be written together with `resampling`.
 
 <a id="export-path"></a>
 ## Direct export and frame-by-frame export
@@ -421,7 +447,7 @@ The last four cases are discovered only after direct export has started reading.
 When direct export reads a file, common layouts are processed in batches; the layouts below are read record by record instead and then written in batches. The exported frames and times are the same as with batch processing. Reading record by record is much slower than batch processing, but still much faster than frame-by-frame export.
 
 - The ASC file is not `base hex  timestamps absolute`, for example `base dec` or `timestamps relative`.
-- `reader.version` is not the default `vector-asc-v1`.
+- The CAN FD lines are not in the standard layout: `reader.version` is `sclicer-asc-v1` or `vector-asc-statistics-v1`, or it is left out and the program recognizes `sclicer-asc-v1`.
 - Another `Begin Triggerblock` appears partway through the ASC file and the line times continue from the earlier ones.
 - The raw CAN CSV file contains double quotes, or its times are `iso8601` text.
 
@@ -460,4 +486,4 @@ When [`execution.process_count`](execution.md) is greater than 1 and the ASC fil
 
 The complete example that exports both a signal CSV and reconstructed CAN frames with DBC periods (downloads, command and row-by-row results) is in [the same section of Signal exports](signal-exports.md#dbc-grid-example).
 
-CAN export uses each message's own DBC period, so `period` contains only `mode: dbc` without a driver: Power gets a 1-second grid and Voltage a 0.5-second grid. The [reconstructed ASC](../examples/dbc-grid/results/grid.asc) has five frames: Power at 0 and 1 seconds; Voltage at 0, 0.5, and 1 seconds, with 20, 25, and 30 V. Voltage at 1.5 seconds needs the excluded 2-second endpoint, so that point is skipped.
+CAN export uses each message's own DBC period, so `period` contains only `mode: dbc` without a driver: Power gets a 1-second grid and Voltage a 0.5-second grid. The [reconstructed ASC](../examples/dbc-grid/results/grid.asc) has six frames: Power at 0 and 1 seconds; Voltage at 0, 0.5, 1, and 1.5 seconds, with 20, 25, 30, and 35 V. Voltage at 1.5 seconds is interpolated between the frame at 1 second and the last record at 2 seconds. The grid excludes the end, so nothing is written at 2 seconds.

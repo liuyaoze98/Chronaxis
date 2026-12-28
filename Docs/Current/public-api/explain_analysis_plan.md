@@ -50,4 +50,4 @@ plan = load_analysis_plan("examples/analysis.yaml")
 print(explain_analysis_plan(plan))
 ```
 
-源码：[`src/chronaxis/planning/reports.py:626`](../../../src/chronaxis/planning/reports.py#L626)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/reports.py:634`](../../../src/chronaxis/planning/reports.py#L634)（行号对应 Chronaxis 0.7.0 源码）。

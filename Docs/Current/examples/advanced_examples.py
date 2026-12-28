@@ -41,8 +41,9 @@ def verify(output):
                 frames=next(target.rglob('joint.asc')).read_text(encoding='utf8').splitlines()
                 # 排除ASC头部，逐条核对实际生成帧数。
                 frames=[line for line in frames if ' Rx ' in line or ' Tx ' in line]
-                assert len(frames)==5,frames
-                assert [r['reason'] for r in grid[-3:]]==['missing_right']*3
+                assert len(frames)==6,frames
+                # 最后3点以3秒的最后一条记录作右端，由2秒、3秒两次更新（都是3V）估算。
+                assert [(r['status'],float(r['value'])) for r in grid[-3:]]==[('estimated',3.0)]*3
                 entry.update(signal_points=len(grid),can_frames=len(frames))
             summary[name]=entry
         finally:result.close()

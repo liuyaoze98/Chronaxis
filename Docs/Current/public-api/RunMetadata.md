@@ -58,11 +58,11 @@ RunMetadata(run_id: str, input_identity: str | None, plan_hash: str, backend: st
 |`file_merge_notes`|tuple[str, ...]|否|()|本次运行文件在时间上怎么接的说明与警告：没写file_merge而按先后读的原因、move_to_follow每个文件挪了多少、ASC相对时间分卷自动补的偏移等，每项一句文字；没有可说明的事项时为空元组。|
 |`transition_times`|tuple[tuple[str, int, bool, bool, int &#124; None], ...]|否|()|每条跳转规则（transition）一项：(规则名, 跳转时刻晚于事件开始的纳秒数, 结果是否为一段, 是否检测掉线, 最后一次更新早于跳转时刻的纳秒数或None)；没有跳转规则时为空元组。写入清单时成为规则名到这些时间差的对象。|
 |`time_condition_notes`|tuple[str, ...]|否|()|规则条件里每个时间比较实际换算到的分析时间（TIME-COND-01），英文，每个比较一行；没有时间比较时为空元组，有内容时始终输出。|
-|`frame_edits`|tuple[dict, ...]|否|()|原帧导出里每条改写一项（CAN-TOOLS-03）：edit（第几条）、where、text、when、frames（hit、changed、unchanged、other_branch、not_only_if、too_short、overridden、first_ns、last_ns）及可选note；没有改写时为空元组，有内容时始终输出。|
+|`frame_edits`|tuple[dict, ...]|否|()|原帧导出里每条改写一项（CAN-TOOLS-03）：edit（第几条）、where、text、when、frames（hit、changed、unchanged、other_branch、not_only_if、too_short、overridden、first_ns、last_ns；按取值表、波形取值或相加相乘时另有与转换记录相同的几项，如outside_table、clamped、max_rounding、written）及可选table（取值文件）、note；没有改写时为空元组，有内容时始终输出。|
 |`frame_protection`|tuple[dict, ...]|否|()|打开计数器与校验码校正时每个报文一项（CAN-TOOLS-03/C3）：protection（第几项）、where、text、message、algorithm、frames（frames、renumbered、recalculated、short、checked、mismatched、counted、gaps）与warning（原文件里不符的帧超过一半时的提醒，否则为None）；没打开校正时为空元组，有内容时始终输出。|
 |`event_report`|object|否|None|请求了事件报告时写报告所需的事实（输入文件的时间范围与规则说明）；没有请求时为None。只供写报告用，不写进清单JSON。|
 
-源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:29`](../../../src/chronaxis/results/manifest.py#L29)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunMetadata-estimated_bytes"></a>
 ### `RunMetadata.estimated_bytes`
@@ -90,7 +90,7 @@ RunMetadata.estimated_bytes() -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/manifest.py:246`](../../../src/chronaxis/results/manifest.py#L246)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:246`](../../../src/chronaxis/results/manifest.py#L246)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-RunMetadata-to_dict"></a>
 ### `RunMetadata.to_dict`
@@ -118,4 +118,4 @@ RunMetadata.to_dict() -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/results/manifest.py:268`](../../../src/chronaxis/results/manifest.py#L268)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:268`](../../../src/chronaxis/results/manifest.py#L268)（行号对应 Chronaxis 0.7.0 源码）。

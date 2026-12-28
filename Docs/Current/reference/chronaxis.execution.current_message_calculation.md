@@ -66,7 +66,7 @@ CurrentMessageCalculation(calculation, sources, bindings, session_id, budget, *,
 ```
 
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:30`](../../../src/chronaxis/execution/current_message_calculation.py#L30)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:30`](../../../src/chronaxis/execution/current_message_calculation.py#L30)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-__init__"></a>
 ### `CurrentMessageCalculation.__init__`
@@ -99,7 +99,7 @@ CurrentMessageCalculation.__init__(calculation, sources, bindings, session_id, b
 
 声明/预算/取消错误；失败构造携带可重试清理句柄。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:33`](../../../src/chronaxis/execution/current_message_calculation.py#L33)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:33`](../../../src/chronaxis/execution/current_message_calculation.py#L33)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-_require_open"></a>
 ### `CurrentMessageCalculation._require_open`
@@ -125,7 +125,7 @@ None。
 
 ResultClosedError。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:104`](../../../src/chronaxis/execution/current_message_calculation.py#L104)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:104`](../../../src/chronaxis/execution/current_message_calculation.py#L104)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-_matches"></a>
 ### `CurrentMessageCalculation._matches`
@@ -150,7 +150,7 @@ bool。
 
 类型/身份错。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:109`](../../../src/chronaxis/execution/current_message_calculation.py#L109)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:109`](../../../src/chronaxis/execution/current_message_calculation.py#L109)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-consume"></a>
 ### `CurrentMessageCalculation.consume`
@@ -175,7 +175,7 @@ None。
 
 输入/数值/预算/回调/取消错误原样传播；失败后只能close。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:140`](../../../src/chronaxis/execution/current_message_calculation.py#L140)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:140`](../../../src/chronaxis/execution/current_message_calculation.py#L140)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-_outcomes"></a>
 ### `CurrentMessageCalculation._outcomes`
@@ -208,7 +208,7 @@ CurrentMessageCalculation._outcomes(columns: dict, count: int, directions: list 
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:189`](../../../src/chronaxis/execution/current_message_calculation.py#L189)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:189`](../../../src/chronaxis/execution/current_message_calculation.py#L189)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-_layout_plan"></a>
 ### `CurrentMessageCalculation._layout_plan`
@@ -234,7 +234,7 @@ None表示这种帧不参与本项；否则(帧身份六元组, {信号名: 值�
 
 ValueError为帧不属于本来源或会话。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:247`](../../../src/chronaxis/execution/current_message_calculation.py#L247)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:247`](../../../src/chronaxis/execution/current_message_calculation.py#L247)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-consume_columns"></a>
 ### `CurrentMessageCalculation.consume_columns`
@@ -266,7 +266,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:285`](../../../src/chronaxis/execution/current_message_calculation.py#L285)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:285`](../../../src/chronaxis/execution/current_message_calculation.py#L285)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-snapshot"></a>
 ### `CurrentMessageCalculation.snapshot`
@@ -292,7 +292,7 @@ LegacySumSnapshot。
 
 状态错。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:393`](../../../src/chronaxis/execution/current_message_calculation.py#L393)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:393`](../../../src/chronaxis/execution/current_message_calculation.py#L393)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-quality"></a>
 ### `CurrentMessageCalculation.quality`
@@ -320,7 +320,7 @@ QualityFlag。
 
 状态错。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:399`](../../../src/chronaxis/execution/current_message_calculation.py#L399)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:399`](../../../src/chronaxis/execution/current_message_calculation.py#L399)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-closed"></a>
 ### `CurrentMessageCalculation.closed`
@@ -348,7 +348,7 @@ bool。
 
 无。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:405`](../../../src/chronaxis/execution/current_message_calculation.py#L405)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:405`](../../../src/chronaxis/execution/current_message_calculation.py#L405)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-CurrentMessageCalculation-close"></a>
 ### `CurrentMessageCalculation.close`
@@ -374,4 +374,4 @@ None。
 
 释放失败保留句柄供重试。
 
-源码：[`src/chronaxis/execution/current_message_calculation.py:409`](../../../src/chronaxis/execution/current_message_calculation.py#L409)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/execution/current_message_calculation.py:409`](../../../src/chronaxis/execution/current_message_calculation.py#L409)（行号对应 Chronaxis 0.7.0 源码）。

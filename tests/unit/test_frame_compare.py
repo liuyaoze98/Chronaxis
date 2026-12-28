@@ -33,7 +33,7 @@ def frameset(rows: list, rule: CompareRule) -> FrameSet:
                       ordinal=np.arange(1, count + 1, dtype=np.int64), channel=np.array([item[1] for item in rows], np.int64),
                       ident=np.array([item[2] for item in rows], np.int64), kind=np.zeros(count, np.uint8),
                       tx=np.array([item[4] for item in rows], bool), dlc=np.array([len(item[3]) for item in rows], np.uint8),
-                      data=data, wide=None, fd=np.zeros(count, np.uint8), message=np.zeros(count, np.uint64),
+                      data=data, size=np.array([len(item[3]) for item in rows], np.int64), fd=np.zeros(count, np.uint8), message=np.zeros(count, np.uint64),
                       content=np.zeros(count, np.uint64))
     result._digest(rule)
     return result

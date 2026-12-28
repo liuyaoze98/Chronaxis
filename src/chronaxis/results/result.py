@@ -211,13 +211,14 @@ class AnalysisResult:
     """
 
     def __init__(self, spool: ResultSpool, metadata: RunMetadata, table_format: str = 'csv', *, artifact_exports=None,
-                 owned_work=None):
+                 owned_work=None, report_facts: 'RunFacts | None' = None):
         """接管已封口暂存并写analysis_complete内部清单。
 
         参数: spool为已完成暂存，metadata为真实运行事实，table_format为csv/jsonl/readable_csv；
             低层构造器保留csv默认以兼容现有调用，普通配置与AnalysisRunner默认readable_csv。
             artifact_exports为独立信号/报文导出仓；同样接管、按索引复制并校验、关闭。
             owned_work仅为新会话移交的私有根及创建身份，须为spool直接父目录；默认只接管spool目录。
+            report_facts (RunFacts | None): 写HTML报告要用的、来自计划与读取过程的事实；None表示write时不写报告。
         返回: None；初始化实例状态。异常: 配置拒绝前不接管spool；资源失败保原取消或原
             AnalysisError包装，持续清理失败附analysis_result_cleanup_owner供实际恢复。
         """
@@ -241,6 +242,7 @@ class AnalysisResult:
         self._work_removed = (metadata.retain_work)
         self._owned_work = owned_work or (spool.path, spool._directory_identity)
         self._pending_output_cleanup = None
+        self._report_facts = report_facts
         self._readable_writer = None  # 发布失败时保留真实索引所有者，供close重试。
         self._published_counts = None
         self._presentation = None
@@ -516,6 +518,31 @@ class AnalysisResult:
             # 保留原异常栈和摘要策略，只释放本层当前块。
             chunk = None
 
+    def _write_report(self, report: 'RunReport', destination: Path, names: dict, infos: tuple) -> dict:
+        """各文件的最终名字已经定下、运行清单还没有写时，把HTML报告写进临时文件夹。
+
+        参数: report (RunReport): 已经收齐内容的报告；destination (Path): 结果文件夹；names (dict): 临时文件夹里的名字到最终名字；
+            infos (tuple): 各结果文件的记录，名字还是临时文件夹里的。
+        返回: 报告自己的文件记录，写法与其他文件相同；开了完整性核对或详细诊断时也有摘要。异常: 写不出时原样传出，由write按发布失败处理。
+        """
+        if self.table_format == 'readable_csv':
+            from .readable import FILES
+            counts = dict(self._published_counts)
+            files = {table: FILES[table] for table in counts}
+        else:
+            counts = {table: self.spool.counts[table] for table in self._output_tables}
+            files = {table: table + '.' + self.table_format for table in counts}
+        rows = {file: counts[table] for table, file in files.items()}
+        if self._artifact_exports is not None:
+            rows['exports.jsonl'] = self._artifact_exports.count
+        page = report.write(destination, names, [(info['name'], info['bytes'], rows.get(info['name'])) for info in infos], counts,
+                            {table: (file, self.table_format == 'readable_csv') for table, file in files.items()})
+        info = {'name': page.name, 'bytes': page.stat().st_size}
+        if self.metadata.integrity_diagnostics or self.metadata.detailed_diagnostics:
+            with page.open('rb') as handle:
+                info['sha256'] = hashlib.file_digest(handle, 'sha256').hexdigest()
+        return info
+
     def _install_directory(self, temporary: Path, destination: Path) -> None:
         """同文件系统不覆盖安装；Windows短暂共享冲突保留原有限等待。
 
@@ -554,8 +581,10 @@ class AnalysisResult:
         返回: 安装成功后的OutputManifest。异常: AnalysisError包含原错误链；关闭异常独立。
         副作用: 成功时创建正式输出目录；失败时按retain_work决定是否保留本次临时目录。
             不覆盖已有目标，不重新读取输入日志；关闭后的结果不能发布。
+            配置里outputs.html_report为true（默认）时另写一份HTML报告，与其他文件一起发布；写不出时本次发布失败。
         """
         self._require_open()
+        report = resources = None
         temporary = None
         temporary_identity = None
         publication = None
@@ -580,10 +609,13 @@ class AnalysisResult:
             detailed = (self.metadata.detailed_diagnostics)
             quality_paths = (quality_path,) if detailed else ()
             written_infos={}
+            if self._report_facts is not None:
+                from ..report.run_page import RunReport
+                report = RunReport(self._report_facts, self.metadata, temporary)
             with (quality_path.open('x', encoding='utf-8', newline='') if detailed else nullcontext(None)) as quality:
                 if self.table_format == 'readable_csv':
                     from .readable import ReadableWriter
-                    self._readable_writer = ReadableWriter(self, temporary, _RowIterator)
+                    self._readable_writer = ReadableWriter(self, temporary, _RowIterator, report)
                     paths = self._readable_writer.write(quality, coverage)
                     written_infos.update(self._readable_writer.infos)
                     self._published_counts = dict(self._readable_writer.counts)
@@ -602,10 +634,23 @@ class AnalysisResult:
             # 所有表和质量句柄已成功关闭；清单作为最后写入内容。
             infos = tuple(written_infos[path.name] if path.name in written_infos else self._file_info(path)
                           for path in (*paths, *quality_paths, *extra_paths))
+            if report is not None and self.table_format != 'readable_csv':
+                # 平坦表与报告里的表排法不同，另整理一遍，只交给报告。它用的暂存不算进清单里的资源数，清单因此与不写报告时相同。
+                resources = self.spool.budget.snapshot()
+                from .readable import ReadableWriter
+                self._readable_writer = ReadableWriter(self, temporary, _RowIterator, report, publish=False)
+                self._readable_writer.write()
+                self._readable_writer.close()
+                self._readable_writer = None
             # 文件全部关闭后分配本次名称；只改清单中的路径，不回读或改写数据行。
-            publication = PublicationNames(destination, (*[p.name for p in temporary.iterdir()], 'run_manifest.json'))
+            report_names = () if report is None else (report.name,)
+            publication = PublicationNames(destination, (*[p.name for p in temporary.iterdir() if report is None or p.name != report.scratch], *report_names, 'run_manifest.json'))
+            if report is not None:
+                infos += (self._write_report(report, destination, publication.names, infos),)
             infos = tuple(dict(info, name=publication.names[info['name']]) for info in infos)
             completed = self._manifest('completed', infos, coverage)
+            if resources is not None:
+                completed['resources'] = resources
             if 'exports' in completed:
                 completed['exports'].update(index_file=publication.names['exports.jsonl'], directory=publication.names['exports'])
             completed['manifest_file'] = publication.names['run_manifest.json']
@@ -616,7 +661,8 @@ class AnalysisResult:
             manifest = OutputManifest(self.metadata.run_id, destination, destination / publication.names['run_manifest.json'],
                                       tuple(destination / publication.names[path.name] for path in (*paths, *quality_paths, *extra_paths)),
                                       tuple(self._published_counts.items()) if self.table_format == 'readable_csv'
-                                      else tuple((table, self.spool.counts[table]) for table in self._output_tables))
+                                      else tuple((table, self.spool.counts[table]) for table in self._output_tables),
+                                      html_report=None if report is None else destination / publication.names[report.name])
             publication.publish(temporary, 'run_manifest.json', self._install_directory)
             try:
                 temporary.rmdir()
@@ -745,6 +791,9 @@ class AnalysisResult:
             if self._pending_output_cleanup is not None:
                 remove_owned_directory(*self._pending_output_cleanup)
                 self._pending_output_cleanup = None
+            if self._report_facts is not None and self._report_facts.curves is not None:
+                # 曲线的数据只给报告用；要求保留工作现场时也不留。
+                self._report_facts.curves.capture.discard()
             if not self._work_removed:
                 remove_owned_directory(*self._owned_work)
                 self._work_removed = True

@@ -15,7 +15,7 @@
 
 |对象|用途|
 |---|---|
-|[`source_defaults`](#api-source_defaults)|补来源名、ASC/BLF格式及时间默认值，不修改调用方字典。|
+|[`source_defaults`](#api-source_defaults)|补来源名、ASC/BLF/MF4格式及时间默认值，不修改调用方字典。|
 |[`source_reference`](#api-source_reference)|取显式来源名，或选择唯一适用来源；多候选不选第一项。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -23,6 +23,7 @@
 ```python
 from pathlib import Path
 from .checks import PlanValidationError, array_at, object_at, text_at
+from ..sources.frame_kinds import CAN_SOURCES, LOG_SUFFIXES, MDF_SUFFIXES
 ```
 
 </details>
@@ -30,7 +31,7 @@ from .checks import PlanValidationError, array_at, object_at, text_at
 <a id="api-source_defaults"></a>
 ## `source_defaults`
 
-补来源名、ASC/BLF格式及时间默认值，不修改调用方字典。
+补来源名、ASC/BLF/MF4格式及时间默认值，不修改调用方字典。
 
 ```python
 source_defaults(raw, index, *, inferred_type=None, bit_fields: bool=False)
@@ -42,7 +43,7 @@ source_defaults(raw, index, *, inferred_type=None, bit_fields: bool=False)
 |---|---|---|---|---|
 |`raw`|dict|是|无|位置或关键字。一条来源配置；已有显式字段保留。|
 |`index`|int|是|无|位置或关键字。来源在数组中的零基序号，省略名称时生成source_N。|
-|`inferred_type`|str &#124; None|否|None|仅关键字。已编译来源格式；None按明确路径后缀推导ASC/BLF，CSV/内存须显式类型。|
+|`inferred_type`|str &#124; None|否|None|仅关键字。已编译来源格式；None按明确路径后缀推导ASC、BLF、MF4，CSV/内存须显式类型。|
 |`bit_fields`|bool|否|False|仅关键字。这个来源有没有位段信号（field.bits，BIT-SIGNAL-01）；有时纯BLF来源也取通用的ASC/BLF入口， 因为BLF专用入口不取位段。|
 
 ### 返回说明
@@ -53,7 +54,7 @@ source_defaults(raw, index, *, inferred_type=None, bit_fields: bool=False)
 
 PlanValidationError表示未知格式、显式空时间或非法名称。
 
-源码：[`src/chronaxis/planning/input_defaults.py:12`](../../../src/chronaxis/planning/input_defaults.py#L12)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_defaults.py:13`](../../../src/chronaxis/planning/input_defaults.py#L13)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-source_reference"></a>
 ## `source_reference`
@@ -81,4 +82,4 @@ source_reference(raw, sources, path, *, can_only=False)
 
 PlanValidationError表示无候选、多候选或非法显式名称。
 
-源码：[`src/chronaxis/planning/input_defaults.py:51`](../../../src/chronaxis/planning/input_defaults.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_defaults.py:52`](../../../src/chronaxis/planning/input_defaults.py#L52)（行号对应 Chronaxis 0.7.0 源码）。

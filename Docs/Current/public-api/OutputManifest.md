@@ -13,8 +13,10 @@
 
 保存成功发布目录、清单和固定白名单表行数；legacy只在启用时出现。
 
+html_report是给人看的HTML报告（HTML-REPORT-01）；没有写时为None。它不在output_files里，读结果的程序不必跳过它。
+
 ```python
-OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Path, output_files: tuple[pathlib.Path, ...], row_counts: tuple[tuple[str, int], ...], status: str = 'completed') -> None
+OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Path, output_files: tuple[pathlib.Path, ...], row_counts: tuple[tuple[str, int], ...], status: str = 'completed', html_report: 'Path | None' = None) -> None
 ```
 
 ### 属性与数据字段
@@ -27,5 +29,6 @@ OutputManifest(run_id: str, output_dir: pathlib.Path, manifest_path: pathlib.Pat
 |`output_files`|tuple[[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path), ...]|是|无|本次实际发布的文件路径元组。|
 |`row_counts`|tuple[tuple[str, int], ...]|是|无|各固定结果表的实际行数记录。|
 |`status`|str|否|'completed'|本次发布结果状态，成功为completed。|
+|`html_report`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path) &#124; None|否|None|给人看的HTML报告“run_report_<时间后缀>.html”的路径，时间后缀与清单相同；没有写报告时为None。它不在output_files里。|
 
-源码：[`src/chronaxis/results/manifest.py:424`](../../../src/chronaxis/results/manifest.py#L424)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/manifest.py:424`](../../../src/chronaxis/results/manifest.py#L424)（行号对应 Chronaxis 0.7.0 源码）。

@@ -1,7 +1,7 @@
 <a id="架构与数据处理流程"></a>
 # Architecture and data flow
 
-For a typical CAN task, Chronaxis decodes messages, detects activities, calculates energy, and writes result tables. It also accepts already decoded CSV signals. The modules below implement those steps; users do not need to call each module separately.
+For a typical CAN task, Chronaxis decodes messages, detects activities, calculates energy, and writes result tables. It also accepts already decoded CSV signals and the measured signals of MDF files. The modules below implement those steps; users do not need to call each module separately.
 
 A *binding* connects an input field to a signal name used in expressions. A *backend* supplies the calculation implementation. Temporary working files support bounded-memory processing and result publication. See [terms](terms.md) for the terminology used in this guide.
 
@@ -19,7 +19,8 @@ CLI or Python API
       Open inputs; establish budgets and temporary working storage
       memory: configured times and values
       signal_csv: batches of table rows
-      can_blf / can_asc / raw CAN CSV: format-specific frame reader
+      signal_mdf: channels of measured signals in MDF files
+      can_blf / can_asc / can_mdf / raw CAN CSV: format-specific frame reader
                → shared DBC decoding → required fields
   → Bind and convert signals; combine simultaneous updates
       Apply validity periods; evaluate expressions and conditions
@@ -45,7 +46,7 @@ Fast run treats volumes in one ASC/BLF source as one session. Workers stream mes
 | `chronaxis`, `runner` | Public plans become validation/explanation reports or execution results. Root exports load lazily. | Public entry points and execution lifecycle. |
 | `planning` | Configuration dictionaries become immutable plans, dependencies, and capability checks. | Invalid fields, references, or unsupported combinations. |
 | `presets` | Role bindings and parameters become ordinary rules, windows, derived expressions, and calculations. | How a business preset expands. |
-| `sources` | Source declarations and requests become raw CAN records or `SignalBatch` objects. | Memory, CSV, and CAN input; format parsing, DBC decoding, batching, and source locations. |
+| `sources` | Source declarations and requests become raw CAN records or `SignalBatch` objects. | Memory, CSV, MDF measured-signal, and CAN input; format parsing, DBC decoding, batching, and source locations. |
 | `timebase` | Time values and units become integer nanoseconds and conversion/rounding information. | Offsets, precision, and overflow. |
 | `core` | Signals and conditions become events, windows, values, and quality states. It does not open CAN files. | Analysis semantics and calculation algorithms. |
 | `execution` | Plans and batches become result rows while retaining state across batches and managing history and cleanup. | End-to-end execution and resource handling. |
@@ -73,11 +74,11 @@ Python still controls input files, rule state, budgets, and cleanup. A node show
 <a id="与历史项目的关系"></a>
 ## 5. CAN reading, decoding and writing
 
-ASC, BLF, and raw CAN CSV use shared frame-reading and DBC-decoding modules. Original-frame export reads and writes ASC and BLF files directly by default; frame-by-frame export uses a shared writer for BLF. See [CAN export](can-exports.md#export-path) for the two ways of writing. See [input decoding policies](inputs.md#decode-policy) for retained behavior and [per-message calculations](message-calculations.md) for formula requirements. Plans, temporal rules, and calculations remain in the general core.
+ASC, BLF, MF4, and raw CAN CSV use shared frame-reading and DBC-decoding modules. Original-frame export reads and writes ASC, BLF and MF4 files directly by default; frame-by-frame export uses a shared writer for BLF. See [CAN export](can-exports.md#export-path) for the two ways of writing. See [input decoding policies](inputs.md#decode-policy) for retained behavior and [per-message calculations](message-calculations.md) for formula requirements. Plans, temporal rules, and calculations remain in the general core.
 
 Demand-driven decoding and field selection use plan dependencies. `explain` reports their scope. Each task processes required fields; additional diagnostics are generated when requested.
 
-When a task uses only a few messages, the reading side does not build an object for every message. BLF is decompressed block by block and the target messages are picked directly by channel and message ID; ASC and raw CAN CSV are read as blocks of text and only the lines of target messages are parsed. The picked messages are decoded in batches from each signal's start bit, length, byte order, sign, factor and offset in the DBC (BLF and raw CAN CSV; multiplexed and other irregular signals, CAN FD frames, and ASC still go to cantools frame by frame). Reading that needs every message (original-frame export, `input_check: full`) still reads record by record (python-can for BLF). Both ways read the same messages, times and values; the only difference is that under `input_check: auto` [text lines that are not used are no longer checked line by line](inputs.md#check-scope).
+When a task uses only a few messages, the reading side does not build an object for every message. BLF and MF4 are decompressed block by block and the target messages are picked directly by channel and message ID; ASC and raw CAN CSV are read as blocks of text and only the lines of target messages are parsed. The picked messages are decoded in batches from each signal's start bit, length, byte order, sign, factor and offset in the DBC (CAN FD frames too; multiplexed and other irregular signals still go to cantools frame by frame, and ASC is decoded frame by frame). Reading that needs every message (original-frame export, `input_check: full`) still reads record by record (python-can for BLF). Both ways read the same messages, times and values; the only difference is that under `input_check: auto` [text lines that are not used are no longer checked line by line](inputs.md#check-scope).
 
 <a id="单任务与批量任务的调用关系"></a>
 ## 6. Single analyses and batch tasks
@@ -95,7 +96,7 @@ Independent batch tasks
     → combined task-status report
 ```
 
-Plan validation and explanation precede record reading. Some errors, including actual frame/DBC decoding failures and backwards timestamps, can only be detected during execution. ASC and raw CAN CSV parse text into located frames; BLF reads binary frames. All three then decode with the selected policy and feed the same general signal/time rules, without vehicle-specific IDs or DBC names in the core.
+Plan validation and explanation precede record reading. Some errors, including actual frame/DBC decoding failures and backwards timestamps, can only be detected during execution. ASC and raw CAN CSV parse text into located frames; BLF and MF4 read binary frames. All then decode with the selected policy and feed the same general signal/time rules, without vehicle-specific IDs or DBC names in the core.
 
 `window_delta` needs earlier observations. Hysteresis, debounce, `start_end` and `transition` retain state and deadlines; sequences retain pending matches. State continues across `batch_rows` boundaries and continuous files, while independent tasks have isolated state.
 

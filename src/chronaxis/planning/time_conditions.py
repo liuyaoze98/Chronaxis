@@ -110,19 +110,18 @@ def _file_entries(source: 'SourcePlan') -> tuple:
     """列出来源的输入文件（不打开文件）。
 
     参数: source (SourcePlan): 已解析的来源。
-    返回: ((路径, 种类'asc'、'blf'或'csv', CSV的时间声明或None), ...)；信号表与内存来源为空元组。异常: 无。
+    返回: ((路径, 种类'asc'、'blf'、'mdf'或'csv', CSV的时间声明或None), ...)；信号表与内存来源为空元组。异常: 无。
     """
-    from ..sources.asc import ASCSpec
-    from ..sources.blf import BLFSpec
     from ..sources.can_spec import LegacyCANSpec
+    from ..sources.frame_kinds import frame_kind
+    from ..sources.mdf_spec import MDFSignalSpec
     from ..sources.raw_csv import CANCSVSpec
     from ..sources.text_can_spec import CANTextSpec
     config = source.config
     if isinstance(config, LegacyCANSpec):
         return tuple((path, 'blf', None) for path in config.input_paths)
-    if isinstance(config, CANTextSpec):
-        kinds = {ASCSpec: 'asc', BLFSpec: 'blf', CANCSVSpec: 'csv'}
-        return tuple((item.path, kinds[type(item)], item.time if type(item) is CANCSVSpec else None) for item in config.inputs)
+    if isinstance(config, (CANTextSpec, MDFSignalSpec)):
+        return tuple((item.path, frame_kind(item), item.time if type(item) is CANCSVSpec else None) for item in config.inputs)
     return ()
 
 
@@ -142,7 +141,7 @@ def _check_constant(comparison: 'TimeComparison', source: 'SourcePlan', where: s
         return
     entries = _file_entries(source)
     if not entries:
-        raise PlanValidationError(where, f'{comparison.kind} needs the times recorded in ASC, BLF or raw frame CSV files; '
+        raise PlanValidationError(where, f'{comparison.kind} needs the times recorded in ASC, BLF, MF4 or raw frame CSV files; '
                                   f'source {source.name} is {_KINDS.get(source.source_type, "not a CAN file source")}',
                                   hint='compare elapsed (seconds since the first record) instead, for example elapsed >= 600')
     if all(kind == 'csv' for _, kind, _ in entries):
@@ -153,12 +152,12 @@ def _check_constant(comparison: 'TimeComparison', source: 'SourcePlan', where: s
         return
     text, form = comparison.text, comparison.form
     if form == 'clock':
-        raise PlanValidationError(where, f'"{text}" has only a time of day; ASC and BLF files record dates and times, so write the date too, '
+        raise PlanValidationError(where, f'"{text}" has only a time of day; ASC, BLF and MF4 files record dates and times, so write the date too, '
                                   'for example 2026-07-03 04:02:30, or write "FILE@SECONDS"; to compare only the time of day use time_of_day')
     if form == 'datetime':
         from ..can_convert_ranges import _date_time
         if _date_time(text, where)[1] is not None:
-            raise PlanValidationError(where, 'ASC and BLF are compared by the local date and time recorded in the file; do not write a time zone')
+            raise PlanValidationError(where, 'ASC, BLF and MF4 are compared by the date and time recorded in the file; do not write a time zone')
         return
     if form == 'seconds':
         if len(entries) > 1:
@@ -208,7 +207,7 @@ def _check_records_constant(comparison: 'TimeComparison', source: 'SourcePlan', 
                                   'so write the date too, for example 2026-07-03 15:59:13+08:00',
                                   hint='to compare only the time of day each day, use time_of_day')
     if form in ('stamp', 'seconds'):
-        raise PlanValidationError(where, f'"{text}" counts seconds within an ASC or BLF file, but source {source.name} is {what} '
+        raise PlanValidationError(where, f'"{text}" counts seconds within an ASC, BLF or MF4 file, but source {source.name} is {what} '
                                   'whose times are dates and times',
                                   hint='write a date and time, for example 2026-07-03 15:59:13+08:00, '
                                        'or compare elapsed (seconds since the first record)')

@@ -46,6 +46,33 @@ jobs:
           path: work/ci/*.json
           if-no-files-found: warn
 
+  minimum:
+    name: Windows Python 3.12 - ${{ matrix.group }} (minimum versions)
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [core, input]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.4"
+      - name: Install the lowest declared dependency versions
+        run: python -m pip install -e ".[test]" -c requirements/constraints-windows-py312-min.txt
+      - name: Run all public tests assigned to this group
+        run: python -X utf8 -B tools/run_ci_tests.py --group ${{ matrix.group }} --report work/ci/${{ matrix.group }}-minimum.json
+      - name: Save test inventory and result
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tests-${{ matrix.group }}-minimum
+          path: work/ci/*.json
+          if-no-files-found: warn
+
   docs:
     name: Windows Python 3.12 - docs
     runs-on: windows-2022

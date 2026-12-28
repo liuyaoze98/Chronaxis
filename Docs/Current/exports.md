@@ -4,7 +4,7 @@
 
 根级`outputs`选择结果文件格式、逐消息贡献及额外数据导出。`AnalysisRunner.run()`先执行分析并准备暂存，`result.write(结果目录)`发布文件；CLI run会完成这两步。
 
-分析表回答“发生了什么、算出多少”；信号CSV保存时间和值；ASC、BLF或报文CSV保存CAN报文字节。三者用途不同，可以一起输出。输入是ASC也可以输出BLF，不要求输入、输出格式相同。
+分析表回答“发生了什么、算出多少”；信号CSV、信号MF4保存时间和值；ASC、BLF、MF4或报文CSV保存CAN报文字节。三者用途不同，可以一起输出。输入是ASC也可以输出BLF，不要求输入、输出格式相同。
 
 **重采样**表示按你指定的等间隔时间重新取值。例如原电压在10ms为10V、120ms为120V，要求每100ms一行，程序可在100ms用两点之间的直线估计为100V。这个值标为estimated，表示这是估算值，而非100ms处的真实采样。它使用了后面的120ms数据，适合离线整理；规则与积分仍按原数据计算，不使用这些估计值。
 
@@ -27,25 +27,26 @@ outputs是配置顶层的可选对象。例如YAML写法`outputs: {tables: jsonl
 |signal_csv|对象或null|否|`null`，关闭|控制额外导出哪些信号及是否重采样；填写下级配置启用。导出所选原信号，全部字段见[信号导出](signal-exports.md)。|
 |can_frames|对象或null|否|`null`，关闭|控制额外导出哪个CAN来源及格式/重建；填写下级配置启用。导出一个CAN来源的报文，至少写format与输出文件名name，全部字段见[CAN导出](can-exports.md)。|
 
-BLF、ASC和原始报文CSV的报文导出均配置在`outputs.can_frames`中，使用下文的来源、格式和范围字段。
+BLF、ASC、MF4和原始报文CSV的报文导出均配置在`outputs.can_frames`中，使用下文的来源、格式和范围字段。
 
 <a id="export-scope"></a>
 ### 导出范围
 
 | scope写法 | 作用 | 适用导出 |
 |---|---|---|
-| 省略或`session` | 导出本次会话范围；CAN原帧导出到最后一条记录为止，显式`dataset.domain`终点不晚于它时仍不含终点 | 信号CSV、CAN报文 |
+| 省略或`session` | 导出本次会话范围，到最后一条记录为止，这一刻的信号更新与CAN原帧都写出；显式`dataset.domain`终点不晚于它时仍不含终点 | 信号CSV、CAN报文 |
 | `{window: context}` | 导出名为context的窗口产生的片段 | 信号CSV、CAN报文 |
 | `{windows: all}` | 导出所有窗口产生的片段 | 仅CAN报文 |
 
-窗口名来自`windows[].name`。范围写在`outputs.signal_csv.scope`或`outputs.can_frames.scope`字段中，可以是session字符串或表中对象，不再另填window字段。空值不是有效scope。信号导出采用会话范围时可省略scope；选择按窗口导出时才需指定一个窗口，不能使用windows: all。
+窗口名来自`windows[].name`。范围写在`outputs.signal_csv.scope`、`outputs.signal_mf4.scope`或`outputs.can_frames.scope`字段中，可以是session字符串或表中对象，不再另填window字段。空值不是有效scope。信号导出采用会话范围时可省略scope；选择按窗口导出时才需指定一个窗口，不能使用windows: all。
 
-两类导出各自选择scope，互不影响。范围包含起点、不包含终点，例如1～2秒的片段含1秒、不含2秒；插值不会从范围外借样本补端点。
+两类导出各自选择scope，互不影响。范围包含起点、不包含终点，例如1～2秒的片段含1秒、不含2秒；插值不会从范围外借样本补端点。只有一种情况例外：整会话导出止于最后一条记录时，这一刻的记录照常写出，也用作插值的右端点；重采样的时间点仍不含这一刻。
 
 ## 选择导出类型
 
 - [信号CSV与重采样](signal-exports.md)：导出物理量更新，或生成等间隔数值。
-- [CAN报文与重采样](can-exports.md)：把原帧导出为ASC、BLF或CSV，或重建指定字段。
+- [CAN报文与重采样](can-exports.md)：把原帧导出为ASC、BLF、MF4或CSV，或重建指定字段。
+- [把分析里的信号写成MF4](mdf-files.md#mdf-export)：`outputs.signal_mf4`的字段与例子。
 
 ## 输出文件位置
 

@@ -4,8 +4,8 @@
 
 2026-12-05 | [school] liuyaoze。AI-PROG-01/B2：评测中AI为看懂输入，常直接读原始日志/DBC或自写脚本逐行解析ASC；
 本模块提供`python -m chronaxis inspect`的实现。
-输入：ASC/BLF文件（可选DBC，按通道或对全部通道解码）或已解码信号CSV；输出：可直接json.dumps的概览字典。
-流程：ASC/BLF用既有ASCRead/BLFRead按默认relative时间参照逐条读取（不改读取或解码实现），
+输入：ASC/BLF/MF4文件（可选DBC，按通道或对全部通道解码）或已解码信号CSV；输出：可直接json.dumps的概览字典。
+流程：ASC/BLF/MF4用既有ASCRead/BLFRead/MDFRead按默认relative时间参照逐条读取（不改读取或解码实现），
 按通道与报文ID累计帧数、首末时刻、最小/最大间隔与DLC；给了DBC时用同一cantools解码（decode_choices=False，
 scaling=True，与fast一致）累计各信号最小/最大值。CSV只统计表头、行数及各列非空数与数值最小/最大，
 不猜时间列含义；原始报文CSV不解析帧。
@@ -13,9 +13,9 @@ scaling=True，与fast一致）累计各信号最小/最大值。CSV只统计表
 
 CAN-TOOLS-01/B1（2026-12-15 | [school] liuyaoze，BL-06）补充：
 - 输入可写目录与通配符，展开规则与配置的paths、转换命令相同（目录按自然序）。
-- 每个ASC/BLF文件另给文件里记录的起止时间（有日期写日期时间，没有日期写每行开头或距文件头的秒数，
+- 每个ASC/BLF/MF4文件另给文件里记录的起止时间（有日期写日期时间，没有日期写每行开头或距文件头的秒数，
   正是转换命令--range要写的时间）、数据帧/CAN FD帧/扩展帧计数与各通道帧数。
-- 给了两个及以上ASC/BLF文件时另给“分卷”：每卷记录起止、与上一卷交叠或相隔多少，以及chronaxis run与
+- 给了两个及以上ASC/BLF/MF4文件时另给“分卷”：每卷记录起止、与上一卷交叠或相隔多少，以及chronaxis run与
   chronaxis can convert的文件衔接方式（调用运行开始时的同一段判断代码，只读文件开头）。
 VOLUME-JOIN-01/C4（2026-12-15 | [school] liuyaoze，BL-07）：auto已删去。分卷一节改为给出没写file_merge时（默认merge_by_time）
 运行与转换会怎样（或会报的错），以及选move_to_follow时每卷的平移量与警告；都调用运行开始时的同一段代码。新写的文字用英文。
@@ -24,7 +24,7 @@ VOLUME-JOIN-01/C4（2026-12-15 | [school] liuyaoze，BL-07）：auto已删去。
 
 ## 相关类型
 
-[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)
+[BLFRead](chronaxis.sources.blf.md#api-BLFRead)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)
 
 ## 对象导航
 
@@ -32,6 +32,7 @@ VOLUME-JOIN-01/C4（2026-12-15 | [school] liuyaoze，BL-07）：auto已删去。
 |---|---|
 |[`_clock_text`](#api-_clock_text)|把一天内的纳秒写成时刻文字。|
 |[`recorded_text`](#api-recorded_text)|把文件里记录的时间写成文字。|
+|[`recorded_ns`](#api-recorded_ns)|recorded_text的反向换算，给HTML报告画各文件在时间轴上的位置；不丢精度。|
 |[`_short`](#api-_short)|文本显示用：小数超过6位（微秒以下）时截到6位，免得纳秒位数让各行长短不一。|
 |[`_span_text`](#api-_span_text)|把记录起止写成一段文字（文本显示用，最细到微秒）；同一天时终点只写时刻。|
 |[`_local_text`](#api-_local_text)|把不带时区的当地时间纳秒写成ISO文本。|
@@ -42,25 +43,32 @@ VOLUME-JOIN-01/C4（2026-12-15 | [school] liuyaoze，BL-07）：auto已删去。
 |[`_MessageStats.add`](#api-_MessageStats-add)|计入一帧的时间与DLC。|
 |[`_MessageStats.add_many`](#api-_MessageStats-add_many)|计入同一报文按文件顺序排好的一批帧，结果与逐帧调用add相同。|
 |[`_MessageStats.decoded`](#api-_MessageStats-decoded)|计入一帧解码后的信号值。|
-|[`_Scan`](#api-_Scan)|一个ASC/BLF文件的概览累计量：逐帧计入（record）或按块计入（blocks），两种方式得到的各项相同。|
+|[`_Scan`](#api-_Scan)|一个ASC/BLF/MF4文件的概览累计量：逐帧计入（record）或按块计入（blocks），两种方式得到的各项相同。|
 |[`_Scan.__init__`](#api-_Scan-__init__)|建立空累计量。|
 |[`_Scan.record`](#api-_Scan-record)|计入一条记录。|
-|[`_Scan.columns`](#api-_Scan-columns)|计入ASC读取器整段解析出的一批经典数据帧（PERF-ROUND3-01/G5）。|
-|[`_Scan._frames`](#api-_Scan-_frames)|按报文分组计入一批经典帧，结果与逐帧调用record相同。|
+|[`_Scan.lines`](#api-_Scan-lines)|计入ASC读取器整段核对出的一批数据帧（PERF-ROUND3-01/G5、MF4-01/E1）。|
+|[`_Scan._frames`](#api-_Scan-_frames)|按报文分组计入一批帧，结果与逐帧调用record相同。|
+|[`_Scan.frames`](#api-_Scan-frames)|计入MF4读取器整批给出的一批帧，结果与逐帧调用record相同（MF4-01/A6）。|
+|[`_Scan._parts`](#api-_Scan-_parts)|计入一批各种帧型混着的帧，结果与逐帧调用record相同。|
 |[`_Scan.blocks`](#api-_Scan-blocks)|按块统计一个BLF文件的全部帧（PERF-ROUND3-01/G5），不为每一帧建记录对象。|
 |[`_decoder_index`](#api-_decoder_index)|按(ID, 扩展帧)建立DBC报文索引。|
-|[`overview_can`](#api-overview_can)|逐条读取一个ASC/BLF文件并累计概览。|
-|[`_scan_can`](#api-_scan_can)|逐条读取一个ASC/BLF文件并累计概览，另给记录时间首末纳秒供分卷比较。|
+|[`overview_can`](#api-overview_can)|逐条读取一个ASC/BLF/MF4文件并累计概览。|
+|[`_kind`](#api-_kind)|按扩展名区分文件种类；.dat只有写明了文件名才会到这里，按MDF读。|
+|[`_scan_can`](#api-_scan_can)|逐条读取一个ASC/BLF/MF4文件并累计概览，另给记录时间首末纳秒供分卷比较。|
 |[`_csv_cell`](#api-_csv_cell)|把一个单元格计入它所在列的统计。|
 |[`_csv_column`](#api-_csv_column)|把一批单元格整列计入统计；这一批不能整列处理时什么都不改并返回False，由调用方逐个单元格处理。|
 |[`overview_csv`](#api-overview_csv)|统计已解码信号CSV的表头、行数及各列非空数与数值范围。|
 |[`overview`](#api-overview)|依次概览多个输入文件；某个文件失败时记录原因并继续其余文件。|
 |[`_expand_inputs`](#api-_expand_inputs)|展开inspect的输入：目录与通配符按配置paths的同一规则展开，明确的文件原样保留。|
-|[`_volumes`](#api-_volumes)|把读到的各ASC/BLF文件当作同一次记录的分卷，给出相邻两卷的关系与运行时的衔接方式。|
+|[`_volumes`](#api-_volumes)|把读到的各ASC/BLF/MF4文件当作同一次记录的分卷，给出相邻两卷的关系与运行时的衔接方式。|
 |[`_same_time`](#api-_same_time)|找出同时录制的文件对（CHANNEL-MERGE-01）。|
-|[`_same_time_lines`](#api-_same_time_lines)|同时录制的一对文件的说明（英文，CHANNEL-MERGE-01）。|
+|[`same_time_lines`](#api-same_time_lines)|同时录制的一对文件的说明（英文，CHANNEL-MERGE-01），屏幕与HTML报告共用。|
 |[`overview_text`](#api-overview_text)|把概览写成英文文本：每个文件一组，每行一项；有分卷时最后列分卷。|
-|[`_can_lines`](#api-_can_lines)|一个ASC/BLF文件的概要几行（报文明细之前）。|
+|[`date_reference`](#api-date_reference)|有日期的文件的日期参照与它的来源，屏幕与HTML报告共用。|
+|[`undated_words`](#api-undated_words)|没有日期的文件，记录时间是从哪里起算的，屏幕与HTML报告共用。|
+|[`relative_words`](#api-relative_words)|分析时间（relative）从哪里起算的说明，屏幕与HTML报告共用。|
+|[`relation_words`](#api-relation_words)|一卷与上一卷的时间关系，屏幕与HTML报告共用。|
+|[`_can_lines`](#api-_can_lines)|一个ASC/BLF/MF4文件的概要几行（报文明细之前）。|
 |[`_volume_lines`](#api-_volume_lines)|分卷一节：每卷两行（序号与文件名及与上一卷的关系；记录起止），最后是衔接方式与说明。|
 
 <details><summary>导入与重导出来源（展开）</summary>
@@ -68,9 +76,11 @@ VOLUME-JOIN-01/C4（2026-12-15 | [school] liuyaoze，BL-07）：auto已删去。
 ```python
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from decimal import Decimal
 from .results.readable_format import seconds
 from .sources.file_follow import seconds_text
+from .sources.frame_kinds import LOG_SUFFIXES
 ```
 
 </details>
@@ -100,7 +110,7 @@ _clock_text(value_ns: int) -> tuple
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/input_overview.py:37`](../../../src/chronaxis/input_overview.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:42`](../../../src/chronaxis/input_overview.py#L42)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-recorded_text"></a>
 ## `recorded_text`
@@ -128,7 +138,35 @@ recorded_text(value_ns: int | None, dated: bool) -> str | None
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/input_overview.py:51`](../../../src/chronaxis/input_overview.py#L51)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:56`](../../../src/chronaxis/input_overview.py#L56)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-recorded_ns"></a>
+## `recorded_ns`
+
+recorded_text的反向换算，给HTML报告画各文件在时间轴上的位置；不丢精度。
+
+```python
+recorded_ns(text: str, dated: bool) -> int
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`text`|str|是|无|位置或关键字。recorded_text写出的文字；dated (bool): 是否为日期时间写法。|
+|`dated`|bool|是|无|位置或关键字。dated (bool): 是否为日期时间写法。|
+
+### 返回说明
+
+记录时间纳秒，与recorded_text的输入相同。
+
+### 异常说明
+
+ValueError为不是那种写法。
+
+返回类型：int。
+
+源码：[`src/chronaxis/input_overview.py:74`](../../../src/chronaxis/input_overview.py#L74)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_short"></a>
 ## `_short`
@@ -155,7 +193,7 @@ _short(text: str) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/input_overview.py:69`](../../../src/chronaxis/input_overview.py#L69)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:87`](../../../src/chronaxis/input_overview.py#L87)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_span_text"></a>
 ## `_span_text`
@@ -184,7 +222,7 @@ _span_text(start: str, end: str, dated: bool) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/input_overview.py:78`](../../../src/chronaxis/input_overview.py#L78)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:96`](../../../src/chronaxis/input_overview.py#L96)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_local_text"></a>
 ## `_local_text`
@@ -211,7 +249,7 @@ _local_text(value: int | None) -> str | None
 
 返回类型：str &#124; None。
 
-源码：[`src/chronaxis/input_overview.py:93`](../../../src/chronaxis/input_overview.py#L93)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:111`](../../../src/chronaxis/input_overview.py#L111)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_milliseconds"></a>
 ## `_milliseconds`
@@ -238,7 +276,7 @@ float或None。
 
 返回类型：float &#124; None。
 
-源码：[`src/chronaxis/input_overview.py:103`](../../../src/chronaxis/input_overview.py#L103)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:121`](../../../src/chronaxis/input_overview.py#L121)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_dbc_options"></a>
 ## `parse_dbc_options`
@@ -265,7 +303,7 @@ ValueError为通道不是正整数或同一通道重复指定。
 
 返回类型：dict[int &#124; None, [Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)]。
 
-源码：[`src/chronaxis/input_overview.py:108`](../../../src/chronaxis/input_overview.py#L108)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:126`](../../../src/chronaxis/input_overview.py#L126)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_MessageStats"></a>
 ## `_MessageStats`
@@ -280,7 +318,7 @@ _MessageStats()
 ```
 
 
-源码：[`src/chronaxis/input_overview.py:131`](../../../src/chronaxis/input_overview.py#L131)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:149`](../../../src/chronaxis/input_overview.py#L149)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_MessageStats-__init__"></a>
 ### `_MessageStats.__init__`
@@ -306,7 +344,7 @@ None。
 
 无。
 
-源码：[`src/chronaxis/input_overview.py:138`](../../../src/chronaxis/input_overview.py#L138)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:156`](../../../src/chronaxis/input_overview.py#L156)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_MessageStats-add"></a>
 ### `_MessageStats.add`
@@ -334,7 +372,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:146`](../../../src/chronaxis/input_overview.py#L146)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:164`](../../../src/chronaxis/input_overview.py#L164)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_MessageStats-add_many"></a>
 ### `_MessageStats.add_many`
@@ -362,7 +400,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:159`](../../../src/chronaxis/input_overview.py#L159)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:177`](../../../src/chronaxis/input_overview.py#L177)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_MessageStats-decoded"></a>
 ### `_MessageStats.decoded`
@@ -389,12 +427,12 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:184`](../../../src/chronaxis/input_overview.py#L184)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:202`](../../../src/chronaxis/input_overview.py#L202)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Scan"></a>
 ## `_Scan`
 
-一个ASC/BLF文件的概览累计量：逐帧计入（record）或按块计入（blocks），两种方式得到的各项相同。
+一个ASC/BLF/MF4文件的概览累计量：逐帧计入（record）或按块计入（blocks），两种方式得到的各项相同。
 
 状态: stats为(通道, ID, 扩展帧, FD)到_MessageStats；records、errors、remotes、fds、extended_count为各类帧的计数；
     channels为通道到帧数；first/last为第一条与最后一条记录的分析时刻；recorded_first/recorded_last为它们的记录时间；
@@ -405,7 +443,7 @@ _Scan(indexes: dict) -> None
 ```
 
 
-源码：[`src/chronaxis/input_overview.py:195`](../../../src/chronaxis/input_overview.py#L195)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:213`](../../../src/chronaxis/input_overview.py#L213)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Scan-__init__"></a>
 ### `_Scan.__init__`
@@ -432,7 +470,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:203`](../../../src/chronaxis/input_overview.py#L203)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:221`](../../../src/chronaxis/input_overview.py#L221)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Scan-record"></a>
 ### `_Scan.record`
@@ -459,22 +497,27 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:210`](../../../src/chronaxis/input_overview.py#L210)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:228`](../../../src/chronaxis/input_overview.py#L228)（行号对应 Chronaxis 0.7.0 源码）。
 
-<a id="api-_Scan-columns"></a>
-### `_Scan.columns`
+<a id="api-_Scan-lines"></a>
+### `_Scan.lines`
 
-计入ASC读取器整段解析出的一批经典数据帧（PERF-ROUND3-01/G5）。
+计入ASC读取器整段核对出的一批数据帧（PERF-ROUND3-01/G5、MF4-01/E1）。
 
 ```python
-_Scan.columns(columns: dict) -> None
+_Scan.lines(stamps: 'np.ndarray', shift: int, delta: int, anchor: 'int | None', kind: 'np.ndarray', columns: 'FrameColumns') -> None
 ```
 
 #### 参数
 
 |名称|数据类型|必填|省略时的值|用途、取值和效果|
 |---|---|---|---|---|
-|`columns`|dict|是|无|位置或关键字。columns为ASCRead的plain_sink给出的dict（各帧的分析时刻、记录时间、通道、ID、是否扩展帧、DLC、数据字节原文与日期参照）。|
+|`stamps`|np.ndarray|是|无|位置或关键字。见ASCRead的plain_sink：stamps为行时间|
+|`shift`|int|是|无|位置或关键字。shift为它到分析时刻的差|
+|`delta`|int|是|无|位置或关键字。delta为它到记录时间的差|
+|`anchor`|int &#124; None|是|无|位置或关键字。anchor为日期参照|
+|`kind`|np.ndarray|是|无|位置或关键字。kind为帧型|
+|`columns`|FrameColumns|是|无|位置或关键字。columns为字段列。|
 
 #### 返回说明
 
@@ -482,19 +525,19 @@ None。
 
 #### 异常说明
 
-无（解码失败只计数）。这些行都是经典数据帧，没有远程帧、错误帧与CAN FD帧；其余的行由读取器照常作为记录交出，走record。
+无（解码失败只计数）。这些行都是数据帧（经典帧或CAN FD帧）；远程帧、错误帧等其余的行由读取器照常作为记录交出，走record。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:244`](../../../src/chronaxis/input_overview.py#L244)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:262`](../../../src/chronaxis/input_overview.py#L262)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Scan-_frames"></a>
 ### `_Scan._frames`
 
-按报文分组计入一批经典帧，结果与逐帧调用record相同。
+按报文分组计入一批帧，结果与逐帧调用record相同。
 
 ```python
-_Scan._frames(times: 'np.ndarray', channel: 'np.ndarray', identifier: 'np.ndarray', extended: 'np.ndarray', dlc: 'np.ndarray', keep: 'np.ndarray', data: object) -> None
+_Scan._frames(times: 'np.ndarray', channel: 'np.ndarray', identifier: 'np.ndarray', extended: 'np.ndarray', dlc: 'np.ndarray', keep: 'np.ndarray', data: object, fast: 'np.ndarray | None'=None) -> None
 ```
 
 #### 参数
@@ -508,6 +551,7 @@ _Scan._frames(times: 'np.ndarray', channel: 'np.ndarray', identifier: 'np.ndarra
 |`dlc`|np.ndarray|是|无|位置或关键字。各帧的DLC。|
 |`keep`|np.ndarray|是|无|位置或关键字。要计入各报文统计的帧下标（数据帧；远程帧不在内），升序。|
 |`data`|object|是|无|位置或关键字。callable(下标数组, 这些帧的DLC数组)，按顺序给出这些帧的数据字节（bytes），只在有DBC时调用。|
+|`fast`|np.ndarray &#124; None|否|None|位置或关键字。各帧是否CAN FD帧（bool数组）；None表示都是经典帧。|
 
 #### 返回说明
 
@@ -515,11 +559,75 @@ None。
 
 #### 异常说明
 
-无（解码失败只计数）。通道帧数与扩展帧数按全部帧计（远程帧也有通道、也可能是扩展帧）；各报文的帧数、首末时刻、相邻间隔、DLC只计数据帧。分组键是通道、是否扩展帧、报文ID拼成的整数；稳定排序保持组内的文件先后。
+无（解码失败只计数）。通道帧数与扩展帧数按全部帧计（远程帧也有通道、也可能是扩展帧）；各报文的帧数、首末时刻、相邻间隔、DLC只计数据帧。分组键是通道、是否CAN FD帧、是否扩展帧、报文ID拼成的整数；稳定排序保持组内的文件先后。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:260`](../../../src/chronaxis/input_overview.py#L260)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:272`](../../../src/chronaxis/input_overview.py#L272)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_Scan-frames"></a>
+### `_Scan.frames`
+
+计入MF4读取器整批给出的一批帧，结果与逐帧调用record相同（MF4-01/A6）。
+
+```python
+_Scan.frames(frames: 'CANFrames', clock: 'MDFClock') -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`frames`|CANFrames|是|无|位置或关键字。frames为CANFrames|
+|`clock`|MDFClock|是|无|位置或关键字。clock为这个文件的时间参照（帧的时间加analysis_ns为分析时刻，加record_ns为记录时间）。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无（解码失败只计数）。错误帧与CAN FD帧不建记录，和经典帧一样整批分组。
+
+返回类型：None。
+
+源码：[`src/chronaxis/input_overview.py:318`](../../../src/chronaxis/input_overview.py#L318)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_Scan-_parts"></a>
+### `_Scan._parts`
+
+计入一批各种帧型混着的帧，结果与逐帧调用record相同。
+
+```python
+_Scan._parts(stamps: 'np.ndarray', shift: int, delta: int, anchor: 'int | None', kind: 'np.ndarray', channel: 'np.ndarray', identifier: 'np.ndarray', dlc: 'np.ndarray', sizes: 'np.ndarray', data: 'np.ndarray') -> None
+```
+
+#### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`stamps`|np.ndarray|是|无|位置或关键字。stamps为各帧在文件里的时间（int64纳秒，不为空）|
+|`shift`|int|是|无|位置或关键字。shift为它到分析时刻的差|
+|`delta`|int|是|无|位置或关键字。delta为它到记录时间的差|
+|`anchor`|int &#124; None|是|无|位置或关键字。anchor为日期参照|
+|`kind`|np.ndarray|是|无|位置或关键字。kind为帧型|
+|`channel`|np.ndarray|是|无|位置或关键字。channel为通道（int64，对外从1开始）|
+|`identifier`|np.ndarray|是|无|位置或关键字。identifier为报文ID，最高位为扩展帧标志|
+|`dlc`|np.ndarray|是|无|位置或关键字。dlc为DLC编码|
+|`sizes`|np.ndarray|是|无|位置或关键字。sizes为数据字节数|
+|`data`|np.ndarray|是|无|位置或关键字。data为数据字节矩阵。|
+
+#### 返回说明
+
+None。
+
+#### 异常说明
+
+无（解码失败只计数）。
+
+返回类型：None。
+
+源码：[`src/chronaxis/input_overview.py:328`](../../../src/chronaxis/input_overview.py#L328)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_Scan-blocks"></a>
 ### `_Scan.blocks`
@@ -538,15 +646,15 @@ _Scan.blocks(reader: object) -> bool
 
 #### 返回说明
 
-True表示整个文件已按块统计完；None表示读取器不支持按块读（文件还没读过，调用方直接逐帧统计）；False表示中途遇到不是经典CAN帧的内容——文件已经读过一段，调用方要丢掉本对象、重新打开文件逐帧统计。
+True表示整个文件已按块统计完；None表示读取器不支持按块读（文件还没读过，调用方直接逐帧统计）；False表示中途遇到不能按块统计的时间——文件已经读过一段，调用方要丢掉本对象、重新打开文件逐帧统计。
 
 #### 异常说明
 
-与逐帧读取同一文件时相同的读取错误。各帧的分析时刻、记录时间与逐帧读取用同一个算式：读取库的秒按最近偶数舍入成纳秒，再加分析平移或记录时间差。每块按(通道, ID, 扩展帧)分组，组内保持文件里的先后，所以各报文的帧数、首末时刻、相邻间隔和DLC与逐帧统计相同。
+与逐帧读取同一文件时相同的读取错误。各帧的分析时刻、记录时间与逐帧读取用同一个算式：读取库的秒按最近偶数舍入成纳秒，再加分析平移或记录时间差。每块按(通道, ID, 扩展帧, 是否CAN FD帧)分组，组内保持文件里的先后，所以各报文的帧数、首末时刻、相邻间隔和DLC与逐帧统计相同。一块里有CAN FD帧、错误帧时同样整批统计（MF4-01/E1）；CAN FD帧写法不规整的那几块逐帧统计。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/input_overview.py:303`](../../../src/chronaxis/input_overview.py#L303)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:352`](../../../src/chronaxis/input_overview.py#L352)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_decoder_index"></a>
 ## `_decoder_index`
@@ -573,12 +681,12 @@ dict。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:342`](../../../src/chronaxis/input_overview.py#L342)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:404`](../../../src/chronaxis/input_overview.py#L404)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-overview_can"></a>
 ## `overview_can`
 
-逐条读取一个ASC/BLF文件并累计概览。
+逐条读取一个ASC/BLF/MF4文件并累计概览。
 
 ```python
 overview_can(path: Path, dbc: dict[int | None, Path] | None=None) -> dict
@@ -601,12 +709,39 @@ overview_can(path: Path, dbc: dict[int | None, Path] | None=None) -> dict
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:347`](../../../src/chronaxis/input_overview.py#L347)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:409`](../../../src/chronaxis/input_overview.py#L409)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-_kind"></a>
+## `_kind`
+
+按扩展名区分文件种类；.dat只有写明了文件名才会到这里，按MDF读。
+
+```python
+_kind(path: Path) -> 'str | None'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`path`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。文件。|
+
+### 返回说明
+
+'asc'、'blf'、'mdf'，其余为None。
+
+### 异常说明
+
+无。
+
+返回类型：str &#124; None。
+
+源码：[`src/chronaxis/input_overview.py:418`](../../../src/chronaxis/input_overview.py#L418)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_scan_can"></a>
 ## `_scan_can`
 
-逐条读取一个ASC/BLF文件并累计概览，另给记录时间首末纳秒供分卷比较。
+逐条读取一个ASC/BLF/MF4文件并累计概览，另给记录时间首末纳秒供分卷比较。
 
 ```python
 _scan_can(path: Path, dbc: dict[int | None, Path] | None) -> tuple
@@ -629,7 +764,7 @@ CANTextError/OSError为读取失败；cantools错误为DBC无法加载；均由�
 
 返回类型：tuple。
 
-源码：[`src/chronaxis/input_overview.py:356`](../../../src/chronaxis/input_overview.py#L356)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:424`](../../../src/chronaxis/input_overview.py#L424)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_csv_cell"></a>
 ## `_csv_cell`
@@ -657,7 +792,7 @@ None。
 
 返回类型：None。
 
-源码：[`src/chronaxis/input_overview.py:442`](../../../src/chronaxis/input_overview.py#L442)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:525`](../../../src/chronaxis/input_overview.py#L525)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_csv_column"></a>
 ## `_csv_column`
@@ -685,7 +820,7 @@ bool。
 
 返回类型：bool。
 
-源码：[`src/chronaxis/input_overview.py:464`](../../../src/chronaxis/input_overview.py#L464)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:547`](../../../src/chronaxis/input_overview.py#L547)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-overview_csv"></a>
 ## `overview_csv`
@@ -714,7 +849,7 @@ OSError/UnicodeDecodeError/csv.Error由调用者按文件记录。
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:492`](../../../src/chronaxis/input_overview.py#L492)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:575`](../../../src/chronaxis/input_overview.py#L575)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-overview"></a>
 ## `overview`
@@ -736,7 +871,7 @@ overview(paths: list[str | Path], *, dbc: dict[int | None, Path] | None=None, en
 
 ### 返回说明
 
-{'files': [每个文件的概览或{'path','error'}]}；读到两个及以上ASC/BLF文件时另有'volumes'（见_volumes）。
+{'files': [每个文件的概览或{'path','error'}]}；读到两个及以上ASC、BLF、MF4报文文件时另有'volumes'（见_volumes）。
 
 ### 异常说明
 
@@ -744,7 +879,7 @@ overview(paths: list[str | Path], *, dbc: dict[int | None, Path] | None=None, en
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:531`](../../../src/chronaxis/input_overview.py#L531)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:614`](../../../src/chronaxis/input_overview.py#L614)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_expand_inputs"></a>
 ## `_expand_inputs`
@@ -771,12 +906,12 @@ _expand_inputs(values: list[str | Path]) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/input_overview.py:566`](../../../src/chronaxis/input_overview.py#L566)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:659`](../../../src/chronaxis/input_overview.py#L659)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_volumes"></a>
 ## `_volumes`
 
-把读到的各ASC/BLF文件当作同一次记录的分卷，给出相邻两卷的关系与运行时的衔接方式。
+把读到的各ASC/BLF/MF4文件当作同一次记录的分卷，给出相邻两卷的关系与运行时的衔接方式。
 
 ```python
 _volumes(scanned: list) -> dict
@@ -798,7 +933,7 @@ dict：files为[{path, after_previous_s, move_to_follow_s}]（after_previous_s�
 
 返回类型：dict。
 
-源码：[`src/chronaxis/input_overview.py:600`](../../../src/chronaxis/input_overview.py#L600)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:695`](../../../src/chronaxis/input_overview.py#L695)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_same_time"></a>
 ## `_same_time`
@@ -827,15 +962,15 @@ shared_channels: [通道…], shared_ids: ['0x73', …], free_channel: 建议改
 
 返回类型：list。
 
-源码：[`src/chronaxis/input_overview.py:659`](../../../src/chronaxis/input_overview.py#L659)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:756`](../../../src/chronaxis/input_overview.py#L756)（行号对应 Chronaxis 0.7.0 源码）。
 
-<a id="api-_same_time_lines"></a>
-## `_same_time_lines`
+<a id="api-same_time_lines"></a>
+## `same_time_lines`
 
-同时录制的一对文件的说明（英文，CHANNEL-MERGE-01）。
+同时录制的一对文件的说明（英文，CHANNEL-MERGE-01），屏幕与HTML报告共用。
 
 ```python
-_same_time_lines(item: dict) -> list
+same_time_lines(item: dict) -> list
 ```
 
 ### 参数
@@ -846,7 +981,7 @@ _same_time_lines(item: dict) -> list
 
 ### 返回说明
 
-文字行list。
+文字行list，行首没有空格。
 
 ### 异常说明
 
@@ -854,7 +989,7 @@ _same_time_lines(item: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/input_overview.py:689`](../../../src/chronaxis/input_overview.py#L689)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:786`](../../../src/chronaxis/input_overview.py#L786)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-overview_text"></a>
 ## `overview_text`
@@ -881,12 +1016,120 @@ overview_text(report: dict) -> str
 
 返回类型：str。
 
-源码：[`src/chronaxis/input_overview.py:708`](../../../src/chronaxis/input_overview.py#L708)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:805`](../../../src/chronaxis/input_overview.py#L805)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-date_reference"></a>
+## `date_reference`
+
+有日期的文件的日期参照与它的来源，屏幕与HTML报告共用。
+
+```python
+date_reference(item: dict) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`item`|dict|是|无|位置或关键字。一个ASC、BLF、MF4或MDF文件的概览，recorded.dated为True。|
+
+### 返回说明
+
+例如'2026-07-03 15:59:06 (ASC date line)'；MDF文件另写是哪个时区的时间。
+
+### 异常说明
+
+无。日期来源：ASC为日期行（或触发块日期），BLF与MF4为文件头开始时刻；分卷交界常比实际早一点（只到整秒）。
+
+返回类型：str。
+
+源码：[`src/chronaxis/input_overview.py:855`](../../../src/chronaxis/input_overview.py#L855)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-undated_words"></a>
+## `undated_words`
+
+没有日期的文件，记录时间是从哪里起算的，屏幕与HTML报告共用。
+
+```python
+undated_words(item: dict) -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`item`|dict|是|无|位置或关键字。一个文件的概览。|
+
+### 返回说明
+
+英文说明。
+
+### 异常说明
+
+无。
+
+返回类型：str。
+
+源码：[`src/chronaxis/input_overview.py:870`](../../../src/chronaxis/input_overview.py#L870)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-relative_words"></a>
+## `relative_words`
+
+分析时间（relative）从哪里起算的说明，屏幕与HTML报告共用。
+
+```python
+relative_words(item: dict) -> list
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`item`|dict|是|无|位置或关键字。一个报文文件的概览。|
+
+### 返回说明
+
+英文说明list，没有要说明的时为空。
+
+### 异常说明
+
+无。
+
+返回类型：list。
+
+源码：[`src/chronaxis/input_overview.py:876`](../../../src/chronaxis/input_overview.py#L876)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-relation_words"></a>
+## `relation_words`
+
+一卷与上一卷的时间关系，屏幕与HTML报告共用。
+
+```python
+relation_words(after: 'str | None') -> str
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`after`|str &#124; None|是|无|位置或关键字。_volumes给出的after_previous_s：负数为交叠（本卷首条早于上一卷末条），正数为相隔，None为不能比较。|
+
+### 返回说明
+
+英文说明，秒数写到毫秒（JSON里是完整值）；不能比较时说明原因。
+
+### 异常说明
+
+无。
+
+返回类型：str。
+
+源码：[`src/chronaxis/input_overview.py:882`](../../../src/chronaxis/input_overview.py#L882)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_can_lines"></a>
 ## `_can_lines`
 
-一个ASC/BLF文件的概要几行（报文明细之前）。
+一个ASC/BLF/MF4文件的概要几行（报文明细之前）。
 
 ```python
 _can_lines(item: dict) -> list
@@ -908,7 +1151,7 @@ _can_lines(item: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/input_overview.py:750`](../../../src/chronaxis/input_overview.py#L750)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:897`](../../../src/chronaxis/input_overview.py#L897)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-_volume_lines"></a>
 ## `_volume_lines`
@@ -935,13 +1178,13 @@ _volume_lines(report: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/input_overview.py:778`](../../../src/chronaxis/input_overview.py#L778)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/input_overview.py:924`](../../../src/chronaxis/input_overview.py#L924)（行号对应 Chronaxis 0.7.0 源码）。
 
 ## 内部匿名回调
 
 
-<a id="lambda-399"></a>
-### 第399行匿名函数
+<a id="lambda-478"></a>
+### 第478行匿名函数
 
 ```python
 lambda pair: ((0, pair[0][0], '') if isinstance(pair[0][0], int) else (1, 0, str(pair[0][0])),) + pair[0][1:]
@@ -951,20 +1194,20 @@ lambda pair: ((0, pair[0][0], '') if isinstance(pair[0][0], int) else (1, 0, str
 |---|---|---|
 |`pair`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-258"></a>
-### 第258行匿名函数
+<a id="lambda-350"></a>
+### 第350行匿名函数
 
 ```python
-lambda chosen, sizes: (bytes.fromhex(payloads[index].decode('ascii')) for index in chosen.tolist())
+lambda chosen, _: (row[:size].tobytes() for row, size in zip(data[chosen], sizes[chosen].tolist()))
 ```
 
 |参数|含义|返回/异常|
 |---|---|---|
 |`chosen`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
-|`sizes`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
+|`_`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-423"></a>
-### 第423行匿名函数
+<a id="lambda-502"></a>
+### 第502行匿名函数
 
 ```python
 lambda key: (0, key, '') if isinstance(key, int) else (1, 0, str(key))
@@ -974,8 +1217,8 @@ lambda key: (0, key, '') if isinstance(key, int) else (1, 0, str(key))
 |---|---|---|
 |`key`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-338"></a>
-### 第338行匿名函数
+<a id="lambda-400"></a>
+### 第400行匿名函数
 
 ```python
 lambda chosen, sizes: (row[:size].tobytes() for row, size in zip(block.payloads(chosen), np.minimum(sizes, 8).tolist()))
@@ -986,8 +1229,8 @@ lambda chosen, sizes: (row[:size].tobytes() for row, size in zip(block.payloads(
 |`chosen`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 |`sizes`|参数按上方签名传入；具体调用语义尚待补充。|返回值由上方表达式决定；具体用途和异常尚待核对，不据模板推断。|
 
-<a id="lambda-684"></a>
-### 第684行匿名函数
+<a id="lambda-781"></a>
+### 第781行匿名函数
 
 ```python
 lambda text: int(text, 16)

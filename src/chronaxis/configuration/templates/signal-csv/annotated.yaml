@@ -4,7 +4,7 @@ config_version: 4                    # Field structure version of the analysis f
 dataset:                             # Analysis name, plus optional entity, session and time range
   name: csv_example                  # Name of this analysis dataset; it goes into the result identity fields
 sources:                             # Input sources; each gives the data location, format and how times are read
-  - source_type: signal_csv          # Data format: memory for in-memory records, signal_csv for a table of values, can_blf/can_asc/raw_can_csv for raw CAN
+  - source_type: signal_csv          # Data format: memory for in-memory records, signal_csv for a table of values, signal_mdf for signals of a measurement file, can_blf/can_asc/can_mdf/raw_can_csv for raw CAN
     path: data/signals.csv           # One input file; a relative path starts from this config file's folder
     time_column: time                # Header of the CSV time column, with the same case as in the file
     time:                            # Type, unit, common start and correction offset of the input times

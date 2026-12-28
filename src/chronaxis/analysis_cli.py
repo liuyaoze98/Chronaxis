@@ -2,7 +2,8 @@
 
 输入为解析后的命令参数，load_analysis_plan只读取指定JSON/YAML并按配置目录解释来源路径。
 validate和explain直接调用同一AnalysisRunner接口，不读取CSV、DBC或旧日志，不建立
-运行目录。序列化逐项选择公开报告字段，不遍历任意对象或另做一套配置校验。
+运行目录；写了--output时另写一份HTML报告（HTML-REPORT-01/D2），内容与屏幕上的相同，不为它多读任何文件。
+序列化逐项选择公开报告字段，不遍历任意对象或另做一套配置校验。
 报告中的预算和有效期是声明，execution_ready不证明实际输入已核实。
 run先检查输出根与独占工作路径，再交给AnalysisRunner运行，在同一结果上write并关闭。
 只有真实关闭成功才打印成功摘要；失败保留原原因链和现存产物，不假报回滚。
@@ -67,34 +68,96 @@ def explanation_json(report) -> dict:
     return output
 
 
-def run_static(arguments) -> int:
-    """只加载配置并输出共享AnalysisRunner报告，不触碰来源或创建分析产物。
+def configuration_failure(error: ValueError, operation: str) -> tuple:
+    """把一个配置错误换成命令行要给出的内容；validate、explain写报告时与主CLI共用，两处的文字与退出码因此相同。
 
-    参数: arguments含command=validate或explain、plan路径和可选backend覆盖。
-    返回: 0表示静态有效且当前有执行路径，2表示报告中存在能力错误。
-    异常: 配置加载、依赖、JSON输出或取消错误向主CLI传播，由统一边界处理。
-    副作用: 只读取计划JSON、写stdout；来源路径按load_analysis_plan解释，不按CLI另猜。
+    参数: error (ValueError): 加载或检查配置时的错误；operation (str): 报错开头的词，例如'Plan'。
+    返回: (退出码, JSON内容或None, 错误输出的文字)。原因链里有读不到文件时退出码为1，否则为2；不是PlanValidationError时没有JSON内容。
+    异常: 无。
+    """
+    # 共享语法加载增加一层配置错误，仍沿有限原异常链区分真实文件失败。
+    file_error = any(isinstance(cause, OSError) for issue in getattr(error, 'diagnostics', (error,)) for cause in _cause_chain(issue))
+    document = None
+    if isinstance(error, PlanValidationError):
+        document = dict(valid=False, errors=[item.to_dict() for item in error.diagnostics])
+        if error.blocked_checks:
+            document['blocked_checks'] = error.blocked_checks
+    return 1 if file_error else 2, document, operation + (' file operation failed: ' if file_error else ' configuration error: ') + str(error)
+
+
+def run_static_report(arguments: 'argparse.Namespace', given: 'list[str]') -> int:
+    """validate、explain写了--output时：屏幕输出照旧，另写一份HTML报告，最后多一行它的路径（HTML-REPORT-01/D2）。
+
+    参数:
+        arguments (argparse.Namespace): 解析后的命令参数，output不为None。
+        given (list[str]): 命令名起的全部参数，写进报告的命令行。
+    返回: 与不写--output时相同的退出码。
+    异常: OSError为建不了文件夹或写不出报告；不是PlanValidationError的配置错误与取消原样传播，由主CLI处理。
+    配置有错、连计划都建不起来时，两个命令都照样写报告：列出每条报错、位置与改法，正是要检查配置的人想要的；
+    explain这时没有东西可说明，但报错的内容与处理和validate完全相同，不另设一条不写的规则。
+    """
+    from functools import partial
+    from .report.check_page import write_check_report, write_problem_report
+    from .report.common import TaskClock, command_line, show_and_write
+    clock, folder = TaskClock(), Path(arguments.output).absolute()
+    # 文件夹在加载配置之前建好，建不了时马上报错。
+    folder.mkdir(parents=True, exist_ok=True)
+    as_json = arguments.format == 'json'
+    common = dict(clock=clock, config=arguments.plan, overrides=dict(backend=arguments.backend, process_count=arguments.process_count))
+    with command_line(given):
+        try:
+            plan, validation, report = _static_reports(arguments)
+        except PlanValidationError as error:
+            code, document, text = configuration_failure(error, 'Plan')
+            show_and_write(document, None if as_json else text, partial(write_problem_report, folder, arguments.command, error, **common), sys.stderr)
+            return code
+        show_and_write(validation_json(validation) if report is None else explanation_json(report), None if as_json else _static_text(arguments, plan, validation, report),
+                       partial(write_check_report, folder, arguments.command, plan, validation, report, **common))
+    return _static_code(validation)
+
+
+def _static_reports(arguments: 'argparse.Namespace') -> tuple:
+    """加载配置并检查或说明它，不读数据。
+
+    参数: arguments (argparse.Namespace): 解析后的命令参数。
+    返回: (计划, 检查结果, 说明)；validate没有说明，为None。异常: 配置加载错误原样传播。
     """
     # 只构建静态计划和无状态AnalysisRunner；这些步骤不验证来源文件是否存在或可读。
     plan = load_analysis_plan(arguments.plan)
     runner = AnalysisRunner(backend=arguments.backend)
     # 两种命令使用相同有效计划，覆盖后端不会伪造新的配置或输入身份。
     if arguments.command == 'validate':
-        validation = runner.validate(plan, process_count=arguments.process_count)
-        payload = validation_json(validation)
-    else:
-        report = runner.explain(plan, process_count=arguments.process_count)
-        validation = report.validation
-        payload = explanation_json(report)
+        return plan, runner.validate(plan, process_count=arguments.process_count), None
+    report = runner.explain(plan, process_count=arguments.process_count)
+    return plan, report.validation, report
+
+
+def _static_text(arguments: 'argparse.Namespace', plan: 'AnalysisPlan', validation: 'ValidationReport', report: 'ExplainReport | None') -> str:
+    """屏幕上的文字。参数: arguments (argparse.Namespace): 命令参数；plan (AnalysisPlan): 计划；validation (ValidationReport): 检查结果；report (ExplainReport | None): 说明。返回: 多行文字。异常: 无。"""
+    from .configuration.explanation import explanation_text, validation_text
+    return validation_text(plan, validation) if report is None else explanation_text(plan, report, backend_override=arguments.backend)
+
+
+def _static_code(validation: 'ValidationReport') -> int:
+    """退出码。参数: validation (ValidationReport): 检查结果。返回: 能按现在的写法运行为0，否则为2。异常: 无。"""
+    return 0 if validation.valid and validation.execution_ready and not validation.errors else 2
+
+
+def run_static(arguments: 'argparse.Namespace') -> int:
+    """只加载配置并输出共享AnalysisRunner报告，不触碰来源或创建分析产物。
+
+    参数: arguments (argparse.Namespace): 含command=validate或explain、plan路径和可选backend覆盖；没有写output。
+    返回: 0表示静态有效且当前有执行路径，2表示报告中存在能力错误。
+    异常: 配置加载、依赖、JSON输出或取消错误向主CLI传播，由统一边界处理。
+    副作用: 只读取计划JSON、写stdout；来源路径按load_analysis_plan解释，不按CLI另猜。
+    """
+    plan, validation, report = _static_reports(arguments)
     # 人读输出复用同一计划及报告；机器格式保持明确字段，不重新解析输入。
     if arguments.format=='json':
-        print(json.dumps(payload, ensure_ascii=False, allow_nan=False))
+        print(json.dumps(validation_json(validation) if report is None else explanation_json(report), ensure_ascii=False, allow_nan=False))
     else:
-        from .configuration.explanation import validation_text, explanation_text
-        text=(validation_text(plan,validation) if arguments.command=='validate'
-              else explanation_text(plan,report,backend_override=arguments.backend))
-        print(text)
-    return 0 if validation.valid and validation.execution_ready and not validation.errors else 2
+        print(_static_text(arguments,plan,validation,report))
+    return _static_code(validation)
 
 
 def _new_output(arguments) -> Path:
@@ -142,10 +205,11 @@ def _cause_chain(error) -> tuple:
     return tuple(chain)
 
 
-def run_analysis(arguments) -> int:
+def run_analysis(arguments, given: 'list[str] | None' = None) -> int:
     """复用真实分析和发布，成功关闭所有结果资源后才报告completed。
 
-    参数: arguments含plan、output、可选backend及work_dir；输出目录可复用。
+    参数: arguments (argparse.Namespace): 解析后的命令参数，含plan、output、可选backend及work_dir；输出目录可复用；
+        given (list[str] | None): 命令名起的全部参数，写进HTML报告的命令行；None时报告里不写命令行。
     返回: 成功0；已知分析/发布/关闭失败1，并说明输出可能已经发布。
     异常: 配置/路径错误交主CLI分类；取消原样传播；MemoryError及已知编程错误
         的直接或AnalysisError原因链继续抛出，不伪装成普通业务错误。
@@ -160,17 +224,25 @@ def run_analysis(arguments) -> int:
             raise PlanValidationError('$.outputs.tables', '--event-report is written together with the readable result tables only',
                 hint='leave outputs.tables out (readable_csv), or run without --event-report')
         plan = replace(plan, outputs=replace(plan.outputs, event_report=True))
+    if getattr(arguments, 'no_report', False):
+        # 同样只对本次运行生效；与配置里写outputs.html_report: false走同一条路。
+        from dataclasses import replace
+        plan = replace(plan, outputs=replace(plan.outputs, html_report=False))
     output = _new_output(arguments)
     runner = AnalysisRunner(backend=arguments.backend)
     manifest = None
     try:
         # 结果拥有其真实仓和资源；write不重新运行来源，退出上下文完成实际close。
-        with runner.run(plan, work_dir=arguments.work_dir, process_count=arguments.process_count) as result:
+        from .can_cli import with_command
+        with (with_command(given, plan.outputs.html_report, arguments.plan),
+              runner.run(plan, work_dir=arguments.work_dir, process_count=arguments.process_count) as result):
             manifest = result.write(output)
             summary = dict(status=manifest.status, run_id=manifest.run_id,
                 plan_identity=result.metadata.plan_hash, backend=result.metadata.backend,
                 output=str(manifest.output_dir), manifest=str(manifest.manifest_path),
                 row_counts=dict(manifest.row_counts), device_label=result.metadata.device_label)
+            if manifest.html_report is not None:
+                summary['html_report'] = str(manifest.html_report)
             if result.metadata.analysis_outcome is not None:
                 summary['analysis_outcome']=result.metadata.analysis_outcome.to_dict()
             # 与validate相同的DBC无效码判定说明，让只看运行输出的用户也知道排除了哪些码（FIX-INVALID-01/E1）。

@@ -26,6 +26,8 @@
 from ..core.counts_v4 import OBJECT_COUNTS
 from dataclasses import dataclass
 from ..sources.can_spec import LegacyCANSpec, can_field_from_key
+from ..sources.frame_kinds import CAN_SOURCES, CAN_TEXT_SOURCES
+from .export_options import signal_outputs
 ```
 
 </details>
@@ -60,7 +62,7 @@ class SourceInputRequirements
 |`active`|bool|否|True|只为实际消费者打开来源。|
 |`clock_aliases`|tuple[str, ...]|否|()|只用于推进周期的定位，不因此读取该信号数值。|
 
-源码：[`src/chronaxis/planning/input_requirements.py:20`](../../../src/chronaxis/planning/input_requirements.py#L20)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:22`](../../../src/chronaxis/planning/input_requirements.py#L22)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-InputRequirements"></a>
 ## `InputRequirements`
@@ -90,7 +92,7 @@ class InputRequirements
 |`constant_observation`|bool|否|False|无信号常量规则/统计需要会话观测范围。|
 |`transform_names`|tuple[str, ...]|否|()|按依赖顺序列出本次真正被请求的变换名。读取器投影仍使用物理信号。|
 
-源码：[`src/chronaxis/planning/input_requirements.py:43`](../../../src/chronaxis/planning/input_requirements.py#L43)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:45`](../../../src/chronaxis/planning/input_requirements.py#L45)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-InputRequirements-for_source"></a>
 ### `InputRequirements.for_source`
@@ -121,7 +123,7 @@ TypeError 为非原生文本；ValueError 为未知来源。
 
 返回类型：[SourceInputRequirements](chronaxis.planning.input_requirements.md#api-SourceInputRequirements)。
 
-源码：[`src/chronaxis/planning/input_requirements.py:63`](../../../src/chronaxis/planning/input_requirements.py#L63)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:65`](../../../src/chronaxis/planning/input_requirements.py#L65)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-supports_unbounded_message_summary"></a>
 ## `supports_unbounded_message_summary`
@@ -148,7 +150,7 @@ bool；True允许用户省略dataset.domain，仍需另选实际检查和时间�
 
 返回类型：bool。
 
-源码：[`src/chronaxis/planning/input_requirements.py:78`](../../../src/chronaxis/planning/input_requirements.py#L78)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:80`](../../../src/chronaxis/planning/input_requirements.py#L80)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-collect_input_requirements"></a>
 ## `collect_input_requirements`
@@ -179,7 +181,7 @@ TypeError 为非计划对象或依赖容器错误；ValueError 为未声明依�
 
 返回类型：[InputRequirements](chronaxis.planning.input_requirements.md#api-InputRequirements)。
 
-源码：[`src/chronaxis/planning/input_requirements.py:92`](../../../src/chronaxis/planning/input_requirements.py#L92)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:94`](../../../src/chronaxis/planning/input_requirements.py#L94)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-collect_input_requirements-add"></a>
 ### `collect_input_requirements.add`
@@ -209,7 +211,7 @@ collect_input_requirements.add(expression, destination)
 
 - `TypeError`：`expression inputs must be a tuple of str` - `ValueError`：`an expression uses an undeclared signal`
 
-源码：[`src/chronaxis/planning/input_requirements.py:121`](../../../src/chronaxis/planning/input_requirements.py#L121)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:123`](../../../src/chronaxis/planning/input_requirements.py#L123)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-collect_input_requirements-add_rule"></a>
 ### `collect_input_requirements.add_rule`
@@ -234,4 +236,4 @@ collect_input_requirements.add_rule(rule_id)
 
 ValueError 为未知规则；条件依赖错误沿 add 原样传播。
 
-源码：[`src/chronaxis/planning/input_requirements.py:134`](../../../src/chronaxis/planning/input_requirements.py#L134)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/input_requirements.py:136`](../../../src/chronaxis/planning/input_requirements.py#L136)（行号对应 Chronaxis 0.7.0 源码）。

@@ -1,4 +1,4 @@
-"""冻结ASC/BLF连续来源或原始CSV到DBC信号的声明，不在构造时读取文件。
+"""冻结ASC/BLF/MF4连续来源或原始CSV到DBC信号的声明，不在构造时读取文件。
 
 每个输入保留A/B已校验的解析配置，文件严格按声明顺序接续，不排序或猜测换日。
 时间在各解析器中已变为纳秒；本层不再施加偏移。通用时基由调用方显式提供。
@@ -12,6 +12,7 @@ from ..core.validation import require_identifier
 from .asc import ASCSpec
 from .raw_csv import CANCSVSpec
 from .blf import BLFSpec
+from .mdf_spec import MDFSpec
 
 
 @dataclass(frozen=True)
@@ -19,7 +20,7 @@ class CANTextSpec:
     """同一来源的显式连续输入、单通道/DBC和已声明的共同时间基准。"""
 
     name: str  # 来源安全名称，不是DBC消息名。
-    inputs: tuple[ASCSpec | CANCSVSpec | BLFSpec, ...]  # ASC/BLF可混合；CSV需统一布局。
+    inputs: tuple[ASCSpec | CANCSVSpec | BLFSpec | MDFSpec, ...]  # ASC/BLF/MF4可混合；CSV需统一布局。
     # 单次只读加载的DBC，不在构造时核存在性。None表示来源没有DBC（FRAME-CONVERT-01）：只能导出、转换原帧，
     # 不解码任何信号；此时channel也为None。
     dbc_path: Path | None
@@ -37,7 +38,7 @@ class CANTextSpec:
     def __post_init__(self):
         """核声明与支持范围。参数: 无。返回: None。异常: 名称/类型/文件集合或时基不合法。
         """
-        # ASC/BLF自描述帧可连续；CSV需要专门布局，不能混入这组自动识别文件。
+        # ASC/BLF/MF4自描述帧可连续；CSV需要专门布局，不能混入这组自动识别文件。
         from ..legacy.decode_policy import validate_decode_policy
         validate_decode_policy(self.decode_policy)
         if type(self.input_check) is not str or self.input_check not in ('auto','full'):
@@ -50,10 +51,10 @@ class CANTextSpec:
             raise TypeError('file_merge_notes must be a tuple of strings')
         require_identifier(self.name,'text_can.name')
         if (type(self.inputs) is not tuple or not 1 <= len(self.inputs) <= 4096
-                or any(type(item) not in (ASCSpec,CANCSVSpec,BLFSpec) for item in self.inputs)
+                or any(type(item) not in (ASCSpec,CANCSVSpec,BLFSpec,MDFSpec) for item in self.inputs)
                 or any(type(item) is CANCSVSpec for item in self.inputs)
                 and any(type(item) is not CANCSVSpec for item in self.inputs)):
-            raise ValueError('CAN needs 1 to 4096 ASC/BLF files or CSV files with the same layout')
+            raise ValueError('CAN needs 1 to 4096 ASC/BLF/MF4 files or CSV files with the same layout')
         if (self.dbc_path is not None and not isinstance(self.dbc_path,Path)) or not isinstance(self.timebase,TimebaseSpec):
             raise TypeError('Text CAN needs a DBC Path (or None) and a TimebaseSpec')
         # 有DBC就必须有通道：通道说明DBC对应日志里的哪一路。没有DBC时通道可以单独给出，
@@ -65,11 +66,12 @@ class CANTextSpec:
 
     @property
     def source_type(self):
-        """区分原始来源。返回can_asc、asc_or_blf或raw_can_csv，不发生I/O。
+        """区分原始来源。返回can_asc、can_mdf、asc_or_blf（有BLF，或几种混放）或raw_can_csv，不发生I/O。
         """
-        if any(type(item) is BLFSpec for item in self.inputs):
+        kinds = {type(item) for item in self.inputs}
+        if len(kinds) > 1:
             return 'asc_or_blf'
-        return 'can_asc' if type(self.inputs[0]) is ASCSpec else 'raw_can_csv'
+        return {ASCSpec: 'can_asc', BLFSpec: 'asc_or_blf', MDFSpec: 'can_mdf', CANCSVSpec: 'raw_can_csv'}[kinds.pop()]
 
     @property
     def offset_ns(self):

@@ -13,6 +13,7 @@ from ..core.validation import require_identifier
 from ..sources.can_spec import can_field_from_key
 from .checks import PlanValidationError, duration_at, model_at, object_at
 from .sequences import sequence_dependencies
+from ..sources.frame_kinds import CAN_SOURCES
 
 
 @dataclass(frozen=True)
@@ -166,7 +167,7 @@ def _driver_key(plan, alias):
     """
     definition = plan.bindings.resolve(alias)
     source = next(item for item in plan.sources if item.name == definition.source)
-    if source.source_type in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv'):
+    if source.source_type in CAN_SOURCES:
         field = can_field_from_key(definition.field)
         return (source.name, field.channel, field.frame_id, field.is_extended, field.is_fd)
     return (source.name, definition.field)
@@ -195,7 +196,7 @@ def _resolve(plan, choice, aliases, path):
     # 独立时钟驱动也必须与表达式来源可比较，不能把不同相对起点直接计成同一段。
     model_at(plan.bindings.require_synchronized, path + '.driver',
              tuple(dict.fromkeys((*aliases, driver))))
-    if choice.mode == 'dbc' and source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv'):
+    if choice.mode == 'dbc' and source.source_type not in CAN_SOURCES:
         raise PlanValidationError(path + '.mode', 'the DBC period only applies to raw frames, not to decoded data')
     if choice.mode == 'dbc':
         _require_bit_period(declared[driver], path + '.mode')

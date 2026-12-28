@@ -32,7 +32,7 @@
 |[`ReadableWriter._base`](#api-ReadableWriter-_base)|形成业务列，保留事件/窗口/配对不同含义。|
 |[`ReadableWriter._write`](#api-ReadableWriter-_write)|借用行流写最终CSV，并随写计算显式请求的摘要。|
 |[`ReadableWriter._write_owned_rows`](#api-ReadableWriter-_write_owned_rows)|写入本对象刚创建的行流，成功、失败或取消后结束该流。|
-|[`ReadableWriter.write`](#api-ReadableWriter-write)|发布全部关联主表；明细由后续专门分支逐条处理。|
+|[`ReadableWriter.write`](#api-ReadableWriter-write)|发布全部关联主表；明细由后续专门分支逐条处理。只为报告整理时照样逐行走一遍，但不写任何文件。|
 |[`ReadableWriter._report_events`](#api-ReadableWriter-_report_events)|按事件表的编号次序逐个给出(编号, 事件字段)；每次调用从头读一遍索引，不把事件留在内存里。|
 |[`ReadableWriter._write_event_report`](#api-ReadableWriter-_write_event_report)|写出事件报告文本（EVENT-REPORT-01），内容全部取自本次已算好的事件与随结果保存的事实，不读输入日志。|
 |[`ReadableWriter._write_event_report._Text`](#api-ReadableWriter-_write_event_report-_Text)|把文字编码后写进二进制句柄并累计字节数。|
@@ -79,7 +79,7 @@ JSON文本。
 
 非有限值拒绝。
 
-源码：[`src/chronaxis/results/readable.py:29`](../../../src/chronaxis/results/readable.py#L29)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:31`](../../../src/chronaxis/results/readable.py#L31)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter"></a>
 ## `ReadableWriter`
@@ -87,11 +87,11 @@ JSON文本。
 拥有单次发布的关联索引及有限列定义；close可重试，不拥有输入或正式结果。
 
 ```python
-ReadableWriter(owner, directory, iterator_factory)
+ReadableWriter(owner, directory, iterator_factory, report: 'RunReport | None'=None, publish: bool=True)
 ```
 
 
-源码：[`src/chronaxis/results/readable.py:34`](../../../src/chronaxis/results/readable.py#L34)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:36`](../../../src/chronaxis/results/readable.py#L36)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-__init__"></a>
 ### `ReadableWriter.__init__`
@@ -99,7 +99,7 @@ ReadableWriter(owner, directory, iterator_factory)
 仅安装可恢复字段，资源在prepare取得。
 
 ```python
-ReadableWriter.__init__(owner, directory, iterator_factory)
+ReadableWriter.__init__(owner, directory, iterator_factory, report: 'RunReport | None'=None, publish: bool=True)
 ```
 
 #### 参数
@@ -109,6 +109,8 @@ ReadableWriter.__init__(owner, directory, iterator_factory)
 |`owner`|AnalysisResult|是|无|位置或关键字。本次已封口结果；提供预算、请求的表和真实关闭责任。|
 |`directory`|Path|是|无|位置或关键字。本次发布临时目录，不是输入或最终已有目录。|
 |`iterator_factory`|Callable|是|无|位置或关键字。构造已校验结果行游标的内部工厂，游标必须关闭。|
+|`report`|RunReport &#124; None|否|None|位置或关键字。要写HTML报告时的收集对象，整理结果的同一遍里把每个事件与不完整的计算交给它；不写报告时为None；|
+|`publish`|bool|否|True|位置或关键字。是否写出可读结果表；选了平坦表、只为报告整理一遍时为False，这时一个文件也不写。|
 
 #### 返回说明
 
@@ -118,7 +120,7 @@ ReadableWriter.__init__(owner, directory, iterator_factory)
 
 无文件副作用。
 
-源码：[`src/chronaxis/results/readable.py:37`](../../../src/chronaxis/results/readable.py#L37)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:39`](../../../src/chronaxis/results/readable.py#L39)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_execute"></a>
 ### `ReadableWriter._execute`
@@ -145,7 +147,7 @@ cursor。
 
 配额、SQL、IO或取消传播。预留包含B树分裂余量，不按总行数预占RAM。
 
-源码：[`src/chronaxis/results/readable.py:66`](../../../src/chronaxis/results/readable.py#L66)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:71`](../../../src/chronaxis/results/readable.py#L71)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_reader"></a>
 ### `ReadableWriter._reader`
@@ -173,7 +175,7 @@ ReadableWriter._reader(table, *, indexed=False)
 
 读错优先，关闭错附记；恢复owner保留。
 
-源码：[`src/chronaxis/results/readable.py:82`](../../../src/chronaxis/results/readable.py#L82)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:87`](../../../src/chronaxis/results/readable.py#L87)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_output"></a>
 ### `ReadableWriter._output`
@@ -200,7 +202,7 @@ ReadableWriter._output(path)
 
 原写入错误优先；未关闭句柄归writer，关闭可以重试。
 
-源码：[`src/chronaxis/results/readable.py:119`](../../../src/chronaxis/results/readable.py#L119)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:124`](../../../src/chronaxis/results/readable.py#L124)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_rows"></a>
 ### `ReadableWriter._rows`
@@ -225,7 +227,7 @@ ReadableWriter._rows(table)
 
 读取/校验/关闭错误传播。
 
-源码：[`src/chronaxis/results/readable.py:150`](../../../src/chronaxis/results/readable.py#L150)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:155`](../../../src/chronaxis/results/readable.py#L155)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-prepare"></a>
 ### `ReadableWriter.prepare`
@@ -251,7 +253,7 @@ None。
 
 重复身份、重复指标、配额/IO传播。
 
-源码：[`src/chronaxis/results/readable.py:178`](../../../src/chronaxis/results/readable.py#L178)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:183`](../../../src/chronaxis/results/readable.py#L183)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_number"></a>
 ### `ReadableWriter._number`
@@ -278,7 +280,7 @@ ReadableWriter._number(kind, row, identifier)
 
 ResultFormatError为悬空父关联。
 
-源码：[`src/chronaxis/results/readable.py:242`](../../../src/chronaxis/results/readable.py#L242)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:250`](../../../src/chronaxis/results/readable.py#L250)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_metric_columns"></a>
 ### `ReadableWriter._metric_columns`
@@ -303,7 +305,7 @@ ReadableWriter._metric_columns(scope)
 
 无。
 
-源码：[`src/chronaxis/results/readable.py:258`](../../../src/chronaxis/results/readable.py#L258)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:266`](../../../src/chronaxis/results/readable.py#L266)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_statistics_start"></a>
 ### `ReadableWriter._statistics_start`
@@ -332,7 +334,7 @@ ReadableWriter._statistics_start(row: dict) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/readable.py:266`](../../../src/chronaxis/results/readable.py#L266)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:274`](../../../src/chronaxis/results/readable.py#L274)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_metric_values"></a>
 ### `ReadableWriter._metric_values`
@@ -359,7 +361,7 @@ ReadableWriter._metric_values(scope, row, parent)
 
 关联/JSON错误传播。
 
-源码：[`src/chronaxis/results/readable.py:273`](../../../src/chronaxis/results/readable.py#L273)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:281`](../../../src/chronaxis/results/readable.py#L281)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_jump_values"></a>
 ### `ReadableWriter._jump_values`
@@ -386,7 +388,7 @@ ReadableWriter._jump_values(row: dict) -> list
 
 返回类型：list。
 
-源码：[`src/chronaxis/results/readable.py:290`](../../../src/chronaxis/results/readable.py#L290)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:298`](../../../src/chronaxis/results/readable.py#L298)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_base"></a>
 ### `ReadableWriter._base`
@@ -413,7 +415,7 @@ ReadableWriter._base(table, row, number)
 
 悬空关联传播。
 
-源码：[`src/chronaxis/results/readable.py:311`](../../../src/chronaxis/results/readable.py#L311)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:319`](../../../src/chronaxis/results/readable.py#L319)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_write"></a>
 ### `ReadableWriter._write`
@@ -421,7 +423,7 @@ ReadableWriter._base(table, row, number)
 借用行流写最终CSV，并随写计算显式请求的摘要。
 
 ```python
-ReadableWriter._write(table, columns, rows)
+ReadableWriter._write(table, columns, rows, also: 'Callable | None'=None)
 ```
 
 #### 参数
@@ -431,6 +433,7 @@ ReadableWriter._write(table, columns, rows)
 |`table`|str|是|无|位置或关键字。本次已启用的结果表名称。|
 |`columns`|list[str]|是|无|位置或关键字。本次CSV的有限表头列名。|
 |`rows`|Iterable[list]|是|无|位置或关键字。调用方借入的逐行 CSV 单元格流，不收集整表；本方法不关闭它，创建该流的调用方负责结束和关闭。|
+|`also`|Callable &#124; None|否|None|位置或关键字。每写完一行，把这一行的各格再交给它（HTML报告的结果表）；None时不交。|
 
 #### 返回说明
 
@@ -440,7 +443,7 @@ ReadableWriter._write(table, columns, rows)
 
 编码、IO或取消原样传播；仅清理本层编码缓冲。
 
-源码：[`src/chronaxis/results/readable.py:337`](../../../src/chronaxis/results/readable.py#L337)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:345`](../../../src/chronaxis/results/readable.py#L345)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_write_owned_rows"></a>
 ### `ReadableWriter._write_owned_rows`
@@ -461,18 +464,18 @@ ReadableWriter._write_owned_rows(table, columns, *, detail=False)
 
 #### 返回说明
 
-已写路径。
+已写路径的tuple；只为报告整理时一个文件也不写，为空。
 
 #### 异常说明
 
 原写入异常优先；关闭失败由原游标/父结果继续承担。
 
-源码：[`src/chronaxis/results/readable.py:392`](../../../src/chronaxis/results/readable.py#L392)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:403`](../../../src/chronaxis/results/readable.py#L403)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-write"></a>
 ### `ReadableWriter.write`
 
-发布全部关联主表；明细由后续专门分支逐条处理。
+发布全部关联主表；明细由后续专门分支逐条处理。只为报告整理时照样逐行走一遍，但不写任何文件。
 
 ```python
 ReadableWriter.write(quality_handle=None, coverage=None)
@@ -493,7 +496,7 @@ ReadableWriter.write(quality_handle=None, coverage=None)
 
 关联/预算/IO错误传播。
 
-源码：[`src/chronaxis/results/readable.py:416`](../../../src/chronaxis/results/readable.py#L416)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:433`](../../../src/chronaxis/results/readable.py#L433)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_report_events"></a>
 ### `ReadableWriter._report_events`
@@ -519,7 +522,7 @@ ReadableWriter._report_events()
 
 索引读取或JSON错误原样传出。
 
-源码：[`src/chronaxis/results/readable.py:468`](../../../src/chronaxis/results/readable.py#L468)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:488`](../../../src/chronaxis/results/readable.py#L488)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_write_event_report"></a>
 ### `ReadableWriter._write_event_report`
@@ -545,7 +548,7 @@ ReadableWriter._write_event_report()
 
 编码、IO或取消原样传播。文件按UTF-8带BOM写，与CSV相同；文件信息登记到infos，随清单发布；请求了完整性摘要时随写计算。
 
-源码：[`src/chronaxis/results/readable.py:483`](../../../src/chronaxis/results/readable.py#L483)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:503`](../../../src/chronaxis/results/readable.py#L503)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_write_event_report-_Text"></a>
 ### `ReadableWriter._write_event_report._Text`
@@ -557,7 +560,7 @@ class ReadableWriter._write_event_report._Text
 ```
 
 
-源码：[`src/chronaxis/results/readable.py:497`](../../../src/chronaxis/results/readable.py#L497)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:517`](../../../src/chronaxis/results/readable.py#L517)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_write_event_report-_Text-write"></a>
 ### `ReadableWriter._write_event_report._Text.write`
@@ -586,7 +589,7 @@ ReadableWriter._write_event_report._Text.write(text: str) -> int
 
 返回类型：int。
 
-源码：[`src/chronaxis/results/readable.py:501`](../../../src/chronaxis/results/readable.py#L501)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:521`](../../../src/chronaxis/results/readable.py#L521)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_detail_rows"></a>
 ### `ReadableWriter._detail_rows`
@@ -611,7 +614,7 @@ ReadableWriter._detail_rows(table)
 
 缺失父对象或原读取错误。
 
-源码：[`src/chronaxis/results/readable.py:520`](../../../src/chronaxis/results/readable.py#L520)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:540`](../../../src/chronaxis/results/readable.py#L540)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-_main_rows"></a>
 ### `ReadableWriter._main_rows`
@@ -636,7 +639,7 @@ CSV行生成器。
 
 JSON/关联错误。
 
-源码：[`src/chronaxis/results/readable.py:569`](../../../src/chronaxis/results/readable.py#L569)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:591`](../../../src/chronaxis/results/readable.py#L591)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-presentation"></a>
 ### `ReadableWriter.presentation`
@@ -662,7 +665,7 @@ ReadableWriter.presentation()
 
 无。
 
-源码：[`src/chronaxis/results/readable.py:586`](../../../src/chronaxis/results/readable.py#L586)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:610`](../../../src/chronaxis/results/readable.py#L610)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-ReadableWriter-close"></a>
 ### `ReadableWriter.close`
@@ -688,4 +691,4 @@ None。
 
 IO/释放错误传播，不删除输入或其他文件。
 
-源码：[`src/chronaxis/results/readable.py:596`](../../../src/chronaxis/results/readable.py#L596)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/results/readable.py:620`](../../../src/chronaxis/results/readable.py#L620)（行号对应 Chronaxis 0.7.0 源码）。

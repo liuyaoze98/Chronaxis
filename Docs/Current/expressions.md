@@ -201,15 +201,15 @@ bool之间、状态与状态文字之间只支持`==`、`!=`，不支持`<`等�
 
 ### 写下的时刻怎样对上数据
 
-- **`time`** 比较文件里记录的日期时间，写法与报文转换的[`--range`](frame-convert.md#convert-range)相同。ASC日期行、BLF文件头记下了日期时，写带日期的日期时间，例如`"2026-07-03 15:59:13"`，也可以写`"2026-07-03 3:59:13 pm"`；没有写am/pm时按24小时制。几个文件时，日期时间按“记录开始不晚于这个时刻的最后一个文件”换算。`"文件名@秒数"`按该文件报文自带的秒数（ASC行首的秒数、BLF距本文件开头的秒数）换算，每个分卷都从0计；只有一个输入文件时可以只写秒数，例如`"3"`。比较的是文件里写的当地日期时间，不按电脑所在的时区换算，所以ASC、BLF的写法里不写时区。绝对时间的信号表与内存来源写带日期的日期时间，可以带时区，见下表。
-- **`elapsed`** 从记录开始算起。零点是第一个文件记下的开始时刻，也就是ASC日期行或BLF文件头的时刻：报文转换写出ASC时行首的0秒、CANoe里相对时间的0秒都是这一刻。没有日期行的ASC取文件内的0秒；几个文件时取它们当中最早的开始时刻；原始报文CSV、信号表和内存来源取第一条记录的时刻。`dataset.domain`不移动这个零点。
+- **`time`** 比较文件里记录的日期时间，写法与报文转换的[`--range`](frame-convert.md#convert-range)相同。ASC日期行，BLF、MF4文件头记下了日期时，写带日期的日期时间，例如`"2026-07-03 15:59:13"`，也可以写`"2026-07-03 3:59:13 pm"`；没有写am/pm时按24小时制。几个文件时，日期时间按“记录开始不晚于这个时刻的最后一个文件”换算。`"文件名@秒数"`按该文件报文自带的秒数（ASC行首的秒数，BLF、MF4距本文件开头的秒数）换算，每个分卷都从0计；只有一个输入文件时可以只写秒数，例如`"3"`。比较的是文件里写的当地日期时间，不按电脑所在的时区换算，所以ASC、BLF的写法里不写时区。绝对时间的信号表与内存来源写带日期的日期时间，可以带时区，见下表。
+- **`elapsed`** 从记录开始算起。零点是第一个文件记下的开始时刻，也就是ASC日期行，或BLF、MF4文件头的时刻：报文转换写出ASC时行首的0秒、CANoe里相对时间的0秒都是这一刻。没有日期行的ASC取文件内的0秒；几个文件时取它们当中最早的开始时刻；原始报文CSV、信号表和内存来源取第一条记录的时刻。MDF里的测量信号与MF4报文相同，取文件头的时刻。`dataset.domain`不移动这个零点。
 - **`time_of_day`** 比较文件里记录的当天时刻，每天在同一时刻重复；按`time`的换算逐天换成分析时间，只生成数据涉及的那几天。绝对时间的信号表与内存来源按来源的`time.timezone`取当地时刻。
 
 ### 各种来源能写哪几种
 
 |来源|`time`|`elapsed`|`time_of_day`|
 |---|---|---|---|
-|ASC、BLF（记下了日期）|带日期的日期时间；`"文件名@秒数"`|可以|可以|
+|ASC、BLF、MF4，MDF里的测量信号（记下了日期）|带日期的日期时间；`"文件名@秒数"`|可以|可以|
 |没有日期行的ASC|只能写`"文件名@秒数"`|可以|不能|
 |原始报文CSV|按时间列的写法：时间列是日期时间时写日期时间，并在时间后写时区（来源写了`time.timezone`时可以不写）；只记时刻的写时刻；数字时间戳写成引号里的数，例如`"1783065558.5"`|可以|时间列只记时刻，或是日期时间且来源写了`time.timezone`时可以；数字时间戳不能|
 |信号表、内存来源，绝对时间（`time.time_type: absolute`）|带日期的日期时间。常量写了时区（如`"2026-07-03 15:59:13+08:00"`）以常量为准；没写按来源的`time.timezone`；两者都没有时报错|可以|来源写了固定时区（`UTC`或`±HH:MM`）时可以|
@@ -284,7 +284,7 @@ Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note
 |派生量、计算项的`expr`或`condition`里写时间|`elapsed can only be used in rule conditions (condition, enter_condition, exit_condition, start_condition, end_condition, from_condition, to_condition); derived items, calculations and per-message formulas cannot use it`|写进规则条件，计算项用`scope: {rule: 规则名}`取这条规则的活动|
 |信号或派生量取名`time`|`time is reserved for time conditions in rules (time, elapsed and time_of_day), so a signal cannot be named time`|改名，例如`time_value`|
 |`time_of_day >= "2026-07-03 15:59:13"`|`time_of_day is a time of day without a date; write "15:59:13"`|只写时刻；要比较日期时间改用`time`|
-|ASC、BLF上写`time >= "15:59:13"`|`"15:59:13" has only a time of day; ASC and BLF files record dates and times, so write the date too`|带上日期，或改用`time_of_day`|
+|ASC、BLF、MF4上写`time >= "15:59:13"`|`"15:59:13" has only a time of day; ASC, BLF and MF4 files record dates and times, so write the date too`|带上日期，或改用`time_of_day`|
 |`time >= "vol9.asc@3"`|`"vol9.asc" is not one of the input files; the input files are: vol1.asc, vol2.asc, vol3.asc`|写本来源里的文件名|
 |几个输入文件时写`time >= "3"`|`"3" is seconds stored in the frames; with several input files write "FILE@SECONDS"`|写`"vol1.asc@3"`|
 |相对时间的信号表、内存来源上写`time`或`time_of_day`|`time needs dates and times, but source tab is a signal table with relative times: they count from the source's own start and have no date`|改用`elapsed`|
@@ -292,7 +292,7 @@ Event no.,Rule,Start (s),Confirmed (s),End (s),Status,Note
 |绝对时间的信号表上，来源没写时区却比较`time_of_day`|`time_of_day needs the local time of day, but source tab sets no time zone, so only the UTC time of its records is known`|给来源写`time.timezone`|
 |来源的`time.timezone`是地区名，却比较`time_of_day`|`time_of_day needs a fixed time zone (UTC or ±HH:MM), but source tab sets Asia/Shanghai, whose offset can change during the year`|改成固定偏移，例如`+08:00`|
 |信号表上`time`只写时刻|`"15:59:13" has only a time of day; source tab records dates and times, so write the date too`|写上日期；只比较每天的时刻用`time_of_day`|
-|信号表上写`"文件名@秒数"`或只写秒数|`"3" counts seconds within an ASC or BLF file, but source tab is a signal table whose times are dates and times`|写日期时间，或改用`elapsed`|
+|信号表上写`"文件名@秒数"`或只写秒数|`"3" counts seconds within an ASC, BLF or MF4 file, but source tab is a signal table whose times are dates and times`|写日期时间，或改用`elapsed`|
 |没有日期行的ASC上写带日期的`time`|运行时报`… has no date (no ASC date line), so time cannot use a date and time; write "FILE@SECONDS" with time, or compare elapsed`|改写`"文件名@秒数"`或`elapsed`|
 
 报错里还会写出出错的位置（第几行第几列）和条件原文。常见情形与改法也列在[故障排查](troubleshooting.md#time-condition-errors)。

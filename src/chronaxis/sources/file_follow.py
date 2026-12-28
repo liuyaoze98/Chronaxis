@@ -25,6 +25,7 @@ import zlib
 
 from .asc import ASCSpec
 from .blf import BLFSpec
+from .frame_kinds import frame_kind, unhandled_kind
 
 FOLLOW_GAP_NS = 1000  # 后一个文件第一帧排在前一个文件最后一帧之后的间隔：大于读取库浮点秒的舍入（不到0.25微秒）。
 ONE_SECOND_NS = 10**9  # 平移量超过1秒时写警告：日期只写到整秒时，真实开头与它最多差不到1秒。
@@ -47,6 +48,7 @@ class FileEdges:
     anchor_ns: int | None  # 日期参照（不带时区的当地时间纳秒）；没有日期时为None。
     anchor_has_fraction: bool  # 日期参照是否带小数秒；带小数时“舍到整秒”的前提不成立，平移时写警告。
     key_base: int | None = None  # 文件内时间加它得到分析时间（纳秒）；逐条读全文件的退回办法取不到时为None。
+    zone_minutes: int | None = None  # 日期参照所用的时差（分钟）；只有MF4知道，其余为None。
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,8 @@ def file_edges(spec: 'ASCSpec | BLFSpec', *, full_read: bool = True) -> 'FileEdg
     """
     from ..results.budget import ResourceBudget
     from ..results.direct_frames import DirectExportUnsupported
-    if type(spec) is ASCSpec:
+    kind = frame_kind(spec)
+    if kind == 'asc':
         from ..results.direct_asc import ASCFileScanner, ASCLayoutUnsupported
         try:
             scanner = ASCFileScanner(spec, ResourceBudget())
@@ -91,6 +94,19 @@ def file_edges(spec: 'ASCSpec | BLFSpec', *, full_read: bool = True) -> 'FileEdg
                              scanner.key_base)
         except (ASCLayoutUnsupported, DirectExportUnsupported):
             return read_edges(spec) if full_read else None
+    if kind == 'mdf':
+        from .mdf import MDFRead
+        reader = MDFRead(spec, ResourceBudget())
+        try:
+            found = reader.edges()
+            clock = reader.clock
+        finally:
+            reader.close()
+        if found is None:
+            return read_edges(spec) if full_read else None
+        return FileEdges(spec.path, *found, clock.anchor_ns, reader.anchor_has_fraction, clock.analysis_ns, clock.zone_minutes)
+    if kind != 'blf':
+        raise unhandled_kind(kind, 'reading the first and last frame')
     from ..results.direct_blf import BLFFileScanner
     try:
         scanner = BLFFileScanner(spec, ResourceBudget())
@@ -116,8 +132,24 @@ def read_edges(spec: 'ASCSpec | BLFSpec') -> FileEdges:
     from .asc import ASCRead
     from .blf import BLFRead
     budget = ResourceBudget()
-    reader = (ASCRead(spec, budget, retain_original=False, retain_source_time=True) if type(spec) is ASCSpec
-              else BLFRead(spec, budget, retain_source_time=True))
+    kind = frame_kind(spec)
+    if kind == 'asc':
+        reader = ASCRead(spec, budget, retain_original=False, retain_source_time=True)
+    elif kind == 'blf':
+        reader = BLFRead(spec, budget, retain_source_time=True)
+    elif kind == 'mdf':
+        from .mdf import MDFRead
+        reader = MDFRead(spec, budget)
+        try:
+            # 整批看时间，不为每一帧建记录。
+            stamps = [(int(part.stamp_ns[0]), int(part.stamp_ns[-1])) for part in reader.frame_parts()]
+        finally:
+            reader.close()
+        clock = reader.clock
+        first, last = (stamps[0][0] + clock.analysis_ns, stamps[-1][1] + clock.analysis_ns) if stamps else (None, None)
+        return FileEdges(spec.path, first, last, clock.anchor_ns, reader.anchor_has_fraction, clock.analysis_ns, clock.zone_minutes)
+    else:
+        raise unhandled_kind(kind, 'reading a file for its first and last frame')
     first = last = None
     try:
         for record in reader:
@@ -298,8 +330,19 @@ def _moved(spec: 'ASCSpec | BLFSpec', edge: FileEdges, delta: int) -> 'ASCSpec |
     if delta == 0:
         return spec
     if edge.anchor_ns is not None:
-        absolute = spec.time_reference == 'epoch' if type(spec) is ASCSpec else spec.timezone_offset_minutes is not None
+        kind = frame_kind(spec)
+        if kind == 'asc':
+            absolute = spec.time_reference == 'epoch'
+        elif kind == 'blf':
+            absolute = spec.timezone_offset_minutes is not None
+        elif kind == 'mdf':
+            absolute = spec.absolute
+        else:
+            raise unhandled_kind(kind, 'moving a file to follow the previous one')
         changes = dict(start_ns=edge.anchor_ns + delta)
+        if absolute and kind == 'mdf':
+            # 日期参照是当地时刻，换回绝对时间要用同一个时差；文件与配置都没有写时当地时刻就是UTC。
+            changes['timezone_offset_minutes'] = edge.zone_minutes or 0
         if not absolute:
             changes['offset_ns'] = spec.offset_ns + delta
         return replace(spec, **changes)

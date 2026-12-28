@@ -1,0 +1,56 @@
+{
+  "status": "completed",
+  "table_format": "readable_csv",
+  "row_counts": {
+    "events": 1,
+    "calculations": 1
+  },
+  "device_label": "school",
+  "analysis_outcome": {
+    "rules": [
+      {
+        "rule_id": "charging",
+        "status": "events_found",
+        "event_count": 1,
+        "has_unknown": true,
+        "unobserved_signals": []
+      }
+    ],
+    "calculations": {
+      "complete": 0,
+      "partial": 1,
+      "indeterminate": 0,
+      "no_observation": 0,
+      "lowest_coverage": 0.9285714285714286
+    }
+  },
+  "presentation": {
+    "version": 1,
+    "time_unit": "s",
+    "time_coordinates": "Times are the original analysis times: not reset to zero, and no date or time zone is guessed",
+    "empty_cell": "No value; read the status and note of this metric. An empty cell is not 0",
+    "common_identity": {
+      "dataset_id": "mdf_example",
+      "entity_id": "mdf_example",
+      "session_id": "mdf_example"
+    }
+  },
+  "result_messages": [
+    "charging: events found (1); the condition was unknown elsewhere in the data, which does not change the status of the events written",
+    "Calculations: 1 partial, lowest valid coverage 92.85%; status rules are unchanged. Coverage is the share of the range where data are valid and the condition is known"
+  ],
+  "files": [
+    {
+      "path": "event_results.csv",
+      "bytes": 115,
+      "sha256": "a8418352a1147d4a7e5b2a48e3bd4c98eae307bd09e79c881c92c94563e71d65",
+      "rows": 1
+    },
+    {
+      "path": "session_results.csv",
+      "bytes": 136,
+      "sha256": "5797ccc40447d26e39fd50a6998977d0dab769b5e7193054f522304f7208ab8e",
+      "rows": 1
+    }
+  ]
+}

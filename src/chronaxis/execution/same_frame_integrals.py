@@ -22,11 +22,13 @@ from ..core.types import QualityFlag as Q, SignalDType as D
 from ..legacy.records import field_from_dict
 from ..legacy.updates import LegacyDecodedUpdate
 from ..planning.backend_selection import simple_numeric_expression
+from ..planning.export_options import signal_outputs
 from ..results.budget import ResourceBudget, _reserve_owned_ram, _release_owned_ram, _cleanup_owner
 from ..results.errors import ResultClosedError
 from ..sources.can_spec import can_field_from_key
 from .history import _metadata_bytes
 from .static_metadata import static_metadata_bytes
+from ..sources.frame_kinds import CAN_SOURCES
 
 SAME_FRAME_EVALUATOR_BASE_COST = 196608  # 求值状态固定费用；启动前下界与真实预约共用。
 
@@ -58,12 +60,13 @@ def direct_integral_inputs(plan: AnalysisPlan) -> tuple[SignalDefinition, ...] |
     异常: 非法typed结构，不把运行错误当成选择其他路径的理由。
     全部积分项须使用同一种间隔：都为实际间隔、都为同一个固定间隔或都为DBC周期；
     混用或固定值不同的计划仍走原路径，避免父累计器和工作进程各用一套间隔。
+    改写报文时from用到的名字（edit_values）要在读取时记下各时刻的值，这几条专用通道不做，也走原路径。
     全部依赖属于同一报文，因此各DBC驱动的周期相同；数值在读取首帧前由同次DBC确定。
     """
     if (plan.execution.backend != 'reference' or plan.extensions is not None
             or plan.rules or plan.windows or plan.sequences or plan.transforms or plan.aggregations
-            or plan.message_calculations or not plan.calculations
-            or plan.outputs.signal_csv is not None or plan.outputs.can_frames is not None
+            or plan.message_calculations or not plan.calculations or plan.edit_values
+            or signal_outputs(plan.outputs) or plan.outputs.can_frames is not None
             or plan.diagnostics.trace or plan.diagnostics.integrity):
         return None
     choices, used, kinds = dict(plan.intervals.resolved), set(), set()
@@ -84,7 +87,7 @@ def direct_integral_inputs(plan: AnalysisPlan) -> tuple[SignalDefinition, ...] |
     if {item.name for item in definitions} != used or len({item.source for item in definitions}) != 1:
         return None
     source = next((item for item in plan.sources if item.name == definitions[0].source), None)
-    if source is None or source.source_type not in ('can_blf', 'can_asc', 'asc_or_blf', 'raw_can_csv'):
+    if source is None or source.source_type not in CAN_SOURCES:
         return None
     fields = tuple(can_field_from_key(item.field) for item in definitions)
     if len({(f.channel, f.frame_id, f.is_extended, f.is_fd) for f in fields}) != 1:

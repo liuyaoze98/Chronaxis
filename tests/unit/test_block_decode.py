@@ -4,6 +4,7 @@
     多种报文上的信号：整数信号与小数信号、大端与小端、有符号、扩展帧上的信号；
     多路复用报文里的信号（不能整批取值，块内逐帧调用cantools）；
     目标ID的远程帧、同一ID出现在另一个通道上、数据比DBC短的帧（partial政策）；
+    CAN FD报文上的信号（MF4-01/E1）：长短不一的CAN FD帧与经典帧交错，BLF与由它转成的MF4，一起或分开读；
     一个文件与两个文件；按时间排、按先后读（move_to_follow）；1个与2个读取进程；
     出错的输入：数据长度与DBC不符（strict政策）、目标帧时间回退——两种读法报出的文字相同。
 真值来源: 逐帧解码是原有做法（每帧调用cantools，逐条建记录），由test_text_can_decode等模块按手写预期核对；
@@ -19,6 +20,7 @@ from unittest.mock import patch
 import can
 
 from chronaxis import AnalysisPlan, AnalysisRunner
+from chronaxis.can_convert import convert_can_files
 from chronaxis.sources import text_can_decode
 from chronaxis.sources.text_can_decode import CANTextDecodeRead
 
@@ -36,6 +38,15 @@ DBC = ('VERSION ""\nNS_ :\nBS_:\nBU_: Node\n'
        ' SG_ Second m1 : 8|16@1+ (0.1,0) [0|0] "" Node\n'
        'BO_ 2147484160 WideFrame: 8 Node\n'
        ' SG_ Heat : 0|16@1- (0.1,-40) [0|0] "degC" Node\n')
+FAST_DBC = ('VERSION ""\nNS_ :\nBS_:\nBU_: Node\n'
+            'BO_ 256 PowerFrame: 2 Node\n'
+            ' SG_ Current : 8|8@1+ (1,-100) [-100|155] "A" Node\n'
+            'BO_ 1024 FastFrame: 24 Node\n'
+            ' SG_ Near : 8|16@1+ (0.5,0) [0|0] "V" Node\n'
+            ' SG_ Far : 167|24@0- (1,0) [0|0] "" Node\n'
+            'BA_DEF_ BO_ "VFrameFormat" ENUM "StandardCAN","ExtendedCAN","reserved","reserved","reserved","reserved","reserved","reserved",'
+            '"reserved","reserved","reserved","reserved","reserved","reserved","StandardCAN_FD","ExtendedCAN_FD";\n'
+            'BA_DEF_DEF_ "VFrameFormat" "StandardCAN";\nBA_ "VFrameFormat" BO_ 1024 14;\n')
 START = 1_700_000_000.0
 
 
@@ -184,6 +195,101 @@ class BlockDecodeTests(unittest.TestCase):
             messages[index] = can.Message(timestamp=messages[index].timestamp, arbitration_id=512, is_extended_id=False, channel=0, data=b'\x10')
         kept = self.compare(self.config([self.write(messages)], policy='partial'))
         self.assertIsNone(kept[2])
+
+    def fast_frames(self, count: int, *, start: float = START) -> list:
+        """CAN FD帧与经典帧交错：目标报文0x400（24字节CAN FD）、0x100（经典），夹着别的长度的CAN FD帧、不规整的CAN FD帧（10个字节）与目标ID的错误帧。
+
+
+        参数: count为帧数；start为首帧的秒。返回: can.Message列表，时间不降。异常: 无。"""
+        messages = []
+        for index in range(count):
+            common = dict(timestamp=start + 0.001 * index, is_extended_id=False, channel=0)
+            data = bytes((index * (place + 3) + place) % 256 for place in range(64))
+            if index % 5 in (0, 3):
+                messages.append(can.Message(arbitration_id=0x400, data=data[:24], is_fd=True, bitrate_switch=index % 2 == 0, **common))
+            elif index % 5 == 1:
+                messages.append(can.Message(arbitration_id=0x100, data=data[:2], **common))
+            elif index in (2, 11002):
+                messages.append(can.Message(arbitration_id=0x400, is_error_frame=True, **common))
+            else:
+                messages.append(can.Message(arbitration_id=0x500 + index % 7, data=data[:(64, 8, 0, 12, 48, 10, 1)[index % 7]], is_fd=True, **common))
+        return messages
+
+    def test_can_fd_frames(self):
+        """目标信号在CAN FD报文上：BLF、由它转成的MF4，单个文件与两个文件，结果与逐帧解码相同，且确实整块解码过。
+
+        真值直接由写进去的数据字节算：Near为第1、2字节（小端，系数0.5），Far为第20至22字节（大端、有符号）。"""
+        self.dbc.write_text(FAST_DBC, encoding='utf-8')
+        sent = [self.fast_frames(13000), self.fast_frames(12000, start=START + 13.5)]
+        first, second = (self.write(messages) for messages in sent)
+        copies = [str(convert_can_files([path], self.root / 'mf4', format='mf4', name=Path(path).stem).files[0]) for path in (first, second)]
+        for paths, counts in (([first], (1,)), (copies[:1], (1,)), ([first, second], (1, 2)), (copies, (1,)), ([first, copies[1]], (2,))):
+            for processes in counts:
+                with self.subTest(paths=[Path(path).name for path in paths], processes=processes):
+                    raw = self.config(paths, processes=processes)
+                    raw['signals'] = [dict(name=name, same_time_policy='last_by_sequence', valid_for='1s', field=dict(frame_id=frame, signal=signal, is_fd=fast))
+                                      for name, frame, signal, fast in (('near', '0x400', 'Near', True), ('far', '0x400', 'Far', True), ('current', '0x100', 'Current', False))]
+                    raw['calculations'] = [dict(name='area', operation='integral', expr='near * current'), dict(name='far_min', operation='sample_minimum', expr='far'),
+                                           dict(name='near_count', operation='sample_count', expr='near'), dict(name='near_max', operation='sample_maximum', expr='near')]
+                    kept = self.compare(raw, in_process=processes == 1)
+                    self.assertIsNone(kept[2])
+                    self.assertGreater(len(kept[0]), 0)
+                    values = {row.calculation_id: row.value for row in kept[1]}
+                    data = [message.data for messages in sent[:len(paths)] for message in messages if message.arbitration_id == 0x400 and not message.is_error_frame]
+                    self.assertEqual((values['near_count'], values['near_max'], values['far_min']),
+                                     (len(data), max(int.from_bytes(item[1:3], 'little') for item in data) / 2, min(int.from_bytes(item[20:23], 'big', signed=True) for item in data)))
+
+    def test_can_fd_errors_match(self):
+        """目标CAN FD报文的长度与DBC不符、同一个ID先后有CAN FD帧与经典帧：两种读法报出的文字或结果相同。"""
+        self.dbc.write_text(FAST_DBC, encoding='utf-8')
+        for name, changed in (('short', dict(data=bytes(8), is_fd=True)), ('irregular', dict(data=bytes(10), is_fd=True)), ('classic', dict(data=bytes(8), is_fd=False))):
+            with self.subTest(case=name):
+                messages = self.fast_frames(13000)
+                messages[12000] = can.Message(timestamp=messages[12000].timestamp, arbitration_id=0x400, is_extended_id=False, channel=0, **changed)
+                raw = self.config([self.write(messages)])
+                raw['signals'] = [dict(name='near', valid_for='1s', field=dict(frame_id='0x400', signal='Near', is_fd=True))]
+                raw['calculations'], raw['rules'] = [dict(name='near_max', operation='sample_maximum', expr='near')], []
+                kept = self.compare(raw)
+                self.assertEqual(kept[2] is None, name == 'classic', kept[2])
+
+    def test_error_frame_before_first_data_frame(self):
+        """一个目标ID在文件中段才出现、先来的是错误帧：同一种帧怎样解码由先出现的那一帧确定，错误帧不能参与，否则后面的数据帧都取不到值。"""
+        self.dbc.write_text(FAST_DBC, encoding='utf-8')
+        for first in (3001, 6001, 9001):
+            with self.subTest(first=first):
+                messages = self.fast_frames(13000)
+                # 样例自带的两条错误帧（第2、11002帧）也换掉：有错误帧的那一块会改为逐帧处理，留着就没有整块解码的块了。
+                for index in (2, 11002, *range(1, first, 5)):
+                    messages[index] = can.Message(timestamp=messages[index].timestamp, arbitration_id=0x500, is_extended_id=False, channel=0, is_fd=True, data=bytes(8))
+                messages[first] = can.Message(timestamp=messages[first].timestamp, arbitration_id=0x100, is_extended_id=False, channel=0, is_error_frame=True)
+                raw = self.config([self.write(messages)])
+                raw['signals'] = [dict(name=name, valid_for='1s', field=dict(frame_id=frame, signal=signal, is_fd=fast))
+                                  for name, frame, signal, fast in (('near', '0x400', 'Near', True), ('current', '0x100', 'Current', False))]
+                raw['calculations'], raw['rules'] = [dict(name=name + '_count', operation='sample_count', expr=name) for name in ('near', 'current')], []
+                kept = self.compare(raw)
+                self.assertIsNone(kept[2])
+                counts = {row.calculation_id: row.value for row in kept[1]}
+                self.assertEqual(counts, {name + '_count': sum(message.arbitration_id == frame and not message.is_error_frame for message in messages)
+                                          for name, frame in (('near', 0x400), ('current', 0x100))})
+
+    def test_first_error_reported(self):
+        """绑定没写is_fd（DBC里的CAN FD报文也接受经典帧），同一ID先有长度不符的CAN FD帧、后有经典帧：两处都会报错，报出的是文件里先出现的那一处。
+
+        整块分组时各种帧一起登记帧型；这一块改为逐帧处理时登记要退回，否则会先报后一处。"""
+        self.dbc.write_text(FAST_DBC, encoding='utf-8')
+        # 前面的0x400换成别的ID：要核对的这一段里，这个绑定是第一次遇到帧（先是写法正确的CAN FD帧）。
+        messages = self.fast_frames(13000)
+        for message in messages[:11100]:
+            message.arbitration_id += message.arbitration_id == 0x400
+        for index, fast in ((12000, True), (12100, False)):
+            messages[index] = can.Message(timestamp=messages[index].timestamp, arbitration_id=0x400, is_extended_id=False, channel=0, data=bytes(8), is_fd=fast)
+        path = self.write(messages)
+        for source in (path, str(convert_can_files([path], self.root / 'mf4', format='mf4', name='mixed').files[0])):
+            with self.subTest(source=Path(source).suffix):
+                raw = self.config([source])
+                raw['signals'] = [dict(name='near', valid_for='1s', field=dict(frame_id='0x400', signal='Near'))]
+                raw['calculations'], raw['rules'] = [dict(name='near_max', operation='sample_maximum', expr='near')], []
+                self.assertIn('length', str(self.compare(raw)[2]))
 
     def test_errors_match(self):
         """数据长度与DBC不符（strict政策）、目标帧时间回退：出在后面的块里，两种读法报出的文字相同。"""

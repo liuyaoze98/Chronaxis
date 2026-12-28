@@ -6,30 +6,94 @@
 
 ## 相关类型
 
-[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[CANCSVLayout](chronaxis.sources.raw_csv_layout.md#api-CANCSVLayout)、[CANCSVSpec](chronaxis.sources.raw_csv.md#api-CANCSVSpec)、[CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)、[CSVTimeSpec](chronaxis.sources.raw_csv.md#api-CSVTimeSpec)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)、[SourcePlan](chronaxis.planning.models.md#api-SourcePlan)、[TimeType](chronaxis.core.types.md#api-TimeType)、[TimebaseSpec](chronaxis.core.models.md#api-TimebaseSpec)
+[ASCSpec](chronaxis.sources.asc.md#api-ASCSpec)、[BLFSpec](chronaxis.sources.blf.md#api-BLFSpec)、[CANCSVLayout](chronaxis.sources.raw_csv_layout.md#api-CANCSVLayout)、[CANCSVSpec](chronaxis.sources.raw_csv.md#api-CANCSVSpec)、[CANTextSpec](chronaxis.sources.text_can_spec.md#api-CANTextSpec)、[CSVTimeSpec](chronaxis.sources.raw_csv.md#api-CSVTimeSpec)、[MDFSignalSpec](chronaxis.sources.mdf_spec.md#api-MDFSignalSpec)、[MDFSpec](chronaxis.sources.mdf_spec.md#api-MDFSpec)、[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)、[PlanValidationError](chronaxis.planning.checks.md#api-PlanValidationError)、[SourcePlan](chronaxis.planning.models.md#api-SourcePlan)、[TimeType](chronaxis.core.types.md#api-TimeType)、[TimebaseSpec](chronaxis.core.models.md#api-TimebaseSpec)
 
 ## 对象导航
 
 |对象|用途|
 |---|---|
+|[`_declared_files`](#api-_declared_files)|各种文件来源共有的部分：来源名、时间设置、文件与逐文件的偏移、开始时刻。|
+|[`parse_mdf_source`](#api-parse_mdf_source)|测量信号来源（signal_mdf）。|
 |[`parse_text_source`](#api-parse_text_source)|建立一个明确的新文本CAN来源。|
 
 <details><summary>导入与重导出来源（展开）</summary>
 
 ```python
 from hashlib import sha256
+from pathlib import Path
 from ..core.models import TimebaseSpec
 from ..core.types import TimeType
 from ..sources.asc import ASCSpec
 from ..sources.blf import BLFSpec
+from ..sources.frame_kinds import LOG_SUFFIXES, path_kind
+from ..sources.mdf_spec import MDFSignalSpec, MDFSpec
 from ..sources.raw_csv import CANCSVSpec, CSVTimeSpec
 from ..sources.raw_csv_layout import CANCSVLayout
 from ..sources.text_can_spec import CANTextSpec
 from ..timebase.conversion import checked_add_ns
 from .checks import PlanValidationError, absolute_path, array_at, canonical, choice_at, coordinate_at, file_merge_at, duration_at, fixed_zone_minutes, metadata_at, model_at, object_at, text_at, timezone_at
+from .models import SourcePlan
 ```
 
 </details>
+
+<a id="api-_declared_files"></a>
+## `_declared_files`
+
+各种文件来源共有的部分：来源名、时间设置、文件与逐文件的偏移、开始时刻。
+
+```python
+_declared_files(raw: dict, base: 'Path', path: str) -> tuple
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`raw`|dict|是|无|位置或关键字。已核对键的来源配置；base (Path): 配置文件目录；path (str): 报错位置。|
+|`base`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。base (Path): 配置文件目录|
+|`path`|str|是|无|位置或关键字。path (str): 报错位置。|
+
+### 返回说明
+
+(来源名, time原文, 时间种类, 单位, TimebaseSpec, 时区分钟数或None, 路径, 逐文件偏移, 加上来源偏移后的逐文件平移, 逐文件开始时刻)。
+
+### 异常说明
+
+PlanValidationError；不读文件。
+
+返回类型：tuple。
+
+源码：[`src/chronaxis/planning/text_inputs.py:26`](../../../src/chronaxis/planning/text_inputs.py#L26)（行号对应 Chronaxis 0.7.0 源码）。
+
+<a id="api-parse_mdf_source"></a>
+## `parse_mdf_source`
+
+测量信号来源（signal_mdf）。
+
+```python
+parse_mdf_source(raw: dict, base: 'Path', path: str) -> 'SourcePlan'
+```
+
+### 参数
+
+|名称|数据类型|必填|省略时的值|用途、取值和效果|
+|---|---|---|---|---|
+|`raw`|dict|是|无|位置或关键字。来源配置；base (Path): 配置文件目录；path (str): 报错位置。|
+|`base`|[Path](https://docs.python.org/3.12/library/pathlib.html#pathlib.Path)|是|无|位置或关键字。base (Path): 配置文件目录|
+|`path`|str|是|无|位置或关键字。path (str): 报错位置。|
+
+### 返回说明
+
+SourcePlan。
+
+### 异常说明
+
+PlanValidationError；不读文件。
+
+返回类型：[SourcePlan](chronaxis.planning.models.md#api-SourcePlan)。
+
+源码：[`src/chronaxis/planning/text_inputs.py:67`](../../../src/chronaxis/planning/text_inputs.py#L67)（行号对应 Chronaxis 0.7.0 源码）。
 
 <a id="api-parse_text_source"></a>
 ## `parse_text_source`
@@ -57,4 +121,4 @@ SourcePlan。
 
 PlanValidationError定位配置问题；不发生原始输入I/O。
 
-源码：[`src/chronaxis/planning/text_inputs.py:22`](../../../src/chronaxis/planning/text_inputs.py#L22)（行号对应 Chronaxis 0.6.0 源码）。
+源码：[`src/chronaxis/planning/text_inputs.py:79`](../../../src/chronaxis/planning/text_inputs.py#L79)（行号对应 Chronaxis 0.7.0 源码）。
