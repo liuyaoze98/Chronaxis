@@ -1,5 +1,5 @@
 {
-  "source_revision": "ef95fd56fb8b3d8a419a77d3af078403fd20eadd",
+  "source_revision": "2a4c7bff1940bf96415c8a46e82355ad72887985",
   "author": "liuyaoze",
   "transformed_markdown": [
     "Docs/AI/README.md",
@@ -616,7 +616,7 @@
     ".gitattributes": "9c39d6c28a2f9d7963c9301952a6f0393fe82944a6225b01008641b52d4171dd",
     ".github/workflows/pages.yml": "d284cadf30989390a112a5d8473bc65468625c8ff5dbff2d97544b75325761e6",
     ".github/workflows/pypi-publish.yml": "21897e88bfc0fe9db044a236d0dcf345b7da71554aea7a909dd6b8f79d1bac55",
-    ".github/workflows/verify.yml": "e86d66452eebccbcd6a3eb52eb9f99982ce87a37479cdef59b0e00b1c42f216b",
+    ".github/workflows/verify.yml": "172bd19aaa48dc819157f5808aad1b57bb1de67bbccc5f4a146ab5d7dccd0e44",
     ".gitignore": "5a7a62d05f88d8aa2264e8bceb140754cc013c8ae034fef410638714d4d58c2c",
     "Docs/AI/README.md": "ddb7f254ce3c9ec1116c70981fd269f210b6cb1f138e4eb2f084fbcc18f19a67",
     "Docs/AI/en/README.md": "9e3c0abdaf7391abda26d1721255fc4206a4fa387be08e41579ec85abdc40e39",
@@ -2310,7 +2310,7 @@
     "tests/unit/test_asc_demand_time.py": "4f4556712d0731893f6e5a8596a125e0e8ef57e4cd5d826827093596c1e9d40d",
     "tests/unit/test_asc_fast_context.py": "50004a79a56273f86675d026eca744ba6871dbe517cb9a0cbc0a6c0960c12230",
     "tests/unit/test_asc_fast_statistics.py": "67c8e52837474e617a64b8e814ff65aaf275272733274571a7bf831a59c880d1",
-    "tests/unit/test_asc_layout_auto.py": "b0c2c6bad3cd713ffca46ce6c5cc44aa55bd2825f2cbf49b554ec8797882e760",
+    "tests/unit/test_asc_layout_auto.py": "c7eacd3063c377527315cb0f149b56a09504666c3bfd572dd6f8427a7cf4b79e",
     "tests/unit/test_asc_official_time.py": "13b4b00d477c117beb8ba0ea923e10d38fc08d96b018494c723bb3aaf9d99839",
     "tests/unit/test_asc_source.py": "b706698ef6e69a02fc2ded79e5b98c52b72942ac4d23d579aa4c148362dd1551",
     "tests/unit/test_asc_unknown_dlc_export.py": "9d7f2a79a5513ca7f106786ad70d24294d980f86775206b461db8767d60b6ae9",

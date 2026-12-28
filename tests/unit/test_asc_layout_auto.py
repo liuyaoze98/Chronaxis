@@ -252,11 +252,12 @@ class ASCLayoutAutoTests(unittest.TestCase):
         code, out, _ = self.cli('can', 'compare', sclicer, vector, '--no-report')
         self.assertEqual(code, 0)
         self.assertIn('identical', out.splitlines()[0])
-        # 转成BLF：两种写法的文件转出的结果逐字节相同。
+        # 转成BLF：两种写法的文件转出的结果逐字节相同。两次各用自己的结果文件夹：同一个文件夹里两次转换落在同一时刻时，
+        # 转换记录重名，第二次会报文件已存在（BUG-CONVERT-001；时钟刻度粗的机器上连续转换很小的文件会碰上，云端检查遇到过）。
         for name, source in (('s', sclicer), ('v', vector)):
-            code, out, err = self.cli('can', 'convert', source, '--format', 'blf', '--name', name, '--output', self.root / 'blf', '--no-report')
+            code, out, err = self.cli('can', 'convert', source, '--format', 'blf', '--name', name, '--output', self.root / ('blf-' + name), '--no-report')
             self.assertEqual(code, 0, out + err)
-        self.assertEqual((self.root / 'blf/s.blf').read_bytes(), (self.root / 'blf/v.blf').read_bytes())
+        self.assertEqual((self.root / 'blf-s/s.blf').read_bytes(), (self.root / 'blf-v/v.blf').read_bytes())
         # 转成ASC：Sclicer写法的CAN FD行按标准列宽重写，写出的文件与原文件逐帧相同。
         code, out, err = self.cli('can', 'convert', sclicer, '--format', 'asc', '--name', 's', '--output', self.root / 'asc', '--no-report')
         self.assertEqual(code, 0, out + err)
